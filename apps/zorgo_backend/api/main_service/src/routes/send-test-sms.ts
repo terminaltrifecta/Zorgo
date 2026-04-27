@@ -20,13 +20,6 @@ const router = express.Router();
  * Use this to verify Twilio and the order link in one go.
  */
 router.post("/", async (req, res) => {
-	if (process.env.NODE_ENV !== "development") {
-		res.status(403).json({
-			error: "This endpoint is only available in development mode",
-		});
-		return;
-	}
-
 	try {
 		const franchiseId = Number(req.query.franchiseId) || 1;
 		const strategyId = String(req.query.strategyId ?? "routineRescuer");
@@ -95,7 +88,7 @@ router.post("/", async (req, res) => {
 						: null,
 				strategyId,
 				promotionId: null,
-				scheduledForISO: now.toISOString(),
+				sendAfterTime: now.toISOString(),
 				dryRun: false,
 				channel: "sms",
 			};

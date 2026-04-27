@@ -1,5 +1,8 @@
 import { z } from "zod";
+import { getBackendPostgresPool } from "../../postgresPool";
 import { createBackendSupabase } from "../../supabase";
+import { getFranchiseIdForLocation } from "./marketingConsent";
+import { SupabaseClient } from "@supabase/supabase-js";
 
 const supabase = createBackendSupabase("zorgo-backend-messaging");
 
@@ -146,4 +149,128 @@ export function sampleSendTimeFromHistory(params: {
 	}
 
 	return candidate;
+}
+
+/** 0..167, aligned with `sampleSendTimeFromHistory` bucketing: dow 0-6, hour 0-23, UTC. */
+function orderPlacedToHistogramBucket(timePlaced: Date): number {
+	const dow = timePlaced.getUTCDay();
+	const hour = timePlaced.getUTCHours();
+	return dow * 24 + hour;
+}
+
+type DbTraitsRow = {
+	order_count: string | number;
+	last_order_at: string | null;
+	avg_order_value_cents: string | number;
+	order_hour_histogram: number[] | null;
+	total_observations: string | number;
+};
+
+function toNum(v: string | number): number {
+	return typeof v === "string" ? Number(v) : v;
+}
+
+/**
+ * After a new `orders` row is inserted, updates `customer_behavior_traits` for
+ * that customer
+ */
+export async function updateCustomerBehaviorTraits(
+	supabaseClient: SupabaseClient,
+	locationId: number,
+	customerId: number,
+	timePlaced: Date,
+	subtotalCents?: number,
+): Promise<void> {
+	
+	// manually guards against null database values
+	if (!subtotalCents) {
+		console.error(
+			"[BEHAVIOR_TRAITS] cannot update customer behavior traits without a subtotal",
+			{ locationId, customerId, timePlaced },
+		);
+		return;
+	
+	}
+
+	const franchiseId = await getFranchiseIdForLocation({
+		locationId,
+		supabaseClient,
+	});
+	if (franchiseId == null) {
+		return;
+	}
+
+	const pool = getBackendPostgresPool();
+	const client = await pool.connect();
+	try {
+		await client.query("BEGIN");
+		// Serialize trait updates for this (franchise, customer) to match trigger-era behavior.
+		await client.query("SELECT pg_advisory_xact_lock($1, $2)", [
+			franchiseId,
+			customerId,
+		]);
+
+		const sel = await client.query<DbTraitsRow>(
+			`SELECT order_count, last_order_at, avg_order_value_cents, order_hour_histogram, total_observations
+       FROM public.customer_behavior_traits
+       WHERE franchise_id = $1 AND customer_id = $2
+       FOR UPDATE`,
+			[franchiseId, customerId],
+		);
+
+		const bucket = orderPlacedToHistogramBucket(timePlaced);
+
+		if (sel.rows.length === 0) {
+			const vHist = Array.from({ length: 168 }, () => 0);
+			vHist[bucket] = 1;
+			await client.query(
+				`INSERT INTO public.customer_behavior_traits (
+           franchise_id, customer_id, order_count, last_order_at,
+           avg_order_value_cents, order_hour_histogram, total_observations, updated_at
+         ) VALUES ($1, $2, 1, $3, $4, $5::int[], 1, now())`,
+				[franchiseId, customerId, timePlaced, subtotalCents, vHist],
+			);
+		} else {
+			const r = sel.rows[0]!;
+			const orderCount = toNum(r.order_count) + 1;
+			const oldAvg = toNum(r.avg_order_value_cents);
+			const delta = subtotalCents - oldAvg;
+			const newMean = oldAvg + delta / orderCount;
+			const prevLast = r.last_order_at ? new Date(r.last_order_at) : timePlaced;
+			const newLast =
+				prevLast.getTime() >= timePlaced.getTime() ? prevLast : timePlaced;
+
+			const rawHist = r.order_hour_histogram ?? [];
+			const hist = Array.from({ length: 168 }, (_, i) => rawHist[i] ?? 0);
+			hist[bucket] = (hist[bucket] ?? 0) + 1;
+
+			const totObs = toNum(r.total_observations) + 1;
+
+			await client.query(
+				`UPDATE public.customer_behavior_traits
+         SET order_count = $3,
+             last_order_at = $4,
+             avg_order_value_cents = $5,
+             order_hour_histogram = $6::int[],
+             total_observations = $7,
+             updated_at = now()
+         WHERE franchise_id = $1 AND customer_id = $2`,
+				[franchiseId, customerId, orderCount, newLast, newMean, hist, totObs],
+			);
+		}
+
+		await client.query("COMMIT");
+	} catch (err) {
+		try {
+			await client.query("ROLLBACK");
+		} catch {
+			/* ignore */
+		}
+		console.error(
+			"[BEHAVIOR_TRAITS] recordOrderPlacedForCustomerBehaviorTraits failed:",
+			err,
+		);
+	} finally {
+		client.release();
+	}
 }

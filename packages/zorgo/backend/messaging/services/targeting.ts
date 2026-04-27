@@ -34,7 +34,11 @@ export async function listCandidateCustomers(params: {
 	const parsedCustomers = CustomerSchema.array().parse(
 		customers.flatMap((row) => {
 
-			const customer = row.customers[0];
+			
+			console.log("row.customers", JSON.stringify(row.customers, null, 2));
+			
+			const customer = row.customers as any;
+			
 			const phone = String(customer.phone_number);
 			if (!phone) return [];
 

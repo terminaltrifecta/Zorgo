@@ -127,9 +127,11 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 
 		// Never schedule before the franchise's send window opens.
 		const scheduledFor =
-			sampledTime.getTime() < baseFallbackTime.getTime()
-				? baseFallbackTime
-				: sampledTime;
+			process.env.SEND_NOW === "true"
+				? new Date()
+				: sampledTime.getTime() < baseFallbackTime.getTime()
+					? baseFallbackTime
+					: sampledTime;
 
 		const job: OutboundSmsJob = {
 			runId,
@@ -139,7 +141,7 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 			firstName: recipient.first_name?.trim() || null,
 			strategyId: selection.strategy.id,
 			promotionId: promotionId ?? null,
-			scheduledForISO: scheduledFor.toISOString(),
+			sendAfterTime: scheduledFor.toISOString(),
 			dryRun,
 			channel: "sms",
 		};

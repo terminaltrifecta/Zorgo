@@ -309,6 +309,7 @@ export async function processOrderToDatabase(
 		return {
 			...order,
 			order_id: orderId,
+			time_placed: new Date(orderData.time_placed),
 			customer: {
 				...order.customer,
 				customer_id: customerId,

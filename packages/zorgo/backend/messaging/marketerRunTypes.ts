@@ -26,7 +26,7 @@ export interface OutboundSmsJob {
 	firstName?: string | null;
 	strategyId: string;
 	promotionId?: number | null;
-	scheduledForISO: string;
+	sendAfterTime: string;
 	dryRun: boolean;
 	channel: OutboundMessageChannel;
 }

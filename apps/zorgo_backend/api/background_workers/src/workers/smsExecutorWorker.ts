@@ -6,13 +6,13 @@ import {
 	SHORT_URL_TTL_DAYS,
 	OPT_OUT_FOOTER,
 	createShortUrl,
-	buildSmsText,
 	sendFranchiseSms,
 	hasActiveMarketingConsent,
 	loadCustomerBehaviorTraits,
 	getStrategy,
 	formatStrategyMessage,
 	type StrategyRenderResult,
+	buildSmsText,
 } from "@zorgo/backend/messaging";
 import { trackServerInteraction } from "@zorgo/backend";
 import { supabase } from "../lib/supabase";
@@ -23,34 +23,20 @@ type SendStatus = "sent" | "dry_run" | "failed";
 
 export async function registerSmsExecutorWorker() {
 	const boss = await getBoss();
-	await boss.work<OutboundSmsJob>(
-		Queues.OUTBOUND_SMS,
-		async (jobs: Job[]) => {
-			for (const job of jobs) {
-				await handleOutboundSms(job.data as OutboundSmsJob, job.id);
-			}
-		},
-	);
+	await boss.work<OutboundSmsJob>(Queues.OUTBOUND_SMS, async (jobs: Job[]) => {
+		for (const job of jobs) {
+			await handleOutboundSms(job.data as OutboundSmsJob, job.id);
+		}
+	});
 }
 
-/**
- * Top-level pipeline: ~8 linear steps.
- *
- *   1. Idempotency / opt-out gate
- *   2. Strategy lookup (static catalog)
- *   3. Load traits + franchise context
- *   4. Render deterministic strategy message parts
- *   5. Format hook + core
- *   6. Persist outbound + short URL atomically
- *   7. Send (or dry-run), mark processed, emit telemetry
- */
 export async function handleOutboundSms(
 	payload: OutboundSmsJob,
 	jobId: string,
 ) {
 	const idempotencyKey = `pgboss:${jobId}`;
 
-	// 1.
+	// 1. Idempotency / opt-out gate
 	if (await isAlreadyProcessed(idempotencyKey)) return;
 
 	const stillConsented = await hasActiveMarketingConsent({
@@ -62,12 +48,13 @@ export async function handleOutboundSms(
 		console.error("[SMS_EXECUTOR] Failed to check marketing consent:", err);
 		return false;
 	});
+
 	if (!stillConsented) {
 		await recordSkippedOutbound(payload, "skipped_opted_out");
 		return;
 	}
 
-	// 2.
+	// 2. Strategy lookup (static catalog)
 	const strategy = getStrategy(payload.strategyId);
 	if (!strategy) {
 		console.warn(
@@ -77,14 +64,14 @@ export async function handleOutboundSms(
 		return;
 	}
 
-	// 3.
+	// 3. Load traits + franchise context
 	const traits = await loadCustomerBehaviorTraits({
 		franchiseId: payload.franchiseId,
 		customerId: payload.customerId,
 	});
 	const franchiseName = await loadFranchiseName(payload.franchiseId);
 
-	// 4.
+	// 4. Render deterministic strategy message parts
 	const strategyResult = await strategy.render({
 		franchiseId: payload.franchiseId,
 		franchiseName,
@@ -93,26 +80,23 @@ export async function handleOutboundSms(
 		traits,
 	});
 
-	// 5.
+	// 5. Format hook + core
 	const finalText = formatStrategyMessage(strategyResult.message);
 
-	// 6.
+	// 6. Persist outbound + short URL atomically
 	const shortUrlResult = await createAndLogShortUrl({
 		payload,
 		strategyResult,
 		renderedText: finalText,
 	});
 
-	// 7.
+	// 7. Send (or dry-run), mark processed, emit telemetry
 	const smsBody = `${buildSmsText({
 		baseText: finalText,
 		shortUrl: shortUrlResult.shortUrl,
 	})}${OPT_OUT_FOOTER}`;
 
-	const { status: sendStatus, errorMessage } = await deliver(
-		payload,
-		smsBody,
-	);
+	const { status: sendStatus, errorMessage } = await deliver(payload, smsBody);
 
 	await markProcessed({
 		outboundMessageId: shortUrlResult.outboundMessageId,
@@ -148,9 +132,7 @@ export async function handleOutboundSms(
 // Helpers
 // ----------------------------------------------------------------
 
-async function loadFranchiseName(
-	franchiseId: number,
-): Promise<string> {
+async function loadFranchiseName(franchiseId: number): Promise<string> {
 	const { data: franchise } = await supabase
 		.from("franchises")
 		.select("name")
@@ -184,7 +166,7 @@ async function recordSkippedOutbound(
 			status,
 			strategy_id: payload.strategyId,
 			recipient_address: payload.phoneNumber,
-			scheduled_for: payload.scheduledForISO,
+			scheduled_for: payload.sendAfterTime,
 			error_message: errorMessage ?? null,
 			updated_at: new Date().toISOString(),
 		},

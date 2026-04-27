@@ -40,11 +40,7 @@ export {
 	type OutboundMessage,
 } from "../../universal/messagingSchemas";
 
-export {
-	generateSlug,
-	createShortUrl,
-	buildSmsText,
-} from "./shortUrl";
+export { generateSlug, createShortUrl, buildSmsText } from "./shortUrl";
 
 export {
 	sendFranchiseSms,
@@ -64,9 +60,7 @@ export {
 	getFranchiseIdsForTwilioPhoneNumber,
 } from "./services/marketingConsent";
 
-export {
-	listCandidateCustomers,
-} from "./services/targeting";
+export { listCandidateCustomers } from "./services/targeting";
 
 export {
 	getPersonalizedContent,
@@ -76,6 +70,7 @@ export {
 
 export {
 	loadCustomerBehaviorTraits,
+	updateCustomerBehaviorTraits,
 	sampleSendTimeFromHistory,
 	type CustomerBehaviorTraits,
 } from "./services/behaviorTraits";

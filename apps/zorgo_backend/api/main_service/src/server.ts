@@ -27,11 +27,10 @@ import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
-import sendSmsRoute from "./routes/send-sms";
 import resolveSlugRoute from "./routes/resolve-slug";
 import twilioOptOutRoute from "./routes/twilio-opt-out";
 import marketingRoute from "./routes/marketing";
-import testRunRoute from "./routes/test-run";
+import testRunRoute from "./routes/test-message-run";
 import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
@@ -39,6 +38,7 @@ import recommendationsRoute from "./routes/recommendations";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
 import { healthRouter } from "./health";
+import { devMiddleware } from "./middleware/dev";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -121,15 +121,17 @@ app.use("/refund", authMiddleware, refundRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
 
+// dev only routes
+app.use("/dev/test-message-run", devMiddleware, testRunRoute);
+app.use("/dev/send-test-sms", devMiddleware, sendTestSmsRoute);
+
 // Public API Routes
-app.use("/dev/test-run", testRunRoute);
-app.use("/dev/send-test-sms", sendTestSmsRoute);
-app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
-app.use("/send-sms", sendSmsRoute);
 app.use("/contact", contactRoute);
 app.use("/s", resolveSlugRoute);
+app.use("/test-service", testServiceRoute);
+
 // app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -147,7 +149,6 @@ app.use((req, res) => {
 			"/cash-charge",
 			"/print-receipt",
 			"/send-receipt",
-			"/send-sms",
 			"/test-service",
 			"/stripe-config",
 			"/webhook",

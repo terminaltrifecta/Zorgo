@@ -1,14 +1,13 @@
 // this endpoint is called to create a "temporary" order in the database before an order is charged.
-// for pos orders, they will be visible after this endpoint is hit, whereas for kiosk & website 
+// for pos orders, they will be visible after this endpoint is hit, whereas for kiosk & website
 // orders, they will be visible after the charge is fulfilled (webhook endpoint)
 
 import express from "express";
-import {
-    processOrderToDatabase,
-} from "../../lib/utils";
+import { processOrderToDatabase } from "../../lib/utils";
 import { Order } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
+import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 
 const router = express.Router();
@@ -35,7 +34,8 @@ router.post("/", async (req: any, res: any) => {
 			order,
 			anonymous_id,
 			franchise_id,
-		}: { order: Order; anonymous_id?: string; franchise_id?: string } = req.body;
+		}: { order: Order; anonymous_id?: string; franchise_id?: string } =
+			req.body;
 
 		if (!order) {
 			res.status(400).json({ error: "Missing order in request body" });
@@ -57,7 +57,16 @@ router.post("/", async (req: any, res: any) => {
 
 			const customerId = String(processedOrder.customer.customer_id);
 			const orderId = processedOrder.order_id;
-			
+
+			// updates customer record
+			void updateCustomerBehaviorTraits(
+				supabase,
+				order.location_id,
+				Number(processedOrder.customer.customer_id),
+				new Date(processedOrder.time_placed),
+				processedOrder.subtotal
+			);
+
 			trackServerInteraction(
 				supabase,
 				"order_placed",

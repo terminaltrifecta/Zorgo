@@ -24,13 +24,6 @@ const TestRunQuerySchema = z.object({
  * sensible defaults.
  */
 router.post("/", async (req, res) => {
-	if (process.env.NODE_ENV !== "development") {
-		res.status(403).json({
-			error: "This endpoint is only available in development mode",
-		});
-		return;
-	}
-
 	try {
 		const { franchiseId } = TestRunQuerySchema.parse(req.query);
 		const body = CreateMarketerRunBodySchema.parse(req.body ?? {});
