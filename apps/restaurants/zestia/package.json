@@ -4,19 +4,26 @@
   "private": true,
   "scripts": {
     "prepare": "exit 0",
+    "predev": "node scripts/ensure-standalone-install.mjs",
     "dev": "next dev -p 3002",
+    "prebuild": "node scripts/ensure-standalone-install.mjs",
     "build": "next build",
     "build:worker": "next build",
     "build:worker-zestia": "wrangler deploy",
+    "prestart": "node scripts/ensure-standalone-install.mjs",
     "start": "next start",
+    "prelint": "node scripts/ensure-standalone-install.mjs",
     "lint": "next lint",
+    "precheck-types": "node scripts/ensure-standalone-install.mjs",
     "check-types": "tsc --noEmit",
+    "prepreview": "node scripts/ensure-standalone-install.mjs",
     "preview": "pnpm exec opennextjs-cloudflare build && pnpm exec wrangler dev --config wrangler.toml",
     "cf-deploy": "pnpm exec opennextjs-cloudflare build && pnpm exec wrangler deploy --config wrangler.toml",
     "cf-deploy:staging": "pnpm exec opennextjs-cloudflare build && pnpm exec wrangler deploy --config wrangler.toml --env staging",
     "upload": "opennextjs-cloudflare build && wrangler publish",
     "dev:worker": "wrangler dev",
-    "prepare-standalone": "node scripts/prepare-standalone.mjs"
+    "prepare-standalone": "node scripts/prepare-standalone.mjs",
+    "install:standalone": "pnpm install --ignore-workspace"
   },
   "dependencies": {
     "@cloudflare/kv-asset-handler": "^0.4.0",

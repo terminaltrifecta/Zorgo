@@ -5,9 +5,7 @@ import { foodTruckInfo, foodTruckBase } from "@/lib/foodTruck"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type MeatChoice = "Default" | "Pork" | "Undecided"
 
-const MEAT_CHOICES: MeatChoice[] = ["Default", "Pork", "Undecided"]
 
 const EVENT_TYPES = [
     "Private Party",
@@ -44,6 +42,33 @@ function sanitizeText(raw: string): string {
     return raw.replace(/<[^>]*>/g, "").trimStart()
 }
 
+function padTime(value: number) {
+    return value.toString().padStart(2, "0")
+}
+
+function getTodayDateString(now = new Date()) {
+    const year = now.getFullYear()
+    const month = padTime(now.getMonth() + 1)
+    const day = padTime(now.getDate())
+    return `${year}-${month}-${day}`
+}
+
+function getCurrentTimeString(now = new Date()) {
+    return `${padTime(now.getHours())}:${padTime(now.getMinutes())}`
+}
+
+function combineLocalDateTime(date: string, time: string) {
+    return new Date(`${date}T${time}`)
+}
+
+function isPastDate(date: string, now = new Date()) {
+    return date < getTodayDateString(now)
+}
+
+function isPastDateTime(date: string, time: string, now = new Date()) {
+    return combineLocalDateTime(date, time) < now
+}
+
 // ─── Validation ───────────────────────────────────────────────────────────────
 
 function validateEmail(email: string) {
@@ -57,7 +82,9 @@ function validatePhone(phone: string) {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 const inputClass =
-    "w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-stone-800 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-zestia-red-500 focus:border-transparent transition"
+    "w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-800 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-zestia-red-500 focus:border-transparent transition"
+
+const nativePickerInputClass = "food-truck-native-picker min-w-0 h-[50px] text-left appearance-none"
 
 const errorClass = "text-xs text-zestia-red-500 mt-1 font-medium"
 
@@ -95,6 +122,8 @@ function CalcRow({ label, value, isTotal }: CalcRowProps) {
 export default function FoodTruckQuoteForm() {
     const { meta, addOns } = foodTruckInfo
     const { basePricePerPerson, includes } = foodTruckBase
+    const initialDate = getTodayDateString()
+    const initialTime = getCurrentTimeString()
 
     // Contact
     const [firstName, setFirstName] = useState("")
@@ -104,13 +133,12 @@ export default function FoodTruckQuoteForm() {
 
     // Event details
     const [eventType, setEventType] = useState("")
-    const [eventDate, setEventDate] = useState("")
-    const [startTime, setStartTime] = useState("")
+    const [eventDate, setEventDate] = useState(initialDate)
+    const [startTime, setStartTime] = useState(initialTime)
     const [eventLocation, setEventLocation] = useState("")
 
     // Menu
     const [guestsStr, setGuestsStr] = useState("50")
-    const [meatChoice, setMeatChoice] = useState<MeatChoice | "">("")
     const [selectedAddOns, setSelectedAddOns] = useState<Set<string>>(new Set())
     const [extraHours, setExtraHours] = useState(0)
 
@@ -150,6 +178,10 @@ export default function FoodTruckQuoteForm() {
         }
     }, [])
 
+    const todayDate = getTodayDateString()
+    const currentTime = getCurrentTimeString()
+    const minStartTime = eventDate === todayDate ? currentTime : undefined
+
     // ─── Pricing calculations ─────────────────────────────────────────────────
 
     const guests = parseInt(guestsStr) || 0
@@ -186,15 +218,80 @@ export default function FoodTruckQuoteForm() {
         })
     }
 
+    function setFieldError(field: string, message: string) {
+        setFieldErrors((prev) => ({ ...prev, [field]: message }))
+    }
+
+    function validateEventDateInput(nextDate: string, nextTime = startTime) {
+        const now = new Date()
+
+        if (!nextDate) {
+            setFieldError("eventDate", "Required.")
+            return false
+        }
+
+        if (isPastDate(nextDate, now)) {
+            setFieldError("eventDate", "Please choose today or a future date.")
+            return false
+        }
+
+        clearError("eventDate")
+
+        if (nextTime) {
+            if (isPastDateTime(nextDate, nextTime, now)) {
+                setFieldError("startTime", "Please choose a time in the future.")
+                return false
+            }
+            clearError("startTime")
+        }
+
+        return true
+    }
+
+    function validateStartTimeInput(nextTime: string, nextDate = eventDate) {
+        const now = new Date()
+
+        if (!nextTime) {
+            setFieldError("startTime", "Required.")
+            return false
+        }
+
+        if (!nextDate) {
+            clearError("startTime")
+            return true
+        }
+
+        if (isPastDate(nextDate, now)) {
+            setFieldError("eventDate", "Please choose today or a future date.")
+            return false
+        }
+
+        if (isPastDateTime(nextDate, nextTime, now)) {
+            setFieldError("startTime", "Please choose a time in the future.")
+            return false
+        }
+
+        clearError("startTime")
+        return true
+    }
+
     function validate(): boolean {
         const errors: Record<string, string> = {}
+        const now = new Date()
         if (!firstName.trim()) errors.firstName = "Required."
         if (!lastName.trim()) errors.lastName = "Required."
         if (!eventType) errors.eventType = "Please select an event type."
         if (!eventDate) errors.eventDate = "Required."
         if (!startTime) errors.startTime = "Required."
+        if (eventDate && isPastDate(eventDate, now)) {
+            errors.eventDate = "Please choose today or a future date."
+        }
+        if (eventDate && startTime) {
+            if (isPastDateTime(eventDate, startTime, now)) {
+                errors.startTime = "Please choose a time in the future."
+            }
+        }
         if (!eventLocation.trim()) errors.eventLocation = "Please enter or select a location."
-        if (!meatChoice) errors.meatChoice = "Please select a meat (or choose Undecided)."
         if (!validateEmail(email)) errors.email = "Please enter a valid email address."
         if (!validatePhone(phone)) errors.phone = "Please enter a valid 10-digit phone number."
         setFieldErrors(errors)
@@ -221,7 +318,6 @@ export default function FoodTruckQuoteForm() {
                     startTime,
                     eventLocation,
                     guests: safeGuests,
-                    meatChoice: meatChoice || "Undecided",
                     addOns: [...selectedAddOns],
                     extraHours,
                     estimatedTotalCents: rawTotalCents,
@@ -255,7 +351,7 @@ export default function FoodTruckQuoteForm() {
             className="w-[90vw] mx-auto bg-white rounded-xl border border-stone-200 p-6 md:p-10 space-y-10"
         >
             <div>
-                <h2 className="text-zestia-red-500 font-extrabold text-3xl">Private Event Booking Form</h2>
+                <h2 className="text-zestia-red-500 font-extrabold text-3xl">Event Booking Form</h2>
                 <p className="text-stone-500 mt-1 text-sm">
                     Tell us about your event and we'll be in touch with you ASAP!
                 </p>
@@ -269,6 +365,9 @@ export default function FoodTruckQuoteForm() {
                         <FieldLabel required>First name</FieldLabel>
                         <input
                             type="text"
+                            name="firstName"
+                            autoComplete="given-name"
+                            autoCapitalize="words"
                             value={firstName}
                             onChange={(e) => { setFirstName(sanitizeText(e.target.value)); clearError("firstName") }}
                             placeholder="Yiannis"
@@ -280,6 +379,9 @@ export default function FoodTruckQuoteForm() {
                         <FieldLabel required>Last name</FieldLabel>
                         <input
                             type="text"
+                            name="lastName"
+                            autoComplete="family-name"
+                            autoCapitalize="words"
                             value={lastName}
                             onChange={(e) => { setLastName(sanitizeText(e.target.value)); clearError("lastName") }}
                             placeholder="Papadopoulos"
@@ -312,9 +414,36 @@ export default function FoodTruckQuoteForm() {
                         <input
                             type="date"
                             value={eventDate}
-                            min={new Date().toISOString().split("T")[0]}
-                            onChange={(e) => { setEventDate(e.target.value); clearError("eventDate") }}
-                            className={`${inputClass} ${fieldErrors.eventDate ? "border-zestia-red-500" : ""}`}
+                            min={todayDate}
+                            onChange={(e) => {
+                                const nextDate = e.target.value || getTodayDateString()
+                                setEventDate(nextDate)
+                                if (nextDate === todayDate && startTime && startTime < getCurrentTimeString()) {
+                                    const nextTime = getCurrentTimeString()
+                                    setStartTime(nextTime)
+                                    validateStartTimeInput(nextTime, nextDate)
+                                }
+                                validateEventDateInput(nextDate)
+                            }}
+                            onInput={(e) => {
+                                const nextDate = e.currentTarget.value || getTodayDateString()
+                                if (!e.currentTarget.value) {
+                                    setEventDate(nextDate)
+                                    e.currentTarget.value = getTodayDateString()
+                                    return
+                                }
+                                validateEventDateInput(nextDate)
+                            }}
+                            onBlur={(e) => {
+                                const nextDate = e.currentTarget.value || getTodayDateString()
+                                if (!e.currentTarget.value) {
+                                    setEventDate(nextDate)
+                                    e.currentTarget.value = getTodayDateString()
+                                    return
+                                }
+                                validateEventDateInput(nextDate)
+                            }}
+                            className={`${inputClass} ${nativePickerInputClass} ${fieldErrors.eventDate ? "border-zestia-red-500" : ""}`}
                         />
                         {fieldErrors.eventDate && <p className={errorClass}>{fieldErrors.eventDate}</p>}
                     </div>
@@ -323,8 +452,31 @@ export default function FoodTruckQuoteForm() {
                         <input
                             type="time"
                             value={startTime}
-                            onChange={(e) => { setStartTime(e.target.value); clearError("startTime") }}
-                            className={`${inputClass} ${fieldErrors.startTime ? "border-zestia-red-500" : ""}`}
+                            min={minStartTime}
+                            onChange={(e) => {
+                                const nextTime = e.target.value || getCurrentTimeString()
+                                setStartTime(nextTime)
+                                validateStartTimeInput(nextTime)
+                            }}
+                            onInput={(e) => {
+                                const nextTime = e.currentTarget.value || getCurrentTimeString()
+                                if (!e.currentTarget.value) {
+                                    setStartTime(nextTime)
+                                    e.currentTarget.value = getCurrentTimeString()
+                                    return
+                                }
+                                validateStartTimeInput(nextTime)
+                            }}
+                            onBlur={(e) => {
+                                const nextTime = e.currentTarget.value || getCurrentTimeString()
+                                if (!e.currentTarget.value) {
+                                    setStartTime(nextTime)
+                                    e.currentTarget.value = getCurrentTimeString()
+                                    return
+                                }
+                                validateStartTimeInput(nextTime)
+                            }}
+                            className={`${inputClass} ${nativePickerInputClass} ${fieldErrors.startTime ? "border-zestia-red-500" : ""}`}
                         />
                         {fieldErrors.startTime && <p className={errorClass}>{fieldErrors.startTime}</p>}
                     </div>
@@ -336,7 +488,10 @@ export default function FoodTruckQuoteForm() {
                     <input
                         ref={locationInputRef}
                         type="text"
-                        defaultValue={eventLocation}
+                        name="street-address"
+                        autoComplete="street-address"
+                        autoCapitalize="words"
+                        value={eventLocation}
                         onChange={(e) => { setEventLocation(e.target.value); clearError("eventLocation") }}
                         placeholder="Search for a venue or enter an address…"
                         className={`${inputClass} ${fieldErrors.eventLocation ? "border-zestia-red-500" : ""}`}
@@ -360,29 +515,7 @@ export default function FoodTruckQuoteForm() {
                     />
                 </div>
 
-                {/* Meat choice */}
-                <div className="space-y-2">
-                    <FieldLabel required>Choice of meat</FieldLabel>
-                    <p className="text-stone-500 mt-1 text-sm">
-                        Chicken, Lamb and Falafel are always included by default.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                        {MEAT_CHOICES.map((m) => (
-                            <button
-                                key={m}
-                                type="button"
-                                onClick={() => { setMeatChoice(m === meatChoice ? "" : m); clearError("meatChoice") }}
-                                className={`px-4 py-2 rounded-full text-sm font-semibold border transition-colors duration-150 ${meatChoice === m
-                                    ? "bg-zestia-red-500 border-zestia-red-500 text-white"
-                                    : "border-stone-200 text-stone-600 hover:border-zestia-red-500 hover:text-zestia-red-500"
-                                    }`}
-                            >
-                                {m}
-                            </button>
-                        ))}
-                    </div>
-                    {fieldErrors.meatChoice && <p className={errorClass}>{fieldErrors.meatChoice}</p>}
-                </div>
+
 
                 {/* Add-ons */}
                 <div className="space-y-2">
@@ -433,7 +566,7 @@ export default function FoodTruckQuoteForm() {
                             className="w-10 h-10 rounded-full border border-stone-200 text-stone-600 font-bold text-lg flex items-center justify-center hover:border-zestia-red-500 hover:text-zestia-red-500 transition-colors"
                             aria-label="Decrease hours"
                         >
-                            −
+                            -
                         </button>
                         <span className="text-stone-800 font-extrabold text-xl w-8 text-center">{extraHours}</span>
                         <button
@@ -498,6 +631,11 @@ export default function FoodTruckQuoteForm() {
                                 <FieldLabel required>Email</FieldLabel>
                                 <input
                                     type="email"
+                                    name="email"
+                                    autoComplete="email"
+                                    inputMode="email"
+                                    autoCapitalize="off"
+                                    autoCorrect="off"
                                     value={email}
                                     onChange={(e) => { setEmail(sanitizeEmail(e.target.value)); clearError("email") }}
                                     placeholder="jane@example.com"
@@ -509,6 +647,9 @@ export default function FoodTruckQuoteForm() {
                                 <FieldLabel required>Phone</FieldLabel>
                                 <input
                                     type="tel"
+                                    name="phone"
+                                    autoComplete="tel"
+                                    inputMode="tel"
                                     value={phone}
                                     onChange={(e) => { setPhone(sanitizePhone(e.target.value)); clearError("phone") }}
                                     placeholder="(586) 313-2480"

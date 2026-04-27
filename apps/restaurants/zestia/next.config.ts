@@ -3,6 +3,7 @@ import { items as menuItems } from './lib/menu'
 import { menuItemNameToSlug } from '@zorgo'
 
 const nextConfig: NextConfig = {
+    outputFileTracingRoot: process.cwd(),
     async redirects() {
         // Redirect flat WordPress-era menu item URLs (e.g. /greek-salad) to /menu/greek-salad
         const menuRedirects = (Object.values(menuItems) as Array<{ name: string }[]>)
