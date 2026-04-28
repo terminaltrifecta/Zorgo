@@ -3,430 +3,536 @@ type InterfaceType = any;
 
 // Franchise Interface
 export interface Franchise {
-	franchise_id: number;
-	name: string;
-	manager_id?: string;
-	design_id?: number; // Reference to franchise_branding table
-	site_url?: string;
+  franchise_id: number;
+  name: string;
+  manager_id?: string;
+  design_id?: number; // Reference to franchise_branding table
+  site_url?: string;
 }
 
 // Franchise Design Interface
 export interface FranchiseBranding {
-	design_id: number;
-	franchise_id: number;
-	primary_color: string;
-	primary_text: string;
-	accent_color: string;
-	accent_text: string;
-	background_color: string;
-	background_text: string;
-	created_at?: string;
-	updated_at?: string;
+  design_id: number;
+  franchise_id: number;
+  primary_color: string;
+  primary_text: string;
+  accent_color: string;
+  accent_text: string;
+  background_color: string;
+  background_text: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // Menu Interfaces
 export interface Location {
-	location_id: number;
-	franchise_id: number;
-	name: string; // Location name (public schema uses 'name')
-	address?: string;
-	force_close?: boolean;
+  location_id: number;
+  franchise_id: number;
+  name: string; // Location name (public schema uses 'name')
+  address?: string;
+  force_close?: boolean;
 
-	// these are temporary and for the website to function properly
-	stripe_account_id?: string;
-	stripe_location_id?: string;
+  // these are temporary and for the website to function properly
+  stripe_account_id?: string;
+  stripe_location_id?: string;
 
-	monday_open?: string;
-	monday_close?: string;
-	tuesday_open?: string;
-	tuesday_close?: string;
-	wednesday_open?: string;
-	wednesday_close?: string;
-	thursday_open?: string;
-	thursday_close?: string;
-	friday_open?: string;
-	friday_close?: string;
-	saturday_open?: string;
-	saturday_close?: string;
-	sunday_open?: string;
-	sunday_close?: string;
+  monday_open?: string;
+  monday_close?: string;
+  tuesday_open?: string;
+  tuesday_close?: string;
+  wednesday_open?: string;
+  wednesday_close?: string;
+  thursday_open?: string;
+  thursday_close?: string;
+  friday_open?: string;
+  friday_close?: string;
+  saturday_open?: string;
+  saturday_close?: string;
+  sunday_open?: string;
+  sunday_close?: string;
 }
 
 // Helper to get location display name
 export function getLocationDisplayName(location: Location): string {
-	return location.name || "Unnamed Location";
+  return location.name || "Unnamed Location";
+}
+
+export type VisibilityPlatform = "website" | "kiosk" | "pos";
+
+export type VisibilityVariable = "dayOfWeek" | "currentTime" | "platform";
+
+export type VisibilityDayCode = "m" | "t" | "w" | "th" | "f" | "sa" | "su";
+
+export type VisibilityLogicalOperator = "and" | "or";
+
+export type VisibilityDayOperator = "is_any_of" | "is_not_any_of";
+
+export type VisibilityTimeOperator =
+  | "before"
+  | "after"
+  | "between"
+  | "on_or_before"
+  | "on_or_after";
+
+export type VisibilityPlatformOperator = "is" | "is_not" | "is_any_of";
+
+export interface VisibilityDayRuleNode {
+  id: string;
+  type: "rule";
+  variable: "dayOfWeek";
+  operator: VisibilityDayOperator;
+  value: VisibilityDayCode[];
+}
+
+export interface VisibilityTimeRangeValue {
+  start: string;
+  end: string;
+}
+
+export interface VisibilityTimeRuleNode {
+  id: string;
+  type: "rule";
+  variable: "currentTime";
+  operator: VisibilityTimeOperator;
+  value: string | VisibilityTimeRangeValue;
+}
+
+export interface VisibilityPlatformRuleNode {
+  id: string;
+  type: "rule";
+  variable: "platform";
+  operator: VisibilityPlatformOperator;
+  value: VisibilityPlatform | VisibilityPlatform[];
+}
+
+export type VisibilityRuleNode =
+  | VisibilityDayRuleNode
+  | VisibilityTimeRuleNode
+  | VisibilityPlatformRuleNode;
+
+export interface VisibilityConditionGroupNode {
+  id: string;
+  type: "group";
+  name?: string | null;
+  operator: VisibilityLogicalOperator;
+  children: VisibilityConditionNode[];
+}
+
+export interface VisibilityConstantNode {
+  id: string;
+  type: "constant";
+  value: boolean;
+  keyword: "never";
+}
+
+export type VisibilityConditionNode =
+  | VisibilityRuleNode
+  | VisibilityConditionGroupNode
+  | VisibilityConstantNode;
+
+export interface VisibilityConditionDocument {
+  version: 1;
+  root: VisibilityConditionGroupNode;
+}
+
+export interface VisibilityConditionGroup {
+  id: number;
+  franchise_id: number;
+  name: string;
+  platform: VisibilityPlatform;
+  condition: VisibilityConditionDocument;
+  display_label?: string | null;
+  condition_version?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface VisibilityConditionGroupAssignment {
+  id: number;
+  visibility_condition_group_id: number;
+  category_id?: number | null;
+  base_item_id?: number | null;
+  item_id?: number | null;
+  created_at?: string;
+  visibility_condition_groups?: VisibilityConditionGroup | null;
+}
+
+export interface VisibilityEvaluationContext {
+  dayOfWeek: VisibilityDayCode;
+  currentTime: string;
+  platform: VisibilityPlatform;
 }
 
 export interface Category {
-	category_id: number;
-	name: string;
-	is_catering?: boolean;
-	rules: Rule[];
+  category_id: number;
+  name: string;
+  is_catering?: boolean;
+  rules: Rule[];
 }
 
 export interface ItemVariant {
-	item_id: number;
-	name: string;
-	price: number; // Price in cents
-	components?: Component[];
-	rules?: Rule[];
+  item_id: number;
+  name: string;
+  price: number; // Price in cents
+  components?: Component[];
+  rules?: Rule[];
 }
 
 export interface MenuItem {
-	base_item_id: number;
-	category_id: number;
-	franchise_id: number;
-	name: string;
-	per_person?: boolean | null;
-	image_path?: string | null;
-	variants: ItemVariant[]; // Array of variants for this base item
-	rules: Rule[];
+  base_item_id: number;
+  category_id: number;
+  franchise_id: number;
+  name: string;
+  per_person?: boolean | null;
+  image_path?: string | null;
+  variants: ItemVariant[]; // Array of variants for this base item
+  rules: Rule[];
 }
 
 // Component System
 export interface Component {
-	id: number;
-	servings_per_item?: number; // How many servings this provides to the item
-	is_base?: boolean; // Is this a default component?
-	price_per_serving?: number;
-	franchise_id?: number;
-	component_type_id: number;
-	serving_weight?: number;
-	name: string; // Component name for display
-	item_id?: number;
+  id: number;
+  servings_per_item?: number; // How many servings this provides to the item
+  is_base?: boolean; // Is this a default component?
+  price_per_serving?: number;
+  franchise_id?: number;
+  component_type_id: number;
+  serving_weight?: number;
+  name: string; // Component name for display
+  item_id?: number;
 }
 
 export interface ComponentType {
-	id: number;
-	type_name: string;
+  id: number;
+  type_name: string;
 }
 
 export interface Ingredient {
-	ingredient_id: number;
-	name: string;
-	price: number;
+  ingredient_id: number;
+  name: string;
+  price: number;
 }
 
 // Rule System - The heart of customization
 export interface Rule {
-	rule_id?: number;
+  rule_id?: number;
 
-	item_id?: number; // one of these three will be selected.
-	base_item_id?: number;
-	category_id?: number;
+  item_id?: number; // one of these three will be selected.
+  base_item_id?: number;
+  category_id?: number;
 
-	group_name: string; // "Choose your flavor", "Select Two Sides"
-	min_selection: number;
-	max_selection?: number;
-	included_quantity: number; // How many are free with base price
-	items?: RuleItem[]; // For item-based rules (sides, add-ons)
-	components?: RuleComponent[]; // For component-based rules (flavors, toppings)
+  group_name: string; // "Choose your flavor", "Select Two Sides"
+  min_selection: number;
+  max_selection?: number;
+  included_quantity: number; // How many are free with base price
+  items?: RuleItem[]; // For item-based rules (sides, add-ons)
+  components?: RuleComponent[]; // For component-based rules (flavors, toppings)
 }
 
 export interface RuleItem {
-	item_id: number;
-	name: string;
-	quantity: number;
-	upcharge_price: number; // Additional cost beyond included quantity
+  item_id: number;
+  name: string;
+  quantity: number;
+  upcharge_price: number; // Additional cost beyond included quantity
 }
 
 export interface RuleComponent {
-	component_id: number;
-	name: string;
-	quantity: number;
-	upcharge_price: number;
+  component_id: number;
+  name: string;
+  quantity: number;
+  upcharge_price: number;
 }
 
 // Order Interfaces
 export interface OrderItem {
-	item_id: number;
-	name: string; // Add name field that was missing
-	quantity: number;
-	price: number;
-	order_item_id?: number;
-	category_id?: number;
-	category_name?: string;
-	is_catering?: boolean; // From categories.is_catering flag
-	components?: OrderComponent[]; // All components (base + selected)
-	selections?: RuleSelection[]; // Track all rule-based selections
-	comments?: string;
+  item_id: number;
+  name: string; // Add name field that was missing
+  quantity: number;
+  price: number;
+  order_item_id?: number;
+  category_id?: number;
+  category_name?: string;
+  is_catering?: boolean; // From categories.is_catering flag
+  components?: OrderComponent[]; // All components (base + selected)
+  selections?: RuleSelection[]; // Track all rule-based selections
+  comments?: string;
 }
 
 export interface OrderComponent extends Component {
-	quantity_servings: number;
-	upcharge?: number;
-	rule_id?: number;
+  quantity_servings: number;
+  upcharge?: number;
+  rule_id?: number;
 }
 
 export interface RuleSelection {
-	rule_id: number;
-	group_name?: string;
-	selections: Selection[];
+  rule_id: number;
+  group_name?: string;
+  selections: Selection[];
 }
 
 export interface Selection {
-	type: "item" | "component";
-	id: number; // item_id or component_id based on type
-	quantity: number; // Handles multiple of same selection
-	upcharge: number; // Track individual upcharges
-	serving_price?: number;
-	name: string;
+  type: "item" | "component";
+  id: number; // item_id or component_id based on type
+  quantity: number; // Handles multiple of same selection
+  upcharge: number; // Track individual upcharges
+  serving_price?: number;
+  name: string;
 }
 
 export interface SelectedItem {
-	order_item_id: number;
-	rule_id: number;
-	quantity: number;
-	upcharge: number;
-	serving_price?: number;
+  order_item_id: number;
+  rule_id: number;
+  quantity: number;
+  upcharge: number;
+  serving_price?: number;
 
-	item?: ItemVariant;
+  item?: ItemVariant;
 }
 
 export interface SelectedComponent {
-	order_item_id: number;
-	rule_id: number;
-	quantity: number;
-	upcharge: number;
-	serving_price?: number;
+  order_item_id: number;
+  rule_id: number;
+  quantity: number;
+  upcharge: number;
+  serving_price?: number;
 
-	component?: { component_id: number; name: string };
+  component?: { component_id: number; name: string };
 }
 
 export interface Customer {
-	customer_id?: number;
-	first_name: string;
-	last_name: string;
-	phone: string;
-	email?: string;
-	allow_marketing?: boolean;
+  customer_id?: number;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  email?: string;
+  allow_marketing?: boolean;
 }
 
 export interface OrderMeta {
-	ready_at?: Date | string | null;
-	requested_minutes?: number | null;
-	is_scheduled?: boolean;
-	is_catering?: boolean;
-	is_third_party?: boolean;
-	source?: string;
-	tags?: string[];
+  ready_at?: Date | string | null;
+  requested_minutes?: number | null;
+  is_scheduled?: boolean;
+  is_catering?: boolean;
+  is_third_party?: boolean;
+  source?: string;
+  tags?: string[];
 }
 
 export interface Order {
-	order_id: number;
-	customer: Customer;
-	location_id: number;
-	method_id: number; // kiosk, pos, etc
-	type_id: number; // delivery, pickup, dine-in
-	time_placed: Date; // Unix timestamp
-	time_requested?: number;
-	items: OrderItem[];
-	order_status: number;
-	promo_code?: string;
-	charges: Charge[];
-	subtotal?: number;
-	total?: number;
-	tax?: number;
-	service_fee?: number;
-	discount?: number;
-	meta?: OrderMeta;
+  order_id: number;
+  customer: Customer;
+  location_id: number;
+  method_id: number; // kiosk, pos, etc
+  type_id: number; // delivery, pickup, dine-in
+  time_placed: Date; // Unix timestamp
+  time_requested?: number;
+  items: OrderItem[];
+  order_status: number;
+  promo_code?: string;
+  charges: Charge[];
+  subtotal?: number;
+  total?: number;
+  tax?: number;
+  service_fee?: number;
+  discount?: number;
+  meta?: OrderMeta;
 }
 
 export interface Charge {
-	id?: number;
-	order_id?: number;
-	total: number;
-	subtotal: number;
-	tax: number;
-	tip?: number;
-	discount?: number;
-	service_fee?: number;
-	charge_id?: string;
-	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
-	created_at?: Date;
-	payment_method?: string;
-	refund_amount?: number;
+  id?: number;
+  order_id?: number;
+  total: number;
+  subtotal: number;
+  tax: number;
+  tip?: number;
+  discount?: number;
+  service_fee?: number;
+  charge_id?: string;
+  charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
+  created_at?: Date;
+  payment_method?: string;
+  refund_amount?: number;
 }
 
 export interface Promotion {
-	id?: number;
-	created_at?: string;
-	name: string;
-	description?: string;
-	discount_value: number;
-	promotion_type_id: number;
-	franchise_id?: number;
-	location_id: number | null;
-	customer_group_id?: number;
-	is_automatic: boolean;
-	promo_code: string | null;
-	start_date: Date | null;
-	end_date: Date | null;
-	schedule_details_json: PromotionScheduleDetails;
-	min_purchase_amount?: number | null;
-	min_purchase_quantity?: number | null;
-	discount_target_type: "category" | "item" | "item_variant" | null;
-	discount_target_ids?: number[];
-	is_active: boolean;
+  id?: number;
+  created_at?: string;
+  name: string;
+  description?: string;
+  discount_value: number;
+  promotion_type_id: number;
+  franchise_id?: number;
+  location_id: number | null;
+  customer_group_id?: number;
+  is_automatic: boolean;
+  promo_code: string | null;
+  start_date: Date | null;
+  end_date: Date | null;
+  schedule_details_json: PromotionScheduleDetails;
+  min_purchase_amount?: number | null;
+  min_purchase_quantity?: number | null;
+  discount_target_type: "category" | "item" | "item_variant" | null;
+  discount_target_ids?: number[];
+  is_active: boolean;
 }
 
 export interface PromotionScheduleDetails {
-	days?: number[]; // 1-31 for monthly, 1-7 for weekly
-	interval: "weekly" | "monthly" | "daily";
-	start_time?: string; // daily start time
-	end_time?: string; // daily end time
+  days?: number[]; // 1-31 for monthly, 1-7 for weekly
+  interval: "weekly" | "monthly" | "daily";
+  start_time?: string; // daily start time
+  end_time?: string; // daily end time
 }
 
 // Printer Interfaces
 
 export interface Printer {
-	printer_id: string; // printer's unique identifier
-	interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
-	model?: string; // Printer model name
-	mode: string; // kitchen, pos, kitchen + pos
+  printer_id: string; // printer's unique identifier
+  interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
+  model?: string; // Printer model name
+  mode: string; // kitchen, pos, kitchen + pos
 }
 
 export interface ReceiptTemplate {
-	template_id: number;
-	franchise_id: number;
-	purpose: string;
-	template_name: string;
-	receipt_layout: ReceiptLayout[];
+  template_id: number;
+  franchise_id: number;
+  purpose: string;
+  template_name: string;
+  receipt_layout: ReceiptLayout[];
 }
 
 export interface ReceiptLayout {
-	layout_id: number;
-	template_id: number;
-	component_id: number;
-	display_order: number;
-	properties: JSON;
+  layout_id: number;
+  template_id: number;
+  component_id: number;
+  display_order: number;
+  properties: JSON;
 }
 
 export interface ReceiptComponent {
-	component_id: number;
-	component_type: string;
-	name: string;
-	default_properties: JSON;
+  component_id: number;
+  component_type: string;
+  name: string;
+  default_properties: JSON;
 }
 
 export interface ReceiptComponentProps {
-	order: Order;
-	layout: ReceiptLayout; // contains the properties & metadata
-	component: ReceiptComponent; // contains the default_properties
+  order: Order;
+  layout: ReceiptLayout; // contains the properties & metadata
+  component: ReceiptComponent; // contains the default_properties
 }
 
 export interface Error {
-	message: string;
-	code: string;
-	level: "info" | "warning" | "error";
+  message: string;
+  code: string;
+  level: "info" | "warning" | "error";
 }
 
 export interface StarPrinterSpecs {
-	SeriesName: string;
-	dpi: number;
-	maxWidth: number;
+  SeriesName: string;
+  dpi: number;
+  maxWidth: number;
 }
 
 export interface SavedPrinterPreference {
-	printer: Printer;
-	layout: ReceiptTemplate;
+  printer: Printer;
+  layout: ReceiptTemplate;
 }
 
 export interface MetricRequest {
-	franchiseId: number;
-	metricId: number;
-	locationId?: number[]; // if no location is provided, franchise wide metric
-	startDate: string;
-	endDate: string;
+  franchiseId: number;
+  metricId: number;
+  locationId?: number[]; // if no location is provided, franchise wide metric
+  startDate: string;
+  endDate: string;
 }
 
 // the types of data a single data point can hold
 export type MetricDataTypes =
-	| "number"
-	| "integer"
-	| "string"
-	| "currency"
-	| "date"
-	| "time";
+  | "number"
+  | "integer"
+  | "string"
+  | "currency"
+  | "date"
+  | "time";
 
 export interface DataPoint {
-	metricId: number; // use this to determine type of data
-	franchiseId: number;
-	locationId?: number[];
-	metricRequestIndex?: number;
+  metricId: number; // use this to determine type of data
+  franchiseId: number;
+  locationId?: number[];
+  metricRequestIndex?: number;
 
-	properties: any[];
+  properties: any[];
 }
 
 // defines the metric and the shape of datapoint it returns
 export interface Metric {
-	metricId: number; // metric id in db
-	metricName: string; // name of metric
-	metricTypeId: number;
-	primaryPropertyIndex: number; // index of the primary property in the properties array
-	propertyBeingSorted: number;
-	sortOrder: boolean;
-	properties: {
-		dataName: string;
-		dataType: MetricDataTypes;
-		sortable: boolean;
-	}[];
+  metricId: number; // metric id in db
+  metricName: string; // name of metric
+  metricTypeId: number;
+  primaryPropertyIndex: number; // index of the primary property in the properties array
+  propertyBeingSorted: number;
+  sortOrder: boolean;
+  properties: {
+    dataName: string;
+    dataType: MetricDataTypes;
+    sortable: boolean;
+  }[];
 }
 
 export interface MetricUIDataPoint extends DataPoint {
-	// unformatted values used for sorting / calculations
-	rawProperties?: any[];
+  // unformatted values used for sorting / calculations
+  rawProperties?: any[];
 }
 
 export interface MetricUIData {
-	dataPoints: MetricUIDataPoint[] | null;
-	metricConfig: Metric | null;
-	stats: MetricStats[];
+  dataPoints: MetricUIDataPoint[] | null;
+  metricConfig: Metric | null;
+  stats: MetricStats[];
 }
 
 export interface MetricStats {
-	min: string | number;
-	max: string | number;
-	mean: string | number;
-	stdDev: number;
-	median: string | number;
-	sum: string | number;
-	count: number;
+  min: string | number;
+  max: string | number;
+  mean: string | number;
+  stdDev: number;
+  median: string | number;
+  sum: string | number;
+  count: number;
 }
 
 export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
-	| {
-			id: number;
-			metricId: number;
-			type: "graph";
-			title: string;
-			propertyIndex: number;
-			stat: MetricStatsProperty;
-	  }
-	| {
-			id: number;
-			metricId: number;
-			type: "list";
-			title: string;
-	  };
+  | {
+      id: number;
+      metricId: number;
+      type: "graph";
+      title: string;
+      propertyIndex: number;
+      stat: MetricStatsProperty;
+    }
+  | {
+      id: number;
+      metricId: number;
+      type: "list";
+      title: string;
+    };
 
 export interface RawStats {
-	min: number;
-	max: number;
-	mean: number;
-	stdDev: number;
-	median: number;
-	sum: number;
-	count: number;
+  min: number;
+  max: number;
+  mean: number;
+  stdDev: number;
+  median: number;
+  sum: number;
+  count: number;
 }
 export interface AuthContext {
-	type: "jwt" | "api_key";
-	userId?: string;
-	franchiseId?: number;
-	locationIds: number[]; // Empty array = all locations in franchise
-	role?: string;
+  type: "jwt" | "api_key";
+  userId?: string;
+  franchiseId?: number;
+  locationIds: number[]; // Empty array = all locations in franchise
+  role?: string;
 }
 
 // Device Health & Error Logging
@@ -434,100 +540,100 @@ export type DeviceStatus = "online" | "offline" | "unhealthy";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
 export interface DeviceRecord {
-	device_id: number;
-	device_type: number;
-	location_id: number;
-	device_name: string | null;
-	active: boolean;
-	android_id: string | null;
-	last_seen: string | null;
-	auth_secret_hash?: string | null;
-	auth_user_id?: string | null;
-	app_source?: string | null;
+  device_id: number;
+  device_type: number;
+  location_id: number;
+  device_name: string | null;
+  active: boolean;
+  android_id: string | null;
+  last_seen: string | null;
+  auth_secret_hash?: string | null;
+  auth_user_id?: string | null;
+  app_source?: string | null;
 }
 
 export interface LogEntry {
-	level: "info" | "warn" | "error";
-	message: string;
-	timestamp: string;
+  level: "info" | "warn" | "error";
+  message: string;
+  timestamp: string;
 }
 
 export interface DeviceErrorPayload {
-	stack_trace: string;
-	log_history: LogEntry[];
+  stack_trace: string;
+  log_history: LogEntry[];
 }
 
 export type RecommendationStrategy = "top_items" | "discover";
 
 export interface RecommendationRequest {
-	userKey: string;
-	locationId: number;
-	topK?: number;
-	strategy?: RecommendationStrategy;
-	sampleSize?: number;
-	seed?: number;
+  userKey: string;
+  locationId: number;
+  topK?: number;
+  strategy?: RecommendationStrategy;
+  sampleSize?: number;
+  seed?: number;
 }
 
 export interface RecommendationResult {
-	item: OrderItem;
-	base_item_id: number;
-	final_score?: number;
-	score?: number;
-	probability?: number;
-	ingredient_score?: number;
-	molecular_score?: number;
+  item: OrderItem;
+  base_item_id: number;
+  final_score?: number;
+  score?: number;
+  probability?: number;
+  ingredient_score?: number;
+  molecular_score?: number;
 }
 
 export interface ActivePersonality {
-	name: string;
-	confidence: number;
-	// ML API may return additional personality metadata not yet in the typed contract
-	[key: string]: unknown;
+  name: string;
+  confidence: number;
+  // ML API may return additional personality metadata not yet in the typed contract
+  [key: string]: unknown;
 }
 
 export interface RecommendationMetadata {
-	model?: string;
-	embeddingDim?: number;
-	checkpointPath?: string | null;
-	checkpointName?: string | null;
-	checkpointVersion?: string | null;
-	scorer?: string;
-	servedAt?: string;
-	locationId?: number;
-	[key: string]: unknown;
+  model?: string;
+  embeddingDim?: number;
+  checkpointPath?: string | null;
+  checkpointName?: string | null;
+  checkpointVersion?: string | null;
+  scorer?: string;
+  servedAt?: string;
+  locationId?: number;
+  [key: string]: unknown;
 }
 
 export interface RecommendationResponse {
-	ok: boolean;
-	locationId: number;
-	strategy: RecommendationStrategy;
-	recommendations: RecommendationResult[];
-	metadata?: RecommendationMetadata | null;
-	activePersonality?: ActivePersonality | null;
+  ok: boolean;
+  locationId: number;
+  strategy: RecommendationStrategy;
+  recommendations: RecommendationResult[];
+  metadata?: RecommendationMetadata | null;
+  activePersonality?: ActivePersonality | null;
 }
 
 export interface DeviceWithHealth extends DeviceRecord {
-	status: DeviceStatus | "unknown";
-	failure_reason: string | null;
+  status: DeviceStatus | "unknown";
+  failure_reason: string | null;
 }
 
 export interface DeviceHealthRow {
-	id: number;
-	device_id: number;
-	location_id: number | null;
-	status: DeviceStatus;
-	failure_reason: string | null;
-	created_at: string;
+  id: number;
+  device_id: number;
+  location_id: number | null;
+  status: DeviceStatus;
+  failure_reason: string | null;
+  created_at: string;
 }
 
 export interface DeviceError {
-	id: number;
-	device_id: number;
-	location_id: number | null;
-	app_source: string;
-	app_version: string;
-	error_message: string;
-	payload: DeviceErrorPayload;
-	critical: boolean;
-	created_at: string;
+  id: number;
+  device_id: number;
+  location_id: number | null;
+  app_source: string;
+  app_version: string;
+  error_message: string;
+  payload: DeviceErrorPayload;
+  critical: boolean;
+  created_at: string;
 }
