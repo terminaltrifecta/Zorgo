@@ -109,6 +109,15 @@ export function createVisibilityNeverNode(): VisibilityConstantNode {
   };
 }
 
+export function createVisibilityAlwaysNode(): VisibilityConstantNode {
+  return {
+    id: createVisibilityNodeId(),
+    type: "constant",
+    keyword: "always",
+    value: true,
+  };
+}
+
 export function buildVisibilityEvaluationContext(input?: {
   date?: Date;
   platform?: VisibilityPlatform;
@@ -180,13 +189,14 @@ export function getVisibilityPlatformOptions(): Array<{
 }
 
 export function getVisibilityRuleVariableOptions(): Array<{
-  value: VisibilityRuleNode["variable"] | "never";
+  value: VisibilityRuleNode["variable"] | "never" | "always";
   label: string;
 }> {
   return [
     { value: "dayOfWeek", label: "Day of Week" },
     { value: "currentTime", label: "Current Time" },
     { value: "platform", label: "Platform" },
+    { value: "always", label: "Always" },
     { value: "never", label: "Never" },
   ];
 }
@@ -358,7 +368,7 @@ function evaluateRule(
 
 function summarizeNode(node: VisibilityConditionNode): string {
   if (node.type === "constant") {
-    return "Never show";
+    return node.keyword === "always" ? "Always" : "Never show";
   }
 
   if (node.type === "rule") {

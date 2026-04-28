@@ -2,21 +2,21 @@
 
 import React, { useEffect, useState, Suspense } from "react";
 import {
-	MenuStore,
-	LocationStore,
-	BrandingStore,
-	PaymentStore,
-	ZorgoConfig,
-	WebsiteCoreStore,
-	RecommendationStore,
+  MenuStore,
+  LocationStore,
+  BrandingStore,
+  PaymentStore,
+  ZorgoConfig,
+  WebsiteCoreStore,
+  RecommendationStore,
 } from "@zorgo/universal";
 import { useTracking } from "../hooks/useTracking";
 import { CookieConsent } from "./CookieConsent";
 
 // useSearchParams inside useTracking needs its own Suspense boundary in the App Router.
 function TrackingWithSearchParams() {
-	useTracking();
-	return null;
+  useTracking();
+  return null;
 }
 
 /**
@@ -26,70 +26,74 @@ function TrackingWithSearchParams() {
  * @param children - The children to render
  */
 export function ZorgoProvider({
-	apiKey,
-	configProp,
-	children,
+  apiKey,
+  configProp,
+  children,
 }: {
-	apiKey?: string;
-	configProp?: ZorgoConfig;
-	children: React.ReactNode;
+  apiKey?: string;
+  configProp?: ZorgoConfig;
+  children: React.ReactNode;
 }) {
-	apiKey = apiKey || process.env.NEXT_PUBLIC_ZORGO_API_KEY;
+  apiKey = apiKey || process.env.NEXT_PUBLIC_ZORGO_API_KEY;
 
-	if (!apiKey) {
-		throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
-	}
+  if (!apiKey) {
+    throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
+  }
 
-	const franchiseId = LocationStore((state) => state.franchiseId);
-	const [trackingReady, setTrackingReady] = useState(false);
+  const franchiseId = LocationStore((state) => state.franchiseId);
+  const [trackingReady, setTrackingReady] = useState(false);
 
-	useEffect(() => {
-		LocationStore.getState().initialize({ apiKey });
-		WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
-	}, [apiKey]);
+  useEffect(() => {
+    LocationStore.getState().initialize({ apiKey });
+    WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
+  }, [apiKey]);
 
-	// Mount tracking only after franchise ID is resolved so every event is
-	// correctly attributed. Fall back after 2 s in case the lookup fails.
-	useEffect(() => {
-		if (franchiseId) setTrackingReady(true);
-	}, [franchiseId]);
+  // Mount tracking only after franchise ID is resolved so every event is
+  // correctly attributed. Fall back after 2 s in case the lookup fails.
+  useEffect(() => {
+    if (franchiseId) setTrackingReady(true);
+  }, [franchiseId]);
 
-	useEffect(() => {
-		const t = setTimeout(() => setTrackingReady(true), 2000);
-		return () => clearTimeout(t);
-	}, []);
+  useEffect(() => {
+    const t = setTimeout(() => setTrackingReady(true), 2000);
+    return () => clearTimeout(t);
+  }, []);
 
-	useEffect(() => {
-		if (!franchiseId) return;
-		MenuStore.getState().start(franchiseId);
-		BrandingStore.getState().initialize();
-	}, [franchiseId]);
+  useEffect(() => {
+    if (!franchiseId) return;
+    MenuStore.getState().start({
+      franchiseId,
+      platform: "website",
+      visibilityMode: "runtime",
+    });
+    BrandingStore.getState().initialize();
+  }, [franchiseId]);
 
-	const selectedLocation = LocationStore((state) => state.selectedLocation);
-	useEffect(() => {
-		if (!selectedLocation) return;
-		PaymentStore.getState().start(apiKey);
-	}, [selectedLocation]);
+  const selectedLocation = LocationStore((state) => state.selectedLocation);
+  useEffect(() => {
+    if (!selectedLocation) return;
+    PaymentStore.getState().start(apiKey);
+  }, [selectedLocation]);
 
-	const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
-	useEffect(() => {
-		if (!selectedLocation || !userKey) return;
-		RecommendationStore.getState().fetchRecommendations({
-			userKey,
-			locationId: selectedLocation.location_id,
-			topK: 5,
-		});
-	}, [selectedLocation, userKey]);
+  const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
+  useEffect(() => {
+    if (!selectedLocation || !userKey) return;
+    RecommendationStore.getState().fetchRecommendations({
+      userKey,
+      locationId: selectedLocation.location_id,
+      topK: 5,
+    });
+  }, [selectedLocation, userKey]);
 
-	return (
-		<>
-			{trackingReady && (
-				<Suspense>
-					<TrackingWithSearchParams />
-				</Suspense>
-			)}
-			<CookieConsent />
-			{children}
-		</>
-	);
+  return (
+    <>
+      {trackingReady && (
+        <Suspense>
+          <TrackingWithSearchParams />
+        </Suspense>
+      )}
+      <CookieConsent />
+      {children}
+    </>
+  );
 }

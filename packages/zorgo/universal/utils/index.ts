@@ -28,6 +28,7 @@ export { default as testOrder } from "./testOrder.json";
 export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 export {
   VisibilityConditionError,
+  createVisibilityAlwaysNode,
   buildVisibilityEvaluationContext,
   createVisibilityConditionDocument,
   createVisibilityGroupNode,

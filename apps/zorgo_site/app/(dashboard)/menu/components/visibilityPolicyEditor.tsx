@@ -13,6 +13,7 @@ import { ChevronDown, Link2, Plus, Trash2, Waypoints } from "lucide-react";
 import {
   VisibilityConditionDocument,
   VisibilityConditionError,
+  VisibilityEffect,
   VisibilityConditionGroup,
   VisibilityConditionGroupAssignment,
   VisibilityConditionGroupNode,
@@ -21,6 +22,7 @@ import {
   VisibilityPlatform,
   VisibilityRuleNode,
   buildVisibilityEvaluationContext,
+  createVisibilityAlwaysNode,
   createVisibilityConditionDocument,
   createVisibilityGroupNode,
   createVisibilityNeverNode,
@@ -236,6 +238,7 @@ export function VisibilityPolicyEditor({
     const assignment =
       await MenuManagementStore.getState().attachVisibilityConditionGroup(
         created.id,
+        "exclude",
         directTarget.kind === "item" ? directTarget.value : undefined,
         directTarget.kind === "base_item" ? directTarget.value : undefined,
         directTarget.kind === "category" ? directTarget.value : undefined,
@@ -258,6 +261,7 @@ export function VisibilityPolicyEditor({
     const assignment =
       await MenuManagementStore.getState().attachVisibilityConditionGroup(
         groupId,
+        "exclude",
         directTarget.kind === "item" ? directTarget.value : undefined,
         directTarget.kind === "base_item" ? directTarget.value : undefined,
         directTarget.kind === "category" ? directTarget.value : undefined,
@@ -424,6 +428,7 @@ export function VisibilityPolicyEditor({
                 <EditableGroupCard
                   key={assignment.id}
                   draft={draft}
+                  effect={assignment.effect}
                   onChange={(nextDraft) =>
                     setDrafts((current) => ({
                       ...current,
@@ -475,11 +480,13 @@ export function VisibilityPolicyEditor({
 
 function EditableGroupCard({
   draft,
+  effect,
   onChange,
   onSave,
   onDetach,
 }: {
   draft: DraftState;
+  effect: VisibilityEffect;
   onChange: (draft: DraftState) => void;
   onSave: () => void;
   onDetach: () => void;
@@ -487,13 +494,13 @@ function EditableGroupCard({
   const validation = useMemo(() => {
     try {
       validateVisibilityConditionDocument(draft.condition);
-      const preview = evaluateVisibilityCondition(
+      const isActive = evaluateVisibilityCondition(
         draft.condition,
         buildVisibilityEvaluationContext({ platform: draft.platform }),
       );
       return {
         error: null,
-        preview,
+        isActive,
         summary: summarizeVisibilityCondition(draft.condition),
       };
     } catch (error) {
@@ -502,7 +509,7 @@ function EditableGroupCard({
           error instanceof VisibilityConditionError
             ? error.message
             : "This condition group is invalid.",
-        preview: null as boolean | null,
+        isActive: null as boolean | null,
         summary: null as string | null,
       };
     }
@@ -576,7 +583,7 @@ function EditableGroupCard({
           <>
             <div className="text-white/60">{validation.summary}</div>
             <div className="text-[#b8f7cf]">
-              Preview right now: {validation.preview ? "renders" : "hidden"}.
+              {describeAssignmentPreview(effect, validation.isActive)}
             </div>
           </>
         )}
@@ -770,6 +777,20 @@ function ConditionGroupNodeEditor({
           onClick={() =>
             onChange({
               ...node,
+              children: [...node.children, createVisibilityAlwaysNode()],
+            })
+          }
+          className="rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white/85 hover:bg-white/5"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Plus className="h-4 w-4" />
+            Add Always
+          </span>
+        </Button>
+        <Button
+          onClick={() =>
+            onChange({
+              ...node,
               children: [...node.children, createVisibilityNeverNode()],
             })
           }
@@ -807,7 +828,9 @@ function ConditionNodeEditor({
   if (node.type === "constant") {
     return (
       <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-lighterBg/40 p-4">
-        <div className="font-semibold text-white">Never show</div>
+        <div className="font-semibold text-white">
+          {node.keyword === "always" ? "Always" : "Never show"}
+        </div>
         <Button
           onClick={onRemove}
           className="rounded-full border border-red-400/25 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-500/10"
@@ -840,6 +863,10 @@ function RuleNodeEditor({
             value={node.variable}
             options={variableOptions}
             onChange={(value) => {
+              if (value === "always") {
+                onChange(createVisibilityAlwaysNode());
+                return;
+              }
               if (value === "never") {
                 onChange(createVisibilityNeverNode());
                 return;
@@ -1158,6 +1185,23 @@ function labelForPlatform(platform: VisibilityPlatform): string {
     platformOptions.find((option) => option.value === platform)?.label ??
     platform
   );
+}
+
+function describeAssignmentPreview(
+  effect: VisibilityEffect,
+  isActive: boolean | null,
+): string {
+  if (isActive == null) {
+    return "Preview unavailable.";
+  }
+
+  if (isActive) {
+    return effect === "include"
+      ? "Preview right now: this rule is active and forces rendering."
+      : "Preview right now: this rule is active and hides this target.";
+  }
+
+  return "Preview right now: this rule is inactive, so visibility falls back to default or inherited rules.";
 }
 
 function createNextGroupName(

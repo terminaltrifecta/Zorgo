@@ -8,6 +8,7 @@ import {
   RuleComponent,
   RuleItem,
   VisibilityConditionDocument,
+  VisibilityEffect,
   VisibilityConditionGroup,
   VisibilityConditionGroupAssignment,
   VisibilityPlatform,
@@ -96,9 +97,14 @@ interface MenuManagementState {
   }) => Promise<VisibilityConditionGroupAssignment[]>;
   attachVisibilityConditionGroup: (
     visibility_condition_group_id: number,
+    effect?: VisibilityEffect,
     item_id?: number,
     base_item_id?: number,
     category_id?: number,
+  ) => Promise<VisibilityConditionGroupAssignment | null>;
+  updateVisibilityAssignment: (
+    assignmentId: number,
+    patch: Pick<VisibilityConditionGroupAssignment, "effect">,
   ) => Promise<VisibilityConditionGroupAssignment | null>;
   detachVisibilityConditionGroup: (assignmentId: number) => Promise<void>;
   clearVisibilityAssignments: (
@@ -851,6 +857,7 @@ const MenuManagementStore = create<MenuManagementState>()(
 
     attachVisibilityConditionGroup: async (
       visibility_condition_group_id,
+      effect = "exclude",
       item_id,
       base_item_id,
       category_id,
@@ -907,6 +914,7 @@ const MenuManagementStore = create<MenuManagementState>()(
         .from("visibility_condition_group_assignments")
         .insert({
           visibility_condition_group_id,
+          effect,
           item_id: item_id ?? null,
           base_item_id: base_item_id ?? null,
           category_id: category_id ?? null,
@@ -922,6 +930,30 @@ const MenuManagementStore = create<MenuManagementState>()(
       if (error) {
         console.error(
           "[MENU MANAGEMENT] Failed to attach visibility condition group",
+          error,
+        );
+        return null;
+      }
+
+      return data as VisibilityConditionGroupAssignment;
+    },
+
+    updateVisibilityAssignment: async (assignmentId, patch) => {
+      const { data, error } = await supabase
+        .from("visibility_condition_group_assignments")
+        .update(patch)
+        .eq("id", assignmentId)
+        .select(
+          `
+          *,
+          visibility_condition_groups (*)
+        `,
+        )
+        .single();
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to update visibility assignment",
           error,
         );
         return null;

@@ -58,6 +58,8 @@ export function getLocationDisplayName(location: Location): string {
 }
 
 export type VisibilityPlatform = "website" | "kiosk" | "pos";
+export type VisibilityEffect = "include" | "exclude";
+export type MenuVisibilityMode = "runtime" | "preview" | "editor";
 
 export type VisibilityVariable = "dayOfWeek" | "currentTime" | "platform";
 
@@ -122,7 +124,7 @@ export interface VisibilityConstantNode {
   id: string;
   type: "constant";
   value: boolean;
-  keyword: "never";
+  keyword: "never" | "always";
 }
 
 export type VisibilityConditionNode =
@@ -150,6 +152,7 @@ export interface VisibilityConditionGroup {
 export interface VisibilityConditionGroupAssignment {
   id: number;
   visibility_condition_group_id: number;
+  effect: VisibilityEffect;
   category_id?: number | null;
   base_item_id?: number | null;
   item_id?: number | null;
@@ -161,6 +164,12 @@ export interface VisibilityEvaluationContext {
   dayOfWeek: VisibilityDayCode;
   currentTime: string;
   platform: VisibilityPlatform;
+}
+
+export interface MenuStoreStartOptions {
+  franchiseId?: number;
+  platform?: VisibilityPlatform;
+  visibilityMode?: MenuVisibilityMode;
 }
 
 export interface Category {
