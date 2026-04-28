@@ -97,7 +97,7 @@ export default function PromotionsPage() {
 	const atEnd = page * messagesPerPage + messagesPerPage >= messages.length;
 
 	return (
-		<div className="w-full min-h-screen bg-primaryBg text-white -mx-4 sm:-mx-6 lg:-mx-8 -my-4 sm:-my-6 lg:-my-8 px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
+		<div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
 				<div className="flex flex-col gap-2">
 					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">

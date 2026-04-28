@@ -15,10 +15,13 @@ import {
     Cake,
     Bot,
     TabletSmartphone,
+    MenuIcon,
+    XIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
 import { FranchiseSelector } from "./FranchiseSelector";
+import { twMerge } from "tailwind-merge";
 
 interface SidebarProps {
     children: React.ReactNode;
@@ -74,6 +77,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const [isHovered, setIsHovered] = useState(false);
     const [isPinned, setIsPinned] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const [mobileExpanded, setMobileExpanded] = useState(false);
     const router = useRouter();
     const pathname = usePathname();
 
@@ -107,10 +111,10 @@ export default function Sidebar({ children }: SidebarProps) {
     );
 
     return (
-        <div className="flex min-h-screen">
-            {/* Sidebar */}
+        <div className="flex min-h-screen w-full overflow-x-hidden">
+            {/* Sidebar, hidden on mobile*/}
             <div
-                className="fixed bg-darkerBg left-0 top-0 shadow-lg transition-all duration-200 z-50 flex flex-col h-screen border-r border-faintWhite"
+                className="fixed bg-darkerBg left-0 top-0 shadow-lg transition-all duration-200 z-50 flex flex-col h-screen border-r border-faintWhite hidden lg:flex"
                 style={{
                     width: isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
                 }}
@@ -197,8 +201,62 @@ export default function Sidebar({ children }: SidebarProps) {
                 <FranchiseSelector isExpanded={isExpanded} />
             </div>
 
+            {/* Mobile menu */}
+            <div
+                className={twMerge(
+                    "fixed bottom-0 left-0 right-0 bg-darkerBg w-full h-full z-50 flex flex-col justify-center transition-all duration-200 lg:hidden",
+                    mobileExpanded ? "translate-y-0" : "translate-y-full",
+                )}
+            >
+                {menuItems.map((item) => {
+                    const IconComponent = item.icon;
+                    const isActive =
+                        pathname === item.route ||
+                        pathname.startsWith(item.route + "/");
+
+                    return (
+                        <button
+                            key={item.route}
+                            onClick={() => {
+                                setSelectedTab(item.route);
+                                setMobileExpanded(false);
+                            }}
+                            className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${
+                                isActive ? "bg-lighterBg" : ""
+                            }`}
+                        >
+                            <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
+                                <IconComponent
+                                    size={20}
+                                    aria-hidden="true"
+                                    className={isActive ? "" : "opacity-50"}
+                                />
+                            </div>
+
+                            <span
+                                className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
+                                    isActive ? "opacity-100" : "opacity-50"
+                                } `}
+                            >
+                                {item.title}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+            {/* Mobile menu toggle button */}
+            <button
+                className="fixed bottom-4 right-4 z-50 bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border border-faintWhite lg:hidden"
+                onClick={() => setMobileExpanded(!mobileExpanded)}
+            >
+                {mobileExpanded ? (
+                    <XIcon className="w-8 h-8 text-white" />
+                ) : (
+                    <MenuIcon className="w-8 h-8 text-white" />
+                )}
+            </button>
             {/* Main Content */}
-            <div className="flex-1 w-full ml-[60px]">{children}</div>
+            <div className="flex-1 min-w-0 w-full lg:ml-[60px]">{children}</div>
         </div>
     );
 }
