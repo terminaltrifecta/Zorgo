@@ -14,6 +14,7 @@ import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
 import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
+import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
@@ -38,7 +39,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   // Subscribe to workingData from store
   const workingItem = useModalStore(
-    (state) => state.stack[state.stack.length - 1]?.workingData
+    (state) => state.stack[state.stack.length - 1]?.workingData,
   ) as MenuItem | undefined;
 
   const [query, setQuery] = useState("");
@@ -48,7 +49,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   const cateringCategory = useMemo(
     () => categories.find((c) => c.name?.trim().toLowerCase() === "catering"),
-    [categories]
+    [categories],
   );
 
   const allowedCategories = useMemo(() => {
@@ -57,7 +58,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     }
     // Prevent normal menu items from being moved into the reserved Catering category.
     return categories.filter(
-      (c) => c.name?.trim().toLowerCase() !== "catering"
+      (c) => c.name?.trim().toLowerCase() !== "catering",
     );
   }, [categories, isCateringMode, cateringCategory]);
 
@@ -75,7 +76,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     setWorkingData(
       isCateringMode && cateringCategory
         ? { ...fresh, category_id: cateringCategory.category_id }
-        : fresh
+        : fresh,
     );
   }, [
     workingItem,
@@ -98,7 +99,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   // Derived values
   const filteredCategories = allowedCategories.filter((c) =>
-    c.name.toLowerCase().includes(query.toLowerCase())
+    c.name.toLowerCase().includes(query.toLowerCase()),
   );
 
   const numVariants = workingItem?.variants.length;
@@ -112,7 +113,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
   const currentCategory = useMemo(() => {
     return (
       allowedCategories.find(
-        (c) => c.category_id === workingItem?.category_id
+        (c) => c.category_id === workingItem?.category_id,
       ) ||
       allowedCategories.find((c) => c.category_id === categoryId) ||
       ({ name: "Select a Category", rules: [] } as unknown as Category)
@@ -215,7 +216,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                     aria-label="Category"
                     displayValue={(category_id: number) =>
                       allowedCategories.find(
-                        (c) => c.category_id === category_id
+                        (c) => c.category_id === category_id,
                       )?.name || "No category found"
                     }
                     onChange={(event) => setQuery(event.target.value)}
@@ -332,11 +333,15 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
+        <VisibilityPolicyEditor
+          baseItemId={originalItem?.base_item_id}
+          categoryId={originalItem?.category_id}
+          targetName={workingItem.name || "this item"}
+        />
+
         {/* Image Upload Section */}
         {originalItem && (
-          <ItemImageUpload
-            baseItemId={originalItem.base_item_id}
-          />
+          <ItemImageUpload baseItemId={originalItem.base_item_id} />
         )}
 
         {/* Variants Section */}
@@ -349,7 +354,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                   openItemVariantModal(
                     workingItem.base_item_id,
                     undefined,
-                    currentCategory.category_id
+                    currentCategory.category_id,
                   )
                 }
                 className="p-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
@@ -375,7 +380,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                       openItemVariantModal(
                         workingItem.base_item_id,
                         variant.item_id,
-                        currentCategory.category_id
+                        currentCategory.category_id,
                       )
                     }
                   >
@@ -493,14 +498,10 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
 type UploadStatus = "idle" | "uploading" | "processing" | "done" | "error";
 
-function ItemImageUpload({
-  baseItemId,
-}: {
-  baseItemId: number;
-}) {
-
+function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
   const imagePath = MenuStore(
-    (state) => state.items.find((i) => i.base_item_id === baseItemId)?.image_path
+    (state) =>
+      state.items.find((i) => i.base_item_id === baseItemId)?.image_path,
   );
 
   const [status, setStatus] = useState<UploadStatus>("idle");
@@ -514,7 +515,7 @@ function ItemImageUpload({
       setSignedUrl(null);
       return;
     }
-    
+
     let cancelled = false;
     supabase.storage
       .from("product-images")
@@ -527,7 +528,9 @@ function ItemImageUpload({
         }
         setSignedUrl(data.signedUrl);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [imagePath]);
 
   const displayUrl = previewUrl || signedUrl;
@@ -564,7 +567,7 @@ function ItemImageUpload({
         setError(err.message || "Upload failed");
       }
     },
-    [baseItemId, previewUrl]
+    [baseItemId, previewUrl],
   );
 
   const handleDrop = useCallback(
@@ -573,7 +576,7 @@ function ItemImageUpload({
       const file = e.dataTransfer.files[0];
       if (file && file.type.startsWith("image/")) handleFileSelect(file);
     },
-    [handleFileSelect]
+    [handleFileSelect],
   );
 
   const handleInputChange = useCallback(
@@ -581,7 +584,7 @@ function ItemImageUpload({
       const file = e.target.files?.[0];
       if (file) handleFileSelect(file);
     },
-    [handleFileSelect]
+    [handleFileSelect],
   );
 
   useEffect(() => {
@@ -635,9 +638,7 @@ function ItemImageUpload({
         ) : (
           <div className="flex flex-col items-center gap-2 text-white/50">
             <ImagePlus size={40} />
-            <span className="text-sm">
-              Click or drag an image here
-            </span>
+            <span className="text-sm">Click or drag an image here</span>
           </div>
         )}
 

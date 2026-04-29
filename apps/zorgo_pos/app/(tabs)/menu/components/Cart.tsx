@@ -1,6 +1,6 @@
 import "../../../../global.css";
 import { Text, View, Pressable, FlatList } from "react-native";
-import { memo, useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { MenuStore, RuleSelection } from "@zorgo/universal";
 import { CartStore, OrderItem } from "@zorgo/universal";
 import { openEditItemModal } from "../../../components/ModalMounter";
@@ -104,6 +104,31 @@ export default function Cart() {
         return lookup;
     }, [items]);
 
+    const renderItem = useCallback(
+        ({ item, index }: { item: OrderItem; index: number }) => (
+            <CartItem
+                item={item}
+                onPress={() => {
+                    const resolved = variantLookup.get(item.item_id);
+                    if (resolved?.baseItemId && resolved.variant) {
+                        openEditItemModal(
+                            resolved.variant,
+                            resolved.baseItemId,
+                            item,
+                            index,
+                        );
+                        return;
+                    }
+                    console.warn(
+                        "[POS] Could not resolve variant/baseItemId for cart item",
+                        { item_id: item.item_id },
+                    );
+                }}
+            />
+        ),
+        [variantLookup],
+    );
+
     return (
         <View className="flex-1">
             {cartItems.length === 0 ? (
@@ -129,27 +154,7 @@ export default function Cart() {
                     maxToRenderPerBatch={8}
                     windowSize={5}
                     removeClippedSubviews
-                    renderItem={({ item, index }) => (
-                        <CartItem
-                            item={item}
-                            onPress={() => {
-                                const resolved = variantLookup.get(item.item_id);
-                                if (resolved?.baseItemId && resolved.variant) {
-                                    openEditItemModal(
-                                        resolved.variant,
-                                        resolved.baseItemId,
-                                        item,
-                                        index,
-                                    );
-                                    return;
-                                }
-                                console.warn(
-                                    "[POS] Could not resolve variant/baseItemId for cart item",
-                                    { item_id: item.item_id },
-                                );
-                            }}
-                        />
-                    )}
+                    renderItem={renderItem}
                 />
             )}
         </View>

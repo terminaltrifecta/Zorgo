@@ -37,6 +37,7 @@ export default function SearchBar({
             </View>
             <FlatList
                 data={categories}
+                keyExtractor={(item) => item}
                 horizontal={true}
                 renderItem={({ item, index }) => (
                     <Pressable

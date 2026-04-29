@@ -12,9 +12,9 @@ export default function DashboardLayout({
 }) {
     return (
         <Sidebar>
-            <div className="flex min-h-screen flex-col">
+            <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden">
                 <AgentAlertsDialog />
-                <div className="flex-1 p-4 sm:p-6 lg:p-16 bg-primaryBg">
+                <div className="flex-1 min-w-0 bg-primaryBg p-4 sm:p-6 lg:p-16">
                     {children}
                 </div>
                 <div className="mt-auto px-4 sm:px-6 lg:px-8">

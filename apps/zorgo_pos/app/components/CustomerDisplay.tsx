@@ -7,7 +7,6 @@ import {
 	ActivityIndicator,
 	Image,
 } from "react-native";
-import Animated from "react-native-reanimated";
 import { usePathname } from "expo-router";
 import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
 
@@ -262,7 +261,7 @@ const ProcessingView = React.memo(({ branding }: { branding: FranchiseBranding }
 const SwipeView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
 	return (
 		<View style={styles.centeredFill}>
-			<Animated.Image
+			<Image
 				source={require("../payment/assets/contactless.png")}
 				style={styles.contactlessImage}
 			/>

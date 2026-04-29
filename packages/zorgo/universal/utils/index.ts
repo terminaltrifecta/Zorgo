@@ -1,12 +1,12 @@
 export {
-	calculateOrderTotal,
-	calculateItemPrice,
-	aggergateCharges,
-	getPromoDiscount,
-	calculatePromoDiscount,
-	TAX_RATE,
-	SERVICE_FEE_RATE,
-	calculateDisplayTotalBeforeTip,
+  calculateOrderTotal,
+  calculateItemPrice,
+  aggergateCharges,
+  getPromoDiscount,
+  calculatePromoDiscount,
+  TAX_RATE,
+  SERVICE_FEE_RATE,
+  calculateDisplayTotalBeforeTip,
 } from "./priceUtils";
 export * from "./supabase";
 
@@ -14,18 +14,35 @@ export { getOrder, getOrderCharges, getOrderMethod } from "./orderUtils";
 export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
 export { localDayOrderBounds } from "./ordersTimeRange";
 export {
-	menuItemNameToSlug,
-	buildSlugParam,
-	buildSlugParamsFromNames,
-	getBaseMenuSlugRecordsByApiKey,
-	getBaseMenuSlugParamsByApiKey,
-	getBaseMenuSlugRecordBySlug,
-	type BaseMenuSlugRecord,
-	type MenuSlugParam,
+  menuItemNameToSlug,
+  buildSlugParam,
+  buildSlugParamsFromNames,
+  getBaseMenuSlugRecordsByApiKey,
+  getBaseMenuSlugParamsByApiKey,
+  getBaseMenuSlugRecordBySlug,
+  type BaseMenuSlugRecord,
+  type MenuSlugParam,
 } from "./menuSlugs";
 
 export { default as testOrder } from "./testOrder.json";
+export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 export {
-	trackPosTelemetry,
-	type PosTelemetryArea,
-} from "./trackPosTelemetry";
+  VisibilityConditionError,
+  createVisibilityAlwaysNode,
+  buildVisibilityEvaluationContext,
+  createVisibilityConditionDocument,
+  createVisibilityGroupNode,
+  createVisibilityNeverNode,
+  createVisibilityRuleNode,
+  createVisibilityNodeId,
+  describeVisibilityConditionGroup,
+  evaluateVisibilityCondition,
+  getDayOperatorOptions,
+  getPlatformOperatorOptions,
+  getVisibilityDayOptions,
+  getVisibilityPlatformOptions,
+  getVisibilityRuleVariableOptions,
+  getTimeOperatorOptions,
+  summarizeVisibilityCondition,
+  validateVisibilityConditionDocument,
+} from "./visibilityConditions";

@@ -1,6 +1,7 @@
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import type { MenuItem as MenuItemType } from "@zorgo/universal";
 import { Pressable, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 /** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */
@@ -22,6 +23,10 @@ function MenuItem({
     onPress,
     placeholder,
 }: MenuItemProps) {
+    const handlePressIn = useCallback(() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }, []);
+
     if (placeholder) {
         return (
             <Pressable
@@ -42,6 +47,7 @@ function MenuItem({
     return (
         <AnimatedButton
             onPress={onPress}
+            onPressIn={handlePressIn}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
             style={{ ...TILE_SHELL, elevation: 10 }}
         >

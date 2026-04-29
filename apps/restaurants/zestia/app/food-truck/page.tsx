@@ -13,6 +13,35 @@ export default function FoodTruck() {
             <GoogleMapsScript />
             <div className="w-full h-full space-y-8 p-6">
 
+
+                <div className="w-[90vw] mx-auto space-y-4">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-stone-400">
+                        By default, our truck includes
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
+                            <p className="font-bold text-stone-800">Gyros</p>
+                            <p className="text-sm text-stone-500 leading-relaxed">
+                                Hand-cut meat wrapped in hand-pressed golden pita, topped with vegetables and house-made YCG.
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
+                            <p className="font-bold text-stone-800">Bowls</p>
+                            <p className="text-sm text-stone-500 leading-relaxed">
+                                Served on a golden bed of seasoned rice pilaf. Same great flavors without the mess.
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
+                            <p className="font-bold text-stone-800">French Fries</p>
+                            <p className="text-sm text-stone-500 leading-relaxed">
+                                Crispy, golden, and crunchy. No Greek meal is complete without them.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <FoodTruckQuoteForm />
+
                 <div className="w-[90vw] mx-auto overflow-hidden rounded-lg bg-zestia-red-500 flex flex-col md:flex-row">
 
 
@@ -33,33 +62,6 @@ export default function FoodTruck() {
 
                 </div>
 
-                <div className="w-[90vw] mx-auto space-y-4">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-stone-400">
-                        By default, our truck includes
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
-                            <p className="font-bold text-stone-800">Gyros</p>
-                            <p className="text-sm text-stone-500 leading-relaxed">
-                                Hand-cut meat wrapped in hand-pressed golden pita, topped with vegetables and house-made Greek sauces.
-                            </p>
-                        </div>
-                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
-                            <p className="font-bold text-stone-800">Bowls</p>
-                            <p className="text-sm text-stone-500 leading-relaxed">
-                                Served on a golden bed of seasoned rice pilaf. Same great flavors without the mess.
-                            </p>
-                        </div>
-                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
-                            <p className="font-bold text-stone-800">French Fries</p>
-                            <p className="text-sm text-stone-500 leading-relaxed">
-                                Crispy, golden, and crunchy. No Greek meal is complete without them.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <FoodTruckQuoteForm />
 
             </div>
 

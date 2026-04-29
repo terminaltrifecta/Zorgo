@@ -1,5 +1,5 @@
 import { useRouter, useLocalSearchParams, Href } from "expo-router";
-import { Text, View, TouchableOpacity, Image, StyleSheet } from "react-native";
+import { Text, View, Pressable, Image, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import { SessionStore } from "@zorgo/native/store";
@@ -42,20 +42,24 @@ export default function Failure() {
 				</Text>
 
 				<View className="w-3/4 gap-2 flex flex-row">
-					<TouchableOpacity
+					<Pressable
 						className="flex-1 p-4 bg-white rounded-lg"
-						onPress={handleTryAgain}>
+						onPress={handleTryAgain}
+						style={({ pressed }) => pressed && { opacity: 0.8 }}
+					>
 						<Text className="text-black text-xl font-bold text-center">
 							Try again
 						</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
+					</Pressable>
+					<Pressable
 						className="flex-1 p-4 bg-black rounded-lg"
-						onPress={handleCancel}>
+						onPress={handleCancel}
+						style={({ pressed }) => pressed && { opacity: 0.8 }}
+					>
 						<Text className="text-white text-xl font-bold text-center">
 							Cancel
 						</Text>
-					</TouchableOpacity>
+					</Pressable>
 				</View>
 			</View>
 		</SafeAreaView>

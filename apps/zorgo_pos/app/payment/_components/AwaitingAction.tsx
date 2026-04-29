@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView } from "react-native";
+import { KeyboardAvoidingView, Platform } from "react-native";
 import BackButton from "../../components/BackButton";
 import { View } from "react-native";
 import PaymentOptionButtons from "./PaymentOptionButtons";
@@ -30,7 +30,7 @@ export default function AwaitingAction({ handleCancel,
 
     return (
         <KeyboardAvoidingView
-            behavior="padding"
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
             className="flex-1 p-8"
             style={{ backgroundColor: "#32323C" }}
         >
