@@ -56,7 +56,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import useLogStore from "../../universal/store/LogStore";
 import { buildPosSignal } from "../utils/posHealthChecks";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
-import { ensureAndroidLocationServicesEnabled } from "../utils/androidBlePermissions";
+import {
+	ensureAndroidBlePermissions,
+	ensureAndroidLocationServicesEnabled,
+} from "../utils/androidBlePermissions";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -908,6 +911,10 @@ const usePrintStore = create<PrintState>()(
 				InterfaceTypeEnum?.Lan,
 				InterfaceTypeEnum?.Usb,
 				InterfaceTypeEnum?.Bluetooth,
+				// BluetoothLE discovery is only supported by the Star SDK on iOS.
+				// Passing it on Android throws StarIO10ArgumentError and can disrupt
+				// other BLE connections (e.g. the Stripe card reader).
+				Platform.OS === "ios" ? InterfaceTypeEnum?.BluetoothLE : undefined,
 			].filter(Boolean),
 			error: null,
 			discoveryTimeout: 10000,
@@ -941,7 +948,13 @@ const usePrintStore = create<PrintState>()(
 					set({ manager: null });
 				}
 
-				set({ status: "uninitialized" });
+				// Reset discovered list to the saved-BT stubs only so stale LAN/USB
+				// entries from a previous session don't mask a "nothing found" result.
+				const fromSaved = rebuildDiscoveredFromSavedBluetooth(
+					get().savedBluetoothPrinters,
+				);
+				set({ status: "uninitialized", discoveredPrinters: fromSaved });
+
 				try {
 					if (!StarDeviceDiscoveryManagerFactoryClass) {
 						throw new Error("Star printer library not available");
@@ -1008,10 +1021,12 @@ const usePrintStore = create<PrintState>()(
 						set({ status: "discovered" });
 					};
 
-					get().discoverStarPrinters();
+					await get().discoverStarPrinters();
 				} catch (error) {
-					set({ status: "error", error: error as string });
-					throw new Error(error as string);
+					const message =
+						error instanceof Error ? error.message : String(error);
+					set({ status: "error", error: message });
+					throw error instanceof Error ? error : new Error(message);
 				}
 			},
 
@@ -1022,17 +1037,30 @@ const usePrintStore = create<PrintState>()(
 					set({ discoveryTimeoutHandle: null });
 				}
 				try {
-					if (Platform.OS === "android") {
-						const locOk = await ensureAndroidLocationServicesEnabled();
-						if (!locOk) {
-							set({
-								status: "error",
-								error:
-									"Turn on Location (device switch) for Bluetooth printer discovery.",
-							});
-							return;
-						}
+				if (Platform.OS === "android") {
+					// BLE runtime permissions (BLUETOOTH_SCAN / CONNECT) must be
+					// granted before discovery. Run sequentially — both may show system
+					// dialogs, and the serialization in androidBlePermissions prevents
+					// concurrent requestMultiple calls from silently being denied.
+					const permsOk = await ensureAndroidBlePermissions();
+					if (!permsOk) {
+						set({
+							status: "error",
+							error:
+								"Bluetooth permissions are required for printer discovery. Grant Nearby devices access in Settings.",
+						});
+						return;
 					}
+					const locOk = await ensureAndroidLocationServicesEnabled();
+					if (!locOk) {
+						set({
+							status: "error",
+							error:
+								"Turn on Location (device switch) for Bluetooth printer discovery.",
+						});
+						return;
+					}
+				}
 
 					const manager = get().manager;
 					if (!manager) throw new Error("Manager not initialized");
@@ -1102,8 +1130,10 @@ const usePrintStore = create<PrintState>()(
 					}, get().discoveryTimeout);
 					set({ discoveryTimeoutHandle: handle });
 				} catch (error) {
-					set({ status: "error", error: error as string });
-					throw new Error(error as string);
+					const message =
+						error instanceof Error ? error.message : String(error);
+					set({ status: "error", error: message });
+					throw error instanceof Error ? error : new Error(message);
 				}
 			},
 
