@@ -8,7 +8,7 @@ import {
 
 import MenuItem from "../../../components/MenuItem";
 
-import { memo, useDeferredValue, useMemo } from "react";
+import { memo, useCallback, useDeferredValue, useMemo } from "react";
 import { MenuStore } from "@zorgo/universal";
 import { openVariantSelectionModal } from "../../../components/ModalMounter";
 
@@ -55,6 +55,46 @@ const MenuCategoryHeader = memo(function MenuCategoryHeader({
     title: string;
 }) {
     return <Text className="text-2xl mb-4 ml-2 text-white">{title}</Text>;
+});
+
+type ItemLookup = ReturnType<typeof MenuStore.getState>["items"] extends (infer T)[]
+    ? Map<number, T>
+    : never;
+
+const MenuListRow = memo(function MenuListRow({
+    item,
+    itemLookup,
+}: {
+    item: MenuRow;
+    itemLookup: ItemLookup;
+}) {
+    if (item.type === "header") {
+        return <MenuCategoryHeader title={item.title} />;
+    }
+
+    return (
+        <View style={styles.menuRow}>
+            {item.itemIds.map((itemId, index) => {
+                const menuItem = itemId != null ? itemLookup.get(itemId) : undefined;
+                return (
+                    <View
+                        key={`${item.key}-${itemId ?? `placeholder-${index}`}`}
+                        style={styles.menuCell}
+                    >
+                        <MenuItem
+                            menuItem={menuItem}
+                            onPress={() => {
+                                if (menuItem) {
+                                    openVariantSelectionModal(menuItem.base_item_id);
+                                }
+                            }}
+                            placeholder={!menuItem}
+                        />
+                    </View>
+                );
+            })}
+        </View>
+    );
 });
 
 export default function ItemsList({
@@ -121,6 +161,11 @@ export default function ItemsList({
         return { rows: nextRows, itemLookup: lookup, rowOffsets: offsets };
     }, [categories, currentCategory, deferredSearchText, items]);
 
+    const renderItem = useCallback(
+        ({ item }: { item: MenuRow }) => <MenuListRow item={item} itemLookup={itemLookup} />,
+        [itemLookup],
+    );
+
     const getItemLayout = useMemo(
         () => (_: ArrayLike<MenuRow> | null | undefined, index: number) => {
             const row = rows[index];
@@ -143,38 +188,7 @@ export default function ItemsList({
                 windowSize={7}
                 removeClippedSubviews
                 getItemLayout={getItemLayout}
-                renderItem={({ item }) => {
-                    if (item.type === "header") {
-                        return <MenuCategoryHeader title={item.title} />;
-                    }
-
-                    return (
-                        <View style={styles.menuRow}>
-                            {item.itemIds.map((itemId, index) => {
-                                const menuItem =
-                                    itemId != null ? itemLookup.get(itemId) : undefined;
-                                return (
-                                    <View
-                                        key={`${item.key}-${itemId ?? `placeholder-${index}`}`}
-                                        style={styles.menuCell}
-                                    >
-                                        <MenuItem
-                                            menuItem={menuItem}
-                                            onPress={() => {
-                                                if (menuItem) {
-                                                    openVariantSelectionModal(
-                                                        menuItem.base_item_id,
-                                                    );
-                                                }
-                                            }}
-                                            placeholder={!menuItem}
-                                        />
-                                    </View>
-                                );
-                            })}
-                        </View>
-                    );
-                }}
+                renderItem={renderItem}
             />
         </View>
     );

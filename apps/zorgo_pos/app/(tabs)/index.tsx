@@ -1,7 +1,7 @@
 import "../../global.css";
 import {
     Text,
-    TouchableOpacity,
+    Pressable,
     FlatList,
     View,
     ActivityIndicator,
@@ -153,12 +153,13 @@ export default function Index() {
                         }}
                         asChild
                     >
-                        <TouchableOpacity
+                        <Pressable
                             className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[200px] p-3 mt-8"
-                            style={{
+                            style={({ pressed }) => ({
                                 backgroundColor: primaryColor,
                                 elevation: 10,
-                            }}
+                                opacity: pressed ? 0.8 : 1,
+                            })}
                         >
                             {!sessionUser ? (
                                 <GoogleCircleSolid
@@ -183,7 +184,7 @@ export default function Index() {
                                     ? "Go to Sign In"
                                     : "Select Location"}
                             </Text>
-                        </TouchableOpacity>
+                        </Pressable>
                     </Link>
                 </View>
             </View>

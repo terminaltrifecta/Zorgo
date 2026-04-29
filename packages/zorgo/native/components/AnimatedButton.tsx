@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import { StyleSheet, Text, ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
+    runOnJS,
     useAnimatedStyle,
     useSharedValue,
     withSpring,
@@ -10,6 +11,7 @@ import { View } from "react-native";
 export interface AnimatedButtonProps {
     children?: React.ReactNode;
     onPress?: () => void;
+    onPressIn?: () => void;
     className?: string;
     style?: ViewStyle;
     toggled?: boolean;
@@ -26,6 +28,7 @@ const SPRING_RETURN = { damping: 120, stiffness: 900, mass: 0.5 };
 export default function AnimatedButton({
     children,
     onPress,
+    onPressIn,
     className,
     style,
     toggled = false,
@@ -45,6 +48,7 @@ export default function AnimatedButton({
             "worklet";
             scale.value = withSpring(PRESS_SCALE, SPRING_SNAPPY);
             opacity.value = withSpring(0.85, SPRING_SNAPPY);
+            if (onPressIn) runOnJS(onPressIn)();
         })
         .onFinalize(() => {
             "worklet";

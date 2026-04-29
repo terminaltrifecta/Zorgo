@@ -4,7 +4,6 @@ import {
     Text,
     TextInput,
     Pressable,
-    TouchableOpacity,
     Modal,
 } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
@@ -173,9 +172,8 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
             animationType="none"
             onRequestClose={() => props.setOpen(false)}
         >
-            <TouchableOpacity
+            <Pressable
                 className="flex-1 bg-[rgba(0,0,0,0.3)] justify-center items-center"
-                activeOpacity={1}
                 onPress={() => props.setOpen(false)}
             >
                 <View
@@ -188,12 +186,10 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                         </Text>
                         {/* buttons */}
                         <View className="flex-row gap-2 justify-end">
-                            <TouchableOpacity
+                            <Pressable
                                 className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
-                                onPress={() =>
-                                    addToPrintQueue(props.order, true)
-                                }
-                                style={{ elevation: 2 }}
+                                onPress={() => addToPrintQueue(props.order, true)}
+                                style={({ pressed }) => [{ elevation: 2 }, pressed && { opacity: 0.7 }]}
                             >
                                 <Printer
                                     width={24}
@@ -204,7 +200,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                                 <Text className="text-white text-xl font-semibold">
                                     Print
                                 </Text>
-                            </TouchableOpacity>
+                            </Pressable>
 
 
 
@@ -212,7 +208,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                     </View>
                     <View className="p-4 gap-4">{page}</View>
                 </View>
-            </TouchableOpacity>
+            </Pressable>
         </Modal>
     );
 }

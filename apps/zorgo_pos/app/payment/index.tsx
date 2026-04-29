@@ -1,7 +1,7 @@
 // payment/index.ts for the pos
 
 import "../../global.css";
-import { Alert, View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { Alert, View, Text, Pressable, StyleSheet } from "react-native";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -386,14 +386,14 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 				<Text style={drawerStyles.subtitle}>
 					Open and count the cash drawer before processing any transactions.
 				</Text>
-				<TouchableOpacity
-					style={drawerStyles.button}
-					onPress={() => router.replace("/settings")}
-				>
-					<Text style={drawerStyles.buttonText}>
-						Go to Settings → Cash Management
-					</Text>
-				</TouchableOpacity>
+			<Pressable
+				style={({ pressed }) => [drawerStyles.button, pressed && { opacity: 0.7 }]}
+				onPress={() => router.replace("/settings")}
+			>
+				<Text style={drawerStyles.buttonText}>
+					Go to Settings → Cash Management
+				</Text>
+			</Pressable>
 			</View>
 		);
 	}

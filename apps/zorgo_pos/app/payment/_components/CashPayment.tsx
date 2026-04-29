@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Pressable, View, Text } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, View, Text } from "react-native";
 import BackButton from "../../components/BackButton";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
@@ -12,7 +12,7 @@ export default function CashPayment({ cashPaid, totalWithTax, setPageState }:
     if (!cashPaid) return
     const change = cashPaid - totalWithTax;
     return (
-        <KeyboardAvoidingView className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
             <BackButton onPress={() => setPageState("awaiting_action")} />
             <View className="flex-1 justify-center items-center gap-6">
                 <Text className="text-white text-2xl opacity-75">Change Due</Text>
