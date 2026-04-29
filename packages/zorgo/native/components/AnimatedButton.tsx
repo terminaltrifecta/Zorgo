@@ -14,6 +14,9 @@ export interface AnimatedButtonProps {
     onPressIn?: () => void;
     className?: string;
     style?: ViewStyle;
+    /** Visual styles (backgroundColor, border, etc.) applied to the inner
+     *  animated view so they respect the className border-radius. */
+    innerStyle?: ViewStyle;
     toggled?: boolean;
     text?: string;
 }
@@ -31,6 +34,7 @@ export default function AnimatedButton({
     onPressIn,
     className,
     style,
+    innerStyle,
     toggled = false,
     text,
 }: AnimatedButtonProps) {
@@ -93,7 +97,7 @@ export default function AnimatedButton({
                 {/* Inner view: visual styling + animation */}
                 <Animated.View
                     className={className}
-                    style={[animatedStyle, toggledStyle, innerLayoutFill]}
+                    style={[animatedStyle, toggledStyle, innerLayoutFill, innerStyle]}
                 >
                     {children}
                 </Animated.View>
