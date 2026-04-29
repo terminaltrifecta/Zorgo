@@ -2,7 +2,7 @@
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from typing import List, Optional, Dict
+from typing import Any, List, Optional, Dict
 import logging
 import os
 from io import BytesIO
@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
 
 _RECOMMENDATION_ARTIFACTS_32 = None
 _RECOMMENDATION_CHECKPOINT_PATH: Path | None = None
+_COMPONENT_RECOMMENDATION_ARTIFACTS_32 = None
+_COMPONENT_RECOMMENDATION_ARTIFACTS_128 = None
+_COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_32: Path | None = None
+_COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_128: Path | None = None
 
 
 def _recommendation_modules():
@@ -76,6 +80,92 @@ def _recommendation_metadata(*, location_id: int) -> dict:
         "checkpoint_name": checkpoint_path.name if checkpoint_path else None,
         "checkpoint_version": _checkpoint_version(checkpoint_path),
         "scorer": "userspace_embedding_32_dimensions",
+        "served_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "location_id": location_id,
+    }
+
+
+def _component_recommendation_modules_32():
+    try:
+        import torch  # noqa: F401
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            "PyTorch is required for the 32D component recommendation service. "
+            "Install apps/zorgo_backend/api/ml_api/requirements.txt into the ml_api virtualenv."
+        ) from exc
+
+    from app.recommendation.component_recs.component_recs_32 import (
+        load_saved_model_artifacts_32,
+        recommend_component_customizations_32,
+    )
+    from app.recommendation.userspace_embedding_32_dimensions.run_saved_model_32 import (
+        DEFAULT_CHECKPOINT_PATH,
+    )
+
+    return load_saved_model_artifacts_32, recommend_component_customizations_32, Path(DEFAULT_CHECKPOINT_PATH)
+
+
+def _component_recommendation_modules_128():
+    try:
+        import torch  # noqa: F401
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            "PyTorch is required for the 128D component recommendation service. "
+            "Install apps/zorgo_backend/api/ml_api/requirements.txt into the ml_api virtualenv."
+        ) from exc
+
+    from app.recommendation.component_recs.component_recs_128 import (
+        load_saved_model_artifacts_128,
+        recommend_component_customizations_128,
+    )
+    from app.recommendation.userspace_embedding_128_dimensions.run_saved_model_128 import (
+        DEFAULT_CHECKPOINT_PATH,
+    )
+
+    return load_saved_model_artifacts_128, recommend_component_customizations_128, Path(DEFAULT_CHECKPOINT_PATH)
+
+
+def _get_component_recommendation_artifacts_32():
+    global _COMPONENT_RECOMMENDATION_ARTIFACTS_32
+    global _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_32
+
+    if _COMPONENT_RECOMMENDATION_ARTIFACTS_32 is None:
+        load_saved_model_artifacts_32, _, checkpoint_path = _component_recommendation_modules_32()
+        _COMPONENT_RECOMMENDATION_ARTIFACTS_32 = load_saved_model_artifacts_32()
+        _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_32 = checkpoint_path
+
+    return _COMPONENT_RECOMMENDATION_ARTIFACTS_32
+
+
+def _get_component_recommendation_artifacts_128():
+    global _COMPONENT_RECOMMENDATION_ARTIFACTS_128
+    global _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_128
+
+    if _COMPONENT_RECOMMENDATION_ARTIFACTS_128 is None:
+        load_saved_model_artifacts_128, _, checkpoint_path = _component_recommendation_modules_128()
+        _COMPONENT_RECOMMENDATION_ARTIFACTS_128 = load_saved_model_artifacts_128()
+        _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_128 = checkpoint_path
+
+    return _COMPONENT_RECOMMENDATION_ARTIFACTS_128
+
+
+def _component_recommendation_metadata(*, location_id: int, model: str) -> dict:
+    if model == "128d":
+        artifacts = _get_component_recommendation_artifacts_128()
+        checkpoint_path = _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_128
+        scorer = "component_recs_128"
+    else:
+        artifacts = _get_component_recommendation_artifacts_32()
+        checkpoint_path = _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_32
+        scorer = "component_recs_32"
+
+    return {
+        "model": model,
+        "embedding_dim": int(artifacts.config.embedding_dim),
+        "checkpoint_path": str(checkpoint_path) if checkpoint_path else None,
+        "checkpoint_name": checkpoint_path.name if checkpoint_path else None,
+        "checkpoint_version": _checkpoint_version(checkpoint_path),
+        "scorer": scorer,
         "served_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "location_id": location_id,
     }
@@ -167,6 +257,15 @@ class RecommendationRequest(BaseModel):
     location_id: int = Field(..., gt=0, description="Location ID used for restaurant-scoped scoring")
     top_k: int = Field(5, ge=1, le=25)
     strategy: str = Field("top_items", description="Only top_items is currently supported")
+
+
+class ComponentRecommendationRequest(BaseModel):
+    customer_id: str | int = Field(..., description="Customer id or resolved user key")
+    location_id: int = Field(..., gt=0, description="Location ID used for menu-rule scoping")
+    item: int = Field(..., gt=0, description="Item ID to customize")
+    current_modifications: Any = Field(default_factory=dict)
+    top_k: int = Field(5, ge=1, le=5)
+    model: str = Field("32d", description="Component recommender version: 32d or 128d")
 
 # Mock data for testing
 MOCK_USERS = {}
@@ -338,6 +437,122 @@ async def get_recommendations(req: RecommendationRequest):
         raise
     except Exception as exc:
         logger.error("Recommendation scoring error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/component-recommendations/32", summary="Score 32D component recommendations")
+async def get_component_recommendations_32(req: ComponentRecommendationRequest):
+    try:
+        _, recommend_component_customizations_32, _ = _component_recommendation_modules_32()
+        artifacts = _get_component_recommendation_artifacts_32()
+        metadata = _component_recommendation_metadata(location_id=req.location_id, model="32d")
+        checkpoint_version = metadata.get("checkpoint_version")
+
+        recommendation_rows = recommend_component_customizations_32(
+            customer_id=req.customer_id,
+            location_id=req.location_id,
+            item=req.item,
+            current_modifications=req.current_modifications,
+            top_k=req.top_k,
+            artifacts=artifacts,
+        )
+
+        recommendations = [
+            {
+                **row,
+                "model": metadata["model"],
+                "checkpoint_version": checkpoint_version,
+            }
+            for row in recommendation_rows
+        ]
+
+        return {
+            "status": "success",
+            "model": metadata["model"],
+            "customer_id": req.customer_id,
+            "location_id": req.location_id,
+            "item_id": req.item,
+            "top_k": req.top_k,
+            "recommendations": recommendations,
+            "metadata": metadata,
+            "error": None,
+        }
+    except KeyError as exc:
+        if "Unknown user key" in str(exc) or "Unknown item id" in str(exc):
+            return {
+                "status": "success",
+                "model": "32d",
+                "customer_id": req.customer_id,
+                "location_id": req.location_id,
+                "item_id": req.item,
+                "top_k": req.top_k,
+                "recommendations": [],
+                "metadata": _component_recommendation_metadata(location_id=req.location_id, model="32d"),
+                "error": None,
+            }
+        raise
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("32D component recommendation scoring error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/component-recommendations/128", summary="Score 128D component recommendations")
+async def get_component_recommendations_128(req: ComponentRecommendationRequest):
+    try:
+        _, recommend_component_customizations_128, _ = _component_recommendation_modules_128()
+        artifacts = _get_component_recommendation_artifacts_128()
+        metadata = _component_recommendation_metadata(location_id=req.location_id, model="128d")
+        checkpoint_version = metadata.get("checkpoint_version")
+
+        recommendation_rows = recommend_component_customizations_128(
+            customer_id=req.customer_id,
+            location_id=req.location_id,
+            item=req.item,
+            current_modifications=req.current_modifications,
+            top_k=req.top_k,
+            artifacts=artifacts,
+        )
+
+        recommendations = [
+            {
+                **row,
+                "model": metadata["model"],
+                "checkpoint_version": checkpoint_version,
+            }
+            for row in recommendation_rows
+        ]
+
+        return {
+            "status": "success",
+            "model": metadata["model"],
+            "customer_id": req.customer_id,
+            "location_id": req.location_id,
+            "item_id": req.item,
+            "top_k": req.top_k,
+            "recommendations": recommendations,
+            "metadata": metadata,
+            "error": None,
+        }
+    except KeyError as exc:
+        if "Unknown user key" in str(exc) or "Unknown item id" in str(exc):
+            return {
+                "status": "success",
+                "model": "128d",
+                "customer_id": req.customer_id,
+                "location_id": req.location_id,
+                "item_id": req.item,
+                "top_k": req.top_k,
+                "recommendations": [],
+                "metadata": _component_recommendation_metadata(location_id=req.location_id, model="128d"),
+                "error": None,
+            }
+        raise
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("128D component recommendation scoring error: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
 @app.post("/api/v2/phone/initialize-user", summary="Initialize user by phone number")

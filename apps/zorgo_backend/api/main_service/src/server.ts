@@ -36,6 +36,7 @@ import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
+import componentRecommendationsRoute from "./routes/component_rec";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
 import { healthRouter } from "./health";
@@ -103,6 +104,7 @@ app.get("/", (req, res) => {
 			"/s/:slug",
 			"/refund",
 			"/recommendations",
+			"/component-recommendations",
 			"/contact",
 			"/item-image",
 		],
@@ -120,6 +122,7 @@ app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
+app.use("/component-recommendations", authMiddleware, componentRecommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
 
 // Public API Routes
@@ -157,6 +160,7 @@ app.use((req, res) => {
 			"/s/:slug",
 			"/credentials",
 			"/recommendations",
+			"/component-recommendations",
 			"/contact",
 			"/item-image",
 		],
