@@ -58,6 +58,7 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 		customerIds,
 		franchiseId,
 		CADENCE_COOLDOWN_DAYS,
+		dryRun,
 	);
 
 	let skippedOptOut = 0;
@@ -205,6 +206,7 @@ async function getRecentlySentCustomerIds(
 	customerIds: number[],
 	franchiseId: number,
 	cooldownDays: number,
+	dryRun: boolean,
 ): Promise<Set<number>> {
 	if (customerIds.length === 0) return new Set();
 
@@ -215,7 +217,10 @@ async function getRecentlySentCustomerIds(
 		.select("customer_id")
 		.eq("franchise_id", franchiseId)
 		.in("customer_id", customerIds)
-		.in("status", ["sent", "scheduled", "dry_run"])
+		.in(
+			"status",
+			dryRun ? ["sent", "scheduled", "dry_run"] : ["sent", "scheduled"], // if its not a dry run, you can resend to them.
+		)
 		.gte("sent_at", cutoff);
 
 	if (error) {
