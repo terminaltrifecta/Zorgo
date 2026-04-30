@@ -381,7 +381,7 @@ export async function processOrderToDatabase(
 			await processOrderItem(supabase, orderId, orderItem, {
 				versionCode: 1,
 				changeType: "unchanged",
-				lineageCode: uuidv4(),
+				lineageCode: resolveOrderItemLineageCode(orderItem.lineage_code),
 			});
 		}
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
@@ -402,6 +402,12 @@ export async function processOrderToDatabase(
 		console.error("[ORDER] Failed to process order to database:", error);
 		throw new Error(`Database processing failed: ${error}`);
 	}
+}
+
+function resolveOrderItemLineageCode(lineageCode?: string | null): string {
+	const normalizedLineageCode =
+		typeof lineageCode === "string" ? lineageCode.trim() : "";
+	return normalizedLineageCode.length > 0 ? normalizedLineageCode : uuidv4();
 }
 
 /**
@@ -626,6 +632,9 @@ async function _processOrderItem(
 				quantity: orderItem.quantity,
 				price_at_order: orderItem.price,
 				comments: orderItem.comments || null,
+				version_code: 1,
+				lineage_code: resolveOrderItemLineageCode(orderItem.lineage_code),
+				change_type: "unchanged",
 			},
 		])
 		.select("order_item_id")
@@ -786,10 +795,9 @@ export async function processOrderItem(
 				price_at_order: orderItem.price,
 				comments: orderItem.comments || null,
 				version_code: options?.versionCode ?? Number(orderItem.version_code ?? 1),
-				lineage_code:
-					options?.lineageCode ??
-					orderItem.lineage_code ??
-					uuidv4(),
+				lineage_code: resolveOrderItemLineageCode(
+					options?.lineageCode ?? orderItem.lineage_code,
+				),
 				change_type: options?.changeType ?? orderItem.change_type ?? "unchanged",
 			},
 		])
