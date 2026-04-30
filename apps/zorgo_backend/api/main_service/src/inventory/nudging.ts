@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/clients";
+import { solveNNLS } from "./math/regression";
 
 const ANCHOR_TYPES = ["supplier_delivery", "manual_restock", "manual_correction"];
 const MIN_EXCESS_PERIODS = 1;
@@ -34,84 +35,6 @@ function extractPeriods(transactions: { transaction_type: string; quantity_chang
 	}
 
 	return periods;
-}
-
-function matMulVec(A: number[][], v: number[], rows: number, cols: number): number[] {
-	const result = new Array(rows).fill(0);
-	for (let i = 0; i < rows; i++) {
-		for (let j = 0; j < cols; j++) {
-			result[i] += A[i][j] * v[j];
-		}
-	}
-	return result;
-}
-
-// Gaussian elimination with partial pivoting. Returns null if singular.
-function matInvert(M: number[][], n: number): number[][] | null {
-	const A = new Array(n);
-	const I = new Array(n);
-	for (let i = 0; i < n; i++) {
-		A[i] = [...M[i]];
-		I[i] = new Array(n).fill(0);
-		I[i][i] = 1;
-	}
-
-	for (let col = 0; col < n; col++) {
-		let maxRow = col;
-		let maxVal = Math.abs(A[col][col]);
-		for (let row = col + 1; row < n; row++) {
-			const v = Math.abs(A[row][col]);
-			if (v > maxVal) { maxVal = v; maxRow = row; }
-		}
-
-		if (maxVal < 1e-12) return null;
-
-		if (maxRow !== col) {
-			[A[col], A[maxRow]] = [A[maxRow], A[col]];
-			[I[col], I[maxRow]] = [I[maxRow], I[col]];
-		}
-
-		const pivot = A[col][col];
-		for (let j = 0; j < n; j++) {
-			A[col][j] /= pivot;
-			I[col][j] /= pivot;
-		}
-
-		for (let row = 0; row < n; row++) {
-			if (row === col) continue;
-			const factor = A[row][col];
-			if (factor === 0) continue;
-			for (let j = 0; j < n; j++) {
-				A[row][j] -= factor * A[col][j];
-				I[row][j] -= factor * I[col][j];
-			}
-		}
-	}
-
-	return I;
-}
-
-// β = (XᵀX)⁻¹ XᵀY — computes XᵀX and XᵀY directly without allocating Xᵀ
-function solveOLS(X: number[][], Y: number[], n: number, k: number): number[] | null {
-	const XtX = new Array(k);
-	const XtY = new Array(k).fill(0);
-
-	for (let i = 0; i < k; i++) {
-		XtX[i] = new Array(k).fill(0);
-		for (let r = 0; r < n; r++) {
-			const xri = X[r][i];
-			if (xri === 0) continue;
-			XtY[i] += xri * Y[r];
-			for (let j = i; j < k; j++) {
-				XtX[i][j] += xri * X[r][j];
-			}
-		}
-		for (let j = 0; j < i; j++) XtX[i][j] = XtX[j][i];
-	}
-
-	const XtXinv = matInvert(XtX, k);
-	if (!XtXinv) return null;
-	return matMulVec(XtXinv, XtY, k, k);
 }
 
 export async function runNudgingForLocation(locationId: number): Promise<{ updated: number; skipped: number }> {
@@ -226,7 +149,7 @@ async function nudgeIngredient(
 
 	if (X.length < minPeriods) return { updated, skipped };
 
-	const beta = solveOLS(X, Y, X.length, componentIds.length);
+	const beta = solveNNLS(X, Y);
 	if (!beta) return { updated, skipped };
 
 	interface Correction { componentId: number; ingredientId: number; estimatedRate: number; currentRate: number }
@@ -280,7 +203,7 @@ async function nudgeIngredient(
 			confidence_score: null,
 			verified: false,
 			source: "algorithmic",
-			notes: `OLS from ${X.length} periods (was ${corrections[i].currentRate.toFixed(1)}g)`,
+			notes: `NNLS from ${X.length} periods (was ${corrections[i].currentRate.toFixed(1)}g)`,
 		});
 		updated++;
 	}

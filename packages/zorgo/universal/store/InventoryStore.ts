@@ -32,6 +32,14 @@ export interface AnalyticsData {
 	vectors: Record<string, number[]>;
 }
 
+export interface UnitOption {
+	id: number;
+	name: string;
+	grams_per_unit: number;
+	is_default: boolean;
+	source: "manual" | "ai_suggested";
+}
+
 export interface ForecastItem {
 	referenceId: number;
 	referenceType: "ingredient" | "component";
@@ -54,6 +62,42 @@ interface InventoryState {
 	transactionsLoading: boolean;
 	forecastLoading: boolean;
 	analyticsLoading: boolean;
+	ingredientListVersion: number;
+	componentListVersion: number;
+
+	notifyIngredientAdded: (params: {
+		locationIngredientId: number;
+		ingredientName: string;
+		locationId: number;
+		franchiseId: number;
+	}) => Promise<void>;
+	bumpIngredientList: () => void;
+	bumpComponentList: () => void;
+
+	deleteLocationIngredient: (params: {
+		locationIngredientId: number;
+		locationId: number;
+	}) => Promise<{ ok: boolean; error?: string }>;
+
+	deleteLocationComponent: (params: {
+		locationComponentId: number;
+		locationId: number;
+	}) => Promise<{ ok: boolean; error?: string }>;
+
+	notifyComponentAdded: (params: {
+		locationComponentId: number;
+		componentId: number;
+		componentName: string;
+		locationId: number;
+		franchiseId: number;
+	}) => Promise<void>;
+
+	devRunNudging: (locationId: number) => Promise<{ ok: boolean; updated?: number; skipped?: number; error?: string }>;
+	devSimulateOrder: (params: {
+		locationId: number;
+		itemId: number;
+		quantity: number;
+	}) => Promise<{ ok: boolean; orderId?: number; itemName?: string; quantity?: number; error?: string }>;
 
 	fetchStock: (locationId: number) => Promise<void>;
 	fetchForecast: (locationId: number) => Promise<void>;
@@ -74,6 +118,7 @@ interface InventoryState {
 		quantityChange: number;
 		displayUnit?: string;
 		notes?: string;
+		quantityUnits?: number;
 	}) => Promise<{ currentStock: number } | null>;
 
 	submitCorrection: (params: {
@@ -85,6 +130,7 @@ interface InventoryState {
 		newStockLevel: number;
 		displayUnit?: string;
 		notes?: string;
+		quantityUnits?: number;
 	}) => Promise<{ currentStock: number } | null>;
 
 	setupUnit: (params: {
@@ -100,6 +146,33 @@ interface InventoryState {
 		gramsPerUnit: number;
 		locationId: number;
 	}) => Promise<boolean>;
+
+	listUnits: (params: {
+		locationIngredientId?: number;
+		locationComponentId?: number;
+	}) => Promise<UnitOption[]>;
+
+	addUnit: (params: {
+		locationIngredientId?: number;
+		locationComponentId?: number;
+		unitName: string;
+		gramsPerUnit: number;
+		locationId: number;
+	}) => Promise<UnitOption | null>;
+
+	setDefaultUnit: (params: {
+		locationIngredientId?: number;
+		locationComponentId?: number;
+		unitId: number;
+		locationId: number;
+	}) => Promise<boolean>;
+
+	deleteUnit: (params: {
+		locationIngredientId?: number;
+		locationComponentId?: number;
+		unitId: number;
+		locationId: number;
+	}) => Promise<{ ok: boolean; error?: string }>;
 
 	saveComponentIngredients: (params: {
 		franchiseId: number;
@@ -133,6 +206,118 @@ const useInventoryStore = create<InventoryState>()(
 			transactionsLoading: false,
 			forecastLoading: false,
 			analyticsLoading: false,
+			ingredientListVersion: 0,
+			componentListVersion: 0,
+
+			bumpIngredientList: () => set((s) => ({ ingredientListVersion: s.ingredientListVersion + 1 })),
+			bumpComponentList: () => set((s) => ({ componentListVersion: s.componentListVersion + 1 })),
+
+			deleteLocationIngredient: async ({ locationIngredientId, locationId }) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(
+						`${API_BASE_URL}/inventory/ingredients/${locationIngredientId}`,
+						{ method: "DELETE", headers },
+					);
+					if (!res.ok) {
+						const body = await res.json().catch(() => ({}));
+						return { ok: false, error: body?.error || `HTTP ${res.status}` };
+					}
+					set((s) => {
+						s.forecast = s.forecast.filter(
+							(f: any) => f.location_ingredient_id !== locationIngredientId,
+						);
+						s.ingredientListVersion += 1;
+					}, false, "deleteLocationIngredient/done");
+					void get().fetchForecast(locationId);
+					return { ok: true };
+				} catch (err: any) {
+					return { ok: false, error: err?.message || "Network error" };
+				}
+			},
+
+			deleteLocationComponent: async ({ locationComponentId, locationId }) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(
+						`${API_BASE_URL}/inventory/components/${locationComponentId}`,
+						{ method: "DELETE", headers },
+					);
+					if (!res.ok) {
+						const body = await res.json().catch(() => ({}));
+						return { ok: false, error: body?.error || `HTTP ${res.status}` };
+					}
+					set((s) => {
+						s.forecast = s.forecast.filter(
+							(f: any) => f.location_component_id !== locationComponentId,
+						);
+						s.componentListVersion += 1;
+					}, false, "deleteLocationComponent/done");
+					void get().fetchForecast(locationId);
+					return { ok: true };
+				} catch (err: any) {
+					return { ok: false, error: err?.message || "Network error" };
+				}
+			},
+
+			devRunNudging: async (locationId) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/dev/run-nudging`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify({ locationId }),
+					});
+					const body = await res.json().catch(() => ({}));
+					if (!res.ok) return { ok: false, error: body?.error || `HTTP ${res.status}` };
+					return { ok: true, updated: body.updated, skipped: body.skipped };
+				} catch (err: any) {
+					return { ok: false, error: err?.message || "Network error" };
+				}
+			},
+
+			devSimulateOrder: async ({ locationId, itemId, quantity }) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/dev/simulate-order`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify({ locationId, itemId, quantity }),
+					});
+					const body = await res.json().catch(() => ({}));
+					if (!res.ok) return { ok: false, error: body?.error || `HTTP ${res.status}` };
+					void get().fetchForecast(locationId);
+					return { ok: true, orderId: body.orderId, itemName: body.itemName, quantity: body.quantity };
+				} catch (err: any) {
+					return { ok: false, error: err?.message || "Network error" };
+				}
+			},
+
+			notifyComponentAdded: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					await fetch(`${API_BASE_URL}/inventory/components/notify-added`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify(params),
+					});
+				} catch (err) {
+					console.error("[INVENTORY STORE] notifyComponentAdded error:", err);
+				}
+			},
+
+			notifyIngredientAdded: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					await fetch(`${API_BASE_URL}/inventory/ingredients/notify-added`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify(params),
+					});
+				} catch (err) {
+					console.error("[INVENTORY STORE] notifyIngredientAdded error:", err);
+				}
+			},
 
 			fetchForecast: async (locationId: number) => {
 				set((s) => { s.forecastLoading = true; }, false, "fetchForecast/start");
@@ -305,6 +490,7 @@ const useInventoryStore = create<InventoryState>()(
 					newStockLevel: params.newStockLevel,
 					displayUnit: params.displayUnit,
 					notes: params.notes,
+					quantityUnits: params.quantityUnits,
 				};
 
 				for (let attempt = 0; attempt <= CAS_RETRY_LIMIT; attempt++) {
@@ -375,6 +561,84 @@ const useInventoryStore = create<InventoryState>()(
 					return true;
 				} catch {
 					return false;
+				}
+			},
+
+			listUnits: async ({ locationIngredientId, locationComponentId }) => {
+				try {
+					const headers = await getAuthHeaders();
+					const qs = new URLSearchParams();
+					if (locationIngredientId) qs.set("locationIngredientId", String(locationIngredientId));
+					if (locationComponentId) qs.set("locationComponentId", String(locationComponentId));
+					const res = await fetch(`${API_BASE_URL}/inventory/units?${qs.toString()}`, { headers });
+					if (!res.ok) return [];
+					const json = await res.json();
+					return json.units ?? [];
+				} catch {
+					return [];
+				}
+			},
+
+			addUnit: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/units`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify({
+							locationIngredientId: params.locationIngredientId,
+							locationComponentId: params.locationComponentId,
+							unitName: params.unitName,
+							gramsPerUnit: params.gramsPerUnit,
+						}),
+					});
+					if (!res.ok) return null;
+					const json = await res.json();
+					await get().fetchForecast(params.locationId);
+					return json.unit ?? null;
+				} catch {
+					return null;
+				}
+			},
+
+			setDefaultUnit: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/units/default`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify({
+							locationIngredientId: params.locationIngredientId,
+							locationComponentId: params.locationComponentId,
+							unitId: params.unitId,
+						}),
+					});
+					if (!res.ok) return false;
+					await get().fetchForecast(params.locationId);
+					return true;
+				} catch {
+					return false;
+				}
+			},
+
+			deleteUnit: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const qs = new URLSearchParams();
+					if (params.locationIngredientId) qs.set("locationIngredientId", String(params.locationIngredientId));
+					if (params.locationComponentId) qs.set("locationComponentId", String(params.locationComponentId));
+					const res = await fetch(`${API_BASE_URL}/inventory/units/${params.unitId}?${qs.toString()}`, {
+						method: "DELETE",
+						headers,
+					});
+					if (!res.ok) {
+						const json = await res.json().catch(() => ({}));
+						return { ok: false, error: json.error ?? "Failed to delete unit" };
+					}
+					await get().fetchForecast(params.locationId);
+					return { ok: true };
+				} catch (err: any) {
+					return { ok: false, error: err?.message ?? "Failed to delete unit" };
 				}
 			},
 

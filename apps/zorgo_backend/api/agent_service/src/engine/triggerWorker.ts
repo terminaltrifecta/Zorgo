@@ -38,6 +38,26 @@ async function getFranchiseConfigs(skillId: string, franchiseId: number): Promis
 	return data ? [data] : [];
 }
 
+// When an event names a franchise but no enabled config row exists yet,
+// run with default config (events are an explicit user signal). Cron stays strict.
+async function getFranchiseConfigsForEvent(
+	skillId: string,
+	franchiseId: number,
+): Promise<Array<{ franchise_id: number; config: Record<string, unknown> }>> {
+	const enabled = await getFranchiseConfigs(skillId, franchiseId);
+	if (enabled.length > 0) return enabled;
+
+	const { data: anyRow } = await supabase
+		.from("agent_skill_config")
+		.select("enabled")
+		.eq("skill_id", skillId)
+		.eq("franchise_id", franchiseId)
+		.maybeSingle();
+
+	if (anyRow && anyRow.enabled === false) return [];
+	return [{ franchise_id: franchiseId, config: {} }];
+}
+
 async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload): Promise<void> {
 	const skill = skills.get(skillId);
 	if (!skill) {
@@ -46,9 +66,18 @@ async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload
 	}
 
 	const invokedBy = jobData.invokedBy ?? { type: "cron" };
-	const franchiseConfigs = jobData.franchiseId 
-		? await getFranchiseConfigs(skillId, jobData.franchiseId)
+	const franchiseConfigs = jobData.franchiseId
+		? invokedBy.type === "event"
+			? await getFranchiseConfigsForEvent(skillId, jobData.franchiseId)
+			: await getFranchiseConfigs(skillId, jobData.franchiseId)
 		: await getEnabledFranchises(skillId);
+
+	if (franchiseConfigs.length === 0) {
+		console.log(
+			`[TRIGGER_WORKER] No enabled config for "${skillId}" (franchise=${jobData.franchiseId ?? "all"}); skipping.`,
+		);
+		return;
+	}
 
 	for (const { franchise_id, config: skillConfig } of franchiseConfigs) {
 		try {

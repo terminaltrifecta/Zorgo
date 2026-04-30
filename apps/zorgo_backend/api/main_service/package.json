@@ -8,6 +8,7 @@
     "dev": "ts-node src/server.ts",
     "dev:workers": "ts-node src/workers/runMessagingWorkers",
     "dev:inventory-workers": "ts-node src/workers/runInventoryWorkers",
+    "simulate:inventory": "ts-node --transpile-only --compiler-options '{\"module\":\"commonjs\",\"esModuleInterop\":true,\"target\":\"ES2020\"}' ../../scripts/simulate-inventory.ts",
     "build": "tsup",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

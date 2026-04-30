@@ -98,23 +98,33 @@ export function AddIngredientModal() {
 				return;
 			}
 
-			const { error: liErr } = await supabase
+			const { data: createdLi, error: liErr } = await supabase
 				.from("location_ingredients")
 				.insert({
 					location_id: locationId,
 					ingredient_id: ingredientId,
 					current_quantity: 0,
 					low_threshold: 0,
-				});
+				})
+				.select("location_ingredient_id")
+				.single();
 
-			if (liErr) {
+			if (liErr || !createdLi) {
 				setError("Failed to add ingredient to location.");
 				setSaving(false);
 				return;
 			}
 
-			await InventoryStore.getState().fetchStock(locationId);
-			await InventoryStore.getState().fetchForecast(locationId);
+			const store = InventoryStore.getState();
+			await store.notifyIngredientAdded({
+				locationIngredientId: createdLi.location_ingredient_id,
+				ingredientName: selectedIngredient.name,
+				locationId,
+				franchiseId: Number(franchiseId),
+			});
+			store.bumpIngredientList();
+			await store.fetchStock(locationId);
+			await store.fetchForecast(locationId);
 			goBack();
 		} catch {
 			setError("Something went wrong.");

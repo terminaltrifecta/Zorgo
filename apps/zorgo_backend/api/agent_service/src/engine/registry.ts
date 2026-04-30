@@ -6,12 +6,14 @@ import personalMarketer from "../skills/personalMarketer/skill";
 import agentTest from "../skills/agentTest/skill";
 import inventoryAlert from "../skills/inventoryAlert/skill";
 import ingredientUnitSetup from "../skills/ingredientUnitSetup/skill";
+import componentUnitSetup from "../skills/componentUnitSetup/skill";
 
 export const skills: Map<string, SkillDefinition> = new Map([
 	[personalMarketer.skillId, personalMarketer],
 	[agentTest.skillId, agentTest],
 	[inventoryAlert.skillId, inventoryAlert],
 	[ingredientUnitSetup.skillId, ingredientUnitSetup],
+	[componentUnitSetup.skillId, componentUnitSetup],
 ]);
 
 export function getSkillsByEvent(eventName: string): SkillDefinition[] {

@@ -14,6 +14,7 @@ import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { AddComponentModal } from "@/app/(dashboard)/components/components/AddComponentModal";
 import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
 import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
@@ -45,6 +46,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	CATEGORY_MODAL: CategoryModal,
 	PROMOTION_MODAL: PromotionModal,
 	COMPONENT_MODAL: ComponentModal,
+	ADD_COMPONENT_MODAL: AddComponentModal,
 	INGREDIENT_MODAL: IngredientModal,
 	ADD_INGREDIENT_MODAL: AddIngredientModal,
 	LOCATION_MODAL: LocationModal,
@@ -115,6 +117,13 @@ export function openIngredientModal(ingredientId: number, name: string) {
 export function openAddIngredientModal() {
 	useModalStore.getState().openModal({
 		type: "ADD_INGREDIENT_MODAL",
+		props: {},
+	});
+}
+
+export function openAddComponentModal() {
+	useModalStore.getState().openModal({
+		type: "ADD_COMPONENT_MODAL",
 		props: {},
 	});
 }

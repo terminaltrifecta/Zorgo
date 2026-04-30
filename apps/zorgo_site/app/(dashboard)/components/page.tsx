@@ -1,67 +1,102 @@
 "use client";
 
-import { openComponentModal } from "@/components/ModalMounter";
+import { useEffect, useMemo, useState } from "react";
+import { openAddComponentModal, openComponentModal } from "@/components/ModalMounter";
 import { Button } from "@/components/ui/button";
 import {
 	ComponentIngredientStore,
+	InventoryStore,
+	LocationStore,
+	supabase,
 } from "@zorgo/universal";
 import { Plus } from "lucide-react";
-import React from "react";
+import { StockCard } from "@/components/inventory/StockCard";
 
 export default function Page() {
 	const components = ComponentIngredientStore((state) => state.components);
-	const componentTypes = ComponentIngredientStore(
-		(state) => state.componentTypes
-	);
+	const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
+	const selectedLocation = LocationStore((s) => s.selectedLocation);
+	const forecast = InventoryStore((s) => s.forecast);
+	const componentListVersion = InventoryStore((s) => s.componentListVersion);
 
-	if (!components || !componentTypes) return <div>Loading...</div>;
+	const [trackedIds, setTrackedIds] = useState<Set<number> | null>(null);
 
+	useEffect(() => {
+		if (!selectedLocation?.location_id) {
+			setTrackedIds(new Set());
+			return;
+		}
+		(async () => {
+			const { data } = await supabase
+				.from("location_components")
+				.select("component_id")
+				.eq("location_id", selectedLocation.location_id);
+			setTrackedIds(new Set((data ?? []).map((r: any) => r.component_id)));
+		})();
+	}, [selectedLocation?.location_id, componentListVersion]);
+
+	useEffect(() => {
+		if (!selectedLocation) return;
+		InventoryStore.getState().fetchForecast(selectedLocation.location_id);
+	}, [selectedLocation?.location_id]);
+
+	const forecastByName = useMemo(() => {
+		const map = new Map<string, ReturnType<typeof Object>>();
+		for (const f of forecast) {
+			if (f.referenceType === "component") map.set(f.name, f as any);
+		}
+		return map;
+	}, [forecast]);
+
+	if (!components || !componentTypes || trackedIds === null)
+		return <div>Loading...</div>;
+
+	const tracked = components.filter((c) => trackedIds.has(c.id));
 	const groupedComponents = componentTypes.map((componentType) => ({
-		componentType: componentType,
-		components: components.filter(
-			(component) => component.component_type_id === componentType.id
-		),
+		componentType,
+		components: tracked.filter((c) => c.component_type_id === componentType.id),
 	}));
+
+	const isEmpty = tracked.length === 0;
 
 	return (
 		<div className="mx-auto w-full h-full min-h-screen p-8 flex flex-col gap-8">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
 				<div className="text-4xl font-black">Manage Components</div>
 				<Button
-					onClick={() => openComponentModal()}
-					className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition">
+					onClick={() => openAddComponentModal()}
+					className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition"
+				>
 					<div className="text-lg">Add Component</div>
 					<Plus strokeWidth={3} />
 				</Button>
 			</div>
 
-			{/* a block for each category */}
-			{groupedComponents.map(
-				(group, index) =>
-					group.components.length > 0 && (
-						<div className="flex flex-col gap-4 w-full" key={index}>
-							<div className="flex justify-between">
-								<div className="text-2xl font-bold">
-									{group.componentType.type_name}
+			{isEmpty ? (
+				<div className="py-12 text-center text-muted-foreground">
+					{selectedLocation
+						? `No components tracked at ${selectedLocation.name} yet. Click "Add Component" to get started.`
+						: "Select a location to manage components."}
+				</div>
+			) : (
+				groupedComponents.map(
+					(group, index) =>
+						group.components.length > 0 && (
+							<div className="flex flex-col gap-4 w-full" key={index}>
+								<div className="text-2xl font-bold">{group.componentType.type_name}</div>
+								<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+									{group.components.map((component) => (
+										<StockCard
+											key={component.id}
+											name={component.name}
+											forecast={forecastByName.get(component.name) as any}
+											onOpen={() => openComponentModal(component)}
+										/>
+									))}
 								</div>
 							</div>
-
-							{/* wrapper that contains all items in a category */}
-							<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8 gap-4">
-								{group.components.map((component, index) => (
-									// the button card for each item
-									<Button
-										onClick={() => openComponentModal(component)}
-										className="bg-gray-100 transition hover:bg-gray-200 flex-col gap-2 py-12 rounded-lg shadow-lg"
-										key={index}>
-										<div className="text-xl text-fontColor font-bold capitalize text-wrap">
-											{component.name}
-										</div>
-									</Button>
-								))}
-							</div>
-						</div>
-					)
+						),
+				)
 			)}
 		</div>
 	);

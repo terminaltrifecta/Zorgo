@@ -12,7 +12,8 @@ import DashboardFilters from "../components/DashboardFilters";
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
 import { InventoryInternalsSection } from "./components/InventoryInternalsSection";
-import { devShellClass, devSectionClass } from "./devMetricsUi";
+import { InventoryDevToolsSection } from "./components/InventoryDevToolsSection";
+import { devShellClass } from "./devMetricsUi";
 
 export default function DeveloperDashboardPage() {
     const router = useRouter();
@@ -74,7 +75,7 @@ export default function DeveloperDashboardPage() {
                     />
                 </div>
 
-                <section className="border border-border rounded-lg bg-card p-4 sm:p-5">
+                <section className="border border-border rounded-lg bg-card p-4 sm:p-5 text-foreground">
                     <h2 className="text-lg font-semibold text-foreground mb-4 tracking-tight">
                         Device Health
                     </h2>
@@ -86,7 +87,7 @@ export default function DeveloperDashboardPage() {
                     />
                 </section>
 
-				<section className="border border-border rounded-lg bg-card p-4 sm:p-5">
+				<section className="border border-border rounded-lg bg-card p-4 sm:p-5 text-foreground">
 					<h2 className="text-lg font-semibold text-foreground mb-4 tracking-tight">
 						System Errors
 					</h2>
@@ -98,7 +99,14 @@ export default function DeveloperDashboardPage() {
 					/>
 				</section>
 
-				<section className="border border-border rounded-lg bg-card p-4 sm:p-5">
+				<section className="border border-border rounded-lg bg-card p-4 sm:p-5 text-foreground">
+					<h2 className="text-lg font-semibold text-foreground mb-4 tracking-tight">
+						Inventory Test Tools
+					</h2>
+					<InventoryDevToolsSection locationId={locationId} />
+				</section>
+
+				<section className="border border-border rounded-lg bg-card p-4 sm:p-5 text-foreground">
 					<h2 className="text-lg font-semibold text-foreground mb-4 tracking-tight">
 						Inventory Internals
 					</h2>

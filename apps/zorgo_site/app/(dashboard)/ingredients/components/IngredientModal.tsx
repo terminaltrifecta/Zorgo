@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { InventoryStore, LocationStore, supabase, useModalStore, type ForecastItem } from "@zorgo";
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
+import { UnitsManager } from "@/components/inventory/UnitsManager";
 import { Button } from "@/components/ui/button";
 import { Input as ShadInput } from "@/components/ui/input";
 import {
@@ -43,19 +44,21 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 	const forecastLoading = InventoryStore((s) => s.forecastLoading);
 	const transactions = InventoryStore((s) => s.transactions);
 
+	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const realLocations = useMemo(() => locations.filter((l) => l.location_id !== 0), [locations]);
-	const [locationId, setLocationId] = useState<number | null>(() => {
-		const real = locations.filter((l) => l.location_id !== 0);
-		return real.length > 0 ? real[0].location_id : null;
-	});
+	const [locationId, setLocationId] = useState<number | null>(
+		() => selectedLocation?.location_id ?? realLocations[0]?.location_id ?? null,
+	);
 	const [locationIngredientId, setLocationIngredientId] = useState<number | null>(null);
 	const [componentLinks, setComponentLinks] = useState<ComponentLink[]>([]);
 
 	useEffect(() => {
-		if (realLocations.length > 0 && locationId === null) {
-			setLocationId(realLocations[0].location_id);
+		if (selectedLocation && locationId !== selectedLocation.location_id) {
+			setLocationId(selectedLocation.location_id);
+		} else if (locationId === null && realLocations.length > 0) {
+			setLocationId(realLocations[0]!.location_id);
 		}
-	}, [realLocations, locationId]);
+	}, [selectedLocation?.location_id, realLocations, locationId]);
 
 	useEffect(() => {
 		if (!ingredientId || !locationId) return;
@@ -138,8 +141,31 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 		</Select>
 	);
 
+	const handleDelete = useCallback(async () => {
+		if (!locationIngredientId || !locationId) return;
+		const confirmed = window.confirm(
+			`Delete "${name ?? "this ingredient"}" from this location? This removes its stock, units, and history. This cannot be undone.`,
+		);
+		if (!confirmed) return;
+		const result = await InventoryStore.getState().deleteLocationIngredient({
+			locationIngredientId,
+			locationId,
+		});
+		if (!result.ok) {
+			window.alert(`Could not delete: ${result.error ?? "unknown error"}`);
+			return;
+		}
+		goBack();
+	}, [locationIngredientId, locationId, name, goBack]);
+
 	return (
-		<ModalBase title={name ?? "Ingredient"} description={description} saveLabel="Close" onSave={goBack}>
+		<ModalBase
+			title={name ?? "Ingredient"}
+			description={description}
+			saveLabel="Close"
+			onSave={goBack}
+			onDelete={locationIngredientId ? handleDelete : undefined}
+		>
 			<div className="flex flex-col gap-6 overflow-y-auto no-scrollbar flex-1">
 				{realLocations.length > 1 ? (
 					locationSelect
@@ -182,6 +208,13 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 						<ComponentLinksList links={componentLinks} />
 
 						<CorrectionForm item={item} locationId={locationId} franchiseId={franchiseId ?? 0} />
+
+						{item.gramsPerUnit != null && (
+							<UnitsManager
+								target={{ kind: "ingredient", parentId: item.referenceId }}
+								locationId={locationId}
+							/>
+						)}
 
 						<TransactionList
 							transactions={transactions}
@@ -239,24 +272,27 @@ function CorrectionForm({ item, locationId, franchiseId }: { item: ForecastItem;
 		if (isNaN(raw) || raw < 0) { setError("Enter a valid number."); return; }
 		setSubmitting(true); setError(null);
 		const store = InventoryStore.getState();
+		const inUnits = hasConversion ? raw : undefined;
 		const result = mode === "correct"
 			? await store.submitCorrection({
 				locationId, franchiseId, referenceType: "ingredient",
 				referenceId: item.referenceId, referenceName: item.name,
 				newStockLevel: toGrams(raw), displayUnit: item.displayUnit ?? undefined, notes: notes || undefined,
+				quantityUnits: inUnits,
 			})
 			: await store.submitTransaction({
 				locationId, franchiseId, referenceType: "ingredient",
 				referenceId: item.referenceId, referenceName: item.name,
 				transactionType: "manual_restock", quantityChange: toGrams(raw),
 				displayUnit: item.displayUnit ?? undefined, notes: notes || undefined,
+				quantityUnits: inUnits,
 			});
 		setSubmitting(false);
 		if (!result) { setError("Failed to save."); return; }
 		await store.fetchForecast(locationId);
 		store.fetchTransactions(locationId, { referenceType: "ingredient", referenceId: item.referenceId, limit: 50 });
 		setAmount(""); setNotes(""); setMode("view");
-	}, [item, amount, notes, mode, locationId, franchiseId, toGrams]);
+	}, [item, amount, notes, mode, locationId, franchiseId, toGrams, hasConversion]);
 
 	const handleUnitSetup = useCallback(async () => {
 		if (!unitName.trim() || !unitGrams) return;

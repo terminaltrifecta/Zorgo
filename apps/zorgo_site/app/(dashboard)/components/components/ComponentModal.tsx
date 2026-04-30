@@ -14,6 +14,7 @@ import type { Component } from "@zorgo";
 import { ComponentIngredientStore, useModalStore, InventoryStore, LocationStore, supabase, type ForecastItem } from "@zorgo";
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
+import { UnitsManager } from "@/components/inventory/UnitsManager";
 import { Button } from "@/components/ui/button";
 import { formatQuantity, formatHours } from "@/components/inventory/utils";
 import { Input as ShadInput } from "@/components/ui/input";
@@ -33,7 +34,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
 	const addComponent = ComponentIngredientStore((state) => state.addComponent);
 	const updateComponent = ComponentIngredientStore((state) => state.updateComponent);
-	const deleteComponent = ComponentIngredientStore((state) => state.deleteComponent);
+	const selectedLocation = LocationStore((s) => s.selectedLocation);
 
 	const workingComponent = useModalStore(
 		(state) => state.stack[state.stack.length - 1]?.workingData
@@ -76,8 +77,34 @@ export function ComponentModal({ component }: { component?: Component }) {
 		goBack();
 	};
 
-	const handleDelete = () => {
-		if (workingComponent) deleteComponent(workingComponent.id);
+	const handleDelete = async () => {
+		if (!workingComponent || isNew || !selectedLocation) return;
+
+		const { data: liRow } = await supabase
+			.from("location_components")
+			.select("location_component_id")
+			.eq("location_id", selectedLocation.location_id)
+			.eq("component_id", workingComponent.id)
+			.maybeSingle();
+
+		if (!liRow) {
+			window.alert("This component isn't tracked at the current location.");
+			return;
+		}
+
+		const confirmed = window.confirm(
+			`Stop tracking "${workingComponent.name}" at ${selectedLocation.name}? This removes its stock, units, and history at this location only. This cannot be undone.`,
+		);
+		if (!confirmed) return;
+
+		const result = await InventoryStore.getState().deleteLocationComponent({
+			locationComponentId: liRow.location_component_id,
+			locationId: selectedLocation.location_id,
+		});
+		if (!result.ok) {
+			window.alert(`Could not delete: ${result.error ?? "unknown error"}`);
+			return;
+		}
 		goBack();
 	};
 
@@ -89,7 +116,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 			description="Configure the component details."
 			saveLabel={isModified || isNew ? "Save" : "Close"}
 			onSave={handleSave}
-			onDelete={handleDelete}
+			onDelete={!isNew && selectedLocation ? handleDelete : undefined}
 		>
 			<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto no-scrollbar">
 				<div className="grid gap-2">
@@ -161,14 +188,21 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	const forecast = InventoryStore((s) => s.forecast);
 	const forecastLoading = InventoryStore((s) => s.forecastLoading);
 
+	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const realLocations = useMemo(() => locations.filter((l) => l.location_id !== 0), [locations]);
-	const [locationId, setLocationId] = useState<number | null>(null);
+	const [locationId, setLocationId] = useState<number | null>(
+		() => selectedLocation?.location_id ?? realLocations[0]?.location_id ?? null,
+	);
 	const [locationComponentId, setLocationComponentId] = useState<number | null>(null);
 
 	useEffect(() => {
+		if (selectedLocation && locationId !== selectedLocation.location_id) {
+			setLocationId(selectedLocation.location_id);
+			return;
+		}
 		const first = realLocations[0]?.location_id;
 		if (first != null && !locationId) setLocationId(first);
-	}, [realLocations, locationId]);
+	}, [selectedLocation?.location_id, realLocations, locationId]);
 
 	useEffect(() => {
 		if (!locationId || !componentId) {
@@ -386,17 +420,20 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 		setSubmitting(true);
 		setError(null);
 		const store = InventoryStore.getState();
+		const inUnits = hasConversion ? raw : undefined;
 		const result = mode === "correct"
 			? await store.submitCorrection({
 				locationId, franchiseId: franchiseId ?? 0,
 				referenceType: "component", referenceId: locationComponentId, referenceName: componentName,
 				newStockLevel: toGrams(raw), displayUnit: item.displayUnit ?? undefined, notes: notes || undefined,
+				quantityUnits: inUnits,
 			})
 			: await store.submitTransaction({
 				locationId, franchiseId: franchiseId ?? 0,
 				referenceType: "component", referenceId: locationComponentId, referenceName: componentName,
 				transactionType: "manual_restock", quantityChange: toGrams(raw),
 				displayUnit: item.displayUnit ?? undefined, notes: notes || undefined,
+				quantityUnits: inUnits,
 			});
 		setSubmitting(false);
 		if (!result) { setError("Failed to save."); return; }
@@ -439,14 +476,22 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 			)}
 
 			{!mode ? (
-				<div className="flex gap-2">
-					<Button variant="outline" size="sm" className={`flex-1 gap-1 ${outlineActionBtn}`} onClick={() => setMode("restock")}>
-						<ArrowUp className="h-3.5 w-3.5" /> Restock
-					</Button>
-					<Button variant="outline" size="sm" className={`flex-1 gap-1 ${outlineActionBtn}`} onClick={() => setMode("correct")}>
-						<RotateCcw className="h-3.5 w-3.5" /> Correct
-					</Button>
-				</div>
+				<>
+					<div className="flex gap-2">
+						<Button variant="outline" size="sm" className={`flex-1 gap-1 ${outlineActionBtn}`} onClick={() => setMode("restock")}>
+							<ArrowUp className="h-3.5 w-3.5" /> Restock
+						</Button>
+						<Button variant="outline" size="sm" className={`flex-1 gap-1 ${outlineActionBtn}`} onClick={() => setMode("correct")}>
+							<RotateCcw className="h-3.5 w-3.5" /> Correct
+						</Button>
+					</div>
+					{locationComponentId != null && (
+						<UnitsManager
+							target={{ kind: "component", parentId: locationComponentId }}
+							locationId={locationId}
+						/>
+					)}
+				</>
 			) : (
 				<div className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-3 bg-white">
 					<p className="text-sm font-medium text-neutral-900">{mode === "restock" ? "Add stock" : "Set actual level"}</p>

@@ -35,7 +35,7 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
             : "All Franchises";
 
     return (
-        <div className="mt-auto px-3 pb-4 border-t border-gray-100 pt-4">
+        <div className="px-3 pb-4 pt-3">
             <Select
                 value={selectValue}
                 onValueChange={async (value) => {

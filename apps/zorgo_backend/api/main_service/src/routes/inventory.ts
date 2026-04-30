@@ -2,12 +2,17 @@ import express from "express";
 import { supabase } from "../../lib/clients";
 import { enqueueServingSizeInit } from "../inventory/producer";
 import { VECTOR_SIZE, slotIndex } from "../inventory/utils";
+import { walkForward } from "../inventory/math/vector";
 import {
 	getComfortableLevelsForLocation,
 	getStockStatus,
 	type ComfortableLevel,
 } from "../inventory/comfortableLevel";
 import { computeConfidenceForLocation } from "../inventory/confidence";
+import { maybeCorrectGPU } from "../inventory/gpuCorrection";
+import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { runNudgingForLocation } from "../inventory/nudging";
+import { deductInventoryForOrder } from "../inventory/deduction";
 
 const router = express.Router();
 
@@ -70,6 +75,7 @@ router.post("/transaction", async (req: any, res: any) => {
 			displayUnit,
 			orderId,
 			notes,
+			quantityUnits,
 		} = req.body;
 
 		if (!locationId || !franchiseId || !referenceType || !referenceId || !referenceName || !transactionType) {
@@ -102,7 +108,9 @@ router.post("/transaction", async (req: any, res: any) => {
 				continue;
 			}
 
-			const { error: txError } = await supabase
+			const parsedUnits = quantityUnits != null && !isNaN(Number(quantityUnits)) ? Number(quantityUnits) : null;
+
+			const { data: insertedTx, error: txError } = await supabase
 				.from("inventory_transactions")
 				.insert({
 					location_id: locationId,
@@ -116,7 +124,10 @@ router.post("/transaction", async (req: any, res: any) => {
 					display_unit: displayUnit || null,
 					order_id: orderId || null,
 					notes: notes || (isCorrection ? `Corrected from ${currentStock} to ${parsedQty}` : null),
-				});
+					quantity_units: parsedUnits,
+				})
+				.select("id, created_at")
+				.maybeSingle();
 
 			if (txError) {
 				console.error("[INVENTORY] Transaction insert error:", txError);
@@ -131,6 +142,18 @@ router.post("/transaction", async (req: any, res: any) => {
 					console.error(`[INVENTORY] Compensating rollback threw for ${referenceType}:${referenceId}:`, revertErr);
 				}
 				return res.status(500).json({ error: "Failed to write transaction" });
+			}
+
+			if (isCorrection && insertedTx?.id) {
+				maybeCorrectGPU({
+					correctionId: insertedTx.id,
+					locationId,
+					referenceType,
+					referenceId,
+					correctionStock: finalStock,
+					correctionDisplayUnit: displayUnit || null,
+					correctionCreatedAt: insertedTx.created_at,
+				});
 			}
 
 			return res.json({ currentStock: finalStock });
@@ -269,8 +292,6 @@ router.post("/component-ingredients", async (req: any, res: any) => {
 		return res.status(500).json({ error: "Internal server error" });
 	}
 });
-
-const MAX_WALK_BLOCKS = VECTOR_SIZE * 4;
 
 interface ForecastItem {
 	referenceId: number;
@@ -420,77 +441,412 @@ router.get("/analytics/:locationId", async (req: any, res: any) => {
 	}
 });
 
-function walkForward(
-	currentStock: number,
-	vector: number[] | undefined,
-	startSlot: number,
-): number | null {
-	if (!vector || vector.length !== VECTOR_SIZE) return null;
-	if (currentStock <= 0) return 0;
+type UnitTarget = { kind: "ingredient" | "component"; parentId: number };
 
-	let stock = currentStock;
-	let blocks = 0;
-
-	while (stock > 0 && blocks < MAX_WALK_BLOCKS) {
-		const slot = (startSlot + 1 + blocks) % VECTOR_SIZE;
-		stock -= vector[slot];
-		blocks++;
+function resolveUnitTarget(body: any): UnitTarget | { error: string } {
+	const isComponent = Number(body.locationComponentId) > 0;
+	const isIngredient = Number(body.locationIngredientId) > 0;
+	if (isComponent === isIngredient) {
+		return { error: "Send exactly one of locationIngredientId or locationComponentId" };
 	}
+	return isComponent
+		? { kind: "component", parentId: Number(body.locationComponentId) }
+		: { kind: "ingredient", parentId: Number(body.locationIngredientId) };
+}
 
-	if (stock > 0) return null;
+const UNIT_TABLES = {
+	ingredient: { units: "location_ingredient_units", parent: "location_ingredients", parentId: "location_ingredient_id", fk: "location_ingredient_id" },
+	component:  { units: "location_component_units",  parent: "location_components",  parentId: "location_component_id",  fk: "location_component_id" },
+} as const;
 
-	return blocks * 0.5;
+async function syncParentDefault(t: UnitTarget) {
+	const cfg = UNIT_TABLES[t.kind];
+	const { data: def } = await supabase
+		.from(cfg.units)
+		.select("name, grams_per_unit")
+		.eq(cfg.fk, t.parentId)
+		.eq("is_default", true)
+		.maybeSingle();
+	if (!def) return;
+	await supabase
+		.from(cfg.parent)
+		.update({ preferred_display_unit: def.name, grams_per_unit: def.grams_per_unit })
+		.eq(cfg.parentId, t.parentId);
 }
 
 router.post("/setup-unit", async (req: any, res: any) => {
 	try {
-		const { locationIngredientId, locationComponentId, unitName, gramsPerUnit } = req.body;
-
+		const { unitName, gramsPerUnit } = req.body;
 		if (!unitName || !gramsPerUnit || gramsPerUnit <= 0) {
 			return res.status(400).json({ error: "unitName and gramsPerUnit (>0) required" });
 		}
+		const t = resolveUnitTarget(req.body);
+		if ("error" in t) return res.status(400).json(t);
 
-		const isComponent =
-			locationComponentId !== undefined &&
-			locationComponentId !== null &&
-			Number(locationComponentId) > 0;
-		const isIngredient =
-			locationIngredientId !== undefined &&
-			locationIngredientId !== null &&
-			Number(locationIngredientId) > 0;
+		const cfg = UNIT_TABLES[t.kind];
 
-		if (isComponent === isIngredient) {
-			return res.status(400).json({
-				error: "Send exactly one of locationIngredientId or locationComponentId",
-			});
+		await supabase.from(cfg.units).update({ is_default: false }).eq(cfg.fk, t.parentId);
+
+		const { error: upErr } = await supabase
+			.from(cfg.units)
+			.upsert({
+				[cfg.fk]: t.parentId,
+				name: unitName,
+				grams_per_unit: gramsPerUnit,
+				is_default: true,
+				source: "manual",
+				updated_at: new Date().toISOString(),
+			}, { onConflict: `${cfg.fk},name` });
+		if (upErr) {
+			console.error("[INVENTORY] Unit upsert error:", upErr);
+			return res.status(500).json({ error: upErr.message });
 		}
 
-		if (isComponent) {
-			const { error } = await supabase
-				.from("location_components")
-				.update({ preferred_display_unit: unitName, grams_per_unit: gramsPerUnit })
-				.eq("location_component_id", Number(locationComponentId));
-
-			if (error) {
-				console.error("[INVENTORY] Component unit setup error:", error);
-				return res.status(500).json({ error: error.message });
-			}
-			return res.json({ success: true, unitName, gramsPerUnit });
-		}
-
-		const { error } = await supabase
-			.from("location_ingredients")
-			.update({ preferred_display_unit: unitName, grams_per_unit: gramsPerUnit })
-			.eq("location_ingredient_id", Number(locationIngredientId));
-
-		if (error) {
-			console.error("[INVENTORY] Unit setup error:", error);
-			return res.status(500).json({ error: error.message });
-		}
-
+		await syncParentDefault(t);
 		return res.json({ success: true, unitName, gramsPerUnit });
 	} catch (err) {
 		console.error("[INVENTORY] Unit setup error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.get("/units", async (req: any, res: any) => {
+	try {
+		const t = resolveUnitTarget(req.query);
+		if ("error" in t) return res.status(400).json(t);
+		const cfg = UNIT_TABLES[t.kind];
+		const { data, error } = await supabase
+			.from(cfg.units)
+			.select("id, name, grams_per_unit, is_default, source")
+			.eq(cfg.fk, t.parentId)
+			.order("is_default", { ascending: false })
+			.order("name", { ascending: true });
+		if (error) return res.status(500).json({ error: error.message });
+		return res.json({ units: data ?? [] });
+	} catch (err) {
+		console.error("[INVENTORY] Units list error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.post("/units", async (req: any, res: any) => {
+	try {
+		const { unitName, gramsPerUnit, source } = req.body;
+		if (!unitName || !gramsPerUnit || gramsPerUnit <= 0) {
+			return res.status(400).json({ error: "unitName and gramsPerUnit (>0) required" });
+		}
+		const t = resolveUnitTarget(req.body);
+		if ("error" in t) return res.status(400).json(t);
+		const cfg = UNIT_TABLES[t.kind];
+
+		const { count } = await supabase
+			.from(cfg.units)
+			.select("id", { count: "exact", head: true })
+			.eq(cfg.fk, t.parentId);
+		const makeDefault = !count || count === 0;
+
+		const { data, error } = await supabase
+			.from(cfg.units)
+			.upsert({
+				[cfg.fk]: t.parentId,
+				name: unitName,
+				grams_per_unit: gramsPerUnit,
+				is_default: makeDefault,
+				source: source === "ai_suggested" ? "ai_suggested" : "manual",
+				updated_at: new Date().toISOString(),
+			}, { onConflict: `${cfg.fk},name` })
+			.select("id, name, grams_per_unit, is_default, source")
+			.maybeSingle();
+		if (error) {
+			console.error("[INVENTORY] Unit create error:", error);
+			return res.status(500).json({ error: error.message });
+		}
+		if (makeDefault) await syncParentDefault(t);
+		return res.json({ unit: data });
+	} catch (err) {
+		console.error("[INVENTORY] Unit create error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.post("/units/default", async (req: any, res: any) => {
+	try {
+		const { unitId } = req.body;
+		const t = resolveUnitTarget(req.body);
+		if ("error" in t) return res.status(400).json(t);
+		if (!unitId) return res.status(400).json({ error: "unitId required" });
+		const cfg = UNIT_TABLES[t.kind];
+
+		await supabase.from(cfg.units).update({ is_default: false }).eq(cfg.fk, t.parentId);
+		const { error } = await supabase
+			.from(cfg.units)
+			.update({ is_default: true })
+			.eq("id", Number(unitId))
+			.eq(cfg.fk, t.parentId);
+		if (error) return res.status(500).json({ error: error.message });
+
+		await syncParentDefault(t);
+		return res.json({ success: true });
+	} catch (err) {
+		console.error("[INVENTORY] Unit default error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.delete("/units/:id", async (req: any, res: any) => {
+	try {
+		const t = resolveUnitTarget(req.query);
+		if ("error" in t) return res.status(400).json(t);
+		const cfg = UNIT_TABLES[t.kind];
+
+		const { data: row } = await supabase
+			.from(cfg.units)
+			.select("is_default")
+			.eq("id", Number(req.params.id))
+			.eq(cfg.fk, t.parentId)
+			.maybeSingle();
+		if (!row) return res.status(404).json({ error: "Unit not found" });
+		if (row.is_default) return res.status(400).json({ error: "Cannot delete the default unit. Set another as default first." });
+
+		const { error } = await supabase
+			.from(cfg.units)
+			.delete()
+			.eq("id", Number(req.params.id));
+		if (error) return res.status(500).json({ error: error.message });
+		return res.json({ success: true });
+	} catch (err) {
+		console.error("[INVENTORY] Unit delete error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.delete("/ingredients/:locationIngredientId", async (req: any, res: any) => {
+	try {
+		const id = Number(req.params.locationIngredientId);
+		if (!id) return res.status(400).json({ error: "locationIngredientId required" });
+
+		await supabase.from("location_ingredient_units").delete().eq("location_ingredient_id", id);
+		await supabase.from("inventory_transactions").delete().eq("reference_type", "ingredient").eq("reference_id", id);
+		await supabase.from("usage_vectors").delete().eq("reference_type", "ingredient").eq("reference_id", id);
+
+		const { error } = await supabase
+			.from("location_ingredients")
+			.delete()
+			.eq("location_ingredient_id", id);
+		if (error) return res.status(500).json({ error: error.message });
+		return res.json({ success: true });
+	} catch (err) {
+		console.error("[INVENTORY] delete ingredient error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.delete("/components/:locationComponentId", async (req: any, res: any) => {
+	try {
+		const id = Number(req.params.locationComponentId);
+		if (!id) return res.status(400).json({ error: "locationComponentId required" });
+
+		await supabase.from("location_component_units").delete().eq("location_component_id", id);
+		await supabase.from("inventory_transactions").delete().eq("reference_type", "component").eq("reference_id", id);
+		await supabase.from("usage_vectors").delete().eq("reference_type", "component").eq("reference_id", id);
+
+		const { error } = await supabase
+			.from("location_components")
+			.delete()
+			.eq("location_component_id", id);
+		if (error) return res.status(500).json({ error: error.message });
+		return res.json({ success: true });
+	} catch (err) {
+		console.error("[INVENTORY] delete component error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.post("/components/notify-added", async (req: any, res: any) => {
+	try {
+		const { locationComponentId, componentId, componentName, locationId, franchiseId } = req.body;
+		if (!locationComponentId || !componentId || !componentName || !locationId || !franchiseId) {
+			return res
+				.status(400)
+				.json({ error: "locationComponentId, componentId, componentName, locationId, franchiseId required" });
+		}
+
+		const { count } = await supabase
+			.from("component_ingredients")
+			.select("component_id", { count: "exact", head: true })
+			.eq("component_id", Number(componentId));
+
+		// Prepped components (those with a recipe) don't need packaging suggestions.
+		if ((count ?? 0) > 0) {
+			return res.json({ success: true, skipped: "prepped" });
+		}
+
+		notifyZorgoEvent(
+			"inventory.component_added",
+			Number(franchiseId),
+			{
+				location_component_id: Number(locationComponentId),
+				component_name: String(componentName),
+				location_id: Number(locationId),
+			},
+			Number(locationId),
+		);
+		return res.json({ success: true });
+	} catch (err) {
+		console.error("[INVENTORY] component notify-added error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+// Dev: trigger the nightly nudging routine on demand for a single location.
+router.post("/dev/run-nudging", async (req: any, res: any) => {
+	try {
+		const locationId = Number(req.body?.locationId);
+		if (!locationId) return res.status(400).json({ error: "locationId required" });
+		const result = await runNudgingForLocation(locationId);
+		return res.json({ success: true, ...result });
+	} catch (err: any) {
+		console.error("[INVENTORY] dev run-nudging error:", err);
+		return res.status(500).json({ error: err?.message || "Internal server error" });
+	}
+});
+
+// Dev: place a synthetic order at a location and deduct inventory.
+// Goes through the real path: orders -> order_items -> order_item_components -> deductInventoryForOrder.
+// This matches what nudging regresses against.
+// Body: { locationId, itemId, quantity }
+router.post("/dev/simulate-order", async (req: any, res: any) => {
+	try {
+		const locationId = Number(req.body?.locationId);
+		const itemId = Number(req.body?.itemId);
+		const quantity = Math.max(1, Number(req.body?.quantity) || 1);
+		if (!locationId || !itemId) {
+			return res.status(400).json({ error: "locationId and itemId required" });
+		}
+
+		const { data: location } = await supabase
+			.from("locations")
+			.select("franchise_id")
+			.eq("location_id", locationId)
+			.maybeSingle();
+		if (!location) return res.status(404).json({ error: "Location not found" });
+
+		const { data: item } = await supabase
+			.from("items")
+			.select("item_id, name, price")
+			.eq("item_id", itemId)
+			.maybeSingle();
+		if (!item) return res.status(404).json({ error: "Item not found" });
+
+		const { data: itemComponents, error: itemComponentsErr } = await supabase
+			.from("item_components")
+			.select("component_id, servings_per_item")
+			.eq("item_id", itemId);
+
+		if (itemComponentsErr) {
+			return res.status(500).json({ error: `Could not read item components: ${itemComponentsErr.message}` });
+		}
+
+		if (!itemComponents?.length) {
+			return res.status(400).json({ error: "Item has no components — nothing to deduct or nudge against" });
+		}
+
+		const componentIds = itemComponents.map((c: any) => c.component_id);
+		const { data: compRows } = await supabase
+			.from("components")
+			.select("id, name")
+			.in("id", componentIds);
+		const nameById = new Map((compRows ?? []).map((c: any) => [c.id, c.name]));
+
+		const { data: stubOrder, error: orderErr } = await supabase
+			.from("orders")
+			.insert({
+				customer_id: 98,
+				location_id: locationId,
+				order_status: 1,
+				subtotal: 0,
+				total: 0,
+				tax: 0,
+				service_fee: 0,
+				discount: 0,
+				time_placed: new Date().toISOString(),
+			})
+			.select("order_id")
+			.single();
+		if (orderErr || !stubOrder) {
+			return res.status(500).json({ error: orderErr?.message || "Could not create stub order" });
+		}
+
+		const { data: stubOrderItem, error: itemErr } = await supabase
+			.from("order_items")
+			.insert({
+				order_id: stubOrder.order_id,
+				item_id: itemId,
+				quantity,
+				price_at_order: item.price ?? 0,
+			})
+			.select("order_item_id")
+			.single();
+		if (itemErr || !stubOrderItem) {
+			return res.status(500).json({ error: itemErr?.message || "Could not create order_item" });
+		}
+
+		const oicRows = itemComponents.map((c: any) => ({
+			order_item_id: stubOrderItem.order_item_id,
+			component_id: c.component_id,
+			quantity_servings: c.servings_per_item ?? 1,
+		}));
+		const { error: oicErr } = await supabase.from("order_item_components").insert(oicRows);
+		if (oicErr) {
+			return res.status(500).json({ error: oicErr.message });
+		}
+
+		const items = [
+			{
+				item_id: itemId,
+				quantity,
+				components: itemComponents.map((c: any) => ({
+					id: c.component_id,
+					name: nameById.get(c.component_id) ?? `component_${c.component_id}`,
+					quantity_servings: c.servings_per_item ?? 1,
+					is_base: c.is_base ?? false,
+				})),
+			},
+		] as any;
+
+		await deductInventoryForOrder(stubOrder.order_id, locationId, items);
+		return res.json({
+			success: true,
+			orderId: stubOrder.order_id,
+			itemName: item.name,
+			quantity,
+			componentsDeducted: itemComponents.length,
+		});
+	} catch (err: any) {
+		console.error("[INVENTORY] dev simulate-order error:", err);
+		return res.status(500).json({ error: err?.message || "Internal server error" });
+	}
+});
+
+router.post("/ingredients/notify-added", async (req: any, res: any) => {
+	try {
+		const { locationIngredientId, ingredientName, locationId, franchiseId } = req.body;
+		if (!locationIngredientId || !ingredientName || !locationId || !franchiseId) {
+			return res.status(400).json({ error: "locationIngredientId, ingredientName, locationId, franchiseId required" });
+		}
+		notifyZorgoEvent(
+			"inventory.ingredient_added",
+			Number(franchiseId),
+			{
+				location_ingredient_id: Number(locationIngredientId),
+				ingredient_name: String(ingredientName),
+				location_id: Number(locationId),
+			},
+			Number(locationId),
+		);
+		return res.json({ success: true });
+	} catch (err) {
+		console.error("[INVENTORY] notify-added error:", err);
 		return res.status(500).json({ error: "Internal server error" });
 	}
 });

@@ -1,7 +1,8 @@
 import { getBoss } from "../../messaging/queue/boss";
 import { SCHEDULE_USAGE_VECTOR } from "../config";
 import { supabase } from "../../../lib/clients";
-import { VECTOR_SIZE, slotIndex } from "../utils";
+import { slotIndex } from "../utils";
+import { emptyVector, updateSlot } from "../math/vector";
 
 export async function registerUsageVectorWorker() {
 	const boss = await getBoss();
@@ -71,23 +72,15 @@ async function handleUsageVectorUpdate() {
 			.eq("reference_id", referenceId)
 			.maybeSingle();
 
-		let vector: number[];
-		let sampleCounts: number[];
+		const prev = existing
+			? { vector: existing.vector as number[], sampleCounts: existing.sample_counts as number[] }
+			: emptyVector();
 
-		if (existing) {
-			vector = [...existing.vector];
-			sampleCounts = [...existing.sample_counts];
-		} else {
-			vector = new Array(VECTOR_SIZE).fill(0);
-			sampleCounts = new Array(VECTOR_SIZE).fill(0);
+		const { vector, sampleCounts, clamped } = updateSlot(prev.vector, prev.sampleCounts, slot, totalGrams);
+
+		if (clamped) {
+			console.warn(`[VECTOR] Clamped outlier for ${referenceType}:${referenceId} slot ${slot}`);
 		}
-
-		// new_avg = old_avg + (observation - old_avg) / new_n
-		const newCount = sampleCounts[slot] + 1;
-		const newAvg = vector[slot] + (totalGrams - vector[slot]) / newCount;
-
-		vector[slot] = newAvg;
-		sampleCounts[slot] = newCount;
 
 		if (existing) {
 			await supabase

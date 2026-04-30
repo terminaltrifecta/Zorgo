@@ -19,6 +19,7 @@ import {
 import Image from "next/image";
 import { Button } from "@headlessui/react";
 import { FranchiseSelector } from "./FranchiseSelector";
+import { LocationSelector } from "./LocationSelector";
 
 interface SidebarProps {
     children: React.ReactNode;
@@ -193,8 +194,10 @@ export default function Sidebar({ children }: SidebarProps) {
                     }}
                 />
 
-                {/* Franchise Selector - Bottom of Sidebar */}
-                <FranchiseSelector isExpanded={isExpanded} />
+                <div className="mt-auto border-t border-gray-100">
+                    <LocationSelector isExpanded={isExpanded} />
+                    <FranchiseSelector isExpanded={isExpanded} />
+                </div>
             </div>
 
             {/* Main Content */}
