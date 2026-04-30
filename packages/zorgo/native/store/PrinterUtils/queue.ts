@@ -16,6 +16,9 @@ type StoreLike = {
   ) => void;
 };
 
+/*
+processes the print queue by iterating over the queue and printing the orders
+*/
 export async function processPrintQueueAction(
   get: () => PrintState,
   set: StoreLike["setState"],
@@ -106,11 +109,17 @@ export async function processPrintQueueAction(
       isProcessing: false,
       currentJobId: null,
       orderInQuestion: null,
-      status: get().discoveredPrinters.length > 0 ? "discovered" : "initialized",
+      status:
+        get().printers.star.length > 0 || get().printers.epson.length > 0
+          ? "discovered"
+          : "initialized",
     });
   }
 }
 
+/*
+adds an order to the print queue
+*/
 export function addToPrintQueueAction(
   store: StoreLike,
   order: Order,

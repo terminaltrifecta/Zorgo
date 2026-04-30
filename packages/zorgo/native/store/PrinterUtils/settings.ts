@@ -7,6 +7,7 @@ import {
   inferPaperPreset,
 } from "./profiles";
 import { getPrinterId } from "./routing";
+import { derivePrinterCompatState, findPrinterEntry } from "./routing";
 import type {
   PrinterDevice,
   PrinterProfile,
@@ -18,6 +19,22 @@ import type {
 
 type SetPrintState = (partial: Partial<PrintState>) => void;
 
+function updatePrinterEntry(
+  get: () => PrintState,
+  set: SetPrintState,
+  printerId: string,
+  patch: Partial<PrintState["printers"]["star"][number]>,
+): void {
+  const printers = get().printers;
+  const update = (entry: any) =>
+    entry.id === printerId ? { ...entry, ...patch } : entry;
+  const nextPrinters = {
+    star: printers.star.map(update),
+    epson: printers.epson.map(update),
+  };
+  set({ printers: nextPrinters, ...derivePrinterCompatState(nextPrinters) });
+}
+
 export function setPrinterRoutingEnabledAction(
   get: () => PrintState,
   set: SetPrintState,
@@ -25,12 +42,9 @@ export function setPrinterRoutingEnabledAction(
   printerId: string,
   enabled: boolean,
 ): void {
-  const currentIds = new Set(get().printerRouting[key]);
-  if (enabled) currentIds.add(printerId);
-  else currentIds.delete(printerId);
-  set({
-    printerRouting: { ...get().printerRouting, [key]: [...currentIds] },
-  });
+  const flag =
+    key === "autoPrintPrinterIds" ? "acceptsAutoPrint" : "acceptsManualPrint";
+  updatePrinterEntry(get, set, printerId, { [flag]: enabled });
   useLogStore
     .getState()
     .info(
@@ -42,7 +56,8 @@ export function applyPrinterRecommendationAction(
   get: () => PrintState,
   printerId: string,
 ): void {
-  const recommendation = get().printerMetadata[printerId]?.recommendation;
+  const recommendation = findPrinterEntry(get().printers, printerId)?.metadata
+    .recommendation;
   if (!recommendation) return;
   get().setPrinterProfile(printerId, {
     paperPreset: recommendation.paperPreset,
@@ -67,11 +82,12 @@ export function togglePrinterRoleAssignmentAction(
   const printerId =
     typeof printerOrId === "string" ? printerOrId : getPrinterId(printerOrId);
   if (!printerId) return;
-  const current = get().printerAssignments;
-  const roleSet = new Set(current[role] || []);
-  if (roleSet.has(printerId)) roleSet.delete(printerId);
-  else roleSet.add(printerId);
-  set({ printerAssignments: { ...current, [role]: [...roleSet] } });
+  const entry = findPrinterEntry(get().printers, printerId);
+  if (!entry) return;
+  const roleSet = new Set(entry.roles);
+  if (roleSet.has(role)) roleSet.delete(role);
+  else roleSet.add(role);
+  updatePrinterEntry(get, set, printerId, { roles: [...roleSet] });
 }
 
 export function setPrinterProfileAction(
@@ -85,9 +101,10 @@ export function setPrinterProfileAction(
   if (!printerId) return;
   const printer =
     typeof printerOrId === "string"
-      ? get().discoveredPrinters.find((p: any) => getPrinterId(p) === printerId)
+      ? findPrinterEntry(get().printers, printerId)?.printer
       : printerOrId;
-  const current = get().printerProfiles[printerId] || getDefaultProfile(printer);
+  const entry = findPrinterEntry(get().printers, printerId);
+  const current = entry?.profile || getDefaultProfile(printer);
   const nextProfile = {
     ...current,
     ...patch,
@@ -108,23 +125,17 @@ export function setPrinterProfileAction(
   if (patch.printableWidthMm != null && patch.paperPreset == null) {
     nextProfile.paperPreset = inferPaperPreset(undefined, patch.printableWidthMm);
   }
-  const nextMetadata = {
-    ...get().printerMetadata,
-    [printerId]: {
-      ...(get().printerMetadata[printerId] || { printerId }),
-      recommendation: createPrinterRecommendation(
-        printer,
-        nextProfile,
-        get().printerMetadata[printerId],
-      ),
-    },
+  const metadata = {
+    ...(entry?.metadata || { printerId }),
+    recommendation: createPrinterRecommendation(
+      printer,
+      nextProfile,
+      entry?.metadata,
+    ),
   };
-  set({
-    printerProfiles: {
-      ...get().printerProfiles,
-      [printerId]: nextProfile,
-    },
-    printerMetadata: nextMetadata,
+  updatePrinterEntry(get, set, printerId, {
+    profile: nextProfile,
+    metadata,
   });
   useLogStore
     .getState()
@@ -137,16 +148,5 @@ export function setPrinterRolesForIdAction(
   printerId: string,
   roles: PrinterRole[],
 ): void {
-  const registerSet = new Set(get().printerAssignments.register);
-  const kitchenSet = new Set(get().printerAssignments.kitchen);
-  if (roles.includes("register")) registerSet.add(printerId);
-  else registerSet.delete(printerId);
-  if (roles.includes("kitchen")) kitchenSet.add(printerId);
-  else kitchenSet.delete(printerId);
-  set({
-    printerAssignments: {
-      register: [...registerSet],
-      kitchen: [...kitchenSet],
-    },
-  });
+  updatePrinterEntry(get, set, printerId, { roles });
 }

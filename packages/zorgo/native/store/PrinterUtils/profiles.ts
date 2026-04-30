@@ -10,6 +10,11 @@ export const DEFAULT_PRINTABLE_WIDTH_MM = 72;
 export const DEFAULT_PROFILE_DPI = 203;
 export const DEFAULT_PRINT_THRESHOLD = 127;
 
+/*
+functions and information for saving data about what a printer is supposed to do
+sets and stores printer individual print size, dpi, role etc.
+*/
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -136,8 +141,8 @@ export function normalizeProfile(
 ): PrinterProfile {
   const printableWidthMm = Number(
     profile?.printableWidthMm ??
-      profile?.widthMm ??
-      DEFAULT_PRINTABLE_WIDTH_MM,
+    profile?.widthMm ??
+    DEFAULT_PRINTABLE_WIDTH_MM,
   );
   const legacyScale = Number(profile?.imageScale ?? 1);
   const dpi = Math.max(
@@ -146,8 +151,8 @@ export function normalizeProfile(
   );
   const previewWidthPx = Number(
     profile?.previewWidthPx ??
-      profile?.receiptWidth ??
-      getPreviewWidthPxForPrintableWidth(printableWidthMm),
+    profile?.receiptWidth ??
+    getPreviewWidthPxForPrintableWidth(printableWidthMm),
   );
 
   return {

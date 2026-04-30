@@ -4,6 +4,10 @@ import type {
   StarDeviceDiscoveryManager,
 } from "./types";
 
+/*
+file holds functions for interacting with the star printer library
+*/
+
 const printerMutexes = new Map<string, Promise<void>>();
 
 let InterfaceTypeEnum: any;

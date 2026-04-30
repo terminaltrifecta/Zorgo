@@ -8,6 +8,7 @@ import { Receipt } from "@zorgo/native/components";
 import { testOrder } from "@zorgo/universal";
 import usePrintStore, {
   useGetConnectedPrinterIds,
+  useGetPrinterCollections,
   useGetPrinterAssignments,
   useGetPrinterMetadata,
   useGetPrinterProfiles,
@@ -20,7 +21,9 @@ import usePrintStore, {
 } from "@zorgo/native/store/PrinterStore";
 
 function getPrinterId(printer: any): string {
-  return String(printer?.connectionSettings?.identifier || "");
+  return String(
+    printer?.zorgoPrinterId || printer?.connectionSettings?.identifier || "",
+  );
 }
 
 function getPrinterLabel(printer: any): string {
@@ -33,6 +36,10 @@ function getPrinterLabel(printer: any): string {
 
 function getConnectionType(printer: any): string {
   return String(printer?.connectionSettings?.type || "Unknown");
+}
+
+function getProviderLabel(printer: any): string {
+  return printer?.provider === "epson" ? "Epson" : "Star";
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -176,6 +183,7 @@ const PrinterSettingsPage = () => {
   const [testPrintError, setTestPrintError] = useState<string | null>(null);
 
   const discoveredPrinters = useGetPrinters();
+  const printerCollections = useGetPrinterCollections();
   const printerAssignments = useGetPrinterAssignments();
   const printerProfiles = useGetPrinterProfiles();
   const printerMetadata = useGetPrinterMetadata();
@@ -188,6 +196,9 @@ const PrinterSettingsPage = () => {
   const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
   const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
+  const discoverEpsonPrinters = usePrintStore(
+    (state) => state.discoverEpsonPrinters,
+  );
   const scanAndroidBluetooth = usePrintStore(
     (state) => state.scanAndroidBluetoothPrinters,
   );
@@ -300,6 +311,26 @@ const PrinterSettingsPage = () => {
     ],
   );
 
+  const printerSections = useMemo(
+    () => [
+      {
+        key: "star",
+        title: "Star printers",
+        subtitle: "Discovered through react-native-star-io10.",
+        printers: printers.filter((item) => item.printer.provider !== "epson"),
+        discoveredCount: printerCollections.star.length,
+      },
+      {
+        key: "epson",
+        title: "Epson printers",
+        subtitle: "Discovered through react-native-esc-pos-printer.",
+        printers: printers.filter((item) => item.printer.provider === "epson"),
+        discoveredCount: printerCollections.epson.length,
+      },
+    ],
+    [printerCollections.epson.length, printerCollections.star.length, printers],
+  );
+
   return (
     <ScrollView contentContainerClassName="flex flex-col gap-8 pb-24">
       <View className="flex flex-col gap-2">
@@ -313,12 +344,17 @@ const PrinterSettingsPage = () => {
 
       <View className="flex-row flex-wrap gap-4">
         <TouchableOpacity
-          onPress={() => discoverPrinters().catch(console.error)}
+          onPress={() => {
+            void Promise.all([
+              discoverPrinters(),
+              discoverEpsonPrinters(),
+            ]).catch(console.error);
+          }}
           activeOpacity={0.85}
           className="flex-row items-center gap-2 rounded-full border border-faintWhite/40 px-4 py-3"
         >
           <Refresh color="white" strokeWidth={2} width={18} height={18} />
-          <Text className="text-white font-semibold">Rescan Star printers</Text>
+          <Text className="text-white font-semibold">Rescan printers</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -334,8 +370,14 @@ const PrinterSettingsPage = () => {
       </View>
 
       <View className="flex flex-col gap-4">
-        {printers.map(
-          ({ printer, printerId, profile, metadata, isConnected }) => {
+        {printerSections.map((section) => (
+          <View key={section.key} className="flex flex-col gap-3">
+            <SectionHeader
+              title={`${section.title} (${section.discoveredCount})`}
+              subtitle={section.subtitle}
+            />
+            {section.printers.map(
+              ({ printer, printerId, profile, metadata, isConnected }) => {
             const isExpanded = expandedPrinterId === printerId;
             const assignedRoles = ROLE_OPTIONS.filter((role) =>
               printerAssignments[role.key].includes(printerId),
@@ -379,6 +421,11 @@ const PrinterSettingsPage = () => {
                       </Text>
 
                       <View className="mt-3 flex-row flex-wrap gap-2">
+                        <View className="rounded-full bg-lighterBg px-3 py-1">
+                          <Text className="text-white/75 text-xs font-semibold">
+                            {getProviderLabel(printer)}
+                          </Text>
+                        </View>
                         <View className="rounded-full bg-lighterBg px-3 py-1">
                           <Text className="text-white/75 text-xs font-semibold">
                             {isConnected ? "Connected" : "Disconnected"}
@@ -852,14 +899,16 @@ const PrinterSettingsPage = () => {
                 ) : null}
               </View>
             );
-          },
-        )}
+              },
+            )}
+          </View>
+        ))}
 
         {printers.length === 0 ? (
           <View className="rounded-[24px] border border-faintWhite/35 p-8">
             <Text className="text-center text-white/55">
-              No printers discovered yet. Rescan Star printers or add a
-              Bluetooth printer below.
+              No printers discovered yet. Rescan printers or add a Bluetooth
+              printer below.
             </Text>
           </View>
         ) : null}

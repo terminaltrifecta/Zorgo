@@ -1,8 +1,10 @@
 import useLogStore from "../../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../../universal/utils/trackPosTelemetry";
-import { getPrinterId } from "./routing";
+import { withEpsonPrinter } from "./epsonConnection";
+import { buildLastStatus } from "./metadata";
+import { derivePrinterCompatState, findPrinterEntry } from "./routing";
 import { withStarPrinter } from "./starConnection";
-import type { PrintState } from "./types";
+import type { EpsonPrinter, PrintState } from "./types";
 
 type SetPrintState = (
   partial: Partial<PrintState> | ((state: PrintState) => Partial<PrintState>),
@@ -13,17 +15,27 @@ export async function connectPrinterByIdAction(
   set: SetPrintState,
   printerId: string,
 ): Promise<void> {
-  const printer = get().discoveredPrinters.find(
-    (p: any) => getPrinterId(p) === printerId,
-  );
-  if (!printer) throw new Error("Printer not found");
+  const entry = findPrinterEntry(get().printers, printerId);
+  if (!entry) throw new Error("Printer not found");
   useLogStore
     .getState()
     .info(`[PrinterStore] Connecting printer ${printerId}`);
-  await withStarPrinter(printer, () => Promise.resolve());
-  const connected = new Set(get().connectedPrinterIds);
-  connected.add(printerId);
-  set({ connectedPrinterIds: [...connected], status: "connected" });
+  if (entry.provider === "epson") {
+    await withEpsonPrinter(entry.printer as EpsonPrinter, async (printer) => {
+      await printer.getStatus?.();
+    });
+  } else {
+    await withStarPrinter(entry.printer, () => Promise.resolve());
+  }
+  const printers = {
+    star: get().printers.star.map((item) =>
+      item.id === printerId ? { ...item, connected: true } : item,
+    ),
+    epson: get().printers.epson.map((item) =>
+      item.id === printerId ? { ...item, connected: true } : item,
+    ),
+  };
+  set({ printers, ...derivePrinterCompatState(printers), status: "connected" });
   try {
     await get().refreshPrinterMetadata(printerId);
   } catch (error) {
@@ -40,9 +52,15 @@ export function disconnectPrinterByIdAction(
   set: SetPrintState,
   printerId: string,
 ): void {
-  const connected = new Set(get().connectedPrinterIds);
-  connected.delete(printerId);
-  set({ connectedPrinterIds: [...connected] });
+  const printers = {
+    star: get().printers.star.map((item) =>
+      item.id === printerId ? { ...item, connected: false } : item,
+    ),
+    epson: get().printers.epson.map((item) =>
+      item.id === printerId ? { ...item, connected: false } : item,
+    ),
+  };
+  set({ printers, ...derivePrinterCompatState(printers) });
   useLogStore
     .getState()
     .info(`[PrinterStore] Disconnected printer ${printerId}`);
@@ -57,16 +75,15 @@ export async function checkPrinterConnectivityAction(
   if (connectedIds.length === 0) {
     if (get().manager && get().status !== "discovering") {
       void get().discoverStarPrinters();
+      void get().discoverEpsonPrinters();
     }
     return;
   }
 
   for (const id of connectedIds) {
-    const printer = get().discoveredPrinters.find(
-      (p: any) => getPrinterId(p) === id,
-    );
+    const entry = findPrinterEntry(get().printers, id);
 
-    if (!printer) {
+    if (!entry) {
       useLogStore
         .getState()
         .warn(
@@ -74,36 +91,52 @@ export async function checkPrinterConnectivityAction(
         );
       trackPosTelemetry("peripheral", "printer_missing_from_discovery", id);
       set({
-        connectedPrinterIds: get().connectedPrinterIds.filter(
-          (cid) => cid !== id,
-        ),
+        connectedPrinterIds: get().connectedPrinterIds.filter((cid) => cid !== id),
       });
       if (get().manager && get().status !== "discovering") {
         void get().discoverStarPrinters();
+        void get().discoverEpsonPrinters();
       }
       continue;
     }
 
     try {
-      await withStarPrinter(printer, async (p) => {
-        await p.getStatus();
-      });
+      let status: any;
+      if (entry.provider === "epson") {
+        await withEpsonPrinter(entry.printer as EpsonPrinter, async (printer) => {
+          status = await printer.getStatus?.();
+        });
+      } else {
+        await withStarPrinter(entry.printer, async (printer) => {
+          status = await printer.getStatus();
+        });
+      }
       const metadata = get().printerMetadata[id] || { printerId: id };
-      set({
-        printerMetadata: {
-          ...get().printerMetadata,
-          [id]: {
-            ...metadata,
-            lastRefreshedAt: new Date().toISOString(),
-            lastError: undefined,
-          },
-        },
-      });
+      const nextMetadata = {
+        ...metadata,
+        lastStatus: status ? buildLastStatus(status) : metadata.lastStatus,
+        lastRefreshedAt: new Date().toISOString(),
+        lastError: undefined,
+      };
+      const printers = {
+        star: get().printers.star.map((item) =>
+          item.id === id ? { ...item, metadata: nextMetadata } : item,
+        ),
+        epson: get().printers.epson.map((item) =>
+          item.id === id ? { ...item, metadata: nextMetadata } : item,
+        ),
+      };
+      set({ printers, ...derivePrinterCompatState(printers) });
     } catch {
-      const remaining = get().connectedPrinterIds.filter(
-        (connectedId) => connectedId !== id,
-      );
-      set({ connectedPrinterIds: remaining });
+      const printers = {
+        star: get().printers.star.map((item) =>
+          item.id === id ? { ...item, connected: false } : item,
+        ),
+        epson: get().printers.epson.map((item) =>
+          item.id === id ? { ...item, connected: false } : item,
+        ),
+      };
+      set({ printers, ...derivePrinterCompatState(printers) });
       useLogStore
         .getState()
         .error(`[PrinterStore] Printer ${id} unreachable — attempting reconnect`);

@@ -8,6 +8,7 @@ import {
 } from "./starConnection";
 import type { PrintState } from "./types";
 
+// opens the cash register
 export async function openRegisterAction(get: () => PrintState): Promise<void> {
   const selectedPrinter = get().getPrintersForRole("register")[0];
 

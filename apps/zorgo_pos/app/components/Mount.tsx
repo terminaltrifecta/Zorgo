@@ -57,55 +57,6 @@ type ClaimedDiagnosticCommand = {
   };
 };
 
-function buildDiagnosticOrder(
-  locationId: number,
-  orderTag?: string,
-  orderNote?: string,
-): Order {
-  const firstItem = MenuStore.getState().items[0];
-  const firstVariant = firstItem?.variants?.[0];
-  if (!firstItem || !firstVariant) {
-    throw new Error(
-      "Menu is not loaded, so a diagnostic order cannot be created",
-    );
-  }
-
-  return {
-    order_id: 0,
-    customer: {
-      first_name: "POS",
-      last_name: "Diagnostic",
-      phone: "0",
-      email: "diagnostic@zorgo.local",
-      allow_marketing: false,
-    },
-    location_id: locationId,
-    method_id: 3,
-    type_id: 1,
-    time_placed: new Date(),
-    time_requested: 5,
-    items: [
-      {
-        item_id: firstVariant.item_id,
-        name: firstItem.name,
-        quantity: 1,
-        price: firstVariant.price,
-        components: [],
-        selections: [],
-        comments: orderNote ?? "POS diagnostics order",
-      },
-    ],
-    order_status: 1,
-    charges: [],
-    meta: {
-      source: "POS diagnostic",
-      tags: orderTag ? [orderTag, "diagnostic"] : ["diagnostic"],
-      is_scheduled: false,
-      is_catering: false,
-      is_third_party: false,
-    },
-  };
-}
 
 export function Mount() {
   const user = SessionStore((state) => state.user);
@@ -132,9 +83,9 @@ export function Mount() {
 
   // Track which orders have been auto-queued for printing
   /*
-	non-conditionals:
-	start session store, start logStore
-	*/
+  non-conditionals:
+  start session store, start logStore
+  */
   useEffect(() => {
     const init = async () => {
       // Set supabase clients and start session immediately — none of this
@@ -163,7 +114,7 @@ export function Mount() {
       } catch (error) {
         console.error("Permission request error:", error);
       }
-      PrinterStore.getState().initializeStarManager();
+      PrinterStore.getState().initialize();
     };
 
     init();
@@ -175,9 +126,9 @@ export function Mount() {
   }, []);
 
   /*
-	conditionals based on having a device object:
-	set interaction metadata/signature, start heartbeat
-	*/
+  conditionals based on having a device object:
+  set interaction metadata/signature, start heartbeat
+  */
   useEffect(() => {
     if (!device) {
       return;
@@ -218,158 +169,7 @@ export function Mount() {
     );
     return () => LogStore.getState().stopHeartbeat();
   }, [device, locationId]);
-
-  useEffect(() => {
-    if (!device) return;
-
-    const completeCommand = async (
-      commandId: string,
-      status: "completed" | "failed",
-      result: Record<string, unknown>,
-      errorMessage?: string,
-    ) => {
-      const headers = await getAuthHeaders();
-      await fetch(
-        `${API_BASE_URL}/diagnostics/device/commands/${commandId}/complete`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            status,
-            result,
-            errorMessage,
-          }),
-        },
-      );
-    };
-
-    const executeCommand = async (command: ClaimedDiagnosticCommand) => {
-      const deviceId = String(command.device_id);
-      const context = {
-        diagnostic_run_id: command.diagnostic_run_id,
-        diagnostic_command_id: command.command_id,
-        device_id: deviceId,
-        command_type: command.command_type,
-      } as const;
-      LogStore.getState().setActiveDiagnosticContext(context);
-
-      try {
-        const resolvedLocationId =
-          LocationStore.getState().selectedLocation?.location_id;
-        if (!resolvedLocationId) {
-          throw new Error("No location selected for POS diagnostics");
-        }
-
-        if (command.command_type === "send_test_order") {
-          const order = buildDiagnosticOrder(
-            resolvedLocationId,
-            command.payload?.orderTag,
-            command.payload?.orderNote,
-          );
-          const orderId = await OrderStore.getState().createPosOrder(order);
-          LogStore.getState().registerDiagnosticOrderContext(orderId, context);
-          await completeCommand(command.command_id, "completed", { orderId });
-          return;
-        }
-
-        if (command.command_type === "test_print_order") {
-          let orderId = command.payload?.orderId;
-          let printableOrder =
-            typeof orderId === "number"
-              ? OrderStore.getState().orders.find(
-                  (order) => order.order_id === orderId,
-                )
-              : undefined;
-
-          if (!printableOrder) {
-            const order = buildDiagnosticOrder(
-              resolvedLocationId,
-              command.payload?.orderTag,
-              command.payload?.orderNote ?? "POS diagnostics print order",
-            );
-            orderId = await OrderStore.getState().createPosOrder(order);
-            LogStore.getState().registerDiagnosticOrderContext(
-              orderId,
-              context,
-            );
-            printableOrder = OrderStore.getState().orders.find(
-              (entry) => entry.order_id === orderId,
-            ) ?? {
-              ...order,
-              order_id: orderId,
-              time_placed: new Date(),
-            };
-          }
-
-          if (!orderId || !printableOrder) {
-            throw new Error("Unable to resolve an order for print diagnostics");
-          }
-
-          LogStore.getState().registerDiagnosticOrderContext(orderId, context);
-          addToPrintQueue(printableOrder, true);
-          await completeCommand(command.command_id, "completed", { orderId });
-          return;
-        }
-
-        if (command.command_type === "test_reader_connectivity") {
-          const success = await runReaderConnectivityDiagnostic();
-          if (!success) {
-            throw new Error(
-              "Reader connectivity diagnostic did not connect a reader",
-            );
-          }
-          await completeCommand(command.command_id, "completed", {
-            readerConnected: true,
-          });
-          return;
-        }
-
-        await completeCommand(
-          command.command_id,
-          "failed",
-          {},
-          "Unsupported diagnostic command",
-        );
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "Diagnostic command failed";
-        await completeCommand(command.command_id, "failed", {}, message);
-      } finally {
-        LogStore.getState().setActiveDiagnosticContext(null);
-      }
-    };
-
-    const poll = async () => {
-      if (diagnosticCommandInFlightRef.current) {
-        return;
-      }
-      diagnosticCommandInFlightRef.current = true;
-      try {
-        const headers = await getAuthHeaders();
-        const response = await fetch(
-          `${API_BASE_URL}/diagnostics/device/claim-next`,
-          {
-            method: "POST",
-            headers,
-          },
-        );
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok || !body.command) {
-          return;
-        }
-        await executeCommand(body.command as ClaimedDiagnosticCommand);
-      } finally {
-        diagnosticCommandInFlightRef.current = false;
-      }
-    };
-
-    void poll();
-    const interval = setInterval(() => {
-      void poll();
-    }, DIAGNOSTIC_POLL_INTERVAL_MS);
-
-    return () => clearInterval(interval);
-  }, [device]);
+  ;
 
   useEffect(() => {
     if (activation?.status !== "pending") {
@@ -399,9 +199,9 @@ export function Mount() {
   }, [activation?.requestId, activation?.status]);
 
   /*
-	conditionals based on having a VALID device object:
-	initialize locationStore
-	*/
+  conditionals based on having a VALID device object:
+  initialize locationStore
+  */
   useEffect(() => {
     LocationStore.getState()
       .initialize({
@@ -466,9 +266,9 @@ export function Mount() {
   }, [user?.id]);
 
   /*
-	conditionals based on having a based on having a franchiseId:
-	initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
-	*/
+  conditionals based on having a based on having a franchiseId:
+  initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
+  */
   useEffect(() => {
     if (!franchiseId) {
       return;
@@ -500,10 +300,10 @@ export function Mount() {
   }, [franchiseId, locationId]);
 
   /*
-	conditionals based on having a based on having a locationId:
-	re-start orderstore if locationId changes to get fresh order data
-	change locationId in cartStore to ensure carts are sent to the right location
-	*/
+  conditionals based on having a based on having a locationId:
+  re-start orderstore if locationId changes to get fresh order data
+  change locationId in cartStore to ensure carts are sent to the right location
+  */
   useEffect(() => {
     if (locationId) {
       OrderStore.getState().start(locationId); // pass locationId explicitly

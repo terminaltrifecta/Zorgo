@@ -53,10 +53,14 @@
 		"react": "*",
 		"react-native": "*",
 		"react-native-device-info": "*",
+		"react-native-esc-pos-printer": "*",
 		"react-native-view-shot": "*"
 	},
 	"peerDependenciesMeta": {
 		"react-native-device-info": {
+			"optional": true
+		},
+		"react-native-esc-pos-printer": {
 			"optional": true
 		},
 		"react-native-star-io10": {

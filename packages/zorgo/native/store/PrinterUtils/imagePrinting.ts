@@ -4,7 +4,12 @@ import useLogStore from "../../../universal/store/LogStore";
 import testOrderJson from "../../../universal/utils/testOrder.json";
 import { buildPosSignal } from "../../utils/posHealthChecks";
 import { captureView } from "./capture";
-import { getConnectedPrinters, getPrinterId } from "./routing";
+import {
+  flattenPrinterCollections,
+  getConnectedPrinters,
+  getPrinterId,
+} from "./routing";
+import { getEpsonPrinterConstants, withEpsonPrinter } from "./epsonConnection";
 import type {
   DrawerReportData,
   ImagePrintOptions,
@@ -15,13 +20,13 @@ import type {
   PrintState,
 } from "./types";
 import {
-  ensureStarPrinterLibraryAvailable,
   getStarXpandCommandClass,
   withStarPrinter,
 } from "./starConnection";
 
 const PRINT_JOB_TIMEOUT_MS = 15_000;
 
+// makes a timeout
 async function withTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number,
@@ -46,7 +51,14 @@ async function withTimeout<T>(
   }
 }
 
-/** Sends a pre-captured image URI to multiple printers in parallel. */
+/**
+ * 
+ * @param uri - reference to component image you wish to print
+ * @param printers - where the image is being printed to
+ * @param getProfile - profile of the receipt
+ * @param printJobKind - type of print job you are printing (receipt, report, test, etc.)
+ * @param options - additional options for the print job
+ */
 export async function printImageToPrinters(
   uri: string,
   printers: PrinterDevice[],
@@ -55,7 +67,10 @@ export async function printImageToPrinters(
   options?: ImagePrintOptions,
 ): Promise<void> {
   const StarXpandCommandClass = getStarXpandCommandClass();
-  if (!StarXpandCommandClass)
+  const starPrinters = printers.filter(
+    (printer) => printer.provider !== "epson",
+  );
+  if (starPrinters.length > 0 && !StarXpandCommandClass)
     throw new Error("Star printer library not available");
 
   await Promise.all(
@@ -84,32 +99,48 @@ export async function printImageToPrinters(
         Math.round((profile.printableWidthMm / 25.4) * profile.dpi),
       );
 
-      const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
-        uri,
-        imageWidthDots,
-      );
-      imageParam.setEffectDiffusion(profile.effectDiffusion);
-      imageParam.setThreshold(profile.threshold);
-
       try {
-        await withStarPrinter(targetPrinter, async (printer) => {
-          const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
-          builder.addDocument(
-            new StarXpandCommandClass.DocumentBuilder().addPrinter(
-              new StarXpandCommandClass.PrinterBuilder()
-                .styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
-                .actionPrintImage(imageParam)
-                .actionFeedLine(2)
-                .actionCut(StarXpandCommandClass.Printer.CutType.Partial),
-            ),
+        if (targetPrinter.provider === "epson") {
+          const PrinterConstants = getEpsonPrinterConstants();
+          await withEpsonPrinter(targetPrinter as any, async (printer) => {
+            await printer.addImage({
+              source: { uri },
+              width: imageWidthDots,
+            });
+            await printer.addFeedLine?.(2);
+            await printer.addCut?.(PrinterConstants?.CUT_FEED);
+            await withTimeout(
+              printer.sendData(),
+              PRINT_JOB_TIMEOUT_MS,
+              `Printer ${printerId || "unknown"} timed out`,
+            );
+          });
+        } else {
+          const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
+            uri,
+            imageWidthDots,
           );
-          const commands = await builder.getCommands();
-          await withTimeout(
-            printer.print(commands),
-            PRINT_JOB_TIMEOUT_MS,
-            `Printer ${printerId || "unknown"} timed out`,
-          );
-        });
+          imageParam.setEffectDiffusion(profile.effectDiffusion);
+          imageParam.setThreshold(profile.threshold);
+          await withStarPrinter(targetPrinter, async (printer) => {
+            const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+            builder.addDocument(
+              new StarXpandCommandClass.DocumentBuilder().addPrinter(
+                new StarXpandCommandClass.PrinterBuilder()
+                  .styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
+                  .actionPrintImage(imageParam)
+                  .actionFeedLine(2)
+                  .actionCut(StarXpandCommandClass.Printer.CutType.Partial),
+              ),
+            );
+            const commands = await builder.getCommands();
+            await withTimeout(
+              printer.print(commands),
+              PRINT_JOB_TIMEOUT_MS,
+              `Printer ${printerId || "unknown"} timed out`,
+            );
+          });
+        }
         void useLogStore.getState().trackHealthSignal(
           buildPosSignal("printer_job_succeeded", {
             details: {
@@ -223,6 +254,7 @@ export async function printImageToPrinters(
   );
 }
 
+// take a viewshot of a view
 export async function captureReceiptAction(
   get: () => PrintState,
 ): Promise<string> {
@@ -233,6 +265,7 @@ export async function captureReceiptAction(
   );
 }
 
+// i dont know what this does - will clean up this file
 export async function printReceiptAction(
   get: () => PrintState,
   role: PrinterRole = "register",
@@ -241,9 +274,9 @@ export async function printReceiptAction(
   if (Platform.OS === "web") return;
 
   const overridePrinter = printerIdOverride
-    ? get().discoveredPrinters.find(
-        (printer) => getPrinterId(printer) === printerIdOverride,
-      )
+    ? flattenPrinterCollections(get().printers).find(
+      (printer) => getPrinterId(printer) === printerIdOverride,
+    )
     : null;
   const targetPrinters = overridePrinter
     ? [overridePrinter]
@@ -254,8 +287,6 @@ export async function printReceiptAction(
     throw new Error("No printer selected");
   }
 
-  ensureStarPrinterLibraryAvailable();
-
   const uri = await get().captureReceipt();
   await printImageToPrinters(
     uri,
@@ -265,6 +296,7 @@ export async function printReceiptAction(
   );
 }
 
+// print a drawer report
 export async function printDrawerReportAction(
   get: () => PrintState,
   set: (partial: Partial<PrintState>) => void,
@@ -280,8 +312,6 @@ export async function printDrawerReportAction(
 
     const targetPrinters = get().getPrintersForRole("register");
     if (targetPrinters.length === 0) throw new Error("No printer selected");
-    ensureStarPrinterLibraryAvailable();
-
     await printImageToPrinters(
       uri,
       targetPrinters,
@@ -293,6 +323,7 @@ export async function printDrawerReportAction(
   }
 }
 
+// test print
 export async function printTestAction(
   get: () => PrintState,
   set: (partial: Partial<PrintState>) => void,
@@ -302,7 +333,7 @@ export async function printTestAction(
 
   const testOrder = testOrderJson as unknown as Order;
   const targetPrinters = getConnectedPrinters(
-    get().discoveredPrinters,
+    flattenPrinterCollections(get().printers),
     get().connectedPrinterIds,
   ).filter((printer) => {
     const id = getPrinterId(printer);
@@ -310,8 +341,6 @@ export async function printTestAction(
   });
 
   if (targetPrinters.length === 0) throw new Error("No connected printers");
-  ensureStarPrinterLibraryAvailable();
-
   set({ orderInQuestion: testOrder, receiptReady: false });
 
   try {

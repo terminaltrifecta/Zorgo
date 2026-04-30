@@ -3,8 +3,13 @@ import { InteractionManager, Platform } from "react-native";
 import { captureRef } from "react-native-view-shot";
 import type ViewShot from "react-native-view-shot";
 
-// Polls a ref and readiness flag, then captures the view as a JPEG temp file.
-// Used by both receipt and drawer-report capture to avoid duplication.
+
+/**
+ * 
+ * @param getRef 
+ * @param isReady 
+ * @returns 
+ */
 export async function captureView(
   getRef: () => RefObject<ViewShot> | null,
   isReady: () => boolean,

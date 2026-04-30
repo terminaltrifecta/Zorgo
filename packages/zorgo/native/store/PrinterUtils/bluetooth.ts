@@ -9,20 +9,29 @@ import type {
   StarPrinter,
 } from "./types";
 import { createPrinterRecommendation, getDefaultProfile } from "./profiles";
-import { getPrinterId } from "./routing";
+import {
+  derivePrinterCompatState,
+  findPrinterEntry,
+  getCompositePrinterId,
+} from "./routing";
 import { getInterfaceTypeEnum } from "./starConnection";
 
+
+/**
+ * @function AndroidBluetoothPrinterModule
+ * @description For scanning and pairing with Bluetooth devices native on a Zorgo app.
+ */
 export const AndroidBluetoothPrinterModule =
   NativeModules.AndroidBluetoothPrinterModule as
-    | {
-        scanDevices: (options?: {
-          timeoutMs?: number;
-          includePaired?: boolean;
-        }) => Promise<AndroidBluetoothDevice[]>;
-        pairDevice: (address: string) => Promise<"bonded" | "already_bonded">;
-        getPairedDevices: () => Promise<AndroidBluetoothDevice[]>;
-      }
-    | undefined;
+  | {
+    scanDevices: (options?: {
+      timeoutMs?: number;
+      includePaired?: boolean;
+    }) => Promise<AndroidBluetoothDevice[]>;
+    pairDevice: (address: string) => Promise<"bonded" | "already_bonded">;
+    getPairedDevices: () => Promise<AndroidBluetoothDevice[]>;
+  }
+  | undefined;
 
 export function rebuildDiscoveredFromSavedBluetooth(
   saved: SavedBluetoothPrinter[] | undefined,
@@ -41,6 +50,7 @@ export function rebuildDiscoveredFromSavedBluetooth(
       }) as StarPrinter,
   );
 }
+
 
 export function normalizeSavedBluetooth(raw: unknown): SavedBluetoothPrinter[] {
   if (!Array.isArray(raw)) return [];
@@ -77,7 +87,10 @@ export async function scanAndroidBluetoothPrintersAction(
   });
   set({
     scannedBluetoothPrinters: devices || [],
-    status: get().discoveredPrinters.length > 0 ? "discovered" : "initialized",
+    status:
+      get().printers.star.length > 0 || get().printers.epson.length > 0
+        ? "discovered"
+        : "initialized",
   });
 }
 
@@ -95,9 +108,11 @@ export async function addBluetoothPrinterByAddressAction(
   ) {
     await AndroidBluetoothPrinterModule.pairDevice(address);
   }
-  const existing = get().discoveredPrinters;
-  if (existing.some((p: any) => getPrinterId(p) === address)) return;
+  const printerId = getCompositePrinterId("star", address);
+  if (findPrinterEntry(get().printers, printerId)) return;
   const printer = {
+    provider: "star",
+    zorgoPrinterId: printerId,
     connectionSettings: {
       interfaceType: bluetoothInterfaceType,
       identifier: address,
@@ -105,19 +120,17 @@ export async function addBluetoothPrinterByAddressAction(
     },
     information: { model: name || "Bluetooth Printer" },
   };
-  const profiles = { ...get().printerProfiles };
-  const metadata = { ...get().printerMetadata };
-  profiles[address] = profiles[address] || getDefaultProfile(printer);
-  metadata[address] = {
-    ...metadata[address],
-    printerId: address,
+  const profile = get().printerProfiles[printerId] || getDefaultProfile(printer);
+  const metadata = {
+    ...(get().printerMetadata[printerId] || { printerId }),
+    printerId,
     model: String(name || "Bluetooth Printer"),
     interfaceType: "Bluetooth",
     connectionIdentifier: address,
     recommendation: createPrinterRecommendation(
       printer,
-      profiles[address],
-      metadata[address],
+      profile,
+      get().printerMetadata[printerId],
     ),
   };
   const displayName = name || "Bluetooth Printer";
@@ -125,10 +138,28 @@ export async function addBluetoothPrinterByAddressAction(
   const savedBluetoothPrinters = prevSaved.some((p) => p.address === address)
     ? prevSaved
     : [...prevSaved, { address, displayName }];
+  const printers = {
+    ...get().printers,
+    star: [
+      ...get().printers.star.filter((entry) => entry.id !== printerId),
+      {
+        id: printerId,
+        provider: "star" as const,
+        printer: printer as any,
+        nativeId: address,
+        interfaceType: "Bluetooth",
+        roles: [],
+        acceptsAutoPrint: false,
+        acceptsManualPrint: false,
+        connected: false,
+        profile,
+        metadata,
+      },
+    ],
+  };
   set({
-    discoveredPrinters: [...existing, printer as any],
-    printerProfiles: profiles,
-    printerMetadata: metadata,
+    printers,
+    ...derivePrinterCompatState(printers),
     savedBluetoothPrinters,
   });
   await get().discoverStarPrinters();

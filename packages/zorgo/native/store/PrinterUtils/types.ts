@@ -5,6 +5,12 @@ import type { Charge, Order, Printer } from "../../../universal/interfaces";
 import type { DiagnosticCommandType } from "../../../universal/diagnosticSchemas";
 import type { PastSession } from "../CashStore";
 
+/*
+types for the printer store
+most of these are only used in printer files and i do not think
+they should be in interfaces
+*/
+
 export interface DrawerTransaction {
   id: number;
   sessionId: number;
@@ -31,7 +37,7 @@ export type InterfaceType = any;
 export type StarDeviceDiscoveryManager = any;
 export type StarPrinter = any;
 
-export type PrinterProvider = "star" | "unknown";
+export type PrinterProvider = "star" | "epson" | "unknown";
 
 export interface PrinterConnectionInfo {
   provider: PrinterProvider;
@@ -42,6 +48,7 @@ export interface PrinterConnectionInfo {
 
 export type PrinterDevice = StarPrinter & {
   provider?: PrinterProvider;
+  zorgoPrinterId?: string;
   connectionSettings?: {
     interfaceType?: InterfaceType;
     identifier?: string;
@@ -53,6 +60,37 @@ export type PrinterDevice = StarPrinter & {
     detail?: any;
   };
 };
+
+export type EpsonPrinter = PrinterDevice & {
+  provider: "epson";
+  epsonDeviceInfo?: {
+    target?: string;
+    deviceName?: string;
+    deviceType?: string;
+    ipAddress?: string;
+    macAddress?: string;
+    bdAddress?: string;
+  };
+};
+
+export interface ProviderPrinterEntry<TPrinter = PrinterDevice> {
+  id: string;
+  provider: PrinterProvider;
+  printer: TPrinter;
+  nativeId: string;
+  interfaceType?: string;
+  roles: PrinterRole[];
+  acceptsAutoPrint: boolean;
+  acceptsManualPrint: boolean;
+  connected: boolean;
+  profile: PrinterProfile;
+  metadata: PrinterMetadata;
+}
+
+export interface PrinterCollections {
+  star: ProviderPrinterEntry<PrinterDevice>[];
+  epson: ProviderPrinterEntry<EpsonPrinter>[];
+}
 
 /** Passed into health telemetry for image-based print jobs (receipt, report, test). */
 export type PrinterImagePrintJobKind =
@@ -143,7 +181,7 @@ export interface ImagePrintOptions {
 }
 
 export interface PrintState {
-  discoveredPrinters: PrinterDevice[];
+  printers: PrinterCollections;
   scannedBluetoothPrinters: AndroidBluetoothDevice[];
   connectedPrinterIds: string[];
   printerAssignments: PrinterAssignments;
@@ -153,14 +191,14 @@ export interface PrintState {
   manager: StarDeviceDiscoveryManager | null;
   discoveryTimeoutHandle: ReturnType<typeof setTimeout> | null;
   status:
-    | "uninitialized"
-    | "initialized"
-    | "discovering"
-    | "discovered"
-    | "connected"
-    | "error"
-    | "printing"
-    | "scanning_bluetooth";
+  | "uninitialized"
+  | "initialized"
+  | "discovering"
+  | "discovered"
+  | "connected"
+  | "error"
+  | "printing"
+  | "scanning_bluetooth";
   error: string | null;
 
   receiptRef: RefObject<ViewShot> | null;
@@ -179,9 +217,10 @@ export interface PrintState {
   drawerReportRef: RefObject<ViewShot> | null;
   drawerReportReady: boolean;
 
-  initializeStarManager: () => Promise<void>;
+  initialize: () => Promise<void>;
   processPrintQueue: () => Promise<void>;
   discoverStarPrinters: () => Promise<void>;
+  discoverEpsonPrinters: () => Promise<void>;
   captureReceipt: () => Promise<string>;
   printReceipt: (
     role?: PrinterRole,
