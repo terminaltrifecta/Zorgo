@@ -19,6 +19,12 @@ import type {
 
 type SetPrintState = (partial: Partial<PrintState>) => void;
 
+/*
+file holds actions you perform on a printer in terms of its profile
+pretty much just updates the store
+ */
+
+
 function updatePrinterEntry(
   get: () => PrintState,
   set: SetPrintState,

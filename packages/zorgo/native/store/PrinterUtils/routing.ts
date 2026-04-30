@@ -7,6 +7,11 @@ import type {
   PrinterRouting,
 } from "./types";
 
+
+/*
+functions for routing orders to the correct printer
+*/
+
 export const DEFAULT_ASSIGNMENTS: PrinterAssignments = {
   register: [],
   kitchen: [],

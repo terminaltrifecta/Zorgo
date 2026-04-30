@@ -106,7 +106,6 @@ const usePrintStore = create<PrintState>()(
       drawerReportReady: false,
 
       initialize: () => initializeStarManagerAction(get, set),
-      initializeStarManager: () => initializeStarManagerAction(get, set),
 
       // --- Discovery actions ---
       discoverStarPrinters: () => discoverStarPrintersAction(get, set),
