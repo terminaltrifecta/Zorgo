@@ -6,24 +6,40 @@ export function KeyboardAwareScreen({
 	keyboardHeight,
 	screenHeight,
 	contentMaxWidth = 560,
+	centerWhenKeyboardHidden = true,
+	keyboardPaddingBottom = 96,
+	restingPaddingBottom = 160,
+	applyKeyboardInset = true,
 }: {
 	children: ReactNode;
 	keyboardHeight: number;
 	screenHeight: number;
 	contentMaxWidth?: number;
+	centerWhenKeyboardHidden?: boolean;
+	keyboardPaddingBottom?: number;
+	restingPaddingBottom?: number;
+	applyKeyboardInset?: boolean;
 }) {
 	const keyboardVisible = keyboardHeight > 0;
 	const visibleHeight = Math.max(screenHeight - keyboardHeight, 240);
 
 	return (
-		<View className="h-full w-full" style={{ paddingBottom: keyboardHeight }}>
+		<View
+			className="h-full w-full"
+			style={{ paddingBottom: applyKeyboardInset ? keyboardHeight : 0 }}
+		>
 			<ScrollView
 				className="w-full"
 				contentContainerStyle={{
 					flexGrow: 1,
-					justifyContent: keyboardVisible ? "flex-start" : "center",
+					justifyContent:
+						keyboardVisible || !centerWhenKeyboardHidden
+							? "flex-start"
+							: "center",
 					minHeight: visibleHeight,
-					paddingBottom: keyboardVisible ? 96 : 160,
+					paddingBottom: keyboardVisible
+						? keyboardPaddingBottom
+						: restingPaddingBottom,
 					paddingHorizontal: 32,
 					paddingTop: keyboardVisible ? 24 : 32,
 				}}

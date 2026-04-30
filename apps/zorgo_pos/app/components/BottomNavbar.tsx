@@ -41,6 +41,8 @@ const MENU_ORDER_PILL_CLASS =
 const TOOLBAR_PRIMARY_BTN_BASE =
     "gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0";
 
+const BOTTOM_NAV_HEIGHT = 112;
+
 const NAV_ICON = {
     color: "white" as const,
     strokeWidth: 2 as const,
@@ -111,9 +113,10 @@ const TabSelect = ({
             style={{ elevation: 5 }}
         >
             {values.map((value, index) => (
-                <Pressable
+                <AnimatedButton
                     key={value}
                     onPress={() => funcs[index]?.()}
+                    toggled={selected === index + 1}
                     className={twMerge(
                         "px-5 py-3 rounded-lg items-center justify-center",
                         selected === index + 1 && "bg-lighterBg",
@@ -127,7 +130,7 @@ const TabSelect = ({
                     >
                         {value}
                     </Text>
-                </Pressable>
+                </AnimatedButton>
             ))}
         </View>
     );
@@ -195,7 +198,7 @@ const MenuPageButtons = () => {
         state.hasMeaningfulEditChanges(),
     );
     const hasCustomer = !!(customer?.first_name || customer?.customer_id);
-    const orderTypeId = CartStore((state) => state.workingOrder.type_id);
+    const orderTypeId = CartStore((state) => state.workingOrder.type_id ?? 1);
     const subtotal = useMemo(
         () =>
             calculateOrderTotal({
@@ -228,6 +231,12 @@ const MenuPageButtons = () => {
         }
         setContinuePreTaxCents(subtotal);
     }, [cartItems.length, cartLocationId, cartPromoKey, subtotal]);
+
+    useEffect(() => {
+        if (CartStore.getState().workingOrder.type_id == null) {
+            CartStore.getState().setOrderType(1);
+        }
+    }, []);
 
     const activeSessionId = useCashStore((state) => state.activeSessionId);
     const openSession = useCashStore((state) => state.openSession);
@@ -402,14 +411,13 @@ const MenuPageButtons = () => {
                 </BottomNavButton>
 
                 <TabSelect
-                    selected={3 - orderTypeId}
+                    selected={orderTypeId === 2 ? 1 : 2}
                     values={["To Go", "Dine In"]}
                     funcs={[2, 1].map(
                         (id) => () => CartStore.getState().setOrderType(id),
                     )}
                 />
                 <BottomNavButton
-                    variant="pressable"
                     className={twMerge(
                         MENU_ORDER_PILL_CLASS,
                         checkoutDisabled && "opacity-20",
@@ -540,7 +548,10 @@ export default function BottomNavbar() {
                 title="Discard changes to this modified order?"
                 onConfirm={handleDiscardEditAndNavigate}
             />
-            <View className="px-4 py-4 h-[15vh] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
+            <View
+                className="px-4 flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite"
+                style={{ height: BOTTOM_NAV_HEIGHT }}
+            >
                 <View className="flex-row items-center gap-8 ml-4 shrink-0">
                     <AgentAlerts />
                     <NavbarNavLink

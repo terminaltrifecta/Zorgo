@@ -71,6 +71,10 @@ function normalizeOrderForEditComparison(order: Order | undefined | null) {
 	};
 }
 
+function normalizeOrderType(typeId: number | null | undefined) {
+	return typeId === 2 ? 2 : 1;
+}
+
 interface CartState {
 	workingOrder: Order;
 	selectedTip?: number;
@@ -222,7 +226,7 @@ const useCartStore = create<CartState>()(
 				// used to set the order type
 				setOrderType: (type_id: number) =>
 					set((state) => {
-						state.workingOrder.type_id = type_id;
+						state.workingOrder.type_id = normalizeOrderType(type_id);
 					}),
 
 				setPromoCode: (code: string | undefined) =>
@@ -237,6 +241,7 @@ const useCartStore = create<CartState>()(
 							...state.workingOrder,
 							location_id:
 								LocationStore.getState().selectedLocation?.location_id,
+							type_id: 1,
 							customer: {
 								first_name: "",
 								last_name: "",
@@ -253,13 +258,17 @@ const useCartStore = create<CartState>()(
 
 				setOrder: (order: Order) =>
 					set((state) => {
-						state.workingOrder = order;
+						state.workingOrder = {
+							...order,
+							type_id: normalizeOrderType(order.type_id),
+						};
 					}),
 
 				startEditSession: (order: Order) =>
 					set((state) => {
 						const normalizedOrder: Order = {
 							...order,
+							type_id: normalizeOrderType(order.type_id),
 							charges: order.charges ?? [],
 							revision: order.revision ?? 1,
 						};
@@ -277,11 +286,12 @@ const useCartStore = create<CartState>()(
 					set((state) => {
 						state.editSession = null;
 						state.selectedTip = undefined;
-							if (resetWorkingOrder) {
-								state.workingOrder = {
-									...state.workingOrder,
-									location_id:
-										LocationStore.getState().selectedLocation?.location_id ?? 0,
+						if (resetWorkingOrder) {
+							state.workingOrder = {
+								...state.workingOrder,
+								location_id:
+									LocationStore.getState().selectedLocation?.location_id ?? 0,
+								type_id: 1,
 								customer: {
 									first_name: "",
 									last_name: "",
@@ -306,6 +316,7 @@ const useCartStore = create<CartState>()(
 							...state.workingOrder,
 							location_id:
 								LocationStore.getState().selectedLocation?.location_id ?? 0,
+							type_id: 1,
 							customer: {
 								first_name: "",
 								last_name: "",
@@ -362,6 +373,7 @@ const useCartStore = create<CartState>()(
 							state.workingOrder = {
 								...state.workingOrder,
 								...cart_data,
+								type_id: normalizeOrderType(cart_data.type_id),
 								order_id: 0, // reset -- this will be a new order
 								order_status: 1, // preparing
 							};

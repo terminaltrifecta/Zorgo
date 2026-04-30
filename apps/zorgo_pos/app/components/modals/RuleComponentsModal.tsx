@@ -6,6 +6,8 @@ import {
     ScrollView,
     TextInput,
     Pressable,
+    Keyboard,
+    useWindowDimensions,
 } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
@@ -27,6 +29,7 @@ import {
     RuleItem,
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
+import { KeyboardAwareScreen } from "../EmployeeInputComponents/KeyboardAwareScreen";
 
 interface RuleSelectionModalProps {
     baseItemId?: number;
@@ -41,6 +44,8 @@ interface RuleSelectionWorkingData {
     selectedVariantId: number | null;
     workingItem: OrderItem | null;
 }
+
+const CUSTOMIZATION_FOOTER_HEIGHT = 112;
 
 function createWorkingItem(variant: ItemVariant): OrderItem {
     return {
@@ -68,6 +73,8 @@ export default function RuleSelectionModal({
     const addItem = CartStore((s) => s.addItem);
     const updateItem = CartStore((s) => s.updateItem);
     const removeItem = CartStore((s) => s.removeItem);
+    const { height } = useWindowDimensions();
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
 
     const menu = useGetMenu();
 
@@ -80,6 +87,20 @@ export default function RuleSelectionModal({
     }, [baseItemId, menu, variantFromProps]);
 
     const saved = getWorkingData() as RuleSelectionWorkingData | undefined;
+
+    useEffect(() => {
+        const showSubscription = Keyboard.addListener("keyboardDidShow", (event) => {
+            setKeyboardHeight(event.endCoordinates.height);
+        });
+        const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+            setKeyboardHeight(0);
+        });
+
+        return () => {
+            showSubscription.remove();
+            hideSubscription.remove();
+        };
+    }, []);
 
     const [selectedVariantId, setSelectedVariantId] = useState<number | null>(
         () => {
@@ -207,89 +228,84 @@ export default function RuleSelectionModal({
         option: RuleComponent | RuleItem,
         type: "component" | "item",
     ) => {
-        if (!workingItem) return;
-
         const id =
             type === "component"
                 ? (option as RuleComponent).component_id
                 : (option as RuleItem).item_id;
 
-        const currentSelections = workingItem.selections ?? [];
-        const existingRuleSelection = currentSelections.find(
-            (s) => s.rule_id === rule.rule_id,
-        );
+        setWorkingItem((currentItem) => {
+            if (!currentItem) return currentItem;
 
-        // Check if already selected
-        const isAlreadySelected = existingRuleSelection?.selections.some(
-            (sel) => sel.id === id && sel.type === type,
-        );
+            const currentSelections = currentItem.selections ?? [];
+            const existingRuleSelection = currentSelections.find(
+                (s) => s.rule_id === rule.rule_id,
+            );
 
-        if (isAlreadySelected) {
-            // Remove selection
-            const updatedSelections = currentSelections
-                .map((ruleSelection) =>
+            const isAlreadySelected = existingRuleSelection?.selections.some(
+                (sel) => sel.id === id && sel.type === type,
+            );
+
+            if (isAlreadySelected) {
+                const updatedSelections = currentSelections
+                    .map((ruleSelection) =>
+                        ruleSelection.rule_id === rule.rule_id
+                            ? {
+                                ...ruleSelection,
+                                selections: ruleSelection.selections.filter(
+                                    (sel) =>
+                                        !(sel.id === id && sel.type === type),
+                                ),
+                            }
+                            : ruleSelection,
+                    )
+                    .filter((ruleSelection) => ruleSelection.selections.length > 0);
+
+                return { ...currentItem, selections: updatedSelections };
+            }
+
+            const currentCount =
+                existingRuleSelection?.selections.reduce(
+                    (total, sel) => total + sel.quantity,
+                    0,
+                ) ?? 0;
+
+            if (currentCount >= rule.max_selection!) {
+                return currentItem;
+            }
+
+            const newSelection = {
+                id,
+                quantity: 1,
+                type,
+                upcharge: option.upcharge_price || 0,
+                name: option.name,
+            };
+
+            if (existingRuleSelection) {
+                const updatedSelections = currentSelections.map((ruleSelection) =>
                     ruleSelection.rule_id === rule.rule_id
                         ? {
                             ...ruleSelection,
-                            selections: ruleSelection.selections.filter(
-                                (sel) =>
-                                    !(sel.id === id && sel.type === type),
-                            ),
+                            selections: [
+                                ...ruleSelection.selections,
+                                newSelection,
+                            ],
                         }
                         : ruleSelection,
-                )
-                .filter((ruleSelection) => ruleSelection.selections.length > 0);
+                );
+                return { ...currentItem, selections: updatedSelections };
+            }
 
-            setWorkingItem({ ...workingItem, selections: updatedSelections });
-            return;
-        }
-
-        // Check max selection
-        const currentCount =
-            existingRuleSelection?.selections.reduce(
-                (total, sel) => total + sel.quantity,
-                0,
-            ) ?? 0;
-
-        if (currentCount >= rule.max_selection!) {
-            return;
-        }
-
-        // Add new selection
-        const newSelection = {
-            id,
-            quantity: 1,
-            type,
-            upcharge: option.upcharge_price || 0,
-            name: option.name,
-        };
-
-        if (existingRuleSelection) {
-            // Add to existing rule selection
-            const updatedSelections = currentSelections.map((ruleSelection) =>
-                ruleSelection.rule_id === rule.rule_id
-                    ? {
-                        ...ruleSelection,
-                        selections: [
-                            ...ruleSelection.selections,
-                            newSelection,
-                        ],
-                    }
-                    : ruleSelection,
-            );
-            setWorkingItem({ ...workingItem, selections: updatedSelections });
-        } else {
-            // Create new rule selection
             const newRuleSelection = {
                 rule_id: rule.rule_id!,
                 group_name: rule.group_name,
                 selections: [newSelection],
             };
-            setWorkingItem({
-                ...workingItem,
+            return {
+                ...currentItem,
                 selections: [...currentSelections, newRuleSelection],
-            });
-        }
+            };
+        });
     };
 
     const handleAddToCart = () => {
@@ -360,10 +376,16 @@ export default function RuleSelectionModal({
     return (
         <View style={styles.container}>
             {/* Content */}
-            <ScrollView
-                style={styles.scroll}
-                contentContainerStyle={styles.scrollContent}
-            >
+            <View style={styles.scroll}>
+                <KeyboardAwareScreen
+                    keyboardHeight={keyboardHeight}
+                    screenHeight={height - CUSTOMIZATION_FOOTER_HEIGHT}
+                    contentMaxWidth={9999}
+                    centerWhenKeyboardHidden={false}
+                    keyboardPaddingBottom={32}
+                    restingPaddingBottom={48}
+                    applyKeyboardInset={false}
+                >
                 {/* Variant (treated as the first rule) */}
                 {baseItemId != null && variants.length > 1 && (
                     <View style={styles.section}>
@@ -458,11 +480,14 @@ export default function RuleSelectionModal({
                                             s.id === comp.component_id &&
                                             s.type === "component",
                                     );
+                                    const selectionLimitReached =
+                                        !sel && totalSelected >= maxSel;
                                     return (
                                         <OptionButton
                                             key={`comp-${comp.component_id}`}
                                             toggled={!!sel}
                                             type="ruleComponent"
+                                            disabled={selectionLimitReached}
                                             onPress={() =>
                                                 handleRuleSelection(
                                                     rule,
@@ -480,11 +505,14 @@ export default function RuleSelectionModal({
                                             s.id === item.item_id &&
                                             s.type === "item",
                                     );
+                                    const selectionLimitReached =
+                                        !sel && totalSelected >= maxSel;
                                     return (
                                         <OptionButton
                                             key={`item-${item.item_id}`}
                                             toggled={!!sel}
                                             type="ruleItem"
+                                            disabled={selectionLimitReached}
                                             onPress={() =>
                                                 handleRuleSelection(
                                                     rule,
@@ -522,21 +550,24 @@ export default function RuleSelectionModal({
                                             const originalQuantity =
                                                 original?.servings_per_item ??
                                                 1;
-                                            setWorkingItem({
-                                                ...workingItem,
-                                                components:
-                                                    workingItem.components?.map(
-                                                        (c) =>
-                                                            c.id === comp.id
-                                                                ? {
-                                                                    ...c,
-                                                                    quantity_servings:
-                                                                        isActive
-                                                                            ? 0
-                                                                            : originalQuantity,
-                                                                }
-                                                                : c,
-                                                    ),
+                                            setWorkingItem((currentItem) => {
+                                                if (!currentItem) return currentItem;
+                                                return {
+                                                    ...currentItem,
+                                                    components:
+                                                        currentItem.components?.map(
+                                                            (c) =>
+                                                                c.id === comp.id
+                                                                    ? {
+                                                                        ...c,
+                                                                        quantity_servings:
+                                                                            c.quantity_servings > 0
+                                                                                ? 0
+                                                                                : originalQuantity,
+                                                                    }
+                                                                    : c,
+                                                        ),
+                                                };
                                             });
                                         }}
                                         orderComponent={comp}
@@ -556,19 +587,27 @@ export default function RuleSelectionModal({
                     </Text>
                     <TextInput
                         className="rounded-xl p-4 text-xl bg-primaryBg text-white border-2 border-faintWhite mt-4"
-                        placeholder="Any comments for the kitchen?/"
+                        placeholder="Any comments for the kitchen?"
                         placeholderTextColor="rgba(255,255,255,0.5)"
                         value={workingItem.comments || ""}
                         onChangeText={(t) =>
-                            setWorkingItem({ ...workingItem, comments: t })
+                            setWorkingItem((currentItem) =>
+                                currentItem
+                                    ? { ...currentItem, comments: t }
+                                    : currentItem,
+                            )
                         }
                         multiline
                     />
                 </View>
-            </ScrollView>
+                </KeyboardAwareScreen>
+            </View>
 
             {/* Footer */}
-            <View className="bg-darkerBg flex-row gap-4 p-4 items-center border-t border-faintWhite">
+            <View
+                className="bg-darkerBg flex-row gap-4 px-4 items-center border-t border-faintWhite"
+                style={{ height: CUSTOMIZATION_FOOTER_HEIGHT }}
+            >
                 <Text className="text-white text-3xl font-semibold flex-1 ml-4">
                     {workingItem?.name}
                 </Text>
@@ -583,8 +622,8 @@ export default function RuleSelectionModal({
                             : undefined
                     }
                 />
-                <Pressable
-                    className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50 cursor-not-allowed"}`}
+                <AnimatedButton
+                    className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50"}`}
                     onPress={handleAddToCart}
                     style={{ elevation: 10 }}
                 >
@@ -592,7 +631,7 @@ export default function RuleSelectionModal({
                         {editMode ? "Update" : "Add to Cart"} $
                         {(calculateItemPrice(workingItem) / 100).toFixed(2)}
                     </Text>
-                </Pressable>
+                </AnimatedButton>
             </View>
         </View>
     );
@@ -613,7 +652,7 @@ const Incrementer = ({
             style={{ elevation: 10 }}
         >
             {/* decrement button */}
-            <Pressable
+            <AnimatedButton
                 className="px-2"
                 onPress={() => {
                     const next = workingItem.quantity - 1;
@@ -640,7 +679,7 @@ const Incrementer = ({
                 ) : (
                     <NavArrowDownSolid
                         color={
-                            workingItem.quantity == 1
+                            workingItem.quantity === 1
                                 ? "rgba(255,255,255,0)"
                                 : "rgba(255,255,255,0.75)"
                         }
@@ -648,7 +687,7 @@ const Incrementer = ({
                         height={30}
                     />
                 )}
-            </Pressable>
+            </AnimatedButton>
 
             {/* count text */}
             <Text className="text-white text-xl font-semibold">
@@ -656,7 +695,7 @@ const Incrementer = ({
             </Text>
 
             {/* increment button */}
-            <Pressable
+            <AnimatedButton
                 className="px-2"
                 onPress={() =>
                     setWorkingItem({
@@ -670,7 +709,7 @@ const Incrementer = ({
                     width={30}
                     height={30}
                 />
-            </Pressable>
+            </AnimatedButton>
         </View>
     );
 };
@@ -787,6 +826,7 @@ const styles = StyleSheet.create({
     footer: {
         flexDirection: "row",
         gap: 12,
+        minHeight: CUSTOMIZATION_FOOTER_HEIGHT,
         paddingHorizontal: 16,
         paddingVertical: 12,
         borderTopWidth: 1,

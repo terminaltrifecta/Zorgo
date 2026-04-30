@@ -1,10 +1,12 @@
-import { View, Text, Pressable } from "react-native";
+import { memo, useCallback, useEffect, useState } from "react";
+import { View, Text } from "react-native";
 import {
     OrderComponent,
     RuleItem,
     RuleComponent,
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 interface OptionButtonProps {
     type: "ruleComponent" | "ruleItem" | "component";
@@ -15,13 +17,14 @@ interface OptionButtonProps {
     orderComponent?: OrderComponent;
     upcharge?: number;
     showRemoved?: boolean;
+    disabled?: boolean;
 }
 
 /**
  * Unified button component for rule options and default components.
  * Renders a uniform button that can be toggled (purple when active).
  */
-export default function OptionButton({
+function OptionButton({
     type,
     onPress,
     toggled,
@@ -30,7 +33,33 @@ export default function OptionButton({
     orderComponent,
     upcharge,
     showRemoved = false,
+    disabled = false,
 }: OptionButtonProps) {
+    const [optimisticToggled, setOptimisticToggled] = useState(toggled);
+    const [optimisticRemoved, setOptimisticRemoved] = useState(showRemoved);
+
+    useEffect(() => {
+        setOptimisticToggled(toggled);
+        setOptimisticRemoved(showRemoved);
+    }, [showRemoved, toggled]);
+
+    const handlePressIn = useCallback(() => {
+        if (disabled) return;
+
+        if (type === "component") {
+            setOptimisticRemoved((removed) => !removed);
+            setOptimisticToggled((current) => !current);
+            return;
+        }
+
+        setOptimisticToggled((current) => !current);
+    }, [disabled, type]);
+
+    const handlePress = useCallback(() => {
+        if (disabled) return;
+        onPress();
+    }, [disabled, onPress]);
+
     // Determine the name based on type
     const name =
         ruleComponent?.name || ruleItem?.name || orderComponent?.name || "";
@@ -42,36 +71,36 @@ export default function OptionButton({
 
     return (
         <View className="w-[25%] p-2">
-            <Pressable
+            <AnimatedButton
                 className={twMerge(
-                    "rounded-xl p-8 border-2 border-faintWhite",
-                    showRemoved
+                    "rounded-xl p-8 border-2 border-faintWhite min-h-[120px] justify-center",
+                    optimisticRemoved
                         ? "bg-primaryBg opacity-70 border-dashed"
                         : "bg-primaryBg",
-                    toggled && !showRemoved ? "bg-lighterBg" : "",
+                    optimisticToggled && !optimisticRemoved ? "bg-lighterBg" : "",
+                    disabled ? "opacity-40" : "",
                 )}
                 style={{ elevation: 10 }}
-                onPress={onPress}
+                onPress={handlePress}
+                onPressIn={handlePressIn}
+                toggled={optimisticToggled && !optimisticRemoved}
             >
                 <Text
                     className={twMerge(
                         "text-white text-xl",
-                        showRemoved ? "line-through opacity-80" : "",
+                        optimisticRemoved ? "line-through opacity-80" : "",
                     )}
                 >
                     {name}
                 </Text>
-                {showRemoved ? (
-                    <Text className="text-white text-base opacity-60 mt-1">
-                        Removed
-                    </Text>
-                ) : null}
                 {displayUpcharge > 0 && (
                     <Text className="text-white text-xl opacity-50">
                         +${(displayUpcharge / 100).toFixed(2)}
                     </Text>
                 )}
-            </Pressable>
+            </AnimatedButton>
         </View>
     );
 }
+
+export default memo(OptionButton);
