@@ -12,6 +12,7 @@ import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import {
     getOrderMethod,
     Order,
+    CartStore,
 } from "@zorgo";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
@@ -102,6 +103,12 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
         router.push(`/payment?orderId=${props.order.order_id}` as Href);
     };
 
+    const handleModifyOrder = () => {
+        CartStore.getState().startEditSession(props.order);
+        props.setOpen(false);
+        router.push("/menu" as Href);
+    };
+
     // UI stuff
     const icons = {
         person: <User width={24} height={24} strokeWidth={2.5} color="white" />,
@@ -171,7 +178,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                             />
 
                             <OrderDetailHeaderButton
-                                onPress={() => console.log("modify order function would be here")}
+                                onPress={handleModifyOrder}
                                 icon={icons.edit}
                                 label="Modify Order"
                                 height={contentHeight}

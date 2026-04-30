@@ -40,6 +40,8 @@ import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
 import deviceAuthRoute from "./routes/device-auth";
 import diagnosticsRoute from "./routes/diagnostics";
+import ordersRoute from "./routes/orders";
+import posPaymentFailuresRoute from "./routes/pos-payment-failures";
 import { healthRouter } from "./health";
 
 const app = express();
@@ -104,11 +106,13 @@ app.get("/", (req, res) => {
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/refund",
+			"/orders/*",
 			"/recommendations",
 			"/contact",
 			"/item-image",
 			"/device-auth/*",
 			"/diagnostics/*",
+			"/pos-payment-failures",
 		],
 	});
 });
@@ -123,8 +127,10 @@ app.use("/send-receipt", authMiddleware, sendReceiptRoute);
 app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
+app.use("/orders", authMiddleware, ordersRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
+app.use("/pos-payment-failures", authMiddleware, posPaymentFailuresRoute);
 app.use("/diagnostics", diagnosticsRoute);
 
 // Public API Routes
@@ -160,11 +166,13 @@ app.use((req, res) => {
 			"/message-blasts",
 			"/twilio/opt-out",
 			"/s/:slug",
+			"/orders/*",
 			"/recommendations",
 			"/contact",
 			"/item-image",
 			"/device-auth/*",
 			"/diagnostics/*",
+			"/pos-payment-failures",
 		],
 	});
 });

@@ -85,6 +85,7 @@ const CartItem = memo(function CartItem({
 
 export default function Cart() {
     const cartItems = CartStore((state) => state.workingOrder.items);
+    const editSession = CartStore((state) => state.editSession);
     const items = MenuStore((state) => state.items);
     const variantLookup = useMemo(() => {
         const lookup = new Map<
@@ -131,6 +132,19 @@ export default function Cart() {
 
     return (
         <View className="flex-1">
+            {editSession ? (
+                <View className="mb-6 rounded-2xl border-2 border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.04)] p-4">
+                    <Text className="text-xs font-semibold uppercase tracking-[1px] text-[rgba(255,255,255,0.55)]">
+                        Modified Order
+                    </Text>
+                    <Text className="mt-1 text-2xl font-bold text-white">
+                        Editing Order #{editSession.sourceOrderId}
+                    </Text>
+                    <Text className="mt-2 text-base text-[rgba(255,255,255,0.7)]">
+                        Changes here will update the existing order instead of creating a new one.
+                    </Text>
+                </View>
+            ) : null}
             {cartItems.length === 0 ? (
                 <View className="flex-1 items-center justify-center opacity-50 gap-2">
                     <CartIcon

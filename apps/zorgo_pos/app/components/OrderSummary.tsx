@@ -425,7 +425,7 @@ function OrderSummaryBottomActionFooter({
                         borderWidth: 2,
                         borderColor: "rgba(255,255,255,0.22)",
                     }}
-                    onPress={() => {/*onPay*/ console.log("pay pressed") }}
+                    onPress={() => { onPay() }}
                 >
                     <CreditCard
                         width={20}
@@ -448,7 +448,7 @@ function OrderSummaryBottomActionFooter({
                         borderWidth: 2,
                         borderColor: "rgba(52, 211, 153, 0.85)",
                     }}
-                    onPress={() => {/*onCompleteOrder*/ console.log("complete order pressed") }}
+                    onPress={() => { onCompleteOrder }}
                 >
                     <Check
                         width={20}

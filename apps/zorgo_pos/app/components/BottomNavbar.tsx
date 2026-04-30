@@ -6,6 +6,7 @@ import {
     View,
     Pressable,
     ActivityIndicator,
+    Alert,
     type ViewStyle,
 } from "react-native";
 import { router, usePathname } from "expo-router";
@@ -22,7 +23,6 @@ import {
     calculateOrderTotal,
     CartStore,
     useLocationStore,
-    getPromoDiscount,
 } from "@zorgo/universal";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
@@ -31,6 +31,7 @@ import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
+import ConfirmActionModal from "./modals/ConfirmActionModal";
 
 // --- layout / style tokens (Tailwind class strings) ---
 
@@ -169,7 +170,18 @@ const MenuPageButtons = () => {
     const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
     const [waitingForDrawerSession, setWaitingForDrawerSession] =
         useState(false);
-    const { handleAddOrderAndPay, isCreateOrder } = usePosOrderActions();
+    const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+    const [saveConfirmMessage, setSaveConfirmMessage] = useState("");
+    const [confirmedPaymentAction, setConfirmedPaymentAction] = useState<
+        import("@zorgo/universal").OrderModifyPaymentAction
+    >("none");
+    const {
+        handleAddOrderAndPay,
+        isCreateOrder,
+        previewModifiedOrder,
+        saveModifiedOrder,
+        isSavingModification,
+    } = usePosOrderActions();
     const primaryColor = BrandingStore(
         (state) => state.branding?.primary_color,
     );
@@ -178,6 +190,10 @@ const MenuPageButtons = () => {
     const customer = CartStore((state) => state.workingOrder.customer);
     const cartLocationId = CartStore((state) => state.workingOrder.location_id);
     const promoCode = CartStore((state) => state.workingOrder.promo_code);
+    const editSession = CartStore((state) => state.editSession);
+    const hasMeaningfulEditChanges = CartStore((state) =>
+        state.hasMeaningfulEditChanges(),
+    );
     const hasCustomer = !!(customer?.first_name || customer?.customer_id);
     const orderTypeId = CartStore((state) => state.workingOrder.type_id);
     const subtotal = useMemo(
@@ -220,7 +236,9 @@ const MenuPageButtons = () => {
         (state) => state.selectedLocation?.location_id,
     );
 
-    const checkoutDisabled = cartItems.length === 0 || isCreateOrder;
+    const checkoutDisabled = editSession
+        ? cartItems.length === 0 || isSavingModification || !hasMeaningfulEditChanges
+        : cartItems.length === 0 || isCreateOrder;
 
     const openDrawer = PrinterStore.getState().openRegister;
 
@@ -255,6 +273,49 @@ const MenuPageButtons = () => {
     );
 
     const handleContinue = useCallback(() => {
+        if (editSession) {
+            const run = async () => {
+                try {
+                    const preview = await previewModifiedOrder();
+                    if (preview.requiresConfirmation) {
+                        setConfirmedPaymentAction(preview.paymentImpact.action);
+                        setSaveConfirmMessage(preview.paymentImpact.message);
+                        setSaveConfirmOpen(true);
+                        return;
+                    }
+
+                    const result = await saveModifiedOrder(
+                        preview.paymentImpact.action,
+                    );
+                    CartStore.getState().finishEditSession();
+
+                    if (result.paymentAction === "collect_additional_payment") {
+                        router.navigate(`/payment?orderId=${result.order.order_id}` as any);
+                        return;
+                    }
+
+                    if (result.paymentAction === "cash_payout_required") {
+                        Alert.alert(
+                            "Cash payout required",
+                            result.paymentImpact.message,
+                        );
+                    } else if (result.paymentAction === "refund_processed") {
+                        Alert.alert("Refund processed", result.paymentImpact.message);
+                    }
+
+                    router.navigate("/" as any);
+                } catch (error: any) {
+                    Alert.alert(
+                        "Unable to save order",
+                        error?.message ?? "Please try again.",
+                    );
+                }
+            };
+
+            void run();
+            return;
+        }
+
         if (!activeSessionId) {
             setWaitingForDrawerSession(true);
             return;
@@ -267,12 +328,55 @@ const MenuPageButtons = () => {
             return;
         }
         void handleAddOrderAndPay();
-    }, [hasCustomer, activeSessionId, handleAddOrderAndPay]);
+    }, [
+        editSession,
+        hasCustomer,
+        activeSessionId,
+        handleAddOrderAndPay,
+        previewModifiedOrder,
+        saveModifiedOrder,
+    ]);
+
+    const handleConfirmSave = useCallback(() => {
+        const run = async () => {
+            try {
+                setSaveConfirmOpen(false);
+                const result = await saveModifiedOrder(confirmedPaymentAction);
+                CartStore.getState().finishEditSession();
+
+                if (result.paymentAction === "collect_additional_payment") {
+                    router.navigate(`/payment?orderId=${result.order.order_id}` as any);
+                    return;
+                }
+
+                if (result.paymentAction === "cash_payout_required") {
+                    Alert.alert("Cash payout required", result.paymentImpact.message);
+                } else if (result.paymentAction === "refund_processed") {
+                    Alert.alert("Refund processed", result.paymentImpact.message);
+                }
+
+                router.navigate("/" as any);
+            } catch (error: any) {
+                Alert.alert(
+                    "Unable to save order",
+                    error?.message ?? "Please try again.",
+                );
+            }
+        };
+
+        void run();
+    }, [confirmedPaymentAction, saveModifiedOrder]);
 
 
 
     return (
         <>
+            <ConfirmActionModal
+                open={saveConfirmOpen}
+                setOpen={setSaveConfirmOpen}
+                title={saveConfirmMessage || "Confirm order update?"}
+                onConfirm={handleConfirmSave}
+            />
             <OpenDrawerModal
                 visible={waitingForDrawerSession && !activeSessionId}
                 defaultAmount={defaultStartingCash}
@@ -317,7 +421,7 @@ const MenuPageButtons = () => {
                         backgroundColor: primaryColor ?? "#6366f1",
                     }}
                 >
-                    {isCreateOrder ? (
+                    {isCreateOrder || isSavingModification ? (
                         <ActivityIndicator color={primaryText} />
                     ) : (
                         <>
@@ -325,7 +429,7 @@ const MenuPageButtons = () => {
                                 className="text-xl font-semibold"
                                 style={{ color: primaryText }}
                             >
-                                Continue
+                                {editSession ? "Save Changes" : "Continue"}
                             </Text>
                             <Text
                                 className="text-xl font-semibold ml-2.5"
@@ -391,19 +495,51 @@ const OrderPageButtons = () => {
 
 // default buttons regardless of state
 export default function BottomNavbar() {
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
-
+    const [discardEditOpen, setDiscardEditOpen] = useState(false);
+    const [pendingPage, setPendingPage] = useState<string | null>(null);
     const activePage = usePathname();
+    const editSession = CartStore((state) => state.editSession);
+    const hasMeaningfulEditChanges = CartStore((state) =>
+        state.hasMeaningfulEditChanges(),
+    );
 
     const handlePageChange = useCallback((page: string) => {
+        if (
+            activePage === "/menu" &&
+            editSession &&
+            hasMeaningfulEditChanges &&
+            page !== "/menu"
+        ) {
+            setPendingPage(page);
+            setDiscardEditOpen(true);
+            return;
+        }
+        if (activePage === "/menu" && editSession && page !== "/menu") {
+            CartStore.getState().cancelEditSession(true);
+        }
         router.navigate(page as any);
-    }, []);
+    }, [activePage, editSession, hasMeaningfulEditChanges]);
+
+    const handleDiscardEditAndNavigate = useCallback(() => {
+        CartStore.getState().cancelEditSession(true);
+        setDiscardEditOpen(false);
+        if (pendingPage) {
+            router.navigate(pendingPage as any);
+            setPendingPage(null);
+        }
+    }, [pendingPage]);
 
     const onMenu = activePage === "/menu";
     const onHome = activePage === "/";
 
     return (
         <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
+            <ConfirmActionModal
+                open={discardEditOpen}
+                setOpen={setDiscardEditOpen}
+                title="Discard changes to this modified order?"
+                onConfirm={handleDiscardEditAndNavigate}
+            />
             <View className="px-4 py-4 h-[15vh] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
                 <View className="flex-row items-center gap-8 ml-4 shrink-0">
                     <AgentAlerts />

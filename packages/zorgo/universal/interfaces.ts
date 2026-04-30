@@ -259,6 +259,9 @@ export interface OrderItem {
   quantity: number;
   price: number;
   order_item_id?: number;
+  version_code?: number;
+  lineage_code?: string;
+  change_type?: "unchanged" | "added" | "removed";
   category_id?: number;
   category_name?: string;
   is_catering?: boolean; // From categories.is_catering flag
@@ -345,11 +348,17 @@ export interface Order {
   service_fee?: number;
   discount?: number;
   meta?: OrderMeta;
+  revision?: number;
+  version_code?: number;
+  updated_at?: Date | string;
+  versioned_items?: OrderItem[];
+  versioned_charges?: Charge[];
 }
 
 export interface Charge {
   id?: number;
   order_id?: number;
+  version_code?: number;
   total: number;
   subtotal: number;
   tax: number;
@@ -357,10 +366,54 @@ export interface Charge {
   discount?: number;
   service_fee?: number;
   charge_id?: string;
-  charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
+  charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
   created_at?: Date;
   payment_method?: string;
   refund_amount?: number;
+  refunded_at?: Date | string;
+  refund_id?: string;
+  drawer_session_id?: number;
+}
+
+export type OrderModifyPaymentAction =
+  | "none"
+  | "collect_additional_payment"
+  | "refund_processed"
+  | "cash_payout_required";
+
+export interface OrderModifyPaymentImpact {
+  amount_already_paid: number;
+  updated_total: number;
+  delta_cents: number;
+  requires_confirmation: boolean;
+  action: OrderModifyPaymentAction;
+  message: string;
+  overpaid_cash_requires_drawer?: boolean;
+}
+
+export interface OrderModifyPreviewRequest {
+  order: Order;
+  expectedRevision?: number;
+  clientEditSessionId?: string;
+}
+
+export interface OrderModifyCommitRequest
+  extends OrderModifyPreviewRequest {
+  confirmedPaymentImpact?: OrderModifyPaymentAction;
+}
+
+export interface OrderModifyPreviewResponse {
+  order: Order;
+  paymentImpact: OrderModifyPaymentImpact;
+  requiresConfirmation: boolean;
+}
+
+export interface OrderModifyCommitResponse
+  extends OrderModifyPreviewResponse {
+  paymentAction: OrderModifyPaymentAction;
+  didRefund: boolean;
+  didVoidPendingCharges: boolean;
+  cashPayoutAmount?: number;
 }
 
 export interface Promotion {
