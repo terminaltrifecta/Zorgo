@@ -3,7 +3,7 @@
 import "../../../global.css";
 import { View } from "react-native";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { MenuStore } from "@zorgo/universal";
 
@@ -18,6 +18,36 @@ export default function Index() {
 
     const [searchText, setSearchText] = useState("");
 
+    const categoryTabs = useMemo(() => {
+        const categoryNameCounts = new Map<string, number>();
+        const duplicateCategoryNames = new Set<string>();
+
+        for (const category of categories) {
+            const count = categoryNameCounts.get(category.name) ?? 0;
+            categoryNameCounts.set(category.name, count + 1);
+            if (count > 0) {
+                duplicateCategoryNames.add(category.name);
+            }
+        }
+
+        categoryNameCounts.clear();
+
+        return [
+            { label: "All", key: "All" },
+            ...categories.map((category) => {
+                const count = (categoryNameCounts.get(category.name) ?? 0) + 1;
+                categoryNameCounts.set(category.name, count);
+
+                return {
+                    label: category.name,
+                    key: duplicateCategoryNames.has(category.name)
+                        ? `${category.name}-${count}`
+                        : category.name,
+                };
+            }),
+        ];
+    }, [categories]);
+
     return (
 		<View className="flex-1 flex-col bg-primaryBg">
             <View className=" flex-row" style={{ flex: 16 }}>
@@ -29,10 +59,7 @@ export default function Index() {
                         <SearchBar
                             searchText={searchText}
                             setSearchText={setSearchText}
-                            categories={[
-                                "All",
-                                ...categories.map((category) => category.name),
-                            ]}
+                            categories={categoryTabs}
                             setCurrentCategory={setCurrentCategory}
                             currentCategory={currentCategory}
                         />

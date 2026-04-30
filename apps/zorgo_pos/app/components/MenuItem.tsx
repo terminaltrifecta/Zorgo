@@ -1,8 +1,9 @@
-import { memo, useCallback } from "react";
+import { memo, useCallback, useMemo } from "react";
 import type { MenuItem as MenuItemType } from "@zorgo/universal";
 import { Pressable, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { openVariantSelectionModal } from "./ModalMounter";
 
 /** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */
 const TILE_SHELL = {
@@ -12,9 +13,12 @@ const TILE_SHELL = {
     alignSelf: "stretch" as const,
 };
 
+const TILE_STYLE = { ...TILE_SHELL, elevation: 10 };
+const PLACEHOLDER_TILE_STYLE = { ...TILE_SHELL, elevation: 10 };
+
 export interface MenuItemProps {
     menuItem?: MenuItemType;
-    onPress: () => void;
+    onPress?: () => void;
     placeholder?: boolean;
 }
 
@@ -27,29 +31,44 @@ function MenuItem({
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }, []);
 
+    const handlePress = useCallback(() => {
+        if (onPress) {
+            onPress();
+            return;
+        }
+
+        if (menuItem) {
+            openVariantSelectionModal(menuItem.base_item_id);
+        }
+    }, [menuItem, onPress]);
+
+    const displayPriceCents = useMemo(
+        () =>
+            menuItem?.variants?.length
+                ? Math.min(...menuItem.variants.map((v) => v.price))
+                : null,
+        [menuItem?.variants],
+    );
+
     if (placeholder) {
         return (
             <Pressable
                 onPress={onPress}
                 disabled
                 className="bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
-                style={{ ...TILE_SHELL, elevation: 10 }}
+                style={PLACEHOLDER_TILE_STYLE}
             />
         );
     }
 
     if (!menuItem) return null;
 
-    const displayPriceCents =
-        menuItem.variants?.length > 0
-            ? Math.min(...menuItem.variants.map((v) => v.price))
-            : null;
     return (
         <AnimatedButton
-            onPress={onPress}
+            onPress={handlePress}
             onPressIn={handlePressIn}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
-            style={{ ...TILE_SHELL, elevation: 10 }}
+            style={TILE_STYLE}
         >
             <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
                 <Text className="text-white text-xl" style={{ flexShrink: 1 }}>

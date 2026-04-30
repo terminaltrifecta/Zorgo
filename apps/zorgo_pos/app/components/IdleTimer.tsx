@@ -9,7 +9,7 @@ import {
 	KeyboardAwareScreen,
 } from "./EmployeeInputComponents";
 
-const IDLE_TIMEOUT_MS = 5 * 1000;
+const IDLE_TIMEOUT_MS = 60 * 1000;
 const IDLE_PIN_LENGTH = 4;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
