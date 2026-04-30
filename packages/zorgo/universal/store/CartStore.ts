@@ -41,6 +41,10 @@ interface CartState {
 
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
+
+	// to handle promotion modal logic (resets on per cart basis, so must be stored in cartstore)
+	dismissedPromoIds: number[];
+    dismissPromo: (promoId: number) => void;
 }
 
 const useCartStore = create<CartState>()(

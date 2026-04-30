@@ -19,7 +19,6 @@ import {
   VisibilityConditionGroupNode,
   VisibilityConditionNode,
   VisibilityDayCode,
-  VisibilityPlatform,
   VisibilityRuleNode,
   buildVisibilityEvaluationContext,
   createVisibilityAlwaysNode,
@@ -36,13 +35,14 @@ import {
   getVisibilityRuleVariableOptions,
   summarizeVisibilityCondition,
   validateVisibilityConditionDocument,
+  Platforms,
 } from "@zorgo";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 
 type DraftState = {
   groupId: number;
   name: string;
-  platform: VisibilityPlatform;
+  platform: Platforms;
   condition: VisibilityConditionDocument;
   original: VisibilityConditionGroup;
   status: "idle" | "saving" | "saved" | "error";
@@ -229,7 +229,7 @@ export function VisibilityPolicyEditor({
     const created =
       await MenuManagementStore.getState().createVisibilityConditionGroup({
         name,
-        platform: "website",
+        platform: Platforms.Website,
         condition,
       });
 
@@ -979,13 +979,13 @@ function RuleNodeEditor({
                           ? node.value
                           : [node.value]
                         : Array.isArray(node.value)
-                          ? (node.value[0] ?? "website")
+                          ? (node.value[0] ?? Platforms.Website)
                           : node.value,
                   })
                 }
               />
               {node.operator === "is_any_of" ? (
-                <PillMultiSelect<VisibilityPlatform>
+                <PillMultiSelect<Platforms>
                   options={platformOptions}
                   selected={
                     Array.isArray(node.value) ? node.value : [node.value]
@@ -1008,14 +1008,14 @@ function RuleNodeEditor({
                 <InlineListbox
                   value={
                     Array.isArray(node.value)
-                      ? (node.value[0] ?? "website")
+                      ? (node.value[0] ?? Platforms.Website)
                       : node.value
                   }
                   options={platformOptions}
                   onChange={(value) =>
                     onChange({
                       ...node,
-                      value: value as VisibilityPlatform,
+                      value: value as Platforms,
                     })
                   }
                 />
@@ -1180,7 +1180,7 @@ function deepCopy<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
-function labelForPlatform(platform: VisibilityPlatform): string {
+function labelForPlatform(platform: Platforms): string {
   return (
     platformOptions.find((option) => option.value === platform)?.label ??
     platform

@@ -16,7 +16,7 @@ import {
 	OrderComponent,
 	RuleSelection,
 	Selection,
-	getPromoDiscount,
+	calculatePromoDiscount,
 	getOrderCharges,
 } from "@zorgo/universal";
 import { resend } from "./clients";
@@ -1022,9 +1022,38 @@ export async function calculateOrderTotal(order: Order, taxRate: number, supabas
 	tax: number;
 }> {
 	const subtotal = await calculateOrderSubtotal(order);
-	const discount = await getPromoDiscount(subtotal, order, supabaseClient);
 
-	const discountedSubtotal = subtotal - discount.discount;
+	// Server-side deterministic validation using server time
+	let discount = 0;
+	if (order.promo_code) {
+		const { data: promo } = await supabase
+			.from("promotions")
+			.select("*")
+			.eq("promo_code", order.promo_code)
+			.eq("is_active", true)
+			.single();
+
+		if (promo) {
+			discount = calculatePromoDiscount(promo as any, order, new Date());
+		}
+	} else {
+		// Handle automatic promotions
+		const { data: autoPromos } = await supabase
+			.from("promotions")
+			.select("*")
+			.eq("is_active", true)
+			.eq("is_automatic", true)
+			.eq("franchise_id", await getFranchiseIdForLocation({ locationId: order.location_id, supabaseClient: supabase }));
+
+		if (autoPromos) {
+			for (const p of autoPromos) {
+				const d = calculatePromoDiscount(p as any, order, new Date());
+				if (d > discount) discount = d;
+			}
+		}
+	}
+
+	const discountedSubtotal = subtotal - discount;
 	const tax = Math.round(discountedSubtotal * taxRate)
 
 	const serviceFee = order.method_id === 2
@@ -1036,7 +1065,7 @@ export async function calculateOrderTotal(order: Order, taxRate: number, supabas
 	return {
 		total,
 		subtotal,
-		discount: discount.discount,
+		discount: discount,
 		discountedSubtotal,
 		serviceFee,
 		tax,
@@ -1144,7 +1173,7 @@ export async function calculateCharges(
 	let discount = 0;
 	if (order.method_id !== 3) {
 		// only apply promotion for online orders
-		const { discount: promoDiscount } = await getPromoDiscount(subtotal, order, supabaseClient);
+		const { discount: promoDiscount } = await calculateOrderTotal(order, 0.06, supabaseClient);
 		discount = promoDiscount;
 	}
 

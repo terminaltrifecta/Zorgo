@@ -1,20 +1,20 @@
-import type {
-  VisibilityConditionDocument,
-  VisibilityConditionGroupNode,
-  VisibilityConditionGroup,
-  VisibilityConditionNode,
-  VisibilityConstantNode,
-  VisibilityDayCode,
-  VisibilityDayOperator,
-  VisibilityEvaluationContext,
-  VisibilityLogicalOperator,
-  VisibilityPlatform,
-  VisibilityPlatformOperator,
-  VisibilityPlatformRuleNode,
-  VisibilityRuleNode,
-  VisibilityTimeOperator,
-  VisibilityTimeRangeValue,
-  VisibilityTimeRuleNode,
+import {
+  Platforms,
+  type VisibilityConditionDocument,
+  type VisibilityConditionGroupNode,
+  type VisibilityConditionGroup,
+  type VisibilityConditionNode,
+  type VisibilityConstantNode,
+  type VisibilityDayCode,
+  type VisibilityDayOperator,
+  type VisibilityEvaluationContext,
+  type VisibilityLogicalOperator,
+  type VisibilityPlatformOperator,
+  type VisibilityPlatformRuleNode,
+  type VisibilityRuleNode,
+  type VisibilityTimeOperator,
+  type VisibilityTimeRangeValue,
+  type VisibilityTimeRuleNode,
 } from "../interfaces";
 
 const DAY_CODES: VisibilityDayCode[] = ["m", "t", "w", "th", "f", "sa", "su"];
@@ -28,10 +28,10 @@ const DAY_LABELS: Record<VisibilityDayCode, string> = {
   su: "S",
 };
 
-const PLATFORM_LABELS: Record<VisibilityPlatform, string> = {
-  website: "Website",
-  kiosk: "Kiosk",
-  pos: "POS",
+const PLATFORM_LABELS: Record<Platforms, string> = {
+  [Platforms.Website]: "Website",
+  [Platforms.Kiosk]: "Kiosk",
+  [Platforms.Pos]: "POS",
 };
 
 export class VisibilityConditionError extends Error {
@@ -86,7 +86,7 @@ export function createVisibilityRuleNode(
         type: "rule",
         variable: "platform",
         operator: "is",
-        value: "website",
+        value: Platforms.Website,
       };
     case "dayOfWeek":
     default:
@@ -120,7 +120,7 @@ export function createVisibilityAlwaysNode(): VisibilityConstantNode {
 
 export function buildVisibilityEvaluationContext(input?: {
   date?: Date;
-  platform?: VisibilityPlatform;
+  platform?: Platforms;
 }): VisibilityEvaluationContext {
   const date = input?.date ?? new Date();
   const dayMap: VisibilityDayCode[] = ["su", "m", "t", "w", "th", "f", "sa"];
@@ -130,7 +130,7 @@ export function buildVisibilityEvaluationContext(input?: {
   return {
     dayOfWeek: dayMap[date.getDay()] ?? "m",
     currentTime: `${hours}:${minutes}`,
-    platform: input?.platform ?? "website",
+    platform: input?.platform ?? Platforms.Website,
   };
 }
 
@@ -177,10 +177,10 @@ export function getVisibilityDayOptions(): Array<{
 }
 
 export function getVisibilityPlatformOptions(): Array<{
-  value: VisibilityPlatform;
+  value: Platforms;
   label: string;
 }> {
-  return (Object.keys(PLATFORM_LABELS) as VisibilityPlatform[]).map(
+  return (Object.keys(PLATFORM_LABELS) as Platforms[]).map(
     (value) => ({
       value,
       label: PLATFORM_LABELS[value],

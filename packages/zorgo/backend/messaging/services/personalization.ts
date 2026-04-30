@@ -1,6 +1,7 @@
 import { toZonedTime } from "date-fns-tz";
 import { parse, addDays } from "date-fns";
 import type { Promotion, Order } from "../../../universal";
+import { Platforms } from "../../../universal/interfaces";
 import {
 	calculatePromoDiscount,
 	calculateOrderTotal,
@@ -62,11 +63,11 @@ export async function getPersonalizedContent(params: {
 			const fullOrder = await getOrder(lastOrder.order_id, supabase);
 			if (fullOrder) {
 				const subtotalCents = calculateOrderTotal(fullOrder);
-				const discountCents = calculatePromoDiscount(
-					promo,
-					subtotalCents,
-					fullOrder.location_id,
-				);
+				const discountCents = calculatePromoDiscount(promo, {
+					order: fullOrder,
+					platform: Platforms.Website,
+					locationId: fullOrder.location_id,
+				});
 				const totalCents = calculateDisplayTotalBeforeTip(
 					subtotalCents,
 					discountCents,
@@ -149,11 +150,11 @@ async function findBestPromoForOrder(
 	let bestDiscount = 0;
 
 	for (const promo of promos) {
-		const discount = calculatePromoDiscount(
-			promo,
-			order.subtotal ?? 0,
-			order.location_id,
-		);
+		const discount = calculatePromoDiscount(promo, {
+			order: order as Order,
+			platform: Platforms.Website,
+			locationId: order.location_id,
+		});
 		if (discount > bestDiscount) {
 			bestDiscount = discount;
 			bestPromo = promo as Promotion;

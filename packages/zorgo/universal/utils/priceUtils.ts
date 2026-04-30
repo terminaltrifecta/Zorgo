@@ -1,9 +1,4 @@
-import { SupabaseClient } from "@supabase/supabase-js";
-import { Charge, Order, OrderItem, Promotion } from "../interfaces";
-import { supabase as defaultSupabase } from "./supabase";
-import { calculatePromoDiscount } from "./orderUtils";
-
-export { isPromotionScheduleActive, calculatePromoDiscount, getPromotionDescription } from "./orderUtils";
+import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
 
 /** Same as CartPage: tax and service fee rates for display total. */
 export const TAX_RATE = 0.06;
@@ -19,17 +14,17 @@ export function calculateDisplayTotalBeforeTip(
 	discountCents: number,
 ): number {
 	const discountedSubtotalCents = subtotalCents - discountCents;
-	const websiteMarkupCents = Math.floor(discountedSubtotalCents * SERVICE_FEE_RATE);
+	const websiteMarkupCents = Math.floor(
+		discountedSubtotalCents * SERVICE_FEE_RATE,
+	);
 	const taxCents = Math.round(discountedSubtotalCents * TAX_RATE);
 	return discountedSubtotalCents + websiteMarkupCents + taxCents;
 }
 
 export function calculateOrderTotal(order: Order) {
 	const subtotal = order.items.reduce((total, item) => {
-		// Calculate base item price
 		const basePrice = item.price;
 
-		// Add selection upcharges
 		const selectionsTotal =
 			item.selections?.reduce((ruleSum, ruleSelection) => {
 				return (
@@ -49,10 +44,8 @@ export function calculateOrderTotal(order: Order) {
 }
 
 export function calculateItemPrice(item: OrderItem): number {
-	// Calculate base item price
-	const basePrice = item.price || 0; // if there are no items i guess
+	const basePrice = item.price || 0;
 
-	// Add selection upcharges
 	const selectionsTotal =
 		item.selections?.reduce((ruleSum, ruleSelection) => {
 			return (
@@ -94,120 +87,148 @@ export function aggergateCharges(charges: Charge[]): Charge {
 	);
 }
 
-export async function getPromoDiscount(
-	amount: number,
+export function mapOrderMethodToPlatforms(methodId: number): Platforms {
+	switch (methodId) {
+		case 1:
+			return Platforms.Kiosk;
+		case 2:
+			return Platforms.Website;
+		case 3:
+			return Platforms.Pos;
+		default:
+			return Platforms.Website;
+	}
+}
+
+/**
+ * Computes discount in cents for one promotion given full order context and a reference timestamp.
+ * Strictly pure: does not use `new Date()`.
+ */
+export function calculatePromoDiscount(
+	promo: Promotion,
 	order: Order,
-	supabaseOverride?: SupabaseClient,
-): Promise<{ promo?: Promotion; discount: number }> {
-	const supabase = supabaseOverride || defaultSupabase;
+	currentDate: Date,
+): number {
+	// 0. Preliminary Status Validations
+	if (!promo.is_active) return 0;
 
-	// 1. Get franchise_id from location_id
-	const { data: locationData, error: locationError } = await supabase
-		.from("locations")
-		.select("franchise_id")
-		.eq("location_id", order.location_id)
-		.single();
+	// Platform Validation
+	const platform = mapOrderMethodToPlatforms(order.method_id);
+	if (
+		promo.platforms &&
+		promo.platforms.length > 0 &&
+		!promo.platforms.includes(platform)
+	) {
+		return 0;
+	}
 
-	if (locationError || !locationData) {
-		console.error("Error fetching franchise_id for location:", locationError);
+	// Location Validation
+	if (promo.location_id !== null && promo.location_id !== order.location_id) {
+		return 0;
+	}
+
+	// Date Range Validation
+	if (promo.start_date && currentDate < new Date(promo.start_date)) return 0;
+	if (promo.end_date && currentDate > new Date(promo.end_date)) return 0;
+
+	// Schedule Validation (Intervals & Time Windows)
+	if (promo.schedule_details_json) {
+		const { interval, days, start_time, end_time } =
+			promo.schedule_details_json;
+
+		if (interval === "weekly" && days && !days.includes(currentDate.getDay())) {
+			return 0;
+		}
+
+		if (start_time || end_time) {
+			const currentMinutes =
+				currentDate.getHours() * 60 + currentDate.getMinutes();
+
+			if (start_time) {
+				const [h, m] = start_time.split(":").map(Number);
+				if (currentMinutes < h * 60 + m) return 0;
+			}
+			if (end_time) {
+				const [h, m] = end_time.split(":").map(Number);
+				if (currentMinutes > h * 60 + m) return 0;
+			}
+		}
+	}
+
+	// 1. Validate Order-Level Minimums
+	const cartSubtotal = calculateOrderTotal(order);
+	if (promo.min_purchase_amount && cartSubtotal < promo.min_purchase_amount)
+		return 0;
+
+	const cartQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+	if (
+		promo.min_purchase_quantity &&
+		cartQuantity < promo.min_purchase_quantity
+	) {
+		return 0;
+	}
+
+	// 2. Filter Eligible Items (If the promotion is restricted)
+	let eligibleItems = order.items;
+	let targetSubtotal = cartSubtotal;
+
+	if (promo.discount_target_type && promo.discount_target_ids?.length) {
+		eligibleItems = order.items.filter((item) => {
+			if (promo.discount_target_type === "category") {
+				return promo.discount_target_ids!.includes(item.category_id || -1);
+			}
+			if (promo.discount_target_type === "item") {
+				return promo.discount_target_ids!.includes(
+					item.base_item_id || item.item_id,
+				);
+			}
+			return false;
+		});
+		targetSubtotal = eligibleItems.reduce(
+			(sum, item) => sum + calculateItemPrice(item),
+			0,
+		);
+	}
+
+	if (eligibleItems.length === 0) return 0;
+
+	// 3. Calculate Discount Value
+	let discount = 0;
+	if (promo.promotion_type_id === 1) {
+		// Percent Off
+		discount = targetSubtotal * (promo.discount_value / 100);
+	} else if (promo.promotion_type_id === 2) {
+		// Fixed Amount Off
+		discount = promo.discount_value;
+	}
+
+	return Math.min(Math.floor(discount), targetSubtotal);
+}
+
+export function getBestPromoDiscount(
+	order: Order,
+	activePromotions: Promotion[],
+	currentDate: Date,
+): { promo?: Promotion; discount: number } {
+	if (!activePromotions.length) {
 		return { discount: 0 };
 	}
 
-	if (order.method_id === 3) {
-		return { discount: 0 }; // skip promo code for pos orders
-	}
-
-	console.log("locationData", JSON.stringify(locationData, null, 2));
-	const franchiseId = locationData.franchise_id;
-
-	// 2. Collect all promotion candidates
-	const candidates: Promotion[] = [];
-
-
-	console.log("there exists a promo code", order.promo_code);
-	const { data: manualPromo, error: manualError } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("promo_code", order.promo_code)
-		.eq("franchise_id", franchiseId)
-		.eq("is_active", true)
-		.single();
-
-	if (!manualError && manualPromo) {
-		console.log("manualPromo", JSON.stringify(manualPromo, null, 2));
-		candidates.push(manualPromo as Promotion);
-	}
-
-
-	// 2b. Fetch automatic promotions
-	const { data: autoPromos, error: autoError } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("is_active", true)
-		.eq("franchise_id", franchiseId)
-		.eq("is_automatic", true);
-
-	if (!autoError && autoPromos) {
-		console.log("autoPromos", JSON.stringify(autoPromos, null, 2));
-		const nowDate = new Date();
-
-		// Filter automatic promotions (date validity and location matching)
-		const filteredAutoPromos = autoPromos?.filter((promo: any) => {
-			// Check date validity
-			console.log(
-				"checking date validity. start date",
-				promo.start_date,
-				"end date",
-				promo.end_date,
-			);
-			if (promo.start_date) {
-				const startDate = new Date(promo.start_date);
-				if (startDate > nowDate) return false;
-				console.log("start date is in the future");
-			}
-			if (promo.end_date) {
-				const endDate = new Date(promo.end_date);
-				if (endDate < nowDate) return false;
-				console.log("end date is in the past");
-			}
-
-			// Check location (global (null) or matching)
-			if (
-				promo.location_id !== null &&
-				promo.location_id !== order.location_id
-			) {
-				console.log("location mismatch");
-				return false;
-			}
-
-			console.log("all checks passed");
-			return true;
-		});
-
-		candidates.push(...(filteredAutoPromos as Promotion[]));
-		console.log("candidates", JSON.stringify(candidates, null, 2));
-	}
-
-	console.log("autoPromos result:", autoPromos, "error:", autoError);
-
-	// 3. Evaluate all candidates and find the best discount
 	let bestPromo: Promotion | undefined;
-	let bestDiscount = 0;
+	let maxDiscount = 0;
 
-	console.log("best promo", bestPromo)
+	for (const promo of activePromotions) {
+		const discountAmount = calculatePromoDiscount(promo, order, currentDate);
 
-	for (const promo of candidates) {
-		console.log("for loop promo", JSON.stringify(promo, null, 2));
-		const discount = calculatePromoDiscount(promo, amount, order.location_id);
-		console.log("discount", discount);
-		if (discount > bestDiscount) {
-			bestDiscount = discount;
+		if (discountAmount > maxDiscount) {
+			maxDiscount = discountAmount;
 			bestPromo = promo;
 		}
 	}
 
 	return {
 		promo: bestPromo,
-		discount: bestDiscount,
+		discount: maxDiscount,
 	};
 }
+

@@ -2,7 +2,6 @@
 
 import React from "react";
 import { usePromotions } from "../../hooks/usePromotions";
-import { getPromotionDescription } from "@zorgo/universal/utils/orderUtils";
 
 export type MenuPromotionsHeaderProps = {
 	/** When true, shows manual promo-code cards with apply actions (in addition to automatic promotions). */
@@ -55,7 +54,7 @@ export function MenuPromotionsHeader({
 												isApplied ? "text-green-700" : "text-amber-700"
 											}`}
 										>
-											{getPromotionDescription(promo)}
+											{promo.description}
 										</div>
 										{isApplied && discountAmount > 0 && (
 											<div className="text-xs text-green-600 mt-1 font-medium">
@@ -86,7 +85,7 @@ export function MenuPromotionsHeader({
 										{promo.name}
 									</div>
 									<div className="text-xs text-amber-700 mt-1">
-										{getPromotionDescription(promo)}
+										{promo.description}
 									</div>
 								</div>
 								<div className="flex flex-col gap-1 items-end">

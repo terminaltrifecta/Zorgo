@@ -61,8 +61,7 @@ export {
 } from "@zorgo/universal/utils/priceUtils";
 export {
 	calculatePromoDiscount,
-	getPromotionDescription,
-} from "@zorgo/universal/utils/orderUtils";
+} from "@zorgo/universal/utils/priceUtils";
 
 export type {
 	MenuItem,

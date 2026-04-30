@@ -22,7 +22,6 @@ import {
     calculateOrderTotal,
     CartStore,
     useLocationStore,
-    getPromoDiscount,
 } from "@zorgo/universal";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";

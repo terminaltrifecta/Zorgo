@@ -3,8 +3,11 @@
 import { useState, useEffect, useCallback } from "react";
 import { PromotionStore } from "@zorgo/universal/store";
 import { CartStore } from "@zorgo/universal/store";
-import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
-import { calculatePromoDiscount } from "@zorgo/universal/utils/orderUtils";
+import {
+	calculateOrderTotal,
+	calculatePromoDiscount,
+	mapOrderMethodToVisibilityPlatform,
+} from "@zorgo/universal/utils/priceUtils";
 import { useLocation } from "./useLocation";
 import type { Promotion } from "@zorgo/universal/interfaces";
 
@@ -13,6 +16,7 @@ export function usePromotions() {
 	const activePromotions = PromotionStore((s) => s.activePromotions);
 	const promoCode = CartStore((s) => s.workingOrder.promo_code);
 	const setPromoCode = CartStore((s) => s.setPromoCode);
+	const workingOrder = CartStore((s) => s.workingOrder);
 	const cartTotal = CartStore((s) => calculateOrderTotal(s.workingOrder));
 
 	const [manualPromotion, setManualPromotion] = useState<Promotion | null>(null);
@@ -81,8 +85,8 @@ export function usePromotions() {
 		for (const promo of candidates) {
 			const discount = calculatePromoDiscount(
 				promo,
-				cartTotal,
-				selectedLocation?.location_id
+				workingOrder,
+				new Date(),
 			);
 			if (discount > bestDiscount) {
 				bestDiscount = discount;
@@ -115,6 +119,7 @@ export function usePromotions() {
 		cartTotal,
 		promoCode,
 		selectedLocation?.location_id,
+		workingOrder,
 	]);
 
 	// Sync URL ?promo= with cart

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
     Button,
     Input,
@@ -16,9 +16,11 @@ import {
     PromotionStore,
     useLocationStore,
     useModalStore,
+    MenuStore,
+    Platforms,
 } from "@zorgo";
 import { twMerge } from "tailwind-merge";
-import { ChevronDown, Percent, Tag, Calendar, Clock } from "lucide-react";
+import { ChevronDown, Percent, Tag, Calendar, Clock, X } from "lucide-react";
 import { formatDate } from "date-fns";
 import ModalBase from "@/components/ModalBase";
 
@@ -31,13 +33,20 @@ const promotionTypes = [
     { id: 2, label: "Price Off", icon: Tag },
 ];
 
+const platformOptions = [
+    { value: null, label: "All Platforms" },
+    { value: [Platforms.Website], label: "Website Only" },
+    { value: [Platforms.Kiosk], label: "Kiosk Only" },
+    { value: [Platforms.Pos], label: "POS Only" },
+    { value: [Platforms.Website, Platforms.Kiosk], label: "Online Only (Web + Kiosk)" },
+];
+
 const days = ["S", "M", "T", "W", "R", "F", "S"];
 
 const discountTargetOptions = [
     { value: null, label: "All Items" },
-    { value: "category", label: "Category" },
-    { value: "item", label: "Item" },
-    { value: "item_variant", label: "Variant" },
+    { value: "category", label: "Categories" },
+    { value: "item", label: "Items" },
 ];
 
 const frequencyOptions = ["daily", "weekly"];
@@ -48,6 +57,8 @@ const frequencyOptions = ["daily", "weekly"];
 
 export function PromotionModal({ promotionId }: { promotionId?: number }) {
     const promotions = PromotionStore((state) => state.promotions);
+    const menuItems = MenuStore((state) => state.items);
+    const categories = MenuStore((state) => state.categories);
 
     const goBack = useModalStore((state) => state.goBack);
     const setWorkingData = useModalStore((state) => state.setWorkingData);
@@ -64,6 +75,18 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
     const originalPromotion = promotions.find((p) => p.id === promotionId);
 
     const [restrictDates, setRestrictDates] = useState<boolean>(false);
+
+    // Target options for multi-select
+    const targetOptions = useMemo(() => {
+        if (!workingPromotion?.discount_target_type) return [];
+        if (workingPromotion.discount_target_type === "category") {
+            return categories.map(c => ({ id: c.category_id, name: c.name }));
+        }
+        if (workingPromotion.discount_target_type === "item") {
+            return menuItems.map(i => ({ id: i.base_item_id, name: i.name }));
+        }
+        return [];
+    }, [workingPromotion?.discount_target_type, categories, menuItems]);
 
     // Initialize workingData once if empty
     useEffect(() => {
@@ -97,6 +120,18 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
             ...workingPromotion,
             location_id: locationId,
             franchise_id: franchiseId, // Always include franchise_id
+        });
+    };
+
+    const handleTargetIdToggle = (id: number) => {
+        const currentIds = workingPromotion.discount_target_ids || [];
+        const newIds = currentIds.includes(id)
+            ? currentIds.filter(i => i !== id)
+            : [...currentIds, id];
+        
+        setWorkingData({
+            ...workingPromotion,
+            discount_target_ids: newIds,
         });
     };
 
@@ -160,6 +195,24 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
                                 })
                             }
                             value={workingPromotion.name}
+                            type="text"
+                            className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+                        />
+                    </div>
+
+                    <div className="grid gap-2">
+                        <div className="text-white/60">
+                            Enter a description for the promotion.
+                        </div>
+                        <Input
+                            placeholder="Get 10% off all tacos every Tuesday!"
+                            onChange={(e) =>
+                                setWorkingData({
+                                    ...workingPromotion,
+                                    description: e.target.value,
+                                })
+                            }
+                            value={workingPromotion.description || ""}
                             type="text"
                             className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                         />
@@ -232,46 +285,75 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
                         </div>
                     </div>
 
-                    {/* temporarily disabled */}
-                    {/* <div className="grid gap-2">
-						<div className="text-gray-600">What does this apply to?</div>
+                    <div className="grid gap-2">
+						<div className="text-white/60">What does this apply to?</div>
 						<Listbox
 							value={workingPromotion.discount_target_type}
 							onChange={(value) =>
 								setWorkingData({
 									...workingPromotion,
 									discount_target_type: value,
+                                    discount_target_ids: [], // Reset IDs when type changes
 								})
 							}
 						>
-							<ListboxButton className="w-full flex items-center justify-between rounded-lg border-2 bg-white p-4 focus:outline-zirple-300">
+							<ListboxButton className="w-full flex items-center justify-between rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white outline-none focus:border-faintWhite transition-colors">
 								<div>
 									{discountTargetOptions.find(
 										(opt) => opt.value === workingPromotion.discount_target_type
 									)?.label ?? "All Items"}
 								</div>
-								<ChevronDown className="w-4 h-4 text-gray-400" />
+								<ChevronDown className="w-4 h-4 text-white/40" />
 							</ListboxButton>
-							<ListboxOptions className="mt-1 w-full rounded-lg border-2 bg-white shadow-lg focus:outline-none z-[100]">
+							<ListboxOptions className="mt-2 w-full rounded-xl border-2 border-faintWhite bg-primaryBg shadow-xl focus:outline-none z-[100]">
 								{discountTargetOptions.map((option, i) => (
 									<ListboxOption
 										key={option.value ?? "all"}
 										value={option.value}
-										className={twMerge(
-											"cursor-pointer p-4 hover:bg-zirple-100 hover:text-white data-[selected]:bg-zirple-200 data-[selected]:text-white transition",
-											i === 0
-												? "rounded-t-lg"
-												: i === discountTargetOptions.length - 1
-													? "rounded-b-lg"
-													: ""
-										)}
+                                        className={twMerge(
+                                            "cursor-pointer p-4 transition-colors data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70",
+                                            i === 0 ? "rounded-t-xl" : "",
+                                            i === discountTargetOptions.length - 1
+                                                ? "rounded-b-xl"
+                                                : "",
+                                        )}
 									>
 										{option.label}
 									</ListboxOption>
 								))}
 							</ListboxOptions>
 						</Listbox>
-					</div> */}
+					</div>
+
+                    {workingPromotion.discount_target_type && (
+                        <div className="grid gap-2">
+                            <div className="text-white/60">
+                                Select specific {workingPromotion.discount_target_type === "category" ? "categories" : "items"}
+                            </div>
+                            <div className="flex flex-wrap gap-2 p-4 rounded-xl bg-lighterBg/40 border border-white/10">
+                                {targetOptions.map((opt) => {
+                                    const isSelected = workingPromotion.discount_target_ids?.includes(opt.id);
+                                    return (
+                                        <Button
+                                            key={opt.id}
+                                            onClick={() => handleTargetIdToggle(opt.id)}
+                                            className={twMerge(
+                                                "px-3 py-1.5 rounded-lg text-sm transition-colors border",
+                                                isSelected 
+                                                    ? "bg-white text-primaryBg border-white"
+                                                    : "bg-transparent text-white/60 border-white/10 hover:border-white/40"
+                                            )}
+                                        >
+                                            {opt.name}
+                                        </Button>
+                                    );
+                                })}
+                                {targetOptions.length === 0 && (
+                                    <div className="text-white/40 text-sm italic">No options found.</div>
+                                )}
+                            </div>
+                        </div>
+                    )}
 
                     <div className="grid gap-2">
                         <div className="text-white/60">
@@ -304,7 +386,46 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
                 <div className="flex flex-col gap-4">
                     <div className="font-bold text-xl">Restrictions</div>
 
-                    <div className="flex gap-4">
+                    <div className="grid gap-2">
+						<div className="text-white/60">Platform Availability</div>
+						<Listbox
+							value={workingPromotion.platforms}
+							onChange={(value) =>
+								setWorkingData({
+									...workingPromotion,
+									platforms: value,
+								})
+							}
+						>
+							<ListboxButton className="w-full flex items-center justify-between rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white outline-none focus:border-faintWhite transition-colors">
+								<div>
+									{platformOptions.find(
+										(opt) => JSON.stringify(opt.value) === JSON.stringify(workingPromotion.platforms)
+									)?.label ?? "All Platforms"}
+								</div>
+								<ChevronDown className="w-4 h-4 text-white/40" />
+							</ListboxButton>
+							<ListboxOptions className="mt-2 w-full rounded-xl border-2 border-faintWhite bg-primaryBg shadow-xl focus:outline-none z-[100]">
+								{platformOptions.map((option, i) => (
+									<ListboxOption
+										key={JSON.stringify(option.value)}
+										value={option.value}
+                                        className={twMerge(
+                                            "cursor-pointer p-4 transition-colors data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70",
+                                            i === 0 ? "rounded-t-xl" : "",
+                                            i === platformOptions.length - 1
+                                                ? "rounded-b-xl"
+                                                : "",
+                                        )}
+									>
+										{option.label}
+									</ListboxOption>
+								))}
+							</ListboxOptions>
+						</Listbox>
+					</div>
+
+                    <div className="flex gap-4 items-center">
                         <Switch
                             checked={!workingPromotion.is_automatic}
                             onChange={(checked) =>
@@ -313,7 +434,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
                                     is_automatic: !checked,
                                     promo_code: checked
                                         ? workingPromotion.promo_code
-                                        : undefined,
+                                        : null,
                                 })
                             }
                             className={twMerge(
@@ -688,9 +809,12 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 function createDefaultPromotion(franchiseId?: number): Promotion {
     return {
         name: "",
+        description: null,
         discount_target_type: null,
+        discount_target_ids: [],
         discount_value: 0,
         promotion_type_id: 1,
+        platforms: null,
         schedule_details_json: {
             interval: "daily",
         },
