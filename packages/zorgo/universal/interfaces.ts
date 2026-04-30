@@ -52,6 +52,20 @@ export interface Location {
   sunday_close?: string;
 }
 
+export interface Employee {
+  employee_id: number;
+  first_name: string;
+  last_name: string;
+  phone_number: number;
+  pin: number;
+  display_name: string;
+  franchise_id: number;
+  email: string;
+  config?: Record<string, unknown> | null;
+  user_id?: string | null;
+  pay_rate?: number | null;
+}
+
 // Helper to get location display name
 export function getLocationDisplayName(location: Location): string {
   return location.name || "Unnamed Location";
