@@ -13,6 +13,7 @@ import { devtools } from "zustand/middleware";
 import { isAfter, isBefore } from "date-fns";
 import { useLocationStore as LocationStore } from "./LocationStore";
 import z from "zod";
+import { filterPromotionByStatus } from "@shared/utils/priceUtils";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
@@ -28,7 +29,8 @@ export interface PromotionState {
 	recentRuns: PersonalMarketerRun[];
 	recentOutboundMessages: OutboundMessage[];
 
-	getPromotions: (status: string) => Promise<Promotion[]>;
+	/** Gets all promotions for the franchise */
+	getPromotions: (franchiseId: number) => Promise<Promotion[]>;
 
 	/** Fetch active promotions for franchise/location (website/kiosk/pos). Sets activePromotions. */
 	getActivePromotions: (
@@ -37,7 +39,10 @@ export interface PromotionState {
 		platform?: Platforms,
 	) => Promise<Promotion[]>;
 	/** Fetch a single promotion by code. */
-	getPromotionByCode: (code: string, franchiseId: number) => Promise<Promotion | null>;
+	getPromotionByCode: (
+		code: string,
+		franchiseId: number,
+	) => Promise<Promotion | null>;
 
 	addPromotion: (promotion: Promotion) => Promise<void>;
 	updatePromotion: (promotion: Promotion) => Promise<void>;
@@ -66,65 +71,18 @@ const PromotionStore = create<PromotionState>()(
 			recentRuns: [] as PersonalMarketerRun[],
 			recentOutboundMessages: [] as OutboundMessage[],
 
-			// returns the promotions filtered by status. does not fetch or update the store promotions
-			getPromotions: async (status: string): Promise<Promotion[]> => {
-				get().logLevel <= 1 &&
-					console.log("getPromotions called with status:", status);
-				const normalizedStatus = status.toLowerCase();
-
-				function filterByStatus(promos: Promotion[]) {
-					if (normalizedStatus === "all") {
-						return promos;
-					} else if (normalizedStatus === "past") {
-						return promos.filter(
-							(p) => p.end_date && isBefore(new Date(p.end_date!), new Date()),
-						);
-					} else if (normalizedStatus === "active") {
-						return promos.filter(
-							(p) =>
-								p.is_active && // not forced off
-								(!p.start_date ||
-									isBefore(new Date(p.start_date!), new Date())) && // has started
-								(!p.end_date || isAfter(new Date(p.end_date!), new Date())), // has not ended
-						);
-					} else if (normalizedStatus === "inactive") {
-						return promos.filter(
-							(p) =>
-								!p.is_active || // forced off
-								isAfter(new Date(p.start_date!), new Date()), // hasn't started yet
-						);
-					}
-
-					return promos;
-				}
-
-				// If we already have promotions locally, just filter and return.
-				if (get().promotions.length > 0) {
-					return filterByStatus(get().promotions);
-				}
-
-				const franchiseId = LocationStore.getState().franchiseId;
-				if (!franchiseId) {
-					get().logLevel <= 2 && console.warn("No franchise ID found");
-					return [];
-				}
-
+			getPromotions: async (franchiseId: number): Promise<Promotion[]> => {
 				const { data, error } = await supabase
 					.from("promotions")
 					.select("*")
 					.eq("franchise_id", franchiseId);
 
-				if (error) throw error;
-				if (!data)
-					get().logLevel <= 2 &&
-						console.warn("No promotions found for franchise");
+				if (error) {
+					throw error;
+				}
 
 				set({ promotions: data as Promotion[] }, false, "getPromotions");
-
-				// Avoid recursion: filter the freshly fetched data directly.
-				get().logLevel <= 1 &&
-					console.log("filtering promotions by status", data);
-				return filterByStatus(data as Promotion[]);
+				return data as Promotion[];
 			},
 
 			getActivePromotions: async (
@@ -179,7 +137,7 @@ const PromotionStore = create<PromotionState>()(
 
 			getPromotionByCode: async (
 				code: string,
-				franchiseId: number
+				franchiseId: number,
 			): Promise<Promotion | null> => {
 				const { data, error } = await supabase
 					.from("promotions")
@@ -276,7 +234,7 @@ const PromotionStore = create<PromotionState>()(
 					.from("franchise_marketing")
 					.select("personal_marketer")
 					.eq("franchise_id", franchiseId)
-					.single();
+					.maybeSingle();
 
 				if (error) {
 					get().logLevel <= 3 &&
@@ -289,7 +247,7 @@ const PromotionStore = create<PromotionState>()(
 
 				set(
 					{
-						personalMarketerEnabled: data?.personal_marketer ?? false,
+						personalMarketerEnabled: data?.personal_marketer || false,
 					},
 					false,
 					"getPersonalMarketerSettings",

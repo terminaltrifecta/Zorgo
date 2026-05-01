@@ -8,6 +8,7 @@ import {
 	LocationStore,
 	ReceiptConfig,
 	OrderSchema,
+	ReceiptType,
 } from "@zorgo";
 import { ChevronDown, Receipt as ReceiptIcon, Save } from "lucide-react";
 import testOrderData from "@zorgo/universal/utils/testOrder.json";
@@ -60,8 +61,8 @@ export default function ReceiptsPage() {
 							}
 							className="w-full sm:w-auto capitalize appearance-none rounded-full border border-faintWhite bg-primaryBg px-5 py-3 pr-10 font-semibold shadow-lg cursor-pointer outline-none transition-colors hover:border-white/70 focus:border-white/70"
 						>
-							{["kitchen", "customer"].map((type) => (
-								<option key={type} value={type}>
+							{Object.values(ReceiptType).map((type) => (
+								<option key={type} value={type} className="capitalize">
 									{type}
 								</option>
 							))}

@@ -11,6 +11,7 @@ import {
 	ReceiptStore,
 	AgentAlertStore,
 	AgentSkillConfigStore,
+	PromotionStore,
 } from "@zorgo";
 
 export function StoreMounter() {
@@ -41,7 +42,8 @@ export function StoreMounter() {
 		ComponentIngredientStore.getState().start();
 		ReceiptStore.getState().initialize();
 		BrandingStore.getState().initialize();
-		
+		PromotionStore.getState().getPromotions(franchiseId);
+
 		// Initialize Agent Alerts (filtering for tech channel)
 		AgentSkillConfigStore.getState().initialize(franchiseId);
 		AgentAlertStore.getState().fetchAlerts(franchiseId, undefined, "tech");

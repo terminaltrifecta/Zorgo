@@ -39,10 +39,12 @@ export const ReceiptConfigSchema = z.object({
 		.prefault({}),
 });
 
+export const ReceiptType = z.enum(["kitchen", "merchant", "customer"]);
+
 export const ReceiptSchema = z.object({
 	id: z.uuid().optional(),
 	franchise_id: z.number().default(-1),
-	type: z.enum(["kitchen", "customer"]).default("kitchen"), // shown in dropdown
+	type: ReceiptType.default("kitchen"), // shown in dropdown
 	config: ReceiptConfigSchema.prefault({}),
 });
 

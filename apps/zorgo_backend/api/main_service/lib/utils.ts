@@ -1131,7 +1131,7 @@ export async function getItemDisplayNames(
 }
 
 // === STRIPE/PAYMENT OPERATIONS ===
-async function resolveExplicitPromotionsForOrder(
+async function getPromotionsFromOrder(
 	order: Order,
 	supabaseClient: SupabaseClient,
 ) {
@@ -1144,32 +1144,23 @@ async function resolveExplicitPromotionsForOrder(
 		]),
 	).filter(Number.isFinite);
 
-	const { data: promosById, error: promosByIdError } =
-		promotionIds.length > 0
-			? await supabaseClient
-					.from("promotions")
-					.select("*")
-					.in("id", promotionIds)
-					.eq("is_active", true)
-			: { data: [], error: null };
+	// no promos to return
+	if (promotionIds.length === 0) return [];
+
+	const { data: promosFromDb, error: promosByIdError } = await supabaseClient
+		.from("promotions")
+		.select("*")
+		.or(`id.in.(${promotionIds.join(",")}),promo_code.eq.${order.promo_code}`)
+		.eq("is_active", true);
 
 	if (promosByIdError) throw promosByIdError;
 
-	const { data: promoByCode, error: promoByCodeError } = order.promo_code
-		? await supabaseClient
-				.from("promotions")
-				.select("*")
-				.eq("promo_code", order.promo_code)
-				.eq("is_active", true)
-				.maybeSingle()
-		: { data: null, error: null };
+	if (!promosFromDb || promosFromDb.length === 0) {
+		console.error("Attached promotions not found in database", promotionIds);
+		return [];
+	}
 
-	if (promoByCodeError) throw promoByCodeError;
-
-	return [
-		...((promosById || []) as Promotion[]),
-		...(promoByCode ? [promoByCode as Promotion] : []),
-	];
+	return promosFromDb as Promotion[];
 }
 
 /**
@@ -1195,37 +1186,20 @@ export async function calculateOrderTotal(
 
 	const currentDate = new Date();
 	let discount = 0;
+	
+	// if they have attached promos, resolve them
 	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
-		const explicitPromotions = await resolveExplicitPromotionsForOrder(
+		
+		const promotions = await getPromotionsFromOrder(
 			order,
 			db,
 		);
 		discount = calculateOrderPromotionPricing(
 			order,
-			explicitPromotions,
+			promotions,
 			currentDate,
 		).discount;
-	} else {
-		const { data: autoPromos } = await db
-			.from("promotions")
-			.select("*")
-			.eq("is_active", true)
-			.eq("is_automatic", true)
-			.eq(
-				"franchise_id",
-				await getFranchiseIdForLocation({
-					locationId: order.location_id,
-					supabaseClient: db,
-				}),
-			);
 
-		if (autoPromos) {
-			discount = getBestPromoDiscount(
-				order,
-				autoPromos as Promotion[],
-				currentDate,
-			).discount;
-		}
 	}
 
 	const discountedSubtotal = subtotal - discount;

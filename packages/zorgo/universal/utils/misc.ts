@@ -50,5 +50,5 @@ export function getStorage() {
 }
 
 export function csvFormat(array: any[]): string {
-	return `{${array.join(",")}}`;
+	return `(${array.join(",")})`;
 }

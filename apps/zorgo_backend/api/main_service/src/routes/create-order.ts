@@ -68,7 +68,7 @@ router.post("/", async (req: any, res: any) => {
 			const orderId = processedOrder.order_id;
 
 			// updates customer record
-			void updateCustomerBehaviorTraits(
+			await updateCustomerBehaviorTraits(
 				supabase,
 				order.location_id,
 				Number(processedOrder.customer.customer_id),

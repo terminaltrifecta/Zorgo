@@ -332,3 +332,28 @@ export function getBestPromoDiscount(
 		discount: maxDiscount,
 	};
 }
+
+export function filterPromotionByStatus(promos: Promotion[], status: string) {
+	if (status === "all") {
+		return promos;
+	} else if (status === "past") {
+		return promos.filter(
+			(p) => p.end_date && isBefore(new Date(p.end_date!), new Date()),
+		);
+	} else if (status === "active") {
+		return promos.filter(
+			(p) =>
+				p.is_active && // not forced off
+				(!p.start_date || isBefore(new Date(p.start_date!), new Date())) && // has started
+				(!p.end_date || isAfter(new Date(p.end_date!), new Date())), // has not ended
+		);
+	} else if (status === "inactive") {
+		return promos.filter(
+			(p) =>
+				!p.is_active || // forced off
+				isAfter(new Date(p.start_date!), new Date()), // hasn't started yet
+		);
+	}
+
+	return promos;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { LocationStore, Promotion, PromotionStore } from "@zorgo";
 import {
 	Button,
@@ -15,23 +15,25 @@ import PromotionCard from "./components/PromotionCard";
 import Image from "next/image";
 import { formatRelative } from "date-fns";
 import { twMerge } from "tailwind-merge";
+import { filterPromotionByStatus } from "@zorgo/universal/utils/priceUtils";
 
 export default function PromotionsPage() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
 
 	const [selectedStatus, setSelectedStatus] = useState<string>("All");
-	const allPromotions = PromotionStore((state) => state.promotions);
-	const [promotions, setPromotions] = useState<Promotion[]>(allPromotions); // promotions filtered by status
 
-	const getPromotions = PromotionStore((state) => state.getPromotions);
+	const allPromotions = PromotionStore((state) => state.promotions);
 
 	useEffect(() => {
-		if (!franchiseId) return; // wait until auth has loaded franchiseId
-		getPromotions(selectedStatus).then(setPromotions);
+		if (!franchiseId) return;
 		PromotionStore.getState().getPersonalMarketerSettings();
 		PromotionStore.getState().getRecentRuns();
 		PromotionStore.getState().getRecentOutboundMessages();
-	}, [selectedStatus, franchiseId, allPromotions, getPromotions]);
+	}, [selectedStatus, franchiseId, allPromotions]);
+
+	const filteredPromotions = useMemo(() => {
+		return filterPromotionByStatus(allPromotions, selectedStatus);
+	}, [allPromotions, selectedStatus]);
 
 	// personal marketer
 
@@ -104,16 +106,16 @@ export default function PromotionsPage() {
 				</div>
 			</div>
 
-			{promotions.length === 0 && (
+			{filteredPromotions.length === 0 && (
 				<div className="rounded-xl border border-faintWhite bg-darkerBg/60 p-5 text-white/60">
 					No promotions found. Create a promotion to get started.
 				</div>
 			)}
 
-			{promotions.length > 0 && (
+			{filteredPromotions.length > 0 && (
 				<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 					{/* a button for each promotion */}
-					{promotions.map((promotion) => (
+					{filteredPromotions.map((promotion) => (
 						<PromotionCard key={promotion.id} promotion={promotion} />
 					))}
 				</div>
@@ -189,7 +191,7 @@ export default function PromotionsPage() {
 													{message.sent_at
 														? `Sent ${formatRelative(
 																new Date(message.sent_at),
-																new Date()
+																new Date(),
 															)}`
 														: `Status: ${message.status}`}
 												</p>
@@ -202,17 +204,17 @@ export default function PromotionsPage() {
 											onClick={() => !atStart && setPage(page - 1)}
 											className={twMerge(
 												"px-3 py-2 rounded-xl text-white/80 hover:bg-white/10 transition-colors",
-												atStart && "opacity-40 cursor-not-allowed hover:bg-transparent"
+												atStart &&
+													"opacity-40 cursor-not-allowed hover:bg-transparent",
 											)}
-											disabled={atStart}
-										>
+											disabled={atStart}>
 											Prev
 										</button>
 										<p className="font-semibold text-white/80 px-2">
 											{page * messagesPerPage + 1} -{" "}
 											{Math.min(
 												page * messagesPerPage + messagesPerPage,
-												messages.length
+												messages.length,
 											)}{" "}
 											of {messages.length}
 										</p>
@@ -221,10 +223,10 @@ export default function PromotionsPage() {
 											onClick={() => !atEnd && setPage(page + 1)}
 											className={twMerge(
 												"px-3 py-2 rounded-xl text-white/80 hover:bg-white/10 transition-colors",
-												atEnd && "opacity-40 cursor-not-allowed hover:bg-transparent"
+												atEnd &&
+													"opacity-40 cursor-not-allowed hover:bg-transparent",
 											)}
-											disabled={atEnd}
-										>
+											disabled={atEnd}>
 											Next
 										</button>
 									</div>
@@ -252,9 +254,8 @@ const SwitchButton = ({ state, toggle }: { state: boolean; toggle: any }) => {
 				<div
 					className={twMerge(
 						"h-12 w-12 rounded-3xl flex justify-center items-center shadow-xl transition-all",
-						state ? "bg-white ml-auto" : "bg-white/10"
-					)}
-				>
+						state ? "bg-white ml-auto" : "bg-white/10",
+					)}>
 					{state ? (
 						<Image
 							src="/thumbs-up.png"

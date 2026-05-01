@@ -62,20 +62,9 @@ export async function getMenu(
 		return buildMenu([], [], categories, [], []);
 	}
 
-	const items = await getItems(
-		supabase,
-		franchiseId,
-		exclusions.itemIds,
-		baseItems,
-	);
+	const items = await getItems(supabase, baseItems, exclusions.itemIds);
 	const components = await getComponents(supabase, items);
-	const rules = await getRules(
-		supabase,
-		franchiseId,
-		baseItems,
-		categories,
-		items,
-	);
+	const rules = await getRules(supabase, baseItems, categories, items);
 
 	return buildMenu(items, baseItems, categories, components, rules);
 }
@@ -272,6 +261,38 @@ export async function getMenuExclusions(
 	};
 }
 
+export function getNameFromId(
+	id: number,
+	type: "category" | "item" | "item_variant",
+	menu: Partial<Menu>,
+): string {
+	if (type === "category") {
+		const category = menu.categories?.find(
+			(category) => category.category_id === id,
+		);
+
+		if (category?.name) {
+			return category.name;
+		}
+	} else if (type === "item") {
+		const item = menu.items?.find((item: any) => item.base_item_id === id);
+
+		if (item?.name) {
+			return item.name;
+		}
+	} else if (type === "item_variant") {
+		const item = menu.items?.find((item: any) =>
+			item.variants.find((variant: any) => variant.item_id === id),
+		);
+
+		if (item?.name) {
+			return item.name;
+		}
+	}
+
+	return id.toString(); // default to showing the item id
+}
+
 function emptyMenuExclusions(): MenuIds {
 	return {
 		categoryIds: [],
@@ -448,9 +469,8 @@ async function getBaseItems(
 
 async function getItems(
 	supabase: SupabaseClient,
-	franchiseId: number,
+	baseItems: BaseItem[],
 	excludedIds?: number[],
-	baseItems?: BaseItem[],
 ): Promise<ItemVariant[]> {
 	if (baseItems && baseItems.length === 0) {
 		return [];
@@ -459,17 +479,13 @@ async function getItems(
 	let itemsQuery = supabase
 		.from("items")
 		.select("*")
-		.eq("franchise_id", franchiseId);
-
-	if (excludedIds && excludedIds.length > 0) {
-		itemsQuery = itemsQuery.not("item_id", "in", csvFormat(excludedIds));
-	}
-
-	if (baseItems) {
-		itemsQuery = itemsQuery.in(
+		.in(
 			"base_item_id",
 			baseItems.map((baseItem) => baseItem.base_item_id),
 		);
+
+	if (excludedIds && excludedIds.length > 0) {
+		itemsQuery = itemsQuery.not("item_id", "in", csvFormat(excludedIds));
 	}
 
 	const { data: items, error: itemsError } = await itemsQuery;
@@ -514,7 +530,6 @@ async function getComponents(
 
 async function getRules(
 	supabase: SupabaseClient,
-	franchiseId: number,
 	baseItems?: BaseItem[],
 	categories?: Category[],
 	items?: ItemVariant[],
@@ -552,7 +567,6 @@ async function getRules(
 			rule_components (
 				component_id,
 				upcharge_price,
-				quantity,
 				components (
 					name
 				)
@@ -560,7 +574,6 @@ async function getRules(
 			rule_items (
 				item_id,
 				upcharge_price,
-				quantity,
 				items (
 					item_id,
 					name
@@ -568,7 +581,6 @@ async function getRules(
 			)
 		`,
 		)
-		.eq("franchise_id", franchiseId)
 		.or(orFilter);
 
 	if (rulesError) {
