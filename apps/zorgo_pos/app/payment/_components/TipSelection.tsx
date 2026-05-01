@@ -5,8 +5,12 @@ import {
 	Pressable,
 	ScrollView,
 	TextInput,
+	Keyboard,
+	useWindowDimensions,
 } from "react-native";
 import useCartStore from "@zorgo/universal/store/CartStore";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { KeyboardAwareScreen } from "../../components/EmployeeInputComponents";
 
 interface TipSelectionProps {
 	subtotal: number; // in cents (pre-tip balance)
@@ -61,7 +65,6 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 		}
 	};
 
-	// Keep preset highlight in sync if subtotal changes (e.g. split pay remainder).
 	useEffect(() => {
 		if (presetKey == null || presetKey === "none") return;
 		const pct =
@@ -70,10 +73,13 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 	}, [subtotal, presetKey, applyTipCents]);
 
 	return (
-		<ScrollView
-			className="flex-1"
-			keyboardShouldPersistTaps="handled"
-			contentContainerStyle={{ flexGrow: 1 }}
+
+		<KeyboardAwareScreen
+			spaceHeight={112}
+			centerWhenKeyboardHidden={false}
+			keyboardPaddingBottom={32}
+			restingPaddingBottom={48}
+			applyKeyboardInset={false}
 		>
 			<Text className="text-white text-center text-2xl opacity-75 mb-4">
 				Choose a tip amount.
@@ -84,14 +90,13 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 					const isSelected =
 						presetKey === key && customInput === "";
 					return (
-						<Pressable
+						<AnimatedButton
 							key={key}
 							onPress={() => handlePresetPress(key, cents)}
-							className={`min-w-[140px] flex-1 rounded-xl py-8 border-2 items-center justify-center ${
-								isSelected
-									? "bg-primary border-primary"
-									: "bg-lighterBg border-faintWhite"
-							}`}
+							className={`min-w-[140px] flex-1 rounded-xl py-8 border-2 items-center justify-center ${isSelected
+								? "bg-primary border-primary"
+								: "bg-lighterBg border-faintWhite"
+								}`}
 							style={{ elevation: 10 }}
 						>
 							<Text className="text-3xl font-semibold text-white">
@@ -100,16 +105,15 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 							<Text className="text-base text-white opacity-60 mt-1">
 								{label}
 							</Text>
-						</Pressable>
+						</AnimatedButton>
 					);
 				})}
 
 				<Pressable
-					className={`min-w-[140px] flex-1 rounded-xl py-6 border-2 items-center justify-center ${
-						presetKey === null && customInput !== ""
-							? "bg-primary border-primary"
-							: "bg-lighterBg border-faintWhite"
-					}`}
+					className={`min-w-[140px] flex-1 rounded-xl py-6 border-2 items-center justify-center ${presetKey === null && customInput !== ""
+						? "bg-primary border-primary"
+						: "bg-lighterBg border-faintWhite"
+						}`}
 					style={{ elevation: 10 }}
 					onPress={() => inputRef.current?.focus()}
 				>
@@ -128,6 +132,6 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 					/>
 				</Pressable>
 			</View>
-		</ScrollView>
+		</KeyboardAwareScreen>
 	);
 }

@@ -9,6 +9,7 @@ import {
     Alert,
     Modal,
     ScrollView,
+    type TextStyle,
     type ViewStyle,
 } from "react-native";
 import { router, usePathname } from "expo-router";
@@ -36,6 +37,7 @@ import PrinterStore from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
+import ServerSelectionModal from "./modals/ServerSelectionModal";
 
 // --- layout / style tokens (Tailwind class strings) ---
 
@@ -43,7 +45,7 @@ const MENU_ORDER_PILL_CLASS =
     "flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl";
 
 const TOOLBAR_PRIMARY_BTN_BASE =
-    "gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0";
+    "gap-2 bg-primary flex-row h-14 rounded-xl items-center justify-center border-2 border-faintWhite shrink-0 px-4";
 
 const BOTTOM_NAV_HEIGHT = 112;
 
@@ -57,43 +59,107 @@ const NAV_ICON = {
 // --- shared building blocks ---
 
 type BottomNavButtonProps = {
-    children: ReactNode;
     className?: string;
     outerStyle?: ViewStyle;
     onPress?: () => void;
     disabled?: boolean;
-    /** `pressable` preserves RN Pressable behavior (loading / disabled) for parity with existing UI. */
+    /**
+     * Default `animated` wraps content in `AnimatedButton`.
+     * `pressable` uses RN `Pressable` when you need classic press semantics (e.g. nested gestures).
+     */
     variant?: "animated" | "pressable";
+    /** Shown left of `label` (e.g. calendar or plus icon). */
+    leading?: ReactNode;
+    /** Primary line of text. */
+    label?: string;
+    /** Second segment on the same row (e.g. formatted price). */
+    secondaryLabel?: string;
+    labelClassName?: string;
+    secondaryLabelClassName?: string;
+    labelStyle?: TextStyle;
+    secondaryLabelStyle?: TextStyle;
+    numberOfLines?: number;
+    loading?: boolean;
+    activityIndicatorColor?: string;
 };
 
 function BottomNavButton({
-    children,
     className,
     outerStyle,
     onPress,
     disabled,
     variant = "animated",
+    leading,
+    label,
+    secondaryLabel,
+    labelClassName,
+    secondaryLabelClassName,
+    labelStyle,
+    secondaryLabelStyle,
+    numberOfLines,
+    loading,
+    activityIndicatorColor = "white",
 }: BottomNavButtonProps) {
+    const mergedClassName = twMerge(className);
+
+    const rowContent =
+        loading ? (
+            <ActivityIndicator color={activityIndicatorColor} />
+        ) : (
+            <View className="flex-row items-center justify-center gap-2 min-w-0 max-w-full">
+                {leading}
+                {label != null && label !== "" ? (
+                    <Text
+                        className={twMerge(
+                            "text-xl font-semibold text-white min-w-0",
+                            labelClassName,
+                        )}
+                        style={labelStyle}
+                        numberOfLines={numberOfLines}
+                    >
+                        {label}
+                    </Text>
+                ) : null}
+                {secondaryLabel != null && secondaryLabel !== "" ? (
+                    <Text
+                        className={twMerge(
+                            "text-xl font-semibold text-white shrink-0",
+                            secondaryLabelClassName,
+                        )}
+                        style={secondaryLabelStyle}
+                    >
+                        {secondaryLabel}
+                    </Text>
+                ) : null}
+            </View>
+        );
+
+    const touchStyle: ViewStyle = {
+        alignSelf: "flex-start",
+        maxWidth: "100%",
+        ...outerStyle,
+    };
+
     if (variant === "pressable") {
         return (
             <Pressable
-                className={className}
+                className={mergedClassName}
                 onPress={onPress}
                 disabled={disabled}
-                style={outerStyle}
+                style={touchStyle}
             >
-                {children}
+                {rowContent}
             </Pressable>
         );
     }
 
     const node = (
         <AnimatedButton
-            className={className}
-            style={outerStyle}
+            className={mergedClassName}
+            style={touchStyle}
             onPress={disabled ? undefined : onPress}
         >
-            {children}
+            {rowContent}
         </AnimatedButton>
     );
     if (disabled) {
@@ -423,70 +489,36 @@ const MenuPageButtons = () => {
                 requireAction
             />
 
-            <Modal
+            <ServerSelectionModal
                 visible={waiterPickerOpen}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setWaiterPickerOpen(false)}
-            >
-                <Pressable
-                    className="flex-1 bg-[rgba(0,0,0,0.3)] justify-center items-center p-6"
-                    onPress={() => setWaiterPickerOpen(false)}
-                >
-                    <View
-                        className="bg-primaryBg rounded-3xl border-2 border-faintWhite w-full max-w-md overflow-hidden"
-                        style={{ elevation: 10, maxHeight: "70%" }}
-                    >
-                        <Text className="text-white text-2xl font-semibold p-4 text-center border-b border-faintWhite">
-                            Choose waiter(ess)
-                        </Text>
-                        <ScrollView
-                            className="max-h-96"
-                            keyboardShouldPersistTaps="handled"
-                        >
-                            {employees.length === 0 ? (
-                                <Text className="text-white/70 text-lg p-6 text-center">
-                                    No employees in session
-                                </Text>
-                            ) : (
-                                employees.map((employee) => (
-                                    <Pressable
-                                        key={String(employee.employee_id)}
-                                        className="border-b border-faintWhite px-5 py-4 active:bg-lighterBg"
-                                        onPress={() => {
-                                            setServerId(employee.employee_id);
-                                            setWaiterPickerOpen(false);
-                                        }}
-                                    >
-                                        <Text className="text-white text-xl">
-                                            {getEmployeeDisplayLabel(employee)}
-                                        </Text>
-                                    </Pressable>
-                                ))
-                            )}
-                        </ScrollView>
-                    </View>
-                </Pressable>
-            </Modal>
+                employees={employees}
+                setVisible={setWaiterPickerOpen}
+                setServerId={setServerId}
+                getEmployeeDisplayLabel={getEmployeeDisplayLabel}
+            />
+
+
+
+
 
             <View className="flex-row items-center gap-4 flex-1 justify-end">
                 <BottomNavButton
-                    className={MENU_ORDER_PILL_CLASS}
+                    className={twMerge(
+                        MENU_ORDER_PILL_CLASS,
+                        isOpeningDrawer && "opacity-50",
+                    )}
                     onPress={() => setWaiterPickerOpen(true)}
                     variant="pressable"
-                >
-                    <Text
-                        className={twMerge(
-                            "text-xl font-semibold",
-                            selectedWaiter ? "text-white" : "text-white/60",
-                        )}
-                        numberOfLines={1}
-                    >
-                        {selectedWaiter
+                    label={
+                        selectedWaiter
                             ? getEmployeeDisplayLabel(selectedWaiter)
-                            : "choose waiter(ess)"}
-                    </Text>
-                </BottomNavButton>
+                            : "Choose Server"
+                    }
+                    labelClassName={
+                        selectedWaiter ? "text-white" : "text-white/60"
+                    }
+                    numberOfLines={1}
+                />
 
                 <BottomNavButton
                     className={twMerge(
@@ -494,13 +526,8 @@ const MenuPageButtons = () => {
                         isOpeningDrawer && "opacity-50",
                     )}
                     onPress={openDrawer}
-                >
-                    <Text
-                        className="text-xl font-semibold text-white"
-                    >
-                        Open Drawer
-                    </Text>
-                </BottomNavButton>
+                    label="Register"
+                />
 
                 <TabSelect
                     selected={orderTypeId === 2 ? 1 : 2}
@@ -520,26 +547,31 @@ const MenuPageButtons = () => {
                         elevation: 5,
                         backgroundColor: primaryColor ?? "#6366f1",
                     }}
-                >
-                    {isCreateOrder || isSavingModification ? (
-                        <ActivityIndicator color={primaryText} />
-                    ) : (
-                        <>
-                            <Text
-                                className="text-xl font-semibold"
-                                style={{ color: primaryText }}
-                            >
-                                {editSession ? "Save Changes" : "Continue"}
-                            </Text>
-                            <Text
-                                className="text-xl font-semibold ml-2.5"
-                                style={{ color: primaryText }}
-                            >
-                                ${(continuePreTaxCents / 100).toFixed(2)}
-                            </Text>
-                        </>
-                    )}
-                </BottomNavButton>
+                    loading={isCreateOrder || isSavingModification}
+                    activityIndicatorColor={primaryText ?? "#ffffff"}
+                    label={
+                        isCreateOrder || isSavingModification
+                            ? undefined
+                            : editSession
+                              ? "Save Changes"
+                              : "Continue"
+                    }
+                    secondaryLabel={
+                        isCreateOrder || isSavingModification
+                            ? undefined
+                            : `$${(continuePreTaxCents / 100).toFixed(2)}`
+                    }
+                    labelStyle={
+                        isCreateOrder || isSavingModification
+                            ? undefined
+                            : { color: primaryText }
+                    }
+                    secondaryLabelStyle={
+                        isCreateOrder || isSavingModification
+                            ? undefined
+                            : { color: primaryText }
+                    }
+                />
             </View>
         </>
     );
@@ -572,11 +604,10 @@ const OrderPageButtons = () => {
 
             <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0 flex-shrink">
                 <BottomNavButton
-                    className={twMerge(TOOLBAR_PRIMARY_BTN_BASE, "w-[50px]")}
+                    className={TOOLBAR_PRIMARY_BTN_BASE}
                     onPress={handlePressCalendar}
-                >
-                    <Calendar {...NAV_ICON} />
-                </BottomNavButton>
+                    leading={<Calendar {...NAV_ICON} />}
+                />
 
                 {isViewingToday && (
                     <TabSelect
@@ -668,23 +699,15 @@ export default function BottomNavbar() {
                         <>
                             <OrderPageButtons />
                             <BottomNavButton
-                                className={twMerge(
-                                    TOOLBAR_PRIMARY_BTN_BASE,
-                                    "w-[150px]",
-                                )}
+                                className={TOOLBAR_PRIMARY_BTN_BASE}
                                 onPress={() => {
                                     CartStore.getState().resetOrder();
                                     handlePageChange("/menu");
                                 }}
-                            >
-                                <Plus {...NAV_ICON} strokeWidth={3} />
-                                <Text
-                                    className="font-bold text-center text-xl text-white"
-
-                                >
-                                    New Order
-                                </Text>
-                            </BottomNavButton>
+                                leading={<Plus {...NAV_ICON} strokeWidth={3} />}
+                                label="New Order"
+                                labelClassName="font-bold text-white"
+                            />
                         </>
                     )}
                 </View>

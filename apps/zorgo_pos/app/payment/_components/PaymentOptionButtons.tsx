@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { CashSolid, CreditCardSolid, Phone, Printer, Clock } from "iconoir-react-native";
 import { ActivityIndicator } from "react-native";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export default function PaymentOptionButtons({
     handleCashPayment,
@@ -46,7 +47,7 @@ function PaymentOptionButton({
     icon: React.ReactNode;
 }) {
     return (
-        <Pressable
+        <AnimatedButton
             className="bg-primaryBg rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-3"
             onPress={onPress}
             style={{ elevation: 10 }}
@@ -62,6 +63,6 @@ function PaymentOptionButton({
                     </Text>
                 ) : null}
             </View>
-        </Pressable>
+        </AnimatedButton>
     )
 }
