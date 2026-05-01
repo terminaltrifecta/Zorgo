@@ -33,6 +33,8 @@ interface ReceiptProps {
   logo?: string;
   printerProfileOverride?: Partial<PrinterProfile> | null;
   previewWidthPx?: number;
+  /** When true, do not register with PrinterStore (use for multi-preview or modals so capture ref stays on the POS hidden receipt). */
+  previewOnly?: boolean;
 }
 
 export default function Receipt({
@@ -41,6 +43,7 @@ export default function Receipt({
   logo,
   printerProfileOverride,
   previewWidthPx,
+  previewOnly = false,
 }: ReceiptProps) {
   const receiptRef = useRef<ViewShot>(null!);
   const lastRenderedOrderIdRef = useRef<number | null>(null);
@@ -48,14 +51,16 @@ export default function Receipt({
 
   // keep ref in store for printer capture and clear on unmount
   useEffect(() => {
+    if (previewOnly) return;
     usePrinterStore.setState({ receiptRef });
     return () => {
       usePrinterStore.setState({ receiptRef: null });
     };
-  }, []);
+  }, [previewOnly]);
 
   // reset readiness on order change
   useEffect(() => {
+    if (previewOnly) return;
     if (!order?.order_id) return;
 
     usePrinterStore.setState({ receiptRef });
@@ -71,7 +76,7 @@ export default function Receipt({
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [order?.order_id]);
+  }, [order?.order_id, previewOnly]);
 
   const handleLayout = (height: number) => {
     if (height !== contentHeight) {
@@ -79,6 +84,7 @@ export default function Receipt({
     }
     requestAnimationFrame(() => {
       InteractionManager.runAfterInteractions(() => {
+        if (previewOnly) return;
         setReceiptReady(true);
         if (
           order?.order_id &&
@@ -180,15 +186,39 @@ export default function Receipt({
   const charge = hasCharges
     ? aggergateCharges(order.charges as Charge[])
     : {
-        id: -1,
-        subtotal: fallbackSubtotal,
-        tax: Math.floor(fallbackSubtotal * 0.06),
-        total: fallbackSubtotal + Math.floor(fallbackSubtotal * 0.06),
-        tip: 0,
-        discount: 0,
-        service_fee: 0,
-        charge_status: 1,
-      };
+      id: -1,
+      subtotal: fallbackSubtotal,
+      tax: Math.floor(fallbackSubtotal * 0.06),
+      total: fallbackSubtotal + Math.floor(fallbackSubtotal * 0.06),
+      tip: 0,
+      discount: 0,
+      service_fee: 0,
+      charge_status: 1,
+    };
+
+  const amountBeforeGratuity =
+    charge.subtotal +
+    charge.tax +
+    (charge.service_fee ?? 0) -
+    (charge.discount ?? 0);
+
+  const serviceFeeCents = charge.service_fee ?? 0;
+  const showServiceFeeRow =
+    footer.show_tax_breakdown &&
+    footer.show_service_fee &&
+    serviceFeeCents > 0;
+  const mergeTaxAndServiceFeeIntoTaxRow =
+    footer.show_tax_breakdown &&
+    footer.show_tax &&
+    !footer.show_service_fee &&
+    serviceFeeCents > 0;
+  const taxRowLabel = mergeTaxAndServiceFeeIntoTaxRow
+    ? "Tax and service fee"
+    : "Tax";
+  const taxRowCents = mergeTaxAndServiceFeeIntoTaxRow
+    ? charge.tax + serviceFeeCents
+    : charge.tax;
+
   return (
     <ViewShot
       ref={receiptRef}
@@ -367,12 +397,12 @@ export default function Receipt({
                                 </Text>{" "}
                                 {body.compact_view
                                   ? activeSelections
-                                      .map((s: any) =>
-                                        s.quantity > 1
-                                          ? `${s.quantity}x ${s.name}`
-                                          : s.name,
-                                      )
-                                      .join(", ")
+                                    .map((s: any) =>
+                                      s.quantity > 1
+                                        ? `${s.quantity}x ${s.name}`
+                                        : s.name,
+                                    )
+                                    .join(", ")
                                   : ""}
                               </Text>
 
@@ -436,17 +466,46 @@ export default function Receipt({
 
           {/* Footer Section - Totals */}
           <View className="flex flex-col gap-1">
-            {footer.show_tax_breakdown && (
-              <>
-                <View
-                  className={[
-                    "flex flex-row justify-between",
-                    sizes.price,
-                  ].join(" ")}
-                >
-                  <Text>Subtotal</Text>
-                  <Text>{formatPrice(charge.subtotal)}</Text>
-                </View>
+            {footer.show_tax_breakdown && footer.show_subtotal && (
+              <View
+                className={[
+                  "flex flex-row justify-between",
+                  sizes.price,
+                ].join(" ")}
+              >
+                <Text>Subtotal</Text>
+                <Text>{formatPrice(charge.subtotal)}</Text>
+              </View>
+            )}
+            {footer.show_tax_breakdown && footer.show_tax && (
+              <View
+                className={[
+                  "flex flex-row justify-between",
+                  sizes.price,
+                  "text-gray-600",
+                ].join(" ")}
+              >
+                <Text>{taxRowLabel}</Text>
+                <Text>{formatPrice(taxRowCents)}</Text>
+              </View>
+            )}
+            {showServiceFeeRow && (
+              <View
+                className={[
+                  "flex flex-row justify-between",
+                  sizes.price,
+                  "text-gray-600",
+                ].join(" ")}
+              >
+                <Text>Service fee</Text>
+                <Text>{formatPrice(serviceFeeCents)}</Text>
+              </View>
+            )}
+            {footer.show_tax_breakdown &&
+              footer.show_tip &&
+              !footer.show_suggested_tips &&
+              !footer.show_customer_signature &&
+              (charge.tip ?? 0) > 0 && (
                 <View
                   className={[
                     "flex flex-row justify-between",
@@ -454,35 +513,134 @@ export default function Receipt({
                     "text-gray-600",
                   ].join(" ")}
                 >
-                  <Text>Tax</Text>
-                  <Text>{formatPrice(charge.tax)}</Text>
+                  <Text>Tip</Text>
+                  <Text>{formatPrice(charge.tip ?? 0)}</Text>
                 </View>
-                {!!charge.tip && charge.tip > 0 && (
-                  <View
-                    className={[
-                      "flex flex-row justify-between",
-                      sizes.price,
-                      "text-gray-600",
-                    ].join(" ")}
-                  >
-                    <Text>Tip</Text>
-                    <Text>{formatPrice(charge.tip)}</Text>
-                  </View>
-                )}
-              </>
+              )}
+            {footer.show_suggested_tips &&
+              !footer.show_customer_signature &&
+              (footer.suggested_tip_percentages?.length ?? 0) > 0 && (
+                <View className=" flex flex-col gap-1 border border-gray-400 p-2">
+                  {footer.suggested_tip_percentages!.map((pct, i) => (
+                    <View
+                      key={`sug-${i}-${pct}`}
+                      className={[
+                        "flex flex-row justify-between",
+                        sizes.price,
+                        "text-gray-600",
+                      ].join(" ")}
+                    >
+                      <Text>
+                        Suggested tip ({Math.round(pct * 100)}%)
+                      </Text>
+                      <Text>
+                        {formatPrice(Math.round(charge.subtotal * pct))}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+            {footer.show_grand_total && !footer.show_customer_signature && (
+              <View
+                className={[
+                  "flex flex-row items-baseline gap-2",
+                  sizes.total,
+                  global.text_alignment === "center"
+                    ? "justify-center"
+                    : "justify-end",
+                ].join(" ")}
+              >
+                <Text>{footer.total_line_label}</Text>
+                <Text>{formatPrice(charge.total)}</Text>
+              </View>
             )}
 
-            <View
-              className={[
-                "flex flex-row",
-                sizes.total,
-                global.text_alignment === "center"
-                  ? "justify-center"
-                  : "justify-end",
-              ].join(" ")}
-            >
-              <Text>{formatPrice(charge.total)}</Text>
-            </View>
+            {footer.show_customer_signature && (
+              <View className="mt-2 flex flex-col gap-2 border border-gray-800 p-2">
+                <Text
+                  className={[sizes.price, "font-black text-black"].join(" ")}
+                >
+                  {"Tip & total"}
+                </Text>
+                {footer.show_suggested_tips &&
+                  (footer.suggested_tip_percentages?.length ?? 0) > 0 && (
+                    <View className="flex flex-col gap-1.5">
+                      {footer.suggested_tip_percentages!.map((pct, i) => {
+                        const tipAmt = Math.round(charge.subtotal * pct);
+                        const totalWithTip = amountBeforeGratuity + tipAmt;
+                        return (
+                          <View
+                            key={`sig-sug-${i}-${pct}`}
+                            className="flex flex-row items-start gap-2"
+                          >
+                            <Text
+                              className={[sizes.price, "text-black"].join(" ")}
+                            >
+                              ☐
+                            </Text>
+                            <View className="min-w-0 flex-1 flex flex-col gap-0.5">
+                              <View className="flex flex-row flex-wrap justify-between gap-x-2">
+                                <Text
+                                  className={[
+                                    sizes.price,
+                                    "shrink text-black",
+                                  ].join(" ")}
+                                >
+                                  {`${Math.round(pct * 100)}% tip (${formatPrice(tipAmt)})`}
+                                </Text>
+                                <Text
+                                  className={[
+                                    sizes.price,
+                                    "font-semibold text-black",
+                                  ].join(" ")}
+                                >
+                                  Total {formatPrice(totalWithTip)}
+                                </Text>
+                              </View>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                <View className="mt-1 flex flex-col gap-2">
+                  <View className="flex flex-row items-end gap-2">
+                    <Text
+                      className={[sizes.price, "shrink-0 text-black"].join(" ")}
+                    >
+                      Custom tip: $
+                    </Text>
+                    <View className="min-h-[14px] min-w-0 flex-1 border-b border-black" />
+                  </View>
+                  <View className="flex flex-row items-end gap-2">
+                    <Text
+                      className={[sizes.price, "shrink-0 text-black"].join(" ")}
+                    >
+                      {"Grand total: $"}
+                    </Text>
+                    <View className="min-h-[14px] min-w-0 flex-1 border-b border-black" />
+                  </View>
+                </View>
+                <View className="mt-2 flex flex-col gap-2  border-gray-400 pt-2">
+                  <Text
+                    className={[sizes.footer, "text-black leading-snug"].join(
+                      " ",
+                    )}
+                  >
+                    {footer.customer_signature_agreement}
+                  </Text>
+                  <View className="flex flex-row items-end gap-2 mt-8">
+                    <Text
+                      className={[sizes.price, "shrink-0 text-black"].join(" ")}
+                    >
+                      Signature:
+                    </Text>
+                    <View className="min-h-[18px] min-w-0 flex-1 border-b border-black" />
+                  </View>
+                </View>
+              </View>
+            )}
 
             {!!footer.custom_message && (
               <Text

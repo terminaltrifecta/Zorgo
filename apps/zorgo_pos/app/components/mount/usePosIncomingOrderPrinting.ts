@@ -61,7 +61,7 @@ export function usePosIncomingOrderPrinting({
           }),
         );
       }
-      addToPrintQueue(order);
+      addToPrintQueue(order, false, { receiptType: "kitchen" });
     });
   }, [orders, timeInitialized]);
 }

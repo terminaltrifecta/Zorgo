@@ -27,12 +27,21 @@ export default function Complete({ currentOrder }: { currentOrder: Order }) {
                     </AnimatedButton>
 
                     <AnimatedButton
-                        className="w-[120px] rounded-xl py-6 border-2 items-center justify-center bg-lighterBg border-primary"
+                        className="w-[140px] rounded-xl py-6 border-2 items-center justify-center bg-lighterBg border-primary"
                         onPress={() => {
-                            addToPrintQueue(currentOrder, true)
+                            addToPrintQueue(currentOrder, true, { receiptType: "customer" })
                         }}
                     >
-                        <Text className="text-white text-xl font-semibold">Print Receipt</Text>
+                        <Text className="text-white text-xl font-semibold">Print receipt</Text>
+                    </AnimatedButton>
+
+                    <AnimatedButton
+                        className="w-[160px] rounded-xl py-6 border-2 items-center justify-center bg-lighterBg border-primary"
+                        onPress={() => {
+                            addToPrintQueue(currentOrder, true, { receiptType: "merchant" })
+                        }}
+                    >
+                        <Text className="text-white text-xl font-semibold">Merchant copy</Text>
                     </AnimatedButton>
                 </View>
             </View>

@@ -341,7 +341,7 @@ export async function printTestAction(
   });
 
   if (targetPrinters.length === 0) throw new Error("No connected printers");
-  set({ orderInQuestion: testOrder, receiptReady: false });
+  set({ orderInQuestion: testOrder, receiptTypeInQuestion: null, receiptReady: false });
 
   try {
     const uri = await get().captureReceipt();
@@ -352,6 +352,6 @@ export async function printTestAction(
       "test_print",
     );
   } finally {
-    set({ orderInQuestion: null });
+    set({ orderInQuestion: null, receiptTypeInQuestion: null });
   }
 }

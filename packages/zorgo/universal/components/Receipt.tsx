@@ -60,6 +60,29 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 				charge_status: 1,
 			});
 
+	const amountBeforeGratuity =
+		charge.subtotal +
+		charge.tax +
+		(charge.service_fee ?? 0) -
+		(charge.discount ?? 0);
+
+	const serviceFeeCents = charge.service_fee ?? 0;
+	const showServiceFeeRow =
+		footer.show_tax_breakdown &&
+		footer.show_service_fee &&
+		serviceFeeCents > 0;
+	const mergeTaxAndServiceFeeIntoTaxRow =
+		footer.show_tax_breakdown &&
+		footer.show_tax &&
+		!footer.show_service_fee &&
+		serviceFeeCents > 0;
+	const taxRowLabel = mergeTaxAndServiceFeeIntoTaxRow
+		? "Tax and service fee"
+		: "Tax";
+	const taxRowCents = mergeTaxAndServiceFeeIntoTaxRow
+		? charge.tax + serviceFeeCents
+		: charge.tax;
+
 	return (
 		<div
 			className={twMerge(
@@ -131,9 +154,8 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 			{/* Body Section - Items */}
 			<div className="flex flex-col gap-3">
 				{receiptItems.map((item, idx) => (
-					<>
+					<React.Fragment key={`${item.item_id}-${idx}`}>
 						<ReceiptItem
-							key={idx}
 							item={item}
 							sizes={sizes}
 							showModifiers={body.show_modifiers}
@@ -143,51 +165,171 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 							alignment={global.text_alignment}
 						/>
 						<div className="border-t border-gray-300" />
-					</>
+					</React.Fragment>
 				))}
 			</div>
 
 			{/* Footer Section - Totals */}
 			<div className="flex flex-col gap-1">
-				{footer.show_tax_breakdown && (
-					<>
-						<div className={twMerge("flex justify-between", sizes.price)}>
-							<span>Subtotal</span>
-							<span>{formatPrice(charge.subtotal)}</span>
-						</div>
+				{footer.show_tax_breakdown && footer.show_subtotal && (
+					<div className={twMerge("flex justify-between", sizes.price)}>
+						<span>Subtotal</span>
+						<span>{formatPrice(charge.subtotal)}</span>
+					</div>
+				)}
+				{footer.show_tax_breakdown && footer.show_tax && (
+					<div
+						className={twMerge(
+							"flex justify-between",
+							sizes.price,
+							"text-gray-600",
+						)}>
+						<span>{taxRowLabel}</span>
+						<span>{formatPrice(taxRowCents)}</span>
+					</div>
+				)}
+				{showServiceFeeRow && (
+					<div
+						className={twMerge(
+							"flex justify-between",
+							sizes.price,
+							"text-gray-600",
+						)}>
+						<span>Service fee</span>
+						<span>{formatPrice(serviceFeeCents)}</span>
+					</div>
+				)}
+				{footer.show_tax_breakdown &&
+					footer.show_tip &&
+					!footer.show_suggested_tips &&
+					!footer.show_customer_signature &&
+					(charge.tip ?? 0) > 0 && (
 						<div
 							className={twMerge(
 								"flex justify-between",
 								sizes.price,
 								"text-gray-600",
 							)}>
-							<span>Tax</span>
-							<span>{formatPrice(charge.tax)}</span>
+							<span>Tip</span>
+							<span>{formatPrice(charge.tip ?? 0)}</span>
 						</div>
+					)}
+				{footer.show_suggested_tips &&
+					!footer.show_customer_signature &&
+					(footer.suggested_tip_percentages?.length ?? 0) > 0 && (
+						<div
+							className={twMerge(
+								"my-1 flex flex-col gap-1 rounded-lg border border-gray-400 p-2",
+							)}>
+							{footer.suggested_tip_percentages!.map((pct, i) => (
+								<div
+									key={`sug-${i}-${pct}`}
+									className={twMerge(
+										"flex justify-between",
+										sizes.price,
+										"text-gray-600",
+									)}>
+									<span>Suggested tip ({Math.round(pct * 100)}%)</span>
+									<span>
+										{formatPrice(Math.round(charge.subtotal * pct))}
+									</span>
+								</div>
+							))}
+						</div>
+					)}
+				{footer.show_grand_total && !footer.show_customer_signature && (
+					<div
+						className={twMerge(
+							"flex items-baseline gap-2",
+							sizes.total,
+							global.text_alignment === "center"
+								? "justify-center"
+								: "justify-end",
+						)}>
+						<span>{footer.total_line_label}</span>
+						<span>{formatPrice(charge.total)}</span>
+					</div>
+				)}
 
-						{charge.tip && charge.tip > 0 && (
+				{footer.show_customer_signature && (
+					<div
+						className={twMerge(
+							"mt-2 flex flex-col gap-2 border border-gray-800 p-2",
+						)}>
+						<div className={twMerge(sizes.price, "font-black text-black")}>
+							Tip &amp; total (customer)
+						</div>
+						{footer.show_suggested_tips &&
+							(footer.suggested_tip_percentages?.length ?? 0) > 0 && (
+								<div className="flex flex-col gap-1.5">
+									{footer.suggested_tip_percentages!.map((pct, i) => {
+										const tipAmt = Math.round(charge.subtotal * pct);
+										const totalWithTip = amountBeforeGratuity + tipAmt;
+										return (
+											<div
+												key={`sig-sug-${i}-${pct}`}
+												className="flex flex-row items-start gap-2">
+												<span
+													className={twMerge(sizes.price, "text-black")}>
+													☐
+												</span>
+												<div className="min-w-0 flex-1 flex flex-col gap-0.5">
+													<div className="flex flex-row flex-wrap justify-between gap-x-2">
+														<span
+															className={twMerge(
+																sizes.price,
+																"shrink text-black",
+															)}>
+															{`${Math.round(pct * 100)}% tip (${formatPrice(tipAmt)})`}
+														</span>
+														<span
+															className={twMerge(
+																sizes.price,
+																"font-semibold text-black",
+															)}>
+															Total {formatPrice(totalWithTip)}
+														</span>
+													</div>
+												</div>
+											</div>
+										);
+									})}
+								</div>
+							)}
+						<div className="mt-1 flex flex-col gap-2">
+							<div className="flex flex-row items-end gap-2">
+								<span
+									className={twMerge(sizes.price, "shrink-0 text-black")}>
+									Custom tip: $
+								</span>
+								<div className="min-h-[14px] min-w-0 flex-1 border-b border-black" />
+							</div>
+							<div className="flex flex-row items-end gap-2">
+								<span
+									className={twMerge(sizes.price, "shrink-0 text-black")}>
+									Grand total (write amount): $
+								</span>
+								<div className="min-h-[14px] min-w-0 flex-1 border-b border-black" />
+							</div>
+						</div>
+						<div className="mt-2 flex flex-col gap-2 border-t border-gray-400 pt-2">
 							<div
 								className={twMerge(
-									"flex justify-between",
-									sizes.price,
-									"text-gray-600",
+									sizes.footer,
+									"text-black leading-snug",
 								)}>
-								<span>Tip</span>
-								<span>{formatPrice(charge.tip)}</span>
+								{footer.customer_signature_agreement}
 							</div>
-						)}
-					</>
+							<div className="flex flex-row items-end gap-2">
+								<span
+									className={twMerge(sizes.price, "shrink-0 text-black")}>
+									Signature:
+								</span>
+								<div className="min-h-[18px] min-w-0 flex-1 border-b border-black" />
+							</div>
+						</div>
+					</div>
 				)}
-				<div
-					className={twMerge(
-						"flex",
-						sizes.total,
-						global.text_alignment === "center"
-							? "justify-center"
-							: "justify-end",
-					)}>
-					{formatPrice(charge.total)}
-				</div>
 
 				{/* Custom Message */}
 				{footer.custom_message && (

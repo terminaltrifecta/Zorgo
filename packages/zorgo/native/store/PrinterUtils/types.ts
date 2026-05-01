@@ -3,7 +3,14 @@ import type ViewShot from "react-native-view-shot";
 
 import type { Charge, Order, Printer } from "../../../universal/interfaces";
 import type { DiagnosticCommandType } from "../../../universal/diagnosticSchemas";
+import type { Receipt } from "../../../universal/schemas";
 import type { PastSession } from "../CashStore";
+
+export type ReceiptProfileType = Receipt["type"];
+
+export interface AddToPrintQueueOptions {
+  receiptType?: ReceiptProfileType;
+}
 
 /*
 types for the printer store
@@ -166,6 +173,7 @@ export type PrintJobSource = "auto" | "manual";
 export interface PrintQueueItem {
   order: Order;
   source: PrintJobSource;
+  receiptType?: ReceiptProfileType;
 }
 
 export interface DiagnosticPrintContext {
@@ -205,6 +213,8 @@ export interface PrintState {
   receiptReady: boolean;
   printJobQueue: PrintQueueItem[];
   orderInQuestion: Order | null;
+  /** When set with a queued print, hidden receipt uses this profile's config from ReceiptStore. */
+  receiptTypeInQuestion: ReceiptProfileType | null;
   currentJobId: number | null;
   isProcessing: boolean;
   printedOrderIds: Set<number>;

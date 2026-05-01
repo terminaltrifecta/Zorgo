@@ -7,6 +7,7 @@ import {
 	ReceiptStore,
 	LocationStore,
 	ReceiptConfig,
+	ReceiptConfigSchema,
 	OrderSchema,
 } from "@zorgo";
 import { ChevronDown, Receipt as ReceiptIcon, Save } from "lucide-react";
@@ -15,6 +16,9 @@ import testOrderData from "@zorgo/universal/utils/testOrder.json";
 const testOrder = OrderSchema.parse(testOrderData);
 import ToggleRow from "../../../components/ToggleRow";
 import { Receipt as ReceiptComponent } from "@zorgo/universal/components";
+
+const DEFAULT_SIGNATURE_AGREEMENT =
+	"I agree to pay the above amount per the cardholder and/or merchant agreement";
 
 export default function ReceiptsPage() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
@@ -45,8 +49,8 @@ export default function ReceiptsPage() {
 						Customize Receipts
 					</h1>
 					<p className="text-white/60">
-						Configure kitchen and customer receipts. The preview stays light
-						so it reflects printed output.
+						Configure kitchen, customer, and merchant receipts. The preview
+						stays light so it reflects printed output.
 					</p>
 				</div>
 
@@ -60,7 +64,7 @@ export default function ReceiptsPage() {
 							}
 							className="w-full sm:w-auto capitalize appearance-none rounded-full border border-faintWhite bg-primaryBg px-5 py-3 pr-10 font-semibold shadow-lg cursor-pointer outline-none transition-colors hover:border-white/70 focus:border-white/70"
 						>
-							{["kitchen", "customer"].map((type) => (
+							{["kitchen", "customer", "merchant"].map((type) => (
 								<option key={type} value={type}>
 									{type}
 								</option>
@@ -298,6 +302,150 @@ export default function ReceiptsPage() {
 								})
 							}
 						/>
+						<ToggleRow
+							label="Show subtotal"
+							checked={receiptConfig.footer.show_subtotal}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_subtotal: value,
+									},
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show tax line"
+							checked={receiptConfig.footer.show_tax}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_tax: value,
+									},
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show service fee"
+							checked={receiptConfig.footer.show_service_fee}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_service_fee: value,
+									},
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show tip line"
+							checked={receiptConfig.footer.show_tip}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_tip: value,
+									},
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show suggested tips"
+							checked={receiptConfig.footer.show_suggested_tips}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_suggested_tips: value,
+									},
+								})
+							}
+						/>
+						<ToggleRow
+							label="Customer signature block (tip choices, write-in total, agreement)"
+							checked={Boolean(receiptConfig.footer.show_customer_signature)}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_customer_signature: value,
+									},
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show total line"
+							checked={receiptConfig.footer.show_grand_total}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_grand_total: value,
+									},
+								})
+							}
+						/>
+						<div className="flex flex-col gap-2">
+							<label className="text-sm font-medium text-white/60">
+								Signature agreement text
+							</label>
+							<textarea
+								value={
+									receiptConfig.footer.customer_signature_agreement ??
+									DEFAULT_SIGNATURE_AGREEMENT
+								}
+								onChange={(e) =>
+									setReceipt({
+										...receiptConfig,
+										footer: {
+											...receiptConfig.footer,
+											customer_signature_agreement: e.target.value.slice(
+												0,
+												300,
+											),
+										},
+									})
+								}
+								placeholder="Shown above the signature line when the customer signature block is enabled."
+								maxLength={300}
+								rows={3}
+								className="w-full rounded-xl bg-lighterBg border-2 border-transparent px-4 py-3 text-white placeholder:text-white/40 resize-none outline-none focus:border-faintWhite transition-colors"
+							/>
+							<span className="text-xs text-white/40 font-semibold">
+								{(receiptConfig.footer.customer_signature_agreement ??
+									DEFAULT_SIGNATURE_AGREEMENT
+								).length}
+								/300
+							</span>
+						</div>
+						<div className="flex flex-col gap-2">
+							<label className="text-sm font-medium text-white/60">
+								Total line label
+							</label>
+							<input
+								type="text"
+								value={receiptConfig.footer.total_line_label}
+								onChange={(e) =>
+									setReceipt({
+										...receiptConfig,
+										footer: {
+											...receiptConfig.footer,
+											total_line_label: e.target.value.slice(0, 24),
+										},
+									})
+								}
+								maxLength={24}
+								className="w-full rounded-xl bg-lighterBg border-2 border-transparent px-4 py-3 text-white outline-none focus:border-faintWhite transition-colors"
+							/>
+						</div>
 						<div className="flex flex-col gap-2">
 							<label className="text-sm font-medium text-white/60">
 								Custom Message
@@ -330,11 +478,12 @@ export default function ReceiptsPage() {
 					<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
 						Preview
 					</h2>
+
 					<div className="flex justify-start">
 						<div className="w-full max-w-md flex-1 rounded-2xl border border-faintWhite bg-white text-black shadow-xl p-6">
 							<ReceiptComponent
 								order={testOrder}
-								config={receiptConfig}
+								config={ReceiptConfigSchema.parse(receiptConfig)}
 							/>
 						</div>
 					</div>
