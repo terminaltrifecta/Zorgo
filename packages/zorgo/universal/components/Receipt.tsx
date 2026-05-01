@@ -13,8 +13,7 @@ import type {
 	OrderItem as OrderItemInterface,
 } from "../interfaces";
 import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
-import { getOrderMethod } from "../utils/orderUtils";
-import { getCurrentVersionItems, getOrderVersionCode } from "../utils/orderUtils";
+import { getCurrentVersionItems, getOrderMethod } from "../utils/orderUtils";
 import {
 	fontFamilyMap,
 	formatPhone,
@@ -40,10 +39,10 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const dueAt = order.time_requested // time that its due
 		? new Date(order.time_requested)
 		: addMinutes(order.time_placed, 20);
-	const versionCode = getOrderVersionCode(order as any);
+	const versionCode = Number(order.version_code) || 1;
 	const receiptItems =
 		versionCode > 1
-			? getCurrentVersionItems(order as any, { includeRemoved: true })
+			? getCurrentVersionItems(order.versioned_items || order.items || [], versionCode, { includeRemoved: true })
 			: order.items;
 
 	// Calculate totals from charges

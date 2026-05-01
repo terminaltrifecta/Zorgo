@@ -5,8 +5,7 @@ import { addMinutes, format, isValid } from "date-fns";
 
 import { ChargeSchema, type ReceiptConfig } from "../../universal/schemas";
 import type { OrderConfig } from "../../universal/schemas";
-import { getOrderMethod } from "../../universal/utils/orderUtils";
-import { getCurrentVersionItems, getOrderVersionCode } from "../../universal/utils/orderUtils";
+import { getCurrentVersionItems, getOrderMethod } from "../../universal/utils/orderUtils";
 import {
   aggergateCharges,
   calculateItemPrice,
@@ -165,10 +164,10 @@ export default function Receipt({
     const parsed = new Date(order.time_requested as any);
     return isValid(parsed) ? parsed : addMinutes(order.time_placed, 20);
   })();
-  const versionCode = getOrderVersionCode(order as any);
+  const versionCode = Number(order.version_code) || 1;
   const receiptItems =
     versionCode > 1
-      ? getCurrentVersionItems(order as any, { includeRemoved: true })
+      ? getCurrentVersionItems(order.versioned_items || order.items || [], versionCode, { includeRemoved: true })
       : order.items;
 
   // Calculate totals from charges

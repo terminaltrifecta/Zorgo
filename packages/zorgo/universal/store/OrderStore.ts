@@ -21,7 +21,7 @@ import {
 	OrderModifyPaymentAction,
 	OrderModifyPreviewResponse,
 } from "../interfaces";
-import { getCurrentVersionItems, getOrderVersionCode } from "../utils/orderUtils";
+import { getCurrentVersionItems } from "../utils/orderUtils";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
@@ -164,7 +164,7 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 	return {
 		order_item_id: orderItemRow.order_item_id,
 		item_id: orderItemRow.item_id,
-		version_code: Number(orderItemRow.version_code ?? 1),
+		version_code: Number(orderItemRow.version_code) || 1,
 		lineage_code:
 			orderItemRow.lineage_code != null
 				? String(orderItemRow.lineage_code)
@@ -200,31 +200,12 @@ const mapOrderRow = (orderRow: any): Order => {
 	const versionedItems = (orderRow.order_items || []).map(mapOrderItem);
 	const versionedCharges = (orderRow.charges || []).map((charge: any) => ({
 		...charge,
-		version_code: Number(charge.version_code ?? 1),
+		version_code: Number(charge.version_code) || 1,
 	}));
-	const currentVersion = getOrderVersionCode({ version_code: orderRow.version_code ?? 1 } as Order);
+	const currentVersion = Number(orderRow.version_code) || 1;
 	const items = getCurrentVersionItems(
-		{
-			order_id: orderRow.order_id,
-			customer: {
-				customer_id: customer?.customer_id,
-				first_name: customer?.first_name || "",
-				last_name: customer?.last_name || "",
-				phone: customer?.phone_number?.toString() || "",
-				email: customer?.email,
-			},
-			location_id: orderRow.location_id,
-			method_id: orderRow.order_method,
-			type_id: orderRow.order_type_id,
-			time_placed: placedAt ?? new Date(),
-			time_requested: orderRow.time_requested,
-			items: versionedItems,
-			versioned_items: versionedItems,
-			order_status: orderRow.order_status ?? 0,
-			charges: versionedCharges,
-			versioned_charges: versionedCharges,
-			version_code: currentVersion,
-		} as Order,
+		versionedItems,
+		currentVersion,
 		{ includeRemoved: false },
 	);
 

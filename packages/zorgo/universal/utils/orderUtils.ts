@@ -10,58 +10,25 @@ import {
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
-function normalizeVersionCode(value: unknown, fallback: number): number {
-	const parsed = Number(value);
-	return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
-}
-
-function normalizeItemChangeType(value: unknown): OrderItem["change_type"] {
-	return value === "added" || value === "removed" || value === "unchanged"
-		? value
-		: "unchanged";
-}
-
-export function getOrderVersionCode(order: Pick<Order, "version_code"> | null | undefined): number {
-	return normalizeVersionCode(order?.version_code, 1);
-}
-
-export function getOrderVersionedItems(order: Order | null | undefined): OrderItem[] {
-	if (!order) return [];
-	if (Array.isArray(order.versioned_items) && order.versioned_items.length > 0) {
-		return order.versioned_items;
-	}
-	return Array.isArray(order.items) ? order.items : [];
-}
-
+/**
+ * Filters items to the current version. 
+ * If includeRemoved is true, it returns all items for that version (for audit trails).
+ * Otherwise, it filters out items with change_type 'removed'.
+ */
 export function getCurrentVersionItems(
-	order: Order | null | undefined,
+	items: OrderItem[],
+	versionCode: number,
 	options?: { includeRemoved?: boolean },
 ): OrderItem[] {
-	if (!order) return [];
-	const currentVersion = getOrderVersionCode(order);
 	const includeRemoved = options?.includeRemoved ?? false;
+	const targetVersion = Number(versionCode) || 1;
 
-	return getOrderVersionedItems(order).filter((item) => {
-		const itemVersion = normalizeVersionCode(item.version_code, 1);
-		if (itemVersion !== currentVersion) return false;
-		if (!includeRemoved && normalizeItemChangeType(item.change_type) === "removed") {
-			return false;
-		}
+	return items.filter((item) => {
+		const itemVersion = Number(item.version_code) || 1;
+		if (itemVersion !== targetVersion) return false;
+		if (!includeRemoved && item.change_type === "removed") return false;
 		return true;
 	});
-}
-
-export function getCurrentVersionCharges(order: Order | null | undefined): Charge[] {
-	if (!order) return [];
-	const currentVersion = getOrderVersionCode(order);
-	const source =
-		Array.isArray(order.versioned_charges) && order.versioned_charges.length > 0
-			? order.versioned_charges
-			: Array.isArray(order.charges)
-				? order.charges
-				: [];
-
-	return source.filter((charge) => normalizeVersionCode(charge.version_code, 1) === currentVersion);
 }
 
 export function getOrderMethod(methodId: number): string {
@@ -250,16 +217,16 @@ export async function getOrder(
 				selections: data.selections,
 			}));
 
-			const orderItem: OrderItem = {
+			return {
 				item_id: item.item_id,
 				base_item_id: item.items?.base_item_id,
 				order_item_id: orderItemId,
-				version_code: normalizeVersionCode(item.version_code, 1),
+				version_code: Number(item.version_code) || 1,
 				lineage_code:
 					item.lineage_code != null
 						? String(item.lineage_code)
 						: `legacy-${orderItemId}`,
-				change_type: normalizeItemChangeType(item.change_type),
+				change_type: item.change_type || "unchanged",
 				name: item.items?.name || "",
 				quantity: item.quantity,
 				price: item.price_at_order,
@@ -270,11 +237,8 @@ export async function getOrder(
 				components: components || undefined,
 				selections: selections || undefined,
 			};
-
-			return orderItem;
 		});
 
-		// 6. Fetch charges
 		const { data: chargesData, error: chargesError } = await supabase
 			.from("charges")
 			.select("*")
@@ -286,47 +250,14 @@ export async function getOrder(
 		}
 
 		const charges: Charge[] = (chargesData || []).map((charge: any) => ({
-			id: charge.id,
-			order_id: charge.order_id,
-			version_code: normalizeVersionCode(charge.version_code, 1),
-			total: charge.total,
-			subtotal: charge.subtotal,
-			tax: charge.tax,
-			tip: charge.tip,
-			discount: charge.discount,
-			service_fee: charge.service_fee,
-			charge_id: charge.charge_id,
-			charge_status: charge.charge_status,
+			...charge,
+			version_code: Number(charge.version_code) || 1,
 			created_at: charge.created_at ? new Date(charge.created_at) : undefined,
-			payment_method: charge.payment_method ?? undefined,
-			refund_amount: charge.refund_amount ?? undefined,
-			refunded_at: charge.refunded_at
-				? new Date(charge.refunded_at)
-				: undefined,
-			refund_id: charge.refund_id ?? undefined,
-			drawer_session_id: charge.drawer_session_id ?? undefined,
+			refunded_at: charge.refunded_at ? new Date(charge.refunded_at) : undefined,
 		}));
 
-		// 7. Assemble the Order object
-		const versionedItems = items;
-		const currentItems = getCurrentVersionItems(
-			{
-				order_id: orderData.order_id,
-				customer,
-				location_id: orderData.location_id,
-				method_id: orderData.order_method,
-				type_id: orderData.order_type_id,
-				time_placed: new Date(orderData.time_placed),
-				time_requested: orderData.time_requested,
-				items,
-				versioned_items: versionedItems,
-				order_status: orderData.order_status,
-				charges,
-				versioned_charges: charges,
-				version_code: normalizeVersionCode(orderData.version_code, 1),
-			} as Order,
-			{ includeRemoved: false },
-		);
+		const orderVersion = Number(orderData.version_code) || 1;
+		const currentItems = getCurrentVersionItems(items, orderVersion, { includeRemoved: false });
 
 		const order: Order = {
 			order_id: orderData.order_id,
@@ -337,7 +268,7 @@ export async function getOrder(
 			time_placed: new Date(orderData.time_placed),
 			time_requested: orderData.time_requested,
 			items: currentItems,
-			versioned_items: versionedItems,
+			versioned_items: items,
 			order_status: orderData.order_status,
 			charges: charges || [],
 			versioned_charges: charges || [],
@@ -348,7 +279,7 @@ export async function getOrder(
 			discount: orderData.discount,
 			promo_code: orderData.promo_code,
 			revision: orderData.revision ?? 1,
-			version_code: normalizeVersionCode(orderData.version_code, 1),
+			version_code: orderVersion,
 			updated_at: orderData.updated_at ? new Date(orderData.updated_at) : undefined,
 		};
 
@@ -403,3 +334,4 @@ export async function getOrderRow(orderId: number, supabaseOverride?: SupabaseCl
 		throw new Error(`Failed to retrieve order row: ${error}`);
 	}
 }
+
