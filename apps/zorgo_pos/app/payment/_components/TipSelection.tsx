@@ -77,8 +77,8 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 		<KeyboardAwareScreen
 			spaceHeight={112}
 			centerWhenKeyboardHidden={false}
-			keyboardPaddingBottom={32}
-			restingPaddingBottom={48}
+			keyboardPaddingBottom={0}
+			restingPaddingBottom={0}
 			applyKeyboardInset={false}
 		>
 			<Text className="text-white text-center text-2xl opacity-75 mb-4">

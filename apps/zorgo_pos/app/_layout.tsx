@@ -42,20 +42,18 @@ export default function RootLayout() {
 			<StatusBar hidden={true} />
 			<StripeContext>
 				<AppStatusBar />
-				<IdleTimer>
-					<Stack
-						screenOptions={{
-							headerShown: false,
-							animation: "none",
-							gestureEnabled: false,
-							navigationBarHidden: true,
-						}}
-					>
-						<Stack.Screen name="(tabs)" />
-					</Stack>
-					<Mount />
-					<ModalMounter />
-				</IdleTimer>
+				<Stack
+					screenOptions={{
+						headerShown: false,
+						animation: "none",
+						gestureEnabled: false,
+						navigationBarHidden: true,
+					}}
+				>
+					<Stack.Screen name="(tabs)" />
+				</Stack>
+				<Mount />
+				<ModalMounter />
 			</StripeContext>
 			{useSecondDisplay && <CustomerDisplay />}
 		</GestureHandlerRootView>
