@@ -42,7 +42,9 @@ function MenuItem({
 
     const displayPriceCents =
         menuItem.variants?.length > 0
-            ? Math.min(...menuItem.variants.map((v) => v.price))
+            ? Math.min(
+                    ...menuItem.variants.map((v) => v.display_price ?? v.price),
+                )
             : null;
     return (
         <AnimatedButton

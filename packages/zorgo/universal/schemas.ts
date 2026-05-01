@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Platforms } from "./interfaces";
 
 export const ReceiptConfigSchema = z.object({
 	global: z
@@ -192,7 +193,7 @@ export const InteractionContentSchema = z.record(z.string(), z.any());
 export type InteractionContent = z.infer<typeof InteractionContentSchema>;
 
 export const InteractionSignatureSchema = z.object({
-	project_id: z.string().min(1), // e.g., "kiosk", "website", "pos"
+	project_id: z.enum(Platforms), // e.g., "kiosk", "website", "pos"
 	device_id: z.string().optional(), // From DeviceStore (for shared hardware)
 	anonymous_id: z.string().optional(), // From WebsiteCoreStore (for personal browsers)
 	session_id: z.string().min(1),

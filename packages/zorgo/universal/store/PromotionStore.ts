@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { Promotion } from "../interfaces";
+import { Promotion, Platforms } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import {
 	type PersonalMarketerRun,
@@ -30,8 +30,12 @@ export interface PromotionState {
 
 	getPromotions: (status: string) => Promise<Promotion[]>;
 
-	/** Fetch active promotions for franchise/location (website/kiosk). Sets activePromotions. */
-	getActivePromotions: (franchiseId: number, locationId?: number) => Promise<Promotion[]>;
+	/** Fetch active promotions for franchise/location (website/kiosk/pos). Sets activePromotions. */
+	getActivePromotions: (
+		franchiseId: number,
+		locationId?: number,
+		platform?: Platforms,
+	) => Promise<Promotion[]>;
 	/** Fetch a single promotion by code. */
 	getPromotionByCode: (code: string, franchiseId: number) => Promise<Promotion | null>;
 
@@ -125,7 +129,8 @@ const PromotionStore = create<PromotionState>()(
 
 			getActivePromotions: async (
 				franchiseId: number,
-				locationId?: number
+				locationId?: number,
+				platform: Platforms = Platforms.Website,
 			): Promise<Promotion[]> => {
 				const { data, error } = await supabase
 					.from("promotions")
@@ -149,6 +154,12 @@ const PromotionStore = create<PromotionState>()(
 						const endDate = new Date(promo.end_date);
 						if (endDate < nowDate) return false;
 					}
+
+					// Platform Filter
+					if (promo.platforms && promo.platforms.length > 0) {
+						if (!promo.platforms.includes(platform)) return false;
+					}
+
 					if (!promo.is_automatic) return false;
 					if (promo.location_id != null && locationId !== undefined) {
 						if (promo.location_id !== locationId) return false;
@@ -161,7 +172,7 @@ const PromotionStore = create<PromotionState>()(
 				set(
 					{ activePromotions: filtered as Promotion[] },
 					false,
-					"getActivePromotions"
+					"getActivePromotions",
 				);
 				return filtered as Promotion[];
 			},

@@ -48,3 +48,7 @@ export function getStorage() {
 	// Node.js/server environment - no persistence
 	return undefined;
 }
+
+export function csvFormat(array: any[]): string {
+	return `{${array.join(",")}}`;
+}

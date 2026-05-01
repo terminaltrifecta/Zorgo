@@ -24,7 +24,7 @@ import {
 	type DeviceHealthStatus,
 } from "../deviceHealth";
 import type { DiagnosticEventContext } from "./logDiagnostics";
-import { LocationStore } from ".";
+import { LocationStore, LogStore } from ".";
 
 type TrackContent<E extends string> = E extends InteractionEventName
 	? import("zod").z.infer<(typeof interactionEvents)[E]>
@@ -94,7 +94,9 @@ interface LogState {
 	getLogSnapshot: () => LogEntry[];
 	track: <E extends string>(eventName: E, content: TrackContent<E>) => void;
 	pushInteractionQueue: () => Promise<void>;
-	applyDeviceHealthChecks: (checks: DeviceHealthCheckEventContent[]) => Promise<void>;
+	applyDeviceHealthChecks: (
+		checks: DeviceHealthCheckEventContent[],
+	) => Promise<void>;
 	trackHealthSignal: (signal: DeviceHealthSignalEventContent) => Promise<void>;
 	initialize: () => () => void;
 	reportError: (error: Error, critical?: boolean) => Promise<void>;
@@ -152,9 +154,16 @@ async function insertHealthTransition(
 	});
 
 	if (error) {
-		console.error("[LogStore] device_health transition insert failed:", error.message);
+		console.error(
+			"[LogStore] device_health transition insert failed:",
+			error.message,
+		);
 	} else {
-		console.log("[LogStore] device_health transition inserted:", { deviceId, status, failureReason });
+		console.log("[LogStore] device_health transition inserted:", {
+			deviceId,
+			status,
+			failureReason,
+		});
 	}
 }
 
@@ -349,7 +358,12 @@ const useLogStore = create<LogState>()(
 				set({ healthCheckStates: nextCheckStates });
 
 				const nextOverall = deriveOverallDeviceHealthStatus(nextCheckStates);
-				const { overallHealthStatus, overallFailureReason, interactionSignature, supabaseClient } = get();
+				const {
+					overallHealthStatus,
+					overallFailureReason,
+					interactionSignature,
+					supabaseClient,
+				} = get();
 
 				set({
 					overallHealthStatus: nextOverall.status,
@@ -406,7 +420,12 @@ const useLogStore = create<LogState>()(
 				set({ healthCheckStates: nextCheckStates });
 
 				const nextOverall = deriveOverallDeviceHealthStatus(nextCheckStates);
-				const { overallHealthStatus, overallFailureReason, interactionSignature, supabaseClient } = get();
+				const {
+					overallHealthStatus,
+					overallFailureReason,
+					interactionSignature,
+					supabaseClient,
+				} = get();
 
 				set({
 					overallHealthStatus: nextOverall.status,
@@ -522,7 +541,10 @@ const useLogStore = create<LogState>()(
 				};
 			},
 
-			startHeartbeat: (collectHealthChecks, intervalMs = HEARTBEAT_INTERVAL_MS) => {
+			startHeartbeat: (
+				collectHealthChecks,
+				intervalMs = HEARTBEAT_INTERVAL_MS,
+			) => {
 				const existingHb = get().heartbeatInterval;
 				if (existingHb) clearInterval(existingHb);
 
@@ -547,7 +569,9 @@ const useLogStore = create<LogState>()(
 						get().setConnectivityStatus({});
 					}
 					await get().applyDeviceHealthChecks(snapshot.healthChecks);
-					await updateDevicesLastSeen(supabaseClient, [interactionSignature.device_id]);
+					await updateDevicesLastSeen(supabaseClient, [
+						interactionSignature.device_id,
+					]);
 					console.log("[LogStore] Heartbeat last_seen updated:", {
 						deviceId: interactionSignature.device_id,
 					});
@@ -576,5 +600,6 @@ const useLogStore = create<LogState>()(
 		{ name: "LogStore" },
 	),
 );
+
 
 export default useLogStore;

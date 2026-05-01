@@ -84,6 +84,12 @@ export type VisibilityTimeOperator =
 
 export type VisibilityPlatformOperator = "is" | "is_not" | "is_any_of";
 
+export interface VisibilityEvaluationContext {
+	dayOfWeek: VisibilityDayCode;
+	currentTime: string;
+	platform: Platforms;
+}
+
 export interface VisibilityDayRuleNode {
   id: string;
   type: "rule";
@@ -166,12 +172,6 @@ export interface VisibilityConditionGroupAssignment {
 	visibility_condition_groups?: VisibilityConditionGroup | null;
 }
 
-export interface VisibilityEvaluationContext {
-	dayOfWeek: VisibilityDayCode;
-	currentTime: string;
-	platform: Platforms;
-}
-
 export interface MenuStoreStartOptions {
 	franchiseId?: number;
 	platform?: Platforms;
@@ -192,7 +192,20 @@ export interface ItemVariant {
 	name: string;
 	price: number; // Price in cents
 	components?: Component[];
+	base_item_id?: number;
 	rules?: Rule[];
+
+	display_price?: number; // The calculated promotional price
+	active_promo_id?: number; // The promo driving this variant discount
+}
+
+export interface BaseItem {
+	base_item_id: number;
+	category_id: number;
+	franchise_id: number;
+	name: string;
+	per_person?: boolean | null;
+	image_path?: string | null;
 }
 
 export interface MenuItem {
@@ -205,8 +218,7 @@ export interface MenuItem {
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 
-	display_price?: number;   // The calculated promotional price
-    active_promo_id?: number; // The ID of the promo driving this discount (useful for modal logic)
+	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 }
 
 // Component System
@@ -266,12 +278,12 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
-	base_item_id?: number;
+	base_item_id: number;
 	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
 	order_item_id?: number;
-	category_id?: number;
+	category_id: number;
 	category_name?: string;
 	is_catering?: boolean; // From categories.is_catering flag
 	components?: OrderComponent[]; // All components (base + selected)

@@ -1,4 +1,6 @@
+import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
 import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
+import { getOrderMethod } from "./orderUtils";
 
 /** Same as CartPage: tax and service fee rates for display total. */
 export const TAX_RATE = 0.06;
@@ -21,7 +23,9 @@ export function calculateDisplayTotalBeforeTip(
 	return discountedSubtotalCents + websiteMarkupCents + taxCents;
 }
 
-export function calculateOrderTotal(order: Order) {
+export function calculateOrderTotal(
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
+) {
 	const subtotal = order.items.reduce((total, item) => {
 		const basePrice = item.price;
 
@@ -87,33 +91,28 @@ export function aggergateCharges(charges: Charge[]): Charge {
 	);
 }
 
-export function mapOrderMethodToPlatforms(methodId: number): Platforms {
-	switch (methodId) {
-		case 1:
-			return Platforms.Kiosk;
-		case 2:
-			return Platforms.Website;
-		case 3:
-			return Platforms.Pos;
-		default:
-			return Platforms.Website;
-	}
-}
-
 /**
  * Computes discount in cents for one promotion given full order context and a reference timestamp.
  * Strictly pure: does not use `new Date()`.
  */
 export function calculatePromoDiscount(
 	promo: Promotion,
-	order: Order,
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
 	currentDate: Date,
 ): number {
-	// 0. Preliminary Status Validations
+	if (!order.method_id) {
+		throw new Error("Attach method_id to order to calculate promo discount.");
+	}
+
+	if (!order.location_id) {
+		throw new Error("Attach location_id to order to calculate promo discount.");
+	}
+
+	// 1. Preliminary Status Validations
 	if (!promo.is_active) return 0;
 
 	// Platform Validation
-	const platform = mapOrderMethodToPlatforms(order.method_id);
+	const platform = getOrderMethod(order.method_id) as Platforms;
 	if (
 		promo.platforms &&
 		promo.platforms.length > 0 &&
@@ -123,44 +122,54 @@ export function calculatePromoDiscount(
 	}
 
 	// Location Validation
-	if (promo.location_id !== null && promo.location_id !== order.location_id) {
+	if (promo.location_id && promo.location_id !== order.location_id) {
 		return 0;
 	}
 
 	// Date Range Validation
-	if (promo.start_date && currentDate < new Date(promo.start_date)) return 0;
-	if (promo.end_date && currentDate > new Date(promo.end_date)) return 0;
+	if (promo.start_date && isBefore(currentDate, new Date(promo.start_date))) {
+		return 0;
+	}
+	if (promo.end_date && isAfter(currentDate, new Date(promo.end_date))) {
+		return 0;
+	}
 
 	// Schedule Validation (Intervals & Time Windows)
 	if (promo.schedule_details_json) {
 		const { interval, days, start_time, end_time } =
 			promo.schedule_details_json;
 
-		if (interval === "weekly" && days && !days.includes(currentDate.getDay())) {
+		if (
+			interval === "weekly" &&
+			days &&
+			// +1: getDay is 0–6 Sun–Sat; schedule uses 1–7
+			!days.includes(getDay(currentDate) + 1)
+		) {
 			return 0;
 		}
 
-		if (start_time || end_time) {
-			const currentMinutes =
-				currentDate.getHours() * 60 + currentDate.getMinutes();
+		const dayStart = startOfDay(currentDate);
 
-			if (start_time) {
-				const [h, m] = start_time.split(":").map(Number);
-				if (currentMinutes < h * 60 + m) return 0;
-			}
-			if (end_time) {
-				const [h, m] = end_time.split(":").map(Number);
-				if (currentMinutes > h * 60 + m) return 0;
-			}
+		if (start_time) {
+			const windowStart = parse(start_time, "HH:mm", dayStart);
+			if (isBefore(currentDate, windowStart)) return 0;
+		}
+
+		if (end_time) {
+			const windowEnd = parse(end_time, "HH:mm", dayStart);
+			if (isAfter(currentDate, windowEnd)) return 0;
 		}
 	}
 
-	// 1. Validate Order-Level Minimums
+	// 2. Validate Order-Level Minimums
 	const cartSubtotal = calculateOrderTotal(order);
 	if (promo.min_purchase_amount && cartSubtotal < promo.min_purchase_amount)
 		return 0;
 
-	const cartQuantity = order.items.reduce((sum, item) => sum + item.quantity, 0);
+	const cartQuantity = order.items.reduce(
+		(sum, item) => sum + item.quantity,
+		0,
+	);
 	if (
 		promo.min_purchase_quantity &&
 		cartQuantity < promo.min_purchase_quantity
@@ -175,12 +184,11 @@ export function calculatePromoDiscount(
 	if (promo.discount_target_type && promo.discount_target_ids?.length) {
 		eligibleItems = order.items.filter((item) => {
 			if (promo.discount_target_type === "category") {
-				return promo.discount_target_ids!.includes(item.category_id || -1);
+				return promo.discount_target_ids!.includes(item.category_id);
 			}
+
 			if (promo.discount_target_type === "item") {
-				return promo.discount_target_ids!.includes(
-					item.base_item_id || item.item_id,
-				);
+				return promo.discount_target_ids!.includes(item.base_item_id);
 			}
 			return false;
 		});
@@ -206,7 +214,7 @@ export function calculatePromoDiscount(
 }
 
 export function getBestPromoDiscount(
-	order: Order,
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
 	activePromotions: Promotion[],
 	currentDate: Date,
 ): { promo?: Promotion; discount: number } {
