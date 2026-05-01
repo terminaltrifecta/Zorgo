@@ -3,11 +3,17 @@ import { Order, OrderItem, Customer, Promotion } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { immer } from "zustand/middleware/immer";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
-import { calculateOrderTotal } from "../utils/priceUtils";
+import {
+	calculateOrderTotal,
+	calculatePromoDiscount,
+	getBestPromoDiscount,
+} from "../utils/priceUtils";
 import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
 import LogStore from "./LogStore";
 import { API_BASE_URL } from "../constants";
+import PromotionStore from "./PromotionStore";
+import MenuStore from "./MenuStore";
 
 export interface CartEditSession {
 	sourceOrderId: number;
@@ -54,18 +60,16 @@ function normalizeOrderForEditComparison(order: Order | undefined | null) {
 							upcharge: entry.upcharge,
 							name: entry.name,
 						}))
-						.sort(
-							(a, b) =>
-								`${a.type}:${a.id}:${a.quantity}:${a.upcharge}:${a.name}`.localeCompare(
-									`${b.type}:${b.id}:${b.quantity}:${b.upcharge}:${b.name}`,
-								),
+						.sort((a, b) =>
+							`${a.type}:${a.id}:${a.quantity}:${a.upcharge}:${a.name}`.localeCompare(
+								`${b.type}:${b.id}:${b.quantity}:${b.upcharge}:${b.name}`,
+							),
 						),
 				}))
-				.sort(
-					(a, b) =>
-						`${a.rule_id}:${a.group_name}`.localeCompare(
-							`${b.rule_id}:${b.group_name}`,
-						),
+				.sort((a, b) =>
+					`${a.rule_id}:${a.group_name}`.localeCompare(
+						`${b.rule_id}:${b.group_name}`,
+					),
 				),
 		})),
 	};
@@ -103,7 +107,7 @@ interface CartState {
 	finishEditSession: () => void;
 	hasMeaningfulEditChanges: () => boolean;
 
-	// promo support
+	// promo support (DEPRECATED)
 	setPromoCode: (code: string | undefined) => void;
 
 	setTip: (tip: number) => void;
@@ -114,8 +118,16 @@ interface CartState {
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
 
 	// to handle promotion modal logic (resets on per cart basis, so must be stored in cartstore)
-	dismissedPromoIds: number[];
-    dismissPromo: (promoId: number) => void;
+	dismissedPromoIds?: number[];
+	dismissPromo: (promoId: number) => void;
+	checkBestPromo: () => void; // triggers a customizable action
+
+	// handles the best promo change notification
+	onBestPromoChange?: (promotion: Promotion) => void; // customizable action to trigger when the best promo changes
+	setOnBestPromoChange: (callback: (promotion: Promotion) => void) => void;
+
+	applyOrderPromotion: (promo: Promotion) => void;
+	removeOrderPromotion: () => void;
 }
 
 const useCartStore = create<CartState>()(
@@ -144,27 +156,32 @@ const useCartStore = create<CartState>()(
 				},
 				editSession: null,
 
-
-				addItem: (item: OrderItem) =>
+				addItem: (item: OrderItem) => {
 					set((state) => {
 						state.workingOrder.items.push(item);
-					}),
+					});
+					get().checkBestPromo();
+				},
 
 				setTip: (tip: number) =>
 					set((state) => {
 						state.selectedTip = tip;
 					}),
 
-				removeItem: (index: number) =>
+				removeItem: (index: number) => {
 					set((state) => {
 						state.workingOrder.items.splice(index, 1);
 					}),
+						get().checkBestPromo();
+				},
 
-				updateItem: (item: OrderItem, index: number) =>
+				updateItem: (item: OrderItem, index: number) => {
 					set((state) => {
 						// set the item at the index to the provided item
 						state.workingOrder.items[index] = item;
-					}),
+					});
+					get().checkBestPromo();
+				},
 
 				setCustomer: (customer: Customer) =>
 					set((state) => {
@@ -181,7 +198,9 @@ const useCartStore = create<CartState>()(
 						.single();
 					if (error) {
 						console.log("Error fetching customer:", error);
-						LogStore.getState().error("[Cart] Customer lookup failed: " + error.message);
+						LogStore.getState().error(
+							"[Cart] Customer lookup failed: " + error.message,
+						);
 						return null;
 					}
 
@@ -193,9 +212,9 @@ const useCartStore = create<CartState>()(
 						customer_id: 0,
 						first_name: "Customer",
 						last_name: "Customer",
-						phone: "0"
-					}
-					return anon
+						phone: "0",
+					};
+					return anon;
 				},
 
 				// used to create a new customer
@@ -358,7 +377,10 @@ const useCartStore = create<CartState>()(
 					return calculateOrderTotal(get().workingOrder);
 				},
 
-				setCartFromURL: async (slug: string, apiKey?: string): Promise<boolean> => {
+				setCartFromURL: async (
+					slug: string,
+					apiKey?: string,
+				): Promise<boolean> => {
 					try {
 						const headers: Record<string, string> = {
 							"Content-Type": "application/json",
@@ -392,6 +414,123 @@ const useCartStore = create<CartState>()(
 						console.error("[CartStore] setCartFromURL failed:", err);
 						return false;
 					}
+				},
+
+				dismissPromo: (promoId: number) => {
+					// if a user is suggested a promotion change but DON'T accept it,
+					// we should not show them the same promotion again.
+					set((state) => {
+						state.dismissedPromoIds = [
+							...(state.dismissedPromoIds || []),
+							promoId,
+						];
+					});
+				},
+
+				checkBestPromo: () => {
+					// checks if the new item introduced a better promo than the one currently applied.
+					// if so, triggers a modal to ask the user if they want to apply the new promo.
+
+					const bestPromo = getBestPromoDiscount(
+						get().workingOrder,
+						PromotionStore.getState().activePromotions,
+						new Date(),
+					);
+
+					if (
+						// Typescript hell, but just saying to switch promo if its different & hasn't already been dismissed
+						bestPromo.promo &&
+						bestPromo.promo.id &&
+						bestPromo.promo !== get().selectedPromotion &&
+						!get().dismissedPromoIds?.includes(bestPromo.promo.id)
+					) {
+						get().onBestPromoChange?.(bestPromo.promo);
+					}
+				},
+
+				setOnBestPromoChange: (callback: (promotion: Promotion) => void) => {
+					// The function here can be reused for different platforms, but it should always be a function that interacts with
+					// the modal store.
+					set((state) => {
+						state.onBestPromoChange = callback;
+						return state;
+					});
+				},
+
+				applyOrderPromotion: (promo: Promotion) => {
+					set((state) => {
+						state.selectedPromotion = promo;
+
+						// Strip Class A decorators so the UI reflects base prices + the new order discount
+						state.workingOrder.items = state.workingOrder.items.map((item) => ({
+							...item,
+							applied_promo_id: undefined,
+							discount_amount: undefined,
+						}));
+					});
+				},
+
+				removeOrderPromotion: () => {
+					set((state) => {
+						state.selectedPromotion = undefined;
+
+						const items = MenuStore.getState().items;
+						const categories = MenuStore.getState().categories;
+
+						state.workingOrder.items = state.workingOrder.items.map(
+							(cartItem) => {
+								// 1. Find the menu equivalent to get the active Class A promo ID
+								const menuItem = items.find(
+									(i) => i.base_item_id === cartItem.base_item_id,
+								);
+								const variant = menuItem?.variants.find(
+									(v) => v.item_id === cartItem.item_id,
+								);
+								const menuCategory = categories.find(
+									(c) => c.category_id === cartItem.category_id,
+								);
+
+								// Cascade down to find if a promo was attached to the variant, item, or category
+								const restoredPromoId =
+									variant?.active_promo_id ||
+									menuItem?.active_promo_id ||
+									menuCategory?.active_promo_id;
+
+								if (!restoredPromoId) return cartItem;
+
+								// 2. We have the ID! Now fetch the actual promo object from the store
+								const promoObj =
+									PromotionStore.getState().activePromotions.find(
+										(p) => p.id === restoredPromoId,
+									);
+
+								if (!promoObj) return cartItem;
+
+								// 3. Run the pure math against this EXACT cart item (preserving its upcharges and quantities)
+								const mockOrder = {
+									...state.workingOrder,
+									items: [{ ...cartItem, quantity: 1 }],
+								};
+								const restoredDiscountAmount = calculatePromoDiscount(
+									promoObj,
+									mockOrder,
+									new Date(),
+								);
+
+								return {
+									...cartItem,
+									applied_promo_id: restoredPromoId,
+									discount_amount:
+										restoredDiscountAmount > 0
+											? restoredDiscountAmount * cartItem.quantity
+											: undefined,
+								};
+							},
+						);
+					});
+
+					// Re-verify we didn't just unlock a different order promo
+					get().checkBestPromo();
 				},
 			})),
 		),

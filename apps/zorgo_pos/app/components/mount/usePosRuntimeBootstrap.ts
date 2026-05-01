@@ -11,10 +11,18 @@ import {
 import { supabase } from "@zorgo/native/utils/supabase";
 import { LocationStore, LogStore } from "@zorgo/universal/store";
 import { API_BASE_URL } from "@zorgo/universal/constants";
+import { openPromoChangeModal } from "../ModalMounter";
+import useCartStore from "@zorgo/universal/store/CartStore";
 
 export function initClientsWithNoDeps() {
   useEffect(() => {
     const init = async () => {
+      
+      // set up the promo change modal listener
+      useCartStore.getState().setOnBestPromoChange((promo) => {
+        openPromoChangeModal(promo);
+      });
+
       // These clients and session state should start before any BLE prompt.
       LocationStore.getState().setSupabaseClient(supabase);
       LogStore.getState().setSupabaseClient(supabase);

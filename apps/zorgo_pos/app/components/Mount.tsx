@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import { Redirect } from "expo-router";
 import {
   SessionStore,
   DeviceStore,
 } from "@zorgo/native/store";
+import useCartStore from "@zorgo/universal/store/CartStore";
 import { useGetOrderInQuestion } from "@zorgo/native/store/PrinterStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -18,6 +20,7 @@ import { usePosLocationAccess } from "./mount/usePosLocationAccess";
 import { usePosLocationStores } from "./mount/usePosLocationStores";
 import { usePosLogging } from "./mount/usePosLogging";
 import { initClientsWithNoDeps } from "./mount/usePosRuntimeBootstrap";
+import { openPromoChangeModal } from "./ModalMounter";
 
 export function Mount() {
 

@@ -30,6 +30,7 @@ import {
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
 import { KeyboardAwareScreen } from "../EmployeeInputComponents/KeyboardAwareScreen";
+import { VariantPriceLabel } from "../VariantPriceLabel";
 
 interface RuleSelectionModalProps {
     baseItemId?: number;
@@ -359,9 +360,12 @@ export default function RuleSelectionModal({
                                     <Text className="text-white text-xl">
                                         {v.name}
                                     </Text>
-                                    <Text className="text-white text-xl opacity-50">
-                                        ${(v.price / 100).toFixed(2)}
-                                    </Text>
+                                    <VariantPriceLabel
+                                        priceCents={v.price}
+                                        displayPriceCents={v.display_price}
+                                        tone="darkBg"
+                                        size="lg"
+                                    />
                                 </Pressable>
                             ))}
                         </View>
@@ -413,9 +417,12 @@ export default function RuleSelectionModal({
                                             <Text className="text-white text-xl">
                                                 {v.name}
                                             </Text>
-                                            <Text className="text-white text-xl opacity-50">
-                                                ${(v.price / 100).toFixed(2)}
-                                            </Text>
+                                            <VariantPriceLabel
+                                                priceCents={v.price}
+                                                displayPriceCents={v.display_price}
+                                                tone="darkBg"
+                                                size="lg"
+                                            />
                                         </Pressable>
                                     </View>
                                 );

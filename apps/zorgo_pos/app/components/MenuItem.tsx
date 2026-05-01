@@ -4,6 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openVariantSelectionModal } from "./ModalMounter";
+import { VariantPriceLabel } from "./VariantPriceLabel";
 
 /** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */
 const TILE_SHELL = {
@@ -42,13 +43,25 @@ function MenuItem({
         }
     }, [menuItem, onPress]);
 
-    const displayPriceCents = useMemo(
-        () =>
-            menuItem?.variants?.length
-                ? Math.min(...menuItem.variants.map((v) => v.price))
-                : null,
-        [menuItem?.variants],
-    );
+    const { regularPriceCents, displayPriceCents } = useMemo(() => {
+        
+        if (!menuItem?.variants?.length) {
+            return {
+                regularPriceCents: null as number | null,
+                displayPriceCents: null as number | null,
+            };
+        }
+        const regular = Math.min(...menuItem.variants.map((v) => v.price));
+        const effective = Math.min(
+            ...menuItem.variants.map((v) => v.display_price ?? v.price),
+        );
+        
+        return {
+            regularPriceCents: regular,
+            displayPriceCents: effective,
+        };
+
+    }, [menuItem?.variants]);
 
     if (placeholder) {
         return (
@@ -74,10 +87,13 @@ function MenuItem({
                 <Text className="text-white text-xl" style={{ flexShrink: 1 }}>
                     {menuItem.name}
                 </Text>
-                {displayPriceCents != null ? (
-                    <Text className="text-white text-xl opacity-50">
-                        ${(displayPriceCents / 100).toFixed(2)}
-                    </Text>
+                {regularPriceCents != null ? (
+                    <VariantPriceLabel
+                        priceCents={regularPriceCents}
+                        displayPriceCents={displayPriceCents}
+                        tone="darkBg"
+                        size="lg"
+                    />
                 ) : null}
             </View>
         </AnimatedButton>
