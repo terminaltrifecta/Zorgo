@@ -21,6 +21,7 @@ import {
 } from "iconoir-react-native";
 import {
     ItemVariant,
+    MenuItem,
     OrderItem,
     OrderComponent,
     Component,
@@ -48,12 +49,25 @@ interface RuleSelectionWorkingData {
 
 const CUSTOMIZATION_FOOTER_HEIGHT = 112;
 
-function createWorkingItem(variant: ItemVariant): OrderItem {
+function menuParent(
+    menu: MenuItem[],
+    variant: ItemVariant,
+    baseItemId?: number,
+): MenuItem | undefined {
+    if (baseItemId != null) {
+        return menu.find((i) => i.base_item_id === baseItemId);
+    }
+    return menu.find((i) => i.variants.some((v) => v.item_id === variant.item_id));
+}
+
+function createWorkingItem(variant: ItemVariant, parent: MenuItem): OrderItem {
     return {
         item_id: variant.item_id,
+        base_item_id: parent.base_item_id,
+        category_id: parent.category_id,
         name: variant.name,
         quantity: 1,
-        price: variant.price,
+        price: variant.display_price || variant.price,
         components: (variant.components || []).map((c) => ({
             ...c,
             quantity_servings: c.servings_per_item ?? 1,
@@ -133,7 +147,9 @@ export default function RuleSelectionModal({
         ) {
             return saved.workingItem;
         }
-        return variant ? createWorkingItem(variant) : null;
+        if (!variant) return null;
+        const p = menuParent(menu, variant, baseItemId);
+        return p ? createWorkingItem(variant, p) : null;
     });
 
     useEffect(() => {
@@ -157,22 +173,27 @@ export default function RuleSelectionModal({
     useEffect(() => {
         if (workingItem) return;
         if (!variant) return;
-        setWorkingItem(createWorkingItem(variant));
-    }, [variant, workingItem]);
+        const p = menuParent(menu, variant, baseItemId);
+        if (!p) return;
+        setWorkingItem(createWorkingItem(variant, p));
+    }, [baseItemId, menu, variant, workingItem]);
 
-    const handleVariantChange = useCallback((nextVariant: ItemVariant) => {
-        setSelectedVariantId(nextVariant.item_id);
-        setWorkingItem((prev) => {
-            const next = createWorkingItem(nextVariant);
-            if (prev) {
-                // Treat variant as the first rule: changing it refreshes all subsequent rules.
-                // Preserve only quantity + comments for convenience.
-                next.quantity = prev.quantity;
-                next.comments = prev.comments;
-            }
-            return next;
-        });
-    }, []);
+    const handleVariantChange = useCallback(
+        (nextVariant: ItemVariant) => {
+            setSelectedVariantId(nextVariant.item_id);
+            setWorkingItem((prev) => {
+                const p = menuParent(menu, nextVariant, baseItemId);
+                if (!p) return prev ?? null;
+                const next = createWorkingItem(nextVariant, p);
+                if (prev) {
+                    next.quantity = prev.quantity;
+                    next.comments = prev.comments;
+                }
+                return next;
+            });
+        },
+        [baseItemId, menu],
+    );
 
     // stuff to display up at the top
     const price = useMemo(
@@ -636,7 +657,7 @@ export default function RuleSelectionModal({
                 >
                     <Text className="text-white text-xl font-semibold flex-row items-center gap-2">
                         {editMode ? "Update" : "Add to Cart"} $
-                        {(calculateItemPrice(workingItem) / 100).toFixed(2)}
+                        {(price / 100).toFixed(2)}
                     </Text>
                 </AnimatedButton>
             </View>

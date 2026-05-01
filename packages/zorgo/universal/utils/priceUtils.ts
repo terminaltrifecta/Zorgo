@@ -2,6 +2,24 @@ import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
 import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
 import { getOrderMethod } from "./orderUtils";
 
+export type OrderPromotionPricingSource = "order" | "items" | "none";
+
+export interface AppliedItemPromotionDiscount {
+	itemIndex: number;
+	itemId: number;
+	promotionId: number;
+	discount: number;
+}
+
+export interface OrderPromotionPricing {
+	subtotal: number;
+	discount: number;
+	discountedSubtotal: number;
+	source: OrderPromotionPricingSource;
+	appliedPromotionId?: number;
+	itemDiscounts: AppliedItemPromotionDiscount[];
+}
+
 /** Same as CartPage: tax and service fee rates for display total. */
 export const TAX_RATE = 0.06;
 export const SERVICE_FEE_RATE = 0.02;
@@ -190,6 +208,10 @@ export function calculatePromoDiscount(
 			if (promo.discount_target_type === "item") {
 				return promo.discount_target_ids!.includes(item.base_item_id);
 			}
+
+			if (promo.discount_target_type === "item_variant") {
+				return promo.discount_target_ids!.includes(item.item_id);
+			}
 			return false;
 		});
 		targetSubtotal = eligibleItems.reduce(
@@ -211,6 +233,77 @@ export function calculatePromoDiscount(
 	}
 
 	return Math.min(Math.floor(discount), targetSubtotal);
+}
+
+export function calculateOrderPromotionPricing(
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
+	promotions: Promotion[],
+	currentDate: Date,
+): OrderPromotionPricing {
+	const subtotal = calculateOrderTotal(order);
+	const orderPromo = promotions.find(
+		(promo) =>
+			promo.promo_code === order.promo_code ||
+			String(promo.id) === order.promo_code,
+	);
+
+	if (order.promo_code) {
+		const discount = orderPromo
+			? calculatePromoDiscount(orderPromo, order, currentDate)
+			: 0;
+		return {
+			subtotal,
+			discount,
+			discountedSubtotal: subtotal - discount,
+			source: "order",
+			appliedPromotionId: orderPromo?.id,
+			itemDiscounts: [],
+		};
+	}
+
+	const itemDiscounts = order.items.reduce<AppliedItemPromotionDiscount[]>(
+		(discounts, item, itemIndex) => {
+			const itemPromo = promotions.find(
+				(promo) => promo.id === item.applied_promo_id,
+			);
+			if (!itemPromo?.id) return discounts;
+
+			const discount = calculatePromoDiscount(
+				itemPromo,
+				{
+					...order,
+					items: [item],
+				},
+				currentDate,
+			);
+
+			if (discount > 0) {
+				discounts.push({
+					itemIndex,
+					itemId: item.item_id,
+					promotionId: itemPromo.id,
+					discount,
+				});
+			}
+
+			return discounts;
+		},
+		[],
+	);
+	const discount = itemDiscounts.reduce(
+		(total, itemDiscount) => total + itemDiscount.discount,
+		0,
+	);
+
+	return {
+		subtotal,
+		discount,
+		discountedSubtotal: subtotal - discount,
+		source: itemDiscounts.length > 0 ? "items" : "none",
+		appliedPromotionId:
+			itemDiscounts.length === 1 ? itemDiscounts[0].promotionId : undefined,
+		itemDiscounts,
+	};
 }
 
 export function getBestPromoDiscount(
@@ -239,4 +332,3 @@ export function getBestPromoDiscount(
 		discount: maxDiscount,
 	};
 }
-

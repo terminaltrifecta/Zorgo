@@ -441,7 +441,7 @@ const useCartStore = create<CartState>()(
 						// Typescript hell, but just saying to switch promo if its different & hasn't already been dismissed
 						bestPromo.promo &&
 						bestPromo.promo.id &&
-						bestPromo.promo !== get().selectedPromotion &&
+						bestPromo.promo.id! !== get().selectedPromotion?.id! &&
 						!get().dismissedPromoIds?.includes(bestPromo.promo.id)
 					) {
 						get().onBestPromoChange?.(bestPromo.promo);
