@@ -6,9 +6,11 @@ import {
 	calculatePromoDiscount,
 	calculateOrderTotal,
 	calculateDisplayTotalBeforeTip,
+	getBestPromoDiscount,
 } from "../../../universal/utils/priceUtils";
 import { getOrder } from "../../../universal/utils/orderUtils";
 import { createBackendSupabase } from "../../supabase";
+import { getActivePromotions } from "../../../universal/utils/menuUtils";
 
 const supabase = createBackendSupabase("zorgo-backend-messaging");
 
@@ -51,7 +53,19 @@ export async function getPersonalizedContent(params: {
 				.single();
 			promo = data as Promotion;
 		} else if (lastOrder) {
-			promo = await findBestPromoForOrder(lastOrder, franchiseId);
+			const activePromos = await getActivePromotions(
+				supabase,
+				franchiseId,
+				Platforms.Website,
+				lastOrder.location_id,
+			);
+
+			const { promo: bestPromo } = await getBestPromoDiscount(
+				lastOrder,
+				activePromos,
+				new Date(),
+			);
+			promo = bestPromo || null;
 		}
 
 		let text = "";
@@ -63,11 +77,12 @@ export async function getPersonalizedContent(params: {
 			const fullOrder = await getOrder(lastOrder.order_id, supabase);
 			if (fullOrder) {
 				const subtotalCents = calculateOrderTotal(fullOrder);
-				const discountCents = calculatePromoDiscount(promo, {
-					order: fullOrder,
-					platform: Platforms.Website,
-					locationId: fullOrder.location_id,
-				});
+
+				const discountCents = calculatePromoDiscount(
+					promo,
+					fullOrder,
+					new Date(),
+				);
 				const totalCents = calculateDisplayTotalBeforeTip(
 					subtotalCents,
 					discountCents,
@@ -111,8 +126,7 @@ async function getCustomerMostRecentOrder(
 
 	if (locationError || !locations?.length) return null;
 
-	const locationIds = locations
-		.map((location) => Number(location.location_id));
+	const locationIds = locations.map((location) => Number(location.location_id));
 	if (!locationIds.length) return null;
 
 	const { data: orders, error: orderError } = await supabase
@@ -126,42 +140,6 @@ async function getCustomerMostRecentOrder(
 	if (orderError || !orders?.length) return null;
 
 	return orders[0];
-}
-
-async function findBestPromoForOrder(
-	order: Order,
-	franchiseId: number,
-): Promise<Promotion | null> {
-	const currentDate = new Date().toISOString();
-
-	const { data: promos, error } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("franchise_id", franchiseId)
-		.eq("is_active", true)
-		.eq("is_automatic", true)
-		.or(`location_id.is.null,location_id.eq.${order.location_id}`)
-		.lte("start_date", currentDate)
-		.gte("end_date", currentDate);
-
-	if (error || !promos?.length) return null;
-
-	let bestPromo: Promotion | null = null;
-	let bestDiscount = 0;
-
-	for (const promo of promos) {
-		const discount = calculatePromoDiscount(promo, {
-			order: order as Order,
-			platform: Platforms.Website,
-			locationId: order.location_id,
-		});
-		if (discount > bestDiscount) {
-			bestDiscount = discount;
-			bestPromo = promo as Promotion;
-		}
-	}
-
-	return bestPromo;
 }
 
 /**

@@ -174,10 +174,11 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 			orderItemRow.change_type === "removed" ||
 			orderItemRow.change_type === "unchanged"
 				? orderItemRow.change_type
-				: "unchanged",
+				: "unchanged",	
 		name: itemData?.name || "",
 		price: orderItemRow.price_at_order || itemData?.price,
 		quantity: orderItemRow.quantity,
+		base_item_id: itemData.base_items.base_item_id,
 		comments: orderItemRow.comments,
 		category_id: categories?.category_id,
 		category_name: categories?.name,

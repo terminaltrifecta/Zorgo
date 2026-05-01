@@ -428,12 +428,6 @@ export async function processOrderToDatabase(
 	}
 }
 
-function resolveOrderItemLineageCode(lineageCode?: string | null): string {
-	const normalizedLineageCode =
-		typeof lineageCode === "string" ? lineageCode.trim() : "";
-	return normalizedLineageCode.length > 0 ? normalizedLineageCode : uuidv4();
-}
-
 /**
  * Used to create a charge record in the database. This charge is marked as pending until the webhook confirms it.
  * @param orderId - The order ID to create the charge for

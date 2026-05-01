@@ -648,3 +648,46 @@ function buildMenu(
 
 	return menu;
 }
+
+export async function getActivePromotions(
+	supabase: SupabaseClient,
+	franchiseId: number,
+	platform: Platforms,
+	locationId?: number,
+): Promise<Promotion[]> {
+	
+	const { data, error } = await supabase
+		.from("promotions")
+		.select("*")
+		.eq("is_active", true)
+		.eq("franchise_id", franchiseId);
+
+	if (error) { throw error }
+
+	const nowDate = new Date();
+	const filtered = (data || []).filter((promo: Promotion) => {
+		if (promo.start_date) {
+			const startDate = new Date(promo.start_date);
+			if (startDate > nowDate) return false;
+		}
+		if (promo.end_date) {
+			const endDate = new Date(promo.end_date);
+			if (endDate < nowDate) return false;
+		}
+
+		// Platform Filter
+		if (promo.platforms && promo.platforms.length > 0) {
+			if (!promo.platforms.includes(platform)) return false;
+		}
+
+		if (!promo.is_automatic) return false;
+		if (promo.location_id != null && locationId !== undefined) {
+			if (promo.location_id !== locationId) return false;
+		} else if (promo.location_id != null && locationId === undefined) {
+			return false;
+		}
+		return true;
+	});
+
+	return filtered;
+}

@@ -10,10 +10,8 @@ import {
 // dependencies
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
-import { isAfter, isBefore } from "date-fns";
 import { useLocationStore as LocationStore } from "./LocationStore";
-import z from "zod";
-import { filterPromotionByStatus } from "@shared/utils/priceUtils";
+import { getActivePromotions } from "../utils/menuUtils";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
@@ -90,42 +88,12 @@ const PromotionStore = create<PromotionState>()(
 				locationId?: number,
 				platform: Platforms = Platforms.Website,
 			): Promise<Promotion[]> => {
-				const { data, error } = await supabase
-					.from("promotions")
-					.select("*")
-					.eq("is_active", true)
-					.eq("franchise_id", franchiseId);
-
-				if (error) {
-					console.error("Error fetching promotions:", error);
-					set({ activePromotions: [] }, false, "getActivePromotions");
-					return [];
-				}
-
-				const nowDate = new Date();
-				const filtered = (data || []).filter((promo: Promotion) => {
-					if (promo.start_date) {
-						const startDate = new Date(promo.start_date);
-						if (startDate > nowDate) return false;
-					}
-					if (promo.end_date) {
-						const endDate = new Date(promo.end_date);
-						if (endDate < nowDate) return false;
-					}
-
-					// Platform Filter
-					if (promo.platforms && promo.platforms.length > 0) {
-						if (!promo.platforms.includes(platform)) return false;
-					}
-
-					if (!promo.is_automatic) return false;
-					if (promo.location_id != null && locationId !== undefined) {
-						if (promo.location_id !== locationId) return false;
-					} else if (promo.location_id != null && locationId === undefined) {
-						return false;
-					}
-					return true;
-				});
+				const filtered = await getActivePromotions(
+					supabase,
+					franchiseId,
+					platform,
+					locationId,
+				);
 
 				set(
 					{ activePromotions: filtered as Promotion[] },

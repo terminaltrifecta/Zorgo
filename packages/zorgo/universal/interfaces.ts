@@ -304,6 +304,10 @@ export interface OrderItem {
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
 
+	// TODO: PLEASE CLEAN UP THE WAY WE DO VERSIONING
+	version_code?: number;
+	change_type?: "unchanged" | "added" | "removed";
+
 	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
     discount_amount?: number;  // The physical amount (in cents) taken off this specific item
 }
