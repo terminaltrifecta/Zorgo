@@ -44,6 +44,83 @@ let scheduledRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
 let activeTerminal: TerminalInstance | null = null;
 const MAX_READER_DIAGNOSTIC_EVENTS = 40;
 
+type PaymentFailurePhase =
+	| "create_payment_intent"
+	| "retrieve_payment_intent"
+	| "collect_payment_method"
+	| "confirm_payment_intent"
+	| "unexpected";
+
+export interface PaymentFailureDetails {
+	message: string;
+	code?: string | null;
+	declineCode?: string | null;
+	type?: string | null;
+	phase: PaymentFailurePhase;
+	orderId?: number;
+	paymentIntentId?: string | null;
+	readerSerialNumber?: string | null;
+	amountCents?: number | null;
+	createdAt: string;
+	raw?: Record<string, unknown> | null;
+}
+
+function stringifyError(error: unknown): string {
+	if (error instanceof Error && error.message) return error.message;
+	if (typeof error === "string") return error;
+	if (
+		error &&
+		typeof error === "object" &&
+		"message" in error &&
+		typeof (error as { message?: unknown }).message === "string"
+	) {
+		return (error as { message: string }).message;
+	}
+	return "Payment failed";
+}
+
+function serializeError(error: unknown): Record<string, unknown> | null {
+	if (!error || typeof error !== "object") return null;
+	try {
+		return JSON.parse(JSON.stringify(error)) as Record<string, unknown>;
+	} catch {
+		return null;
+	}
+}
+
+function buildPaymentFailureDetails(
+	error: unknown,
+	phase: PaymentFailurePhase,
+	context: {
+		orderId?: number;
+		paymentIntentId?: string | null;
+		readerSerialNumber?: string | null;
+		amountCents?: number | null;
+	},
+): PaymentFailureDetails {
+	const maybeStripeError = error as {
+		message?: string;
+		code?: string;
+		declineCode?: string;
+		decline_code?: string;
+		type?: string;
+	};
+	return {
+		message: stringifyError(error),
+		code: maybeStripeError?.code ?? null,
+		declineCode:
+			maybeStripeError?.declineCode ?? maybeStripeError?.decline_code ?? null,
+		type: maybeStripeError?.type ?? null,
+		phase,
+		orderId: context.orderId,
+		paymentIntentId: context.paymentIntentId ?? null,
+		readerSerialNumber: context.readerSerialNumber ?? null,
+		amountCents: context.amountCents ?? null,
+		createdAt: new Date().toISOString(),
+		raw: serializeError(error),
+	};
+}
+
 if (Platform.OS !== "web") {
 	try {
 		const StripeTerminal = require("@stripe/stripe-terminal-react-native");
@@ -94,6 +171,7 @@ interface StripeStore {
 	setIsCollecting: (val: boolean) => void;
 
 	error: string | null;
+	lastPaymentFailure: PaymentFailureDetails | null;
 
 	// reader states information
 	updateRequired: boolean;
@@ -140,6 +218,8 @@ interface StripeStore {
 		terminal: TerminalInstance,
 	) => Promise<void>;
 	setPaymentStatus: (status: PaymentIntent.Status | null) => void;
+	clearPaymentFailure: () => void;
+	recordPaymentFailure: (details: PaymentFailureDetails) => Promise<void>;
 	setLogLevel: (level: number) => void;
 	clearReaderDiagnostics: () => void;
 	pushReaderDiagnostic: (
@@ -216,6 +296,7 @@ const initialState = {
 	nextAutomaticDiscoveryAt: null as number | null,
 	state: null,
 	error: null,
+	lastPaymentFailure: null,
 	paymentIntent: null,
 	updateRequired: false,
 	updateProgress: null,
@@ -408,6 +489,36 @@ const useStripeStore = create<StripeStore>()(
 					LogStore.getState().error("[Stripe] " + message);
 					set({ error: message });
 					LogStore.getState().reportError(new Error(message), true);
+				}
+			},
+
+			clearPaymentFailure: () => set({ lastPaymentFailure: null }),
+
+			recordPaymentFailure: async (details: PaymentFailureDetails) => {
+				set({
+					lastPaymentFailure: details,
+					error: details.message,
+					paymentStatus: "failed",
+				});
+				LogStore.getState().error(
+					`[StripePaymentFailure] ${details.phase}: ${details.message}`,
+				);
+				if (get().logLevel <= 3) {
+					console.error("[StripePaymentFailure]", details);
+				}
+
+				try {
+					const headers = await getAuthHeaders();
+					await fetch(`${API_BASE_URL}/pos-payment-failures`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify(details),
+					});
+				} catch (reportError) {
+					console.error(
+						"[StripePaymentFailure] Failed to report backend payment failure:",
+						reportError,
+					);
 				}
 			},
 
@@ -1561,6 +1672,16 @@ const useStripeStore = create<StripeStore>()(
 						if (get().logLevel <= 3) {
 							console.error("Error retrieving payment intent:", retrieveError);
 						}
+						await get().recordPaymentFailure(
+							buildPaymentFailureDetails(
+								retrieveError ?? new Error("Failed to retrieve payment intent"),
+								"retrieve_payment_intent",
+								{
+									orderId: currentOrder.order_id,
+									readerSerialNumber: get().connectedReader?.serialNumber ?? null,
+								},
+							),
+						);
 
 						return;
 					}
@@ -1807,8 +1928,18 @@ const useStripeStore = create<StripeStore>()(
 								collectResult.error,
 							);
 						}
-
-						set({ paymentStatus: "failed" });
+						await get().recordPaymentFailure(
+							buildPaymentFailureDetails(
+								collectResult.error,
+								"collect_payment_method",
+								{
+									orderId,
+									paymentIntentId: paymentIntent.id,
+									readerSerialNumber: get().connectedReader?.serialNumber ?? null,
+									amountCents: paymentIntent.amount ?? null,
+								},
+							),
+						);
 
 						return;
 					}
@@ -1825,8 +1956,22 @@ const useStripeStore = create<StripeStore>()(
 								confirmResult.error,
 							);
 						}
-
-						set({ paymentStatus: "failed" });
+						await get().recordPaymentFailure(
+							buildPaymentFailureDetails(
+								confirmResult.error,
+								"confirm_payment_intent",
+								{
+									orderId,
+									paymentIntentId:
+										collectResult.paymentIntent?.id ?? paymentIntent.id ?? null,
+									readerSerialNumber: get().connectedReader?.serialNumber ?? null,
+									amountCents:
+										collectResult.paymentIntent?.amount ??
+										paymentIntent.amount ??
+										null,
+								},
+							),
+						);
 
 						return;
 					}
@@ -1851,7 +1996,11 @@ const useStripeStore = create<StripeStore>()(
 				preCreatedClientSecret?: string,
 			) => {
 				if (get().isCollecting) return;
-				set({ isCollecting: true, lastEvent: "collectPaymentForOrder" });
+				set({
+					isCollecting: true,
+					lastEvent: "collectPaymentForOrder",
+					lastPaymentFailure: null,
+				});
 
 				try {
 					if (!get().connectedReader) {
@@ -1974,7 +2123,12 @@ const useStripeStore = create<StripeStore>()(
 						console.error("Payment processing error:", error);
 					}
 					if (error instanceof Error) LogStore.getState().reportError(error);
-					set({ paymentStatus: "failed" });
+					await get().recordPaymentFailure(
+						buildPaymentFailureDetails(error, "unexpected", {
+							orderId,
+							readerSerialNumber: get().connectedReader?.serialNumber ?? null,
+						}),
+					);
 				} finally {
 					set({ isCollecting: false });
 				}
@@ -2391,6 +2545,9 @@ const useSetPaymentStatus = () => {
 const useGetPaymentStatus = () => {
 	return useStripeStore((state) => state.paymentStatus);
 };
+const useGetLastPaymentFailure = () => {
+	return useStripeStore((state) => state.lastPaymentFailure);
+};
 async function waitForDiscoveryToSettle(timeoutMs = 20_000): Promise<void> {
 	const start = Date.now();
 	while (Date.now() - start < timeoutMs) {
@@ -2431,6 +2588,7 @@ export {
 	useCollectPayments,
 	useSetPaymentStatus,
 	useGetPaymentStatus,
+	useGetLastPaymentFailure,
 	runReaderConnectivityDiagnostic,
 };
 export default useStripeStore;

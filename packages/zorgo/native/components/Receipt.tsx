@@ -6,6 +6,7 @@ import { addMinutes, format, isValid } from "date-fns";
 import { ChargeSchema, type ReceiptConfig } from "../../universal/schemas";
 import type { OrderConfig } from "../../universal/schemas";
 import { getOrderMethod } from "../../universal/utils/orderUtils";
+import { getCurrentVersionItems, getOrderVersionCode } from "../../universal/utils/orderUtils";
 import {
   aggergateCharges,
   calculateItemPrice,
@@ -164,6 +165,11 @@ export default function Receipt({
     const parsed = new Date(order.time_requested as any);
     return isValid(parsed) ? parsed : addMinutes(order.time_placed, 20);
   })();
+  const versionCode = getOrderVersionCode(order as any);
+  const receiptItems =
+    versionCode > 1
+      ? getCurrentVersionItems(order as any, { includeRemoved: true })
+      : order.items;
 
   // Calculate totals from charges
   const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
@@ -235,6 +241,11 @@ export default function Receipt({
                   {order.order_id}
                 </Text>
               )}
+              {versionCode > 1 && (
+                <Text className={[sizes.headerText, "text-red-700 font-black"].join(" ")}>
+                  MODIFIED v{versionCode}
+                </Text>
+              )}
 
               {header.show_logo &&
                 !!logo &&
@@ -279,13 +290,15 @@ export default function Receipt({
 
           {/* Body Section - Items */}
           <View className="flex flex-col gap-3">
-            {order.items.map((item, idx) => {
+            {receiptItems.map((item, idx) => {
               const removals =
                 item.components
                   ?.filter((comp: any) => comp.quantity_servings === 0)
                   .map((comp: any) => comp.name) || [];
 
               const price = calculateItemPrice(item as any);
+              const isRemoved = item.change_type === "removed";
+              const isAdded = item.change_type === "added";
 
               return (
                 <React.Fragment key={`${item.item_id}-${idx}`}>
@@ -301,20 +314,32 @@ export default function Receipt({
                     >
                       <View className="flex flex-row gap-2 items-baseline font-bold">
                         <Text
-                          className={[sizes.itemQuantity, "text-black"].join(
-                            " ",
-                          )}
+                          className={[
+                            sizes.itemQuantity,
+                            isRemoved ? "text-gray-400 line-through" : "text-black",
+                            isAdded ? "font-black" : "",
+                          ].join(" ")}
                         >
                           {item.quantity} x
                         </Text>
                         <Text
-                          className={[sizes.itemName, "text-black"].join(" ")}
+                          className={[
+                            sizes.itemName,
+                            isRemoved ? "text-gray-400 line-through" : "text-black",
+                            isAdded ? "font-black" : "",
+                          ].join(" ")}
                         >
                           {item.name}
                         </Text>
                       </View>
                       {body.show_prices && (
-                        <Text className={[sizes.price, "text-black"].join(" ")}>
+                        <Text
+                          className={[
+                            sizes.price,
+                            isRemoved ? "text-gray-400 line-through" : "text-black",
+                            isAdded ? "font-black" : "",
+                          ].join(" ")}
+                        >
                           {formatPrice(price)}
                         </Text>
                       )}

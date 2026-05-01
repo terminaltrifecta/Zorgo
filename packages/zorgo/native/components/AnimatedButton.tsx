@@ -14,16 +14,19 @@ export interface AnimatedButtonProps {
     onPressIn?: () => void;
     className?: string;
     style?: ViewStyle;
+    /** Visual styles (backgroundColor, border, etc.) applied to the inner
+     *  animated view so they respect the className border-radius. */
+    innerStyle?: ViewStyle;
     toggled?: boolean;
     text?: string;
 }
 
 const PRESSED_BG = "rgb(147, 51, 234)";
-const TOGGLED_SCALE = 0.95;
-const PRESS_SCALE = 0.9;
+const TOGGLED_SCALE = 0.97;
+const PRESS_SCALE = 0.94;
 
-const SPRING_SNAPPY = { damping: 120, stiffness: 900, mass: 0.25 };
-const SPRING_RETURN = { damping: 120, stiffness: 900, mass: 0.5 };
+const SPRING_PRESS = { damping: 18, stiffness: 520, mass: 0.45 };
+const SPRING_RETURN = { damping: 16, stiffness: 380, mass: 0.55 };
 
 export default function AnimatedButton({
     children,
@@ -31,6 +34,7 @@ export default function AnimatedButton({
     onPressIn,
     className,
     style,
+    innerStyle,
     toggled = false,
     text,
 }: AnimatedButtonProps) {
@@ -46,14 +50,14 @@ export default function AnimatedButton({
     const tap = Gesture.Tap()
         .onBegin(() => {
             "worklet";
-            scale.value = withSpring(PRESS_SCALE, SPRING_SNAPPY);
-            opacity.value = withSpring(0.85, SPRING_SNAPPY);
+            scale.value = withSpring(PRESS_SCALE, SPRING_PRESS);
+            opacity.value = withSpring(0.88, SPRING_PRESS);
             if (onPressIn) runOnJS(onPressIn)();
         })
         .onFinalize(() => {
             "worklet";
             scale.value = withSpring(isToggled.value ? TOGGLED_SCALE : 1, SPRING_RETURN);
-            opacity.value = withSpring(1, SPRING_SNAPPY);
+            opacity.value = withSpring(1, SPRING_RETURN);
         })
         .runOnJS(true) // only for onPress below — worklet bodies above still run on UI thread
         .onEnd(() => {
@@ -93,7 +97,7 @@ export default function AnimatedButton({
                 {/* Inner view: visual styling + animation */}
                 <Animated.View
                     className={className}
-                    style={[animatedStyle, toggledStyle, innerLayoutFill]}
+                    style={[animatedStyle, toggledStyle, innerLayoutFill, innerStyle]}
                 >
                     {children}
                 </Animated.View>

@@ -1,29 +1,29 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View, Switch } from "react-native";
 import Slider from "@react-native-community/slider";
 import { Refresh } from "iconoir-react-native";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
-import MenuStore from "@zorgo/universal/store/MenuStore";
 import { ReceiptStore } from "@zorgo/universal/store";
 import { Receipt } from "@zorgo/native/components";
 import { testOrder } from "@zorgo/universal";
 import usePrintStore, {
   useGetConnectedPrinterIds,
-  useGetError,
+  useGetPrinterCollections,
   useGetPrinterAssignments,
   useGetPrinterMetadata,
   useGetPrinterProfiles,
   useGetPrinterRouting,
   useGetPrinters,
   useGetScannedBluetoothPrinters,
-  useGetStatus,
   type PrinterPaperPreset,
   type PrinterProfile,
   type PrinterRole,
 } from "@zorgo/native/store/PrinterStore";
 
 function getPrinterId(printer: any): string {
-  return String(printer?.connectionSettings?.identifier || "");
+  return String(
+    printer?.zorgoPrinterId || printer?.connectionSettings?.identifier || "",
+  );
 }
 
 function getPrinterLabel(printer: any): string {
@@ -38,31 +38,12 @@ function getConnectionType(printer: any): string {
   return String(printer?.connectionSettings?.type || "Unknown");
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
+function getProviderLabel(printer: any): string {
+  return printer?.provider === "epson" ? "Epson" : "Star";
 }
 
-// Star Micronics devices advertise predictable name prefixes. Filtering on
-// these prevents headphones, keyboards, and other BT devices from appearing
-// in the "add printer" list after a raw Android BT scan.
-const STAR_BT_NAME_PREFIXES = [
-  "star ",
-  "tsp",
-  "mpop",
-  "sm-l",
-  "sm-t",
-  "sm-s",
-  "mcp",
-  "bsc10",
-  "sp500",
-  "sp700",
-];
-
-function isLikelyStarBluetoothDevice(device: {
-  name?: string | null;
-}): boolean {
-  const name = (device.name || "").toLowerCase().trim();
-  return STAR_BT_NAME_PREFIXES.some((prefix) => name.startsWith(prefix));
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
 }
 
 function formatPresetLabel(preset: PrinterPaperPreset): string {
@@ -200,33 +181,24 @@ const PrinterSettingsPage = () => {
   );
   const [testPrintingId, setTestPrintingId] = useState<string | null>(null);
   const [testPrintError, setTestPrintError] = useState<string | null>(null);
-  const [connectingId, setConnectingId] = useState<string | null>(null);
 
   const discoveredPrinters = useGetPrinters();
+  const printerCollections = useGetPrinterCollections();
   const printerAssignments = useGetPrinterAssignments();
   const printerProfiles = useGetPrinterProfiles();
   const printerMetadata = useGetPrinterMetadata();
   const printerRouting = useGetPrinterRouting();
   const connectedPrinterIds = useGetConnectedPrinterIds();
   const scannedBluetoothPrinters = useGetScannedBluetoothPrinters();
-  const status = useGetStatus();
-  const printerError = useGetError();
 
   const primaryColor = BrandingStore((state) => state.branding?.primary_color);
   const primaryText = BrandingStore((state) => state.branding?.primary_text);
   const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
-  const categories = MenuStore((state) => state.categories);
-  
-  const sortedCategories = useMemo(
-    () =>
-      [...categories].sort((a, b) =>
-        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-      ),
-    [categories],
+  const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
+  const discoverEpsonPrinters = usePrintStore(
+    (state) => state.discoverEpsonPrinters,
   );
-
-  const initializeManager = usePrintStore((state) => state.initializeStarManager);
   const scanAndroidBluetooth = usePrintStore(
     (state) => state.scanAndroidBluetoothPrinters,
   );
@@ -285,29 +257,6 @@ const PrinterSettingsPage = () => {
     setPrinterProfile(printerId, patch);
   };
 
-  const handleAllowedCategoryToggle = useCallback(
-    (printerId: string, profile: PrinterProfile, categoryId: number) => {
-      const prev = profile.allowedCategoryIds;
-
-      // No allow-list yet: turn this chip on and start a one-category filter.
-      if (prev === undefined) {
-        setPrinterProfile(printerId, { allowedCategoryIds: [categoryId] });
-        return;
-      }
-
-      const isSelected = prev.includes(categoryId);
-      const nextList = isSelected
-        ? prev.filter((id) => id !== categoryId)
-        : [...prev, categoryId].sort((a, b) => a - b);
-
-      // No ids left: back to "print full ticket" (undefined), not an empty array.
-      setPrinterProfile(printerId, {
-        allowedCategoryIds: nextList.length > 0 ? nextList : undefined,
-      });
-    },
-    [setPrinterProfile],
-  );
-
   const handlePresetChange = (
     printerId: string,
     preset: PrinterPaperPreset,
@@ -341,11 +290,6 @@ const PrinterSettingsPage = () => {
     }
   };
 
-  const filteredBluetoothDevices = useMemo(
-    () => scannedBluetoothPrinters.filter(isLikelyStarBluetoothDevice),
-    [scannedBluetoothPrinters],
-  );
-
   const printers = useMemo(
     () =>
       discoveredPrinters.map((printer) => {
@@ -367,6 +311,26 @@ const PrinterSettingsPage = () => {
     ],
   );
 
+  const printerSections = useMemo(
+    () => [
+      {
+        key: "star",
+        title: "Star printers",
+        subtitle: "Discovered through react-native-star-io10.",
+        printers: printers.filter((item) => item.printer.provider !== "epson"),
+        discoveredCount: printerCollections.star.length,
+      },
+      {
+        key: "epson",
+        title: "Epson printers",
+        subtitle: "Discovered through react-native-esc-pos-printer.",
+        printers: printers.filter((item) => item.printer.provider === "epson"),
+        discoveredCount: printerCollections.epson.length,
+      },
+    ],
+    [printerCollections.epson.length, printerCollections.star.length, printers],
+  );
+
   return (
     <ScrollView contentContainerClassName="flex flex-col gap-8 pb-24">
       <View className="flex flex-col gap-2">
@@ -378,45 +342,42 @@ const PrinterSettingsPage = () => {
         </Text>
       </View>
 
-      <View className="flex flex-col gap-3">
-        <View className="flex-row flex-wrap gap-4">
-          <TouchableOpacity
-            onPress={() => initializeManager().catch(console.error)}
-            disabled={status === "discovering"}
-            activeOpacity={0.85}
-            className="flex-row items-center gap-2 rounded-full border border-faintWhite/40 px-4 py-3"
-            style={{ opacity: status === "discovering" ? 0.55 : 1 }}
-          >
-            <Refresh color="white" strokeWidth={2} width={18} height={18} />
-            <Text className="text-white font-semibold">
-              {status === "discovering" ? "Scanning…" : "Rescan Star printers"}
-            </Text>
-          </TouchableOpacity>
+      <View className="flex-row flex-wrap gap-4">
+        <TouchableOpacity
+          onPress={() => {
+            void Promise.all([
+              discoverPrinters(),
+              discoverEpsonPrinters(),
+            ]).catch(console.error);
+          }}
+          activeOpacity={0.85}
+          className="flex-row items-center gap-2 rounded-full border border-faintWhite/40 px-4 py-3"
+        >
+          <Refresh color="white" strokeWidth={2} width={18} height={18} />
+          <Text className="text-white font-semibold">Rescan printers</Text>
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => scanAndroidBluetooth().catch(console.error)}
-            disabled={status === "scanning_bluetooth"}
-            activeOpacity={0.85}
-            className="flex-row items-center gap-2 rounded-full border border-faintWhite/40 px-4 py-3"
-            style={{ opacity: status === "scanning_bluetooth" ? 0.55 : 1 }}
-          >
-            <Refresh color="white" strokeWidth={2} width={18} height={18} />
-            <Text className="text-white font-semibold">
-              {status === "scanning_bluetooth"
-                ? "Scanning…"
-                : "Scan Bluetooth devices"}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {printerError ? (
-          <Text className="text-red-300 text-sm">{printerError}</Text>
-        ) : null}
+        <TouchableOpacity
+          onPress={() => scanAndroidBluetooth().catch(console.error)}
+          activeOpacity={0.85}
+          className="flex-row items-center gap-2 rounded-full border border-faintWhite/40 px-4 py-3"
+        >
+          <Refresh color="white" strokeWidth={2} width={18} height={18} />
+          <Text className="text-white font-semibold">
+            Scan Bluetooth devices
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <View className="flex flex-col gap-4">
-        {printers.map(
-          ({ printer, printerId, profile, metadata, isConnected }) => {
+        {printerSections.map((section) => (
+          <View key={section.key} className="flex flex-col gap-3">
+            <SectionHeader
+              title={`${section.title} (${section.discoveredCount})`}
+              subtitle={section.subtitle}
+            />
+            {section.printers.map(
+              ({ printer, printerId, profile, metadata, isConnected }) => {
             const isExpanded = expandedPrinterId === printerId;
             const assignedRoles = ROLE_OPTIONS.filter((role) =>
               printerAssignments[role.key].includes(printerId),
@@ -462,6 +423,11 @@ const PrinterSettingsPage = () => {
                       <View className="mt-3 flex-row flex-wrap gap-2">
                         <View className="rounded-full bg-lighterBg px-3 py-1">
                           <Text className="text-white/75 text-xs font-semibold">
+                            {getProviderLabel(printer)}
+                          </Text>
+                        </View>
+                        <View className="rounded-full bg-lighterBg px-3 py-1">
+                          <Text className="text-white/75 text-xs font-semibold">
                             {isConnected ? "Connected" : "Disconnected"}
                           </Text>
                         </View>
@@ -487,22 +453,14 @@ const PrinterSettingsPage = () => {
 
                     <View className="items-end gap-2">
                       <TouchableOpacity
-                        onPress={async (event) => {
+                        onPress={(event) => {
                           event.stopPropagation();
                           if (isConnected) {
                             disconnectPrinter(printerId);
                           } else {
-                            setConnectingId(printerId);
-                            try {
-                              await connectPrinter(printerId);
-                            } catch {
-                              // failure surfaces via the store's error field
-                            } finally {
-                              setConnectingId(null);
-                            }
+                            connectPrinter(printerId).catch(console.error);
                           }
                         }}
-                        disabled={connectingId === printerId}
                         activeOpacity={0.85}
                         className="rounded-full px-4 py-2"
                         style={{
@@ -511,18 +469,13 @@ const PrinterSettingsPage = () => {
                             : "transparent",
                           borderWidth: isConnected ? 0 : 1,
                           borderColor: "rgba(255,255,255,0.3)",
-                          opacity: connectingId === printerId ? 0.55 : 1,
                         }}
                       >
                         <Text
                           className="font-semibold"
                           style={{ color: isConnected ? primaryText : "white" }}
                         >
-                          {connectingId === printerId
-                            ? "Connecting…"
-                            : isConnected
-                              ? "Disconnect"
-                              : "Connect"}
+                          {isConnected ? "Disconnect" : "Connect"}
                         </Text>
                       </TouchableOpacity>
 
@@ -652,55 +605,6 @@ const PrinterSettingsPage = () => {
                               thumbColor="#ffffff"
                             />
                           </View>
-                        </View>
-                      </View>
-
-                      <View className="flex flex-col gap-3">
-                        <SectionHeader
-                          title="Station items"
-                          subtitle="By default this printer gets the full ticket. Select categories to only print line items in those categories on this device."
-                        />
-                        <View className="rounded-2xl border border-faintWhite bg-lighterBg p-4">
-                          {profile.allowedCategoryIds !== undefined ? (
-                            <TouchableOpacity
-                              onPress={() =>
-                                handleProfileChange(printerId, {
-                                  allowedCategoryIds: undefined,
-                                })
-                              }
-                              className="mb-3 self-start"
-                            >
-                              <Text className="text-base font-semibold text-primary">
-                                All items (default)
-                              </Text>
-                            </TouchableOpacity>
-                          ) : null}
-                          {sortedCategories.length === 0 ? (
-                            <Text className="text-sm text-white/60">
-                              Menu categories not loaded yet.
-                            </Text>
-                          ) : (
-                            <View className="flex-row flex-wrap gap-3">
-                              {sortedCategories.map((c) => (
-                                <ChipToggle
-                                  key={c.category_id}
-                                  label={c.name}
-                                  active={
-                                    profile.allowedCategoryIds?.includes(
-                                      c.category_id,
-                                    ) ?? false
-                                  }
-                                  onPress={() =>
-                                    handleAllowedCategoryToggle(
-                                      printerId,
-                                      profile,
-                                      c.category_id,
-                                    )
-                                  }
-                                />
-                              ))}
-                            </View>
-                          )}
                         </View>
                       </View>
 
@@ -995,14 +899,16 @@ const PrinterSettingsPage = () => {
                 ) : null}
               </View>
             );
-          },
-        )}
+              },
+            )}
+          </View>
+        ))}
 
         {printers.length === 0 ? (
           <View className="rounded-[24px] border border-faintWhite/35 p-8">
             <Text className="text-center text-white/55">
-              No printers discovered yet. Rescan Star printers or add a
-              Bluetooth printer below.
+              No printers discovered yet. Rescan printers or add a Bluetooth
+              printer below.
             </Text>
           </View>
         ) : null}
@@ -1014,34 +920,25 @@ const PrinterSettingsPage = () => {
             title="Bluetooth devices"
             subtitle="Add paired or discovered Bluetooth printers to the workspace."
           />
-          {filteredBluetoothDevices.length > 0 ? (
-            <View className="flex flex-col gap-3">
-              {filteredBluetoothDevices.map((device: any) => (
-                <TouchableOpacity
-                  key={String(device.address)}
-                  onPress={() =>
-                    addBluetoothPrinter(
-                      String(device.address),
-                      String(device.name || "Bluetooth Printer"),
-                    )
-                  }
-                  className="rounded-[22px] border border-faintWhite/35 bg-primaryBg p-4"
-                >
-                  <Text className="text-white text-lg font-semibold">
-                    {String(device.name || "Unknown Bluetooth device")}
-                  </Text>
-                  <Text className="text-white/55">
-                    {String(device.address)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          ) : (
-            <Text className="text-white/55 text-sm">
-              No Star printers found in the Bluetooth scan. Make sure the
-              printer is powered on and in pairing mode.
-            </Text>
-          )}
+          <View className="flex flex-col gap-3">
+            {scannedBluetoothPrinters.map((device: any) => (
+              <TouchableOpacity
+                key={String(device.address)}
+                onPress={() =>
+                  addBluetoothPrinter(
+                    String(device.address),
+                    String(device.name || "Bluetooth Printer"),
+                  )
+                }
+                className="rounded-[22px] border border-faintWhite/35 bg-primaryBg p-4"
+              >
+                <Text className="text-white text-lg font-semibold">
+                  {String(device.name || "Unknown Bluetooth device")}
+                </Text>
+                <Text className="text-white/55">{String(device.address)}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </View>
       ) : null}
     </ScrollView>

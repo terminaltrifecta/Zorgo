@@ -195,22 +195,99 @@ export const createCustomer = async (
  * pickup time is sent as Unix epoch seconds (values well above any minute count).
  */
 const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
+const RESERVED_GUEST_PHONE_NUMBER = 0;
+
+function parsePhoneNumber(phone: string | number | null | undefined): number | null {
+	if (phone == null) return null;
+	const digits = String(phone).replace(/\D/g, "");
+	if (!digits) return null;
+	const parsed = Number.parseInt(digits, 10);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function isGuestCustomer(customer: Partial<Customer> | null | undefined): boolean {
+	if (!customer) return false;
+
+	const firstName = String(customer.first_name ?? "").trim().toLowerCase();
+	const lastName = String(customer.last_name ?? "").trim().toLowerCase();
+	const phoneNumber = parsePhoneNumber(customer.phone);
+
+	return (
+		customer.customer_id === 0 ||
+		phoneNumber === RESERVED_GUEST_PHONE_NUMBER ||
+		(firstName === "guest" && lastName === "customer") ||
+		(firstName === "customer" && lastName === "customer")
+	);
+}
+
+export async function getGuestCustomerId(
+	supabaseClient: SupabaseClient | any = supabase,
+): Promise<number> {
+	const { data, error } = await supabaseClient
+		.from("customers")
+		.select("customer_id")
+		.eq("phone_number", RESERVED_GUEST_PHONE_NUMBER)
+		.order("customer_id", { ascending: true })
+		.limit(1)
+		.single();
+
+	if (error || !data?.customer_id) {
+		throw error ?? new Error("Reserved guest customer was not found.");
+	}
+
+	return data.customer_id;
+}
 
 // this is a temporary slop function
 // to get rid of the 7 pm error on all
 // new orders. i know its bad but its just
 // so they stop shitting their pants complaining
-function orderTimeRequestedToDbTimestamptz(
-	timeRequested: number | undefined | null,
+export function orderTimeRequestedToDbTimestamptz(
+	timeRequested: number | string | Date | undefined | null,
 	placedAt: Date,
 ): string | null {
 	if (timeRequested == null || timeRequested === 0) {
 		return null;
 	}
-	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
-		return new Date(timeRequested * 1000).toISOString();
+
+	if (timeRequested instanceof Date) {
+		return Number.isNaN(timeRequested.getTime())
+			? null
+			: timeRequested.toISOString();
 	}
-	return addMinutes(placedAt, timeRequested).toISOString();
+
+	if (typeof timeRequested === "string") {
+		const trimmed = timeRequested.trim();
+		if (!trimmed || trimmed === "0") return null;
+
+		const numericValue = Number(trimmed);
+		if (Number.isFinite(numericValue)) {
+			timeRequested = numericValue;
+		} else {
+			const parsedDate = new Date(trimmed);
+			return Number.isNaN(parsedDate.getTime()) ? null : parsedDate.toISOString();
+		}
+	}
+
+	if (!Number.isFinite(timeRequested)) {
+		return null;
+	}
+
+	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
+		const requestedDate = new Date(timeRequested * 1000);
+		return Number.isNaN(requestedDate.getTime())
+			? null
+			: requestedDate.toISOString();
+	}
+
+	if (timeRequested <= 0) {
+		return null;
+	}
+
+	const requestedDate = addMinutes(placedAt, timeRequested);
+	return Number.isNaN(requestedDate.getTime())
+		? null
+		: requestedDate.toISOString();
 }
 
 export async function processOrderToDatabase(
@@ -226,21 +303,22 @@ export async function processOrderToDatabase(
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
-		const franchiseIdForConsent = shouldOptInMarketing
-			? await getFranchiseIdForLocation({
-					locationId: order.location_id,
-					supabaseClient: supabase,
-				})
-			: null;
+		const phoneNumber = parsePhoneNumber(order.customer.phone);
+
+		if (isGuestCustomer(order.customer)) {
+			customerId = await getGuestCustomerId(supabase);
+		}
 
 		if (!customerId) {
 			// if they didn't provide an id
 			// see if there is one associated with the phone number
-			const { data: existingCustomer } = await supabase
-				.from("customers")
-				.select("customer_id")
-				.eq("phone_number", order.customer.phone)
-				.single();
+			const { data: existingCustomer } = phoneNumber == null
+				? { data: null }
+				: await supabase
+					.from("customers")
+					.select("customer_id")
+					.eq("phone_number", phoneNumber)
+					.single();
 
 			if (existingCustomer) {
 				customerId = existingCustomer.customer_id;
@@ -249,7 +327,7 @@ export async function processOrderToDatabase(
 				const newCustomerData: Record<string, any> = {
 					first_name: order.customer.first_name,
 					last_name: order.customer.last_name,
-					phone_number: order.customer.phone,
+					phone_number: phoneNumber,
 					email: order.customer.email,
 				};
 				const { data: newCustomer, error: customerError } = await supabase
@@ -288,6 +366,7 @@ export async function processOrderToDatabase(
 						order.time_requested,
 						timePlaced,
 					),
+					version_code: 1,
 					order_status: 1, // preparing
 					total,
 					tax,
@@ -303,7 +382,11 @@ export async function processOrderToDatabase(
 
 		// 3. Process each order item
 		for (const orderItem of order.items) {
-			await processOrderItem(supabase, orderId, orderItem);
+			await processOrderItem(supabase, orderId, orderItem, {
+				versionCode: 1,
+				changeType: "unchanged",
+				lineageCode: resolveOrderItemLineageCode(orderItem.lineage_code),
+			});
 		}
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
 		return {
@@ -326,6 +409,12 @@ export async function processOrderToDatabase(
 	}
 }
 
+function resolveOrderItemLineageCode(lineageCode?: string | null): string {
+	const normalizedLineageCode =
+		typeof lineageCode === "string" ? lineageCode.trim() : "";
+	return normalizedLineageCode.length > 0 ? normalizedLineageCode : uuidv4();
+}
+
 /**
  * Used to create a charge record in the database. This charge is marked as pending until the webhook confirms it.
  * @param orderId - The order ID to create the charge for
@@ -337,11 +426,14 @@ export async function createCharge(
 	charge: Charge,
 ): Promise<number> {
 	try {
+		const orderRow = await getOrderRow(orderId, supabase);
+		const versionCode = Number((orderRow as any)?.version_code ?? 1);
 		const { data, error } = await supabase
 			.from("charges")
 			.insert([
 				{
 					order_id: orderId,
+					version_code: versionCode,
 					subtotal: charge.subtotal,
 					tax: charge.tax,
 					tip: charge.tip,
@@ -545,6 +637,9 @@ async function _processOrderItem(
 				quantity: orderItem.quantity,
 				price_at_order: orderItem.price,
 				comments: orderItem.comments || null,
+				version_code: 1,
+				lineage_code: resolveOrderItemLineageCode(orderItem.lineage_code),
+				change_type: "unchanged",
 			},
 		])
 		.select("order_item_id")
@@ -684,10 +779,15 @@ async function _processOrderItem(
 	return orderItemId as number;
 }
 
-async function processOrderItem(
+export async function processOrderItem(
 	supabase: any,
 	orderId: number,
 	orderItem: OrderItem,
+	options?: {
+		versionCode?: number;
+		changeType?: "unchanged" | "added" | "removed";
+		lineageCode?: string;
+	},
 ): Promise<void> {
 	// insert order item
 	const { data: orderItemData, error: orderItemError } = await supabase
@@ -699,6 +799,11 @@ async function processOrderItem(
 				quantity: orderItem.quantity,
 				price_at_order: orderItem.price,
 				comments: orderItem.comments || null,
+				version_code: options?.versionCode ?? Number(orderItem.version_code ?? 1),
+				lineage_code: resolveOrderItemLineageCode(
+					options?.lineageCode ?? orderItem.lineage_code,
+				),
+				change_type: options?.changeType ?? orderItem.change_type ?? "unchanged",
 			},
 		])
 		.select("order_item_id")

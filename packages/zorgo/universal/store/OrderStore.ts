@@ -17,7 +17,11 @@ import {
 	OrderComponent,
 	RuleSelection,
 	OrderMeta,
+	OrderModifyCommitResponse,
+	OrderModifyPaymentAction,
+	OrderModifyPreviewResponse,
 } from "../interfaces";
+import { getCurrentVersionItems, getOrderVersionCode } from "../utils/orderUtils";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
@@ -60,6 +64,11 @@ interface OrderState {
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
+	previewPosOrderModification: (orderOverride?: Order) => Promise<OrderModifyPreviewResponse>;
+	commitPosOrderModification: (
+		confirmedPaymentImpact: OrderModifyPaymentAction,
+		orderOverride?: Order,
+	) => Promise<OrderModifyCommitResponse>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -155,6 +164,17 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 	return {
 		order_item_id: orderItemRow.order_item_id,
 		item_id: orderItemRow.item_id,
+		version_code: Number(orderItemRow.version_code ?? 1),
+		lineage_code:
+			orderItemRow.lineage_code != null
+				? String(orderItemRow.lineage_code)
+				: `legacy-${orderItemRow.order_item_id}`,
+		change_type:
+			orderItemRow.change_type === "added" ||
+			orderItemRow.change_type === "removed" ||
+			orderItemRow.change_type === "unchanged"
+				? orderItemRow.change_type
+				: "unchanged",
 		name: itemData?.name || "",
 		price: orderItemRow.price_at_order || itemData?.price,
 		quantity: orderItemRow.quantity,
@@ -177,7 +197,36 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 const mapOrderRow = (orderRow: any): Order => {
 	const customer = orderRow.customers
 	const placedAt = orderRow.time_placed
-	const items = (orderRow.order_items || []).map(mapOrderItem);
+	const versionedItems = (orderRow.order_items || []).map(mapOrderItem);
+	const versionedCharges = (orderRow.charges || []).map((charge: any) => ({
+		...charge,
+		version_code: Number(charge.version_code ?? 1),
+	}));
+	const currentVersion = getOrderVersionCode({ version_code: orderRow.version_code ?? 1 } as Order);
+	const items = getCurrentVersionItems(
+		{
+			order_id: orderRow.order_id,
+			customer: {
+				customer_id: customer?.customer_id,
+				first_name: customer?.first_name || "",
+				last_name: customer?.last_name || "",
+				phone: customer?.phone_number?.toString() || "",
+				email: customer?.email,
+			},
+			location_id: orderRow.location_id,
+			method_id: orderRow.order_method,
+			type_id: orderRow.order_type_id,
+			time_placed: placedAt ?? new Date(),
+			time_requested: orderRow.time_requested,
+			items: versionedItems,
+			versioned_items: versionedItems,
+			order_status: orderRow.order_status ?? 0,
+			charges: versionedCharges,
+			versioned_charges: versionedCharges,
+			version_code: currentVersion,
+		} as Order,
+		{ includeRemoved: false },
+	);
 
 	return {
 		order_id: orderRow.order_id,
@@ -200,8 +249,13 @@ const mapOrderRow = (orderRow: any): Order => {
 		service_fee: orderRow.service_fee ?? undefined,
 		discount: orderRow.discount ?? undefined,
 		items,
+		versioned_items: versionedItems,
 		promo_code: orderRow.promo_code,
-		charges: orderRow.charges,
+		charges: versionedCharges,
+		versioned_charges: versionedCharges,
+		revision: orderRow.revision ?? 1,
+		version_code: currentVersion,
+		updated_at: orderRow.updated_at ?? undefined,
 	};
 };
 
@@ -658,6 +712,76 @@ const useOrderStore = create<OrderState>()(
 							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							throw error;
 						}
+					},
+
+					previewPosOrderModification: async (orderOverride?: Order) => {
+						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
+						const expectedRevision = cartOrder.revision;
+						if (!cartOrder.order_id) {
+							throw new Error("No source order selected for modification.");
+						}
+						if (expectedRevision == null) {
+							throw new Error("Missing order revision for modification.");
+						}
+
+						const headers = await getAuthHeaders();
+						const response = await fetch(
+							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify/preview`,
+							{
+								method: "POST",
+								headers,
+								body: JSON.stringify({
+									order: cartOrder,
+									expectedRevision,
+								}),
+							},
+						);
+
+						if (!response.ok) {
+							const err = await response.json();
+							throw new Error(err.error || `Server error: ${response.status}`);
+						}
+
+						return await response.json();
+					},
+
+					commitPosOrderModification: async (
+						confirmedPaymentImpact: OrderModifyPaymentAction,
+						orderOverride?: Order,
+					) => {
+						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
+						const expectedRevision = cartOrder.revision;
+						if (!cartOrder.order_id) {
+							throw new Error("No source order selected for modification.");
+						}
+						if (expectedRevision == null) {
+							throw new Error("Missing order revision for modification.");
+						}
+
+						const headers = await getAuthHeaders();
+						const response = await fetch(
+							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
+							{
+								method: "POST",
+								headers,
+								body: JSON.stringify({
+									order: cartOrder,
+									expectedRevision,
+									confirmedPaymentImpact,
+								}),
+							},
+						);
+
+						const data = await response.json();
+						if (!response.ok) {
+							throw new Error(data.error || `Server error: ${response.status}`);
+						}
+
+						if (data?.order) {
+							get().updateOrder(data.order);
+						}
+
+						return data as OrderModifyCommitResponse;
 					},
 
 					setDateRange: (start: Date, end: Date) => {

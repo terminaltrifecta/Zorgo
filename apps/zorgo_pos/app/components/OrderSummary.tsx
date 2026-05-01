@@ -1,4 +1,4 @@
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { aggergateCharges, Order, OrderItem } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
@@ -155,12 +155,15 @@ function OrderSummaryLineItem({
             .join(", ") ?? "";
 
     return (
-        <View className="flex-row mb-8">
-            <Text className="text-xl font-bold mr-2.5 text-white">
-                {item.quantity} x
-            </Text>
+        <View className="flex-row mb-2 ">
 
             <View className="flex-1">
+                <Text className="text-xl font-bold b text-white">
+                    {item.quantity} x
+                </Text>
+            </View>
+
+            <View className="flex-[4]">
                 <Text className="text-xl font-semibold text-white">
                     {item.name}
                 </Text>
@@ -198,6 +201,8 @@ function OrderSummaryLineItem({
                     ) : null}
                 </View>
             </View>
+
+
         </View>
     );
 }
@@ -330,7 +335,7 @@ function OrderSummaryHeader({
     onOpenInfo: () => void;
 }) {
     return (
-        <View className="flex-row justify-between items-center">
+        <View className="flex-row justify-between items-center ">
             <View className="flex-1">
                 <Text className="text-2xl font-semibold text-white">
                     {order.customer.first_name +
@@ -364,20 +369,31 @@ function OrderSummaryHeader({
                 )}
             </View>
 
-            <Pressable onPress={onOpenInfo}>
+            <AnimatedButton
+                onPress={onOpenInfo}
+                className="rounded-full p-2 items-center justify-center"
+                innerStyle={{
+                    backgroundColor: "rgb(102, 102, 102)",
+                    borderWidth: 0,
+                    elevation: 10,
+                    shadowRadius: 1,
+                    shadowOpacity: 1,
+                }}
+
+            >
                 <MoreVert
                     width={24}
                     height={24}
                     strokeWidth={2}
                     color="white"
                 />
-            </Pressable>
+            </AnimatedButton>
         </View>
     );
 }
 
 const BOTTOM_ACTION_ROW_CLASS =
-    "py-[18px] px-4 border-2 border-faintWhite rounded-xl h-14 flex-row items-center gap-3 w-full justify-start min-h-[56px]";
+    "py-3 px-4 rounded-xl flex-row items-center gap-3 w-full justify-start min-h-[56px]";
 
 function OrderSummaryBottomActionFooter({
     primaryColor,
@@ -409,7 +425,7 @@ function OrderSummaryBottomActionFooter({
                         borderWidth: 2,
                         borderColor: "rgba(255,255,255,0.22)",
                     }}
-                    onPress={onPay}
+                    onPress={() => { onPay() }}
                 >
                     <CreditCard
                         width={20}
@@ -432,7 +448,7 @@ function OrderSummaryBottomActionFooter({
                         borderWidth: 2,
                         borderColor: "rgba(52, 211, 153, 0.85)",
                     }}
-                    onPress={onCompleteOrder}
+                    onPress={() => { onCompleteOrder }}
                 >
                     <Check
                         width={20}
@@ -445,32 +461,6 @@ function OrderSummaryBottomActionFooter({
                     </Text>
                 </AnimatedButton>
             )}
-        </View>
-    );
-}
-
-function OrderSummaryScrollDownHintOverlay({
-    visible,
-    fabBottomOffset,
-}: {
-    visible: boolean;
-    fabBottomOffset: number;
-}) {
-    if (!visible) {
-        return null;
-    }
-    return (
-        <View
-            pointerEvents="none"
-            className="absolute right-3.5 z-[2] bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
-            style={{ bottom: fabBottomOffset, elevation: 0 }}
-        >
-            <NavArrowDown
-                width={25}
-                height={25}
-                strokeWidth={3}
-                color="white"
-            />
         </View>
     );
 }
@@ -550,9 +540,6 @@ const OrderSummary = ({
         setOrderInfoModalOpen(true);
     }, []);
 
-    const fabBottomOffset =
-        14 + (showBottomActionFooter ? bottomActionFooterHeight : 0);
-
     const handleCompleteOrder = useCallback(() => {
         void completeOrder(order.order_id);
     }, [completeOrder, order.order_id]);
@@ -560,11 +547,15 @@ const OrderSummary = ({
     return (
         <View
             className={twMerge(
-                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink min-h-0",
+                `bg-darkerBg rounded-2xl
+                 overflow-hidden
+                  border-2 border-[rgba(255,255,255,0.25)]
+                   grow-0 shrink min-h-0
+                   w-[100%]
+                   `,
                 isKitchenComplete && "opacity-60",
             )}
             style={{
-                width: ORDER_SUMMARY_CARD_WIDTH_PX,
                 elevation: 10,
                 ...(containerMaxHeight
                     ? { maxHeight: containerMaxHeight }
@@ -576,26 +567,21 @@ const OrderSummary = ({
                 open={orderInfoModalOpen}
                 setOpen={setOrderInfoModalOpen}
             />
-            <Pressable
-                onPress={openOrderInfo}
-                accessibilityRole="button"
-                accessibilityLabel="Order details"
+            <View
+                className="p-5 bg-lighterBg"
+                onLayout={(e) =>
+                    setHeaderHeight(e.nativeEvent.layout.height)
+                }
             >
-                <View
-                    className="p-5 bg-lighterBg"
-                    onLayout={(e) =>
-                        setHeaderHeight(e.nativeEvent.layout.height)
-                    }
-                >
-                    <OrderSummaryHeader
-                        order={order}
-                        isUnpaid={isUnpaid}
-                        isHistorical={isHistorical}
-                        isPaid={isPaid}
-                        onOpenInfo={openOrderInfo}
-                    />
-                </View>
-            </Pressable>
+                <OrderSummaryHeader
+                    order={order}
+                    isUnpaid={isUnpaid}
+                    isHistorical={isHistorical}
+                    isPaid={isPaid}
+                    onOpenInfo={openOrderInfo}
+
+                />
+            </View>
 
             <ScrollView
                 className="min-h-0"
@@ -669,10 +655,7 @@ const OrderSummary = ({
                 />
             )}
 
-            <OrderSummaryScrollDownHintOverlay
-                visible={showScrollDownHint}
-                fabBottomOffset={fabBottomOffset}
-            />
+
         </View>
     );
 };

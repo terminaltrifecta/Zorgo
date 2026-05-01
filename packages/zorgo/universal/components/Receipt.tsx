@@ -14,6 +14,7 @@ import type {
 } from "../interfaces";
 import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
 import { getOrderMethod } from "../utils/orderUtils";
+import { getCurrentVersionItems, getOrderVersionCode } from "../utils/orderUtils";
 import {
 	fontFamilyMap,
 	formatPhone,
@@ -39,6 +40,11 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const dueAt = order.time_requested // time that its due
 		? new Date(order.time_requested)
 		: addMinutes(order.time_placed, 20);
+	const versionCode = getOrderVersionCode(order as any);
+	const receiptItems =
+		versionCode > 1
+			? getCurrentVersionItems(order as any, { includeRemoved: true })
+			: order.items;
 
 	// Calculate totals from charges
 	// TODO: Before we move into different states, pull the tax from a shared source
@@ -81,6 +87,11 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 							{order.order_id}
 						</span>
 					)}
+					{versionCode > 1 && (
+						<span className={twMerge(sizes.headerText, "font-black text-red-700")}>
+							MODIFIED v{versionCode}
+						</span>
+					)}
 					{header.show_logo && logo && global.text_alignment !== "center" && (
 						<img src={logo} alt="Logo" className="w-12 h-12 object-contain" />
 					)}
@@ -119,7 +130,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 
 			{/* Body Section - Items */}
 			<div className="flex flex-col gap-3">
-				{order.items.map((item, idx) => (
+				{receiptItems.map((item, idx) => (
 					<>
 						<ReceiptItem
 							key={idx}
@@ -209,6 +220,8 @@ function ReceiptItem({
 	compactView,
 	alignment,
 }: ReceiptItemProps) {
+	const isRemoved = item.change_type === "removed";
+	const isAdded = item.change_type === "added";
 	// all removed components
 	const removals =
 		item.components
@@ -226,12 +239,24 @@ function ReceiptItem({
 					"flex flex-row",
 					alignment === "center" ? "justify-center gap-4" : "justify-between",
 				)}>
-				<div className="flex gap-2 items-baseline font-bold">
+				<div
+					className={twMerge(
+						"flex gap-2 items-baseline font-bold",
+						isRemoved && "line-through text-gray-400",
+						isAdded && "font-black",
+					)}>
 					<span className={sizes.itemQuantity}>{item.quantity} x</span>
 					<span className={sizes.itemName}>{item.name}</span>
 				</div>
 				{showPrices && (
-					<span className={sizes.price}>{formatPrice(price)}</span>
+					<span
+						className={twMerge(
+							sizes.price,
+							isRemoved && "line-through text-gray-400",
+							isAdded && "font-black",
+						)}>
+						{formatPrice(price)}
+					</span>
 				)}
 			</div>
 

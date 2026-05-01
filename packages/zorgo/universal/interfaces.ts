@@ -52,6 +52,20 @@ export interface Location {
   sunday_close?: string;
 }
 
+export interface Employee {
+  employee_id: number;
+  first_name: string;
+  last_name: string;
+  phone_number: number;
+  pin: number;
+  display_name: string;
+  franchise_id: number;
+  email: string;
+  config?: Record<string, unknown> | null;
+  user_id?: string | null;
+  pay_rate?: number | null;
+}
+
 // Helper to get location display name
 export function getLocationDisplayName(location: Location): string {
 	return location.name || "Unnamed Location";
@@ -374,39 +388,89 @@ export interface OrderMeta {
 }
 
 export interface Order {
-	order_id: number;
-	customer: Customer;
-	location_id: number;
-	method_id: number; // kiosk, pos, etc
-	type_id: number; // delivery, pickup, dine-in
-	time_placed: Date; // Unix timestamp
-	time_requested?: number;
-	items: OrderItem[];
-	order_status: number;
-	promo_code?: string;
-	charges: Charge[];
-	subtotal?: number;
-	total?: number;
-	tax?: number;
-	service_fee?: number;
-	discount?: number;
-	meta?: OrderMeta;
+  order_id: number;
+  customer: Customer;
+  location_id: number;
+  method_id: number; // kiosk, pos, etc
+  type_id: number; // delivery, pickup, dine-in
+  time_placed: Date; // Unix timestamp
+  time_requested?: number;
+  items: OrderItem[];
+  order_status: number;
+  promo_code?: string;
+  charges: Charge[];
+  subtotal?: number;
+  total?: number;
+  tax?: number;
+  service_fee?: number;
+  discount?: number;
+  meta?: OrderMeta;
+  revision?: number;
+  version_code?: number;
+  updated_at?: Date | string;
+  versioned_items?: OrderItem[];
+  versioned_charges?: Charge[];
 }
 
 export interface Charge {
-	id?: number;
-	order_id?: number;
-	total: number;
-	subtotal: number;
-	tax: number;
-	tip?: number;
-	discount?: number;
-	service_fee?: number;
-	charge_id?: string;
-	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
-	created_at?: Date;
-	payment_method?: string;
-	refund_amount?: number;
+  id?: number;
+  order_id?: number;
+  version_code?: number;
+  total: number;
+  subtotal: number;
+  tax: number;
+  tip?: number;
+  discount?: number;
+  service_fee?: number;
+  charge_id?: string;
+  charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
+  created_at?: Date;
+  payment_method?: string;
+  refund_amount?: number;
+  refunded_at?: Date | string;
+  refund_id?: string;
+  drawer_session_id?: number;
+}
+
+export type OrderModifyPaymentAction =
+  | "none"
+  | "collect_additional_payment"
+  | "refund_processed"
+  | "cash_payout_required";
+
+export interface OrderModifyPaymentImpact {
+  amount_already_paid: number;
+  updated_total: number;
+  delta_cents: number;
+  requires_confirmation: boolean;
+  action: OrderModifyPaymentAction;
+  message: string;
+  overpaid_cash_requires_drawer?: boolean;
+}
+
+export interface OrderModifyPreviewRequest {
+  order: Order;
+  expectedRevision?: number;
+  clientEditSessionId?: string;
+}
+
+export interface OrderModifyCommitRequest
+  extends OrderModifyPreviewRequest {
+  confirmedPaymentImpact?: OrderModifyPaymentAction;
+}
+
+export interface OrderModifyPreviewResponse {
+  order: Order;
+  paymentImpact: OrderModifyPaymentImpact;
+  requiresConfirmation: boolean;
+}
+
+export interface OrderModifyCommitResponse
+  extends OrderModifyPreviewResponse {
+  paymentAction: OrderModifyPaymentAction;
+  didRefund: boolean;
+  didVoidPendingCharges: boolean;
+  cashPayoutAmount?: number;
 }
 
 export interface Promotion {

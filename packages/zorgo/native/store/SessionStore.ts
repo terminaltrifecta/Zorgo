@@ -10,13 +10,17 @@ import { Platform } from "react-native";
 import LogStore from "../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
-import { DeviceRecord } from "../../universal/interfaces";
+import { DeviceRecord, Employee } from "../../universal/interfaces";
 import DeviceStore from "./DeviceStore";
 import {
 	fetchDeviceCredentials,
 	getDeviceSecret,
 	type DeviceCredentialsResponse,
 } from "../utils/deviceAuth";
+
+const EMPLOYEE_SELECT_COLUMNS =
+	"employee_id, first_name, last_name, phone_number, pin, display_name, franchise_id, email, config, user_id, pay_rate";
+export const EMPLOYEE_PHONE_EXISTS_ERROR = "EMPLOYEE_PHONE_EXISTS";
 
 function generateSessionId(): string {
 	const hex = () => Math.random().toString(16).slice(2);
@@ -25,6 +29,9 @@ function generateSessionId(): string {
 
 interface SessionState {
 	user: User | null;
+	activeEmployee: Employee | null;
+	employees: Employee[];
+	employeeFranchiseId: number | null;
 	sessionId: string;
 	logLevel: number;
 	authBootstrapStatus:
@@ -45,6 +52,19 @@ interface SessionState {
 	};
 
 	getUser: () => User | null;
+	setActiveEmployee: (employee?: Employee | null) => void;
+	clearActiveEmployee: () => void;
+	fetchEmployeesForFranchise: (franchiseId: number) => Promise<Employee[]>;
+	resolveEmployeeFranchiseId: (device?: DeviceRecord | null) => Promise<number | null>;
+	upsertEmployee: (input: {
+		firstName: string;
+		lastName: string;
+		displayName: string;
+		email: string;
+		phoneNumber: string;
+		pin: string;
+		franchiseId: number;
+	}) => Promise<Employee>;
 
 	timeInitialized: Date;
 
@@ -67,6 +87,9 @@ export const useSessionStore = create<SessionState>()(
 	persist(
 		(set, get) => ({
 			user: null,
+			activeEmployee: null,
+			employees: [],
+			employeeFranchiseId: null,
 			sessionId: generateSessionId(),
 			timeInitialized: new Date(),
 			logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
@@ -81,11 +104,26 @@ export const useSessionStore = create<SessionState>()(
 
 				try {
 					await get().resolveDeviceSession(passedDevice ?? DeviceStore.getState().device);
+					const franchiseId = await get().resolveEmployeeFranchiseId(
+						passedDevice ?? DeviceStore.getState().device,
+					);
+
+					if (franchiseId) {
+						await get().fetchEmployeesForFranchise(franchiseId);
+					} else {
+						set({ employees: [], employeeFranchiseId: null });
+					}
 				} catch (error) {
 					console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
 					LogStore.getState().error("[Session] getSession crash: " + (error instanceof Error ? error.message : String(error)));
 					LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)), true);
-					set({ user: null, authBootstrapStatus: "error" });
+					set({
+						user: null,
+						activeEmployee: null,
+						employees: [],
+						employeeFranchiseId: null,
+						authBootstrapStatus: "error",
+					});
 				}
 			},
 
@@ -142,6 +180,165 @@ export const useSessionStore = create<SessionState>()(
 
 			// no dependencies
 			getUser: () => get().user,
+
+			setActiveEmployee: (employee) => {
+				set({ activeEmployee: employee ?? null });
+			},
+
+			clearActiveEmployee: () => {
+				set({ activeEmployee: null });
+			},
+
+			fetchEmployeesForFranchise: async (franchiseId) => {
+				const { data, error } = await supabase
+					.from("employees")
+					.select(EMPLOYEE_SELECT_COLUMNS)
+					.eq("franchise_id", franchiseId)
+					.order("display_name", { ascending: true });
+
+				if (error) {
+					throw error;
+				}
+
+				const employees = (data ?? []) as Employee[];
+				set({ employees, employeeFranchiseId: franchiseId });
+				return employees;
+			},
+
+			resolveEmployeeFranchiseId: async (device) => {
+				const currentDevice = device ?? DeviceStore.getState().device;
+				if (!currentDevice?.location_id) {
+					return null;
+				}
+
+				const { data, error } = await supabase
+					.from("locations")
+					.select("franchise_id")
+					.eq("location_id", currentDevice.location_id)
+					.maybeSingle();
+
+				if (error) {
+					throw error;
+				}
+
+				return data?.franchise_id ? Number(data.franchise_id) : null;
+			},
+
+			upsertEmployee: async (input) => {
+				const franchiseId = Number(input.franchiseId);
+				const phoneDigits = input.phoneNumber.replace(/\D/g, "");
+				const normalizedEmail = input.email.replace(/\s+/g, "").toLowerCase();
+				const normalizedPhone = Number(phoneDigits);
+				const normalizedPin = Number(input.pin);
+
+				if (!franchiseId) {
+					throw new Error("No franchise selected");
+				}
+				if (!normalizedEmail) {
+					throw new Error("Email is required");
+				}
+				if (!input.displayName.trim()) {
+					throw new Error("Display name is required");
+				}
+				if (!Number.isFinite(normalizedPhone) || phoneDigits.length !== 10) {
+					throw new Error("Phone number is invalid");
+				}
+				if (!Number.isInteger(normalizedPin) || normalizedPin < 0 || normalizedPin > 9999) {
+					throw new Error("PIN is invalid");
+				}
+
+				const { data: existingByEmail, error: emailLookupError } = await supabase
+					.from("employees")
+					.select(EMPLOYEE_SELECT_COLUMNS)
+					.eq("franchise_id", franchiseId)
+					.ilike("email", normalizedEmail)
+					.limit(1)
+					.maybeSingle();
+
+				if (emailLookupError) {
+					throw emailLookupError;
+				}
+
+				const { data: existingByPhone, error: phoneLookupError } = await supabase
+					.from("employees")
+					.select(EMPLOYEE_SELECT_COLUMNS)
+					.eq("franchise_id", franchiseId)
+					.eq("phone_number", normalizedPhone)
+					.limit(1)
+					.maybeSingle();
+
+				if (phoneLookupError) {
+					throw phoneLookupError;
+				}
+
+				if (
+					existingByPhone?.employee_id &&
+					Number(existingByPhone.employee_id) !== Number(existingByEmail?.employee_id)
+				) {
+					throw new Error(EMPLOYEE_PHONE_EXISTS_ERROR);
+				}
+
+				const displayName = input.displayName.trim();
+				const payload = {
+					first_name: input.firstName.trim(),
+					last_name: input.lastName.trim(),
+					phone_number: normalizedPhone,
+					pin: normalizedPin,
+					display_name: displayName,
+					franchise_id: franchiseId,
+					email: normalizedEmail,
+				};
+
+				let savedEmployee: Employee | null = null;
+
+				if (existingByEmail?.employee_id) {
+					const { data, error } = await supabase
+						.from("employees")
+						.update(payload)
+						.eq("employee_id", existingByEmail.employee_id)
+						.select(EMPLOYEE_SELECT_COLUMNS)
+						.single();
+
+					if (error) {
+						throw error;
+					}
+
+					savedEmployee = data as Employee;
+				} else {
+					const { data: latestEmployee, error: latestEmployeeError } = await supabase
+						.from("employees")
+						.select("employee_id")
+						.order("employee_id", { ascending: false })
+						.limit(1)
+						.maybeSingle();
+
+					if (latestEmployeeError) {
+						throw latestEmployeeError;
+					}
+
+					const { data, error } = await supabase
+						.from("employees")
+						.insert({
+							employee_id: Number(latestEmployee?.employee_id ?? 0) + 1,
+							...payload,
+						})
+						.select(EMPLOYEE_SELECT_COLUMNS)
+						.single();
+
+					if (error) {
+						throw error;
+					}
+
+					savedEmployee = data as Employee;
+				}
+
+				const employees = await get().fetchEmployeesForFranchise(franchiseId);
+				return (
+					employees.find(
+						(employee) => Number(employee.employee_id) === Number(savedEmployee?.employee_id),
+					) ?? savedEmployee
+				);
+			},
 
 			// no dependencies
 			signIn: async () => {
@@ -257,6 +454,9 @@ export const useSessionStore = create<SessionState>()(
 
 				set({
 					user: null,
+					activeEmployee: null,
+					employees: [],
+					employeeFranchiseId: null,
 				});
 			},
 
@@ -267,7 +467,12 @@ export const useSessionStore = create<SessionState>()(
 				if (error) {
 					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
 					LogStore.getState().error("[Session] Recovery failed: " + error.message);
-					set({ user: null });
+					set({
+						user: null,
+						activeEmployee: null,
+						employees: [],
+						employeeFranchiseId: null,
+					});
 				} else {
 					const user = data.session?.user ?? null;
 					set({ user });
@@ -284,7 +489,12 @@ export const useSessionStore = create<SessionState>()(
 
 					if (user) {
 						await supabase.auth.signOut({ scope: "local" });
-						set({ user: null });
+						set({
+							user: null,
+							activeEmployee: null,
+							employees: [],
+							employeeFranchiseId: null,
+						});
 					}
 				}
 
@@ -298,7 +508,13 @@ export const useSessionStore = create<SessionState>()(
 					}
 				}
 
-				set({ user: null, authBootstrapStatus: "activation_required" });
+				set({
+					user: null,
+					activeEmployee: null,
+					employees: [],
+					employeeFranchiseId: null,
+					authBootstrapStatus: "activation_required",
+				});
 			},
 
 			isCurrentDeviceUser: (user, device) => {
@@ -387,7 +603,12 @@ export const useSessionStore = create<SessionState>()(
 							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
 							LogStore.getState().warn("[Session] Signed out");
 							trackPosTelemetry("auth", "signed_out");
-							set({ user: null });
+							set({
+								user: null,
+								activeEmployee: null,
+								employees: [],
+								employeeFranchiseId: null,
+							});
 
 							if (get().manualSignOutInFlight) {
 								set({ authBootstrapStatus: "activation_required" });
@@ -426,7 +647,7 @@ export const useSessionStore = create<SessionState>()(
 			// getter
 			getTimeInitialized: () => get().timeInitialized,
 
-			resetSession: () => set({ sessionId: generateSessionId() }),
+			resetSession: () => set({ sessionId: generateSessionId(), activeEmployee: null }),
 		}),
 		{
 			name: "session-2",
