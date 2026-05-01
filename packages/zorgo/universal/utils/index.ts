@@ -2,6 +2,7 @@ export {
   calculateOrderTotal,
   calculateItemPrice,
   aggergateCharges,
+  getSuccessfulCharges,
   getPromoDiscount,
   calculatePromoDiscount,
   TAX_RATE,

@@ -29,6 +29,7 @@ function normalizeOrderForEditComparison(order: Order | undefined | null) {
 		location_id: order.location_id ?? 0,
 		type_id: order.type_id ?? 0,
 		time_requested: order.time_requested ?? null,
+		server_id: order.server_id ?? null,
 		promo_code: order.promo_code ?? null,
 		items: (order.items ?? []).map((item) => ({
 			item_id: item.item_id,
@@ -91,6 +92,7 @@ interface CartState {
 
 	setLocationId: (location_id: number) => void;
 	setOrderType: (type_id: number) => void;
+	setServerId: (serverId: number | null | undefined) => void;
 
 	getOrderTotal: () => number;
 
@@ -229,6 +231,17 @@ const useCartStore = create<CartState>()(
 						state.workingOrder.type_id = normalizeOrderType(type_id);
 					}),
 
+				setServerId: (serverId: number | null | undefined) =>
+					set((state) => {
+						if (serverId === undefined || serverId === null) {
+							state.workingOrder.server_id = undefined;
+							return;
+						}
+						const n = Number(serverId);
+						state.workingOrder.server_id =
+							Number.isInteger(n) && n > 0 ? n : undefined;
+					}),
+
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
 						state.workingOrder.promo_code = code;
@@ -251,6 +264,7 @@ const useCartStore = create<CartState>()(
 							},
 							items: [],
 							promo_code: undefined,
+							server_id: undefined,
 						},
 						editSession: null,
 						selectedTip: undefined,
@@ -306,6 +320,7 @@ const useCartStore = create<CartState>()(
 								charges: [],
 								revision: undefined,
 								updated_at: undefined,
+								server_id: undefined,
 							};
 						}
 					}),
@@ -331,6 +346,7 @@ const useCartStore = create<CartState>()(
 							charges: [],
 							revision: undefined,
 							updated_at: undefined,
+							server_id: undefined,
 						},
 						editSession: null,
 						selectedTip: undefined,

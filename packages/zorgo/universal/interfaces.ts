@@ -367,6 +367,7 @@ export interface Order {
   updated_at?: Date | string;
   versioned_items?: OrderItem[];
   versioned_charges?: Charge[];
+  server_id?: number | null;
 }
 
 export interface Charge {
@@ -580,19 +581,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
   | {
-      id: number;
-      metricId: number;
-      type: "graph";
-      title: string;
-      propertyIndex: number;
-      stat: MetricStatsProperty;
-    }
+    id: number;
+    metricId: number;
+    type: "graph";
+    title: string;
+    propertyIndex: number;
+    stat: MetricStatsProperty;
+  }
   | {
-      id: number;
-      metricId: number;
-      type: "list";
-      title: string;
-    };
+    id: number;
+    metricId: number;
+    type: "list";
+    title: string;
+  };
 
 export interface RawStats {
   min: number;

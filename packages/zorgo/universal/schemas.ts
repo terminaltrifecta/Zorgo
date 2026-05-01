@@ -163,6 +163,7 @@ export const OrderSchema = z.object({
 	versioned_charges: z.array(ChargeSchema).nullish(),
 	subtotal: z.number().nullish(),
 	version_code: z.number().nullish(),
+	server_id: z.number().int().positive().nullish(),
 });
 
 export type OrderConfig = z.infer<typeof OrderSchema>;

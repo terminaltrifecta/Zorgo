@@ -13,6 +13,7 @@ export default function AwaitingAction({ handleCancel,
     selectedPaymentMethod,
     cardIntentLoading,
     handlePayLater,
+    onPrintBill,
     pageState,
     stillOwed
 }: {
@@ -24,6 +25,7 @@ export default function AwaitingAction({ handleCancel,
     selectedPaymentMethod: "cash" | "card" | null;
     cardIntentLoading: boolean;
     handlePayLater: () => void;
+    onPrintBill: () => void;
     pageState: string;
     stillOwed: number;
 }) {
@@ -49,6 +51,7 @@ export default function AwaitingAction({ handleCancel,
                         handleProceedToPayment={handleCardAmountPicker}
                         cardIntentLoading={cardIntentLoading}
                         onPayLater={handlePayLater}
+                        onPrintBill={onPrintBill}
                     />
                 )}
                 {pageState === "choose_amount" && selectedPaymentMethod && (

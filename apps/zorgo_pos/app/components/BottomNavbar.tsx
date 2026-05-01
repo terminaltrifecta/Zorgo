@@ -7,6 +7,8 @@ import {
     Pressable,
     ActivityIndicator,
     Alert,
+    Modal,
+    ScrollView,
     type ViewStyle,
 } from "react-native";
 import { router, usePathname } from "expo-router";
@@ -29,7 +31,9 @@ import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { SessionStore } from "@zorgo/native/store";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
+import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
 
@@ -169,7 +173,31 @@ function NavbarNavLink({
 
 // --- page-specific toolbars ---
 
+function getEmployeeDisplayLabel(employee: Employee): string {
+    const display = employee.display_name?.trim();
+    if (display) {
+        return display;
+    }
+    const name = `${employee.first_name} ${employee.last_name}`.trim();
+    return name || "Employee";
+}
+
 const MenuPageButtons = () => {
+    const employees = SessionStore((state) => state.employees);
+    const [waiterPickerOpen, setWaiterPickerOpen] = useState(false);
+    const serverId = CartStore((state) => state.workingOrder.server_id);
+    const setServerId = CartStore((state) => state.setServerId);
+
+    const selectedWaiter = useMemo(() => {
+        if (serverId == null || !Number.isInteger(Number(serverId)) || Number(serverId) <= 0) {
+            return null;
+        }
+        return (
+            employees.find((e) => Number(e.employee_id) === Number(serverId)) ??
+            null
+        );
+    }, [employees, serverId]);
+
     const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
     const [waitingForDrawerSession, setWaitingForDrawerSession] =
         useState(false);
@@ -395,7 +423,71 @@ const MenuPageButtons = () => {
                 requireAction
             />
 
+            <Modal
+                visible={waiterPickerOpen}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setWaiterPickerOpen(false)}
+            >
+                <Pressable
+                    className="flex-1 bg-[rgba(0,0,0,0.3)] justify-center items-center p-6"
+                    onPress={() => setWaiterPickerOpen(false)}
+                >
+                    <View
+                        className="bg-primaryBg rounded-3xl border-2 border-faintWhite w-full max-w-md overflow-hidden"
+                        style={{ elevation: 10, maxHeight: "70%" }}
+                    >
+                        <Text className="text-white text-2xl font-semibold p-4 text-center border-b border-faintWhite">
+                            Choose waiter(ess)
+                        </Text>
+                        <ScrollView
+                            className="max-h-96"
+                            keyboardShouldPersistTaps="handled"
+                        >
+                            {employees.length === 0 ? (
+                                <Text className="text-white/70 text-lg p-6 text-center">
+                                    No employees in session
+                                </Text>
+                            ) : (
+                                employees.map((employee) => (
+                                    <Pressable
+                                        key={String(employee.employee_id)}
+                                        className="border-b border-faintWhite px-5 py-4 active:bg-lighterBg"
+                                        onPress={() => {
+                                            setServerId(employee.employee_id);
+                                            setWaiterPickerOpen(false);
+                                        }}
+                                    >
+                                        <Text className="text-white text-xl">
+                                            {getEmployeeDisplayLabel(employee)}
+                                        </Text>
+                                    </Pressable>
+                                ))
+                            )}
+                        </ScrollView>
+                    </View>
+                </Pressable>
+            </Modal>
+
             <View className="flex-row items-center gap-4 flex-1 justify-end">
+                <BottomNavButton
+                    className={MENU_ORDER_PILL_CLASS}
+                    onPress={() => setWaiterPickerOpen(true)}
+                    variant="pressable"
+                >
+                    <Text
+                        className={twMerge(
+                            "text-xl font-semibold",
+                            selectedWaiter ? "text-white" : "text-white/60",
+                        )}
+                        numberOfLines={1}
+                    >
+                        {selectedWaiter
+                            ? getEmployeeDisplayLabel(selectedWaiter)
+                            : "choose waiter(ess)"}
+                    </Text>
+                </BottomNavButton>
+
                 <BottomNavButton
                     className={twMerge(
                         MENU_ORDER_PILL_CLASS,

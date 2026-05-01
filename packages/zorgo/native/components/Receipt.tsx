@@ -10,12 +10,15 @@ import { getCurrentVersionItems, getOrderVersionCode } from "../../universal/uti
 import {
   aggergateCharges,
   calculateItemPrice,
+  getSuccessfulCharges,
 } from "../../universal/utils/priceUtils";
 import {
   fontFamilyMap,
   formatPhone,
   formatPrice,
+  receiptLineItemKey,
   sizeStyles,
+  sortReceiptLineItems,
 } from "../../universal/utils/receiptUtils";
 import { Image } from "./Image";
 
@@ -26,6 +29,7 @@ import usePrinterStore, {
 import LogStore from "../../universal/store/LogStore";
 import { buildPosSignal } from "../utils/posHealthChecks";
 import { Charge } from "@shared";
+import type { OrderItem } from "../../universal/interfaces";
 
 interface ReceiptProps {
   order?: OrderConfig | null;
@@ -172,19 +176,23 @@ export default function Receipt({
     return isValid(parsed) ? parsed : addMinutes(order.time_placed, 20);
   })();
   const versionCode = getOrderVersionCode(order as any);
-  const receiptItems =
+  const receiptItemsRaw =
     versionCode > 1
       ? getCurrentVersionItems(order as any, { includeRemoved: true })
       : order.items;
+  const receiptItems = sortReceiptLineItems(
+    (receiptItemsRaw ?? []) as OrderItem[],
+  );
 
-  // Calculate totals from charges
-  const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
+  // Calculate totals from successful charges only (same rule as OrderSummary / payment).
+  // Including pending/failed/void rows double-counts against what the UI shows as collected.
+  const settledCharges = getSuccessfulCharges(order.charges as Charge[]);
   const fallbackSubtotal =
     order.subtotal ??
     order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  const charge = hasCharges
-    ? aggergateCharges(order.charges as Charge[])
+  const charge = settledCharges.length > 0
+    ? aggergateCharges(settledCharges)
     : {
       id: -1,
       subtotal: fallbackSubtotal,
@@ -331,8 +339,18 @@ export default function Receipt({
               const isAdded = item.change_type === "added";
 
               return (
-                <React.Fragment key={`${item.item_id}-${idx}`}>
+                <React.Fragment key={receiptLineItemKey(item, idx)}>
                   <View className="flex flex-col gap-0.5">
+                    {isAdded && (
+                      <Text className="text-xs font-black text-green-700 uppercase tracking-wide">
+                        Added
+                      </Text>
+                    )}
+                    {isRemoved && (
+                      <Text className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                        Removed
+                      </Text>
+                    )}
                     {/* Item name with quantity */}
                     <View
                       className={[

@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from "react-native";
-import { CashSolid, CreditCardSolid, Phone } from "iconoir-react-native";
+import { CashSolid, CreditCardSolid, Phone, Printer, Clock } from "iconoir-react-native";
 import { ActivityIndicator } from "react-native";
 
 export default function PaymentOptionButtons({
@@ -7,21 +7,27 @@ export default function PaymentOptionButtons({
     handleProceedToPayment,
     cardIntentLoading,
     onPayLater,
+    onPrintBill,
 }: {
     handleCashPayment: any;
     handleProceedToPayment: () => void;
     cardIntentLoading?: boolean;
     onPayLater: () => void;
+    onPrintBill: () => void;
 }) {
     return (
         <>
             <PaymentOptionButton text="Pay with Cash" onPress={handleCashPayment} icon={<CashSolid color="white" width={30} height={30} />} />
             <PaymentOptionButton text="Pay with Card" onPress={handleProceedToPayment} icon={cardIntentLoading ? <ActivityIndicator color="white" size="small" /> : <CreditCardSolid color="white" width={30} height={30} />} />
             <PaymentOptionButton
-                text="Mark as Call-In"
-                helperText="Save this unpaid order and collect payment later."
+                text="Print Bill"
+                onPress={onPrintBill}
+                icon={<Printer color="white" width={30} height={30} />}
+            />
+            <PaymentOptionButton
+                text="Pay Later"
                 onPress={onPayLater}
-                icon={<Phone color="white" width={30} height={30} />}
+                icon={<Clock color="white" width={30} height={30} />}
             />
 
         </>

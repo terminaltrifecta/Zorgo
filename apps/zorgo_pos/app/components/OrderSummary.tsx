@@ -1,5 +1,5 @@
-import { View, Text, ScrollView } from "react-native";
-import { aggergateCharges, Order, OrderItem } from "@zorgo";
+import { View, Text, ScrollView, type ViewStyle } from "react-native";
+import { aggergateCharges, CartStore, Order, OrderItem } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -13,6 +13,7 @@ import {
     Check,
     MoreVert,
     NavArrowDown,
+    Plus,
 } from "iconoir-react-native";
 import {
     useCallback,
@@ -392,8 +393,15 @@ function OrderSummaryHeader({
     );
 }
 
-const BOTTOM_ACTION_ROW_CLASS =
-    "py-3 px-4 rounded-xl flex-row items-center gap-3 w-full justify-start min-h-[56px]";
+/** Outer shell must use numeric `flex: 1` so AnimatedButton fills each half (see AnimatedButton innerLayoutFill). */
+const SPLIT_ACTION_OUTER: ViewStyle = {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+};
+
+const SPLIT_ACTION_INNER_CLASS =
+    "flex-1 flex-row items-center justify-center gap-2 rounded-xl px-3 py-3";
 
 function OrderSummaryBottomActionFooter({
     primaryColor,
@@ -402,6 +410,7 @@ function OrderSummaryBottomActionFooter({
     isPartiallyPaid,
     onPay,
     onCompleteOrder,
+    onAddItems,
     onLayoutHeight,
 }: {
     primaryColor: string;
@@ -410,56 +419,103 @@ function OrderSummaryBottomActionFooter({
     isPartiallyPaid: boolean;
     onPay: () => void;
     onCompleteOrder: () => void;
+    onAddItems: () => void;
     onLayoutHeight: (h: number) => void;
 }) {
+    const completeInner = {
+        backgroundColor: "rgba(16, 185, 129, 0.18)",
+        borderWidth: 2,
+        borderColor: "rgba(52, 211, 153, 0.85)",
+    } as const;
+
     return (
         <View
             className="border-t-2 border-[rgba(255,255,255,0.1)] px-5 py-4"
             onLayout={(e) => onLayoutHeight(e.nativeEvent.layout.height)}
         >
             {variant === "pay" ? (
-                <AnimatedButton
-                    className={BOTTOM_ACTION_ROW_CLASS}
-                    style={{
-                        backgroundColor: primaryColor,
-                        borderWidth: 2,
-                        borderColor: "rgba(255,255,255,0.22)",
-                    }}
-                    onPress={() => { onPay() }}
-                >
-                    <CreditCard
-                        width={20}
-                        height={20}
-                        strokeWidth={2}
-                        color={primaryTextColor}
-                    />
-                    <Text
-                        className="text-base font-bold"
-                        style={{ color: primaryTextColor }}
+                <View className="flex-row gap-3">
+                    <AnimatedButton
+                        style={SPLIT_ACTION_OUTER}
+                        className={SPLIT_ACTION_INNER_CLASS}
+                        innerStyle={{
+                            backgroundColor: primaryColor,
+                            borderWidth: 2,
+                            borderColor: "rgba(255,255,255,0.22)",
+                        }}
+                        onPress={onPay}
                     >
-                        {isPartiallyPaid ? "Pay rest" : "Pay"}
-                    </Text>
-                </AnimatedButton>
+                        <CreditCard
+                            width={20}
+                            height={20}
+                            strokeWidth={2}
+                            color={primaryTextColor}
+                        />
+                        <Text
+                            className="text-base font-bold"
+                            style={{ color: primaryTextColor }}
+                        >
+                            {isPartiallyPaid ? "Pay rest" : "Pay"}
+                        </Text>
+                    </AnimatedButton>
+                    <AnimatedButton
+                        style={SPLIT_ACTION_OUTER}
+                        className={SPLIT_ACTION_INNER_CLASS}
+                        innerStyle={{
+                            backgroundColor: "rgba(255,255,255,0.08)",
+                            borderWidth: 2,
+                            borderColor: "rgba(255,255,255,0.2)",
+                        }}
+                        onPress={onAddItems}
+                    >
+                        <Plus
+                            width={20}
+                            height={20}
+                            strokeWidth={2}
+                            color="white"
+                        />
+                        <Text className="text-base font-bold text-white">
+                            Add items
+                        </Text>
+                    </AnimatedButton>
+                </View>
             ) : (
-                <AnimatedButton
-                    className={BOTTOM_ACTION_ROW_CLASS}
-                    style={{
-                        backgroundColor: "rgba(16, 185, 129, 0.18)",
-                        borderWidth: 2,
-                        borderColor: "rgba(52, 211, 153, 0.85)",
-                    }}
-                    onPress={() => { onCompleteOrder }}
-                >
-                    <Check
-                        width={20}
-                        height={20}
-                        strokeWidth={2.5}
-                        color="rgb(167, 243, 208)"
-                    />
-                    <Text className="text-base font-bold text-white">
-                        Complete order
-                    </Text>
-                </AnimatedButton>
+                <View className="flex-row gap-3">
+                    <AnimatedButton
+                        style={SPLIT_ACTION_OUTER}
+                        className={SPLIT_ACTION_INNER_CLASS}
+                        innerStyle={completeInner}
+                        onPress={() => {
+                            void onCompleteOrder();
+                        }}
+                    >
+                        <Check
+                            width={20}
+                            height={20}
+                            strokeWidth={2.5}
+                            color="rgb(167, 243, 208)"
+                        />
+                        <Text className="text-base font-bold text-white">
+                            Complete order
+                        </Text>
+                    </AnimatedButton>
+                    <AnimatedButton
+                        style={SPLIT_ACTION_OUTER}
+                        className={SPLIT_ACTION_INNER_CLASS}
+                        innerStyle={completeInner}
+                        onPress={onAddItems}
+                    >
+                        <Plus
+                            width={20}
+                            height={20}
+                            strokeWidth={2}
+                            color="rgb(167, 243, 208)"
+                        />
+                        <Text className="text-base font-bold text-white">
+                            Add items
+                        </Text>
+                    </AnimatedButton>
+                </View>
             )}
         </View>
     );
@@ -543,6 +599,11 @@ const OrderSummary = ({
     const handleCompleteOrder = useCallback(() => {
         void completeOrder(order.order_id);
     }, [completeOrder, order.order_id]);
+
+    const handleAddItemsFromSummary = useCallback(() => {
+        CartStore.getState().startEditSession(order);
+        router.push("/menu" as Href);
+    }, [order, router]);
 
     return (
         <View
@@ -651,6 +712,7 @@ const OrderSummary = ({
                     isPartiallyPaid={isPartiallyPaid}
                     onPay={handlePayOrder}
                     onCompleteOrder={handleCompleteOrder}
+                    onAddItems={handleAddItemsFromSummary}
                     onLayoutHeight={setBottomActionFooterHeight}
                 />
             )}

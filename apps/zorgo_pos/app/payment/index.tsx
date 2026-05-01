@@ -14,6 +14,7 @@ import type { Order } from "@zorgo/universal";
 import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import { PrinterStore } from "@zorgo/native/store";
+import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useCashStore from "@zorgo/native/store/CashStore";
@@ -24,6 +25,7 @@ import CollectingPayment from "./_components/CollectingPayment";
 import NoOrder from "./_components/NoOrder";
 import Loading from "./_components/Loading";
 import AwaitingAction from "./_components/AwaitingAction";
+import CardTipStep from "./_components/CardTipStep";
 import { Charge } from "@zorgo/universal";
 
 if (Platform.OS !== "web") {
@@ -32,6 +34,7 @@ if (Platform.OS !== "web") {
 
 type PaymentState =
 	| "awaiting_action"
+	| "tip_selection"
 	| "choose_amount"
 	| "collecting_payment"
 	| "cash_payment"
@@ -225,11 +228,12 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 
 	// ── Handlers ─────────────────────────────────────────────────────────────
 	const handleCancel = useCallback(() => {
+		useCartStore.getState().setTip(0);
 		setCardClientSecret(null);
 		pendingCardRemainingBalanceRef.current = null;
 		setCardCollectionDisplayCents(null);
 		setSelectedPaymentMethod(null);
-		setPageState("awaiting_action"); // was: routing to "tip_selection" (ghost state)
+		setPageState("awaiting_action");
 	}, []);
 
 	const handleCashAmountPicker = useCallback(() => {
@@ -238,7 +242,12 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	}, []);
 
 	const handleCardAmountPicker = useCallback(() => {
+		useCartStore.getState().setTip(0);
 		setSelectedPaymentMethod("card");
+		setPageState("tip_selection");
+	}, []);
+
+	const handleContinueFromCardTip = useCallback(() => {
 		setPageState("choose_amount");
 	}, []);
 
@@ -300,6 +309,7 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 		setCardCollectionDisplayCents(null);
 		if (rem !== null && rem > 0) {
 			setStillOwed(rem);
+			useCartStore.getState().setTip(0);
 			setPageState("awaiting_action");
 			void refreshOrderFromServer();
 		} else {
@@ -312,6 +322,12 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 		useCartStore.getState().resetOrder();
 		router.replace("/");
 	}, [router]);
+
+	const handlePrintBill = useCallback(() => {
+		if (!order) return;
+		addToPrintQueue(order, true, { receiptType: "merchant" });
+		router.replace("/menu");
+	}, [order, router]);
 
 
 	const handleCashPayment = async (amountPaid: number) => {
@@ -399,6 +415,14 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	}
 
 	switch (pageState) {
+		case "tip_selection":
+			return (
+				<CardTipStep
+					subtotalCents={displayTotal}
+					onBack={handleCancel}
+					onContinue={handleContinueFromCardTip}
+				/>
+			);
 		case "collecting_payment":
 			return <CollectingPayment
 				cardClientSecret={cardClientSecret}
@@ -432,6 +456,7 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 				selectedPaymentMethod={selectedPaymentMethod}
 				cardIntentLoading={cardIntentLoading}
 				handlePayLater={handlePayLater}
+				onPrintBill={handlePrintBill}
 				pageState={pageState}
 				stillOwed={stillOwed}
 			/>

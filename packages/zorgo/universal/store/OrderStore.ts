@@ -678,6 +678,11 @@ const useOrderStore = create<OrderState>()(
 								order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING,
 								items: cartOrder.items,
 								promo_code: cartOrder.promo_code,
+								...(cartOrder.server_id != null &&
+								Number.isInteger(Number(cartOrder.server_id)) &&
+								Number(cartOrder.server_id) > 0
+									? { server_id: Number(cartOrder.server_id) }
+									: {}),
 								charges: [],
 								meta: {
 									ready_at: addMinutes(now, cartOrder.time_requested || ORDER_STORE_CONSTANTS.DEFAULTS.PREP_MINUTES),

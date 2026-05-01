@@ -68,6 +68,11 @@ export function calculateItemPrice(item: OrderItem): number {
 	return itemTotal;
 }
 
+/** Completed / captured charges only (matches POS order summary and payment math). */
+export function getSuccessfulCharges(charges: Charge[]): Charge[] {
+	return (charges ?? []).filter((c) => c.charge_status === 1);
+}
+
 // Aggregates multiple charges into a single "main" charge by summing numeric fields.
 export function aggergateCharges(charges: Charge[]): Charge {
 	const safeCharges = Array.isArray(charges) ? charges : [];

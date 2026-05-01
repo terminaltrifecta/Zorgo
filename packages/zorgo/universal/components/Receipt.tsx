@@ -12,14 +12,20 @@ import type {
 	Charge as ChargeInterface,
 	OrderItem as OrderItemInterface,
 } from "../interfaces";
-import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
+import {
+	aggergateCharges,
+	calculateItemPrice,
+	getSuccessfulCharges,
+} from "../utils/priceUtils";
 import { getOrderMethod } from "../utils/orderUtils";
 import { getCurrentVersionItems, getOrderVersionCode } from "../utils/orderUtils";
 import {
 	fontFamilyMap,
 	formatPhone,
 	formatPrice,
+	receiptLineItemKey,
 	sizeStyles,
+	sortReceiptLineItems,
 } from "../utils/receiptUtils";
 
 type OrderItem = z.infer<typeof OrderItemSchema>;
@@ -41,17 +47,17 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 		? new Date(order.time_requested)
 		: addMinutes(order.time_placed, 20);
 	const versionCode = getOrderVersionCode(order as any);
-	const receiptItems =
+	const receiptItemsRaw =
 		versionCode > 1
 			? getCurrentVersionItems(order as any, { includeRemoved: true })
 			: order.items;
+	const receiptItems = sortReceiptLineItems((receiptItemsRaw ?? []) as OrderItemInterface[]);
 
-	// Calculate totals from charges
-	// TODO: Before we move into different states, pull the tax from a shared source
-	const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
+	// Successful charges only — must match POS OrderSummary (pending rows were inflating totals).
+	const settledCharges = getSuccessfulCharges(order.charges as ChargeInterface[]);
 	const subtotal = order.subtotal ?? 0;
-	const charge = hasCharges
-		? aggergateCharges(order.charges as ChargeInterface[])
+	const charge = settledCharges.length > 0
+		? aggergateCharges(settledCharges)
 		: ChargeSchema.parse({
 				id: -1,
 				total: subtotal + Math.floor(subtotal * 0.06),
@@ -154,7 +160,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 			{/* Body Section - Items */}
 			<div className="flex flex-col gap-3">
 				{receiptItems.map((item, idx) => (
-					<React.Fragment key={`${item.item_id}-${idx}`}>
+					<React.Fragment key={receiptLineItemKey(item as OrderItemInterface, idx)}>
 						<ReceiptItem
 							item={item}
 							sizes={sizes}
@@ -375,6 +381,16 @@ function ReceiptItem({
 
 	return (
 		<div className="flex flex-col gap-0.5">
+			{isAdded && (
+				<div className="text-xs font-black uppercase tracking-wide text-green-700">
+					Added
+				</div>
+			)}
+			{isRemoved && (
+				<div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+					Removed
+				</div>
+			)}
 			{/* Item name with quantity */}
 			<div
 				className={twMerge(
