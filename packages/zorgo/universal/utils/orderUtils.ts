@@ -10,27 +10,6 @@ import {
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
-/**
- * Filters items to the current version. 
- * If includeRemoved is true, it returns all items for that version (for audit trails).
- * Otherwise, it filters out items with change_type 'removed'.
- */
-export function getCurrentVersionItems(
-	items: OrderItem[],
-	versionCode: number,
-	options?: { includeRemoved?: boolean },
-): OrderItem[] {
-	const includeRemoved = options?.includeRemoved ?? false;
-	const targetVersion = Number(versionCode) || 1;
-
-	return items.filter((item) => {
-		const itemVersion = Number(item.version_code) || 1;
-		if (itemVersion !== targetVersion) return false;
-		if (!includeRemoved && item.change_type === "removed") return false;
-		return true;
-	});
-}
-
 export function getOrderMethod(methodId: number): string {
 	switch (methodId) {
 		case 1:
@@ -221,12 +200,7 @@ export async function getOrder(
 				item_id: item.item_id,
 				base_item_id: item.items?.base_item_id,
 				order_item_id: orderItemId,
-				version_code: Number(item.version_code) || 1,
-				lineage_code:
-					item.lineage_code != null
-						? String(item.lineage_code)
-						: `legacy-${orderItemId}`,
-				change_type: item.change_type || "unchanged",
+				status: item.status ?? undefined,
 				name: item.items?.name || "",
 				quantity: item.quantity,
 				price: item.price_at_order,
@@ -251,13 +225,9 @@ export async function getOrder(
 
 		const charges: Charge[] = (chargesData || []).map((charge: any) => ({
 			...charge,
-			version_code: Number(charge.version_code) || 1,
 			created_at: charge.created_at ? new Date(charge.created_at) : undefined,
 			refunded_at: charge.refunded_at ? new Date(charge.refunded_at) : undefined,
 		}));
-
-		const orderVersion = Number(orderData.version_code) || 1;
-		const currentItems = getCurrentVersionItems(items, orderVersion, { includeRemoved: false });
 
 		const order: Order = {
 			order_id: orderData.order_id,
@@ -267,11 +237,9 @@ export async function getOrder(
 			type_id: orderData.order_type_id,
 			time_placed: new Date(orderData.time_placed),
 			time_requested: orderData.time_requested,
-			items: currentItems,
-			versioned_items: items,
+			items,
 			order_status: orderData.order_status,
 			charges: charges || [],
-			versioned_charges: charges || [],
 			subtotal: orderData.subtotal,
 			total: orderData.total,
 			tax: orderData.tax,
@@ -279,7 +247,6 @@ export async function getOrder(
 			discount: orderData.discount,
 			promo_code: orderData.promo_code,
 			revision: orderData.revision ?? 1,
-			version_code: orderVersion,
 			updated_at: orderData.updated_at ? new Date(orderData.updated_at) : undefined,
 		};
 

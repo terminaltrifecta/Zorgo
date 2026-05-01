@@ -23,6 +23,11 @@ export function initClientsWithNoDeps() {
         openPromoChangeModal(promo);
       });
 
+      // POS orders use method_id 3 — must be set so promo platform checks pass
+      useCartStore.setState((state) => {
+        state.workingOrder.method_id = 3;
+      });
+
       // These clients and session state should start before any BLE prompt.
       LocationStore.getState().setSupabaseClient(supabase);
       LogStore.getState().setSupabaseClient(supabase);

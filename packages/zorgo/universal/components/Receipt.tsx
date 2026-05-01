@@ -13,7 +13,7 @@ import type {
 	OrderItem as OrderItemInterface,
 } from "../interfaces";
 import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
-import { getCurrentVersionItems, getOrderMethod } from "../utils/orderUtils";
+import { getOrderMethod } from "../utils/orderUtils";
 import {
 	fontFamilyMap,
 	formatPhone,
@@ -39,11 +39,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const dueAt = order.time_requested // time that its due
 		? new Date(order.time_requested)
 		: addMinutes(order.time_placed, 20);
-	const versionCode = Number(order.version_code) || 1;
-	const receiptItems =
-		versionCode > 1
-			? getCurrentVersionItems(order.versioned_items || order.items || [], versionCode, { includeRemoved: true })
-			: order.items;
+	const receiptItems = order.items;
 
 	// Calculate totals from charges
 	// TODO: Before we move into different states, pull the tax from a shared source
@@ -86,9 +82,9 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 							{order.order_id}
 						</span>
 					)}
-					{versionCode > 1 && (
+					{order.items.some(i => i.status === "removed") && (
 						<span className={twMerge(sizes.headerText, "font-black text-red-700")}>
-							MODIFIED v{versionCode}
+							MODIFIED
 						</span>
 					)}
 					{header.show_logo && logo && global.text_alignment !== "center" && (
@@ -219,8 +215,7 @@ function ReceiptItem({
 	compactView,
 	alignment,
 }: ReceiptItemProps) {
-	const isRemoved = item.change_type === "removed";
-	const isAdded = item.change_type === "added";
+	const isRemoved = item.status === "removed";
 	// all removed components
 	const removals =
 		item.components
@@ -242,8 +237,7 @@ function ReceiptItem({
 					className={twMerge(
 						"flex gap-2 items-baseline font-bold",
 						isRemoved && "line-through text-gray-400",
-						isAdded && "font-black",
-					)}>
+											)}>
 					<span className={sizes.itemQuantity}>{item.quantity} x</span>
 					<span className={sizes.itemName}>{item.name}</span>
 				</div>
@@ -252,8 +246,7 @@ function ReceiptItem({
 						className={twMerge(
 							sizes.price,
 							isRemoved && "line-through text-gray-400",
-							isAdded && "font-black",
-						)}>
+													)}>
 						{formatPrice(price)}
 					</span>
 				)}

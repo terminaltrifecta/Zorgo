@@ -5,8 +5,10 @@ import {
   AgentAlertStore,
   BrandingStore,
   LocationStore,
+  PromotionStore,
   ReceiptStore,
 } from "@zorgo/universal/store";
+import { Platforms } from "@zorgo/universal/interfaces";
 
 type LocationId =
   | NonNullable<
@@ -27,14 +29,22 @@ export function usePosFranchiseStores({
     }
 
     MenuStore.getState().setFranchiseId(franchiseId);
-    MenuStore.getState().start({
-      franchiseId,
-      platform: "pos",
-      visibilityMode: "runtime",
-    });
     BrandingStore.getState().initialize();
     ReceiptStore.getState().setSupabaseClient(supabase);
     ReceiptStore.getState().initialize().catch(console.error);
+
+    (async () => {
+      await PromotionStore.getState().getActivePromotions(
+        franchiseId,
+        locationId ?? undefined,
+        Platforms.Pos,
+      );
+      MenuStore.getState().start({
+        franchiseId,
+        platform: Platforms.Pos,
+        visibilityMode: "runtime",
+      });
+    })();
 
     return () => MenuStore.getState().cleanup();
   }, [franchiseId]);

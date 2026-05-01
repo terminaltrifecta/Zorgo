@@ -21,7 +21,6 @@ import {
 	OrderModifyPaymentAction,
 	OrderModifyPreviewResponse,
 } from "../interfaces";
-import { getCurrentVersionItems } from "../utils/orderUtils";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
@@ -164,17 +163,7 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 	return {
 		order_item_id: orderItemRow.order_item_id,
 		item_id: orderItemRow.item_id,
-		version_code: Number(orderItemRow.version_code) || 1,
-		lineage_code:
-			orderItemRow.lineage_code != null
-				? String(orderItemRow.lineage_code)
-				: `legacy-${orderItemRow.order_item_id}`,
-		change_type:
-			orderItemRow.change_type === "added" ||
-			orderItemRow.change_type === "removed" ||
-			orderItemRow.change_type === "unchanged"
-				? orderItemRow.change_type
-				: "unchanged",	
+		status: orderItemRow.status ?? undefined,
 		name: itemData?.name || "",
 		price: orderItemRow.price_at_order || itemData?.price,
 		quantity: orderItemRow.quantity,
@@ -198,17 +187,8 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 const mapOrderRow = (orderRow: any): Order => {
 	const customer = orderRow.customers
 	const placedAt = orderRow.time_placed
-	const versionedItems = (orderRow.order_items || []).map(mapOrderItem);
-	const versionedCharges = (orderRow.charges || []).map((charge: any) => ({
-		...charge,
-		version_code: Number(charge.version_code) || 1,
-	}));
-	const currentVersion = Number(orderRow.version_code) || 1;
-	const items = getCurrentVersionItems(
-		versionedItems,
-		currentVersion,
-		{ includeRemoved: false },
-	);
+	const items = (orderRow.order_items || []).map(mapOrderItem);
+	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
 
 	return {
 		order_id: orderRow.order_id,
@@ -231,12 +211,9 @@ const mapOrderRow = (orderRow: any): Order => {
 		service_fee: orderRow.service_fee ?? undefined,
 		discount: orderRow.discount ?? undefined,
 		items,
-		versioned_items: versionedItems,
 		promo_code: orderRow.promo_code,
-		charges: versionedCharges,
-		versioned_charges: versionedCharges,
+		charges,
 		revision: orderRow.revision ?? 1,
-		version_code: currentVersion,
 		updated_at: orderRow.updated_at ?? undefined,
 	};
 };

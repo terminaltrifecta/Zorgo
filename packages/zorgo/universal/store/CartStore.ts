@@ -171,8 +171,8 @@ const useCartStore = create<CartState>()(
 				removeItem: (index: number) => {
 					set((state) => {
 						state.workingOrder.items.splice(index, 1);
-					}),
-						get().checkBestPromo();
+					});
+					get().checkBestPromo();
 				},
 
 				updateItem: (item: OrderItem, index: number) => {
@@ -277,6 +277,8 @@ const useCartStore = create<CartState>()(
 						},
 						editSession: null,
 						selectedTip: undefined,
+						selectedPromotion: undefined,
+						dismissedPromoIds: [],
 					})),
 
 				setOrder: (order: Order) =>

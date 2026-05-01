@@ -92,9 +92,7 @@ export const OrderItemSchema = z.object({
 	quantity: z.number(),
 	price: z.number(),
 	order_item_id: z.number().nullish(),
-	version_code: z.number().nullish(),
-	lineage_code: z.string().nullish(),
-	change_type: z.enum(["unchanged", "added", "removed"]).nullish(),
+	status: z.enum(["removed"]).nullish(),
 	category_id: z.number().nullish(),
 	category_name: z.string().nullish(),
 	is_catering: z.boolean().nullish(),
@@ -120,7 +118,6 @@ export enum ChargeStatus {
 export const ChargeSchema = z.object({
 	id: z.number(),
 	order_id: z.number().nullish(), // not necessary on the client side
-	version_code: z.number().nullish(),
 	total: z.number(),
 	subtotal: z.number(),
 	tax: z.number(),
@@ -144,10 +141,7 @@ export const OrderSchema = z.object({
 	order_status: z.number().nullish(),
 	promo_code: z.string().nullish(),
 	charges: z.array(ChargeSchema),
-	versioned_items: z.array(OrderItemSchema).nullish(),
-	versioned_charges: z.array(ChargeSchema).nullish(),
 	subtotal: z.number().nullish(),
-	version_code: z.number().nullish(),
 });
 
 export type OrderConfig = z.infer<typeof OrderSchema>;

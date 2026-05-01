@@ -304,9 +304,7 @@ export interface OrderItem {
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
 
-	// TODO: PLEASE CLEAN UP THE WAY WE DO VERSIONING
-	version_code?: number;
-	change_type?: "unchanged" | "added" | "removed";
+	status?: "removed";
 
 	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
     discount_amount?: number;  // The physical amount (in cents) taken off this specific item
@@ -410,16 +408,12 @@ export interface Order {
   discount?: number;
   meta?: OrderMeta;
   revision?: number;
-  version_code?: number;
   updated_at?: Date | string;
-  versioned_items?: OrderItem[];
-  versioned_charges?: Charge[];
 }
 
 export interface Charge {
   id?: number;
   order_id?: number;
-  version_code?: number;
   total: number;
   subtotal: number;
   tax: number;

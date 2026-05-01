@@ -29,8 +29,9 @@ import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import {
+	CHECKOUT_MARKETING_CHANNELS,
 	getFranchiseIdForLocation,
-	subscribeCustomerFromCheckout,
+	upsertMarketingConsent,
 } from "@zorgo/backend/messaging";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -178,9 +179,12 @@ export const createCustomer = async (
 	if (customerError) throw customerError;
 
 	if (customer.allow_marketing === true && franchiseId) {
-		await subscribeCustomerFromCheckout({
+		await upsertMarketingConsent({
 			franchiseId,
 			customerId: customerResult.customer_id,
+			channels: CHECKOUT_MARKETING_CHANNELS,
+			status: "subscribed",
+			consentSource: "checkout_checkbox",
 			supabaseClient: supabase,
 		});
 	}
@@ -360,10 +364,22 @@ export async function processOrderToDatabase(
 			}
 		}
 
-		if (shouldOptInMarketing && customerId && franchiseIdForConsent) {
-			await subscribeCustomerFromCheckout({
-				franchiseId: franchiseIdForConsent,
+		if (shouldOptInMarketing && customerId) {
+			const franchiseId = await getFranchiseIdForLocation({
+				locationId: order.location_id,
+				supabaseClient: supabase,
+			});
+
+			if (!franchiseId) {
+				throw new Error("Failed to get franchise ID for location");
+			}
+
+			await upsertMarketingConsent({
+				franchiseId,
 				customerId,
+				channels: CHECKOUT_MARKETING_CHANNELS,
+				status: "subscribed",
+				consentSource: "checkout_checkbox",
 				supabaseClient: supabase,
 			});
 		}
@@ -385,7 +401,6 @@ export async function processOrderToDatabase(
 						order.time_requested,
 						timePlaced,
 					),
-					version_code: 1,
 					order_status: 1, // preparing
 					total,
 					tax,
@@ -401,11 +416,7 @@ export async function processOrderToDatabase(
 
 		// 3. Process each order item
 		for (const orderItem of order.items) {
-			await processOrderItem(supabase, orderId, orderItem, {
-				versionCode: 1,
-				changeType: "unchanged",
-				lineageCode: resolveOrderItemLineageCode(orderItem.lineage_code),
-			});
+			await processOrderItem(supabase, orderId, orderItem);
 		}
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
 		return {
@@ -439,14 +450,11 @@ export async function createCharge(
 	charge: Charge,
 ): Promise<number> {
 	try {
-		const orderRow = await getOrderRow(orderId, supabase);
-		const versionCode = Number((orderRow as any)?.version_code ?? 1);
 		const { data, error } = await supabase
 			.from("charges")
 			.insert([
 				{
 					order_id: orderId,
-					version_code: versionCode,
 					subtotal: charge.subtotal,
 					tax: charge.tax,
 					tip: charge.tip,
@@ -650,9 +658,6 @@ async function _processOrderItem(
 				quantity: orderItem.quantity,
 				price_at_order: orderItem.price,
 				comments: orderItem.comments || null,
-				version_code: 1,
-				lineage_code: resolveOrderItemLineageCode(orderItem.lineage_code),
-				change_type: "unchanged",
 			},
 		])
 		.select("order_item_id")
@@ -796,11 +801,6 @@ export async function processOrderItem(
 	supabase: any,
 	orderId: number,
 	orderItem: OrderItem,
-	options?: {
-		versionCode?: number;
-		changeType?: "unchanged" | "added" | "removed";
-		lineageCode?: string;
-	},
 ): Promise<void> {
 	// insert order item
 	const { data: orderItemData, error: orderItemError } = await supabase
@@ -812,13 +812,6 @@ export async function processOrderItem(
 				quantity: orderItem.quantity,
 				price_at_order: orderItem.price,
 				comments: orderItem.comments || null,
-				version_code:
-					options?.versionCode ?? Number(orderItem.version_code ?? 1),
-				lineage_code: resolveOrderItemLineageCode(
-					options?.lineageCode ?? orderItem.lineage_code,
-				),
-				change_type:
-					options?.changeType ?? orderItem.change_type ?? "unchanged",
 			},
 		])
 		.select("order_item_id")
@@ -1180,20 +1173,15 @@ export async function calculateOrderTotal(
 
 	const currentDate = new Date();
 	let discount = 0;
-	
+
 	// if they have attached promos, resolve them
 	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
-		
-		const promotions = await getPromotionsFromOrder(
-			order,
-			db,
-		);
+		const promotions = await getPromotionsFromOrder(order, db);
 		discount = calculateOrderPromotionPricing(
 			order,
 			promotions,
 			currentDate,
 		).discount;
-
 	}
 
 	const discountedSubtotal = subtotal - discount;

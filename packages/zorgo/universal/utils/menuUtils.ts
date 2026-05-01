@@ -99,7 +99,8 @@ export function fitPromosToMenu(
 				if (
 					!promo.is_active ||
 					promo.id == null ||
-					!promo.discount_target_ids?.length
+					!promo.discount_target_ids?.length ||
+					promo.min_purchase_amount  // order-level threshold — shown via modal, not baked into menu price
 				) {
 					continue;
 				}

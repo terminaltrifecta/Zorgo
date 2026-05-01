@@ -28,7 +28,6 @@ router.post("/", async (req, res) => {
 		.from("charges")
 		.insert([{
 			order_id: orderId,
-			version_code: Number(order.version_code ?? 1),
 			total: chargeTotal,
 			subtotal: chargeSubtotal,
 			tax: chargeTax,

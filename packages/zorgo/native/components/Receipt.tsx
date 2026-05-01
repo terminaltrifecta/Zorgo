@@ -6,7 +6,6 @@ import { addMinutes, format, isValid } from "date-fns";
 import { ChargeSchema, type ReceiptConfig } from "../../universal/schemas";
 import type { OrderConfig } from "../../universal/schemas";
 import {
-	getCurrentVersionItems,
 	getOrderMethod,
 } from "../../universal/utils/orderUtils";
 import {
@@ -164,16 +163,7 @@ export default function Receipt({
 		const parsed = new Date(order.time_requested as any);
 		return isValid(parsed) ? parsed : addMinutes(order.time_placed, 20);
 	})();
-	const versionCode = Number(order.version_code) || 1;
-
-	const receiptItems =
-		versionCode > 1
-			? getCurrentVersionItems(
-					(order.versioned_items || order.items || []) as any, // removed type temporarily because of bad code
-					versionCode,
-					{ includeRemoved: true },
-				)
-			: order.items;
+	const receiptItems = order.items;
 
 	// Calculate totals from charges
 	const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
@@ -240,12 +230,12 @@ export default function Receipt({
 									{order.order_id}
 								</Text>
 							)}
-							{versionCode > 1 && (
+							{order.items.some(i => i.status === "removed") && (
 								<Text
 									className={[sizes.headerText, "text-red-700 font-black"].join(
 										" ",
 									)}>
-									MODIFIED v{versionCode}
+									MODIFIED
 								</Text>
 							)}
 
@@ -299,8 +289,7 @@ export default function Receipt({
 									.map((comp: any) => comp.name) || [];
 
 							const price = calculateItemPrice(item as any);
-							const isRemoved = item.change_type === "removed";
-							const isAdded = item.change_type === "added";
+							const isRemoved = item.status === "removed";
 
 							return (
 								<React.Fragment key={`${item.item_id}-${idx}`}>
@@ -320,8 +309,7 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-														isAdded ? "font-black" : "",
-													].join(" ")}>
+																											].join(" ")}>
 													{item.quantity} x
 												</Text>
 												<Text
@@ -330,8 +318,7 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-														isAdded ? "font-black" : "",
-													].join(" ")}>
+																											].join(" ")}>
 													{item.name}
 												</Text>
 											</View>
@@ -342,8 +329,7 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-														isAdded ? "font-black" : "",
-													].join(" ")}>
+																											].join(" ")}>
 													{formatPrice(price)}
 												</Text>
 											)}

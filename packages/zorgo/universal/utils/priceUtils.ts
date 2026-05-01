@@ -44,7 +44,7 @@ export function calculateDisplayTotalBeforeTip(
 export function calculateOrderTotal(
 	order: (Partial<Order> & { items: OrderItem[] }) | Order,
 ) {
-	const subtotal = order.items.reduce((total, item) => {
+	const subtotal = order.items.filter(item => item.status !== "removed").reduce((total, item) => {
 		const basePrice = item.price;
 
 		const selectionsTotal =
@@ -130,7 +130,7 @@ export function calculatePromoDiscount(
 	if (!promo.is_active) return 0;
 
 	// Platform Validation
-	const platform = getOrderMethod(order.method_id) as Platforms;
+	const platform = getOrderMethod(order.method_id).toLowerCase() as Platforms;
 	if (
 		promo.platforms &&
 		promo.platforms.length > 0 &&

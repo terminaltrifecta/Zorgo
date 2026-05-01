@@ -8,7 +8,7 @@
 		"check-types": "turbo run check-types",
 		"db:start": "cd supabase && supabase start",
 		"db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
-		"pos:start": "cd apps/zorgo_pos && pnpm android",
+		"pos:start": "cd apps/zorgo_pos && pnpm start",
 		"kiosk:start": "cd apps/zorgo_kiosk && pnpm android",
 		"pos:build": "turbo run build --filter=zorgo_pos",
 		"kiosk:build": "turbo run build --filter=zorgo_kiosk",

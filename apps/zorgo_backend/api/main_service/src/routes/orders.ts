@@ -1,5 +1,4 @@
 import express from "express";
-import { v4 as uuidv4 } from "uuid";
 import {
 	Order,
 	OrderItem,
@@ -38,112 +37,6 @@ function parseOrderId(raw: string): number | null {
 
 function formatMoney(cents: number): string {
 	return `$${(cents / 100).toFixed(2)}`;
-}
-
-function normalizeItemSignature(item: OrderItem): string {
-	const components = (item.components ?? [])
-		.map((component) => ({
-			id: component.id,
-			quantity_servings: component.quantity_servings,
-			is_base: component.is_base ?? false,
-		}))
-		.sort((a, b) => `${a.id}:${a.quantity_servings}:${a.is_base}`.localeCompare(`${b.id}:${b.quantity_servings}:${b.is_base}`));
-	const selections = (item.selections ?? [])
-		.map((selection) => ({
-			rule_id: selection.rule_id,
-			group_name: selection.group_name ?? "",
-			selections: (selection.selections ?? [])
-				.map((entry) => ({
-					type: entry.type,
-					id: entry.id,
-					quantity: entry.quantity,
-					upcharge: entry.upcharge,
-					name: entry.name,
-				}))
-				.sort((a, b) =>
-					`${a.type}:${a.id}:${a.quantity}:${a.upcharge}:${a.name}`.localeCompare(
-						`${b.type}:${b.id}:${b.quantity}:${b.upcharge}:${b.name}`,
-					),
-				),
-		}))
-		.sort((a, b) => `${a.rule_id}:${a.group_name}`.localeCompare(`${b.rule_id}:${b.group_name}`));
-
-	return JSON.stringify({
-		item_id: item.item_id,
-		name: item.name,
-		quantity: item.quantity,
-		price: item.price,
-		comments: item.comments ?? null,
-		components,
-		selections,
-	});
-}
-
-function buildVersionedOrderItems(
-	previousItems: OrderItem[],
-	nextItems: OrderItem[],
-	nextVersionCode: number,
-): OrderItem[] {
-	const previousEntries = previousItems.map((item, index) => ({
-		index,
-		item,
-		signature: normalizeItemSignature(item),
-		matched: false,
-	}));
-	const nextEntries = nextItems.map((item, index) => ({
-		index,
-		item,
-		signature: normalizeItemSignature(item),
-		matchedPreviousIndex: -1,
-	}));
-
-	for (const nextEntry of nextEntries) {
-		const previousMatch = previousEntries.find(
-			(previousEntry) =>
-				!previousEntry.matched &&
-				previousEntry.signature === nextEntry.signature,
-		);
-		if (!previousMatch) continue;
-		previousMatch.matched = true;
-		nextEntry.matchedPreviousIndex = previousMatch.index;
-	}
-
-	const activeRows = nextEntries.map((entry) => {
-		if (entry.matchedPreviousIndex >= 0) {
-			const previousMatch = previousEntries[entry.matchedPreviousIndex];
-			const lineageCode =
-				previousMatch?.item.lineage_code ??
-				entry.item.lineage_code ??
-				uuidv4();
-			return {
-				...entry.item,
-				order_item_id: undefined,
-				version_code: nextVersionCode,
-				lineage_code: lineageCode,
-				change_type: "unchanged" as const,
-			};
-		}
-
-		return {
-			...entry.item,
-			order_item_id: undefined,
-			version_code: nextVersionCode,
-			lineage_code: entry.item.lineage_code ?? uuidv4(),
-			change_type: "added" as const,
-		};
-	});
-
-	const removedRows = previousEntries
-		.filter((entry) => !entry.matched)
-		.map((entry) => ({
-			...entry.item,
-			order_item_id: undefined,
-			version_code: nextVersionCode,
-			lineage_code: entry.item.lineage_code ?? `legacy-${entry.item.order_item_id ?? uuidv4()}`,
-			change_type: "removed" as const,
-		}));
-
-	return [...activeRows, ...removedRows];
 }
 
 function buildPaymentImpact(
@@ -291,14 +184,9 @@ function toDbTimeRequested(
 	return Number.isNaN(asDate.getTime()) ? null : asDate.toISOString();
 }
 
-async function insertVersionedOrderItems(
-	orderId: number,
-	items: OrderItem[],
-	versionCode: number,
-) {
+async function insertOrderItems(orderId: number, items: OrderItem[]) {
 	if (items.length === 0) return;
 
-	// 1. Batch insert all order_item rows at once
 	const { data: insertedItems, error: itemsError } = await supabase
 		.from("order_items")
 		.insert(
@@ -308,16 +196,12 @@ async function insertVersionedOrderItems(
 				quantity: item.quantity,
 				price_at_order: item.price,
 				comments: item.comments || null,
-				version_code: versionCode,
-				change_type: item.change_type ?? "unchanged",
-				lineage_code: item.lineage_code ?? uuidv4(),
 			})),
 		)
 		.select("order_item_id");
 
 	if (itemsError) throw itemsError;
 
-	// 2. Build join-table rows using the returned IDs (Postgres returns in insert order)
 	const components: any[] = [];
 	const selectedItems: any[] = [];
 	const selectedComponents: any[] = [];
@@ -358,7 +242,6 @@ async function insertVersionedOrderItems(
 		}
 	}
 
-	// 3. Batch insert all join-table rows in parallel
 	await Promise.all([
 		components.length > 0
 			? supabase.from("order_item_components").insert(components).throwOnError()
@@ -428,7 +311,6 @@ async function processCardRefund(
 async function processCashPayout(
 	order: Order,
 	payoutAmount: number,
-	versionCode: number,
 ): Promise<void> {
 	const latestCashCharge = getSettledCharges(order)
 		.filter((charge) => charge.payment_method === "cash")
@@ -458,7 +340,6 @@ async function processCashPayout(
 		.from("charges")
 		.insert({
 			order_id: order.order_id,
-			version_code: versionCode,
 			total: 0,
 			subtotal: 0,
 			tax: 0,
@@ -588,7 +469,6 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 
 		const customerId = await resolveCustomerId(normalizedOrder, existingOrder);
 		const nextRevision = (existingOrder.revision ?? 1) + 1;
-		const nextVersionCode = (existingOrder.version_code ?? 1) + 1;
 		let paymentMessage = paymentImpact.message;
 		const nextOrderStatus =
 			paymentImpact.delta_cents > 0 && paymentImpact.amount_already_paid > 0
@@ -615,19 +495,26 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 				promo_code: normalizedOrder.promo_code ?? null,
 				order_status: nextOrderStatus,
 				revision: nextRevision,
-				version_code: nextVersionCode,
 				updated_at: new Date().toISOString(),
 			})
 			.eq("order_id", orderId)
 			.eq("revision", existingOrder.revision ?? 1)
 			.throwOnError();
 
-		const versionedRows = buildVersionedOrderItems(
-			existingOrder.items ?? [],
-			normalizedOrder.items ?? [],
-			nextVersionCode,
+		// Items with order_item_id are kept; absent ones are removed; items without order_item_id are new.
+		const keptIds = new Set(
+			(normalizedOrder.items ?? []).filter(i => i.order_item_id).map(i => i.order_item_id!),
 		);
-		await insertVersionedOrderItems(orderId, versionedRows, nextVersionCode);
+		const removedIds = (existingOrder.items ?? [])
+			.filter(i => i.status !== "removed" && i.order_item_id && !keptIds.has(i.order_item_id!))
+			.map(i => i.order_item_id!);
+		const toInsert = (normalizedOrder.items ?? []).filter(i => !i.order_item_id);
+
+		if (removedIds.length > 0) {
+			await supabase.from("order_items").update({ status: "removed" })
+				.in("order_item_id", removedIds).throwOnError();
+		}
+		await insertOrderItems(orderId, toInsert);
 		const didVoidPendingCharges = await voidPendingCharges(orderId);
 
 		if (paymentImpact.action === "refund_processed" && paymentImpact.delta_cents < 0) {
@@ -644,7 +531,6 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 			await processCashPayout(
 				existingOrder,
 				Math.abs(paymentImpact.delta_cents),
-				nextVersionCode,
 			);
 			paymentMessage = `Removed ${formatMoney(
 				Math.abs(paymentImpact.delta_cents),

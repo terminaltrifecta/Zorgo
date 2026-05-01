@@ -116,7 +116,7 @@ const TabSelect = ({
 					toggled={selected === index + 1}
 					className={twMerge(
 						"px-5 py-3 rounded-lg items-center justify-center",
-						selected === index + 1 && "bg-lighterBg",
+						selected === index + 1 && "bg-primary",
 					)}>
 					<Text
 						className={twMerge(
