@@ -3,7 +3,15 @@ import { withEpsonPrinter } from "./epsonConnection";
 import { createPrinterRecommendation } from "./profiles";
 import { derivePrinterCompatState, findPrinterEntry } from "./routing";
 import { withStarPrinter } from "./starConnection";
-import type { EpsonPrinter, PrinterMetadata, PrintState } from "./types";
+import type {
+  EpsonPrinter,
+  PrinterInformationDetailAugmented,
+  PrinterInformationForConnectionDetail,
+  PrinterMetadata,
+  PrinterStatusLike,
+  PrintState,
+  PrinterDevice,
+} from "./types";
 
 /*
 this file holds functions we use to normalize printer data between providers
@@ -12,16 +20,18 @@ their particularities.
 
  */
 export function buildConnectionDetail(
-  info: any,
+  info: PrinterInformationForConnectionDetail,
 ): Record<string, string | undefined> {
-  if (info?.detail?.epson) {
+  const detail = info?.detail as PrinterInformationDetailAugmented | undefined;
+  if (detail && "epson" in detail && detail.epson) {
+    const e = detail.epson;
     return {
-      ipAddress: info.detail.epson.ipAddress,
-      macAddress: info.detail.epson.macAddress,
-      bluetoothAddress: info.detail.epson.bdAddress,
-      bluetoothName: info?.model,
-      usbPortName: String(info.detail.epson.target || "").startsWith("USB:")
-        ? info.detail.epson.target
+      ipAddress: e.ipAddress,
+      macAddress: e.macAddress,
+      bluetoothAddress: e.bdAddress,
+      bluetoothName: info?.model as string | undefined,
+      usbPortName: String(e.target || "").startsWith("USB:")
+        ? e.target
         : undefined,
       serialNumber: undefined,
     };
@@ -43,7 +53,7 @@ export function buildConnectionDetail(
 }
 
 export function buildLastStatus(
-  status: any,
+  status: PrinterStatusLike | null | undefined,
 ): Record<string, boolean | number | string | undefined> {
   return {
     hasError: status?.hasError,
@@ -71,8 +81,8 @@ export async function refreshPrinterMetadataAction(
     .info(`[PrinterStore] Refreshing metadata for ${printerId}`);
   try {
     const updateMetadata = (
-      connectedPrinter: any,
-      status: any,
+      connectedPrinter: PrinterDevice,
+      status: PrinterStatusLike | undefined,
       firmware?: Pick<
         PrinterMetadata,
         "firmwareCurrentVersion" | "firmwareLatestVersion" | "firmwareIsUpdatable"

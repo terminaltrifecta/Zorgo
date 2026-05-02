@@ -41,14 +41,14 @@ export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
 	const discoveredPrinters = useGetPrinters();
-	const connectedPrinterIds = usePrintStore((state) => state.connectedPrinterIds);
+	const connectedPrinters = usePrintStore((state) => state.getConnectedPrinters());
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
 
 	const [now, setNow] = useState(new Date());
 	const everConnectedPrinters = useRef<Set<string>>(new Set());
 	const connectedSet = useMemo(
-		() => new Set(connectedPrinterIds),
-		[connectedPrinterIds],
+		() => new Set(connectedPrinters.map((printer) => printer.id)),
+		[connectedPrinters],
 	);
 	const isConnectivityChecked = connectivityStatus.lastChecked !== null;
 
@@ -60,10 +60,10 @@ export default function AppStatusBar() {
 	}, []);
 
 	useEffect(() => {
-		for (const printerId of connectedPrinterIds) {
-			everConnectedPrinters.current.add(printerId);
+		for (const p of connectedPrinters) {
+			everConnectedPrinters.current.add(p.id);
 		}
-	}, [connectedPrinterIds]);
+	}, [connectedPrinters]);
 
 	return (
 		<View style={{ paddingTop: insets.top }} className="bg-black">

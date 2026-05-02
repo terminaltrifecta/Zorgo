@@ -4,19 +4,10 @@ import useLogStore from "../../../universal/store/LogStore";
 import testOrderJson from "../../../universal/utils/testOrder.json";
 import { buildPosSignal } from "../../utils/posHealthChecks";
 import { captureView } from "./capture";
-import {
-  flattenPrinterCollections,
-  getConnectedPrinters,
-  getPrinterId,
-} from "./routing";
+
 import { getEpsonPrinterConstants, withEpsonPrinter } from "./epsonConnection";
 import type {
   DrawerReportData,
-  ImagePrintOptions,
-  PrinterDevice,
-  PrinterImagePrintJobKind,
-  PrinterProfile,
-  PrinterRole,
   PrintState,
 } from "./types";
 import {
@@ -68,7 +59,7 @@ export async function printImageToPrinters(
 ): Promise<void> {
   const StarXpandCommandClass = getStarXpandCommandClass();
   const starPrinters = printers.filter(
-    (printer) => printer.provider !== "epson",
+    (printer) => getPrinterProvider(printer) !== "epson",
   );
   if (starPrinters.length > 0 && !StarXpandCommandClass)
     throw new Error("Star printer library not available");
@@ -100,9 +91,9 @@ export async function printImageToPrinters(
       );
 
       try {
-        if (targetPrinter.provider === "epson") {
+        if (getPrinterProvider(targetPrinter) === "epson") {
           const PrinterConstants = getEpsonPrinterConstants();
-          await withEpsonPrinter(targetPrinter as any, async (printer) => {
+          await withEpsonPrinter(targetPrinter as EpsonPrinter, async (printer) => {
             await printer.addImage({
               source: { uri },
               width: imageWidthDots,
@@ -116,21 +107,25 @@ export async function printImageToPrinters(
             );
           });
         } else {
-          const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
+          const Xpand = StarXpandCommandClass;
+          if (!Xpand) {
+            throw new Error("Star printer library not available");
+          }
+          const imageParam = new Xpand.Printer.ImageParameter(
             uri,
             imageWidthDots,
           );
           imageParam.setEffectDiffusion(profile.effectDiffusion);
           imageParam.setThreshold(profile.threshold);
           await withStarPrinter(targetPrinter, async (printer) => {
-            const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+            const builder = new Xpand.StarXpandCommandBuilder();
             builder.addDocument(
-              new StarXpandCommandClass.DocumentBuilder().addPrinter(
-                new StarXpandCommandClass.PrinterBuilder()
-                  .styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
+              new Xpand.DocumentBuilder().addPrinter(
+                new Xpand.PrinterBuilder()
+                  .styleAlignment(Xpand.Printer.Alignment.Center)
                   .actionPrintImage(imageParam)
                   .actionFeedLine(2)
-                  .actionCut(StarXpandCommandClass.Printer.CutType.Partial),
+                  .actionCut(Xpand.Printer.CutType.Partial),
               ),
             );
             const commands = await builder.getCommands();

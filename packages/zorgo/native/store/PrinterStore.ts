@@ -6,27 +6,13 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   AndroidBluetoothPrinterModule,
-  DEFAULT_ASSIGNMENTS,
-  DEFAULT_PRINTER_COLLECTIONS,
-  DEFAULT_ROUTING,
   addBluetoothPrinterByAddressAction,
   addToPrintQueueAction,
   applyPrinterRecommendationAction,
   captureReceiptAction,
-  checkPrinterConnectivityAction,
-  connectPrinterByIdAction,
-  disconnectPrinterByIdAction,
-  discoverEpsonPrintersAction,
-  discoverStarPrintersAction,
-  getConnectedPrinters as getConnectedPrinterDevices,
-  flattenPrinterCollections,
-  getDefaultProfile,
+  discoverEpsonPrinters,
+  discoverStarPrinters,
   getDefaultSelectedInterfaces,
-  getInterfaceTypeEnum,
-  getPrinterId,
-  getPrintersForRole as getPrinterDevicesForRole,
-  hydratePrinterStoreState,
-  normalizeSavedBluetooth,
   openRegisterAction,
   printDrawerReportAction,
   printReceiptAction,
@@ -37,17 +23,10 @@ import {
   setPrinterProfileAction,
   setPrinterRolesForIdAction,
   setPrinterRoutingEnabledAction,
-  togglePrinterRoleAssignmentAction,
   type DrawerReportData,
-  type PrinterAssignments,
-  type PrinterCollections,
-  type PrinterProfile,
-  type PrinterRole,
-  type PrinterRouting,
-  type PrintState,
-  type StarPrinter,
-  type AddToPrintQueueOptions,
-  initializeStarManagerAction,
+  createStarManager,
+  connectById,
+  disconnectById,
 } from "./PrinterUtils";
 
 /*
@@ -60,41 +39,26 @@ with a printer
 made with <3 from gio and casey :)
 */
 
-export type {
-  DrawerReportData,
-  DrawerTransaction,
-  PrinterImagePrintJobKind,
-  PrinterAssignments,
-  PrinterCollections,
-  PrinterMetadata,
-  PrinterPaperPreset,
-  PrinterProvider,
-  PrinterProfile,
-  ProviderPrinterEntry,
-  PrinterRecommendation,
-  PrinterRole,
-  PrinterRouting,
-  SavedBluetoothPrinter,
-} from "./PrinterUtils";
 
 const usePrintStore = create<PrintState>()(
   persist(
     (set, get) => ({
       // --- State ---
-      printers: DEFAULT_PRINTER_COLLECTIONS,
-      scannedBluetoothPrinters: [],
-      connectedPrinterIds: [],
-      printerAssignments: DEFAULT_ASSIGNMENTS,
-      printerRouting: DEFAULT_ROUTING,
-      printerProfiles: {},
-      printerMetadata: {},
-      manager: null,
-      discoveryTimeoutHandle: null,
+
+      printers: [],
+      discoveredPrinters: { star: [], epson: [] },
+
+
+
+      StarManager: null,
+      discoveryTimeoutHandle: null
+      ,
       status: "uninitialized",
-      selectedInterfaces: getDefaultSelectedInterfaces(),
       error: null,
+
+
+      selectedInterfaces: getDefaultSelectedInterfaces(),
       discoveryTimeout: 10000,
-      savedBluetoothPrinters: [],
       printedOrderIds: new Set<number>(),
       receiptRef: null,
       receiptReady: false,
@@ -107,39 +71,43 @@ const usePrintStore = create<PrintState>()(
       drawerReportRef: null,
       drawerReportReady: false,
 
-      initialize: () => initializeStarManagerAction(get, set),
 
-      // --- Discovery actions ---
-      discoverStarPrinters: () => discoverStarPrintersAction(get, set),
-      discoverEpsonPrinters: () => discoverEpsonPrintersAction(get, set),
+      // initializes star manager
+      initialize: async () => {
 
-      scanAndroidBluetoothPrinters: () =>
-        scanAndroidBluetoothPrintersAction(get, set),
+        // step 1. ensure location services, connection, etc
 
-      addBluetoothPrinterByAddress: (address: string, name?: string) =>
-        addBluetoothPrinterByAddressAction(get, set, address, name),
+
+        // step 2. create star manager
+        void createStarManager(
+          get,
+          set,
+          () => { // on successful star creation, discover star printers
+            discoverStarPrinters(get, set)
+
+          }
+
+        ),
+
+          console.log("star manager created");
+      },
+
+
+
+      // calling discoverPrinters references the actual function
+      discoverStarPrinters: () => discoverStarPrinters(
+        get,
+        set,
+      ),
+
+
+      discoverEpsonPrinters: () => discoverEpsonPrinters(get, set),
 
       // --- Connection lifecycle ---
-      connectPrinterById: (printerId: string) =>
-        connectPrinterByIdAction(get, set, printerId),
+      connectPrinterById: (printerId: string) => connectById(printerId, set, get),
 
-      disconnectPrinterById: (printerId: string) =>
-        disconnectPrinterByIdAction(get, set, printerId),
+      disconnectPrinterById: (printerId: string) => disconnectById(printerId, set, get),
 
-      checkPrinterConnectivity: () => checkPrinterConnectivityAction(get, set),
-
-      processPrintQueue: () => processPrintQueueAction(get, set),
-
-      captureReceipt: () => captureReceiptAction(get),
-
-      setPrinterRoutingEnabled: (key, printerId, enabled) =>
-        setPrinterRoutingEnabledAction(get, set, key, printerId, enabled),
-
-      applyPrinterRecommendation: (printerId: string) =>
-        applyPrinterRecommendationAction(get, printerId),
-
-      refreshPrinterMetadata: (printerId: string) =>
-        refreshPrinterMetadataAction(get, set, printerId),
 
       openRegister: () => openRegisterAction(get),
 
@@ -165,46 +133,21 @@ const usePrintStore = create<PrintState>()(
         set({ receiptReady: ready });
       },
       getOrderInQuestion: () => get().orderInQuestion,
-      getDiscoveredPrinters: () => flattenPrinterCollections(get().printers),
+      getDiscoveredPrinters: () => get().printers,
 
       getAssignedPrinterIds: (role: PrinterRole) =>
         get().printerAssignments[role] || [],
 
-      getPrintersForRole: (role: PrinterRole) =>
-        getPrinterDevicesForRole(
-          flattenPrinterCollections(get().printers),
-          get().printerAssignments,
-          get().connectedPrinterIds,
-          role,
-        ),
+
 
       getConnectedPrinters: () =>
-        getConnectedPrinterDevices(
-          flattenPrinterCollections(get().printers),
-          get().connectedPrinterIds,
-        ),
+        get().printers.filter((printer) => printer.PrinterConfig.connected),
 
       getPrinterRouting: () => get().printerRouting,
 
-      getPrinterProfile: (printerId: string) => {
-        const profile = get().printerProfiles[printerId];
-        if (profile) return profile;
-        const printer = flattenPrinterCollections(get().printers).find(
-          (p: any) => getPrinterId(p) === printerId,
-        );
-        return getDefaultProfile(printer);
-      },
-
-      getPrinterMetadata: (printerId: string) =>
-        get().printerMetadata[printerId] || null,
-
-      togglePrinterRoleAssignment: (
-        printerOrId: StarPrinter | string,
-        role: PrinterRole,
-      ) => togglePrinterRoleAssignmentAction(get, set, printerOrId, role),
 
       setPrinterProfile: (
-        printerOrId: StarPrinter | string,
+        printerOrId: PrinterDevice | string,
         patch: Partial<PrinterProfile>,
       ) => setPrinterProfileAction(get, set, printerOrId, patch),
 
@@ -214,36 +157,12 @@ const usePrintStore = create<PrintState>()(
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 6,
+      version: 8,
       partialize: (state) => ({
         printers: state.printers,
-        savedBluetoothPrinters: state.savedBluetoothPrinters,
         discoveryTimeout: state.discoveryTimeout,
       }),
-      migrate: (persistedState, fromVersion) => {
-        const p = (persistedState as Record<string, unknown>) || {};
-        if (fromVersion < 4) {
-          return {
-            ...p,
-            savedBluetoothPrinters: normalizeSavedBluetooth(
-              p.savedBluetoothPrinters,
-            ),
-            discoveryTimeout:
-              typeof p.discoveryTimeout === "number" &&
-                Number.isFinite(p.discoveryTimeout)
-                ? Math.min(120_000, Math.max(3_000, p.discoveryTimeout))
-                : 10_000,
-          };
-        }
-        return persistedState as Record<string, unknown>;
-      },
-      merge: (persistedState: any, currentState) => {
-        return hydratePrinterStoreState(
-          persistedState,
-          currentState as PrintState,
-          getInterfaceTypeEnum()?.Bluetooth,
-        ) as PrintState;
-      },
+
     },
   ),
 );
@@ -259,7 +178,7 @@ const useGetOrderInQuestion = () =>
 const useGetStatus = () => usePrintStore((state) => state.status);
 
 const useGetPrinters = () =>
-  usePrintStore((state) => flattenPrinterCollections(state.printers));
+  usePrintStore((state) => state.printers);
 
 const useGetPrinterCollections = () => usePrintStore((state) => state.printers);
 
@@ -281,7 +200,7 @@ const useGetConnectedPrinterIds = () =>
 const useGetScannedBluetoothPrinters = () =>
   usePrintStore((state) => state.scannedBluetoothPrinters);
 
-const useGetManager = () => usePrintStore((state) => state.manager);
+const useGetManager = () => usePrintStore((state) => state.StarManager);
 
 const useGetError = () => usePrintStore((state) => state.error);
 

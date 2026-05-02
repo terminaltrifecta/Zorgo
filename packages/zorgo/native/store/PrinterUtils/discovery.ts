@@ -8,115 +8,89 @@ import {
   getEpsonPrintersDiscoveryClass,
   normalizeEpsonPrinter,
 } from "./epsonConnection";
-import {
-  derivePrinterCompatState,
-  findPrinterEntry,
-  getCompositePrinterId,
-  getNativePrinterId,
-} from "./routing";
+
 import { createStarDiscoveryManager } from "./starConnection";
 import { upsertCollectionEntry, createEntryFromDevice } from "./storeUtils";
 import type {
-  PrinterDevice,
+  Printer,
   PrintState,
+  StarDeviceDiscoveryManager,
   StarPrinter,
+  SetPrintState,
 } from "./types";
 
-type SetPrintState = (
-  partial: Partial<PrintState> | ((state: PrintState) => Partial<PrintState>),
-) => void;
+import PrinterDiscovery, { DeviceInfo, PrintersDiscovery } from "react-native-esc-pos-printer";
 
-/**
- * @function onDiscoverPrinterSuccess
- * @description How to interact with the PrinterStore upon discovery of a printer.
- * @param get - The get function.
- * @param set - The set function.
- * @param printer - The printer that was discovered.
- */
-function onDiscoverPrinterSuccess(
+import {
+  Printer as EpsonPrinter,
+  PrinterConstants,
+  DiscoveryDeviceType,
+
+} from "react-native-esc-pos-printer";
+
+
+
+export async function createStarManager(
   get: () => PrintState,
   set: SetPrintState,
-  printer: PrinterDevice,
-): void {
-  const provider = printer.provider === "epson" ? "epson" : "star";
-  const nativeId = getNativePrinterId(printer);
-  const printerId = getCompositePrinterId(provider, nativeId);
-  if (!printerId) return;
-
-  const existingEntry = findPrinterEntry(get().printers, printerId);
-  const entry = createEntryFromDevice(
-    {
-      ...printer,
-      provider,
-      zorgoPrinterId: printerId,
-    },
-    get().printers,
-    get().printerAssignments,
-    get().printerRouting,
-    get().printerProfiles,
-    get().printerMetadata,
-    get().connectedPrinterIds,
-  );
-  const printers = upsertCollectionEntry(get().printers, {
-    ...entry,
-    roles: existingEntry?.roles || entry.roles,
-    acceptsAutoPrint: existingEntry?.acceptsAutoPrint || entry.acceptsAutoPrint,
-    acceptsManualPrint:
-      existingEntry?.acceptsManualPrint || entry.acceptsManualPrint,
-    connected: existingEntry?.connected || entry.connected,
-  });
-  set({ printers, ...derivePrinterCompatState(printers) });
-}
-
-/**
- * @function initializeStarManagerAction
- * @description Initialize the Star manager.
- * @param get - The get function.
- * @param set - The set function.
- */
-export async function initializeStarManagerAction(
-  get: () => PrintState,
-  set: SetPrintState,
+  onManagerCreation: () => void
 ): Promise<void> {
   const prevHandle = get().discoveryTimeoutHandle;
   if (prevHandle) {
     clearTimeout(prevHandle);
     set({ discoveryTimeoutHandle: null });
   }
-  const prevManager = get().manager;
+  const prevManager = get().StarManager;
   if (prevManager) {
     try {
       await prevManager.stopDiscovery();
     } catch {
       /* not discovering or already torn down */
     }
-    set({ manager: null });
+    set({ StarManager: null });
   }
 
   set({ status: "uninitialized" });
   try {
+
+    // step 1. get interfacers star can connect by. bluetooth, lan and usb
     const interfaces = get().selectedInterfaces;
     if (!interfaces.length) {
-      const message =
-        "No Star discovery interfaces configured; check react-native-star-io10 initialization";
-      console.error(`[PrinterStore] ${message}`);
-      throw new Error(message);
+      console.log()
+      set({ error: "No Star discovery interfaces configured; check react-native-star-io10 initialization" })
     }
-    const newManager = await createStarDiscoveryManager(interfaces);
-    set({ manager: newManager, status: "initialized" });
 
+    // step 2. create a new manager object with said interfaces. set this into the store
+    console.log("[discovery] initializing star manager with interfaces", interfaces);
+    const newManager = await createStarDiscoveryManager(interfaces);
+    set({ StarManager: newManager, status: "initialized" });
+    console.log("[discovery] star manager initialized", newManager);
+
+    // step 3. set the discovery timeout per what the store specifies
+    console.log("[discovery] setting discovery timeout", get().discoveryTimeout);
     newManager.discoveryTime = get().discoveryTimeout;
+
+
+    // step 4. define what to do with the found printers
+    // lets just add them to the store
     newManager.onPrinterFound = (printer: StarPrinter) => {
-      onDiscoverPrinterSuccess(get, set, {
-        ...printer,
-        provider: "star",
-      } as PrinterDevice);
       set({ status: "discovered" });
+      console.log("appending printer to store", printer.connectionSettings.identifier);
+
+
+      // temporarily store newly discovered star printers
+      set({ discoveredPrinters: { star: [...get().discoveredPrinters.star, printer], epson: [...get().discoveredPrinters.epson] } });
+
+      console.log("just set the newly discovered printer to that array")
+
+
+
+
     };
 
-    // calls discovery on success of star init
-    void get().discoverStarPrinters();
-    void get().discoverEpsonPrinters();
+    // callback from args
+    onManagerCreation()
+
 
 
   } catch (error) {
@@ -126,124 +100,149 @@ export async function initializeStarManagerAction(
 }
 
 
+export async function ensureLocationServices(set: SetPrintState) {
 
-// used to automatically discover the first connected printer
-async function autoConnectFirstDiscoveredPrinter(
-  get: () => PrintState,
-): Promise<void> {
-  if (get().connectedPrinterIds.length > 0) return;
-
-  const candidateIds = [
-    ...get().printers.star.map((entry) => entry.id),
-    ...get().printers.epson.map((entry) => entry.id),
-  ].filter(Boolean);
-
-  for (const printerId of candidateIds) {
-    try {
-      await get().connectPrinterById(printerId);
-      get().setPrinterRolesForId(printerId, ["register", "kitchen"]);
-      get().setPrinterRoutingEnabled("autoPrintPrinterIds", printerId, true);
-      get().setPrinterRoutingEnabled("manualPrintPrinterIds", printerId, true);
-      useLogStore
-        .getState()
-        .info(
-          `[PrinterStore] Auto-connected and assigned printer ${printerId}`,
-        );
-      trackPosTelemetry("peripheral", "printer_auto_connected", printerId);
+  // step 2. ensure location services are on. TODO: move this to init
+  if (Platform.OS === "android") {
+    const locOk = await ensureAndroidLocationServicesEnabled();
+    if (!locOk) {
+      set({
+        status: "error",
+        error:
+          "Turn on Location (device switch) for Bluetooth printer discovery.",
+      });
       return;
-    } catch (autoConnectErr) {
-      useLogStore
-        .getState()
-        .warn(
-          `[PrinterStore] Auto-connect failed for ${printerId}: ${String(autoConnectErr)}`,
-        );
-      trackPosTelemetry(
-        "peripheral",
-        "printer_auto_connect_failed",
-        String(autoConnectErr),
-        { printer_id: printerId },
-      );
     }
   }
 }
 
 // discovers star printers and appends them to the PrinterStore
-export async function discoverStarPrintersAction(
+export async function discoverStarPrinters(
   get: () => PrintState,
   set: SetPrintState,
 ): Promise<void> {
+  // step 1. clear previous discovery timeout
   const prevHandle = get().discoveryTimeoutHandle;
   if (prevHandle) {
     clearTimeout(prevHandle);
     set({ discoveryTimeoutHandle: null });
   }
+
+
   try {
-    if (Platform.OS === "android") {
-      const locOk = await ensureAndroidLocationServicesEnabled();
-      if (!locOk) {
-        set({
-          status: "error",
-          error:
-            "Turn on Location (device switch) for Bluetooth printer discovery.",
-        });
-        return;
-      }
-    }
 
-    const manager = get().manager;
+
+
+    // step 3. make sure we've got the manager object
+    const manager = get().StarManager;
     if (!manager) throw new Error("Manager not initialized");
+    console.log("discovery.discoverStarPrintersAction: manager result", manager);
 
-    try {
-      await manager.stopDiscovery();
-    } catch {
-      /* no active discovery */
-    }
+    // step 4. stop any previous discovery
+    await manager.stopDiscovery();
 
+    // step 5. start the discovery
+    console.log("discovery.discoverStarPrintersAction: starting discovery");
     await manager.startDiscovery();
     set({ status: "discovering" });
 
+    // what to do after the timeout is reached
     const handle = setTimeout(async () => {
-      await manager.stopDiscovery();
-      const found =
-        get().printers.star.length > 0 || get().printers.epson.length > 0;
-      set({
-        discoveryTimeoutHandle: null,
-        status: found ? "discovered" : "error",
-        error: found ? null : "No printers found",
-      });
 
-      if (found && get().connectedPrinterIds.length === 0) {
-        await autoConnectFirstDiscoveredPrinter(get);
-      }
+      // step 1. stop discovery
+      await manager.stopDiscovery();
+
+      // step 2. filter out printers that are already in store
+      starDedupe(get, set)
+
+      // step 3. update connection status to all printers
+      // make sure nothing is stale
+      starUpdateAvailability(get, set)
+
+      console.log("all printers ids in store at this point", get().printers.map((p) => p.id))
+
+      // clear star printers
+      set({ discoveredPrinters: { star: [], epson: [...get().discoveredPrinters.epson] } })
     }, get().discoveryTimeout);
+
+
+
     set({ discoveryTimeoutHandle: handle });
   } catch (error) {
     set({ status: "error", error: error as string });
-    throw new Error(error as string);
   }
 }
 
+// only sets printers that are not in store to the store
+function starDedupe(get: () => PrintState, set: SetPrintState) {
+
+  get().discoveredPrinters.star.forEach((newPrinter) => {
+
+
+    // exclude adding printers if they're already in store
+    if (get().printers.find((p) => p.id === newPrinter.connectionSettings.identifier)) {
+      console.log("printer already in store", newPrinter.connectionSettings.identifier);
+      return;
+    } else {
+
+
+      set({
+        printers: [...get().printers, {
+          id: newPrinter.connectionSettings.identifier || "",
+          device: newPrinter,
+          PrinterConfig: {
+            interfaceType: "not sure",
+            acceptsAutoPrint: false,
+            acceptsManualPrint: false,
+            roles: [],
+            connected: false,
+            profile: {
+              dpi: 300,
+              verticleScale: 1,
+              threshold: 0,
+              effectDiffussion: false,
+            }
+          }
+        } as Printer]
+      });
+    }
+  })
+
+
+}
+
+// disconnect all printers from the store that are no longer present
+function starUpdateAvailability(get: () => PrintState, set: SetPrintState) {
+
+
+  get().printers.forEach((printer) => {
+    if (!get().discoveredPrinters.star.find((p) => p.connectionSettings.identifier === printer.id)) {
+      set({ printers: get().printers.map((p) => p.id === printer.id ? { ...p, connected: false } : p) });
+      console.log("disconnecting printer", printer.id)
+    }
+
+  })
+
+}
+
+
+function epsonDedupe() {
+
+}
+
+
+
 
 // discovers epson printers and appends them to the PrinterStore
-export async function discoverEpsonPrintersAction(
+export async function discoverEpsonPrinters(
   get: () => PrintState,
   set: SetPrintState,
 ): Promise<void> {
   try {
-    if (Platform.OS === "android") {
-      const locOk = await ensureAndroidLocationServicesEnabled();
-      if (!locOk) {
-        set({
-          status: "error",
-          error:
-            "Turn on Location (device switch) for Epson printer discovery.",
-        });
-        return;
-      }
-    }
 
-    ensureEpsonDiscoveryAvailable();
-    const PrintersDiscovery = getEpsonPrintersDiscoveryClass();
+
+    // init some stuff
+
     const DiscoveryPortType = getEpsonDiscoveryPortTypeEnum();
     const removers: Array<() => void> = [];
 
@@ -290,12 +289,30 @@ export async function discoverEpsonPrintersAction(
       }, get().discoveryTimeout + 500);
 
       addRemover(
-        PrintersDiscovery.onDiscovery((devices: any[]) => {
-          for (const device of devices || []) {
-            const printer = normalizeEpsonPrinter(device);
-            if (printer) onDiscoverPrinterSuccess(get, set, printer);
-          }
-          if ((devices || []).length > 0) set({ status: "discovered" });
+        PrintersDiscovery.onDiscovery((devices: DeviceInfo[]) => {
+
+
+          devices.forEach((device: DeviceInfo) => {
+
+            console.log("HUDFSGFIHDFSFSU", device);
+
+            set({
+              discoveredPrinters: {
+                star: [...get().discoveredPrinters.star],
+                epson: [...get().discoveredPrinters.epson, ...printers]
+              }
+            })
+
+          })
+
+
+
+
+
+          console.log("disvovered epson printers", devices);
+
+
+          set({ status: "discovered" });
         }),
       );
 
@@ -324,19 +341,8 @@ export async function discoverEpsonPrintersAction(
       });
     });
 
-    if (
-      (get().printers.star.length > 0 || get().printers.epson.length > 0) &&
-      get().connectedPrinterIds.length === 0
-    ) {
-      await autoConnectFirstDiscoveredPrinter(get);
-    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    useLogStore
-      .getState()
-      .warn(`[PrinterStore] Epson discovery failed: ${message}`);
-    if (get().printers.star.length === 0 && get().printers.epson.length === 0) {
-      set({ status: "error", error: message });
-    }
+
   }
 }

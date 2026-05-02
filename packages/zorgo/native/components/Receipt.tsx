@@ -22,7 +22,6 @@ import { Image } from "./Image";
 
 import usePrinterStore, {
 	setReceiptReady,
-	type PrinterProfile,
 } from "../store/PrinterStore";
 import LogStore from "../../universal/store/LogStore";
 import { buildPosSignal } from "../utils/posHealthChecks";
@@ -33,7 +32,6 @@ interface ReceiptProps {
 	order?: OrderConfig | null;
 	config: ReceiptConfig;
 	logo?: string;
-	printerProfileOverride?: Partial<PrinterProfile> | null;
 	previewWidthPx?: number;
 	/** When true, do not register with PrinterStore (use for multi-preview or modals so capture ref stays on the POS hidden receipt). */
 	previewOnly?: boolean;
@@ -43,7 +41,6 @@ export default function Receipt({
 	order,
 	config,
 	logo,
-	printerProfileOverride,
 	previewWidthPx,
 	previewOnly = false,
 }: ReceiptProps) {
@@ -51,19 +48,19 @@ export default function Receipt({
 	const lastRenderedOrderIdRef = useRef<number | null>(null);
 	const [contentHeight, setContentHeight] = useState(0);
 
-  // keep ref in store for printer capture and clear on unmount
-  useEffect(() => {
-    if (previewOnly) return;
-    usePrinterStore.setState({ receiptRef });
-    return () => {
-      usePrinterStore.setState({ receiptRef: null });
-    };
-  }, [previewOnly]);
+	// keep ref in store for printer capture and clear on unmount
+	useEffect(() => {
+		if (previewOnly) return;
+		usePrinterStore.setState({ receiptRef });
+		return () => {
+			usePrinterStore.setState({ receiptRef: null });
+		};
+	}, [previewOnly]);
 
-  // reset readiness on order change
-  useEffect(() => {
-    if (previewOnly) return;
-    if (!order?.order_id) return;
+	// reset readiness on order change
+	useEffect(() => {
+		if (previewOnly) return;
+		if (!order?.order_id) return;
 
 		usePrinterStore.setState({ receiptRef });
 		setReceiptReady(false);
@@ -77,48 +74,40 @@ export default function Receipt({
 			});
 		}, 300);
 
-    return () => clearTimeout(timer);
-  }, [order?.order_id, previewOnly]);
+		return () => clearTimeout(timer);
+	}, [order?.order_id, previewOnly]);
 
-  const handleLayout = (height: number) => {
-    if (height !== contentHeight) {
-      setContentHeight(height);
-    }
-    requestAnimationFrame(() => {
-      InteractionManager.runAfterInteractions(() => {
-        if (previewOnly) return;
-        setReceiptReady(true);
-        if (
-          order?.order_id &&
-          lastRenderedOrderIdRef.current !== order.order_id
-        ) {
-          lastRenderedOrderIdRef.current = order.order_id;
-          void LogStore.getState().trackHealthSignal(
-            buildPosSignal("order_render_ready", {
-              details: {
-                order_id: order.order_id,
-              },
-            }),
-          );
-        }
-      });
-    });
-  };
+	const handleLayout = (height: number) => {
+		if (height !== contentHeight) {
+			setContentHeight(height);
+		}
+		requestAnimationFrame(() => {
+			InteractionManager.runAfterInteractions(() => {
+				if (previewOnly) return;
+				setReceiptReady(true);
+				if (
+					order?.order_id &&
+					lastRenderedOrderIdRef.current !== order.order_id
+				) {
+					lastRenderedOrderIdRef.current = order.order_id;
+					void LogStore.getState().trackHealthSignal(
+						buildPosSignal("order_render_ready", {
+							details: {
+								order_id: order.order_id,
+							},
+						}),
+					);
+				}
+			});
+		});
+	};
 
 	const receiptWidth = usePrinterStore((state) => {
 		if (previewWidthPx) return previewWidthPx;
-		if (printerProfileOverride?.previewWidthPx)
-			return printerProfileOverride.previewWidthPx;
-		const registerId = state.printerAssignments.register[0];
-		if (!registerId) return 300;
-		return state.printerProfiles[registerId]?.previewWidthPx || 300;
+		return 300;
 	});
 	const receiptVerticalScale = usePrinterStore((state) => {
-		if (printerProfileOverride?.verticalScale != null)
-			return printerProfileOverride.verticalScale;
-		const registerId = state.printerAssignments.register[0];
-		if (!registerId) return 1;
-		return state.printerProfiles[registerId]?.verticalScale || 1;
+		return 1;
 	});
 	const scaledHeight =
 		contentHeight > 0 ? contentHeight * receiptVerticalScale : undefined;
@@ -181,15 +170,15 @@ export default function Receipt({
 	const charge = hasCharges
 		? aggergateCharges(order.charges as Charge[])
 		: {
-				id: -1,
-				subtotal: fallbackSubtotal,
-				tax: Math.floor(fallbackSubtotal * 0.06),
-				total: fallbackSubtotal + Math.floor(fallbackSubtotal * 0.06),
-				tip: 0,
-				discount: 0,
-				service_fee: 0,
-				charge_status: 1,
-			};
+			id: -1,
+			subtotal: fallbackSubtotal,
+			tax: Math.floor(fallbackSubtotal * 0.06),
+			total: fallbackSubtotal + Math.floor(fallbackSubtotal * 0.06),
+			tip: 0,
+			discount: 0,
+			service_fee: 0,
+			charge_status: 1,
+		};
 	return (
 		<ViewShot
 			ref={receiptRef}
@@ -316,7 +305,7 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-																											].join(" ")}>
+													].join(" ")}>
 													{item.quantity} x
 												</Text>
 												<Text
@@ -325,7 +314,7 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-																											].join(" ")}>
+													].join(" ")}>
 													{item.name}
 												</Text>
 											</View>
@@ -336,7 +325,7 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-																											].join(" ")}>
+													].join(" ")}>
 													{formatPrice(price)}
 												</Text>
 											)}
@@ -363,12 +352,12 @@ export default function Receipt({
 																</Text>{" "}
 																{body.compact_view
 																	? activeSelections
-																			.map((s: any) =>
-																				s.quantity > 1
-																					? `${s.quantity}x ${s.name}`
-																					: s.name,
-																			)
-																			.join(", ")
+																		.map((s: any) =>
+																			s.quantity > 1
+																				? `${s.quantity}x ${s.name}`
+																				: s.name,
+																		)
+																		.join(", ")
 																	: ""}
 															</Text>
 

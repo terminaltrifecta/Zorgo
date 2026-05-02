@@ -7,6 +7,7 @@ import {
   derivePrinterCompatState,
   filterValidPrinterIds,
   getCompositePrinterId,
+  getPrinterProvider,
 } from "./routing";
 import { normalizeSavedBluetooth, rebuildDiscoveredFromSavedBluetooth } from "./bluetooth";
 import type {
@@ -38,7 +39,8 @@ export function createEntryFromDevice(
   metadataById: Record<string, PrinterMetadata>,
   connectedIds: string[],
 ): ProviderPrinterEntry {
-  const provider = printer.provider === "epson" ? "epson" : "star";
+  const p = getPrinterProvider(printer);
+  const provider = p === "epson" ? "epson" : "star";
   const nativeId = String(printer.connectionSettings?.identifier || "");
   const id = getCompositePrinterId(provider, nativeId);
   const existing = [...collections.star, ...collections.epson].find(

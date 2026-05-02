@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import type {
   AndroidBluetoothDevice,
   InterfaceType,
+  PrinterDevice,
   PrintState,
   SavedBluetoothPrinter,
   StarPrinter,
@@ -145,7 +146,7 @@ export async function addBluetoothPrinterByAddressAction(
       {
         id: printerId,
         provider: "star" as const,
-        printer: printer as any,
+        printer: printer as PrinterDevice,
         nativeId: address,
         interfaceType: "Bluetooth",
         roles: [],

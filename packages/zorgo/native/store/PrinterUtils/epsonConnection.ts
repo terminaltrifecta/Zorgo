@@ -1,4 +1,4 @@
-import type { EpsonPrinter } from "./types";
+import { Printer as EpsonPrinter } from "react-native-esc-pos-printer";
 
 let EpsonPrintersDiscoveryClass: any;
 let EpsonDiscoveryPortTypeEnum: any;
