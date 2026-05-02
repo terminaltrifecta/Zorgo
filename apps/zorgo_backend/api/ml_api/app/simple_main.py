@@ -264,7 +264,7 @@ class ComponentRecommendationRequest(BaseModel):
     location_id: int = Field(..., gt=0, description="Location ID used for menu-rule scoping")
     item: int = Field(..., gt=0, description="Item ID to customize")
     current_modifications: Any = Field(default_factory=dict)
-    top_k: int = Field(5, ge=1, le=5)
+    top_k: int = Field(3, ge=1, le=3)
     model: str = Field("32d", description="Component recommender version: 32d or 128d")
 
 # Mock data for testing

@@ -39,7 +39,7 @@ def recommend_component_customizations_32(
     location_id: int,
     item: int | str | Mapping[str, Any],
     current_modifications: Any = None,
-    top_k: int = 5,
+    top_k: int = 3,
     checkpoint_path: str | Path | None = None,
     device: str = "auto",
     artifacts: LoadedModelArtifacts | None = None,
@@ -70,7 +70,7 @@ def safe_recommend_component_customizations_32(
     location_id: int,
     item: int | str | Mapping[str, Any],
     current_modifications: Any = None,
-    top_k: int = 5,
+    top_k: int = 3,
     checkpoint_path: str | Path | None = None,
     device: str = "auto",
 ) -> dict[str, Any]:
@@ -99,7 +99,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--location-id", required=True, type=int)
     parser.add_argument("--item-id", required=True, type=int)
     parser.add_argument("--current-modifications-json", default="")
-    parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument("--top-k", type=int, default=3)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--checkpoint-path", default=str(DEFAULT_CHECKPOINT_PATH))
     return parser.parse_args()

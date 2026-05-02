@@ -5,7 +5,7 @@ import { resolveRecommendationIdentity } from "@zorgo/backend";
 
 const router = express.Router();
 
-const MAX_TOP_K = 5;
+const MAX_TOP_K = 3;
 
 const componentModificationSchema = z
 	.object({

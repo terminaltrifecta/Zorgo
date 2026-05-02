@@ -1,13 +1,13 @@
 # Component Recommendation Test - Location 1
 
-- Generated: 2026-04-26T18:42:07.624444Z
+- Generated: 2026-05-02T21:19:39.448165Z
 - Location ID: 1
 - Random seed: 20260426
 - Eligible customers: 408
-- Orders scanned at location: 916
-- Known item overlap: 207
+- Orders scanned at location: 946
+- Known order-item overlap: 1967
 
-Each sample uses one random previous order item for a random eligible customer. Current modifications are reconstructed from `order_item_selected_components` plus inferred removals from `order_item_components` vs `item_components`. Recommendations with non-positive deltas are omitted.
+Each sample uses one random previous order item for a random eligible customer. Current modifications are reconstructed from `order_item_selected_components` plus inferred removals from `order_item_components` vs `item_components`. Recommendations with non-positive deltas are omitted. The 32D score is the user/item dot product; the 128D score is the user density log-probability for the edited item embedding.
 
 ## Sample 1: customer 532
 
@@ -78,18 +78,7 @@ Each sample uses one random previous order item for a random eligible customer. 
       "upcharge_price": 50
     }
   ],
-  "removals": [
-    {
-      "action": "remove",
-      "component_id": 16,
-      "quantity": 1
-    },
-    {
-      "action": "remove",
-      "component_id": 17,
-      "quantity": 1
-    }
-  ]
+  "removals": []
 }
 ```
 
@@ -97,21 +86,17 @@ Each sample uses one random previous order item for a random eligible customer. 
 
 | Rank | Action | Component | Component ID | Rule ID | Option ID | Score | Delta | Quantity |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | remove | Guacamole | 29 | 23 | 147 | 0.236100 | 0.064553 | 1 |
-| 2 | remove | Pico de Gallo | 28 | 23 | 141 | 0.235885 | 0.064338 | 1 |
-| 3 | remove | Sour Cream | 27 | 23 | 140 | 0.233425 | 0.061878 | 1 |
-| 4 | remove | Shredded Lettuce | 18 | 23 | 137 | 0.212139 | 0.040592 | 1 |
-| 5 | remove | Salsa Verde | 30 | 23 | 142 | 0.210969 | 0.039422 | 1 |
+| 1 | remove | Guacamole | 29 | 23 | 147 | -2.684727 | 1.902531 | 1 |
+| 2 | remove | Pico de Gallo | 28 | 23 | 141 | -2.689966 | 1.897291 | 1 |
+| 3 | remove | Salsa Verde | 30 | 23 | 142 | -3.668836 | 0.918421 | 1 |
 
 ### 128D Recommendations
 
 | Rank | Action | Component | Component ID | Rule ID | Option ID | Score | Delta | Quantity |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | add | Grilled Chicken | 2 | 69 | 771 | 0.676949 | 0.053719 | 1 |
-| 2 | add | French Fries | 15 | 23 | 149 | 0.654261 | 0.031031 | 1 |
-| 3 | add | Mixed Cheese | 24 | 23 | 145 | 0.652812 | 0.029582 | 1 |
-| 4 | add | Grilled Shrimp | 4 | 23 | 148 | 0.651086 | 0.027856 | 1 |
-| 5 | remove | Salsa Verde | 30 | 23 | 142 | 0.650082 | 0.026852 | 1 |
+| 1 | remove | Sour Cream | 27 | 23 | 140 | -393.633057 | 31.860474 | 1 |
+| 2 | remove | Carne Asada | 5 | 69 | 773 | -394.538513 | 30.955017 | 1 |
+| 3 | remove | Pico de Gallo | 28 | 23 | 141 | -403.347961 | 22.145569 | 1 |
 
 ## Sample 2: customer 1416
 
@@ -147,7 +132,7 @@ Each sample uses one random previous order item for a random eligible customer. 
 
 | Rank | Action | Component | Component ID | Rule ID | Option ID | Score | Delta | Quantity |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | add | Flour Tortilla Small | 42 | 4 | 11 | 0.484430 | 0.055338 | 1 |
+| | No recommendations | | | | | | | |
 
 ## Sample 3: customer 286
 
@@ -161,7 +146,23 @@ Each sample uses one random previous order item for a random eligible customer. 
 ```json
 {
   "additions": [],
-  "removals": []
+  "removals": [
+    {
+      "action": "remove",
+      "component_id": 5,
+      "quantity": 1
+    },
+    {
+      "action": "remove",
+      "component_id": 20,
+      "quantity": 1
+    },
+    {
+      "action": "remove",
+      "component_id": 21,
+      "quantity": 1
+    }
+  ]
 }
 ```
 
@@ -189,7 +190,23 @@ Each sample uses one random previous order item for a random eligible customer. 
 ```json
 {
   "additions": [],
-  "removals": []
+  "removals": [
+    {
+      "action": "remove",
+      "component_id": 2,
+      "quantity": 1
+    },
+    {
+      "action": "remove",
+      "component_id": 20,
+      "quantity": 1
+    },
+    {
+      "action": "remove",
+      "component_id": 21,
+      "quantity": 1
+    }
+  ]
 }
 ```
 
@@ -197,13 +214,13 @@ Each sample uses one random previous order item for a random eligible customer. 
 
 | Rank | Action | Component | Component ID | Rule ID | Option ID | Score | Delta | Quantity |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | add | Corn Tortilla | 43 | 1 | 1 | 0.426609 | 0.088229 | 1 |
+| 1 | add | Corn Tortilla | 43 | 1 | 1 | 2.301881 | 1.498834 | 1 |
 
 ### 128D Recommendations
 
 | Rank | Action | Component | Component ID | Rule ID | Option ID | Score | Delta | Quantity |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | add | Corn Tortilla | 43 | 1 | 1 | 0.514592 | 0.060720 | 1 |
+| | No recommendations | | | | | | | |
 
 ## Sample 5: customer 980
 
@@ -261,18 +278,14 @@ Each sample uses one random previous order item for a random eligible customer. 
 
 | Rank | Action | Component | Component ID | Rule ID | Option ID | Score | Delta | Quantity |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | remove | Shredded Lettuce | 18 | 46 | 465 | 0.579958 | 0.069911 | 1 |
-| 2 | add | Grilled Chicken | 2 | 73 | 791 | 0.549214 | 0.039167 | 1 |
-| 3 | remove | Diced Onions | 21 | 46 | 463 | 0.533282 | 0.023234 | 1 |
-| 4 | add | Carnitas | 3 | 73 | 792 | 0.525724 | 0.015677 | 1 |
-| 5 | add | Salsa Verde | 30 | 46 | 469 | 0.519261 | 0.009213 | 1 |
+| 1 | add | Carnitas | 3 | 73 | 792 | 14.443761 | 2.501233 | 1 |
+| 2 | add | Grilled Chicken | 2 | 73 | 791 | 13.508185 | 1.565658 | 1 |
+| 3 | add | Bacon Bits | 7 | 46 | 473 | 13.413635 | 1.471107 | 1 |
 
 ### 128D Recommendations
 
 | Rank | Action | Component | Component ID | Rule ID | Option ID | Score | Delta | Quantity |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | add | Carnitas | 3 | 73 | 792 | 0.607526 | 0.052058 | 1 |
-| 2 | add | Grilled Chicken | 2 | 73 | 791 | 0.602474 | 0.047006 | 1 |
-| 3 | add | Seasoned Ground Beef | 1 | 73 | 790 | 0.587984 | 0.032516 | 1 |
-| 4 | remove | Diced Tomatoes | 19 | 46 | 464 | 0.571208 | 0.015740 | 1 |
-| 5 | remove | Salsa Roja | 31 | 46 | 470 | 0.570425 | 0.014956 | 1 |
+| 1 | remove | Shredded Lettuce | 18 | 46 | 465 | -410.385101 | 18.571167 | 1 |
+| 2 | remove | Salsa Roja | 31 | 46 | 470 | -415.452301 | 13.503967 | 1 |
+| 3 | remove | Diced Tomatoes | 19 | 46 | 464 | -416.026398 | 12.929871 | 1 |

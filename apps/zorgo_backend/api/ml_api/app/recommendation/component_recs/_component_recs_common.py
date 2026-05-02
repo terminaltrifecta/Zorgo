@@ -19,6 +19,7 @@ except ImportError:
 
 ADD_ACTIONS = {"add", "added", "extra", "include", "included", "plus"}
 REMOVE_ACTIONS = {"remove", "removed", "omit", "without", "delete", "subtract", "minus"}
+MAX_COMPONENT_RECOMMENDATIONS = 3
 
 
 @dataclass(frozen=True)
@@ -397,38 +398,30 @@ def _best_option(options: Sequence[ComponentOption] | None) -> ComponentOption |
     )[0]
 
 
-def _target_vector(
+def _score_embedding(
     *,
     artifacts: LoadedModelArtifacts,
     user_index: int,
+    embedding: Any,
     distribution_target: bool,
-) -> Any:
+) -> float:
     import torch
-    import torch.nn.functional as torch_f
-
-    if not distribution_target or not artifacts.model.enable_density:
-        return artifacts.model.user_embedding.weight[user_index]
 
     user_tensor = torch.tensor([user_index], dtype=torch.long, device=artifacts.device)
-    offsets = artifacts.model.user_density_offset(user_tensor)
-    projected_offsets = torch_f.linear(offsets, artifacts.model.density_projection)
-    shifted_means = artifacts.model.density_means.unsqueeze(0) + projected_offsets.unsqueeze(1)
-    logits = artifacts.model.user_density_logits(user_tensor)
-    weights = torch_f.softmax(logits, dim=-1).unsqueeze(-1)
-    return (weights * shifted_means).sum(dim=1).squeeze(0)
 
+    if distribution_target and artifacts.model.enable_density:
+        score = artifacts.model.density_log_prob(user_tensor, embedding.unsqueeze(0))
+        return float(score.item())
 
-def _cosine(a: Any, b: Any) -> float:
-    import torch.nn.functional as torch_f
-
-    return float(torch_f.cosine_similarity(a.unsqueeze(0), b.unsqueeze(0), dim=-1).item())
+    user_vector = artifacts.model.user_embedding.weight[user_index]
+    return float((user_vector * embedding).sum().item())
 
 
 def rank_component_customizations(
     *,
     artifacts: LoadedModelArtifacts,
     context: RecommendationContext,
-    top_k: int = 5,
+    top_k: int = 3,
     distribution_target: bool = False,
     location_id: int | None = None,
 ) -> list[dict[str, Any]]:
@@ -464,14 +457,18 @@ def rank_component_customizations(
                 else:
                     current_embedding = current_embedding + component_embeddings[component_index]
 
-        target = _target_vector(
+        base_score = _score_embedding(
             artifacts=artifacts,
             user_index=user_index,
+            embedding=base_embedding,
             distribution_target=distribution_target,
         )
-
-        base_score = _cosine(base_embedding, target)
-        current_score = _cosine(current_embedding, target)
+        current_score = _score_embedding(
+            artifacts=artifacts,
+            user_index=user_index,
+            embedding=current_embedding,
+            distribution_target=distribution_target,
+        )
 
         recommendations: list[dict[str, Any]] = []
         add_candidates = acceptable_component_ids - context.current_component_ids
@@ -490,7 +487,12 @@ def rank_component_customizations(
                     if action == "add"
                     else current_embedding - component_embedding
                 )
-                score = _cosine(edited_embedding, target)
+                score = _score_embedding(
+                    artifacts=artifacts,
+                    user_index=user_index,
+                    embedding=edited_embedding,
+                    distribution_target=distribution_target,
+                )
                 delta = score - current_score
                 if delta <= 0.0:
                     continue
@@ -518,13 +520,15 @@ def rank_component_customizations(
                     )
                 recommendations.append(row)
 
-    recommendations.sort(key=lambda row: (row["score"], row["delta"]), reverse=True)
+    recommendations.sort(key=lambda row: (row["delta"], row["score"]), reverse=True)
     return [
         {
             **row,
             "rank": index + 1,
         }
-        for index, row in enumerate(recommendations[: max(int(top_k), 0)])
+        for index, row in enumerate(
+            recommendations[: min(max(int(top_k), 0), MAX_COMPONENT_RECOMMENDATIONS)]
+        )
     ]
 
 
