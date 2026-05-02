@@ -430,20 +430,37 @@ const useCartStore = create<CartState>()(
 				},
 
 				checkBestPromo: () => {
-					// checks if the new item introduced a better promo than the one currently applied.
-					// if so, triggers a modal to ask the user if they want to apply the new promo.
+					const { workingOrder } = get();
+					if (!workingOrder.location_id || !workingOrder.method_id) return;
 
-					const bestPromo = getBestPromoDiscount(
-						get().workingOrder,
-						PromotionStore.getState().activePromotions,
-						new Date(),
-					);
+					const activePromotions = PromotionStore.getState().activePromotions;
+					const now = new Date();
 
+					const currentPromo = get().selectedPromotion;
+					const currentDiscount = currentPromo
+						? calculatePromoDiscount(currentPromo, workingOrder, now)
+						: 0;
+
+					// Auto-remove promo that no longer qualifies; re-check will auto-apply silently
+					if (currentPromo && currentDiscount === 0) {
+						get().removeOrderPromotion();
+						return;
+					}
+
+					const bestPromo = getBestPromoDiscount(get().workingOrder, activePromotions, now);
+
+					if (!bestPromo.promo?.id || bestPromo.discount === 0) return;
+
+					if (!currentPromo) {
+						// No promo yet — silently auto-apply the best one
+						get().applyOrderPromotion(bestPromo.promo);
+						return;
+					}
+
+					// Already have a promo — only show modal when a strictly better one is available
 					if (
-						// Typescript hell, but just saying to switch promo if its different & hasn't already been dismissed
-						bestPromo.promo &&
-						bestPromo.promo.id &&
-						bestPromo.promo.id! !== get().selectedPromotion?.id! &&
+						bestPromo.promo.id !== currentPromo.id &&
+						bestPromo.discount > currentDiscount &&
 						!get().dismissedPromoIds?.includes(bestPromo.promo.id)
 					) {
 						get().onBestPromoChange?.(bestPromo.promo);
@@ -462,6 +479,7 @@ const useCartStore = create<CartState>()(
 				applyOrderPromotion: (promo: Promotion) => {
 					set((state) => {
 						state.selectedPromotion = promo;
+						state.workingOrder.promo_code = String(promo.id);
 
 						// Strip Class A decorators so the UI reflects base prices + the new order discount
 						state.workingOrder.items = state.workingOrder.items.map((item) => ({
@@ -475,6 +493,7 @@ const useCartStore = create<CartState>()(
 				removeOrderPromotion: () => {
 					set((state) => {
 						state.selectedPromotion = undefined;
+						state.workingOrder.promo_code = undefined;
 
 						const items = MenuStore.getState().items;
 						const categories = MenuStore.getState().categories;

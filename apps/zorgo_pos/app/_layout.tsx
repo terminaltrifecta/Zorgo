@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import "../global.css";
 import { Mount } from "./components/Mount";
 import { useMemo } from "react";
+import { View } from "react-native";
 import { BrandingStore } from "@zorgo/universal/store";
 import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { StatusBar } from "expo-status-bar";
@@ -38,7 +39,8 @@ export default function RootLayout() {
 	);
 
 	return (
-		<GestureHandlerRootView style={[theme, { flex: 1 }]}>
+		<GestureHandlerRootView style={{ flex: 1 }}>
+			<View style={[theme, { flex: 1 }]}>
 			<StatusBar hidden={true} />
 			<StripeContext>
 				<AppStatusBar />
@@ -58,6 +60,7 @@ export default function RootLayout() {
 				</IdleTimer>
 			</StripeContext>
 			{useSecondDisplay && <CustomerDisplay />}
+			</View>
 		</GestureHandlerRootView>
 	);
 }

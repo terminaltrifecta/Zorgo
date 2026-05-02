@@ -332,10 +332,10 @@ export default function RuleSelectionModal({
 
     const handleAddToCart = () => {
         if (!workingItem || !isValid) return;
+        close(); // must close before addItem so checkBestPromo's modal isn't immediately cleared
         editMode && editIndex !== undefined
             ? updateItem(workingItem, editIndex)
             : addItem(workingItem);
-        close();
     };
 
     const handleDeleteFromCart = useCallback(() => {

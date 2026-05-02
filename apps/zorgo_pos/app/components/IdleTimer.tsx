@@ -49,7 +49,10 @@ function formatUSPhoneNumber(value: string) {
 	return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
 
-export function IdleTimer({ children }: { children: ReactNode }) {
+export function IdleTimer({ children, disabled }: { children: ReactNode, disabled?: boolean }) {
+
+	disabled = disabled ?? false; // default to false if not provided
+
 	const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const { height } = useWindowDimensions();
 	const selectedLocation = LocationStore((state) => state.selectedLocation);
@@ -359,7 +362,7 @@ export function IdleTimer({ children }: { children: ReactNode }) {
 			onStartShouldSetResponderCapture={handleUserActivityCapture}
 		>
 			{children}
-			{isIdle && (
+			{isIdle && !disabled && (
 				<View
 					className="absolute inset-0 z-[10000] items-center justify-center bg-darkerBg"
 					style={{ elevation: 1000 }}

@@ -69,10 +69,6 @@ export default function AnimatedButton({
         opacity: opacity.value,
     }));
 
-    const toggledStyle: ViewStyle = toggled
-        ? { backgroundColor: PRESSED_BG, shadowOpacity: 0, elevation: 0 }
-        : {};
-
     // NativeWind className on Reanimated's Animated.View often does not drive layout
     // the same as on View; when the outer shell uses flex:1 (e.g. menu grid tiles),
     // the inner surface must fill it or siblings overlap.
@@ -85,8 +81,7 @@ export default function AnimatedButton({
             ? {
                   flex: 1,
                   flexBasis: 0,
-                  alignSelf: "stretch",
-                  minWidth: 0,
+                  alignSelf: "stretch"
               }
             : undefined;
 
@@ -97,7 +92,7 @@ export default function AnimatedButton({
                 {/* Inner view: visual styling + animation */}
                 <Animated.View
                     className={className}
-                    style={[animatedStyle, toggledStyle, innerLayoutFill, innerStyle]}
+                    style={[animatedStyle, innerLayoutFill, innerStyle]}
                 >
                     {children}
                 </Animated.View>

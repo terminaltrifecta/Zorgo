@@ -24,6 +24,7 @@ import {
 	CartStore,
 	useLocationStore,
 } from "@zorgo/universal";
+import { calculatePromoDiscount } from "@zorgo/universal/utils/priceUtils";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useOrdersView } from "../hooks/useOrdersView";
@@ -32,14 +33,6 @@ import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
-
-// --- layout / style tokens (Tailwind class strings) ---
-
-const MENU_ORDER_PILL_CLASS =
-	"flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl";
-
-const TOOLBAR_PRIMARY_BTN_BASE =
-	"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0";
 
 const BOTTOM_NAV_HEIGHT = 112;
 
@@ -188,6 +181,19 @@ const MenuPageButtons = () => {
 	);
 	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
 	const orderTypeId = CartStore((state) => state.workingOrder.type_id ?? 1);
+	const selectedPromotion = CartStore((state) => state.selectedPromotion);
+	const promoDiscount = useMemo(() => {
+		if (!selectedPromotion || !cartItems.length || !cartLocationId) return 0;
+		try {
+			return calculatePromoDiscount(
+				selectedPromotion,
+				{ items: cartItems, location_id: cartLocationId, method_id: 3 } as any,
+				new Date(),
+			);
+		} catch {
+			return 0;
+		}
+	}, [selectedPromotion, cartItems, cartLocationId]);
 	const subtotal = useMemo(
 		() =>
 			calculateOrderTotal({
@@ -384,7 +390,7 @@ const MenuPageButtons = () => {
 			<View className="flex-row items-center gap-4 flex-1 justify-end">
 				<BottomNavButton
 					className={twMerge(
-						MENU_ORDER_PILL_CLASS,
+						"flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
 						isOpeningDrawer && "opacity-50",
 					)}
 					onPress={openDrawer}>
@@ -400,29 +406,32 @@ const MenuPageButtons = () => {
 				/>
 				<BottomNavButton
 					className={twMerge(
-						MENU_ORDER_PILL_CLASS,
+						"flex-row border-2 border-faintWhite justify-center items-center gap-4 p-3 px-5 rounded-xl bg-primary",
 						checkoutDisabled && "opacity-20",
 					)}
 					onPress={handleContinue}
-					disabled={checkoutDisabled}
-					outerStyle={{
-						elevation: 5,
-						backgroundColor: primaryColor ?? "#6366f1",
-					}}>
+					disabled={checkoutDisabled}>
 					{isCreateOrder || isSavingModification ? (
 						<ActivityIndicator color={primaryText} />
 					) : (
 						<>
-							<Text
-								className="text-xl font-semibold"
-								style={{ color: primaryText }}>
+							<Text className="text-xl font-semibold text-primaryText">
 								{editSession ? "Save Changes" : "Continue"}
 							</Text>
-							<Text
-								className="text-xl font-semibold ml-2.5"
-								style={{ color: primaryText }}>
-								${(continuePreTaxCents / 100).toFixed(2)}
-							</Text>
+							{promoDiscount > 0 ? (
+								<View className="flex-col items-end ml-2.5">
+									<Text className="text-sm font-medium line-through opacity-60 text-primaryText">
+										${(continuePreTaxCents / 100).toFixed(2)}
+									</Text>
+									<Text className="text-xl font-semibold text-primaryText">
+										${((continuePreTaxCents - promoDiscount) / 100).toFixed(2)}
+									</Text>
+								</View>
+							) : (
+								<Text className="text-xl font-semibold ml-2.5 text-primaryText">
+									${(continuePreTaxCents / 100).toFixed(2)}
+								</Text>
+							)}
 						</>
 					)}
 				</BottomNavButton>
@@ -458,7 +467,9 @@ const OrderPageButtons = () => {
 
 			<View className="flex-1 flex-row items-center justify-end gap-4 min-w-0 flex-shrink">
 				<BottomNavButton
-					className={twMerge(TOOLBAR_PRIMARY_BTN_BASE, "w-[50px]")}
+					className={twMerge(
+						"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[50px]",
+					)}
 					onPress={handlePressCalendar}>
 					<Calendar {...NAV_ICON} />
 				</BottomNavButton>
@@ -525,6 +536,7 @@ export default function BottomNavbar() {
 				title="Discard changes to this modified order?"
 				onConfirm={handleDiscardEditAndNavigate}
 			/>
+
 			<View
 				className="px-4 flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite"
 				style={{ height: BOTTOM_NAV_HEIGHT }}>
@@ -552,7 +564,9 @@ export default function BottomNavbar() {
 						<>
 							<OrderPageButtons />
 							<BottomNavButton
-								className={twMerge(TOOLBAR_PRIMARY_BTN_BASE, "w-[150px]")}
+								className={twMerge(
+									"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[150px]",
+								)}
 								onPress={() => {
 									CartStore.getState().resetOrder();
 									handlePageChange("/menu");
