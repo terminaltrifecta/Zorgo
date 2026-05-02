@@ -31,8 +31,7 @@ export default function AwaitingAction({ handleCancel,
     return (
         <KeyboardAvoidingView
             behavior={Platform.OS === "ios" ? "padding" : "height"}
-            className="flex-1 p-8"
-            style={{ backgroundColor: "#32323C" }}
+            className="flex-1 p-8 bg-primaryBg"
         >
             <BackButton onPress={handleCancel} />
 

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { CartStore, calculatePromoDiscount } from "@zorgo/universal";
 import type { Promotion } from "@zorgo/universal/interfaces";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 function fmtCents(cents: number) {
 	return `$${(cents / 100).toFixed(2)}`;
@@ -24,7 +25,6 @@ export default function PromoChangeModal({ promotion }: PromoChangeModalProps) {
 
 	useEffect(() => {
 		return () => {
-			// BackButton / stack close without explicit action — treat like dismiss
 			if (exitKind.current === null && promotion.id != null) {
 				CartStore.getState().dismissPromo(promotion.id);
 			}
@@ -46,45 +46,50 @@ export default function PromoChangeModal({ promotion }: PromoChangeModalProps) {
 	};
 
 	return (
-		<View className="flex-1 justify-center items-center gap-6 px-6">
-			<Text className="text-3xl text-white font-semibold text-center">
-				Better offer available
-			</Text>
-			<View className="gap-2 items-center">
-				<Text className="text-2xl text-white font-medium text-center">
-					{promotion.name}
-				</Text>
-				{promotion.description ? (
-					<Text className="text-lg text-white/80 text-center">
-						{promotion.description}
+		<View className="flex-1 justify-center items-center px-6">
+			<View className="w-full max-w-md bg-lighterBg rounded-2xl border-2 border-faintWhite p-8 gap-6" style={{ elevation: 10 }}>
+				<View className="gap-2 items-center">
+					<Text className="text-3xl text-white font-semibold text-center">
+						Better offer available
 					</Text>
-				) : null}
-				{savingsCents > 0 ? (
-					<Text className="text-xl text-white/90 text-center mt-2">
-						Save {fmtCents(savingsCents)} on this order
+					<Text className="text-2xl text-white font-medium text-center mt-1">
+						{promotion.name}
 					</Text>
-				) : null}
-				{current ? (
-					<Text className="text-base text-white/60 text-center mt-1">
-						Replaces: {current.name}
-					</Text>
-				) : null}
-			</View>
-			<View className="w-full max-w-md gap-4 mt-4">
-				<Pressable
-					onPress={handleApply}
-					className="rounded-2xl bg-white py-5 items-center"
-				>
-					<Text className="text-xl font-semibold text-primaryBg">
-						Apply promotion
-					</Text>
-				</Pressable>
-				<Pressable
-					onPress={handleDismiss}
-					className="rounded-2xl border-2 border-faintWhite py-5 items-center"
-				>
-					<Text className="text-xl font-semibold text-white">No thanks</Text>
-				</Pressable>
+					{promotion.description ? (
+						<Text className="text-base text-white/70 text-center">
+							{promotion.description}
+						</Text>
+					) : null}
+					{savingsCents > 0 ? (
+						<View className="bg-primaryBg rounded-xl px-5 py-2 border-2 border-faintWhite mt-2">
+							<Text className="text-xl font-bold text-white text-center">
+								Save {fmtCents(savingsCents)}
+							</Text>
+						</View>
+					) : null}
+					{current ? (
+						<Text className="text-sm text-white/50 text-center mt-1">
+							Replaces: {current.name}
+						</Text>
+					) : null}
+				</View>
+
+				<View className="gap-3 mt-2">
+					<AnimatedButton
+						className="bg-primary rounded-xl py-4 border-2 border-faintWhite items-center"
+						onPress={handleApply}
+					>
+						<Text className="text-xl font-semibold text-primaryText">
+							Apply promotion
+						</Text>
+					</AnimatedButton>
+					<AnimatedButton
+						className="bg-primaryBg rounded-xl py-4 border-2 border-faintWhite items-center"
+						onPress={handleDismiss}
+					>
+						<Text className="text-xl font-semibold text-white">No thanks</Text>
+					</AnimatedButton>
+				</View>
 			</View>
 		</View>
 	);

@@ -1,7 +1,7 @@
 // payment/index.ts for the pos
 
 import "../../global.css";
-import { Alert, View, Text, Pressable, StyleSheet } from "react-native";
+import { Alert, View, Text, Pressable } from "react-native";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -229,8 +229,12 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 		pendingCardRemainingBalanceRef.current = null;
 		setCardCollectionDisplayCents(null);
 		setSelectedPaymentMethod(null);
-		setPageState("awaiting_action"); // was: routing to "tip_selection" (ghost state)
-	}, []);
+		if (pageState === "awaiting_action") {
+			router.back();
+		} else {
+			setPageState("awaiting_action");
+		}
+	}, [pageState, router]);
 
 	const handleCashAmountPicker = useCallback(() => {
 		setSelectedPaymentMethod("cash");
@@ -381,19 +385,19 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	// open session from the DB, so this check is reliable once hydration is done.
 	if (!activeSessionId) {
 		return (
-			<View style={drawerStyles.container}>
-				<Text style={drawerStyles.title}>Drawer Not Open</Text>
-				<Text style={drawerStyles.subtitle}>
+			<View className="flex-1 items-center justify-center bg-darkerBg p-8">
+				<Text className="text-white text-[26px] font-bold mb-3 text-center">Drawer Not Open</Text>
+				<Text className="text-white/50 text-base text-center mb-8 leading-6">
 					Open and count the cash drawer before processing any transactions.
 				</Text>
-			<Pressable
-				style={({ pressed }) => [drawerStyles.button, pressed && { opacity: 0.7 }]}
-				onPress={() => router.replace("/settings")}
-			>
-				<Text style={drawerStyles.buttonText}>
-					Go to Settings → Cash Management
-				</Text>
-			</Pressable>
+				<Pressable
+					className="bg-lighterBg border-2 border-faintWhite rounded-xl px-6 py-3 active:opacity-70"
+					onPress={() => router.replace("/settings")}
+				>
+					<Text className="text-white text-base font-semibold">
+						Go to Settings → Cash Management
+					</Text>
+				</Pressable>
 			</View>
 		);
 	}
@@ -440,39 +444,3 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	}
 }
 
-const drawerStyles = StyleSheet.create({
-	container: {
-		flex: 1,
-		alignItems: "center",
-		justifyContent: "center",
-		backgroundColor: "#0a0a0a",
-		padding: 32,
-	},
-	title: {
-		color: "#ffffff",
-		fontSize: 26,
-		fontWeight: "700",
-		marginBottom: 12,
-		textAlign: "center",
-	},
-	subtitle: {
-		color: "#888888",
-		fontSize: 16,
-		textAlign: "center",
-		marginBottom: 32,
-		lineHeight: 24,
-	},
-	button: {
-		backgroundColor: "#1c1c1e",
-		borderWidth: 1,
-		borderColor: "#3a3a3c",
-		borderRadius: 10,
-		paddingHorizontal: 24,
-		paddingVertical: 14,
-	},
-	buttonText: {
-		color: "#ffffff",
-		fontSize: 15,
-		fontWeight: "600",
-	},
-});

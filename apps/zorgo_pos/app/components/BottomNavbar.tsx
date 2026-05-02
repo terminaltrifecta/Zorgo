@@ -6,6 +6,7 @@ import {
 	View,
 	Pressable,
 	ActivityIndicator,
+	Modal,
 	Alert,
 	type ViewStyle,
 } from "react-native";
@@ -170,7 +171,6 @@ const MenuPageButtons = () => {
 		isSavingModification,
 	} = usePosOrderActions();
 	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-	const primaryText = BrandingStore((state) => state.branding?.primary_text);
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const customer = CartStore((state) => state.workingOrder.customer);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
@@ -411,31 +411,32 @@ const MenuPageButtons = () => {
 					)}
 					onPress={handleContinue}
 					disabled={checkoutDisabled}>
-					{isCreateOrder || isSavingModification ? (
-						<ActivityIndicator color={primaryText} />
-					) : (
-						<>
-							<Text className="text-xl font-semibold text-primaryText">
-								{editSession ? "Save Changes" : "Continue"}
-							</Text>
-							{promoDiscount > 0 ? (
-								<View className="flex-col items-end ml-2.5">
-									<Text className="text-sm font-medium line-through opacity-60 text-primaryText">
-										${(continuePreTaxCents / 100).toFixed(2)}
-									</Text>
-									<Text className="text-xl font-semibold text-primaryText">
-										${((continuePreTaxCents - promoDiscount) / 100).toFixed(2)}
-									</Text>
-								</View>
-							) : (
-								<Text className="text-xl font-semibold ml-2.5 text-primaryText">
+					<>
+						<Text className="text-xl font-semibold text-primaryText">
+							{editSession ? "Save Changes" : "Continue"}
+						</Text>
+						{promoDiscount > 0 ? (
+							<View className="flex-col items-end ml-2.5">
+								<Text className="text-sm font-medium line-through opacity-60 text-primaryText">
 									${(continuePreTaxCents / 100).toFixed(2)}
 								</Text>
-							)}
-						</>
-					)}
+								<Text className="text-xl font-semibold text-primaryText">
+									${((continuePreTaxCents - promoDiscount) / 100).toFixed(2)}
+								</Text>
+							</View>
+						) : (
+							<Text className="text-xl font-semibold ml-2.5 text-primaryText">
+								${(continuePreTaxCents / 100).toFixed(2)}
+							</Text>
+						)}
+					</>
 				</BottomNavButton>
 			</View>
+			<Modal transparent animationType="none" visible={isCreateOrder || isSavingModification}>
+				<View className="flex-1 items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+					<ActivityIndicator size="large" color="white" />
+				</View>
+			</Modal>
 		</>
 	);
 };

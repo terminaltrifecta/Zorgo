@@ -393,7 +393,7 @@ function OrderSummaryHeader({
 }
 
 const BOTTOM_ACTION_ROW_CLASS =
-    "py-3 px-4 rounded-xl flex-row items-center gap-3 w-full justify-start min-h-[56px]";
+    "py-3 px-4 rounded-xl flex-row items-center gap-3 w-full justify-center min-h-[56px]";
 
 function OrderSummaryBottomActionFooter({
     primaryColor,

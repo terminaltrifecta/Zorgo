@@ -51,7 +51,7 @@ export const ORDER_STORE_CONSTANTS = {
 	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `
 	order_id, customer_id, location_id, order_method, order_type_id,
-	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount, revision, version_code, updated_at,
+	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount, revision, updated_at,
 
 	charges (
 		*
@@ -62,7 +62,7 @@ export const ORDER_STORE_CONSTANTS = {
 
 	order_items
 	 (
-		order_item_id, item_id, quantity, price_at_order, order_id, comments, version_code, lineage_code, change_type,
+		order_item_id, item_id, quantity, price_at_order, order_id, comments, status,
 		items (
 			item_id, name, price,
 			base_items (
@@ -90,5 +90,5 @@ export const ORDER_STORE_CONSTANTS = {
 			components (id, name)
 		)
 	)
-`
-}
+`,
+};

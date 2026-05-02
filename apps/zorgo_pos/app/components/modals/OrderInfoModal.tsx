@@ -136,7 +136,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
         <Modal
             visible={props.open}
             transparent={true}
-            animationType="fade"
+            animationType="none"
             onRequestClose={() => props.setOpen(false)}
         >
             <GestureHandlerRootView style={{ flex: 1 }}>
@@ -146,7 +146,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                     onPress={() => props.setOpen(false)}
                 >
                     <View
-                        className="bg-primaryBg rounded-2xl border-2 border-faintBlack overflow-hidden flex flex-col"
+                        className="bg-primaryBg rounded-2xl border-2 border-faintWhite overflow-hidden flex flex-col"
                         style={{
                             elevation: 4,
                             width: '80%',
