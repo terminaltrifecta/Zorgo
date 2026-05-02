@@ -46,6 +46,7 @@ import {
   type PrinterRouting,
   type PrintState,
   type StarPrinter,
+  type AddToPrintQueueOptions,
   initializeStarManagerAction,
 } from "./PrinterUtils";
 
@@ -99,6 +100,7 @@ const usePrintStore = create<PrintState>()(
       receiptReady: false,
       printJobQueue: [],
       orderInQuestion: null,
+      receiptTypeInQuestion: null,
       currentJobId: null,
       isProcessing: false,
       drawerReportData: null,
@@ -316,8 +318,14 @@ const applyPrinterRecommendation = (printerId: string) =>
 const setReceiptReady = (ready: boolean) =>
   usePrintStore.getState().setReceiptReady(ready);
 
-const addToPrintQueue = (order: Order, manual = false) =>
-  addToPrintQueueAction(usePrintStore, order, manual);
+const useGetReceiptTypeInQuestion = () =>
+  usePrintStore((state) => state.receiptTypeInQuestion);
+
+const addToPrintQueue = (
+  order: Order,
+  manual = false,
+  options?: AddToPrintQueueOptions,
+) => addToPrintQueueAction(usePrintStore, order, manual, options);
 
 export {
   setOrderInQuestion,
@@ -338,6 +346,7 @@ export {
   printReceipt,
   printTest,
   useGetReceiptRef,
+  useGetReceiptTypeInQuestion,
   setPrinterRolesForId,
   setPrinterProfile,
   setPrinterRoutingEnabled,

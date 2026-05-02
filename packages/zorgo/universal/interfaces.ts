@@ -622,20 +622,20 @@ export interface MetricStats {
 export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
-	| {
-			id: number;
-			metricId: number;
-			type: "graph";
-			title: string;
-			propertyIndex: number;
-			stat: MetricStatsProperty;
-	  }
-	| {
-			id: number;
-			metricId: number;
-			type: "list";
-			title: string;
-	  };
+  | {
+    id: number;
+    metricId: number;
+    type: "graph";
+    title: string;
+    propertyIndex: number;
+    stat: MetricStatsProperty;
+  }
+  | {
+    id: number;
+    metricId: number;
+    type: "list";
+    title: string;
+  };
 
 export interface RawStats {
 	min: number;

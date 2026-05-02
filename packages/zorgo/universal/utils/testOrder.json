@@ -113,16 +113,11 @@
 		{
 			"id": 1,
 			"subtotal": 2448,
-			"tax": 196,
-			"total": 2644,
-			"charge_status": 1
-		},
-		{
-			"id": 1,
-			"subtotal": 100,
-			"tip": 600,
-			"tax": 6,
-			"total": 106,
+			"tax": 147,
+			"tip": 500,
+			"service_fee": 49,
+			"discount": 0,
+			"total": 3144,
 			"charge_status": 1
 		}
 	]

@@ -9,7 +9,7 @@ import {
 	KeyboardAwareScreen,
 } from "./EmployeeInputComponents";
 
-const IDLE_TIMEOUT_MS = 60 * 1000;
+const IDLE_TIMEOUT_MS = 10 * 1000;
 const IDLE_PIN_LENGTH = 4;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -369,8 +369,11 @@ export function IdleTimer({ children, disabled }: { children: ReactNode, disable
 				>
 					{mode === "new-user" ? (
 						<KeyboardAwareScreen
-							keyboardHeight={keyboardHeight}
-							screenHeight={height}
+							spaceHeight={keyboardHeight}
+							centerWhenKeyboardHidden={false}
+							keyboardPaddingBottom={32}
+							restingPaddingBottom={48}
+							applyKeyboardInset={false}
 						>
 							<EmployeeNewUserForm
 								firstName={firstName}

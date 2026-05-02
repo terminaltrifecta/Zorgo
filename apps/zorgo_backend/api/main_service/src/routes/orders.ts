@@ -35,6 +35,24 @@ function parseOrderId(raw: string): number | null {
 	return Number.isFinite(orderId) && orderId > 0 ? orderId : null;
 }
 
+/** When the client omits `server_id`, leave the DB column unchanged on modify. */
+function serverIdUpdateFromIncomingOrder(
+	incoming: Order,
+): Partial<Pick<Order, "server_id">> {
+	if (!Object.prototype.hasOwnProperty.call(incoming, "server_id")) {
+		return {};
+	}
+	const v = incoming.server_id;
+	if (v === null) {
+		return { server_id: null };
+	}
+	const n = Number(v);
+	if (Number.isInteger(n) && n > 0) {
+		return { server_id: n };
+	}
+	return {};
+}
+
 function formatMoney(cents: number): string {
 	return `$${(cents / 100).toFixed(2)}`;
 }
@@ -496,6 +514,7 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 				order_status: nextOrderStatus,
 				revision: nextRevision,
 				updated_at: new Date().toISOString(),
+				...serverIdUpdateFromIncomingOrder(requestBody.order),
 			})
 			.eq("order_id", orderId)
 			.eq("revision", existingOrder.revision ?? 1)

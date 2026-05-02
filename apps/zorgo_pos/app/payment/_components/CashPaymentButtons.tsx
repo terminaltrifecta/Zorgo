@@ -66,7 +66,6 @@ export default function CashPaymentButtons({
     return (
         <ScrollView
             className="flex-1 p-8"
-            style={{ backgroundColor: "#32323C" }}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ flexGrow: 1 }}
         >
@@ -80,10 +79,10 @@ export default function CashPaymentButtons({
                 {cashOptions.map((amount) => {
                     const isSelected = selectedAmount === amount && !customValid;
                     return (
-                        <Pressable
+                        <AnimatedButton
                             key={amount}
                             onPress={() => handlePresetPress(amount)}
-                            className={`flex-1 rounded-xl py-8 border-2 items-center justify-center ${isSelected
+                            className={`flex-1 rounded-xl py-8 min-w-[100px] border-2 items-center justify-center ${isSelected
                                 ? "bg-primary border-primary"
                                 : "bg-lighterBg border-faintWhite"
                                 }`}
@@ -92,12 +91,12 @@ export default function CashPaymentButtons({
                             <Text className="text-3xl font-semibold text-white">
                                 {`$${(amount / 100).toFixed(2)}`}
                             </Text>
-                        </Pressable>
+                        </AnimatedButton>
                     );
                 })}
 
                 {/* Custom — input lives inside the button */}
-                <Pressable
+                <AnimatedButton
                     className={`flex-1 rounded-xl py-6 border-2 items-center justify-center ${customValid
                         ? "bg-primary border-primary"
                         : "bg-lighterBg border-faintWhite"
@@ -115,7 +114,7 @@ export default function CashPaymentButtons({
                         value={customInput}
                         onChangeText={handleCustomChange}
                     />
-                </Pressable>
+                </AnimatedButton>
             </View>
 
             {effectiveAmount !== null && (

@@ -1,17 +1,21 @@
 import { useEffect } from "react";
 import { Redirect } from "expo-router";
+import { useMemo } from "react";
 import {
   SessionStore,
   DeviceStore,
 } from "@zorgo/native/store";
-import useCartStore from "@zorgo/universal/store/CartStore";
-import { useGetOrderInQuestion } from "@zorgo/native/store/PrinterStore";
+import {
+  useGetOrderInQuestion,
+  useGetReceiptTypeInQuestion,
+} from "@zorgo/native/store/PrinterStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
   LocationStore,
   ReceiptStore,
 } from "@zorgo/universal/store";
+import { ReceiptSchema } from "@zorgo";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
 import { usePosActivationPolling } from "./mount/usePosActivationPolling";
 import { usePosFranchiseStores } from "./mount/usePosFranchiseStores";
@@ -39,8 +43,20 @@ export function Mount() {
   );
   const orders = useOrderStore((state) => state.orders);
   const orderInQuestion = useGetOrderInQuestion();
+  const receiptTypeInQuestion = useGetReceiptTypeInQuestion();
+  const receipts = ReceiptStore((state) => state.receipts);
+  const activeReceiptConfig = ReceiptStore(
+    (state) => state.activeReceipt.config,
+  );
+  const receiptConfig = useMemo(() => {
+    if (receiptTypeInQuestion == null) return activeReceiptConfig;
+    const row = receipts.find((r) => r.type === receiptTypeInQuestion);
+    return (
+      row?.config ??
+      ReceiptSchema.parse({ type: receiptTypeInQuestion }).config
+    );
+  }, [receiptTypeInQuestion, receipts, activeReceiptConfig]);
   const timeInitialized = useGetTimeInitialized();
-  const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
   // ======= hooks =======
   initClientsWithNoDeps();

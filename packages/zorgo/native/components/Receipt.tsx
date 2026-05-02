@@ -27,6 +27,7 @@ import usePrinterStore, {
 import LogStore from "../../universal/store/LogStore";
 import { buildPosSignal } from "../utils/posHealthChecks";
 import { Charge } from "@shared";
+import type { OrderItem } from "../../universal/interfaces";
 
 interface ReceiptProps {
 	order?: OrderConfig | null;
@@ -34,6 +35,8 @@ interface ReceiptProps {
 	logo?: string;
 	printerProfileOverride?: Partial<PrinterProfile> | null;
 	previewWidthPx?: number;
+	/** When true, do not register with PrinterStore (use for multi-preview or modals so capture ref stays on the POS hidden receipt). */
+	previewOnly?: boolean;
 }
 
 export default function Receipt({
@@ -42,22 +45,25 @@ export default function Receipt({
 	logo,
 	printerProfileOverride,
 	previewWidthPx,
+	previewOnly = false,
 }: ReceiptProps) {
 	const receiptRef = useRef<ViewShot>(null!);
 	const lastRenderedOrderIdRef = useRef<number | null>(null);
 	const [contentHeight, setContentHeight] = useState(0);
 
-	// keep ref in store for printer capture and clear on unmount
-	useEffect(() => {
-		usePrinterStore.setState({ receiptRef });
-		return () => {
-			usePrinterStore.setState({ receiptRef: null });
-		};
-	}, []);
+  // keep ref in store for printer capture and clear on unmount
+  useEffect(() => {
+    if (previewOnly) return;
+    usePrinterStore.setState({ receiptRef });
+    return () => {
+      usePrinterStore.setState({ receiptRef: null });
+    };
+  }, [previewOnly]);
 
-	// reset readiness on order change
-	useEffect(() => {
-		if (!order?.order_id) return;
+  // reset readiness on order change
+  useEffect(() => {
+    if (previewOnly) return;
+    if (!order?.order_id) return;
 
 		usePrinterStore.setState({ receiptRef });
 		setReceiptReady(false);
@@ -71,32 +77,33 @@ export default function Receipt({
 			});
 		}, 300);
 
-		return () => clearTimeout(timer);
-	}, [order?.order_id]);
+    return () => clearTimeout(timer);
+  }, [order?.order_id, previewOnly]);
 
-	const handleLayout = (height: number) => {
-		if (height !== contentHeight) {
-			setContentHeight(height);
-		}
-		requestAnimationFrame(() => {
-			InteractionManager.runAfterInteractions(() => {
-				setReceiptReady(true);
-				if (
-					order?.order_id &&
-					lastRenderedOrderIdRef.current !== order.order_id
-				) {
-					lastRenderedOrderIdRef.current = order.order_id;
-					void LogStore.getState().trackHealthSignal(
-						buildPosSignal("order_render_ready", {
-							details: {
-								order_id: order.order_id,
-							},
-						}),
-					);
-				}
-			});
-		});
-	};
+  const handleLayout = (height: number) => {
+    if (height !== contentHeight) {
+      setContentHeight(height);
+    }
+    requestAnimationFrame(() => {
+      InteractionManager.runAfterInteractions(() => {
+        if (previewOnly) return;
+        setReceiptReady(true);
+        if (
+          order?.order_id &&
+          lastRenderedOrderIdRef.current !== order.order_id
+        ) {
+          lastRenderedOrderIdRef.current = order.order_id;
+          void LogStore.getState().trackHealthSignal(
+            buildPosSignal("order_render_ready", {
+              details: {
+                order_id: order.order_id,
+              },
+            }),
+          );
+        }
+      });
+    });
+  };
 
 	const receiptWidth = usePrinterStore((state) => {
 		if (previewWidthPx) return previewWidthPx;

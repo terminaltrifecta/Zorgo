@@ -31,9 +31,12 @@ import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { SessionStore } from "@zorgo/native/store";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
+import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
+import ServerSelectionModal from "./modals/ServerSelectionModal";
 
 const BOTTOM_NAV_HEIGHT = 112;
 
@@ -155,6 +158,15 @@ function NavbarNavLink({
 }
 
 // --- page-specific toolbars ---
+
+function getEmployeeDisplayLabel(employee: Employee): string {
+    const display = employee.display_name?.trim();
+    if (display) {
+        return display;
+    }
+    const name = `${employee.first_name} ${employee.last_name}`.trim();
+    return name || "Employee";
+}
 
 const MenuPageButtons = () => {
 	const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);

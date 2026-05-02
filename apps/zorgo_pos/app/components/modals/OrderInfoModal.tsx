@@ -171,9 +171,16 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                             </View>
 
                             <OrderDetailHeaderButton
-                                onPress={() => addToPrintQueue(props.order, true)}
+                                onPress={() => addToPrintQueue(props.order, true, { receiptType: "customer" })}
                                 icon={icons.printer}
-                                label="Print"
+                                label="Customer Receipt"
+                                height={contentHeight}
+                            />
+
+                            <OrderDetailHeaderButton
+                                onPress={() => addToPrintQueue(props.order, true, { receiptType: "merchant" })}
+                                icon={icons.printer}
+                                label="Print Bill"
                                 height={contentHeight}
                             />
 
@@ -184,12 +191,19 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                                 height={contentHeight}
                             />
 
-                            <OrderDetailHeaderButton
+                            {/*
+
+
+         <OrderDetailHeaderButton
                                 onPress={() => console.log("modify order function would be here")}
                                 icon={icons.trash}
                                 label="Void Order"
                                 height={contentHeight}
                             />
+
+
+
+*/}
 
                         </View>
                         <View className="p-4 gap-4"

@@ -4,9 +4,11 @@ import Slider from "@react-native-community/slider";
 import { Refresh } from "iconoir-react-native";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
 import { ReceiptStore } from "@zorgo/universal/store";
+import { ReceiptSchema } from "@zorgo";
 import { Receipt } from "@zorgo/native/components";
 import { testOrder } from "@zorgo/universal";
 import usePrintStore, {
+  addToPrintQueue,
   useGetConnectedPrinterIds,
   useGetPrinterCollections,
   useGetPrinterAssignments,
@@ -194,6 +196,7 @@ const PrinterSettingsPage = () => {
   const primaryColor = BrandingStore((state) => state.branding?.primary_color);
   const primaryText = BrandingStore((state) => state.branding?.primary_text);
   const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
+  const savedReceipts = ReceiptStore((state) => state.receipts);
 
   const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
   const discoverEpsonPrinters = usePrintStore(
@@ -311,6 +314,45 @@ const PrinterSettingsPage = () => {
     ],
   );
 
+  const triptychReceiptConfigs = useMemo(
+    () =>
+      (["kitchen", "customer", "merchant"] as const).map((type) => ({
+        type,
+        config:
+          savedReceipts.find((r) => r.type === type)?.config ??
+          ReceiptSchema.parse({ type }).config,
+      })),
+    [savedReceipts],
+  );
+
+  const triptychPreviewDims = useMemo(() => {
+    const regId = printerAssignments.register[0];
+    if (regId) {
+      const profile =
+        printerProfiles[regId] || getPrinterProfile(regId);
+      return {
+        profile,
+        previewWidthPx: profile.previewWidthPx,
+      };
+    }
+    const first = printers[0];
+    if (first) {
+      return {
+        profile: first.profile,
+        previewWidthPx: first.profile.previewWidthPx,
+      };
+    }
+    return {
+      profile: null as PrinterProfile | null,
+      previewWidthPx: undefined as number | undefined,
+    };
+  }, [
+    getPrinterProfile,
+    printerAssignments.register,
+    printerProfiles,
+    printers,
+  ]);
+
   const printerSections = useMemo(
     () => [
       {
@@ -340,6 +382,72 @@ const PrinterSettingsPage = () => {
           print tuning in one place. Expand a printer to adjust it and see the
           receipt react immediately.
         </Text>
+      </View>
+
+      <View className="flex flex-col gap-3 rounded-[28px] border border-faintWhite/35 bg-primaryBg p-5">
+        <SectionHeader
+          title="Receipt test prints"
+          subtitle="Queues a sample order for each saved receipt profile (kitchen, customer, merchant). Uses manual print routing to your selected register printers."
+        />
+        <View className="flex-row flex-wrap gap-3">
+          {(["kitchen", "customer", "merchant"] as const).map((profile) => (
+            <TouchableOpacity
+              key={profile}
+              onPress={() =>
+                addToPrintQueue(testOrder as any, true, { receiptType: profile })
+              }
+              activeOpacity={0.85}
+              className="rounded-full border border-faintWhite/40 px-4 py-3"
+            >
+              <Text className="text-white font-semibold capitalize">
+                Test {profile}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
+
+      <View className="flex flex-col gap-3 rounded-[28px] border border-faintWhite/35 bg-primaryBg p-5">
+        <SectionHeader
+          title="All receipt types (live)"
+          subtitle="Kitchen, customer, and merchant at once. Each column uses that profile's saved config (from the dashboard) or defaults. Preview width follows your first assigned register printer, otherwise the first discovered printer."
+        />
+        {!triptychPreviewDims.profile ? (
+          <Text className="text-white/55 text-sm">
+            Assign a register printer or discover one to match preview width to
+            your paper; until then the app uses the default receipt width.
+          </Text>
+        ) : null}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator
+          contentContainerClassName="flex-row gap-4 pb-2"
+        >
+          {triptychReceiptConfigs.map(({ type, config }) => (
+            <View
+              key={type}
+              style={{
+                width: (triptychPreviewDims.previewWidthPx ?? 300) + 48,
+              }}
+              className="flex-shrink-0 flex-col gap-2"
+            >
+              <Text className="text-white text-lg font-bold capitalize">
+                {type}
+              </Text>
+              <View className="rounded-[20px] border border-faintWhite/30 bg-[#f3efe8] p-3">
+                <Receipt
+                  previewOnly
+                  order={testOrder as any}
+                  config={config as any}
+                  printerProfileOverride={
+                    triptychPreviewDims.profile ?? undefined
+                  }
+                  previewWidthPx={triptychPreviewDims.previewWidthPx}
+                />
+              </View>
+            </View>
+          ))}
+        </ScrollView>
       </View>
 
       <View className="flex-row flex-wrap gap-4">
@@ -812,6 +920,7 @@ const PrinterSettingsPage = () => {
                           >
                             <View className="rounded-[20px] border border-black/10 bg-white p-3">
                               <Receipt
+                                previewOnly
                                 order={testOrder as any}
                                 config={receiptConfig as any}
                                 printerProfileOverride={profile}

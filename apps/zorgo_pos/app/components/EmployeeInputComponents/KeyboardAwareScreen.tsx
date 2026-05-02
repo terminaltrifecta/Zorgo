@@ -1,27 +1,41 @@
-import { ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { ReactNode, useEffect, useState } from "react";
+import { Keyboard, ScrollView, useWindowDimensions, View } from "react-native";
 
 export function KeyboardAwareScreen({
 	children,
-	keyboardHeight,
-	screenHeight,
-	contentMaxWidth = 560,
+	spaceHeight,
 	centerWhenKeyboardHidden = true,
 	keyboardPaddingBottom = 96,
 	restingPaddingBottom = 160,
 	applyKeyboardInset = true,
 }: {
 	children: ReactNode;
-	keyboardHeight: number;
-	screenHeight: number;
-	contentMaxWidth?: number;
+	spaceHeight: number;
 	centerWhenKeyboardHidden?: boolean;
 	keyboardPaddingBottom?: number;
 	restingPaddingBottom?: number;
 	applyKeyboardInset?: boolean;
 }) {
+	const { height } = useWindowDimensions();
+	const screenHeight = (height - spaceHeight)
+	const [keyboardHeight, setKeyboardHeight] = useState(0);
 	const keyboardVisible = keyboardHeight > 0;
 	const visibleHeight = Math.max(screenHeight - keyboardHeight, 240);
+
+	useEffect(() => {
+		const showSubscription = Keyboard.addListener("keyboardDidShow", (event) => {
+			setKeyboardHeight(event.endCoordinates.height);
+		});
+		const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+			setKeyboardHeight(0);
+		});
+
+		return () => {
+			showSubscription.remove();
+			hideSubscription.remove();
+		};
+	}, []);
+
 
 	return (
 		<View
@@ -49,7 +63,6 @@ export function KeyboardAwareScreen({
 			>
 				<View
 					className="w-full self-center"
-					style={{ maxWidth: contentMaxWidth }}
 				>
 					{children}
 				</View>

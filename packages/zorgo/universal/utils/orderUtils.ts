@@ -248,6 +248,7 @@ export async function getOrder(
 			promo_code: orderData.promo_code,
 			revision: orderData.revision ?? 1,
 			updated_at: orderData.updated_at ? new Date(orderData.updated_at) : undefined,
+			server_id: orderData.server_id ?? null,
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);
