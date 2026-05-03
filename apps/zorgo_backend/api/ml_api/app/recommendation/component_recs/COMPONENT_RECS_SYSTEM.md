@@ -65,7 +65,7 @@ await fetch(`${apiBaseUrl}/component-recommendations`, {
 
 `customerId` can be sent instead of `userKey`. The route resolves the effective recommendation identity before calling the ML API.
 
-## Current Modifications
+## First set of modifications
 
 Always send the cart/customizer's live component state. The recommender scores the next best edit relative to those already-made changes.
 
