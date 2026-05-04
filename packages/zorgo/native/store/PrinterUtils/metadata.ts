@@ -1,17 +1,6 @@
 import useLogStore from "../../../universal/store/LogStore";
 import { withEpsonPrinter } from "./epsonConnection";
 import { createPrinterRecommendation } from "./profiles";
-import { derivePrinterCompatState, findPrinterEntry } from "./routing";
-import { withStarPrinter } from "./starConnection";
-import type {
-  EpsonPrinter,
-  PrinterInformationDetailAugmented,
-  PrinterInformationForConnectionDetail,
-  PrinterMetadata,
-  PrinterStatusLike,
-  PrintState,
-  PrinterDevice,
-} from "./types";
 
 /*
 this file holds functions we use to normalize printer data between providers
@@ -19,6 +8,8 @@ making it easy to use functions on both types without worrying about
 their particularities.
 
  */
+
+/*
 export function buildConnectionDetail(
   info: PrinterInformationForConnectionDetail,
 ): Record<string, string | undefined> {
@@ -180,3 +171,4 @@ export async function refreshPrinterMetadataAction(
     throw error;
   }
 }
+*/

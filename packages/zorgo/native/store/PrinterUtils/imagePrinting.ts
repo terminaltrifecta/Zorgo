@@ -10,10 +10,8 @@ import type {
   DrawerReportData,
   PrintState,
 } from "./types";
-import {
-  getStarXpandCommandClass,
-  withStarPrinter,
-} from "./starConnection";
+
+/*
 
 const PRINT_JOB_TIMEOUT_MS = 15_000;
 
@@ -42,14 +40,7 @@ async function withTimeout<T>(
   }
 }
 
-/**
- * 
- * @param uri - reference to component image you wish to print
- * @param printers - where the image is being printed to
- * @param getProfile - profile of the receipt
- * @param printJobKind - type of print job you are printing (receipt, report, test, etc.)
- * @param options - additional options for the print job
- */
+
 export async function printImageToPrinters(
   uri: string,
   printers: PrinterDevice[],
@@ -349,4 +340,4 @@ export async function printTestAction(
   } finally {
     set({ orderInQuestion: null, receiptTypeInQuestion: null });
   }
-}
+}*/

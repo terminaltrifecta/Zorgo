@@ -6,13 +6,14 @@ import {
 	Bluetooth,
 	CreditCard,
 	Globe,
-	Printer,
+	Printer as PrinterIcon,
 	Server,
 	Wifi,
 } from "iconoir-react-native";
 import useLogStore from "@zorgo/universal/store/LogStore";
-import usePrintStore, { useGetPrinters } from "@zorgo/native/store/PrinterStore";
 import useStripeStore from "@zorgo/native/store/StripeStore";
+import { PrinterStore } from "@zorgo/native/store";
+import { Printer } from "@zorgo/native/store/PrinterUtils/types";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -40,14 +41,14 @@ function getSignalColor(value: boolean | null, checked: boolean): string {
 export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
-	const discoveredPrinters = useGetPrinters();
-	const connectedPrinters = usePrintStore((state) => state.getConnectedPrinters());
+	const discoveredPrinters = PrinterStore.getState().printers;
+	const connectedPrinters = PrinterStore.getState().printers.filter((p: Printer) => p.PrinterConfig.connected);
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
 
 	const [now, setNow] = useState(new Date());
 	const everConnectedPrinters = useRef<Set<string>>(new Set());
 	const connectedSet = useMemo(
-		() => new Set(connectedPrinters.map((printer) => printer.id)),
+		() => new Set(connectedPrinters.map((printer: any) => printer.id)),
 		[connectedPrinters],
 	);
 	const isConnectivityChecked = connectivityStatus.lastChecked !== null;
@@ -114,7 +115,7 @@ export default function AppStatusBar() {
 								: COLOR_GRAY;
 
 						return (
-							<Printer
+							<PrinterIcon
 								key={printerId || `printer-${index}`}
 								width={ICON_SIZE}
 								height={ICON_SIZE}

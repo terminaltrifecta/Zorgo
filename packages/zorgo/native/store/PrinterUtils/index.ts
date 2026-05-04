@@ -8,8 +8,6 @@ export * from "./imagePrinting";
 export * from "./metadata";
 export * from "./profiles";
 export * from "./queue";
-export * from "./routing";
 export * from "./settings";
-export * from "./starConnection";
 export * from "./storeUtils";
 export * from "./types";
