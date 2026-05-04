@@ -1,5 +1,5 @@
 import { View, Text } from "react-native";
-import Button from "@zorgo/native/components/AnimatedButton";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 
 
@@ -13,8 +13,13 @@ export default function Header() {
                     </Text>
                 </View>
                 <View className="flex flex-row gap-4" style={{ flex: 1 }}>
-                    <Button text="Add Printer" onPress={() => { }} />
-                    <Button text="Add Printer" onPress={() => { }} />
+
+                    <AnimatedButton
+                        className="bg-zirple-200 rounded-xl px-4 py-3 items-center justify-center">
+                        <Text>
+                            Action
+                        </Text>
+                    </AnimatedButton>
                 </View>
             </View>
         </View>

@@ -75,6 +75,7 @@ export interface PrintState {
   // already printed order ids
   printedOrderIds: Set<number>;
 
+  updatePrinter: (printerId: string, recipe: (printer: Printer) => void) => void;
 }
 
 export type SetPrintState = (
@@ -113,30 +114,30 @@ const usePrintStore = create<PrintState>()(
       // initializes star manager
       initialize: async () => {
 
-        // step 1. ensure location services, connection, etc
+        // step 1. ensure location services, connection, etc (implement from mount)
 
 
-        // step 2. create star manager
-        await createStarManager(
-          () => { // on successful star creation, discover star printers
-            discoverStarPrinters(get(), set)
+        // step 2. create star manager; discover star printers on finish
+        await createStarManager(() => discoverStarPrinters());
 
-          }
-
-        ),
-
-          await createEpsonManager(get, set, () => {
-            discoverEpsonPrinters(get, set)
-          })
+        // step 3. create epson manager; discover epson printers on finish
+        await createEpsonManager(() => discoverEpsonPrinters());
 
       },
 
 
-      // calling discoverPrinters references the actual function
-      discoverStarPrinters: () => discoverStarPrinters(
-        get,
-        set,
-      ),
+      // discover star printers function
+      discoverStarPrinters: () => discoverStarPrinters(),
+
+      updatePrinter: (printerId, recipe) => {
+        set((state) => {
+          const printer = state.printers.find((p) => p.id === printerId);
+          if (!printer) {
+            throw new Error(`Printer with id ${printerId} not found`);
+          }
+          recipe(printer);
+        });
+      },
 
 
     })),

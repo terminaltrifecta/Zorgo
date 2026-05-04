@@ -252,30 +252,28 @@ function normalizePrinter({
 
 // initializes the epson manager
 export async function createEpsonManager(
-  get: () => PrintState,  // CHANGED
-  set: (partial: Partial<PrintState> | ((state: PrintState) => Partial<PrintState>)) => void,  // CHANGED
   onManagerCreation: () => void
 ): Promise<void> {
 
 
   // clear previous epson manager in case settings from print store changed
-  const prevManager = get().EpsonManager;
+  const prevManager = PrinterStore.getState().EpsonManager;
   if (prevManager) {
     try {
       await prevManager.stop();
     } catch {
       /* not discovering or already torn down */
     }
-    set({ EpsonManager: null });
+    PrinterStore.setState({ EpsonManager: null });
   }
 
   // what to do on discovery
   PrintersDiscovery.onDiscovery((devices: any[]) => {
     // on discovery, append to discoveredPrinters
     // keep star stuff and add new devices to epson array
-    set({
+    PrinterStore.setState({
       discoveredPrinters: {
-        star: get().discoveredPrinters.star,
+        star: PrinterStore.getState().discoveredPrinters.star,
         epson: devices
       }
     })
@@ -285,13 +283,13 @@ export async function createEpsonManager(
 
   // what to do on error
   PrintersDiscovery.onError((error: any) => {
-    set({ status: "error", error: error as string });
+    PrinterStore.setState({ status: "error", error: error as string });
   })
 
   // auto status handler ig
   PrintersDiscovery.onStatusChange((status: "discovering" | "inactive") => {
     if (status === "discovering") {
-      set({ status: "discovering" });
+      PrinterStore.setState({ status: "discovering" });
     }
   })
 
