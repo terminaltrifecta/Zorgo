@@ -47,6 +47,9 @@ export const OrderConfirmationEmail = ({
 	itemNames,
 }: OrderConfirmationEmailProps) => {
 	const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
+	const itemDiscountTotal = order.items
+		.filter((item) => item.status !== "removed")
+		.reduce((sum, item) => sum + (item.discount_amount ?? 0), 0);
 	const placed = new Date(order.time_placed);
 	const readyTime = isValid(placed)
 		? formatInTimeZone(
@@ -101,13 +104,13 @@ export const OrderConfirmationEmail = ({
 
 								const displayName =
 									itemNames?.[item.item_id] ||
-									(item as any).name ||
+									item.name ||
 									`Item ${item.item_id}`;
 
 								return (
 									<Section key={index} className="m-2 border-2 border-black">
 										<Text className="m-0">
-											{item.quantity} x <strong>{displayName}</strong> - ${" "}
+											{item.quantity} x <strong>{displayName}</strong> - $
 											{((itemTotal + selectionsTotal) / 100).toFixed(2)}
 										</Text>
 										{item.comments && (
@@ -119,8 +122,7 @@ export const OrderConfirmationEmail = ({
 											{item.selections?.map((ruleSelection: RuleSelection) => (
 												<Section key={ruleSelection.rule_id}>
 													<Text className="m-0 font-semibold">
-														{/* fetch the group name at some point */}
-														{ruleSelection.rule_id}
+														{ruleSelection.group_name || `Group ${ruleSelection.rule_id}`}
 													</Text>
 													{ruleSelection.selections.map(
 														(selection, selIndex) => (
@@ -147,12 +149,17 @@ export const OrderConfirmationEmail = ({
 							<Text className="text-lg m-0">
 								Subtotal: ${(subtotal / 100).toFixed(2)}
 							</Text>
-							{discount && discount > 0 && (
+							{itemDiscountTotal > 0 && (
 								<Text className="text-lg m-0">
-									Discount: ${(discount / 100).toFixed(2)}
+									Item discounts: -${(itemDiscountTotal / 100).toFixed(2)}
 								</Text>
 							)}
-							{tip && tip > 0 && (
+							{discount !== undefined && discount > 0 && (
+								<Text className="text-lg m-0">
+									Promo discount: -${(discount / 100).toFixed(2)}
+								</Text>
+							)}
+							{tip !== undefined && tip > 0 && (
 								<Text className="text-lg m-0">
 									Tip: ${(tip / 100).toFixed(2)}
 								</Text>
