@@ -25,7 +25,8 @@ export function applyPromoToCartItems(
 		const eligible =
 			!promo.discount_target_type ||
 			(promo.discount_target_type === "item" &&
-				promo.discount_target_ids?.includes(item.base_item_id ?? item.item_id)) ||
+				item.base_item_id != null &&
+				promo.discount_target_ids?.includes(item.base_item_id)) ||
 			(promo.discount_target_type === "item_variant" &&
 				promo.discount_target_ids?.includes(item.item_id)) ||
 			(promo.discount_target_type === "category" &&

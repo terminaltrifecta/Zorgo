@@ -25,7 +25,10 @@ import {
 	CartStore,
 	useLocationStore,
 } from "@zorgo/universal";
-import { calculatePromoDiscount } from "@zorgo/universal/utils/priceUtils";
+import {
+	calculateDiscountedOrderSubtotal,
+	calculatePromoDiscount,
+} from "@zorgo/universal/utils/priceUtils";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useOrdersView } from "../hooks/useOrdersView";
@@ -186,7 +189,6 @@ const MenuPageButtons = () => {
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const customer = CartStore((state) => state.workingOrder.customer);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
-	const promoCode = CartStore((state) => state.workingOrder.promo_code);
 	const editSession = CartStore((state) => state.editSession);
 	const hasMeaningfulEditChanges = CartStore((state) =>
 		state.hasMeaningfulEditChanges(),
@@ -206,38 +208,24 @@ const MenuPageButtons = () => {
 			return 0;
 		}
 	}, [selectedPromotion, cartItems, cartLocationId]);
-	const subtotal = useMemo(
+	const cartForPricing = useMemo(
 		() =>
-			calculateOrderTotal({
+			({
 				items: cartItems,
 				location_id: cartLocationId,
-				promo_code: promoCode,
-			} as any),
-		[cartItems, cartLocationId, promoCode],
+				method_id: 3,
+			}) as any,
+		[cartItems, cartLocationId],
 	);
-	const cartPromoKey = useMemo(
-		() =>
-			JSON.stringify({
-				loc: cartLocationId,
-				code: promoCode ?? null,
-				items: cartItems.map((i) => ({
-					id: i.item_id,
-					q: i.quantity,
-					p: i.price,
-				})),
-			}),
-		[cartItems, cartLocationId, promoCode],
+	const originalSubtotal = useMemo(
+		() => calculateOrderTotal(cartForPricing),
+		[cartForPricing],
 	);
-
-	const [continuePreTaxCents, setContinuePreTaxCents] = useState(subtotal);
-
-	useEffect(() => {
-		if (cartItems.length === 0 || !cartLocationId) {
-			setContinuePreTaxCents(0);
-			return;
-		}
-		setContinuePreTaxCents(subtotal);
-	}, [cartItems.length, cartLocationId, cartPromoKey, subtotal]);
+	const continueSubtotal = useMemo(
+		() => calculateDiscountedOrderSubtotal(cartForPricing, promoDiscount),
+		[cartForPricing, promoDiscount],
+	);
+	const hasContinueDiscount = continueSubtotal < originalSubtotal;
 
 	useEffect(() => {
 		if (CartStore.getState().workingOrder.type_id == null) {
@@ -427,18 +415,18 @@ const MenuPageButtons = () => {
 						<Text className="text-xl font-semibold text-primaryText">
 							{editSession ? "Save Changes" : "Continue"}
 						</Text>
-						{promoDiscount > 0 ? (
+						{hasContinueDiscount ? (
 							<View className="flex-col items-end ml-2.5">
 								<Text className="text-sm font-medium line-through opacity-60 text-primaryText">
-									${(continuePreTaxCents / 100).toFixed(2)}
+									${(originalSubtotal / 100).toFixed(2)}
 								</Text>
 								<Text className="text-xl font-semibold text-primaryText">
-									${((continuePreTaxCents - promoDiscount) / 100).toFixed(2)}
+									${(continueSubtotal / 100).toFixed(2)}
 								</Text>
 							</View>
 						) : (
 							<Text className="text-xl font-semibold ml-2.5 text-primaryText">
-								${(continuePreTaxCents / 100).toFixed(2)}
+								${(continueSubtotal / 100).toFixed(2)}
 							</Text>
 						)}
 					</>

@@ -1121,32 +1121,58 @@ async function getPromotionsFromOrder(
 	order: Order,
 	supabaseClient: SupabaseClient,
 ) {
+	const promoCode = order.promo_code?.trim() || null;
 	const promotionIds = Array.from(
 		new Set([
 			...order.items.flatMap((item) =>
 				item.applied_promo_id ? [item.applied_promo_id] : [],
 			),
-			...(order.promo_code ? [Number(order.promo_code)] : []),
+			...(promoCode && Number.isFinite(Number(promoCode))
+				? [Number(promoCode)]
+				: []),
 		]),
 	).filter(Number.isFinite);
 
 	// no promos to return
-	if (promotionIds.length === 0) return [];
+	if (promotionIds.length === 0 && !promoCode) return [];
 
-	const { data: promosFromDb, error: promosByIdError } = await supabaseClient
-		.from("promotions")
-		.select("*")
-		.or(`id.in.(${promotionIds.join(",")}),promo_code.eq.${order.promo_code}`)
-		.eq("is_active", true);
+	const [promosByIdResult, promosByCodeResult] = await Promise.all([
+		promotionIds.length > 0
+			? supabaseClient
+					.from("promotions")
+					.select("*")
+					.in("id", promotionIds)
+					.eq("is_active", true)
+			: Promise.resolve({ data: [], error: null }),
+		promoCode
+			? supabaseClient
+					.from("promotions")
+					.select("*")
+					.eq("promo_code", promoCode)
+					.eq("is_active", true)
+			: Promise.resolve({ data: [], error: null }),
+	]);
 
-	if (promosByIdError) throw promosByIdError;
+	if (promosByIdResult.error) throw promosByIdResult.error;
+	if (promosByCodeResult.error) throw promosByCodeResult.error;
+
+	const promosFromDb = [
+		...(promosByIdResult.data ?? []),
+		...(promosByCodeResult.data ?? []),
+	].reduce<Promotion[]>((acc, promo) => {
+		if (!acc.some((p) => p.id === promo.id)) acc.push(promo as Promotion);
+		return acc;
+	}, []);
 
 	if (!promosFromDb || promosFromDb.length === 0) {
-		console.error("Attached promotions not found in database", promotionIds);
+		console.error("Attached promotions not found in database", {
+			promotionIds,
+			promoCode,
+		});
 		return [];
 	}
 
-	return promosFromDb as Promotion[];
+	return promosFromDb;
 }
 
 /**

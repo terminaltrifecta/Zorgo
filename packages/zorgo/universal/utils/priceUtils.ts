@@ -54,6 +54,19 @@ export function calculateOrderTotal(
 	return Math.floor(subtotal) as number;
 }
 
+export function calculateDiscountedOrderSubtotal(
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
+	orderDiscountCents = 0,
+): number {
+	const subtotal = calculateOrderTotal(order);
+	const itemDiscountCents = order.items.reduce(
+		(sum, item) => sum + (item.discount_amount ?? 0),
+		0,
+	);
+
+	return Math.max(0, subtotal - itemDiscountCents - orderDiscountCents);
+}
+
 export function calculateItemPrice(item: OrderItem): number {
 	const basePrice = item.price || 0;
 

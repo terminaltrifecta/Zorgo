@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { PromotionStore } from "@zorgo/universal/store";
 import { CartStore } from "@zorgo/universal/store";
 import {
@@ -8,21 +8,57 @@ import {
 	calculatePromoDiscount,
 } from "@zorgo/universal/utils/priceUtils";
 import { useLocation } from "./useLocation";
-import type { Promotion } from "@zorgo/universal/interfaces";
 
 export function usePromotions() {
 	const { selectedLocation } = useLocation();
 	const activePromotions = PromotionStore((s) => s.activePromotions);
 	const promoCode = CartStore((s) => s.workingOrder.promo_code);
-	const setPromoCode = CartStore((s) => s.setPromoCode);
 	const workingOrder = CartStore((s) => s.workingOrder);
-	const cartTotal = CartStore((s) => calculateOrderTotal(s.workingOrder));
+	const selectedPromotion = CartStore((s) => s.selectedPromotion);
+	const itemDiscountTotal = CartStore((s) =>
+		s.workingOrder.items.reduce(
+			(sum, item) => sum + (item.discount_amount ?? 0),
+			0,
+		),
+	);
 
-	const [manualPromotion, setManualPromotion] = useState<Promotion | null>(null);
-	const [appliedPromo, setAppliedPromo] = useState<Promotion | null>(null);
-	const [discountAmount, setDiscountAmount] = useState(0);
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
+	const appliedUrlPromoRef = useRef<string | null>(null);
+
+	const cartTotal = useMemo(() => calculateOrderTotal(workingOrder), [workingOrder]);
+
+	const discountAmount = useMemo(() => {
+		if (!selectedPromotion) return itemDiscountTotal;
+
+		try {
+			return calculatePromoDiscount(selectedPromotion, workingOrder, new Date());
+		} catch {
+			return 0;
+		}
+	}, [itemDiscountTotal, selectedPromotion, workingOrder]);
+
+	const itemPromotion = useMemo(() => {
+		if (selectedPromotion || itemDiscountTotal <= 0) return null;
+
+		const totalsByPromoId = new Map<number, number>();
+		for (const item of workingOrder.items) {
+			if (!item.applied_promo_id || !item.discount_amount) continue;
+			totalsByPromoId.set(
+				item.applied_promo_id,
+				(totalsByPromoId.get(item.applied_promo_id) ?? 0) +
+					item.discount_amount,
+			);
+		}
+
+		const topPromoId = Array.from(totalsByPromoId.entries()).sort(
+			(a, b) => b[1] - a[1],
+		)[0]?.[0];
+
+		return activePromotions.find((promo) => promo.id === topPromoId) ?? null;
+	}, [activePromotions, itemDiscountTotal, selectedPromotion, workingOrder.items]);
+
+	const appliedPromo = selectedPromotion ?? itemPromotion;
 
 	// Fetch active promotions when location changes
 	useEffect(() => {
@@ -44,85 +80,65 @@ export function usePromotions() {
 		};
 	}, [selectedLocation?.franchise_id, selectedLocation?.location_id]);
 
-	// Fetch manual promo when code changes
+	// Keep code-gated validation messaging aligned with the cart's selected promo.
 	useEffect(() => {
-		if (!selectedLocation?.franchise_id || !promoCode) {
-			setManualPromotion(null);
-			return;
-		}
-		let cancelled = false;
-		PromotionStore.getState()
-			.getPromotionByCode(promoCode, selectedLocation.franchise_id)
-			.then((p) => {
-				if (!cancelled) setManualPromotion(p);
-			})
-			.catch(() => {
-				if (!cancelled) setManualPromotion(null);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [promoCode, selectedLocation?.franchise_id]);
-
-	// Evaluate best promotion (client-side preview)
-	useEffect(() => {
-		const candidates: Promotion[] = [...activePromotions];
-		if (manualPromotion && !candidates.find((p) => p.id === manualPromotion.id)) {
-			candidates.push(manualPromotion);
-		}
-
-		if (candidates.length === 0) {
-			setAppliedPromo(null);
-			setDiscountAmount(0);
-			setError(promoCode ? "Invalid promotion code" : null);
-			return;
-		}
-
-		let best: Promotion | null = null;
-		let bestDiscount = 0;
-
-		for (const promo of candidates) {
-			const discount = calculatePromoDiscount(
-				promo,
-				workingOrder,
-				new Date(),
-			);
-			if (discount > bestDiscount) {
-				bestDiscount = discount;
-				best = promo;
-			}
-		}
-
-		if (best && bestDiscount > 0) {
-			setAppliedPromo(best);
-			setDiscountAmount(bestDiscount);
+		if (!promoCode) {
 			setError(null);
-			if (!best.is_automatic) {
-				CartStore.getState().wipeItemPromos();
-			}
-		} else {
-			setAppliedPromo(null);
-			setDiscountAmount(0);
-			if (promoCode) {
-				if (!manualPromotion) setError("Invalid promotion code");
-				else if (
-					manualPromotion.min_purchase_amount &&
-					cartTotal < manualPromotion.min_purchase_amount
-				)
-					setError(
-						`Minimum purchase of $${(manualPromotion.min_purchase_amount / 100).toFixed(2)} required`
-					);
-				else setError("Promotion not applicable");
-			} else setError(null);
+			return;
 		}
-	}, [
-		activePromotions,
-		manualPromotion,
-		cartTotal,
-		promoCode,
-		selectedLocation?.location_id,
-		workingOrder,
-	]);
+		if (selectedPromotion && discountAmount > 0) {
+			setError(null);
+			return;
+		}
+
+		if (
+			selectedPromotion?.min_purchase_amount &&
+			cartTotal < selectedPromotion.min_purchase_amount
+		) {
+			setError(
+				`Minimum purchase of $${(selectedPromotion.min_purchase_amount / 100).toFixed(2)} required`,
+			);
+			return;
+		}
+
+		if (selectedPromotion) {
+			setError("Promotion not applicable");
+		}
+	}, [cartTotal, discountAmount, promoCode, selectedPromotion]);
+
+	const applyPromo = useCallback(
+		async (code: string) => {
+			const trimmedCode = code.trim();
+			if (!trimmedCode) return;
+			if (!selectedLocation?.franchise_id || !selectedLocation?.location_id) {
+				setError("Please select a location first");
+				return;
+			}
+
+			setLoading(true);
+			setError(null);
+
+			try {
+				const promo = await PromotionStore.getState().getPromotionByCode(
+					trimmedCode,
+					selectedLocation.franchise_id,
+				);
+
+				if (!promo) {
+					CartStore.getState().removeOrderPromotion();
+					setError("Invalid promotion code");
+					return;
+				}
+
+				CartStore.getState().applyOrderPromotion(promo);
+			} catch {
+				setError("Unable to apply promotion");
+			} finally {
+				setLoading(false);
+			}
+		},
+		[selectedLocation?.franchise_id, selectedLocation?.location_id],
+	);
 
 	// Re-evaluate item-level promos whenever the promotion list refreshes.
 	// Covers the case where items are already in cart when promotions first load.
@@ -137,26 +153,12 @@ export function usePromotions() {
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
 		const code = params.get("promo");
-		if (code && code !== promoCode) setPromoCode(code);
-	}, [selectedLocation?.location_id]);
-
-	const applyPromo = useCallback(
-		(code: string) => {
-			if (!code) return;
-			if (!selectedLocation?.location_id) {
-				setError("Please select a location first");
-				return;
-			}
-			setPromoCode(code);
-		},
-		[selectedLocation?.location_id, setPromoCode]
-	);
+		if (!code || code === promoCode || appliedUrlPromoRef.current === code) return;
+		appliedUrlPromoRef.current = code;
+		void applyPromo(code);
+	}, [applyPromo, promoCode, selectedLocation?.location_id]);
 
 	const removePromo = useCallback(() => {
-		setAppliedPromo(null);
-		setDiscountAmount(0);
-		setPromoCode(undefined);
-		setManualPromotion(null);
 		setError(null);
 		CartStore.getState().removeOrderPromotion();
 		if (typeof window !== "undefined") {
@@ -166,10 +168,14 @@ export function usePromotions() {
 				window.history.replaceState({}, "", url.toString());
 			}
 		}
-	}, [setPromoCode]);
+	}, []);
+
 	return {
 		promoCode: promoCode ?? "",
-		setPromoCode: (code: string) => setPromoCode(code || undefined),
+		setPromoCode: (code: string) => {
+			if (code) void applyPromo(code);
+			else removePromo();
+		},
 		appliedPromo,
 		discountAmount,
 		error,

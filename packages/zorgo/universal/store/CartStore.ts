@@ -6,6 +6,7 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import {
 	calculateOrderTotal,
 	calculatePromoDiscount,
+	classifyPromotion,
 	getBestPromoDiscount,
 } from "../utils/priceUtils";
 import { applyPromoToCartItems } from "../utils/orderUtils";
@@ -438,6 +439,7 @@ const useCartStore = create<CartState>()(
 								promo,
 							);
 						});
+						get().checkBestPromo();
 						return true;
 					} catch (err) {
 						console.error("[CartStore] setCartFromURL failed:", err);
@@ -464,6 +466,11 @@ const useCartStore = create<CartState>()(
 					const now = new Date();
 
 					const currentPromo = get().selectedPromotion;
+
+					if (currentPromo && classifyPromotion(currentPromo) === "private") {
+						return;
+					}
+
 					const currentDiscount = currentPromo
 						? calculatePromoDiscount(currentPromo, workingOrder, now)
 						: 0;
