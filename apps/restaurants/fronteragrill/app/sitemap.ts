@@ -5,7 +5,9 @@ const BASE_URL = "https://frontera-grill.com";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const lastModified = new Date();
-	const menuItems = await getBaseMenuSlugRecordsByApiKey();
+	const menuItems = await getBaseMenuSlugRecordsByApiKey(undefined, {
+		assertUniqueSlugs: false,
+	});
 
 	return [
 		{ url: BASE_URL, lastModified },
