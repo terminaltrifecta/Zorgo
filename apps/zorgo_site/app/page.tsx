@@ -36,12 +36,7 @@ const products = {
 function ProductCard({ product }: { product: string }) {
     return (
         <Link href={"/" + product}>
-            <div
-                style={{
-                    background: `linear-gradient(to left, #151519, #1E1E24)`,
-                }}
-                className="border border-faintWhite rounded-xl p-8 flex flex-col gap-2 shadow-lg hover:translate-x-[-10px] hover:border-white transition-all duration-200"
-            >
+            <div className="border-2 border-transparent bg-lighterBg rounded-xl p-8 flex flex-col gap-2 shadow-lg hover:translate-x-[-10px] hover:border-faintWhite transition-all duration-200">
                 <div className="flex items-center gap-4">
                     {products[product].icon}
                     <p className="text-xl font-semibold">
