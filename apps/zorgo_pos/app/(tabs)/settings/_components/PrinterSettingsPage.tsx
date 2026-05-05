@@ -26,6 +26,7 @@ function PrinterGroup({ printers, title }: { printers: Printer[], title: string 
 }
 
 export default function PrinterSettingsPage() {
+  console.log("printers in store on render:", usePrinterStore.getState().printers.toString());
 
   const connectedPrinters = usePrinterStore((state) => state.printers.filter((printer) => printer.PrinterConfig.connected));
   const notConnectedPrinters = usePrinterStore((state) => state.printers.filter((printer) => !printer.PrinterConfig.connected));

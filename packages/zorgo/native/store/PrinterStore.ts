@@ -118,10 +118,10 @@ const usePrintStore = create<PrintState>()(
 
 
         // step 2. create star manager; discover star printers on finish
-        await createStarManager(() => discoverStarPrinters());
+        await createStarManager(async () => await discoverStarPrinters());
 
         // step 3. create epson manager; discover epson printers on finish
-        await createEpsonManager(() => discoverEpsonPrinters());
+        await createEpsonManager(async () => await discoverEpsonPrinters());
 
       },
 
@@ -144,7 +144,7 @@ const usePrintStore = create<PrintState>()(
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 8,
+      version: 9,
       partialize: (state) => ({
         printers: state.printers,
       }),

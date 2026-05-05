@@ -26,7 +26,6 @@ import type {
 
 import { InterfaceType } from "react-native-star-io10";
 import { PrinterStore } from "..";
-import { get } from "react-native/Libraries/TurboModule/TurboModuleRegistry";
 
 // factory for making star manager object
 export async function createStarManager(
@@ -135,6 +134,8 @@ export async function discoverStarPrinters(
 
     }, PrinterStore.getState().discoveryTimeout);
 
+
+
   } catch (error) {
     PrinterStore.setState({ status: "error", error: error as string });
   }
@@ -144,7 +145,10 @@ export async function discoverStarPrinters(
 // that is, printers that can be used.
 function dedupe(
 ) {
+  console.log("dedupe function called");
+
   if (PrinterStore.getState().discoveredPrinters.star.length > 0) {
+    console.log("star printers found, about to dedupe");
     const normalizedIds = new Set(
       PrinterStore.getState().printers
         .filter(p => p.provider === "star")
@@ -162,19 +166,26 @@ function dedupe(
         epson: PrinterStore.getState().discoveredPrinters.epson,
       }
     });
+  }
 
-  } else if (PrinterStore.getState().discoveredPrinters.epson.length > 0) {
+
+  if (PrinterStore.getState().discoveredPrinters.epson.length > 0) {
+    console.log("epson printers found, about to dedupe");
     const normalizedIds = new Set(
       PrinterStore.getState().printers
         .filter(p => p.provider === "epson")
-        .map(p => (p.device as DeviceInfo).macAddress || (p.device as DeviceInfo).bdAddress || (p.device as DeviceInfo).ipAddress)
+        .map((p) => {
+          const d = p.device as DeviceInfo;
+          return d.macAddress || d.bdAddress || d.ipAddress || d.target || "";
+        })
     );
 
     const dedupedEpson = PrinterStore.getState().discoveredPrinters.epson.filter(p => {
-      const id = (p.macAddress || p.bdAddress || p.ipAddress) as string;
-      return !normalizedIds.has(id);
+      const id = (p.macAddress || p.bdAddress || p.ipAddress || p.target) as string;
+      return id && !normalizedIds.has(id);
     });
 
+    console.log("deduped epson printers", dedupedEpson);
     PrinterStore.setState({
       discoveredPrinters: {
         star: PrinterStore.getState().discoveredPrinters.star,
@@ -222,9 +233,16 @@ function normalizePrinter({
   } else if (provider === "epson") {
     const epsonPrinter = printer as DeviceInfo;
 
+    const id =
+      epsonPrinter.macAddress ||
+      epsonPrinter.bdAddress ||
+      epsonPrinter.ipAddress ||
+      epsonPrinter.target ||
+      "";
+
     normalized = {
-      id: epsonPrinter.macAddress || "",
-      name: "",
+      id,
+      name: epsonPrinter.deviceName || "",
       device: epsonPrinter,
       provider: "epson",
       PrinterConfig: {
@@ -269,17 +287,49 @@ export async function createEpsonManager(
 
   // what to do on discovery
   PrintersDiscovery.onDiscovery((devices: any[]) => {
-    // on discovery, append to discoveredPrinters
-    // keep star stuff and add new devices to epson array
-    PrinterStore.setState({
-      discoveredPrinters: {
-        star: PrinterStore.getState().discoveredPrinters.star,
-        epson: devices
+    console.log("onDiscovery callback", devices);
+    try {
+      const manager = PrinterStore.getState().EpsonManager;
+      if (!manager) {
+        PrinterStore.setState({ status: "error", error: "Manager not initialized" });
+        return;
       }
-    })
 
-    console.log("DISCOVERED EPSON PRINTER!!!!", devices)
-  })
+      // ADD THIS: populate discoveredPrinters.epson with the devices
+      PrinterStore.setState({
+        discoveredPrinters: {
+          star: PrinterStore.getState().discoveredPrinters.star,
+          epson: devices as DeviceInfo[]  // <-- THE MISSING LINE
+        },
+        status: "discovering"
+      });
+
+      dedupe();
+
+      // rest of your normalization code...
+      PrinterStore.getState().discoveredPrinters.epson.forEach((p) => {
+        const normalized = normalizePrinter({
+          provider: "epson",
+          printer: p,
+        });
+
+        if (normalized) {
+          PrinterStore.setState({ printers: [...PrinterStore.getState().printers, normalized] });
+        }
+      });
+
+      // clear discovered
+      PrinterStore.setState({
+        discoveredPrinters: {
+          star: PrinterStore.getState().discoveredPrinters.star,
+          epson: []
+        }
+      });
+
+    } catch (error) {
+      PrinterStore.setState({ status: "error", error: error as string });
+    }
+  });
 
   // what to do on error
   PrintersDiscovery.onError((error: any) => {
@@ -293,60 +343,20 @@ export async function createEpsonManager(
     }
   })
 
-  onManagerCreation()
+
+  PrinterStore.setState({ EpsonManager: PrintersDiscovery });
+
+  onManagerCreation();
 }
 
-// discovers epson printers and appends them to the PrinterStore
 export async function discoverEpsonPrinters() {
-
-  try {
-    // step 3. make sure we've got the manager object
-    const manager = PrinterStore.getState().EpsonManager;
-    if (!manager) {
-      PrinterStore.setState({ status: "error", error: "Manager not initialized" });
-      return;
-    }
-    console.log("discovery.discoverStarPrintersAction: manager result", manager);
-
-    // stop anything else as a guard
-    try {
-      await manager.stop();
-    } catch {
-      // in case it yells for stopping something that isn't there
-    }
-
-    // step 5. start the discovery
-    console.log("starting epson discovery");
-    await manager.start({});
-    PrinterStore.setState({ status: "discovering" });
-
-    // what to do after the timeout is reached
-    const handle = setTimeout(async () => {
-      // step 1. stop discovery
-      await manager.stop();
-
-      // step 2. filter out printers that are already in store
-      dedupe()
-
-      // step 3. normalize and add to printers array
-      PrinterStore.getState().discoveredPrinters.epson.forEach((p) => {
-        const normalized = normalizePrinter({
-          provider: "epson",
-          printer: p,
-        })
-
-        if (normalized) {
-          PrinterStore.setState({ printers: [...PrinterStore.getState().printers, normalized] });
-        }
-      })
-
-      console.log("all EPSON printer ids in store at this point", PrinterStore.getState().printers.map((p) => p.id))
-
-      // clear what we just discovered
-      PrinterStore.setState({ discoveredPrinters: { star: PrinterStore.getState().discoveredPrinters.star, epson: [] } })
-    }, PrinterStore.getState().discoveryTimeout);
-
-  } catch (error) {
-    PrinterStore.setState({ status: "error", error: error as string });
+  console.log("discoverEpsonPrinters function called");
+  const manager = PrinterStore.getState().EpsonManager;
+  if (!manager) {
+    PrinterStore.setState({ status: "error", error: "Manager not initialized" });
+    return;
   }
+  console.log("manager found, about to start epson discovery");
+  await manager.start({ autoStop: true, timeout: PrinterStore.getState().discoveryTimeout });
 }
+
