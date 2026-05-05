@@ -15,8 +15,7 @@ export const AGENT_URL = process.env.NODE_ENV === "production"
 	: "https://railway.zorgotech.com/agent";
 
 
-export const API_BASE_URL = "https://eb42-18-29-70-32.ngrok-free.app"
-process.env.NODE_ENV === "production"
+export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
 
