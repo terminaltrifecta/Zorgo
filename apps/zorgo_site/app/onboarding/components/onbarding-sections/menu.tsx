@@ -31,10 +31,16 @@ export default function MenuSection({ setCanProceed, setSaveHandler }: Props){
     }, [menuFile, franchiseId, setSaveHandler]);
 
     return (
-        <div className="w-[80%] max-w-[750px] m-auto gap-8 flex flex-col mt-8">
+        <div className="mx-auto mt-2 flex w-full max-w-4xl flex-col gap-8">
 
-            <p className="text-fontColor font-bold text-5xl">Your Menu</p>
-            <p className="text-fontColor text-xl opacity-75">Let's get a better idea of the type of food you serve.</p>
+            <div>
+                <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                    Your menu
+                </p>
+                <p className="mt-2 text-base text-white/70 sm:text-lg">
+                    Upload your menu so we can understand your items and pricing.
+                </p>
+            </div>
             
             <HorBar/>
 
@@ -44,6 +50,9 @@ export default function MenuSection({ setCanProceed, setSaveHandler }: Props){
                 fileType="image/*, .pdf"
             />
 
+            <div className="rounded-xl border border-white/10 bg-lighterBg/30 p-4 text-sm text-white/60">
+                Include one clear file with current pricing. You can add notes below for special rules.
+            </div>
 
             <TextInput 
                 value={modifications}

@@ -26,7 +26,7 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
         "#439DFF",
         "#9D43FF",
         "#4B4B64"
-    ]
+    ];
     const [customPrimaryColor, setCustomPrimaryColor] = useState("#EBEBEB");
     const [primaryColor, setPrimaryColor] = useState(colors[0]);
 
@@ -53,9 +53,16 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
     }, [franchiseName, primaryColor, secondaryColor, franchiseId, setSaveHandler]);
 
     return (
-        <div className="w-[80%] max-w-[750px] m-auto gap-8 flex flex-col mt-8">
-            <p className="text-fontColor font-bold text-5xl">Franchise Info</p>
-            <p className="text-fontColor text-xl opacity-75">Tell us a little bit more about your business and your branding.</p>
+        <div className="mx-auto mt-2 flex w-full max-w-4xl flex-col gap-8">
+            <div>
+                <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                    Franchise info
+                </p>
+                <p className="mt-2 text-base text-white/70 sm:text-lg">
+                    Tell us about your business and choose brand colors used in
+                    your dashboard.
+                </p>
+            </div>
             
             <HorBar/>
 
@@ -81,14 +88,15 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
             />
 
             {/* Primary color select */}
-            <div>
-                <p className="text-xl text-fontColor opacity-75 font-semibold my-3">Primary Branding Color</p>
+            <div className="rounded-2xl border border-white/10 bg-lighterBg/30 p-4 sm:p-5">
+                <p className="mb-3 text-lg font-semibold text-white">Primary brand color</p>
 
-                <div className="flex">
+                <div className="flex flex-wrap gap-2">
                     {colors.map((color, index) => 
                         <button 
                             key={index}
-                            className={"w-12 h-12 rounded-2xl border-4 " + (primaryColor == color ? "border-fontColor shadow-md" : "border-white")}
+                            type="button"
+                            className={"h-10 w-10 rounded-lg border-2 transition-colors " + (primaryColor == color ? "border-white shadow-sm" : "border-white/30 hover:border-white/70")}
                             style={{backgroundColor:color}}
                             onClick={() => setPrimaryColor(color)}
                         >
@@ -98,17 +106,17 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
 
                     {/* custom picker */}
                     <div 
-                        className={"w-12 h-12 rounded-2xl border-4 " + (primaryColor == customPrimaryColor ? "border-fontColor" : "border-white")} style={{ backgroundColor: customPrimaryColor}}
+                        className={"h-10 w-10 rounded-lg border-2 " + (primaryColor == customPrimaryColor ? "border-white" : "border-white/30")} style={{ backgroundColor: customPrimaryColor}}
                         onClick={() => setPrimaryColor(customPrimaryColor)}
                     >
                         <input
-                            className="opacity-0 w-12 h-12"
+                            className="h-10 w-10 cursor-pointer opacity-0"
                             type="color"
                             id="colorInput"
                             value={customPrimaryColor}
                             onChange={(event) => {setPrimaryColor(event.target.value);setCustomPrimaryColor(event.target.value)}}
                         />
-                        <div className="opacity-75 w-6 h-6 m-auto flex justify-center items-center translate-y-[-42px] pointer-events-none bg-black rounded-full">
+                        <div className="pointer-events-none m-auto flex h-5 w-5 -translate-y-8 items-center justify-center rounded-full bg-black/70 opacity-75">
                             <Image alt="plus icon" src="/plus.png" width={100} height={100} className="w-4"/>
                         </div>
 
@@ -120,14 +128,15 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
 
 
             {/* Secondary color select */}
-            <div>
-                <p className="text-xl text-fontColor opacity-75 font-semibold my-3">Secondary Branding Color</p>
+            <div className="rounded-2xl border border-white/10 bg-lighterBg/30 p-4 sm:p-5">
+                <p className="mb-3 text-lg font-semibold text-white">Accent color</p>
 
-                <div className="flex">
+                <div className="flex flex-wrap gap-2">
                     {colors.map((color, index) => 
                         <button 
                             key={index}
-                            className={"w-12 h-12 rounded-2xl border-4 " + (secondaryColor == color ? "border-fontColor" : "border-white")}
+                            type="button"
+                            className={"h-10 w-10 rounded-lg border-2 transition-colors " + (secondaryColor == color ? "border-white shadow-sm" : "border-white/30 hover:border-white/70")}
                             style={{backgroundColor:color}}
                             onClick={() => setSecondaryColor(color)}
                         >
@@ -137,17 +146,17 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
 
                     {/* custom picker */}
                     <div 
-                        className={"w-12 h-12 rounded-2xl border-4 " + (secondaryColor == customSecondaryColor ? "border-fontColor" : "border-white")} style={{ backgroundColor: customSecondaryColor}}
+                        className={"h-10 w-10 rounded-lg border-2 " + (secondaryColor == customSecondaryColor ? "border-white" : "border-white/30")} style={{ backgroundColor: customSecondaryColor}}
                         onClick={() => setSecondaryColor(customSecondaryColor)}
                     >
                         <input
-                            className="opacity-0 w-12 h-12"
+                            className="h-10 w-10 cursor-pointer opacity-0"
                             type="color"
                             id="colorInput"
                             value={customSecondaryColor}
                             onChange={(event) => {setSecondaryColor(event.target.value);setCustomSecondaryColor(event.target.value)}}
                         />
-                        <div className="opacity-75 w-6 h-6 m-auto flex justify-center items-center translate-y-[-42px] pointer-events-none bg-black rounded-full">
+                        <div className="pointer-events-none m-auto flex h-5 w-5 -translate-y-8 items-center justify-center rounded-full bg-black/70 opacity-75">
                             <Image alt="plus icon" src="/plus.png" width={100} height={100} className="w-4"/>
                         </div>
 
