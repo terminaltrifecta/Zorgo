@@ -11,7 +11,10 @@ import { Platform } from "react-native";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import type { Order } from "@zorgo/universal";
-import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
+import {
+	calculateOrderTotal,
+	calculatePromoDiscount,
+} from "@zorgo/universal/utils/priceUtils";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import { PrinterStore } from "@zorgo/native/store";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
@@ -72,6 +75,7 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	const activeSessionId = useCashStore((state) => state.activeSessionId);
 
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
+	const selectedPromotion = useCartStore((state) => state.selectedPromotion);
 	const [cashPaid, setCashPaid] = useState<number | null>(null);
 	const [chargedTotal, setChargedTotal] = useState(0);
 	const [cardClientSecret, setCardClientSecret] = useState<string | null>(null);
@@ -145,14 +149,47 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	);
 
 	const taxRate = 0.06;
+	const localFallbackDiscount = useMemo(() => {
+		if (!order) return 0;
+
+		if (selectedPromotion) {
+			try {
+				return calculatePromoDiscount(
+					selectedPromotion,
+					{
+						...order,
+						method_id: order.method_id ?? 3,
+						location_id: order.location_id,
+						items: order.items ?? [],
+					},
+					new Date(),
+				);
+			} catch {
+				return 0;
+			}
+		}
+
+		return (order.items ?? []).reduce(
+			(sum, item) => sum + (item.discount_amount ?? 0),
+			0,
+		);
+	}, [order, selectedPromotion]);
+	const fallbackOrderDiscount =
+		typeof order?.discount === "number"
+			? order.discount
+			: localFallbackDiscount;
+	const discountedFallbackSubtotal = Math.max(
+		0,
+		fullOrderSubtotal - fallbackOrderDiscount,
+	);
 	const fallbackOrderTax = typeof order?.tax === "number"
 		? order.tax
-		: Math.round(fullOrderSubtotal * taxRate);
-	const fallbackOrderServiceFee = order?.service_fee ?? 0;
-	const fallbackOrderDiscount = order?.discount ?? 0;
+		: Math.round(discountedFallbackSubtotal * taxRate);
+	const fallbackOrderServiceFee =
+		order?.service_fee ?? Math.floor(discountedFallbackSubtotal * 0.04);
 	const fallbackOrderTotal = Math.max(
 		0,
-		fullOrderSubtotal + fallbackOrderTax + fallbackOrderServiceFee - fallbackOrderDiscount,
+		discountedFallbackSubtotal + fallbackOrderTax + fallbackOrderServiceFee,
 	);
 	const fullOrderBalance = typeof order?.total === "number"
 		? order.total

@@ -67,7 +67,7 @@ function createWorkingItem(variant: ItemVariant, parent: MenuItem): OrderItem {
         category_id: parent.category_id,
         name: variant.name,
         quantity: 1,
-        price: variant.display_price || variant.price,
+        price: variant.price,
         components: (variant.components || []).map((c) => ({
             ...c,
             quantity_servings: c.servings_per_item ?? 1,
@@ -195,11 +195,33 @@ export default function RuleSelectionModal({
         [baseItemId, menu],
     );
 
-    // stuff to display up at the top
-    const price = useMemo(
+    const originalPrice = useMemo(
         () => (workingItem ? calculateItemPrice(workingItem) : 0),
         [workingItem],
     );
+    const displayPrice = useMemo(() => {
+        if (!workingItem) return 0;
+        if (
+            variant?.display_price == null ||
+            variant.display_price >= variant.price
+        ) {
+            return originalPrice;
+        }
+
+        const selectionsTotal =
+            workingItem.selections?.reduce((ruleSum, ruleSelection) => {
+                return (
+                    ruleSum +
+                    ruleSelection.selections.reduce(
+                        (selSum, selection) => selSum + selection.upcharge,
+                        0,
+                    )
+                );
+            }, 0) ?? 0;
+
+        return (variant.display_price + selectionsTotal) * workingItem.quantity;
+    }, [originalPrice, variant, workingItem]);
+    const hasDiscountedDisplayPrice = displayPrice < originalPrice;
 
     const activeComponents = useMemo(
         () =>
@@ -655,10 +677,20 @@ export default function RuleSelectionModal({
                     onPress={handleAddToCart}
                     style={{ elevation: 10 }}
                 >
-                    <Text className="text-white text-xl font-semibold flex-row items-center gap-2">
-                        {editMode ? "Update" : "Add to Cart"} $
-                        {(price / 100).toFixed(2)}
-                    </Text>
+                    <View className="flex-row items-center gap-2">
+                        <Text className="text-white text-xl font-semibold">
+                            {editMode ? "Update" : "Add to Cart"} $
+                            {(displayPrice / 100).toFixed(2)}
+                        </Text>
+                        {hasDiscountedDisplayPrice ? (
+                            <Text
+                                className="text-white text-base font-semibold opacity-60"
+                                style={{ textDecorationLine: "line-through" }}
+                            >
+                                ${(originalPrice / 100).toFixed(2)}
+                            </Text>
+                        ) : null}
+                    </View>
                 </AnimatedButton>
             </View>
         </View>

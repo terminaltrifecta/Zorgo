@@ -4,6 +4,7 @@ import MenuStore from "@zorgo/universal/store/MenuStore";
 import {
   AgentAlertStore,
   BrandingStore,
+  CartStore,
   LocationStore,
   PromotionStore,
   ReceiptStore,
@@ -39,6 +40,7 @@ export function usePosFranchiseStores({
         locationId ?? undefined,
         Platforms.Pos,
       );
+      CartStore.getState().checkBestPromo();
       MenuStore.getState().start({
         franchiseId,
         platform: Platforms.Pos,

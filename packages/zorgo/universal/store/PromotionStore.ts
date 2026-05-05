@@ -11,12 +11,14 @@ import {
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
 import { useLocationStore as LocationStore } from "./LocationStore";
-import { getActivePromotions } from "../utils/menuUtils";
+import { filterBySchedule } from "../utils/menuUtils";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
 	promotions: Promotion[];
-	/** Consumer-facing: active promos for website/kiosk display */
+	/** All is_active=true promos from DB — unfiltered by schedule. Source of truth for the ticker. */
+	dbActivePromotions: Promotion[];
+	/** Schedule-filtered active promos for the current time window. Used by CartStore and UI. */
 	activePromotions: Promotion[];
 	logLevel: number;
 
@@ -60,6 +62,7 @@ const PromotionStore = create<PromotionState>()(
 		immer((set, get) => ({
 			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 			promotions: [],
+			dbActivePromotions: [],
 			activePromotions: [],
 
 			// personal marketer state
@@ -88,19 +91,23 @@ const PromotionStore = create<PromotionState>()(
 				locationId?: number,
 				platform: Platforms = Platforms.Website,
 			): Promise<Promotion[]> => {
-				const filtered = await getActivePromotions(
-					supabase,
-					franchiseId,
-					platform,
-					locationId,
-				);
+				const { data, error } = await supabase
+					.from("promotions")
+					.select("*")
+					.eq("is_active", true)
+					.eq("franchise_id", franchiseId);
+
+				if (error) throw error;
+
+				const all = (data || []) as Promotion[];
+				const active = filterBySchedule(all, platform, locationId);
 
 				set(
-					{ activePromotions: filtered as Promotion[] },
+					{ dbActivePromotions: all, activePromotions: active },
 					false,
 					"getActivePromotions",
 				);
-				return filtered as Promotion[];
+				return active;
 			},
 
 			getPromotionByCode: async (

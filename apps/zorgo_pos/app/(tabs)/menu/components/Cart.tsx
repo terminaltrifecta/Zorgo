@@ -14,6 +14,10 @@ export default function Cart() {
 	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
 
+	const totalItemDiscount = useMemo(() =>
+		cartItems.reduce((sum, item) => sum + (item.discount_amount ?? 0), 0),
+	[cartItems]);
+
 	const promoDiscount = useMemo(() => {
 		if (!selectedPromotion || !cartItems.length || !cartLocationId) return 0;
 		try {
@@ -111,6 +115,14 @@ export default function Cart() {
 			</View>
 
 			{/* render at the bottom of the cart view */}
+			{totalItemDiscount > 0 && (
+				<View className="flex-row justify-between items-center mt-2 pt-3 border-t border-faintWhite">
+					<Text className="text-white/70 text-sm font-medium">Item discounts:</Text>
+					<Text className="text-primaryText text-sm font-semibold">
+						−${(totalItemDiscount / 100).toFixed(2)}
+					</Text>
+				</View>
+			)}
 			{promoDiscount > 0 && selectedPromotion ? (
 				<View className="flex-row justify-between items-center mt-2 pt-3 border-t border-faintWhite">
 					<Text className="text-white/70 text-sm font-medium">

@@ -296,6 +296,7 @@ export interface OrderItem {
 	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
+	display_price?: number; // Visual hint: per-unit effective price after item discount. UI only.
 	order_item_id?: number;
 	category_id: number;
 	category_name?: string;

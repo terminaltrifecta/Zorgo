@@ -6,9 +6,16 @@ import Modal from "./Modal";
 import { ListGroup } from "react-bootstrap";
 import NumberInput from "./numberInput/numberInput";
 
-import { MenuItemData, RuleComponent } from "@/app/interfaces";
-import { MenuItem, OrderItem, useMenu } from "@zorgo-website-core";
+import type { MenuItem, OrderItem, Rule, RuleComponent } from "@zorgo-website-core";
+import { useMenu } from "@zorgo-website-core";
 import { useCart } from "@zorgo-website-core";
+
+type LastMinuteAddOnItem = Pick<
+  OrderItem,
+  "item_id" | "base_item_id" | "category_id" | "name" | "price"
+> & {
+  rules?: Rule[];
+};
 
 interface Popup {
   id: number;
@@ -29,12 +36,22 @@ export default function LastMinuteAddOnsModal({
   const menu = useMenu().items;
   // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
   const lastMinuteAddOnIds = [61, 65, 68];
-  const lastMinuteAddOns = (menu as MenuItem[])
-    .flatMap((item) => item.variants)
-    .filter((variant) => lastMinuteAddOnIds.includes(variant.item_id));
+  const lastMinuteAddOns: LastMinuteAddOnItem[] = (menu as MenuItem[]).flatMap(
+    (menuItem) =>
+      menuItem.variants
+        .filter((variant) => lastMinuteAddOnIds.includes(variant.item_id))
+        .map((variant) => ({
+          item_id: variant.item_id,
+          base_item_id: menuItem.base_item_id,
+          category_id: menuItem.category_id,
+          name: variant.name,
+          price: variant.price,
+          rules: variant.rules,
+        })),
+  );
 
   // State for components view (for a single selected item)
-  const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
+  const [selectedItem, setSelectedItem] = useState<LastMinuteAddOnItem | null>(null);
   const [price, setPrice] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
@@ -55,7 +72,7 @@ export default function LastMinuteAddOnsModal({
   }, [open]);
 
   // Opens the components view for a tapped item
-  const openComponents = (item: MenuItemData) => {
+  const openComponents = (item: LastMinuteAddOnItem) => {
     setSelectedItem(item);
     setPrice(item.price);
     setQuantity(1);
@@ -63,9 +80,11 @@ export default function LastMinuteAddOnsModal({
   };
 
   // Add the item (with any components) to the cart
-  const handleAddToCart = (item: MenuItemData) => {
+  const handleAddToCart = (item: LastMinuteAddOnItem) => {
     const orderedItem: OrderItem = {
       item_id: item.item_id,
+      base_item_id: item.base_item_id,
+      category_id: item.category_id,
       name: item.name,
       quantity: quantity,
       price: price,
@@ -177,7 +196,7 @@ export default function LastMinuteAddOnsModal({
                       readOnly
                     />
                     <div className="text-gray-500">
-                      {component.component_name}
+                      {component.name}
                     </div>
                     <div>${(component.upcharge_price / 100).toFixed(2)}</div>
                   </div>

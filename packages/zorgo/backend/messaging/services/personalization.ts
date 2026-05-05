@@ -8,7 +8,7 @@ import {
 	calculateDisplayTotalBeforeTip,
 	getBestPromoDiscount,
 } from "../../../universal/utils/priceUtils";
-import { getOrder } from "../../../universal/utils/orderUtils";
+import { getOrder, applyPromoToCartItems } from "../../../universal/utils/orderUtils";
 import { createBackendSupabase } from "../../supabase";
 import { getActivePromotions } from "../../../universal/utils/menuUtils";
 
@@ -60,12 +60,18 @@ export async function getPersonalizedContent(params: {
 				lastOrder.location_id,
 			);
 
-			const { promo: bestPromo } = await getBestPromoDiscount(
-				lastOrder,
-				activePromos,
-				new Date(),
-			);
-			promo = bestPromo || null;
+			const best = getBestPromoDiscount(lastOrder, activePromos, new Date());
+			if (best.orderPromo) {
+				promo = best.orderPromo;
+			} else if (best.itemDiscounts?.length) {
+				// Pick the item promo with the highest contribution across all items
+				const promoTotals = new Map<number, number>();
+				for (const d of best.itemDiscounts) {
+					promoTotals.set(d.promotionId, (promoTotals.get(d.promotionId) ?? 0) + d.discount);
+				}
+				const topPromoId = [...promoTotals.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+				promo = activePromos.find((p) => p.id === topPromoId) ?? null;
+			}
 		}
 
 		let text = "";
@@ -91,7 +97,26 @@ export async function getPersonalizedContent(params: {
 
 				text = `${franchiseName}: We miss you! Use this link to get your typical order for only ${totalStr}!`;
 				orderId = fullOrder.order_id;
-				cartData = fullOrder;
+
+				// Embed the promo into cart_data so the short URL carries full promo
+				// context without the client needing to resolve promotion_id.
+				if (promo.promo_code) {
+					cartData = {
+						...fullOrder,
+						promo_code: promo.promo_code,
+						items: fullOrder.items.map((i) => ({
+							...i,
+							applied_promo_id: undefined,
+							discount_amount: undefined,
+						})),
+					};
+				} else {
+					cartData = {
+						...fullOrder,
+						promo_code: undefined,
+						items: applyPromoToCartItems(fullOrder.items, promo),
+					};
+				}
 			} else {
 				text = `${franchiseName}: Here is a special offer just for you! Tap to redeem:`;
 			}

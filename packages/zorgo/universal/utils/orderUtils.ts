@@ -7,8 +7,32 @@ import {
 	Selection,
 	RuleSelection,
 	Charge,
+	Promotion,
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
+
+/**
+ * Sets applied_promo_id on items eligible for the given promotion.
+ * Used by the personalization service and cart hydration (setCartFromURL)
+ * to embed item-level promos into cart data without hitting the DB again.
+ * Category-targeted promos are applied optimistically — the backend validates.
+ */
+export function applyPromoToCartItems(
+	items: OrderItem[],
+	promo: Promotion,
+): OrderItem[] {
+	return items.map((item) => {
+		const eligible =
+			!promo.discount_target_type ||
+			(promo.discount_target_type === "item" &&
+				promo.discount_target_ids?.includes(item.base_item_id ?? item.item_id)) ||
+			(promo.discount_target_type === "item_variant" &&
+				promo.discount_target_ids?.includes(item.item_id)) ||
+			(promo.discount_target_type === "category" &&
+					promo.discount_target_ids?.includes(item.category_id));
+		return eligible ? { ...item, applied_promo_id: promo.id } : item;
+	});
+}
 
 export function getOrderMethod(methodId: number): string {
 	switch (methodId) {
@@ -248,7 +272,6 @@ export async function getOrder(
 			promo_code: orderData.promo_code,
 			revision: orderData.revision ?? 1,
 			updated_at: orderData.updated_at ? new Date(orderData.updated_at) : undefined,
-			server_id: orderData.server_id ?? null,
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);

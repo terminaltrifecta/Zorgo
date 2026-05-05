@@ -2,22 +2,11 @@ import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
 import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
 import { getOrderMethod } from "./orderUtils";
 
-export type OrderPromotionPricingSource = "order" | "items" | "none";
-
 export interface AppliedItemPromotionDiscount {
 	itemIndex: number;
 	itemId: number;
 	promotionId: number;
 	discount: number;
-}
-
-export interface OrderPromotionPricing {
-	subtotal: number;
-	discount: number;
-	discountedSubtotal: number;
-	source: OrderPromotionPricingSource;
-	appliedPromotionId?: number;
-	itemDiscounts: AppliedItemPromotionDiscount[];
 }
 
 /** Same as CartPage: tax and service fee rates for display total. */
@@ -240,102 +229,95 @@ export function calculatePromoDiscount(
 	return Math.min(Math.floor(discount), targetSubtotal);
 }
 
-export function calculateOrderPromotionPricing(
-	order: (Partial<Order> & { items: OrderItem[] }) | Order,
-	promotions: Promotion[],
-	currentDate: Date,
-): OrderPromotionPricing {
-	const subtotal = calculateOrderTotal(order);
-	const orderPromo = promotions.find(
-		(promo) =>
-			promo.promo_code === order.promo_code ||
-			String(promo.id) === order.promo_code,
-	);
 
-	if (order.promo_code) {
-		const discount = orderPromo
-			? calculatePromoDiscount(orderPromo, order, currentDate)
-			: 0;
-		return {
-			subtotal,
-			discount,
-			discountedSubtotal: subtotal - discount,
-			source: "order",
-			appliedPromotionId: orderPromo?.id,
-			itemDiscounts: [],
-		};
-	}
+export type PromotionClass = "item" | "order" | "private";
 
-	const itemDiscounts = order.items.reduce<AppliedItemPromotionDiscount[]>(
-		(discounts, item, itemIndex) => {
-			const itemPromo = promotions.find(
-				(promo) => promo.id === item.applied_promo_id,
-			);
-			if (!itemPromo?.id) return discounts;
-
-			const discount = calculatePromoDiscount(
-				itemPromo,
-				{
-					...order,
-					items: [item],
-				},
-				currentDate,
-			);
-
-			if (discount > 0) {
-				discounts.push({
-					itemIndex,
-					itemId: item.item_id,
-					promotionId: itemPromo.id,
-					discount,
-				});
-			}
-
-			return discounts;
-		},
-		[],
-	);
-	const discount = itemDiscounts.reduce(
-		(total, itemDiscount) => total + itemDiscount.discount,
-		0,
-	);
-
-	return {
-		subtotal,
-		discount,
-		discountedSubtotal: subtotal - discount,
-		source: itemDiscounts.length > 0 ? "items" : "none",
-		appliedPromotionId:
-			itemDiscounts.length === 1 ? itemDiscounts[0].promotionId : undefined,
-		itemDiscounts,
-	};
+/**
+ * Classifies a promotion by how its discount is applied.
+ * - "item"      → is_automatic + has discount_target_type; discount attaches to specific items
+ * - "order"     → is_automatic + no discount_target_type; discount reduces the whole subtotal
+ * - "private"→ !is_automatic; user-initiated, never auto-applied
+ */
+export function classifyPromotion(promo: Promotion): PromotionClass {
+	if (!promo.is_automatic) return "private";
+	return promo.discount_target_type ? "item" : "order";
 }
 
+/**
+ * Finds the best automatic promotion (order-level or item-level) for the current cart.
+ * Code-gated promos are excluded — they bypass this comparison entirely.
+ *
+ * Returns whichever approach yields the higher total discount:
+ *   - { discount, orderPromo }   — a single order-wide promo won
+ *   - { discount, itemDiscounts } — per-item promos won (best promo per item, unconditional or conditioned)
+ *   - { discount: 0 }            — nothing qualifies
+ */
 export function getBestPromoDiscount(
 	order: (Partial<Order> & { items: OrderItem[] }) | Order,
 	activePromotions: Promotion[],
 	currentDate: Date,
-): { promo?: Promotion; discount: number } {
-	if (!activePromotions.length) {
-		return { discount: 0 };
-	}
+): {
+	discount: number;
+	orderPromo?: Promotion;
+	itemDiscounts?: AppliedItemPromotionDiscount[];
+} {
+	if (!activePromotions.length) return { discount: 0 };
 
-	let bestPromo: Promotion | undefined;
-	let maxDiscount = 0;
+	// --- Best order-level promo ---
+	let bestOrderPromo: Promotion | undefined;
+	let orderDiscount = 0;
 
 	for (const promo of activePromotions) {
-		const discountAmount = calculatePromoDiscount(promo, order, currentDate);
-
-		if (discountAmount > maxDiscount) {
-			maxDiscount = discountAmount;
-			bestPromo = promo;
+		if (classifyPromotion(promo) !== "order") continue;
+		const amount = calculatePromoDiscount(promo, order, currentDate);
+		if (amount > orderDiscount) {
+			orderDiscount = amount;
+			bestOrderPromo = promo;
 		}
 	}
 
-	return {
-		promo: bestPromo,
-		discount: maxDiscount,
-	};
+	// --- Best item promos (one per item, highest discount wins — unconditional + conditioned) ---
+	const activeItems = order.items.filter((i) => i.status !== "removed");
+	const itemPromos = activePromotions.filter(p => classifyPromotion(p) === "item");
+	const bestItemDiscounts: AppliedItemPromotionDiscount[] = [];
+
+	if (itemPromos.length > 0) {
+		activeItems.forEach((item, itemIndex) => {
+			let topDiscount = 0;
+			let topPromoId: number | undefined;
+
+			for (const promo of itemPromos) {
+				const mockOrder = { ...order, items: [item] };
+				const amount = calculatePromoDiscount(promo, mockOrder, currentDate);
+				if (amount > topDiscount) {
+					topDiscount = amount;
+					topPromoId = promo.id;
+				}
+			}
+
+			if (topDiscount > 0 && topPromoId !== undefined) {
+				bestItemDiscounts.push({
+					itemIndex,
+					itemId: item.item_id,
+					promotionId: topPromoId,
+					discount: topDiscount,
+				});
+			}
+		});
+	}
+
+	const totalItemDiscount = bestItemDiscounts.reduce(
+		(sum, d) => sum + d.discount,
+		0,
+	);
+
+	if (orderDiscount === 0 && totalItemDiscount === 0) return { discount: 0 };
+
+	if (orderDiscount >= totalItemDiscount) {
+		return { discount: orderDiscount, orderPromo: bestOrderPromo };
+	}
+
+	return { discount: totalItemDiscount, itemDiscounts: bestItemDiscounts };
 }
 
 export function filterPromotionByStatus(promos: Promotion[], status: string) {

@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { v4 as uuidv4 } from "uuid";
 import { LocationStore, LogStore, WebsiteCoreStore } from "@zorgo/universal/store";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
+import { Platforms } from "@zorgo/universal/interfaces";
 
 function generateSessionId(): string {
 	return `ses_${uuidv4()}`;
@@ -96,7 +97,7 @@ export function useTracking() {
 
 		const franchiseId = config.franchiseId ?? locationStoreFranchiseId;
 		LogStore.getState().setSignature({
-			project_id: "website",
+			project_id: Platforms.Website,
 			anonymous_id: anonymousId || undefined,
 			session_id: sessionId,
 			franchise_id: franchiseId ? String(franchiseId) : undefined,

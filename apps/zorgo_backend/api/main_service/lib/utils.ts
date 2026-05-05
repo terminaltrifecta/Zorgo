@@ -17,8 +17,7 @@ import {
 	RuleSelection,
 	Selection,
 	Promotion,
-	calculateOrderPromotionPricing,
-	getBestPromoDiscount,
+	calculatePromoDiscount,
 	getOrderCharges,
 } from "@zorgo/universal";
 import { resend } from "./clients";
@@ -1177,11 +1176,23 @@ export async function calculateOrderTotal(
 	// if they have attached promos, resolve them
 	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
 		const promotions = await getPromotionsFromOrder(order, db);
-		discount = calculateOrderPromotionPricing(
-			order,
-			promotions,
-			currentDate,
-		).discount;
+
+		if (order.promo_code) {
+			const orderPromo = promotions.find(
+				(p) => p.promo_code === order.promo_code || String(p.id) === order.promo_code,
+			);
+			if (orderPromo) discount = calculatePromoDiscount(orderPromo, order, currentDate);
+		} else {
+			// For item promos, call calculatePromoDiscount once per unique promo against the
+			// full order so order-level conditions (min_purchase_amount) are evaluated correctly.
+			const uniquePromoIds = [
+				...new Set(order.items.map((i) => i.applied_promo_id).filter(Boolean)),
+			];
+			for (const promoId of uniquePromoIds) {
+				const promo = promotions.find((p) => p.id === promoId);
+				if (promo) discount += calculatePromoDiscount(promo, order, currentDate);
+			}
+		}
 	}
 
 	const discountedSubtotal = subtotal - discount;

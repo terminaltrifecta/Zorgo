@@ -233,10 +233,21 @@ export const ItemRow = memo(function ItemRow({
                                 <Text style={styles.nameText} numberOfLines={2}>
                                     {item.name}
                                 </Text>
-                                <Text style={styles.priceText}>
-                                    $
-                                    {((optimisticQuantity * item.price) / 100).toFixed(2)}
-                                </Text>
+                                {item.discount_amount ? (
+                                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
+                                        <Text style={styles.priceText}>
+                                            ${((optimisticQuantity * item.price - item.discount_amount) / 100).toFixed(2)}
+                                        </Text>
+                                        <Text style={[styles.priceText, { fontSize: 11, textDecorationLine: "line-through", opacity: 0.45 }]}>
+                                            ${((optimisticQuantity * item.price) / 100).toFixed(2)}
+                                        </Text>
+                                    </View>
+                                ) : (
+                                    <Text style={styles.priceText}>
+                                        $
+                                        {((optimisticQuantity * item.price) / 100).toFixed(2)}
+                                    </Text>
+                                )}
                             </View>
 
                             {Object.entries(selections).map(([groupName, sel]) => (

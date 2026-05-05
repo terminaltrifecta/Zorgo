@@ -6,12 +6,18 @@ import {
   LocationStore,
   BrandingStore,
   PaymentStore,
+  CartStore,
   ZorgoConfig,
   WebsiteCoreStore,
   RecommendationStore,
+  PromotionStore,
+  Platforms,
+  calculatePromoDiscount,
 } from "@zorgo/universal";
+import type { Promotion } from "@zorgo/universal/interfaces";
 import { useTracking } from "../hooks/useTracking";
 import { CookieConsent } from "./CookieConsent";
+import { BestPromoModal } from "./promotions/BestPromoModal";
 
 // useSearchParams inside useTracking needs its own Suspense boundary in the App Router.
 function TrackingWithSearchParams() {
@@ -42,6 +48,15 @@ export function ZorgoProvider({
 
   const franchiseId = LocationStore((state) => state.franchiseId);
   const [trackingReady, setTrackingReady] = useState(false);
+  const [pendingPromo, setPendingPromo] = useState<Promotion | null>(null);
+
+  useEffect(() => {
+    CartStore.getState().setOnBestPromoChange((promo) => setPendingPromo(promo));
+    // Website orders use method_id 2 so promo platform checks pass.
+    CartStore.setState((state) => {
+      state.workingOrder.method_id = 2;
+    });
+  }, []);
 
   useEffect(() => {
     LocationStore.getState().initialize({ apiKey });
@@ -63,7 +78,7 @@ export function ZorgoProvider({
     if (!franchiseId) return;
     MenuStore.getState().start({
       franchiseId,
-      platform: "website",
+      platform: Platforms.Website,
       visibilityMode: "runtime",
     });
     BrandingStore.getState().initialize();
@@ -74,6 +89,15 @@ export function ZorgoProvider({
     if (!selectedLocation) return;
     PaymentStore.getState().start(apiKey);
   }, [selectedLocation]);
+
+  useEffect(() => {
+    if (!franchiseId || !selectedLocation) return;
+    PromotionStore.getState().getActivePromotions(
+      franchiseId,
+      selectedLocation.location_id,
+      Platforms.Website,
+    );
+  }, [franchiseId, selectedLocation]);
 
   const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
   useEffect(() => {
@@ -93,6 +117,26 @@ export function ZorgoProvider({
         </Suspense>
       )}
       <CookieConsent />
+      <BestPromoModal
+        promotion={pendingPromo}
+        savingsAmount={
+          pendingPromo
+            ? calculatePromoDiscount(
+                pendingPromo,
+                CartStore.getState().workingOrder,
+                new Date(),
+              )
+            : 0
+        }
+        onApply={() => {
+          if (pendingPromo) CartStore.getState().applyOrderPromotion(pendingPromo);
+          setPendingPromo(null);
+        }}
+        onDismiss={() => {
+          if (pendingPromo?.id) CartStore.getState().dismissPromo(pendingPromo.id);
+          setPendingPromo(null);
+        }}
+      />
       {children}
     </>
   );

@@ -6,7 +6,6 @@ import { CartStore } from "@zorgo/universal/store";
 import {
 	calculateOrderTotal,
 	calculatePromoDiscount,
-	mapOrderMethodToVisibilityPlatform,
 } from "@zorgo/universal/utils/priceUtils";
 import { useLocation } from "./useLocation";
 import type { Promotion } from "@zorgo/universal/interfaces";
@@ -98,6 +97,9 @@ export function usePromotions() {
 			setAppliedPromo(best);
 			setDiscountAmount(bestDiscount);
 			setError(null);
+			if (!best.is_automatic) {
+				CartStore.getState().wipeItemPromos();
+			}
 		} else {
 			setAppliedPromo(null);
 			setDiscountAmount(0);
@@ -121,6 +123,14 @@ export function usePromotions() {
 		selectedLocation?.location_id,
 		workingOrder,
 	]);
+
+	// Re-evaluate item-level promos whenever the promotion list refreshes.
+	// Covers the case where items are already in cart when promotions first load.
+	useEffect(() => {
+		if (!CartStore.getState().workingOrder.promo_code) {
+			CartStore.getState().checkBestPromo();
+		}
+	}, [activePromotions]);
 
 	// Sync URL ?promo= with cart
 	useEffect(() => {
@@ -148,6 +158,7 @@ export function usePromotions() {
 		setPromoCode(undefined);
 		setManualPromotion(null);
 		setError(null);
+		CartStore.getState().removeOrderPromotion();
 		if (typeof window !== "undefined") {
 			const url = new URL(window.location.href);
 			if (url.searchParams.has("promo")) {

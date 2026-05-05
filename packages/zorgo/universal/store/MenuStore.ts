@@ -17,10 +17,12 @@ import useLocationStore from "./LocationStore";
 import PromotionStore from "./PromotionStore";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 import useLogStore from "./LogStore";
-import { fitPromosToMenu, getMenu, getMenuExclusions } from "../utils/menuUtils";
+import { filterBySchedule, fitPromosToMenu, getMenu, getMenuExclusions } from "../utils/menuUtils";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
+let __zorgoPromotionsChannel: any | null = null;
+let __zorgoPromoScheduleTicker: ReturnType<typeof setInterval> | null = null;
 
 const PRODUCT_IMAGES_BUCKET = "product-images";
 
@@ -87,6 +89,7 @@ export interface MenuState {
 	isLocalMenuFresh: () => Promise<boolean>;
 	refreshLocalMenu: () => Promise<void>;
 	menuChangeListener: () => void;
+	promotionsChangeListener: () => void;
 	cleanup: () => void;
 	getItemImageUrl: (imagePath?: string | null) => string | null;
 
@@ -154,8 +157,9 @@ const MenuStore = create<MenuState>()(
 					// get menu
 					get().refreshLocalMenu();
 
-					// starts the menu change listener
+					// starts the menu and promotions change listeners
 					get().menuChangeListener();
+					get().promotionsChangeListener();
 				},
 
 				items: [],
@@ -325,9 +329,18 @@ const MenuStore = create<MenuState>()(
 						locationId,
 						platform,
 					);
+
+					const nowActive = filterBySchedule(
+						PromotionStore.getState().dbActivePromotions,
+						platform,
+						locationId || undefined,
+						new Date(),
+					);
+					PromotionStore.setState({ activePromotions: nowActive });
+
 					const { items, categories, rules, components } = fitPromosToMenu(
 						await getMenu(supabase, franchiseId, exclusions),
-						PromotionStore.getState().activePromotions,
+						nowActive,
 					);
 
 					set(
@@ -340,6 +353,28 @@ const MenuStore = create<MenuState>()(
 						false,
 						"refreshLocalMenu",
 					);
+
+					if (!__zorgoPromoScheduleTicker) {
+						__zorgoPromoScheduleTicker = setInterval(() => {
+							const dbPromos = PromotionStore.getState().dbActivePromotions;
+							if (!dbPromos.length) return;
+							const tickPlatform = getCurrentMenuPlatform();
+							const tickLocationId =
+								useLocationStore.getState().selectedLocation?.location_id ??
+								undefined;
+							const tickActive = filterBySchedule(
+								dbPromos,
+								tickPlatform,
+								tickLocationId,
+								new Date(),
+							);
+							const prev = PromotionStore.getState().activePromotions;
+							const changed =
+								tickActive.length !== prev.length ||
+								tickActive.some((p, i) => p.id !== prev[i]?.id);
+							if (changed) get().refreshLocalMenu();
+						}, 60_000);
+					}
 
 					LogStore.getState().info(
 						"[Menu] Refreshed: " +
@@ -447,6 +482,47 @@ const MenuStore = create<MenuState>()(
 					});
 				},
 
+				promotionsChangeListener: () => {
+					const franchiseId = get().franchiseId;
+					if (!franchiseId) return;
+
+					if (__zorgoPromotionsChannel) {
+						try {
+							__zorgoPromotionsChannel.unsubscribe?.();
+						} catch {}
+						try {
+							(supabase as any).removeChannel?.(__zorgoPromotionsChannel);
+						} catch {}
+						__zorgoPromotionsChannel = null;
+					}
+
+					const channel = supabase
+						.channel(`promotions-changes-${franchiseId}`)
+						.on(
+							"postgres_changes",
+							{
+								event: "*",
+								schema: "public",
+								table: "promotions",
+								filter: `franchise_id=eq.${franchiseId}`,
+							},
+							async () => {
+								const { data } = await supabase
+									.from("promotions")
+									.select("*")
+									.eq("is_active", true)
+									.eq("franchise_id", franchiseId);
+								PromotionStore.setState({
+									dbActivePromotions: (data || []) as any[],
+								});
+								get().refreshLocalMenu();
+							},
+						)
+						.subscribe();
+
+					__zorgoPromotionsChannel = channel;
+				},
+
 				cleanup: () => {
 					if (__zorgoMenuRetryTimeout) {
 						clearTimeout(__zorgoMenuRetryTimeout);
@@ -460,6 +536,19 @@ const MenuStore = create<MenuState>()(
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
 						} catch {}
 						__zorgoMenuChannel = null;
+					}
+					if (__zorgoPromotionsChannel) {
+						try {
+							__zorgoPromotionsChannel.unsubscribe?.();
+						} catch {}
+						try {
+							(supabase as any).removeChannel?.(__zorgoPromotionsChannel);
+						} catch {}
+						__zorgoPromotionsChannel = null;
+					}
+					if (__zorgoPromoScheduleTicker) {
+						clearInterval(__zorgoPromoScheduleTicker);
+						__zorgoPromoScheduleTicker = null;
 					}
 				},
 

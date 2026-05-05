@@ -1,4 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js";
+import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
 import {
 	BaseItem,
 	Category,
@@ -650,45 +651,62 @@ function buildMenu(
 	return menu;
 }
 
+export function filterBySchedule(
+	promos: Promotion[],
+	platform: Platforms,
+	locationId: number | undefined,
+	now: Date = new Date(),
+): Promotion[] {
+	return promos.filter((promo) => {
+		if (promo.start_date && new Date(promo.start_date) > now) return false;
+		if (promo.end_date && new Date(promo.end_date) < now) return false;
+
+		if (promo.platforms && promo.platforms.length > 0) {
+			if (!promo.platforms.includes(platform)) return false;
+		}
+
+		if (!promo.is_automatic) return false;
+
+		if (promo.location_id != null && locationId !== undefined) {
+			if (promo.location_id !== locationId) return false;
+		} else if (promo.location_id != null && locationId === undefined) {
+			return false;
+		}
+
+		if (promo.schedule_details_json) {
+			const { interval, days, start_time, end_time } =
+				promo.schedule_details_json;
+
+			if (interval === "weekly" && days && !days.includes(getDay(now) + 1)) {
+				return false;
+			}
+
+			const dayStart = startOfDay(now);
+			if (start_time && isBefore(now, parse(start_time, "HH:mm", dayStart))) {
+				return false;
+			}
+			if (end_time && isAfter(now, parse(end_time, "HH:mm", dayStart))) {
+				return false;
+			}
+		}
+
+		return true;
+	});
+}
+
 export async function getActivePromotions(
 	supabase: SupabaseClient,
 	franchiseId: number,
 	platform: Platforms,
 	locationId?: number,
 ): Promise<Promotion[]> {
-	
 	const { data, error } = await supabase
 		.from("promotions")
 		.select("*")
 		.eq("is_active", true)
 		.eq("franchise_id", franchiseId);
 
-	if (error) { throw error }
+	if (error) throw error;
 
-	const nowDate = new Date();
-	const filtered = (data || []).filter((promo: Promotion) => {
-		if (promo.start_date) {
-			const startDate = new Date(promo.start_date);
-			if (startDate > nowDate) return false;
-		}
-		if (promo.end_date) {
-			const endDate = new Date(promo.end_date);
-			if (endDate < nowDate) return false;
-		}
-
-		// Platform Filter
-		if (promo.platforms && promo.platforms.length > 0) {
-			if (!promo.platforms.includes(platform)) return false;
-		}
-
-		if (!promo.is_automatic) return false;
-		if (promo.location_id != null && locationId !== undefined) {
-			if (promo.location_id !== locationId) return false;
-		} else if (promo.location_id != null && locationId === undefined) {
-			return false;
-		}
-		return true;
-	});
-
-	return filtered;
+	return filterBySchedule((data || []) as Promotion[], platform, locationId);
 }
