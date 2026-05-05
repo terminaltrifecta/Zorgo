@@ -22,9 +22,7 @@ import {
 	fontFamilyMap,
 	formatPhone,
 	formatPrice,
-	receiptLineItemKey,
 	sizeStyles,
-	sortReceiptLineItems,
 } from "../utils/receiptUtils";
 
 type OrderItem = z.infer<typeof OrderItemSchema>;

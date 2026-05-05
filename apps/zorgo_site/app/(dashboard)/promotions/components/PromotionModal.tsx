@@ -809,7 +809,6 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 function createDefaultPromotion(franchiseId?: number): Promotion {
     return {
         name: "",
-        description: null,
         discount_target_type: null,
         discount_target_ids: [],
         discount_value: 0,

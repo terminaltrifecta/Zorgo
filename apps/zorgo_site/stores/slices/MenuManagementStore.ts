@@ -11,7 +11,7 @@ import {
   VisibilityEffect,
   VisibilityConditionGroup,
   VisibilityConditionGroupAssignment,
-  VisibilityPlatform,
+  Platforms,
   validateVisibilityConditionDocument,
 } from "@zorgo";
 import { create } from "zustand";
@@ -77,7 +77,7 @@ interface MenuManagementState {
   ) => Promise<VisibilityConditionGroup[]>;
   createVisibilityConditionGroup: (input: {
     name: string;
-    platform: VisibilityPlatform;
+    platform: Platforms;
     condition?: VisibilityConditionDocument;
   }) => Promise<VisibilityConditionGroup | null>;
   updateVisibilityConditionGroup: (
