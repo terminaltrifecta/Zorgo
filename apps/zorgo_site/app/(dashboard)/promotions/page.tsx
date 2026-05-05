@@ -9,8 +9,8 @@ import {
 	MenuItem,
 	MenuItems,
 } from "@headlessui/react";
-import { ChevronDown, Plus, Star } from "lucide-react";
-import { openPromotionModal } from "@/components/ModalMounter";
+import { ChevronDown, Megaphone, Plus, Star } from "lucide-react";
+import { openBlastModal, openPromotionModal } from "@/components/ModalMounter";
 import PromotionCard from "./components/PromotionCard";
 import Image from "next/image";
 import { formatRelative } from "date-fns";
@@ -135,10 +135,20 @@ export default function PromotionsPage() {
 						</p>
 					</div>
 
-					<SwitchButton
-						state={personalMarketerEnabled}
-						toggle={setPersonalMarketerEnabled}
-					/>
+					<div className="flex items-center gap-4">
+						{personalMarketerEnabled && (
+							<Button
+								onClick={openBlastModal}
+								className="flex items-center gap-2 rounded-full border border-faintWhite bg-primaryBg px-5 py-3 font-semibold shadow-lg hover:border-white/70 transition-colors">
+								<Megaphone strokeWidth={2} className="h-5 w-5" />
+								<span>Send Blast</span>
+							</Button>
+						)}
+						<SwitchButton
+							state={personalMarketerEnabled}
+							toggle={setPersonalMarketerEnabled}
+						/>
+					</div>
 				</div>
 
 				{personalMarketerEnabled && (

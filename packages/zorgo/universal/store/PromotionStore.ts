@@ -6,6 +6,8 @@ import {
 	type OutboundMessage,
 	OutboundMessageSchema,
 } from "../messagingSchemas";
+import { API_BASE_URL } from "../constants";
+import { getAuthHeaders } from "../utils/misc";
 
 // dependencies
 import { immer } from "zustand/middleware/immer";
@@ -55,6 +57,8 @@ export interface PromotionState {
 	// messaging metrics actions
 	getRecentRuns: (limit?: number) => Promise<PersonalMarketerRun[]>;
 	getRecentOutboundMessages: (limit?: number) => Promise<OutboundMessage[]>;
+
+	createBlastRun: (franchiseId: number, promotionId: number) => Promise<PersonalMarketerRun>;
 }
 
 const PromotionStore = create<PromotionState>()(
@@ -353,6 +357,33 @@ const PromotionStore = create<PromotionState>()(
 					"getRecentOutboundMessages",
 				);
 				return messages;
+			},
+
+			createBlastRun: async (
+				franchiseId: number,
+				promotionId: number,
+			): Promise<PersonalMarketerRun> => {
+				const headers = await getAuthHeaders();
+				const response = await fetch(`${API_BASE_URL}/marketing/create-run`, {
+					method: "POST",
+					headers: { ...headers, "Content-Type": "application/json" },
+					body: JSON.stringify({
+						franchiseId,
+						source: "blast",
+						strategyId: "promotionalBlast",
+						promotionId,
+						dryRun: false,
+					}),
+				});
+
+				if (!response.ok) {
+					const err = await response.json().catch(() => ({}));
+					throw new Error(err?.error ?? `HTTP ${response.status}`);
+				}
+
+				const { run } = await response.json();
+				await get().getRecentRuns();
+				return run as PersonalMarketerRun;
 			},
 		})),
 		{ name: "PromotionStore" },

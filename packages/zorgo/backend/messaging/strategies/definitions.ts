@@ -131,6 +131,67 @@ export const habitBuilderStrategy: StrategyDefinition = {
 };
 
 // ---------------------------------------------------------------
+// promotionalBlast: one-time promo broadcast to all subscribers.
+// ---------------------------------------------------------------
+
+export const promotionalBlastStrategy: StrategyDefinition = {
+	id: "promotionalBlast",
+	description:
+		"Manually triggered blast that sends a specific promotion to all subscribed customers.",
+	evaluate(): StrategyEligibility {
+		// Always eligible — blast targeting is handled at the run level, not per-customer.
+		return { eligible: true, score: 999 };
+	},
+	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
+		const promotionId = context.promotionId;
+
+		if (promotionId) {
+			const { data: promo } = await supabase
+				.from("promotions")
+				.select("name, description, discount_value, promotion_type_id")
+				.eq("id", promotionId)
+				.single();
+
+			if (promo) {
+				// Prefer the human-authored description (e.g. "All regular tacos are $2!").
+				// Fall back to a computed label when description is absent.
+				const discountLabel =
+					promo.promotion_type_id === 1
+						? `${promo.discount_value}% off`
+						: `$${(promo.discount_value / 100).toFixed(2)} off`;
+
+				const core = promo.description
+					? `${context.franchiseName}: ${promo.description}`
+					: `${context.franchiseName}: ${promo.name} — ${discountLabel} today only.`;
+
+				return {
+					strategyId: promotionalBlastStrategy.id,
+					variantId: `${promotionalBlastStrategy.id}:promotion`,
+					usedFallback: false,
+					action: { kind: "menu" },
+					message: {
+						hook: context.firstName ? `Hey ${context.firstName}!` : "Special offer!",
+						core,
+					},
+				};
+			}
+		}
+
+		// Fallback: no promotion found, use generic message
+		return {
+			strategyId: promotionalBlastStrategy.id,
+			variantId: `${promotionalBlastStrategy.id}:generic`,
+			usedFallback: true,
+			action: { kind: "menu" },
+			message: {
+				hook: context.firstName ? `${context.firstName}, a deal for you!` : "A deal for you!",
+				core: `${context.franchiseName}: We have a special offer just for you.`,
+			},
+		};
+	},
+};
+
+// ---------------------------------------------------------------
 // routineRescuer: re-engage repeat customers who have gone quiet.
 // ---------------------------------------------------------------
 

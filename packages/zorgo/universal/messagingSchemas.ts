@@ -35,7 +35,7 @@ export const MarketingConsentSchema = z
 // personal_marketer_runs
 // ----------------------------------------------------------------
 
-export const MarketerRunSourceSchema = z.enum(["agent", "manual"]);
+export const MarketerRunSourceSchema = z.enum(["agent", "manual", "blast"]);
 export type MarketerRunSource = z.infer<typeof MarketerRunSourceSchema>;
 
 export const MarketerRunStatusSchema = z.enum([
@@ -83,7 +83,16 @@ export const CreateMarketerRunBodySchema = z
 		promotionId: z.number().int().nullable().default(null),
 		dryRun: z.boolean().default(true),
 	})
-	.strict();
+	.strict()
+	.superRefine((data, ctx) => {
+		if (data.source === "blast" && !data.promotionId) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "promotionId is required for blast runs",
+				path: ["promotionId"],
+			});
+		}
+	});
 
 	export type CreateMarketerRunRequest = z.input<
 	typeof CreateMarketerRunBodySchema

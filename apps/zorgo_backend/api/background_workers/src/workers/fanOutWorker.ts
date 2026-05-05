@@ -1,5 +1,5 @@
-import { fromZonedTime } from "date-fns-tz";
-import { subDays } from "date-fns";
+import { fromZonedTime, toZonedTime } from "date-fns-tz";
+import { subDays, addDays, parse } from "date-fns";
 import type { Job } from "pg-boss";
 import {
 	getBoss,
@@ -38,28 +38,29 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 	const { runId, franchiseId, requestedStrategyId, promotionId } = payload;
 	const dryRun =
 		(process.env.MESSAGING_DRY_RUN ?? "true") === "true" || payload.dryRun;
+	const isBlast = payload.source === "blast";
 
 	console.log(
-		`[FAN_OUT] Run ${runId} franchise=${franchiseId} strategyOverride=${requestedStrategyId ?? "auto"} dryRun=${dryRun}`,
+		`[FAN_OUT] Run ${runId} franchise=${franchiseId} source=${payload.source} strategyOverride=${requestedStrategyId ?? "auto"} dryRun=${dryRun}`,
 	);
 
 	await markRunStatus(runId, "fanout_running");
 
-	// 1. Pull every customer of the franchise with a phone number. Per-customer
-	//    strategy selection picks the right narrative for each — there
-	//    are no enumerated groups any more.
+	// 1. Pull every customer of the franchise with a phone number.
 	const allTargeted = await listCandidateCustomers({ franchiseId });
 
-	// 2. Cooldown filter (one read per franchise).
+	// 2. Cooldown filter — skipped for blast runs (they ignore cooldown but reset it).
 	const customerIds = allTargeted.flatMap((c) =>
 		typeof c.customer_id === "number" ? [c.customer_id] : [],
 	);
-	const recentlySent = await getRecentlySentCustomerIds(
-		customerIds,
-		franchiseId,
-		CADENCE_COOLDOWN_DAYS,
-		dryRun,
-	);
+	const recentlySent = isBlast
+		? new Set<number>()
+		: await getRecentlySentCustomerIds(
+				customerIds,
+				franchiseId,
+				CADENCE_COOLDOWN_DAYS,
+				dryRun,
+			);
 
 	let skippedOptOut = 0;
 	let skippedCooldown = 0;
@@ -118,13 +119,16 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 			continue;
 		}
 
-		// Probabilistic send-time sampled from the weekly order histogram.
-		const sampledTime = sampleSendTimeFromHistory({
-			now: new Date(),
-			histogram: traits.orderHourHistogram,
-			totalObservations: traits.totalObservations,
-			defaultFallback: baseFallbackTime,
-		});
+		// Blast: uniform random stagger across today's send window.
+		// Regular: probabilistic from customer's order histogram.
+		const sampledTime = isBlast
+			? sampleBlastSendTime(DEFAULT_TIMEZONE)
+			: sampleSendTimeFromHistory({
+					now: new Date(),
+					histogram: traits.orderHourHistogram,
+					totalObservations: traits.totalObservations,
+					defaultFallback: baseFallbackTime,
+				});
 
 		// Never schedule before the franchise's send window opens.
 		const scheduledFor =
@@ -200,6 +204,30 @@ async function markRunStatus(
 		...(extra ?? {}),
 	};
 	await supabase.from("personal_marketer_runs").update(update).eq("id", runId);
+}
+
+function sampleBlastSendTime(timezone: string): Date {
+	const now = new Date();
+	const { start: startStr, end: endStr } = SEND_WINDOW_DEFAULT;
+	const localNow = toZonedTime(now, timezone);
+
+	const windowStart = fromZonedTime(parse(startStr, "HH:mm", localNow), timezone);
+	const windowEnd = fromZonedTime(parse(endStr, "HH:mm", localNow), timezone);
+
+	// If the window has already closed today, shift to tomorrow's window.
+	const effectiveStart =
+		now >= windowEnd
+			? fromZonedTime(parse(startStr, "HH:mm", addDays(localNow, 1)), timezone)
+			: now > windowStart
+				? now
+				: windowStart;
+	const effectiveEnd =
+		now >= windowEnd
+			? fromZonedTime(parse(endStr, "HH:mm", addDays(localNow, 1)), timezone)
+			: windowEnd;
+
+	const windowMs = effectiveEnd.getTime() - effectiveStart.getTime();
+	return new Date(effectiveStart.getTime() + Math.random() * windowMs);
 }
 
 async function getRecentlySentCustomerIds(
