@@ -4,35 +4,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { startOfDay, endOfDay } from "date-fns";
 import { supabase } from "../utils/supabase";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
-import type { Charge } from "../../universal/interfaces";
+import type { Charge, DrawerTransaction, PastSession, PastSessionDetails } from "../../universal/interfaces";
 
 const PAST_SESSIONS_PAGE_SIZE = 10;
 
-interface DrawerTransaction {
-    id: number;
-    sessionId: number;
-    amount: number; // always positive, cents
-    type: "deposit" | "withdrawal";
-    note?: string;
-    createdAt: string;
-}
-
-export interface PastSession {
-    id: number;
-    locationId: number;
-    status: "closed";
-    startingCashAmount: number;
-    openedAt: string;
-    closedAt: string;
-    expectedCashAmount: number;
-    actualCashAmount: number;
-    varianceAmount: number;
-}
-
-export interface PastSessionDetails {
-    transactions: DrawerTransaction[];
-    charges: Charge[];
-}
 
 interface CashStoreState {
     // --- Session identity ---

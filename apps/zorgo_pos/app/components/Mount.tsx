@@ -91,7 +91,7 @@ export function Mount() {
       {authBootstrapStatus !== "loading" && !user && (
         <Redirect href="/settings" />
       )}
-
+      <PosHiddenPrintSurfaces />
     </>
   );
 }

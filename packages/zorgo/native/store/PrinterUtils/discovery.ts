@@ -3,7 +3,7 @@ import useLogStore from "../../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../../universal/utils/trackPosTelemetry";
 import { ensureAndroidLocationServicesEnabled } from "../../utils/androidBlePermissions";
 
-import { StarDeviceDiscoveryManagerFactory } from "react-native-star-io10";
+import { StarDeviceDiscoveryManagerFactory, StarPrinter } from "react-native-star-io10";
 
 import {
   PrintersDiscovery,
@@ -11,18 +11,12 @@ import {
   type DiscoveryPortType,
   PrinterConstants,
   Printer as EpsonPrinter,
-  DiscoveryDeviceType,
 } from "react-native-esc-pos-printer";
 
 // Use the new types everywhere
 import { Printer } from "./types";
 import { PrintState, SetPrintState } from "../PrinterStore";
 
-import { upsertCollectionEntry, createEntryFromDevice } from "./storeUtils";
-import type {
-  StarDeviceDiscoveryManager,
-  StarPrinter,
-} from "./types";
 
 import { InterfaceType } from "react-native-star-io10";
 import { PrinterStore } from "..";

@@ -4,12 +4,24 @@ import { captureRef } from "react-native-view-shot";
 import type ViewShot from "react-native-view-shot";
 
 
+
+// called upon receipt being ready
+
+export async function captureView(
+  ref: RefObject<ViewShot>,
+): Promise<string> {
+  const uri = await captureRef(ref.current, { format: "png", quality: 0.9, result: "tmpfile" });
+  return uri;
+}
+
+
+
 /**
  * 
  * @param getRef 
  * @param isReady 
  * @returns 
- */
+ 
 export async function captureView(
   getRef: () => RefObject<ViewShot> | null,
   isReady: () => boolean,
@@ -17,14 +29,18 @@ export async function captureView(
   const interval = 200;
   let waited = 0;
 
+  // while there is no ref, wait for 15 seconds
   while (!getRef()?.current && waited < 15000) {
     await new Promise((r) => setTimeout(r, interval));
     waited += interval;
   }
+  // error if ref does initialize in time
   const ref = getRef()?.current;
   if (!ref) throw new Error("Ref not initialized within timeout");
 
   waited = 0;
+
+  // another 20 seconds
   while (!isReady() && waited < 20000) {
     await new Promise((r) => setTimeout(r, interval));
     waited += interval;
@@ -49,3 +65,4 @@ export async function captureView(
   if (!uri) throw new Error("Captured URI is empty");
   return uri;
 }
+*/

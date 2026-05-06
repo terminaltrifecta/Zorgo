@@ -1,19 +1,60 @@
-import { Platform } from "react-native";
-import type { Order } from "../../../universal/interfaces";
-import useLogStore from "../../../universal/store/LogStore";
-import testOrderJson from "../../../universal/utils/testOrder.json";
-import { buildPosSignal } from "../../utils/posHealthChecks";
-import { captureView } from "./capture";
 
-import { getEpsonPrinterConstants, withEpsonPrinter } from "./epsonConnection";
-import type {
-  DrawerReportData,
-  PrintState,
-} from "./types";
+
+
+
+// takes in printer and view ref, prints image
+async function printStarImage() {
+
+}
+
+// takes in printer and view ref, prints image
+async function printEpsonImage() {
+
+}
+
+// given a job, routes to the correct component and captures
+async function captureView() {
+
+}
+
+
+/*
+the flow will go
+
+1. add order or drawer report to print queue
+- each order or drawer report will be paired with one of the receipt styles
+- this will also be paired with an automatic or manual flag
+
+so a job consists of
+{
+data: unknown
+receiptStyle
+source: "auto" | "manual"
+}
+
+2. process print queue
+- the print queue will first render the data to its respective component
+
+- the styling will then be applied from the receipt style
+- depending on whether the job is automatic or manual, the processor will find the printer with matching conditions
+- also depending on the content type, the processor will route to the kitchen or register specific printer
+
+- the processor ultimately has to append a group of printers that are capable of printing the job
+- if one of the printers has a category specific flag, there will be a seperate receipt captured that
+only renders items of those categories, particularly alcohol
+
+3. at this point, the receipt will be ready to be captured
+we will capture it as soon as the useRef settles and flags as available
+
+
+
+
+
+
 
 /*
 
-const PRINT_JOB_TIMEOUT_MS = 15_000;
+
 
 // makes a timeout
 async function withTimeout<T>(

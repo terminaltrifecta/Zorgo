@@ -20,9 +20,7 @@ import {
 } from "../../universal/utils/receiptUtils";
 import { Image } from "./Image";
 
-import usePrinterStore, {
-	setReceiptReady,
-} from "../store/PrinterStore";
+import usePrinterStore from "../store/PrinterStore";
 import LogStore from "../../universal/store/LogStore";
 import { buildPosSignal } from "../utils/posHealthChecks";
 import { Charge } from "@shared";
@@ -32,128 +30,58 @@ interface ReceiptProps {
 	order?: OrderConfig | null;
 	config: ReceiptConfig;
 	logo?: string;
-	previewWidthPx?: number;
-	/** When true, do not register with PrinterStore (use for multi-preview or modals so capture ref stays on the POS hidden receipt). */
-	previewOnly?: boolean;
 }
 
 export default function Receipt({
 	order,
 	config,
 	logo,
-	previewWidthPx,
-	previewOnly = false,
 }: ReceiptProps) {
 	const receiptRef = useRef<ViewShot>(null!);
-	const lastRenderedOrderIdRef = useRef<number | null>(null);
-	const [contentHeight, setContentHeight] = useState(0);
 
-	// keep ref in store for printer capture and clear on unmount
+
+	// what to do once there is a receipt ref
 	useEffect(() => {
-		if (previewOnly) return;
 		usePrinterStore.setState({ receiptRef });
 		return () => {
 			usePrinterStore.setState({ receiptRef: null });
 		};
-	}, [previewOnly]);
+	}, [receiptRef]);
 
-	// reset readiness on order change
-	useEffect(() => {
-		if (previewOnly) return;
-		if (!order?.order_id) return;
 
-		usePrinterStore.setState({ receiptRef });
-		setReceiptReady(false);
-
-		// wait for layout to settle then signal ready
-		const timer = setTimeout(() => {
-			requestAnimationFrame(() => {
-				InteractionManager.runAfterInteractions(() => {
-					setReceiptReady(true);
-				});
-			});
-		}, 300);
-
-		return () => clearTimeout(timer);
-	}, [order?.order_id, previewOnly]);
-
-	const handleLayout = (height: number) => {
-		if (height !== contentHeight) {
-			setContentHeight(height);
-		}
-		requestAnimationFrame(() => {
-			InteractionManager.runAfterInteractions(() => {
-				if (previewOnly) return;
-				setReceiptReady(true);
-				if (
-					order?.order_id &&
-					lastRenderedOrderIdRef.current !== order.order_id
-				) {
-					lastRenderedOrderIdRef.current = order.order_id;
-					void LogStore.getState().trackHealthSignal(
-						buildPosSignal("order_render_ready", {
-							details: {
-								order_id: order.order_id,
-							},
-						}),
-					);
-				}
-			});
-		});
-	};
-
-	const receiptWidth = usePrinterStore((state) => {
-		if (previewWidthPx) return previewWidthPx;
-		return 300;
-	});
-	const receiptVerticalScale = usePrinterStore((state) => {
-		return 1;
-	});
-	const scaledHeight =
-		contentHeight > 0 ? contentHeight * receiptVerticalScale : undefined;
-	const scaleOffsetY =
-		contentHeight > 0 ? ((receiptVerticalScale - 1) * contentHeight) / 2 : 0;
-	const { global, header, body, footer } = config;
-	const sizes = sizeStyles[global.base_font_size];
-	const fontFamily = fontFamilyMap[global.font_family];
-	const alignment =
-		global.text_alignment === "center" ? "text-center" : "text-left";
-
-	if (!order) {
-		return (
-			<ViewShot
-				ref={receiptRef}
-				style={{ backgroundColor: "white", alignSelf: "flex-start" }}
-				options={{
-					format: "jpg",
-					quality: 0.9,
-					handleGLSurfaceViewOnAndroid: true,
-				}}>
-				<View
-					collapsable={false}
-					style={{ width: receiptWidth, height: scaledHeight }}>
-					<View
-						collapsable={false}
-						onLayout={(event) => handleLayout(event.nativeEvent.layout.height)}
-						style={{
-							width: receiptWidth,
-							transform: [
-								{ translateY: scaleOffsetY },
-								{ scaleY: receiptVerticalScale },
-							],
-						}}
-						className={["bg-white flex flex-col", sizes.container].join(" ")}>
-						<Text className="text-black">No order selected</Text>
-					</View>
-				</View>
-			</ViewShot>
-		);
+	// what to do on layout
+	function handleLayout() {
+		return null;
 	}
 
-	const source =
-		getOrderMethod(order.method_id as number) ||
-		`Method ${order.method_id ?? "-"}`;
 
+
+	// ====== things we'll get from the receipt config ======
+
+	// based off printer width
+	const receiptWidth = 300
+
+	// based off printer config
+	const receiptVerticalScale = 1.25
+
+	// ====== from style config ======
+
+	const { global, header, body, footer } = config;
+
+	const sizes = sizeStyles[global.base_font_size];
+	const fontFamily = fontFamilyMap[global.font_family];
+
+	const alignment = global.text_alignment === "center" ? "text-center" : "text-left";
+
+	if (!order) {
+		throw new Error("No order selected")
+	}
+
+	// ====== from order object ======
+
+	const source = getOrderMethod(order.method_id as number) || `Method ${order.method_id ?? "-"}`;
+
+	// should be from order object
 	const dueAt = (() => {
 		if (!order.time_requested) return addMinutes(order.time_placed, 20);
 		const parsed = new Date(order.time_requested as any);
@@ -190,14 +118,16 @@ export default function Receipt({
 			}}>
 			<View
 				collapsable={false}
-				style={{ width: receiptWidth, height: scaledHeight }}>
+				style={{
+					width: receiptWidth, // in pixels
+					transform: [{ scaleY: receiptVerticalScale }]
+				}}>
 				<View
 					collapsable={false}
-					onLayout={(event) => handleLayout(event.nativeEvent.layout.height)}
+					onLayout={() => handleLayout()}
 					style={{
 						width: receiptWidth,
 						transform: [
-							{ translateY: scaleOffsetY },
 							{ scaleY: receiptVerticalScale },
 						],
 					}}

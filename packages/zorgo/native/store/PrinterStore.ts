@@ -22,7 +22,10 @@ import type {
   StarPrinter,
 
 } from "react-native-star-io10";
+import { fetchReceiptStyles } from "./PrinterUtils/fetch";
 
+import type { DrawerTransaction, PastSession, PastSessionDetails } from "../../universal/interfaces";
+import { ReceiptStyle } from "../../universal/interfaces";
 
 import type { DeviceInfo, PrintersDiscovery } from "react-native-esc-pos-printer";
 
@@ -39,6 +42,9 @@ made with <3 from gio and casey :)
 
 
 export interface PrintState {
+
+  initialize: (franchiseId?: number) => Promise<void>;
+
   printers: Printer[];
 
   discoveredPrinters: {
@@ -64,6 +70,7 @@ export interface PrintState {
   // ref to receipt image
   receiptRef: RefObject<ViewShot> | null;
   receiptReady: boolean;
+  receiptStyles: ReceiptStyle | null;
 
   // queue of objects to be printed
   printJobQueue: PrintQueueItem[];
@@ -91,6 +98,7 @@ const usePrintStore = create<PrintState>()(
 
       printers: [],
       discoveredPrinters: { star: [], epson: [] },
+      receiptStyles: null,
 
       StarManager: null,
       EpsonManager: null,
@@ -112,22 +120,21 @@ const usePrintStore = create<PrintState>()(
 
 
       // initializes star manager
-      initialize: async () => {
-
-        // step 1. ensure location services, connection, etc (implement from mount)
-
-
-        // step 2. create star manager; discover star printers on finish
+      initialize: async (franchiseId?: number) => {
+        //  await fetchReceiptStyles(franchiseId);
         await createStarManager(async () => await discoverStarPrinters());
-
-        // step 3. create epson manager; discover epson printers on finish
         await createEpsonManager(async () => await discoverEpsonPrinters());
 
       },
 
 
-      // discover star printers function
       discoverStarPrinters: () => discoverStarPrinters(),
+      discoverEpsonPrinters: () => discoverEpsonPrinters(),
+
+      addJobToQueue: (job: PrintQueueItem) => {
+
+      },
+
 
       updatePrinter: (printerId, recipe) => {
         set((state) => {
