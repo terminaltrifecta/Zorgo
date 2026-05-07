@@ -504,13 +504,6 @@ export interface PromotionScheduleDetails {
 
 // Printer Interfaces
 
-export interface Printer {
-	printer_id: string; // printer's unique identifier
-	interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
-	model?: string; // Printer model name
-	mode: string; // kitchen, pos, kitchen + pos
-}
-
 
 export interface Error {
 	message: string;
@@ -741,13 +734,7 @@ export interface DrawerReportData {
 
 
 
-// can be an order, or report
-export interface PrintQueueItem {
-	data: Order | DrawerReportData;
-	printerId: string;
-	source: "auto" | "manual";
-	receiptType: "customer" | "kitchen" | "merchant";
-}
+
 
 export interface Printer {
 	id: string;
@@ -844,6 +831,7 @@ export interface PrintJob {
 	id: string; // generated on object init
 	data: Order | DrawerReportData; // the data to be printed
 	source: "auto" | "manual"; // for determining which printers to use
+	requestedStyle: "customer" | "kitchen" | "merchant";
 	receiptStyle: ReceiptStyle; // for styling receipt component
 	status: "pending" | "capturing" | "printing" | "completed" | "failed";
 	// status starts at pending
@@ -856,4 +844,10 @@ export interface PrintJob {
 	targetPrinterIds: string[];
 
 
+}
+
+export interface PrintRequest {
+	data: Order | DrawerReportData;
+	source: "auto" | "manual";
+	requestedStyle: "customer" | "kitchen" | "merchant";
 }

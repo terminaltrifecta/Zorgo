@@ -31,7 +31,7 @@ export function PosHiddenPrintSurfaces() {
   return (
     <>
       <ViewShot
-        style={{ position: "absolute", left: 0 }}
+        style={{ position: "absolute", left: 800 }}
         ref={ref}
         options={{
           fileName: "Your-File-Name",
