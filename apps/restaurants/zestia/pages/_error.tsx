@@ -1,5 +1,4 @@
 import type { NextPageContext } from "next"
-import Link from "next/link"
 
 type ErrorPageProps = {
   statusCode?: number
@@ -18,12 +17,13 @@ function ErrorPage({ statusCode = 500 }: ErrorPageProps) {
         <p className="text-sm font-semibold uppercase tracking-[0.3em] text-stone-400">{statusCode}</p>
         <h1 className="text-4xl font-extrabold text-zestia-red-500">{title}</h1>
         <p className="text-base leading-relaxed text-stone-600">{message}</p>
-        <Link
+        {/* Plain <a>: avoid next/link on this Pages error page during prerender. */}
+        <a
           href="/"
           className="inline-flex items-center justify-center rounded-xl bg-zestia-red-500 px-6 py-3 font-bold text-white transition hover:bg-zestia-red-600"
         >
           Back to home
-        </Link>
+        </a>
       </div>
     </main>
   )

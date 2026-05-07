@@ -1,13 +1,17 @@
 import Link from "next/link"
 
-export default function ServerErrorPage() {
+/**
+ * App Router 404. Keeps custom UI without pages/404, which can fail static
+ * analysis (INVALID_DEFAULT_EXPORT / isValidElementType) on some Node.toolchain combos.
+ */
+export default function NotFound() {
   return (
     <main className="min-h-[60vh] flex items-center justify-center px-6 py-20">
       <div className="max-w-xl text-center space-y-5">
-        <p className="text-sm font-semibold uppercase tracking-[0.3em] text-stone-400">500</p>
-        <h1 className="text-4xl font-extrabold text-zestia-red-500">Something went wrong</h1>
+        <p className="text-sm font-semibold uppercase tracking-[0.3em] text-stone-400">404</p>
+        <h1 className="text-4xl font-extrabold text-zestia-red-500">Page not found</h1>
         <p className="text-base leading-relaxed text-stone-600">
-          An unexpected error occurred while loading this page.
+          The page you were looking for does not exist or may have moved.
         </p>
         <Link
           href="/"
