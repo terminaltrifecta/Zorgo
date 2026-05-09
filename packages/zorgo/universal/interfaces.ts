@@ -748,6 +748,7 @@ interface PrinterConfig {
 	interfaceType: "LAN" | "BT" | "USB";
 	acceptsAutoPrint: boolean;
 	acceptsManualPrint: boolean;
+	acceptedCategoryIds?: number[]; // if no category ids are provided, all categories are accepted
 	roles: {
 		register: boolean;
 		kitchen: boolean;
@@ -829,25 +830,33 @@ export interface ReceiptStyle {
 
 export interface PrintJob {
 	id: string; // generated on object init
-	data: Order | DrawerReportData; // the data to be printed
-	source: "auto" | "manual"; // for determining which printers to use
-	requestedStyle: "customer" | "kitchen" | "merchant";
+	data: {
+		type: "order" | "drawer" | "action"
+		body: Order | DrawerReportData | Action
+	}
 	receiptStyle: ReceiptStyle; // for styling receipt component
 	status: "pending" | "capturing" | "printing" | "completed" | "failed";
-	// status starts at pending
-
-	destination: "kitchen" | "register";
-	// derived from source and data type
-
-
-	// completed job object will call printImageById() for all items in this array. starts off empty
 	targetPrinterIds: string[];
+}
 
+interface Action {
+	action_name: string;
+	parent_printer_vendor: "star" | "epson";
+	parent_printer_mode: "kitchen" | "register" | "any";
+}
 
+interface Payload {
+	data: {
+		type: "order" | "drawer" | "action";
+		body: Order | DrawerReportData | Action;
+	}
+	bodyType: "order" | "drawer" | "action";
+	diff?: Order | DrawerReportData;
+	diffType?: "add" | "correct";
 }
 
 export interface PrintRequest {
-	data: Order | DrawerReportData;
+	payload: Payload;
 	source: "auto" | "manual";
 	requestedStyle: "customer" | "kitchen" | "merchant";
 }

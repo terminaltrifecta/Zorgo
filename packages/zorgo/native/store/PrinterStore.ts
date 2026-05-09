@@ -1,5 +1,11 @@
 import { create } from "zustand";
-import { Order } from "../../universal/interfaces";
+import {
+  Printer,
+  PrintJob,
+  PrintRequest,
+  ReceiptStyle,
+  DrawerReportData,
+} from "../../universal/interfaces";
 import type { RefObject } from "react";
 import type ViewShot from "react-native-view-shot";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -7,13 +13,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   createEpsonManager,
   discoverStarPrinters,
-  type DrawerReportData,
   createStarManager,
   discoverEpsonPrinters,
-  type Printer,
-  PrintQueueItem,
 } from "./PrinterUtils";
 import { immer } from "zustand/middleware/immer";
+import deepObjectUpdate from "../../universal/utils/deepObjectUpdate";
+
 
 import type {
   InterfaceType,
@@ -22,12 +27,13 @@ import type {
   StarPrinter,
 
 } from "react-native-star-io10";
+
+
 import { fetchReceiptStyles } from "./PrinterUtils/fetch";
 
-import type { DrawerTransaction, PastSession, PastSessionDetails } from "../../universal/interfaces";
-import { ReceiptStyle } from "../../universal/interfaces";
 
 import type { DeviceInfo, PrintersDiscovery } from "react-native-esc-pos-printer";
+import { PrintProcessor } from "./PrinterUtils/queue";
 
 
 /*
@@ -43,7 +49,7 @@ made with <3 from gio and casey :)
 
 export interface PrintState {
 
-  initialize: (franchiseId?: number) => Promise<void>;
+  initialize: (franchiseId: number) => Promise<void>;
 
   printers: Printer[];
 
@@ -70,10 +76,12 @@ export interface PrintState {
   // ref to receipt image
   receiptRef: RefObject<ViewShot> | null;
   receiptReady: boolean;
-  receiptStyles: ReceiptStyle | null;
+  receiptStyles: {
+    customer: ReceiptStyle;
+    kitchen: ReceiptStyle;
+    merchant: ReceiptStyle;
+  } | null;
 
-  // queue of objects to be printed
-  printJobQueue: PrintQueueItem[];
 
   // current job being worked on
   currentJobId: number | null;
@@ -83,6 +91,18 @@ export interface PrintState {
   printedOrderIds: Set<number>;
 
   updatePrinter: (printerId: string, recipe: (printer: Printer) => void) => void;
+
+  // queue data and actions
+  processor: PrintProcessor; // processor singleton
+  jobs: Map<string, PrintJob>; // string is job id
+  currentJob: PrintJob | null;
+
+  queueIsProcessing: boolean; // process lock 
+
+  addJobToQueue: (request: PrintJob) => void;
+
+  updateJob: (jobId: string, propertyPath: string[], newVal: unknown) => void;
+
 }
 
 export type SetPrintState = (
@@ -117,11 +137,17 @@ const usePrintStore = create<PrintState>()(
       currentJobId: null,
       isProcessing: false,
 
+      jobListeners: new Set<(jobId: string) => void>(),
+
 
 
       // initializes star manager
-      initialize: async (franchiseId?: number) => {
+      initialize: async (franchiseId: number) => {
         //  await fetchReceiptStyles(franchiseId);
+
+        const styles = await fetchReceiptStyles(franchiseId
+
+        );
         await createStarManager(async () => await discoverStarPrinters());
         await createEpsonManager(async () => await discoverEpsonPrinters());
 
@@ -131,8 +157,21 @@ const usePrintStore = create<PrintState>()(
       discoverStarPrinters: () => discoverStarPrinters(),
       discoverEpsonPrinters: () => discoverEpsonPrinters(),
 
-      addJobToQueue: (job: PrintQueueItem) => {
+      addJobToQueue: (request: PrintJob) => {
+        set((state) => {
+          state.jobs.set(request.id, request);
+        });
 
+      },
+
+      updateJob: (jobId: string, propertyPath: string[], newVal: unknown) => {
+        set((state) => {
+          const job = state.jobs.get(jobId);
+          if (!job) {
+            throw new Error(`Job with id ${jobId} not found`);
+          }
+          state.jobs.set(jobId, deepObjectUpdate(job, propertyPath, newVal));
+        });
       },
 
 
@@ -145,6 +184,23 @@ const usePrintStore = create<PrintState>()(
           recipe(printer);
         });
       },
+
+      processor: PrintProcessor.getInstance(),
+      queue: new Map<string, PrintRequest>(),
+      jobs: new Map<string, PrintJob>(),
+
+      queueIsProcessing: false,
+
+
+      jobListeners: (job: PrintJob) => {
+        console.log("[job listeners] current job id: ", job.id);
+        console.log("current job being processed: ", job);
+      },
+
+      queueListeners: (jobs: PrintJob[]) => {
+        console.log("[queue listeners] queue length: ", jobs.length);
+      },
+
 
 
     })),

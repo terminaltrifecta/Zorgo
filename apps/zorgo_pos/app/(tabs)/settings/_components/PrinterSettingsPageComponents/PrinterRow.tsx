@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { View, Text, Switch } from "react-native";
-import { Printer } from "@zorgo/native/store/PrinterUtils/types";
+import { Printer } from "@zorgo/universal/interfaces";
 import { useSharedValue, withSpring, useAnimatedStyle } from "react-native-reanimated";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { Printer as PrinterIcon, NavArrowUp, NavArrowDown, Plus } from "iconoir-react-native";

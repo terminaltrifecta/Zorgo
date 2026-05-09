@@ -14,7 +14,7 @@ import {
 } from "react-native-esc-pos-printer";
 
 // Use the new types everywhere
-import { Printer } from "./types";
+import { Printer } from "../../../universal/interfaces";
 import { PrintState, SetPrintState } from "../PrinterStore";
 
 

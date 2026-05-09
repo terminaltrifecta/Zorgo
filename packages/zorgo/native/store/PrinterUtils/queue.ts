@@ -1,101 +1,169 @@
-import { PrintJob } from "../../../universal/interfaces";
+import { PrinterStore } from "..";
+import { PrintJob, PrintRequest } from "../../../universal/interfaces";
 import { Order, DrawerReportData, ReceiptStyle } from "../../../universal/interfaces";
+import { v4 as uuidv4 } from 'uuid';
 type JobListener = (job: PrintJob) => void;
 type QueueListener = (jobs: PrintJob[]) => void;
 
-export class PrintJobQueue {
-  private jobs = new Map<string, PrintJob>();
-  private jobListeners = new Set<JobListener>();
-  private queueListeners = new Set<QueueListener>();
-  private isProcessing = false;
+export class PrintProcessor {
+  private static instance: PrintProcessor;
 
 
-  enqueue({
-    data,
-    source,
-    receiptStyle
-  }: {
-    data: Order | DrawerReportData,
-    source: "auto" | "manual",
-    receiptStyle: ReceiptStyle
-  }) {
-
-    /*
-    we will start with a list of printers
-    each printer has some important flags to determine if it will get a job or not
-
-
-    interface Action: {
-      action_name: string
-      parent_printer_vendor: "star" | "epson"
-      parent_printer_mode: "kitchen" | "register" | "any"
-      
+  // object should be singleton
+  static getInstance(): PrintProcessor {
+    if (!PrintProcessor.instance) {
+      PrintProcessor.instance = new PrintProcessor();
     }
-
-  payload: {
-    body: drawer | order | Action // the thing to be printed or done
-    diff?: drawer | order // if something was removed, added, or changes, what to emphasize
-    diffType?: "add" | "correct" // add is for the second round of an order, such as after appetizers. correct is for removals and corrections
+    return PrintProcessor.instance;
   }
 
-  acceptsAutoPrint: boolean;
-  acceptsManualPrint: boolean;
-
-  acceptedCategories: category_id[];
-
-  requestedStyle: "customer" | "kitchen" | "merchant";
+  enqueue(request: PrintRequest) {
 
 
-  
+    // create a job object
+    const jobs = this.buildJob(request);
 
-    # data filter -> do what?
-    data content can contain an order, a drawer report, or a specific action
+    jobs.forEach((job) => {
+      PrinterStore.getState().addJobToQueue(job);
+    });
 
-    - the only action we have right now is open_register. paired with this
-      command is a vendor type, and a mode type. so, we can exclude
-      all printers that do not match the specified vendor or mode.
-      for example, if open_register is paired with vendor "star" and mode "register",
-      all target printers not of that vendor or mode will be disqualified
+  }
 
-    - drawer report will exclude all kitchen printers immediately
+  // returns array of jobs based on request conditions
+  private buildJob(request: PrintRequest): PrintJob[] {
+    let targetPrinters = PrinterStore.getState().printers.filter(
+      (printer) => printer.PrinterConfig.connected
+    );
+    const receiptStyles = PrinterStore.getState().receiptStyles;
 
-    - orders will be a bit more lenient as some restaurants may want them to come to
-      the register or the kitchen
+    if (!receiptStyles) {
+      throw new Error("[queue.ts] no receipt styles");
+    }
+    if (targetPrinters.length === 0) {
+      throw new Error("[queue.ts] no active printers");
+    }
 
-    # source filter -> where to?
-    the second filter will be by source, automatic or manual. this will be passed by the button being pressed
-    this is especially important in the case of auto orders vs manual orders. for example, you might not want
-    the register to auto print but you'd like it to print shit you do manually
-    
-    # category filter -> how many copies of the receipt?
-    at this point, we will have a number of printers that have passed all the previous filters
-    we will now check if there are any printers with the category filter attached
-    say for example we have a printer with no category filter, and another with 
-    the category filter for category_ids [1, 3]. assume that category 1 is alcohol and 3 is soda
+    // Source filter
+    switch (request.source) {
+      case "auto":
+        targetPrinters = targetPrinters.filter((p) => p.PrinterConfig.acceptsAutoPrint);
+        break;
+      case "manual":
+        targetPrinters = targetPrinters.filter((p) => p.PrinterConfig.acceptsManualPrint);
+        break;
+      default:
+        throw new Error("[queue.ts] invalid source");
+    }
 
-    if there comes in an order with category_ids 1, 2, and 3, then a copy of the receipt with content
-    only from categories 1 and 3 will go to the one filtering, whereas the one with no filter will print
-    everything by default
+    // Body type filter
+    switch (request.payload.bodyType) {
+      case "order":
+        break;
+      case "drawer":
+        targetPrinters = targetPrinters.filter((p) => !p.PrinterConfig.roles.kitchen);
+        break;
+      case "action":
+        targetPrinters = targetPrinters.filter((p) => p.PrinterConfig.roles.register);
+        break;
+    }
 
-    # styling
-    finally, styling. this will almost never change throughout the lifecycle
-    of this class, as it is fetched at init and really just dictates how the receipt
-    should actually look
+    // Receipt style
+    const receiptStyle = receiptStyles[request.requestedStyle];
+    if (!receiptStyle) {
+      throw new Error("[queue.ts] invalid requested style");
+    }
 
-    styling should consider whether or not there is a diff attached to the job
+    // Create one job per printer with appropriate data
+    const jobs: PrintJob[] = targetPrinters.map((printer) => {
+      let jobData = request.payload.data;
 
-    - if there is of type add, then the second round of items (such as the main course after appetizers)
-    would be shown and accounted for, and emphasized that everything prior doesnt need to be made.
-    - if there is of type correct, then there would be some signaling on the receipt component that
-    a correction is being made to the order, and the previous items being striked out 
+      // If this printer has category filters AND we're printing an order
+      if (
+        printer.PrinterConfig.acceptedCategoryIds?.length &&
+        request.payload.bodyType === "order"
+      ) {
+        const filteredOrder: Order = {
+          ...(request.payload.data.body as Order),
+          items: (request.payload.data.body as Order).items.filter((item) =>
+            printer.PrinterConfig.acceptedCategoryIds!.includes(item.category_id)
+          ),
+        };
 
-    
+        jobData = {
+          ...request.payload.data,
+          body: filteredOrder,
+        };
+      }
+
+      return {
+        id: uuidv4(),
+        data: jobData,
+        receiptStyle: receiptStyle,
+        status: "pending",
+        targetPrinterIds: [printer.id], // Single printer per job
+      } as PrintJob;
+    });
+
+    return jobs;
+  }
+  // on job completion
+  private complete(jobId: string, status: "completed" | "failed") {
+
+    switch (status) {
+      case "completed":
+        PrinterStore.getState().updateJob(jobId, ["status"], "completed");
+        break;
+      case "failed":
+        // add logic to retry n times
+        PrinterStore.getState().updateJob(jobId, ["status"], "failed");
+        break;
+    }
+
+    this.processNext();
+  }
 
 
-    
-    */
+  private async processNext() {
+    if (PrinterStore.getState().isProcessing) return;
+
+    const jobs = PrinterStore.getState().jobs;
+    const nextJob = Array.from(jobs.values()).find(job => job.status === "pending");
 
 
+    if (!nextJob) {
+      PrinterStore.setState((state) => {
+        state.isProcessing = false;
+      });
+      return;
+    }
+
+    PrinterStore.setState((state) => {
+      state.currentJob = nextJob;
+      state.isProcessing = true;
+    });
+
+    try {
+      await this.processJob(nextJob);
+      this.complete(nextJob.id, "completed");
+    } catch (error) {
+      console.error(`[PrintProcessor] Job ${nextJob.id} failed:`, error);
+      this.complete(nextJob.id, "failed");
+    }
+  }
+
+  private async processJob(job: PrintJob): Promise<void> {
+    // Update status to processing
+    PrinterStore.getState().updateJob(job.id, ["status"], "pending")
+
+    PrinterStore.getState().updateJob(job.id, ["status"], "capturing")
+    // Step 1: get receipt uri for current job
+
+
+    // step 2. print image by printer id to target printer
+    console.log(`[PrintProcessor] Sending to printer(s) for job ${job.id}`);
+
+
+    // step 3. check for success or failure; update job status accordingly
   }
 
 

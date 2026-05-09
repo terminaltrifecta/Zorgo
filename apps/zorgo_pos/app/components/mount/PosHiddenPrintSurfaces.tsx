@@ -8,10 +8,13 @@ import ViewShot from "react-native-view-shot";
 import { captureRef } from "react-native-view-shot";
 import { useCallback } from "react";
 import { useEffect } from "react";
+import { PrinterStore } from "@zorgo/native/store";
+import { Order } from "@zorgo/universal/interfaces";
 
 // captures receipt
 export function PosHiddenPrintSurfaces() {
   const ref = useRef<ViewShot>(null);
+  const currentJob = PrinterStore((state) => state.currentJob);
 
   // path to temp file of latest image
   const [capturedUri, setCapturedUri] = useState<string | null>(null);
@@ -26,7 +29,10 @@ export function PosHiddenPrintSurfaces() {
       console.log("Image captured. Uri: ", uri);
       setCapturedUri(uri);
     });
-  }, []);
+  }, [currentJob]);
+
+
+
 
   return (
     <>
@@ -38,10 +44,24 @@ export function PosHiddenPrintSurfaces() {
           format: "jpg",
           quality: 0.9
         }}>
-        <View className="bg-red-500 w-[300px] h-[300px]">
-          <Text>Random Text Blah</Text>
-        </View>
-      </ViewShot>
+        {currentJob?.data.type === "order" ? (
+
+          <Receipt
+            order={currentJob.data.body}
+            config={currentJob.receiptStyle as ReceiptConfig} />
+
+        ) :
+          currentJob?.data.type === "drawer" ? (
+            <DrawerReport
+              drawer={currentJob.data.body as DrawerReportData}
+              config={currentJob.receiptStyle as ReceiptConfig} />
+          ) :
+            (<View>
+              <Text>
+                No job selected
+              </Text>
+            </View>)}
+      </ViewShot >
 
     </>
   );
