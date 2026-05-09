@@ -83,8 +83,6 @@ export interface PrintState {
   } | null;
 
 
-  // current job being worked on
-  currentJobId: number | null;
   isProcessing: boolean;
 
   // already printed order ids
@@ -95,7 +93,7 @@ export interface PrintState {
   // queue data and actions
   processor: PrintProcessor; // processor singleton
   jobs: Map<string, PrintJob>; // string is job id
-  currentJob: PrintJob | null;
+  currentJobId: string | null;
 
   queueIsProcessing: boolean; // process lock 
 
@@ -126,6 +124,7 @@ const usePrintStore = create<PrintState>()(
       discoveryTimeout: 10000,
       status: "uninitialized",
       error: null,
+      currentJob: null,
 
 
       printedOrderIds: new Set<number>(),
@@ -191,15 +190,6 @@ const usePrintStore = create<PrintState>()(
 
       queueIsProcessing: false,
 
-
-      jobListeners: (job: PrintJob) => {
-        console.log("[job listeners] current job id: ", job.id);
-        console.log("current job being processed: ", job);
-      },
-
-      queueListeners: (jobs: PrintJob[]) => {
-        console.log("[queue listeners] queue length: ", jobs.length);
-      },
 
 
 

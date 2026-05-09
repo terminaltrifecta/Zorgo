@@ -9,36 +9,63 @@ import { captureRef } from "react-native-view-shot";
 import { useCallback } from "react";
 import { useEffect } from "react";
 import { PrinterStore } from "@zorgo/native/store";
-import { Order } from "@zorgo/universal/interfaces";
+import { DrawerReportData, Order, ReceiptStyle } from "@zorgo/universal/interfaces";
 
 // captures receipt
 export function PosHiddenPrintSurfaces() {
   const ref = useRef<ViewShot>(null);
-  const currentJob = PrinterStore((state) => state.currentJob);
+  const currentJobId = PrinterStore((state) => state.currentJobId);
+  const currentJob = PrinterStore((state) => state.jobs.get(currentJobId ?? ""));
+  const [layoutCompleted, setLayoutCompleted] = useState(false);
 
-  // path to temp file of latest image
-  const [capturedUri, setCapturedUri] = useState<string | null>(null);
 
-  // what to do on re-render
+  // capture and set ref on re-render if all conditions are met
   useEffect(() => {
-    if (!ref.current) {
+    if (!ref.current || !currentJobId || !layoutCompleted) {
+      console.log("[PosHiddenPrintSurfaces] Layout not completed, cannot capture image");
       return;
     }
-    // what to do after image capture is done
-    captureRef(ref.current).then(uri => {
-      console.log("Image captured. Uri: ", uri);
-      setCapturedUri(uri);
-    });
-  }, [currentJob]);
+
+    captureRef(ref.current,
+      {
+        format: "png",
+        quality: 0.9,
+        result: "tmpfile"
+      }).then(uri => {
+        console.log("Image captured. Uri: ", uri);
+        PrinterStore.getState().processor.notifyStepUpdate(currentJobId, "capture", "success", uri);
+
+      }).catch(error => {
+        console.error("Error capturing image: ", error);
+        PrinterStore.getState().processor.notifyStepUpdate(currentJobId, "capture", "failure", null, error);
+
+      }
+
+      )
+  }, [currentJobId, layoutCompleted]);
+
+  // reset local layout state when job changes
+  useEffect(() => {
+    setLayoutCompleted(false);
+  }, [currentJobId]);
 
 
 
+  function onLayout() {
+    if (!currentJobId) {
+      console.log("no job id, cannot layout")
+      return;
+    };
+    console.log("setting local layout state to true")
+    setLayoutCompleted(true);
+  }
 
   return (
     <>
       <ViewShot
         style={{ position: "absolute", left: 800 }}
         ref={ref}
+        onLayout={onLayout}
         options={{
           fileName: "Your-File-Name",
           format: "jpg",
@@ -47,14 +74,12 @@ export function PosHiddenPrintSurfaces() {
         {currentJob?.data.type === "order" ? (
 
           <Receipt
-            order={currentJob.data.body}
-            config={currentJob.receiptStyle as ReceiptConfig} />
+            order={currentJob.data.body as Order}
+            config={currentJob.receiptStyle as ReceiptStyle} />
 
         ) :
           currentJob?.data.type === "drawer" ? (
-            <DrawerReport
-              drawer={currentJob.data.body as DrawerReportData}
-              config={currentJob.receiptStyle as ReceiptConfig} />
+            <DrawerReport />
           ) :
             (<View>
               <Text>

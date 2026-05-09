@@ -98,8 +98,14 @@ export class PrintProcessor {
       return {
         id: uuidv4(),
         data: jobData,
+        stuff: {
+          componentLayoutCompleted: false,
+          uri: "",
+          attempt: 0,
+        },
         receiptStyle: receiptStyle,
         status: "pending",
+        error: null,
         targetPrinterIds: [printer.id], // Single printer per job
       } as PrintJob;
     });
@@ -114,7 +120,7 @@ export class PrintProcessor {
         PrinterStore.getState().updateJob(jobId, ["status"], "completed");
         break;
       case "failed":
-        // add logic to retry n times
+        console.error(`[PrintProcessor] Job ${jobId} failed`);
         PrinterStore.getState().updateJob(jobId, ["status"], "failed");
         break;
     }
@@ -124,7 +130,11 @@ export class PrintProcessor {
 
 
   private async processNext() {
-    if (PrinterStore.getState().isProcessing) return;
+
+    PrinterStore.setState((state) => {
+      if (state.isProcessing) return;
+      state.isProcessing = true;
+    })
 
     const jobs = PrinterStore.getState().jobs;
     const nextJob = Array.from(jobs.values()).find(job => job.status === "pending");
@@ -138,20 +148,61 @@ export class PrintProcessor {
     }
 
     PrinterStore.setState((state) => {
-      state.currentJob = nextJob;
+      state.currentJobId = nextJob.id;
       state.isProcessing = true;
     });
 
     try {
       await this.processJob(nextJob);
-      this.complete(nextJob.id, "completed");
     } catch (error) {
       console.error(`[PrintProcessor] Job ${nextJob.id} failed:`, error);
-      this.complete(nextJob.id, "failed");
     }
   }
 
+
+  public notifyStepUpdate(
+    jobId: string,
+    step: "capture" | "print",
+    status: "success" | "failure",
+    data?: any,
+    error?: any
+  ) {
+
+    switch (step) {
+      case "capture":
+        if (status === "success") {
+          PrinterStore.getState().updateJob(jobId, ["status"], "captured");
+          PrinterStore.getState().updateJob(jobId, ["stuff", "uri"], data);
+          console.log("Capture job completed successfully");
+        } else {
+          PrinterStore.getState().updateJob(jobId, ["status"], "failed");
+          PrinterStore.getState().updateJob(jobId, ["error"], error);
+          console.error(`[PrintProcessor] Capture job ${jobId} failed:`, error);
+        }
+        break;
+      case "print":
+        if (status === "success") {
+          PrinterStore.getState().updateJob(jobId, ["status"], "success");
+          this.complete(jobId, "completed");
+          console.log("Print job completed successfully");
+        } else {
+          PrinterStore.getState().updateJob(jobId, ["status"], "failed");
+          PrinterStore.getState().updateJob(jobId, ["error"], error);
+          console.error(`[PrintProcessor] Print job ${jobId} failed:`, error);
+        }
+        break;
+      default:
+        console.error(`[PrintProcessor] Invalid step: ${step}`);
+    }
+
+  }
+
+  // can process job up to three times before giving up and marking as failed
   private async processJob(job: PrintJob): Promise<void> {
+    if (job.stuff.attempt >= 3) {
+      this.complete(job.id, "failed");
+      return;
+    }
     // Update status to processing
     PrinterStore.getState().updateJob(job.id, ["status"], "pending")
 

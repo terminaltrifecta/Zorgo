@@ -834,8 +834,14 @@ export interface PrintJob {
 		type: "order" | "drawer" | "action"
 		body: Order | DrawerReportData | Action
 	}
+	stuff: {
+		uri: string;
+		componentLayoutCompleted: boolean;
+		attempt: number;
+	}
 	receiptStyle: ReceiptStyle; // for styling receipt component
-	status: "pending" | "capturing" | "printing" | "completed" | "failed";
+	status: "pending" | "capturing" | "captured" | "printing" | "completed" | "failed";
+	error: string | null;
 	targetPrinterIds: string[];
 }
 
