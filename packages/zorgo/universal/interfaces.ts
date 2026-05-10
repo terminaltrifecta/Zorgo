@@ -842,7 +842,7 @@ export interface PrintJob {
 	receiptStyle: ReceiptStyle; // for styling receipt component
 	status: "pending" | "capturing" | "captured" | "printing" | "completed" | "failed";
 	error: string | null;
-	targetPrinterIds: string[];
+	targetPrinterId: string;
 }
 
 interface Action {
@@ -856,7 +856,6 @@ interface Payload {
 		type: "order" | "drawer" | "action";
 		body: Order | DrawerReportData | Action;
 	}
-	bodyType: "order" | "drawer" | "action";
 	diff?: Order | DrawerReportData;
 	diffType?: "add" | "correct";
 }

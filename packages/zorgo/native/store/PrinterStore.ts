@@ -18,6 +18,7 @@ import {
 } from "./PrinterUtils";
 import { immer } from "zustand/middleware/immer";
 import deepObjectUpdate from "../../universal/utils/deepObjectUpdate";
+import { enableMapSet } from "immer";
 
 
 import type {
@@ -46,6 +47,62 @@ with a printer
 made with <3 from gio and casey :)
 */
 
+const samplePrinter = {
+  id: "1",
+  name: "Sample Printer",
+  device: null,
+  provider: "star",
+  PrinterConfig: {
+    interfaceType: "USB",
+    acceptsAutoPrint: true,
+    acceptsManualPrint: true,
+    roles: {
+      register: true,
+      kitchen: true,
+    },
+    connected: true,
+    profile: {
+      dpi: 300,
+    }
+  }
+} as Printer;
+
+const defaultStyle = {
+  "body": {
+    "show_prices": true,
+    "compact_view": true,
+    "show_modifiers": true,
+    "show_item_notes": true
+  },
+  "footer": {
+    "show_tax": true,
+    "show_tip": true,
+    "show_subtotal": true,
+    "custom_message": "",
+    "show_grand_total": true,
+    "show_service_fee": true,
+    "total_line_label": "Total",
+    "show_tax_breakdown": true,
+    "show_suggested_tips": false,
+    "suggested_tip_percentages": [
+      0.2,
+      0.15,
+      0.1
+    ]
+  },
+  "global": {
+    "font_family": "sans-serif",
+    "base_font_size": "large",
+    "text_alignment": "left"
+  },
+  "header": {
+    "show_logo": true,
+    "show_time_info": true,
+    "show_order_number": false,
+    "order_number_style": "bold",
+    "show_customer_name": true
+  }
+} as ReceiptStyle;
 
 export interface PrintState {
 
@@ -76,12 +133,10 @@ export interface PrintState {
   // ref to receipt image
   receiptRef: RefObject<ViewShot> | null;
   receiptReady: boolean;
-  receiptStyles: {
-    customer: ReceiptStyle;
-    kitchen: ReceiptStyle;
-    merchant: ReceiptStyle;
-  } | null;
 
+  receiptStyles: Map<"customer" | "kitchen" | "merchant", ReceiptStyle>;
+  setReceiptStyle: (type: "customer" | "kitchen" | "merchant", style: ReceiptStyle) => void;
+  getReceiptStyle: (type: "customer" | "kitchen" | "merchant") => ReceiptStyle;
 
   isProcessing: boolean;
 
@@ -114,16 +169,32 @@ const usePrintStore = create<PrintState>()(
     immer((set, get) => ({
       // --- State ---
 
-      printers: [],
+      printers: [samplePrinter],
       discoveredPrinters: { star: [], epson: [] },
-      receiptStyles: null,
 
+      receiptStyles: new Map<"customer" | "kitchen" | "merchant", ReceiptStyle>([
+        ["customer", defaultStyle],
+        ["kitchen", defaultStyle],
+        ["merchant", defaultStyle],
+      ]),
       StarManager: null,
       EpsonManager: null,
 
       discoveryTimeout: 10000,
       status: "uninitialized",
       error: null,
+
+      setReceiptStyle: (type: "customer" | "kitchen" | "merchant", style: ReceiptStyle) => {
+        console.log("function called")
+        set((state) => {
+          state.receiptStyles.set(type, style);
+        });
+      },
+
+      getReceiptStyle: (type: "customer" | "kitchen" | "merchant") => {
+        return get().receiptStyles.get(type);
+      },
+
       currentJob: null,
 
 
@@ -142,11 +213,10 @@ const usePrintStore = create<PrintState>()(
 
       // initializes star manager
       initialize: async (franchiseId: number) => {
+        enableMapSet();
         //  await fetchReceiptStyles(franchiseId);
 
-        const styles = await fetchReceiptStyles(franchiseId
-
-        );
+        await fetchReceiptStyles(franchiseId)
         await createStarManager(async () => await discoverStarPrinters());
         await createEpsonManager(async () => await discoverEpsonPrinters());
 
@@ -199,7 +269,6 @@ const usePrintStore = create<PrintState>()(
       storage: createJSONStorage(() => AsyncStorage),
       version: 9,
       partialize: (state) => ({
-        printers: state.printers,
       }),
 
     },
