@@ -10,8 +10,9 @@ import {
   DeviceInfo,
   type DiscoveryPortType,
   PrinterConstants,
-  Printer as EpsonPrinter,
+  Printer as EpsonSdkPrinter,
 } from "react-native-esc-pos-printer";
+import { EpsonPrinter } from "./Printer";
 
 // Use the new types everywhere
 import { Printer } from "../../../universal/interfaces";
@@ -189,78 +190,6 @@ function dedupe(
   }
 }
 
-function normalizePrinter({
-  provider,
-  printer,
-}: {
-  provider: "star" | "epson";
-  printer: unknown;
-}): Printer | null {
-  let normalized: Printer | null = null;
-
-  if (provider === "star") {
-    const starPrinter = printer as StarPrinter;
-
-    normalized = {
-      id: starPrinter.connectionSettings.identifier || "",
-      name: starPrinter._information!._model,
-      device: starPrinter,
-      provider: "star",
-      PrinterConfig: {
-        interfaceType: "USB",
-        acceptsAutoPrint: true,
-        acceptsManualPrint: false,
-        roles: {
-          register: false,
-          kitchen: true,
-        },
-        connected: false,
-        profile: {
-          dpi: 300,
-          verticleScale: 1,
-          threshold: 0,
-          effectDiffussion: false,
-        }
-      }
-    }
-
-  } else if (provider === "epson") {
-    const epsonPrinter = printer as DeviceInfo;
-
-    const id =
-      epsonPrinter.macAddress ||
-      epsonPrinter.bdAddress ||
-      epsonPrinter.ipAddress ||
-      epsonPrinter.target ||
-      "";
-
-    normalized = {
-      id,
-      name: epsonPrinter.deviceName || "",
-      device: epsonPrinter,
-      provider: "epson",
-      PrinterConfig: {
-        interfaceType: "LAN",
-        acceptsAutoPrint: true,
-        acceptsManualPrint: false,
-        roles: {
-          register: false,
-          kitchen: true,
-        },
-        connected: false,
-        profile: {
-          dpi: 300,
-          verticleScale: 1,
-          threshold: 0,
-          effectDiffussion: false,
-        }
-      }
-    }
-  }
-
-  return normalized;
-}
-
 
 // initializes the epson manager
 export async function createEpsonManager(
@@ -302,14 +231,15 @@ export async function createEpsonManager(
 
       // rest of your normalization code...
       PrinterStore.getState().discoveredPrinters.epson.forEach((p) => {
-        const normalized = normalizePrinter({
-          provider: "epson",
-          printer: p,
-        });
 
-        if (normalized) {
-          PrinterStore.setState({ printers: [...PrinterStore.getState().printers, normalized] });
-        }
+        const printer = new EpsonSdkPrinter(p);
+        const normalized = new EpsonPrinter(
+          p.macAddress || p.bdAddress || p.ipAddress || p.target || "",
+          printer.deviceName,
+          printer
+        );
+
+        PrinterStore.getState().addPrinter(normalized);
       });
 
       // clear discovered

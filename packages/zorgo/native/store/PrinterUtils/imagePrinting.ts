@@ -1,5 +1,4 @@
-
-
+import { PrinterConstants } from "react-native-esc-pos-printer";
 
 
 // takes in printer and view ref, prints image
@@ -9,6 +8,20 @@ async function printStarImage() {
 
 // takes in printer and view ref, prints image
 async function printEpsonImage() {
+  const PrinterConstants = getEpsonPrinterConstants();
+  await withEpsonPrinter(targetPrinter as EpsonPrinter, async (printer) => {
+    await printer.addImage({
+      source: { uri },
+      width: imageWidthDots,
+    });
+    await printer.addFeedLine?.(2);
+    await printer.addCut?.(PrinterConstants?.CUT_FEED);
+    await withTimeout(
+      printer.sendData(),
+      PRINT_JOB_TIMEOUT_MS,
+      `Printer ${printerId || "unknown"} timed out`,
+    );
+  });
 
 }
 

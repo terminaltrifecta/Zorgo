@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import {
-  Printer,
   PrintJob,
   PrintRequest,
   ReceiptStyle,
@@ -19,6 +18,7 @@ import {
 import { immer } from "zustand/middleware/immer";
 import deepObjectUpdate from "../../universal/utils/deepObjectUpdate";
 import { enableMapSet } from "immer";
+import { Printer } from "./PrinterUtils/Printer";
 
 
 import type {
@@ -47,25 +47,7 @@ with a printer
 made with <3 from gio and casey :)
 */
 
-const samplePrinter = {
-  id: "1",
-  name: "Sample Printer",
-  device: null,
-  provider: "star",
-  PrinterConfig: {
-    interfaceType: "USB",
-    acceptsAutoPrint: true,
-    acceptsManualPrint: true,
-    roles: {
-      register: true,
-      kitchen: true,
-    },
-    connected: true,
-    profile: {
-      dpi: 300,
-    }
-  }
-} as Printer;
+
 
 const defaultStyle = {
   "body": {
@@ -108,9 +90,10 @@ export interface PrintState {
 
   initialize: (franchiseId: number) => Promise<void>;
 
-  printers: Printer[];
+  printers: Map<string, Printer>; // string is printer id
+  addPrinter: (printer: Printer) => void;
 
-  discoveredPrinters: {
+  discoveredPrinters: { // temporary storage for discovered printers
     star: StarPrinter[];
     epson: DeviceInfo[];
   };
@@ -169,7 +152,14 @@ const usePrintStore = create<PrintState>()(
     immer((set, get) => ({
       // --- State ---
 
-      printers: [samplePrinter],
+      printers: new Map<string, Printer>(),
+
+      addPrinter: (printer: Printer) => {
+        set((state) => {
+          state.printers.set(printer.id, printer);
+        });
+      },
+
       discoveredPrinters: { star: [], epson: [] },
 
       receiptStyles: new Map<"customer" | "kitchen" | "merchant", ReceiptStyle>([
@@ -192,7 +182,11 @@ const usePrintStore = create<PrintState>()(
       },
 
       getReceiptStyle: (type: "customer" | "kitchen" | "merchant") => {
-        return get().receiptStyles.get(type);
+        const style = get().receiptStyles.get(type);
+        if (!style) {
+          throw new Error(`Receipt style for ${type} not found`);
+        }
+        return style;
       },
 
       currentJob: null,
@@ -245,13 +239,7 @@ const usePrintStore = create<PrintState>()(
 
 
       updatePrinter: (printerId, recipe) => {
-        set((state) => {
-          const printer = state.printers.find((p) => p.id === printerId);
-          if (!printer) {
-            throw new Error(`Printer with id ${printerId} not found`);
-          }
-          recipe(printer);
-        });
+        console.log("updatePrinter function called");
       },
 
       processor: PrintProcessor.getInstance(),

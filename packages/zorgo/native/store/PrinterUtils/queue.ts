@@ -1,9 +1,9 @@
 import { PrinterStore } from "..";
 import { PrintJob, PrintRequest } from "../../../universal/interfaces";
 import { Order, DrawerReportData, ReceiptStyle } from "../../../universal/interfaces";
-import { v4 as uuidv4 } from 'uuid';
 type JobListener = (job: PrintJob) => void;
 type QueueListener = (jobs: PrintJob[]) => void;
+import { uuidv4 } from "zod";
 
 export class PrintProcessor {
   private static instance: PrintProcessor;
@@ -115,7 +115,7 @@ export class PrintProcessor {
 
 
       return {
-        id: uuidv4(),
+        id: uuidv4().toString(), // sorry gio
         data: jobData,
         stuff: {
           componentLayoutCompleted: false,

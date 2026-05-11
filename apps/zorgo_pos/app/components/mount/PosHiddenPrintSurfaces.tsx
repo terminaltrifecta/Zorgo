@@ -25,6 +25,7 @@ export function PosHiddenPrintSurfaces() {
       console.log("[PosHiddenPrintSurfaces] Layout not completed, cannot capture image");
       return;
     }
+    console.log("PosHiddenPrintSurfaces: capturing image");
 
     captureRef(ref.current,
       {
@@ -56,6 +57,7 @@ export function PosHiddenPrintSurfaces() {
       console.log("no job id, cannot layout")
       return;
     };
+
     console.log("setting local layout state to true")
     setLayoutCompleted(true);
   }

@@ -733,7 +733,16 @@ export interface DrawerReportData {
 
 
 
-
+// for universal commands that shall be called for both star and epson printers
+export interface PrinterActions {
+	onConnect: () => {},
+	onDisconnect: () => {},
+	onStatusCheck: () => {},
+	onError: () => {},
+	onPrint: () => {},
+	getDeviceInfo: () => {}
+	getDeviceStatus: () => {}
+}
 
 
 export interface Printer {
@@ -741,27 +750,29 @@ export interface Printer {
 	name: string;
 	device: unknown; // StarPrinter | DeviceInfo, object on which we print
 	provider: "star" | "epson";
-	PrinterConfig: PrinterConfig;
+	PrinterConfig: PrinterInfo;
 }
 
-interface PrinterConfig {
+export interface PrinterInfo {
 	interfaceType: "LAN" | "BT" | "USB";
+
 	acceptsAutoPrint: boolean;
 	acceptsManualPrint: boolean;
 	acceptedCategoryIds?: number[]; // if no category ids are provided, all categories are accepted
-	roles: {
-		register: boolean;
-		kitchen: boolean;
-	}
 
-	connected: boolean;
-	profile: {
-		dpi: number;
-		verticleScale: number; // how much to vertically strech the receipt image
-		threshold: number
-		effectDiffussion: boolean | null; // null if epson
-		model?: string
-	}
+	isRegisterPrinter: boolean;
+	isKitchenPrinter: boolean;
+	isConnnected: boolean;
+
+
+	dpi: number;
+	verticalScale: number; // how much to vertically strech the receipt image
+	threshold: number
+	effectDiffussion: boolean | null; // null if epson
+	model: string
+
+	status: string;
+	error: string | null;
 }
 
 
