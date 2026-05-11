@@ -1,3 +1,3 @@
-export default function HorBar(){
-    return <div className="bg-fontColor opacity-30 h-[2px] my-5"></div>
+export default function HorBar() {
+    return <div className="my-1 h-[2px] w-full bg-white/10"></div>;
 }

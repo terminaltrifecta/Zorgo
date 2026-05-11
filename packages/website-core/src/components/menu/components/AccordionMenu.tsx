@@ -5,7 +5,6 @@ import type { CSSProperties } from "react";
 import { NavArrowDown, Plus } from "iconoir-react";
 import Link from "next/link";
 import type { MenuItem, Category } from "@zorgo/universal/interfaces";
-import { getItemPriceDisplay } from "../../../utils/menuUtils";
 import {
 	getAccordionKeysForInitialOpen,
 	menuItemRowElementId,
@@ -35,6 +34,8 @@ export type MenuAccordionItemClasses = Partial<{
 	itemTitle: string;
 	itemDescription: string;
 	itemPrice: string;
+	originalPrice: string;
+	promoLabel: string;
 	customizeLink: string;
 }>;
 
@@ -66,6 +67,8 @@ export const ACCORDION_MENU_DEFAULT_SLOT_CLASSES: MenuAccordionItemClasses = {
 	itemTitle: "text-sm font-semibold leading-tight",
 	itemDescription: "mt-1.5 text-sm leading-snug",
 	itemPrice: "shrink-0 text-sm font-semibold tabular-nums",
+	originalPrice: "shrink-0 text-xs tabular-nums line-through opacity-60",
+	promoLabel: "",
 	customizeLink:
 		"inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
 };
@@ -93,6 +96,8 @@ export function mergeMenuAccordionItemClasses(
 		itemTitle: cn(d.itemTitle, overrides?.itemTitle),
 		itemDescription: cn(d.itemDescription, overrides?.itemDescription),
 		itemPrice: cn(d.itemPrice, overrides?.itemPrice),
+		originalPrice: cn(d.originalPrice, overrides?.originalPrice),
+		promoLabel: cn(d.promoLabel, overrides?.promoLabel),
 		customizeLink: cn(d.customizeLink, overrides?.customizeLink),
 	};
 }
@@ -120,7 +125,7 @@ export default function AccordionMenu({
 	categories,
 	handleItemClick,
 	handlePlusClick: _handlePlusClick,
-	formatPrice,
+	formatPrice: _formatPrice,
 	getItemDescription,
 	showPrices,
 	showDescription,
@@ -233,13 +238,27 @@ export default function AccordionMenu({
 													item.base_item_id,
 												);
 												const itemDescription = getItemDescription(item);
-												const itemPrice = showPrices
-													? getItemPriceDisplay(item)
-													: null;
 												const itemHref = resolveItemHref(item);
 
 												if (!itemHref) {
 													return null;
+												}
+
+												let displayPrice: string | null = null;
+												let originalPrice: string | null = null;
+												if (showPrices && item.variants?.length) {
+													const minPrice = Math.min(...item.variants.map(v => v.price));
+													const minDisplayPrice = Math.min(...item.variants.map(v => v.display_price ?? v.price));
+													const isDiscounted = minDisplayPrice < minPrice;
+													if (isDiscounted) {
+														displayPrice = `$${(minDisplayPrice / 100).toFixed(2)}`;
+														originalPrice = `$${(minPrice / 100).toFixed(2)}`;
+													} else {
+														const maxPrice = Math.max(...item.variants.map(v => v.price));
+														displayPrice = minPrice === maxPrice
+															? `$${(minPrice / 100).toFixed(2)}`
+															: `$${(minPrice / 100).toFixed(2)} - $${(maxPrice / 100).toFixed(2)}`;
+													}
 												}
 
 												return (
@@ -268,12 +287,27 @@ export default function AccordionMenu({
 																				{itemDescription}
 																			</div>
 																		)}
+																		{item.active_promo_id && slots.promoLabel && (
+																			<div
+																				className={slots.promoLabel}
+																				style={s?.promoLabel}
+																			/>
+																		)}
 																	</div>
-																	{itemPrice && (
-																		<div
-																			className={slots.itemPrice}
-																			style={s?.itemPrice}>
-																			{itemPrice}
+																	{displayPrice && (
+																		<div className="flex shrink-0 flex-col items-end gap-0.5">
+																			<span
+																				className={slots.itemPrice}
+																				style={s?.itemPrice}>
+																				{displayPrice}
+																			</span>
+																			{originalPrice && (
+																				<span
+																					className={slots.originalPrice}
+																					style={s?.originalPrice}>
+																					{originalPrice}
+																				</span>
+																			)}
 																		</div>
 																	)}
 																</div>

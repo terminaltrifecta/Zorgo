@@ -3,53 +3,67 @@ type InterfaceType = any;
 
 // Franchise Interface
 export interface Franchise {
-	franchise_id: number;
-	name: string;
-	manager_id?: string;
-	design_id?: number; // Reference to franchise_branding table
-	site_url?: string;
+  franchise_id: number;
+  name: string;
+  manager_id?: string;
+  design_id?: number; // Reference to franchise_branding table
+  site_url?: string;
 }
 
 // Franchise Design Interface
 export interface FranchiseBranding {
-	design_id: number;
-	franchise_id: number;
-	primary_color: string;
-	primary_text: string;
-	accent_color: string;
-	accent_text: string;
-	background_color: string;
-	background_text: string;
-	created_at?: string;
-	updated_at?: string;
+  design_id: number;
+  franchise_id: number;
+  primary_color: string;
+  primary_text: string;
+  accent_color: string;
+  accent_text: string;
+  background_color: string;
+  background_text: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // Menu Interfaces
 export interface Location {
-	location_id: number;
-	franchise_id: number;
-	name: string; // Location name (public schema uses 'name')
-	address?: string;
-	force_close?: boolean;
+  location_id: number;
+  franchise_id: number;
+  name: string; // Location name (public schema uses 'name')
+  address?: string;
+  force_close?: boolean;
 
-	// these are temporary and for the website to function properly
-	stripe_account_id?: string;
-	stripe_location_id?: string;
+  // these are temporary and for the website to function properly
+  stripe_account_id?: string;
+  stripe_location_id?: string;
 
-	monday_open?: string;
-	monday_close?: string;
-	tuesday_open?: string;
-	tuesday_close?: string;
-	wednesday_open?: string;
-	wednesday_close?: string;
-	thursday_open?: string;
-	thursday_close?: string;
-	friday_open?: string;
-	friday_close?: string;
-	saturday_open?: string;
-	saturday_close?: string;
-	sunday_open?: string;
-	sunday_close?: string;
+  monday_open?: string;
+  monday_close?: string;
+  tuesday_open?: string;
+  tuesday_close?: string;
+  wednesday_open?: string;
+  wednesday_close?: string;
+  thursday_open?: string;
+  thursday_close?: string;
+  friday_open?: string;
+  friday_close?: string;
+  saturday_open?: string;
+  saturday_close?: string;
+  sunday_open?: string;
+  sunday_close?: string;
+}
+
+export interface Employee {
+  employee_id: number;
+  first_name: string;
+  last_name: string;
+  phone_number: number;
+  pin: number;
+  display_name: string;
+  franchise_id: number;
+  email: string;
+  config?: Record<string, unknown> | null;
+  user_id?: string | null;
+  pay_rate?: number | null;
 }
 
 // Helper to get location display name
@@ -57,11 +71,134 @@ export function getLocationDisplayName(location: Location): string {
 	return location.name || "Unnamed Location";
 }
 
+/** Single source for ordering channels (website, kiosk, POS). Values match DB strings. */
+export enum Platforms {
+	Website = "website",
+	Kiosk = "kiosk",
+	Pos = "pos",
+}
+
+export type VisibilityEffect = "include" | "exclude";
+export type MenuVisibilityMode = "runtime" | "preview" | "editor";
+
+export type VisibilityVariable = "dayOfWeek" | "currentTime" | "platform";
+
+export type VisibilityDayCode = "m" | "t" | "w" | "th" | "f" | "sa" | "su";
+
+export type VisibilityLogicalOperator = "and" | "or";
+
+export type VisibilityDayOperator = "is_any_of" | "is_not_any_of";
+
+export type VisibilityTimeOperator =
+  | "before"
+  | "after"
+  | "between"
+  | "on_or_before"
+  | "on_or_after";
+
+export type VisibilityPlatformOperator = "is" | "is_not" | "is_any_of";
+
+export interface VisibilityEvaluationContext {
+	dayOfWeek: VisibilityDayCode;
+	currentTime: string;
+	platform: Platforms;
+}
+
+export interface VisibilityDayRuleNode {
+  id: string;
+  type: "rule";
+  variable: "dayOfWeek";
+  operator: VisibilityDayOperator;
+  value: VisibilityDayCode[];
+}
+
+export interface VisibilityTimeRangeValue {
+  start: string;
+  end: string;
+}
+
+export interface VisibilityTimeRuleNode {
+  id: string;
+  type: "rule";
+  variable: "currentTime";
+  operator: VisibilityTimeOperator;
+  value: string | VisibilityTimeRangeValue;
+}
+
+export interface VisibilityPlatformRuleNode {
+	id: string;
+	type: "rule";
+	variable: "platform";
+	operator: VisibilityPlatformOperator;
+	value: Platforms | Platforms[];
+}
+
+export type VisibilityRuleNode =
+  | VisibilityDayRuleNode
+  | VisibilityTimeRuleNode
+  | VisibilityPlatformRuleNode;
+
+export interface VisibilityConditionGroupNode {
+	id: string;
+	type: "group";
+	name?: string | null;
+	operator: VisibilityLogicalOperator;
+	children: VisibilityConditionNode[];
+}
+
+export interface VisibilityConstantNode {
+	id: string;
+	type: "constant";
+	value: boolean;
+	keyword: "never" | "always";
+}
+
+export type VisibilityConditionNode =
+	| VisibilityRuleNode
+	| VisibilityConditionGroupNode
+	| VisibilityConstantNode;
+
+export interface VisibilityConditionDocument {
+	version: 1;
+	root: VisibilityConditionGroupNode;
+}
+
+export interface VisibilityConditionGroup {
+	id: number;
+	franchise_id: number;
+	name: string;
+	platform: Platforms;
+	condition: VisibilityConditionDocument;
+	display_label?: string | null;
+	condition_version?: number;
+	created_at?: string;
+	updated_at?: string;
+}
+
+export interface VisibilityConditionGroupAssignment {
+	id: number;
+	visibility_condition_group_id: number;
+	effect: VisibilityEffect;
+	category_id?: number | null;
+	base_item_id?: number | null;
+	item_id?: number | null;
+	created_at?: string;
+	visibility_condition_groups?: VisibilityConditionGroup | null;
+}
+
+export interface MenuStoreStartOptions {
+	franchiseId?: number;
+	platform?: Platforms;
+	visibilityMode?: MenuVisibilityMode;
+}
+
 export interface Category {
 	category_id: number;
 	name: string;
 	is_catering?: boolean;
 	rules: Rule[];
+
+	active_promo_id?: number; // Tells the UI to highlight the category card or add a badge
 }
 
 export interface ItemVariant {
@@ -69,7 +206,20 @@ export interface ItemVariant {
 	name: string;
 	price: number; // Price in cents
 	components?: Component[];
+	base_item_id?: number;
 	rules?: Rule[];
+
+	display_price?: number; // The calculated promotional price
+	active_promo_id?: number; // The promo driving this variant discount
+}
+
+export interface BaseItem {
+	base_item_id: number;
+	category_id: number;
+	franchise_id: number;
+	name: string;
+	per_person?: boolean | null;
+	image_path?: string | null;
 }
 
 export interface MenuItem {
@@ -81,6 +231,8 @@ export interface MenuItem {
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
+
+	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 }
 
 // Component System
@@ -140,16 +292,23 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
+	base_item_id: number;
 	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
+	display_price?: number; // Visual hint: per-unit effective price after item discount. UI only.
 	order_item_id?: number;
-	category_id?: number;
+	category_id: number;
 	category_name?: string;
 	is_catering?: boolean; // From categories.is_catering flag
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
+
+	status?: "removed";
+
+	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
+    discount_amount?: number;  // The physical amount (in cents) taken off this specific item
 }
 
 export interface OrderComponent extends Component {
@@ -232,44 +391,92 @@ export interface OrderMeta {
 }
 
 export interface Order {
-	order_id: number;
-	customer: Customer;
-	location_id: number;
-	method_id: number; // kiosk, pos, etc
-	type_id: number; // delivery, pickup, dine-in
-	time_placed: Date; // Unix timestamp
-	time_requested?: number;
-	items: OrderItem[];
-	order_status: number;
-	promo_code?: string;
-	charges: Charge[];
-	subtotal?: number;
-	total?: number;
-	tax?: number;
-	service_fee?: number;
-	discount?: number;
-	meta?: OrderMeta;
+  order_id: number;
+  customer: Customer;
+  location_id: number;
+  method_id: number; // kiosk, pos, etc
+  type_id: number; // delivery, pickup, dine-in
+  time_placed: Date; // Unix timestamp
+  time_requested?: number;
+  items: OrderItem[];
+  order_status: number;
+  promo_code?: string;
+  charges: Charge[];
+  subtotal?: number;
+  total?: number;
+  tax?: number;
+  service_fee?: number;
+  discount?: number;
+  meta?: OrderMeta;
+  revision?: number;
+  updated_at?: Date | string;
 }
 
 export interface Charge {
-	id?: number;
-	order_id?: number;
-	total: number;
-	subtotal: number;
-	tax: number;
-	tip?: number;
-	discount?: number;
-	service_fee?: number;
-	charge_id?: string;
-	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
-	created_at?: Date;
-	payment_method?: string;
-	refund_amount?: number;
+  id?: number;
+  order_id?: number;
+  total: number;
+  subtotal: number;
+  tax: number;
+  tip?: number;
+  discount?: number;
+  service_fee?: number;
+  charge_id?: string;
+  charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
+  created_at?: Date;
+  payment_method?: string;
+  refund_amount?: number;
+  refunded_at?: Date | string;
+  refund_id?: string;
+  drawer_session_id?: number;
+}
+
+export type OrderModifyPaymentAction =
+  | "none"
+  | "collect_additional_payment"
+  | "refund_processed"
+  | "cash_payout_required";
+
+export interface OrderModifyPaymentImpact {
+  amount_already_paid: number;
+  updated_total: number;
+  delta_cents: number;
+  requires_confirmation: boolean;
+  action: OrderModifyPaymentAction;
+  message: string;
+  overpaid_cash_requires_drawer?: boolean;
+}
+
+export interface OrderModifyPreviewRequest {
+  order: Order;
+  expectedRevision?: number;
+  clientEditSessionId?: string;
+}
+
+export interface OrderModifyCommitRequest
+  extends OrderModifyPreviewRequest {
+  confirmedPaymentImpact?: OrderModifyPaymentAction;
+}
+
+export interface OrderModifyPreviewResponse {
+  order: Order;
+  paymentImpact: OrderModifyPaymentImpact;
+  requiresConfirmation: boolean;
+}
+
+export interface OrderModifyCommitResponse
+  extends OrderModifyPreviewResponse {
+  paymentAction: OrderModifyPaymentAction;
+  didRefund: boolean;
+  didVoidPendingCharges: boolean;
+  cashPayoutAmount?: number;
 }
 
 export interface Promotion {
 	id?: number;
 	created_at?: string;
+	/** Platforms where this promotion applies; omit, null, [], or all enum values => all platforms. Persist [] for “all”. */
+	platforms?: Platforms[] | null;
 	name: string;
 	description?: string;
 	discount_value: number;
@@ -416,20 +623,20 @@ export interface MetricStats {
 export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
-	| {
-			id: number;
-			metricId: number;
-			type: "graph";
-			title: string;
-			propertyIndex: number;
-			stat: MetricStatsProperty;
-	  }
-	| {
-			id: number;
-			metricId: number;
-			type: "list";
-			title: string;
-	  };
+  | {
+    id: number;
+    metricId: number;
+    type: "graph";
+    title: string;
+    propertyIndex: number;
+    stat: MetricStatsProperty;
+  }
+  | {
+    id: number;
+    metricId: number;
+    type: "list";
+    title: string;
+  };
 
 export interface RawStats {
 	min: number;

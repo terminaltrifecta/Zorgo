@@ -17,6 +17,9 @@ import {
 	OrderComponent,
 	RuleSelection,
 	OrderMeta,
+	OrderModifyCommitResponse,
+	OrderModifyPaymentAction,
+	OrderModifyPreviewResponse,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
@@ -60,6 +63,11 @@ interface OrderState {
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
+	previewPosOrderModification: (orderOverride?: Order) => Promise<OrderModifyPreviewResponse>;
+	commitPosOrderModification: (
+		confirmedPaymentImpact: OrderModifyPaymentAction,
+		orderOverride?: Order,
+	) => Promise<OrderModifyCommitResponse>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -155,9 +163,11 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 	return {
 		order_item_id: orderItemRow.order_item_id,
 		item_id: orderItemRow.item_id,
+		status: orderItemRow.status ?? undefined,
 		name: itemData?.name || "",
 		price: orderItemRow.price_at_order || itemData?.price,
 		quantity: orderItemRow.quantity,
+		base_item_id: itemData.base_items.base_item_id,
 		comments: orderItemRow.comments,
 		category_id: categories?.category_id,
 		category_name: categories?.name,
@@ -178,6 +188,7 @@ const mapOrderRow = (orderRow: any): Order => {
 	const customer = orderRow.customers
 	const placedAt = orderRow.time_placed
 	const items = (orderRow.order_items || []).map(mapOrderItem);
+	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
 
 	return {
 		order_id: orderRow.order_id,
@@ -201,7 +212,9 @@ const mapOrderRow = (orderRow: any): Order => {
 		discount: orderRow.discount ?? undefined,
 		items,
 		promo_code: orderRow.promo_code,
-		charges: orderRow.charges,
+		charges,
+		revision: orderRow.revision ?? 1,
+		updated_at: orderRow.updated_at ?? undefined,
 	};
 };
 
@@ -658,6 +671,76 @@ const useOrderStore = create<OrderState>()(
 							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							throw error;
 						}
+					},
+
+					previewPosOrderModification: async (orderOverride?: Order) => {
+						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
+						const expectedRevision = cartOrder.revision;
+						if (!cartOrder.order_id) {
+							throw new Error("No source order selected for modification.");
+						}
+						if (expectedRevision == null) {
+							throw new Error("Missing order revision for modification.");
+						}
+
+						const headers = await getAuthHeaders();
+						const response = await fetch(
+							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify/preview`,
+							{
+								method: "POST",
+								headers,
+								body: JSON.stringify({
+									order: cartOrder,
+									expectedRevision,
+								}),
+							},
+						);
+
+						if (!response.ok) {
+							const err = await response.json();
+							throw new Error(err.error || `Server error: ${response.status}`);
+						}
+
+						return await response.json();
+					},
+
+					commitPosOrderModification: async (
+						confirmedPaymentImpact: OrderModifyPaymentAction,
+						orderOverride?: Order,
+					) => {
+						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
+						const expectedRevision = cartOrder.revision;
+						if (!cartOrder.order_id) {
+							throw new Error("No source order selected for modification.");
+						}
+						if (expectedRevision == null) {
+							throw new Error("Missing order revision for modification.");
+						}
+
+						const headers = await getAuthHeaders();
+						const response = await fetch(
+							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
+							{
+								method: "POST",
+								headers,
+								body: JSON.stringify({
+									order: cartOrder,
+									expectedRevision,
+									confirmedPaymentImpact,
+								}),
+							},
+						);
+
+						const data = await response.json();
+						if (!response.ok) {
+							throw new Error(data.error || `Server error: ${response.status}`);
+						}
+
+						if (data?.order) {
+							get().updateOrder(data.order);
+						}
+
+						return data as OrderModifyCommitResponse;
 					},
 
 					setDateRange: (start: Date, end: Date) => {

@@ -17,7 +17,7 @@ import { useModalStore } from "@zorgo/universal/store";
 import { useCart } from "./useCart";
 
 export interface UseItemCustomizationOptions {
-	menuItem?: MenuItem;
+	menuItem?: MenuItem | null;
 	item?: OrderItem;
 	variant?: ItemVariant | null;
 	cartIndex?: number;
@@ -33,13 +33,14 @@ export interface UseItemCustomizationReturn {
 	handleRuleSelection: (
 		ruleId: number,
 		component?: RuleComponent,
-		ruleItem?: RuleItem
+		ruleItem?: RuleItem,
 	) => void;
 	handleComponentSelection: (componentIndex: number, quantity: number) => void;
 	areAllRulesValid: () => boolean;
 	getRuleValidationMessage: (rule: Rule) => string | null;
 	handleSubmit: () => OrderItem | null;
 	currentPrice: number;
+	discountedCurrentPrice?: number;
 	isEditMode: boolean;
 	navigateToCustomization: (
 		menuItem: MenuItem,
@@ -48,9 +49,14 @@ export interface UseItemCustomizationReturn {
 	) => void;
 }
 
-function createBlankOrderItem(variant: ItemVariant): OrderItem {
+function createBlankOrderItem(
+	variant: ItemVariant,
+	menuItem: MenuItem,
+): OrderItem {
 	return {
 		item_id: variant.item_id,
+		base_item_id: menuItem.base_item_id,
+		category_id: menuItem.category_id,
 		name: variant.name,
 		quantity: 1,
 		price: variant.price,
@@ -81,42 +87,49 @@ export function useItemCustomization(
 
 	useEffect(() => {
 		if (!variant) return;
+		const menuItem = options?.menuItem;
+		if (!menuItem) {
+			if (process.env.NODE_ENV !== "production") {
+				console.warn(
+					"[useItemCustomization] menuItem is required to construct an OrderItem. " +
+						"Skipping initialization.",
+				);
+			}
+			return;
+		}
 
-		if (
-			!initialConsumed.current &&
-			item &&
-			item.item_id === variant.item_id
-		) {
+		if (!initialConsumed.current && item && item.item_id === variant.item_id) {
 			setWorkingItem(item);
 			initialConsumed.current = true;
 		} else if (
 			!initialConsumed.current ||
 			workingItem?.item_id !== variant.item_id
 		) {
-			setWorkingItem(createBlankOrderItem(variant));
+			setWorkingItem(createBlankOrderItem(variant, menuItem));
 			initialConsumed.current = true;
 		}
-	}, [variant, item]);
+	}, [variant, item, options?.menuItem]);
 
 	const handleRuleSelection = (
 		ruleId: number,
 		component?: RuleComponent,
-		ruleItem?: RuleItem
+		ruleItem?: RuleItem,
 	) => {
 		if (!workingItem || !variant) return;
 
 		const rule = (variant.rules || []).find(
-			(candidate) => candidate.rule_id === ruleId
+			(candidate) => candidate.rule_id === ruleId,
 		);
 		if (!rule) return;
 		const maxSelection =
-			typeof rule.max_selection === "number" && Number.isFinite(rule.max_selection)
+			typeof rule.max_selection === "number" &&
+			Number.isFinite(rule.max_selection)
 				? rule.max_selection
 				: Infinity;
 
 		const currentSelections = workingItem.selections ?? [];
 		const existingRuleSelection = currentSelections.find(
-			(selection) => selection.rule_id === ruleId
+			(selection) => selection.rule_id === ruleId,
 		);
 
 		let selectionEntry: Selection;
@@ -145,8 +158,8 @@ export function useItemCustomization(
 			(selection) =>
 				component
 					? selection.id === component.component_id &&
-					selection.type === "component"
-					: selection.id === ruleItem?.item_id && selection.type === "item"
+						selection.type === "component"
+					: selection.id === ruleItem?.item_id && selection.type === "item",
 		);
 
 		if (isAlreadySelected) {
@@ -154,17 +167,19 @@ export function useItemCustomization(
 				.map((ruleSelection) =>
 					ruleSelection.rule_id === ruleId
 						? {
-							...ruleSelection,
-							selections: ruleSelection.selections.filter((entry) =>
-								component
-									? !(
-										entry.id === component.component_id &&
-										entry.type === "component"
-									)
-									: !(entry.id === ruleItem?.item_id && entry.type === "item")
-							),
-						}
-						: ruleSelection
+								...ruleSelection,
+								selections: ruleSelection.selections.filter((entry) =>
+									component
+										? !(
+												entry.id === component.component_id &&
+												entry.type === "component"
+											)
+										: !(
+												entry.id === ruleItem?.item_id && entry.type === "item"
+											),
+								),
+							}
+						: ruleSelection,
 				)
 				.filter((ruleSelection) => ruleSelection.selections.length > 0);
 
@@ -178,21 +193,21 @@ export function useItemCustomization(
 		const currentCount =
 			existingRuleSelection?.selections.reduce(
 				(total, entry) => total + entry.quantity,
-				0
+				0,
 			) ?? 0;
 
 		if (currentCount >= maxSelection) {
 			if (maxSelection === 1) {
 				const replacementSelections = existingRuleSelection
 					? currentSelections.map((ruleSelection) =>
-						ruleSelection.rule_id === ruleId
-							? { ...ruleSelection, selections: [selectionEntry] }
-							: ruleSelection
-					)
+							ruleSelection.rule_id === ruleId
+								? { ...ruleSelection, selections: [selectionEntry] }
+								: ruleSelection,
+						)
 					: [
-						...currentSelections,
-						{ rule_id: ruleId, selections: [selectionEntry] },
-					];
+							...currentSelections,
+							{ rule_id: ruleId, selections: [selectionEntry] },
+						];
 
 				setWorkingItem({
 					...workingItem,
@@ -204,17 +219,17 @@ export function useItemCustomization(
 
 		const appendedSelections = existingRuleSelection
 			? currentSelections.map((ruleSelection) =>
-				ruleSelection.rule_id === ruleId
-					? {
-						...ruleSelection,
-						selections: [...ruleSelection.selections, selectionEntry],
-					}
-					: ruleSelection
-			)
+					ruleSelection.rule_id === ruleId
+						? {
+								...ruleSelection,
+								selections: [...ruleSelection.selections, selectionEntry],
+							}
+						: ruleSelection,
+				)
 			: [
-				...currentSelections,
-				{ rule_id: ruleId, selections: [selectionEntry] },
-			];
+					...currentSelections,
+					{ rule_id: ruleId, selections: [selectionEntry] },
+				];
 
 		setWorkingItem({
 			...workingItem,
@@ -224,7 +239,7 @@ export function useItemCustomization(
 
 	const handleComponentSelection = (
 		componentIndex: number,
-		quantity: number
+		quantity: number,
 	) => {
 		if (
 			!workingItem?.components ||
@@ -236,7 +251,7 @@ export function useItemCustomization(
 		const updatedComponents = workingItem.components.map((component, index) =>
 			index === componentIndex
 				? { ...component, quantity_servings: Math.max(0, quantity) }
-				: component
+				: component,
 		);
 		setWorkingItem({ ...workingItem, components: updatedComponents });
 	};
@@ -245,12 +260,12 @@ export function useItemCustomization(
 		if (!workingItem || !variant) return false;
 		return (variant.rules || []).every((rule) => {
 			const ruleSelection = workingItem.selections?.find(
-				(s) => s.rule_id === rule.rule_id
+				(s) => s.rule_id === rule.rule_id,
 			);
 			const totalQuantity =
 				ruleSelection?.selections.reduce(
 					(acc, selection) => acc + selection.quantity,
-					0
+					0,
 				) || 0;
 			return rule.min_selection === 0 || totalQuantity >= rule.min_selection;
 		});
@@ -259,15 +274,16 @@ export function useItemCustomization(
 	const getRuleValidationMessage = (rule: Rule): string | null => {
 		if (!workingItem) return null;
 		const ruleSelection = workingItem.selections?.find(
-			(s) => s.rule_id === rule.rule_id
+			(s) => s.rule_id === rule.rule_id,
 		);
 		const totalQuantity =
 			ruleSelection?.selections.reduce(
 				(acc, selection) => acc + selection.quantity,
-				0
+				0,
 			) || 0;
 		const maxSelection =
-			typeof rule.max_selection === "number" && Number.isFinite(rule.max_selection)
+			typeof rule.max_selection === "number" &&
+			Number.isFinite(rule.max_selection)
 				? rule.max_selection
 				: Infinity;
 
@@ -299,6 +315,13 @@ export function useItemCustomization(
 		return calculateItemPrice(workingItem);
 	}, [workingItem]);
 
+	const discountedCurrentPrice = useMemo(() => {
+		if (!workingItem || !variant?.display_price || variant.display_price >= variant.price) return undefined;
+		const selectionsTotal = workingItem.selections?.reduce((ruleSum, ruleSelection) =>
+			ruleSum + ruleSelection.selections.reduce((selSum, sel) => selSum + sel.upcharge, 0), 0) ?? 0;
+		return (variant.display_price + selectionsTotal) * workingItem.quantity;
+	}, [workingItem, variant]);
+
 	const navigateToCustomization = useCallback(
 		(navMenuItem: MenuItem, navItem?: OrderItem, navCartIndex?: number) => {
 			useModalStore.getState().openModal({
@@ -310,8 +333,7 @@ export function useItemCustomization(
 				},
 			});
 			const url =
-				urlResolver?.(navMenuItem) ??
-				`/menu/${navMenuItem.base_item_id}`;
+				urlResolver?.(navMenuItem) ?? `/menu/${navMenuItem.base_item_id}`;
 			router.push(url);
 		},
 		[router, urlResolver],
@@ -327,6 +349,7 @@ export function useItemCustomization(
 		getRuleValidationMessage,
 		handleSubmit,
 		currentPrice,
+		discountedCurrentPrice,
 		isEditMode,
 		navigateToCustomization,
 	};

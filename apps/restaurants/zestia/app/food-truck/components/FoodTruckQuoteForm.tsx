@@ -149,6 +149,7 @@ export default function FoodTruckQuoteForm() {
 
     // Google Places ref
     const locationInputRef = useRef<HTMLInputElement>(null)
+    const isApplyingAutocompleteRef = useRef(false)
 
     useEffect(() => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -163,11 +164,23 @@ export default function FoodTruckQuoteForm() {
             })
             autocomplete.addListener("place_changed", () => {
                 const place = autocomplete.getPlace()
+                const formattedAddress = place.formatted_address?.trim() ?? ""
+                const placeName = place.name?.trim() ?? ""
+                const normalizedPlaceName = placeName.toLowerCase()
+                const normalizedAddress = formattedAddress.toLowerCase()
                 const value =
-                    place.name && place.formatted_address
-                        ? `${place.name}, ${place.formatted_address}`
-                        : place.formatted_address ?? place.name ?? ""
+                    placeName && formattedAddress && !normalizedAddress.startsWith(normalizedPlaceName)
+                        ? `${placeName}, ${formattedAddress}`
+                        : formattedAddress || placeName
+                isApplyingAutocompleteRef.current = true
+                if (locationInputRef.current) {
+                    locationInputRef.current.value = value
+                }
                 setEventLocation(value)
+                clearError("eventLocation")
+                requestAnimationFrame(() => {
+                    isApplyingAutocompleteRef.current = false
+                })
             })
         }
 
@@ -492,7 +505,13 @@ export default function FoodTruckQuoteForm() {
                         autoComplete="street-address"
                         autoCapitalize="words"
                         value={eventLocation}
-                        onChange={(e) => { setEventLocation(e.target.value); clearError("eventLocation") }}
+                        onChange={(e) => {
+                            const nextValue = isApplyingAutocompleteRef.current
+                                ? (locationInputRef.current?.value ?? e.target.value)
+                                : e.target.value
+                            setEventLocation(nextValue)
+                            clearError("eventLocation")
+                        }}
                         placeholder="Search for a venue or enter an address…"
                         className={`${inputClass} ${fieldErrors.eventLocation ? "border-zestia-red-500" : ""}`}
                     />

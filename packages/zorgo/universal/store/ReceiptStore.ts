@@ -66,7 +66,7 @@ const useReceiptStore = create<ReceiptStore>()(
 					const franchiseId = useLocationStore.getState().franchiseId;
 					const client = get().supabaseClient || supabase;
 
-					const { data: rawReceipts, error: receiptsError } = await client
+					let { data: rawReceipts, error: receiptsError } = await client
 						.from("receipts")
 						.select("*")
 						.eq("franchise_id", franchiseId);
@@ -80,7 +80,7 @@ const useReceiptStore = create<ReceiptStore>()(
 						}
 					}
 
-					const receipts = z.array(ReceiptSchema).parse(rawReceipts || []);
+					const receipts = z.array(ReceiptSchema).parse(rawReceipts);
 
 					if (get().logLevel <= 1) {
 						console.log("[RECEIPT STORE] loaded", receipts.length, "receipt(s)");

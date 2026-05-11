@@ -1,7 +1,7 @@
 import "../../global.css";
 import {
     Text,
-    TouchableOpacity,
+    Pressable,
     FlatList,
     View,
     ActivityIndicator,
@@ -49,6 +49,7 @@ export default function Index() {
     );
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
     const [loadingOrders, setLoadingOrders] = useState(false);
+    const [listHeight, setListHeight] = useState<number | undefined>();
 
     // Single local day from the calendar; "today" uses the same bounds as any other day.
     // When the store range is not exactly today (e.g. another calendar day), show all orders.
@@ -65,13 +66,15 @@ export default function Index() {
     const renderOrder = useCallback(
         ({ item }: { item: (typeof displayOrders)[number] }) => (
             <View
-                className="flex-1"
-                style={{ width: ORDER_SUMMARY_LIST_CELL_WIDTH_PX }}
-            >
-                <OrderSummary order={item} />
+                className="mx-2"
+                style={{ width: ORDER_SUMMARY_LIST_CELL_WIDTH_PX }}>
+                <OrderSummary
+                    order={item}
+                    containerMaxHeight={listHeight}
+                />
             </View>
         ),
-        [],
+        [listHeight],
     );
 
     const getOrderLayout = useCallback(
@@ -153,12 +156,13 @@ export default function Index() {
                         }}
                         asChild
                     >
-                        <TouchableOpacity
+                        <Pressable
                             className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[200px] p-3 mt-8"
-                            style={{
+                            style={({ pressed }) => ({
                                 backgroundColor: primaryColor,
                                 elevation: 10,
-                            }}
+                                opacity: pressed ? 0.8 : 1,
+                            })}
                         >
                             {!sessionUser ? (
                                 <GoogleCircleSolid
@@ -183,7 +187,7 @@ export default function Index() {
                                     ? "Go to Sign In"
                                     : "Select Location"}
                             </Text>
-                        </TouchableOpacity>
+                        </Pressable>
                     </Link>
                 </View>
             </View>
@@ -215,18 +219,23 @@ export default function Index() {
                 </View>
             ) : (
                 displayOrders.length > 0 && (
-                    <FlatList
+                    <View
                         className="flex-1 m-5"
-                        horizontal={true}
-                        data={displayOrders}
-                        keyExtractor={(item) => String(item.order_id)}
-                        renderItem={renderOrder}
-                        getItemLayout={getOrderLayout}
-                        initialNumToRender={4}
-                        maxToRenderPerBatch={4}
-                        windowSize={5}
-                        removeClippedSubviews
-                    />
+                        onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}
+                    >
+                        <FlatList
+                            className="flex-1"
+                            horizontal={true}
+                            data={displayOrders}
+                            keyExtractor={(item) => String(item.order_id)}
+                            renderItem={renderOrder}
+                            getItemLayout={getOrderLayout}
+                            initialNumToRender={4}
+                            maxToRenderPerBatch={4}
+                            windowSize={5}
+                            removeClippedSubviews
+                        />
+                    </View>
                 )
             )}
             {displayOrders.length === 0 && !loadingOrders && (

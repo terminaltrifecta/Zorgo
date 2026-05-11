@@ -5,21 +5,44 @@ import {
 	Category,
 	Component,
 	ItemVariant,
+	MenuStoreStartOptions,
 	MenuItem,
 	Rule,
+	Platforms,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
-import { AuthStore } from "./AuthStore";
 import LogStore from "./LogStore";
 import useLocationStore from "./LocationStore";
+import PromotionStore from "./PromotionStore";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
+import useLogStore from "./LogStore";
+import { filterBySchedule, fitPromosToMenu, getMenu, getMenuExclusions } from "../utils/menuUtils";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
-let __zorgoBaseItemChannel: any | null = null;
-let __zorgoBaseItemRetryTimeout: any | null = null;
+let __zorgoPromotionsChannel: any | null = null;
+let __zorgoPromoScheduleTicker: ReturnType<typeof setInterval> | null = null;
+
 const PRODUCT_IMAGES_BUCKET = "product-images";
+
+function parseMenuStartInput(
+	input?: number | MenuStoreStartOptions,
+): MenuStoreStartOptions {
+	if (typeof input === "number") {
+		return { franchiseId: input };
+	}
+
+	return input ?? {};
+}
+
+function getCurrentMenuPlatform(): Platforms {
+	const platform = useLogStore.getState().interactionSignature?.project_id;
+
+	return Object.values(Platforms).includes(platform as Platforms)
+		? (platform as Platforms)
+		: Platforms.Website;
+}
 
 export interface MenuState {
 	logLevel: number;
@@ -29,10 +52,10 @@ export interface MenuState {
 	remoteMenuLastUpdated: () => Promise<Date>;
 
 	// functions
-	start: (franchiseId?: number) => Promise<void>;
+	start: (input?: number | MenuStoreStartOptions) => Promise<void>;
 	setFranchiseId: (franchiseId: number) => void;
 
-	// keep in mind all of the "add" functions are only adding to the locl state
+	// keep in mind all of the "add" functions are only adding to the local state
 	items: MenuItem[];
 	setItems: (menu: MenuItem[]) => void;
 	addItem: (item: MenuItem) => void;
@@ -66,6 +89,7 @@ export interface MenuState {
 	isLocalMenuFresh: () => Promise<boolean>;
 	refreshLocalMenu: () => Promise<void>;
 	menuChangeListener: () => void;
+	promotionsChangeListener: () => void;
 	cleanup: () => void;
 	getItemImageUrl: (imagePath?: string | null) => string | null;
 
@@ -83,6 +107,8 @@ const MenuStore = create<MenuState>()(
 
 				location_id: undefined, // hardcoded right now
 				franchiseId: undefined,
+				visibilityPlatform: undefined,
+				visibilityMode: "editor",
 				lastUpdatedAt: new Date(0),
 
 				setFranchiseId: (franchiseId: number) => set({ franchiseId }),
@@ -106,10 +132,12 @@ const MenuStore = create<MenuState>()(
 					return new Date(data.updated_at as unknown as string);
 				},
 
-				start: async (passedFranchiseId) => {
+				start: async (input) => {
+					const options = parseMenuStartInput(input);
 					const franchiseId =
-						passedFranchiseId ??
-						(get().franchiseId || useLocationStore.getState().franchiseId);
+						options.franchiseId ??
+						get().franchiseId ??
+						useLocationStore.getState().franchiseId;
 
 					if (get().logLevel <= 1) {
 						console.debug("starting menu manager");
@@ -129,8 +157,9 @@ const MenuStore = create<MenuState>()(
 					// get menu
 					get().refreshLocalMenu();
 
-					// starts the menu change listener
+					// starts the menu and promotions change listeners
 					get().menuChangeListener();
+					get().promotionsChangeListener();
 				},
 
 				items: [],
@@ -273,234 +302,83 @@ const MenuStore = create<MenuState>()(
 				},
 
 				refreshLocalMenu: async () => {
-					if (!get().franchiseId) {
+					const franchiseId = get().franchiseId;
+					if (!franchiseId) {
 						if (get().logLevel <= 2) {
 							console.warn("franchise id is not set, cannot refresh menu");
 						}
 						return;
 					}
 
-					// fetch the base items
-					const { data: baseItemData, error: baseItemError } = await supabase
-						.from("base_items")
-						.select("*")
-						.eq("franchise_id", get().franchiseId);
+					const platform = getCurrentMenuPlatform();
+
+					const locationId =
+						useLocationStore.getState().selectedLocation?.location_id || 0;
+
 					if (get().logLevel <= 1) {
-						console.log(
-							"[MenuStore] base items:",
-							baseItemData?.length ?? 0,
-							"franchise_id:",
-							get().franchiseId,
-						);
+						console.log("[MenuStore] refreshing menu:", {
+							franchiseId,
+							locationId,
+							platform,
+						});
 					}
 
-					if (baseItemError) {
-						if (get().logLevel <= 2) {
-							console.warn(baseItemError, "error getting base item data");
-						}
-						LogStore.getState().error("[Menu] Failed to fetch base items");
-						LogStore.getState().reportError(
-							new Error("error getting base item data"),
-							true,
-						);
-						throw new Error("error getting base item data");
-					}
-
-					// get the menu items associated with the base items
-
-					// list of base_item_ids that any item with a base_item_id is associated with
-					const baseItemIds: number[] = baseItemData.map(
-						(baseItem: any) => baseItem.base_item_id,
+					const exclusions = await getMenuExclusions(
+						supabase,
+						franchiseId,
+						locationId,
+						platform,
 					);
 
-					if (get().logLevel <= 1) {
-						console.info("[MENU STORE] base item ids: ", baseItemIds);
-					}
-					if (get().logLevel <= 1) {
-						console.log("[MenuStore] base_item ids:", baseItemIds.length);
-					}
+					const nowActive = filterBySchedule(
+						PromotionStore.getState().dbActivePromotions,
+						platform,
+						locationId || undefined,
+						new Date(),
+					);
+					PromotionStore.setState({ activePromotions: nowActive });
 
-					let { data: menuItemData, error: menuItemError } = await supabase
-						.from("items")
-						.select("*")
-						.in("base_item_id", baseItemIds);
+					const { items, categories, rules, components } = fitPromosToMenu(
+						await getMenu(supabase, franchiseId, exclusions),
+						nowActive,
+					);
 
-					if (menuItemError || !menuItemData) {
-						if (get().logLevel <= 2) {
-							console.warn(menuItemError, "error getting menu item data");
-						}
-						LogStore.getState().error("[Menu] Failed to fetch menu items");
-						LogStore.getState().reportError(
-							new Error("error getting menu item data"),
-							true,
-						);
-						throw new Error("error getting menu item data");
-					}
-
-					// get cateogry data
-					const { data: categoryData, error: categoryError } = await supabase
-						.from("categories")
-						.select("*")
-						.eq("franchise_id", get().franchiseId);
-
-					if (categoryError) {
-						if (get().logLevel <= 2) {
-							console.warn(categoryError, "error refreshing category data");
-						}
-						throw new Error("error refreshing category data");
-					}
-
-					// get components
-					const { data: componentData, error: componentError } = await supabase
-						.from("item_components")
-						.select("components(*), item_id, servings_per_item")
-						.in(
-							"item_id",
-							menuItemData.map((item: any) => item.item_id),
-						);
-
-					if (componentError) {
-						if (get().logLevel <= 2) {
-							console.warn(componentError, "error getting component data");
-						}
-						throw new Error("error getting component data");
-					} else if (!componentData) {
-						if (get().logLevel <= 2) {
-							console.warn("no component data found");
-						}
-						return;
-					}
-
-					// flatten component data
-					const components = componentData.map((component: any) => ({
-						servings_per_item: component.servings_per_item,
-						is_base: component.components?.is_base,
-						price_per_serving: component.components?.price_per_serving,
-						serving_weight: component.components?.serving_weight,
-						component_type_id: component.components?.component_type_id,
-						id: component.components?.id,
-						name: component.components?.name,
-						item_id: component.item_id,
-					})) as Component[];
-
-					// fetch rules with components and items
-					const itemIds = menuItemData.map((i: any) => i.item_id);
-					const categoryIds = categoryData.map((c: any) => c.category_id);
-
-					const orFilter = [
-						`item_id.in.(${itemIds.length > 0 ? itemIds.join(",") : -1})`,
-						`base_item_id.in.(${baseItemIds.length > 0 ? baseItemIds.join(",") : -1})`,
-						`category_id.in.(${categoryIds.length > 0 ? categoryIds.join(",") : -1})`,
-					].join(",");
-
-					const { data: rulesData, error: rulesError } = await supabase
-						.from("item_rules")
-						.select(
-							`
-                    rule_id,
-                    category_id,
-                    item_id,
-                    base_item_id,
-                    group_name,
-                    min_selection,
-                    max_selection,
-                    included_quantity,
-                    rule_components (
-                      component_id,
-                      upcharge_price,
-                      components (
-                          name
-                      )
-                    ),
-                    rule_items (
-                      item_id,
-                      upcharge_price,
-                      items (
-                        item_id,
-                        name
-                      )
-                    )
-                `,
-						)
-						.or(orFilter);
-
-					if (rulesError) {
-						if (get().logLevel <= 3) {
-							console.error("Failed to fetch rules:", rulesError);
-						}
-					}
-
-					// Transform rules data to match Rule interface
-					const rules =
-						rulesData?.map((rule: any) => ({
-							rule_id: rule.rule_id,
-							group_name: rule.group_name,
-							min_selection: rule.min_selection,
-							max_selection: rule.max_selection,
-							included_quantity: rule.included_quantity,
-							item_id: rule.item_id,
-							base_item_id: rule.base_item_id,
-							category_id: rule.category_id,
-							components:
-								rule.rule_components?.map((rc: any) => ({
-									component_id: rc.component_id,
-									name: rc.components?.name || "",
-									upcharge_price: rc.upcharge_price || 0,
-								})) || [],
-							items:
-								rule.rule_items?.map((ri: any) => ({
-									item_id: ri.item_id,
-									name: ri.items?.name || "",
-									upcharge_price: ri.upcharge_price || 0,
-								})) || [],
-						})) || [];
-
-					set({ rules: rules }, false, "setRules");
-
-					// link rules and components to menu items and flatten category_id and franchise_id
-					menuItemData = menuItemData.map((item) => ({
-						...item,
-						rules: rules.filter((rule: Rule) => rule.item_id === item.item_id),
-						components: components.filter(
-							(component: Component) => component.item_id === item.item_id,
-						),
-						category_id: item.base_items?.category_id, // flatten category_id and franchise_id
-						franchise_id: item.base_items?.franchise_id,
-					}));
-
-					// sift the menu items + rules into their respective base items as per the BaseItem interface
-					const menu: MenuItem[] = baseItemData.map((baseItem: any) => ({
-						...baseItem,
-						variants: menuItemData.filter(
-							(item: any) => item.base_item_id === baseItem.base_item_id,
-						),
-						rules: rules.filter(
-							(rule: Rule) => rule.base_item_id === baseItem.base_item_id,
-						),
-					}));
-
-					// put the rules into the respective categories
-					const categories = categoryData.map((category: any) => ({
-						...category,
-						rules: rules.filter(
-							(rule: Rule) => rule.category_id === category.category_id,
-						),
-					}));
-
-					// set the menu data
 					set(
 						{
-							items: menu as MenuItem[],
-							categories: categories as unknown as Category[],
-							components: components as unknown as Component[],
+							items,
+							categories,
+							rules,
+							components,
 						},
 						false,
 						"refreshLocalMenu",
 					);
 
+					if (!__zorgoPromoScheduleTicker) {
+						__zorgoPromoScheduleTicker = setInterval(() => {
+							const dbPromos = PromotionStore.getState().dbActivePromotions;
+							if (!dbPromos.length) return;
+							const tickPlatform = getCurrentMenuPlatform();
+							const tickLocationId =
+								useLocationStore.getState().selectedLocation?.location_id ??
+								undefined;
+							const tickActive = filterBySchedule(
+								dbPromos,
+								tickPlatform,
+								tickLocationId,
+								new Date(),
+							);
+							const prev = PromotionStore.getState().activePromotions;
+							const changed =
+								tickActive.length !== prev.length ||
+								tickActive.some((p, i) => p.id !== prev[i]?.id);
+							if (changed) get().refreshLocalMenu();
+						}, 60_000);
+					}
+
 					LogStore.getState().info(
 						"[Menu] Refreshed: " +
-							menu.length +
+							items.length +
 							" items, " +
 							categories.length +
 							" categories",
@@ -604,6 +482,47 @@ const MenuStore = create<MenuState>()(
 					});
 				},
 
+				promotionsChangeListener: () => {
+					const franchiseId = get().franchiseId;
+					if (!franchiseId) return;
+
+					if (__zorgoPromotionsChannel) {
+						try {
+							__zorgoPromotionsChannel.unsubscribe?.();
+						} catch {}
+						try {
+							(supabase as any).removeChannel?.(__zorgoPromotionsChannel);
+						} catch {}
+						__zorgoPromotionsChannel = null;
+					}
+
+					const channel = supabase
+						.channel(`promotions-changes-${franchiseId}`)
+						.on(
+							"postgres_changes",
+							{
+								event: "*",
+								schema: "public",
+								table: "promotions",
+								filter: `franchise_id=eq.${franchiseId}`,
+							},
+							async () => {
+								const { data } = await supabase
+									.from("promotions")
+									.select("*")
+									.eq("is_active", true)
+									.eq("franchise_id", franchiseId);
+								PromotionStore.setState({
+									dbActivePromotions: (data || []) as any[],
+								});
+								get().refreshLocalMenu();
+							},
+						)
+						.subscribe();
+
+					__zorgoPromotionsChannel = channel;
+				},
+
 				cleanup: () => {
 					if (__zorgoMenuRetryTimeout) {
 						clearTimeout(__zorgoMenuRetryTimeout);
@@ -617,6 +536,19 @@ const MenuStore = create<MenuState>()(
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
 						} catch {}
 						__zorgoMenuChannel = null;
+					}
+					if (__zorgoPromotionsChannel) {
+						try {
+							__zorgoPromotionsChannel.unsubscribe?.();
+						} catch {}
+						try {
+							(supabase as any).removeChannel?.(__zorgoPromotionsChannel);
+						} catch {}
+						__zorgoPromotionsChannel = null;
+					}
+					if (__zorgoPromoScheduleTicker) {
+						clearInterval(__zorgoPromoScheduleTicker);
+						__zorgoPromoScheduleTicker = null;
 					}
 				},
 
@@ -677,6 +609,5 @@ const MenuStore = create<MenuState>()(
 // Selectors / hooks
 // -----------------------------------------------------------------
 export const useGetMenu = () => MenuStore((state) => state.items);
-export const useGetCategoryData = () => MenuStore((state) => state.categories);
 
 export default MenuStore;

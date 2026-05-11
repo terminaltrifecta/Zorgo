@@ -133,6 +133,26 @@ const PosTelemetryContent = z.object({
 	command_type: DiagnosticContextSchema.shape.command_type.optional(),
 });
 
+const PosPaymentFailedContent = z.object({
+	message: z.string(),
+	code: z.string().nullable().optional(),
+	declineCode: z.string().nullable().optional(),
+	type: z.string().nullable().optional(),
+	phase: z.enum([
+		"create_payment_intent",
+		"retrieve_payment_intent",
+		"collect_payment_method",
+		"confirm_payment_intent",
+		"unexpected",
+	]),
+	orderId: z.number().optional(),
+	paymentIntentId: z.string().nullable().optional(),
+	readerSerialNumber: z.string().nullable().optional(),
+	amountCents: z.number().nullable().optional(),
+	createdAt: z.string(),
+	raw: z.record(z.string(), z.unknown()).nullable().optional(),
+});
+
 // ── The single source of truth: event name -> content schema ──
 
 export const interactionEvents = {
@@ -145,6 +165,7 @@ export const interactionEvents = {
 	order_placed: OrderPlacedContent,
 	order_completed: OrderCompletedContent,
 	pos_telemetry: PosTelemetryContent,
+	pos_payment_failed: PosPaymentFailedContent,
 
 	// ── Agent events ──
 

@@ -16,23 +16,21 @@ import {
 	OrderComponent,
 	RuleSelection,
 	Selection,
-	getPromoDiscount,
+	Promotion,
+	calculatePromoDiscount,
 	getOrderCharges,
 } from "@zorgo/universal";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
-import {
-	ItemVariant,
-	SelectedComponent,
-	SelectedItem,
-} from "@zorgo/universal";
+import { ItemVariant, SelectedComponent, SelectedItem } from "@zorgo/universal";
 import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import {
+	CHECKOUT_MARKETING_CHANNELS,
 	getFranchiseIdForLocation,
-	subscribeCustomerFromCheckout,
+	upsertMarketingConsent,
 } from "@zorgo/backend/messaging";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -180,9 +178,12 @@ export const createCustomer = async (
 	if (customerError) throw customerError;
 
 	if (customer.allow_marketing === true && franchiseId) {
-		await subscribeCustomerFromCheckout({
+		await upsertMarketingConsent({
 			franchiseId,
 			customerId: customerResult.customer_id,
+			channels: CHECKOUT_MARKETING_CHANNELS,
+			status: "subscribed",
+			consentSource: "checkout_checkbox",
 			supabaseClient: supabase,
 		});
 	}
@@ -195,22 +196,109 @@ export const createCustomer = async (
  * pickup time is sent as Unix epoch seconds (values well above any minute count).
  */
 const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
+const RESERVED_GUEST_PHONE_NUMBER = 0;
+
+function parsePhoneNumber(
+	phone: string | number | null | undefined,
+): number | null {
+	if (phone == null) return null;
+	const digits = String(phone).replace(/\D/g, "");
+	if (!digits) return null;
+	const parsed = Number.parseInt(digits, 10);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function isGuestCustomer(
+	customer: Partial<Customer> | null | undefined,
+): boolean {
+	if (!customer) return false;
+
+	const firstName = String(customer.first_name ?? "")
+		.trim()
+		.toLowerCase();
+	const lastName = String(customer.last_name ?? "")
+		.trim()
+		.toLowerCase();
+	const phoneNumber = parsePhoneNumber(customer.phone);
+
+	return (
+		customer.customer_id === 0 ||
+		phoneNumber === RESERVED_GUEST_PHONE_NUMBER ||
+		(firstName === "guest" && lastName === "customer") ||
+		(firstName === "customer" && lastName === "customer")
+	);
+}
+
+export async function getGuestCustomerId(
+	supabaseClient: SupabaseClient | any = supabase,
+): Promise<number> {
+	const { data, error } = await supabaseClient
+		.from("customers")
+		.select("customer_id")
+		.eq("phone_number", RESERVED_GUEST_PHONE_NUMBER)
+		.order("customer_id", { ascending: true })
+		.limit(1)
+		.single();
+
+	if (error || !data?.customer_id) {
+		throw error ?? new Error("Reserved guest customer was not found.");
+	}
+
+	return data.customer_id;
+}
 
 // this is a temporary slop function
 // to get rid of the 7 pm error on all
 // new orders. i know its bad but its just
 // so they stop shitting their pants complaining
-function orderTimeRequestedToDbTimestamptz(
-	timeRequested: number | undefined | null,
+export function orderTimeRequestedToDbTimestamptz(
+	timeRequested: number | string | Date | undefined | null,
 	placedAt: Date,
 ): string | null {
 	if (timeRequested == null || timeRequested === 0) {
 		return null;
 	}
-	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
-		return new Date(timeRequested * 1000).toISOString();
+
+	if (timeRequested instanceof Date) {
+		return Number.isNaN(timeRequested.getTime())
+			? null
+			: timeRequested.toISOString();
 	}
-	return addMinutes(placedAt, timeRequested).toISOString();
+
+	if (typeof timeRequested === "string") {
+		const trimmed = timeRequested.trim();
+		if (!trimmed || trimmed === "0") return null;
+
+		const numericValue = Number(trimmed);
+		if (Number.isFinite(numericValue)) {
+			timeRequested = numericValue;
+		} else {
+			const parsedDate = new Date(trimmed);
+			return Number.isNaN(parsedDate.getTime())
+				? null
+				: parsedDate.toISOString();
+		}
+	}
+
+	if (!Number.isFinite(timeRequested)) {
+		return null;
+	}
+
+	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
+		const requestedDate = new Date(timeRequested * 1000);
+		return Number.isNaN(requestedDate.getTime())
+			? null
+			: requestedDate.toISOString();
+	}
+
+	if (timeRequested <= 0) {
+		return null;
+	}
+
+	const requestedDate = addMinutes(placedAt, timeRequested);
+	return Number.isNaN(requestedDate.getTime())
+		? null
+		: requestedDate.toISOString();
 }
 
 export async function processOrderToDatabase(
@@ -218,29 +306,41 @@ export async function processOrderToDatabase(
 	supabase: any,
 ): Promise<Order> {
 	try {
-		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } = await calculateOrderTotal(order, 0.06, supabase);
+		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } =
+			await calculateOrderTotal(order, 0.06, supabase);
 
-		console.log("deconstructed params from calculateOrderTotal", JSON.stringify({ total, subtotal, discount, discountedSubtotal, serviceFee, tax }));
-
+		console.log(
+			"deconstructed params from calculateOrderTotal",
+			JSON.stringify({
+				total,
+				subtotal,
+				discount,
+				discountedSubtotal,
+				serviceFee,
+				tax,
+			}),
+		);
 
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
-		const franchiseIdForConsent = shouldOptInMarketing
-			? await getFranchiseIdForLocation({
-					locationId: order.location_id,
-					supabaseClient: supabase,
-				})
-			: null;
+		const phoneNumber = parsePhoneNumber(order.customer.phone);
+
+		if (isGuestCustomer(order.customer)) {
+			customerId = await getGuestCustomerId(supabase);
+		}
 
 		if (!customerId) {
 			// if they didn't provide an id
 			// see if there is one associated with the phone number
-			const { data: existingCustomer } = await supabase
-				.from("customers")
-				.select("customer_id")
-				.eq("phone_number", order.customer.phone)
-				.single();
+			const { data: existingCustomer } =
+				phoneNumber == null
+					? { data: null }
+					: await supabase
+							.from("customers")
+							.select("customer_id")
+							.eq("phone_number", phoneNumber)
+							.single();
 
 			if (existingCustomer) {
 				customerId = existingCustomer.customer_id;
@@ -249,7 +349,7 @@ export async function processOrderToDatabase(
 				const newCustomerData: Record<string, any> = {
 					first_name: order.customer.first_name,
 					last_name: order.customer.last_name,
-					phone_number: order.customer.phone,
+					phone_number: phoneNumber,
 					email: order.customer.email,
 				};
 				const { data: newCustomer, error: customerError } = await supabase
@@ -263,10 +363,22 @@ export async function processOrderToDatabase(
 			}
 		}
 
-		if (shouldOptInMarketing && customerId && franchiseIdForConsent) {
-			await subscribeCustomerFromCheckout({
-				franchiseId: franchiseIdForConsent,
+		if (shouldOptInMarketing && customerId) {
+			const franchiseId = await getFranchiseIdForLocation({
+				locationId: order.location_id,
+				supabaseClient: supabase,
+			});
+
+			if (!franchiseId) {
+				throw new Error("Failed to get franchise ID for location");
+			}
+
+			await upsertMarketingConsent({
+				franchiseId,
 				customerId,
+				channels: CHECKOUT_MARKETING_CHANNELS,
+				status: "subscribed",
+				consentSource: "checkout_checkbox",
 				supabaseClient: supabase,
 			});
 		}
@@ -684,7 +796,7 @@ async function _processOrderItem(
 	return orderItemId as number;
 }
 
-async function processOrderItem(
+export async function processOrderItem(
 	supabase: any,
 	orderId: number,
 	orderItem: OrderItem,
@@ -710,11 +822,11 @@ async function processOrderItem(
 	// insert order item components
 	const components = orderItem.components
 		? orderItem.components.map((component) => ({
-			order_item_id: orderItemId,
-			component_id: component.id,
-			quantity_servings: component.quantity_servings,
-			is_base: component.is_base,
-		}))
+				order_item_id: orderItemId,
+				component_id: component.id,
+				quantity_servings: component.quantity_servings,
+				is_base: component.is_base,
+			}))
 		: [];
 
 	const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -731,34 +843,34 @@ async function processOrderItem(
 
 	orderItem.selections
 		? orderItem.selections.map((rule) =>
-			rule.selections.map((selection) => {
-				if (selection.type === "item") {
-					selectedItems.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id || 0,
-						quantity: selection.quantity,
-						upcharge: selection.upcharge,
-						item: {
-							item_id: selection.id,
-							name: selection.name,
-							price: selection.upcharge,
-						},
-					});
-				} else if (selection.type === "component") {
-					selectedComponents.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id || 0,
-						quantity: selection.quantity,
-						upcharge: selection.upcharge,
-						component: {
-							//maybe get rid of entire component object here
-							component_id: selection.id,
-							name: selection.name,
-						},
-					});
-				}
-			}),
-		)
+				rule.selections.map((selection) => {
+					if (selection.type === "item") {
+						selectedItems.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							item: {
+								item_id: selection.id,
+								name: selection.name,
+								price: selection.upcharge,
+							},
+						});
+					} else if (selection.type === "component") {
+						selectedComponents.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							component: {
+								//maybe get rid of entire component object here
+								component_id: selection.id,
+								name: selection.name,
+							},
+						});
+					}
+				}),
+			)
 		: [];
 
 	// push selected items and components to the database
@@ -900,8 +1012,6 @@ export async function sendOrderConfirmation({
 	}
 }
 
-
-
 export async function getItemPrices(
 	itemIds: number[],
 ): Promise<Map<number, number>> {
@@ -1007,13 +1117,75 @@ export async function getItemDisplayNames(
 }
 
 // === STRIPE/PAYMENT OPERATIONS ===
+async function getPromotionsFromOrder(
+	order: Order,
+	supabaseClient: SupabaseClient,
+) {
+	const promoCode = order.promo_code?.trim() || null;
+	const promotionIds = Array.from(
+		new Set([
+			...order.items.flatMap((item) =>
+				item.applied_promo_id ? [item.applied_promo_id] : [],
+			),
+			...(promoCode && Number.isFinite(Number(promoCode))
+				? [Number(promoCode)]
+				: []),
+		]),
+	).filter(Number.isFinite);
+
+	// no promos to return
+	if (promotionIds.length === 0 && !promoCode) return [];
+
+	const [promosByIdResult, promosByCodeResult] = await Promise.all([
+		promotionIds.length > 0
+			? supabaseClient
+					.from("promotions")
+					.select("*")
+					.in("id", promotionIds)
+					.eq("is_active", true)
+			: Promise.resolve({ data: [], error: null }),
+		promoCode
+			? supabaseClient
+					.from("promotions")
+					.select("*")
+					.eq("promo_code", promoCode)
+					.eq("is_active", true)
+			: Promise.resolve({ data: [], error: null }),
+	]);
+
+	if (promosByIdResult.error) throw promosByIdResult.error;
+	if (promosByCodeResult.error) throw promosByCodeResult.error;
+
+	const promosFromDb = [
+		...(promosByIdResult.data ?? []),
+		...(promosByCodeResult.data ?? []),
+	].reduce<Promotion[]>((acc, promo) => {
+		if (!acc.some((p) => p.id === promo.id)) acc.push(promo as Promotion);
+		return acc;
+	}, []);
+
+	if (!promosFromDb || promosFromDb.length === 0) {
+		console.error("Attached promotions not found in database", {
+			promotionIds,
+			promoCode,
+		});
+		return [];
+	}
+
+	return promosFromDb;
+}
+
 /**
  * Calculate the total price which needs to be paid for an order.
  * @param order the order whose total is being calculated
  * @param taxRate a rate greater than 1; 1.06 for a 6% tax rate
  * @returns the total price which needs to be paid
  */
-export async function calculateOrderTotal(order: Order, taxRate: number, supabaseClient?: SupabaseClient): Promise<{
+export async function calculateOrderTotal(
+	order: Order,
+	taxRate: number,
+	supabaseClient?: SupabaseClient,
+): Promise<{
 	total: number;
 	subtotal: number;
 	discount: number;
@@ -1021,26 +1193,52 @@ export async function calculateOrderTotal(order: Order, taxRate: number, supabas
 	serviceFee: number;
 	tax: number;
 }> {
+	const db = supabaseClient ?? supabase;
 	const subtotal = await calculateOrderSubtotal(order);
-	const discount = await getPromoDiscount(subtotal, order, supabaseClient);
 
-	const discountedSubtotal = subtotal - discount.discount;
-	const tax = Math.round(discountedSubtotal * taxRate)
+	const currentDate = new Date();
+	let discount = 0;
 
-	const serviceFee = order.method_id === 2
-		? Math.floor(discountedSubtotal * 0.02)
-		: calculateApplicationFee(discountedSubtotal, order.method_id);
+	// if they have attached promos, resolve them
+	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
+		const promotions = await getPromotionsFromOrder(order, db);
+
+		if (order.promo_code) {
+			const orderPromo = promotions.find(
+				(p) => p.promo_code === order.promo_code || String(p.id) === order.promo_code,
+			);
+			if (orderPromo) discount = calculatePromoDiscount(orderPromo, order, currentDate);
+		} else {
+			// For item promos, call calculatePromoDiscount once per unique promo against the
+			// full order so order-level conditions (min_purchase_amount) are evaluated correctly.
+			const uniquePromoIds = [
+				...new Set(order.items.map((i) => i.applied_promo_id).filter(Boolean)),
+			];
+			for (const promoId of uniquePromoIds) {
+				const promo = promotions.find((p) => p.id === promoId);
+				if (promo) discount += calculatePromoDiscount(promo, order, currentDate);
+			}
+		}
+	}
+
+	const discountedSubtotal = subtotal - discount;
+	const tax = Math.round(discountedSubtotal * taxRate);
+
+	const serviceFee =
+		order.method_id === 2
+			? Math.floor(discountedSubtotal * 0.02)
+			: calculateApplicationFee(discountedSubtotal, order.method_id);
 
 	const total = discountedSubtotal + tax + serviceFee;
 
 	return {
 		total,
 		subtotal,
-		discount: discount.discount,
+		discount: discount,
 		discountedSubtotal,
 		serviceFee,
 		tax,
-	}
+	};
 }
 
 export async function calculateOrderSubtotal(order: Order): Promise<number> {
@@ -1071,7 +1269,6 @@ export async function calculateOrderSubtotal(order: Order): Promise<number> {
 	return Math.floor(subtotal);
 }
 
-
 export function calculateApplicationFee(
 	amount: number,
 	methodId: number,
@@ -1095,30 +1292,41 @@ export function calculateApplicationFee(
 export function allocateChargeLegs(
 	chargeAmount: number,
 	order: Order,
-	settledCharges: Charge[]
+	settledCharges: Charge[],
 ): { chargeSubtotal: number; chargeTax: number; chargeFee: number } {
-	const subtotalAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.subtotal ?? 0), 0);
-	const taxAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.tax ?? 0), 0);
-	const feeAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.service_fee ?? 0), 0);
+	const subtotalAlreadyCharged = settledCharges.reduce(
+		(sum, c) => sum + (c.subtotal ?? 0),
+		0,
+	);
+	const taxAlreadyCharged = settledCharges.reduce(
+		(sum, c) => sum + (c.tax ?? 0),
+		0,
+	);
+	const feeAlreadyCharged = settledCharges.reduce(
+		(sum, c) => sum + (c.service_fee ?? 0),
+		0,
+	);
 
 	const effectiveSubtotal = (order.subtotal ?? 0) - (order.discount ?? 0);
 
 	let remaining = chargeAmount;
 
-	const chargeSubtotal = Math.min(remaining, effectiveSubtotal - subtotalAlreadyCharged);
+	const chargeSubtotal = Math.min(
+		remaining,
+		effectiveSubtotal - subtotalAlreadyCharged,
+	);
 	remaining -= chargeSubtotal;
 
 	const chargeTax = Math.min(remaining, (order.tax ?? 0) - taxAlreadyCharged);
 	remaining -= chargeTax;
 
-	const chargeFee = Math.min(remaining, (order.service_fee ?? 0) - feeAlreadyCharged);
+	const chargeFee = Math.min(
+		remaining,
+		(order.service_fee ?? 0) - feeAlreadyCharged,
+	);
 
 	return { chargeSubtotal, chargeTax, chargeFee };
 }
-
-
-
-
 
 /**
  * Calculate charges for an order or partial payment.
@@ -1144,10 +1352,13 @@ export async function calculateCharges(
 	let discount = 0;
 	if (order.method_id !== 3) {
 		// only apply promotion for online orders
-		const { discount: promoDiscount } = await getPromoDiscount(subtotal, order, supabaseClient);
+		const { discount: promoDiscount } = await calculateOrderTotal(
+			order,
+			0.06,
+			supabaseClient,
+		);
 		discount = promoDiscount;
 	}
-
 
 	console.log(
 		`[PAYMENT] Discount: $${discount / 100}, Subtotal: $${subtotal / 100}`,
@@ -1193,9 +1404,8 @@ export function getSettledCharges(order: Order) {
 
 export function getAmountAlreadyPaid(settledCharges: Charge[]) {
 	return settledCharges.reduce(
-		(sum, c) =>
-			sum + (Number(c.total ?? 0) - Number(c.tip ?? 0)),
-		0
+		(sum, c) => sum + (Number(c.total ?? 0) - Number(c.tip ?? 0)),
+		0,
 	);
 }
 
@@ -1203,11 +1413,18 @@ export function getRemainingBalance(order: Order, amountAlreadyPaid: number) {
 	return order.total! - amountAlreadyPaid;
 }
 
-export function getChargeAmount(amount: number | undefined, remainingBalance: number) {
+export function getChargeAmount(
+	amount: number | undefined,
+	remainingBalance: number,
+) {
 	return amount ? Math.min(amount, remainingBalance) : remainingBalance;
 }
 
-export async function trackOrderCompleted(supabase: any, orderId: number, paymentMethod: string) {
+export async function trackOrderCompleted(
+	supabase: any,
+	orderId: number,
+	paymentMethod: string,
+) {
 	const { data: orderPlacedInteraction } = await supabase
 		.from("interactions")
 		.select("anonymous_id, customer_id, franchise_id, location_id")
@@ -1236,15 +1453,17 @@ export async function trackOrderCompleted(supabase: any, orderId: number, paymen
 	);
 }
 
-export async function updateOrderStatus(supabase: any, orderId: number, isFullyPaid: boolean) {
+export async function updateOrderStatus(
+	supabase: any,
+	orderId: number,
+	isFullyPaid: boolean,
+) {
 	const { error } = await supabase
 		.from("orders")
 		.update({ order_status: isFullyPaid ? 6 : 7 })
 		.eq("order_id", orderId);
 	if (error) console.error("[PAYMENT] Failed to update order status:", error);
 }
-
-
 
 export async function createPaymentIntent(
 	amount: number,

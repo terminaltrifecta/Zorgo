@@ -66,6 +66,8 @@ export default function LastMinuteAddOnsModal({
   const handleAddToCart = (item: MenuItemData) => {
     const orderedItem: OrderItem = {
       item_id: item.item_id,
+      base_item_id: item.base_item_id,
+      category_id: item.category_id,
       name: item.name,
       quantity: quantity,
       price: price,

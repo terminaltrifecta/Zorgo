@@ -13,6 +13,7 @@ import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantM
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
+import { BlastModal } from "@/app/(dashboard)/promotions/components/BlastModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
@@ -42,6 +43,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     RULE_MODAL: RuleModal,
     CATEGORY_MODAL: CategoryModal,
     PROMOTION_MODAL: PromotionModal,
+    BLAST_MODAL: BlastModal,
     COMPONENT_MODAL: ComponentModal,
     LOCATION_MODAL: LocationModal,
     CONFIRMATION_MODAL: ConfirmationModal,
@@ -91,6 +93,13 @@ export function openPromotionModal(promotionId?: number) {
     useModalStore.getState().openModal({
         type: "PROMOTION_MODAL",
         props: { promotionId },
+    });
+}
+
+export function openBlastModal() {
+    useModalStore.getState().openModal({
+        type: "BLAST_MODAL",
+        props: {},
     });
 }
 

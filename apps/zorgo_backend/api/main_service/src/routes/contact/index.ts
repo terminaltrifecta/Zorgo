@@ -97,6 +97,7 @@ router.post("/quote", express.json(), async (req: any, res: any) => {
 
   const body = req.body
   if (!isValidFoodTruckQuoteBody(body)) {
+    console.error("[contact/quote] Unsupported quote body", body)
     return res.status(400).json({ error: "Unsupported quote type" })
   }
 
@@ -111,9 +112,21 @@ router.post("/quote", express.json(), async (req: any, res: any) => {
       html: buildFoodTruckQuoteEmail(body),
     })
 
-    if (error) return res.status(500).json({ error })
+    if (error) {
+      console.error("[contact/quote] Resend send failed", {
+        email,
+        recipient: FOOD_TRUCK_EMAIL,
+        resendError: error,
+      })
+      return res.status(500).json({ error: "Email send failed", details: error })
+    }
     return res.status(200).json({ success: true })
-  } catch {
+  } catch (err) {
+    console.error("[contact/quote] Unexpected send exception", {
+      email,
+      recipient: FOOD_TRUCK_EMAIL,
+      error: err,
+    })
     return res.status(500).json({ error: "Internal server error" })
   }
 })

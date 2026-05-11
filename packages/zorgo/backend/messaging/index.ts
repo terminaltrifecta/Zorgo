@@ -55,7 +55,6 @@ export {
 	getSubscribedCustomerIds,
 	hasActiveMarketingConsent,
 	upsertMarketingConsent,
-	subscribeCustomerFromCheckout,
 	unsubscribeCustomerFromSms,
 	getFranchiseIdsForTwilioPhoneNumber,
 } from "./services/marketingConsent";

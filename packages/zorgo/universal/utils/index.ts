@@ -2,8 +2,11 @@ export {
 	calculateOrderTotal,
 	calculateItemPrice,
 	aggergateCharges,
-	getPromoDiscount,
+	getBestPromoDiscount,
 	calculatePromoDiscount,
+	type AppliedItemPromotionDiscount,
+	classifyPromotion,
+	type PromotionClass,
 	TAX_RATE,
 	SERVICE_FEE_RATE,
 	calculateDisplayTotalBeforeTip,
@@ -13,6 +16,13 @@ export * from "./supabase";
 export { getOrder, getOrderCharges, getOrderMethod } from "./orderUtils";
 export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
 export { localDayOrderBounds } from "./ordersTimeRange";
+export {
+	fitPromosToMenu,
+	getMenu,
+	getMenuExclusions,
+	type Menu,
+	type MenuIds as MenuExclusionIds,
+} from "./menuUtils";
 export {
 	menuItemNameToSlug,
 	buildSlugParam,
@@ -25,7 +35,24 @@ export {
 } from "./menuSlugs";
 
 export { default as testOrder } from "./testOrder.json";
+export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 export {
-	trackPosTelemetry,
-	type PosTelemetryArea,
-} from "./trackPosTelemetry";
+	VisibilityConditionError,
+	createVisibilityAlwaysNode,
+	buildVisibilityEvaluationContext,
+	createVisibilityConditionDocument,
+	createVisibilityGroupNode,
+	createVisibilityNeverNode,
+	createVisibilityRuleNode,
+	createVisibilityNodeId,
+	describeVisibilityConditionGroup,
+	evaluateVisibilityCondition,
+	getDayOperatorOptions,
+	getPlatformOperatorOptions,
+	getVisibilityDayOptions,
+	getVisibilityPlatformOptions,
+	getVisibilityRuleVariableOptions,
+	getTimeOperatorOptions,
+	summarizeVisibilityCondition,
+	validateVisibilityConditionDocument,
+} from "./visibilityConditions";

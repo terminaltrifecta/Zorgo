@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Platforms } from "./interfaces";
 
 export const ReceiptConfigSchema = z.object({
 	global: z
@@ -30,18 +31,38 @@ export const ReceiptConfigSchema = z.object({
 		})
 		.prefault({}),
 
-	footer: z
+		footer: z
 		.object({
 			show_tax_breakdown: z.boolean().default(true),
+			show_subtotal: z.boolean().default(true),
+			show_tax: z.boolean().default(true),
+			show_service_fee: z.boolean().default(false),
+			show_tip: z.boolean().default(true),
+			show_suggested_tips: z.boolean().default(false),
+			/** Guest / cardholder copy: suggested tips with mark boxes, custom tip & total write-in lines, and signature agreement. */
+			show_customer_signature: z.boolean().default(false),
+			show_grand_total: z.boolean().default(true),
+			total_line_label: z.string().max(24).default("Total"),
+			suggested_tip_percentages: z
+				.array(z.number().min(0).max(1))
+				.default([0.2, 0.15, 0.1]),
 			custom_message: z.string().max(200).optional().default(""),
+			customer_signature_agreement: z
+				.string()
+				.max(300)
+				.default(
+					"I agree to pay the above amount per the cardholder and/or merchant agreement",
+				),
 		})
 		.prefault({}),
 });
 
+export const ReceiptType = z.enum(["kitchen", "merchant", "customer"]);
+
 export const ReceiptSchema = z.object({
 	id: z.uuid().optional(),
 	franchise_id: z.number().default(-1),
-	type: z.enum(["kitchen", "customer"]).default("kitchen"), // shown in dropdown
+	type: ReceiptType.default("kitchen"), // shown in dropdown
 	config: ReceiptConfigSchema.prefault({}),
 });
 
@@ -89,6 +110,7 @@ export const OrderItemSchema = z.object({
 	quantity: z.number(),
 	price: z.number(),
 	order_item_id: z.number().nullish(),
+	status: z.enum(["removed"]).nullish(),
 	category_id: z.number().nullish(),
 	category_name: z.string().nullish(),
 	is_catering: z.boolean().nullish(),
@@ -192,7 +214,7 @@ export const InteractionContentSchema = z.record(z.string(), z.any());
 export type InteractionContent = z.infer<typeof InteractionContentSchema>;
 
 export const InteractionSignatureSchema = z.object({
-	project_id: z.string().min(1), // e.g., "kiosk", "website", "pos"
+	project_id: z.enum(Platforms), // e.g., "kiosk", "website", "pos"
 	device_id: z.string().optional(), // From DeviceStore (for shared hardware)
 	anonymous_id: z.string().optional(), // From WebsiteCoreStore (for personal browsers)
 	session_id: z.string().min(1),

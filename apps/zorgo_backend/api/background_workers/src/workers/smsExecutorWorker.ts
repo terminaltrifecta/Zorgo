@@ -78,6 +78,7 @@ export async function handleOutboundSms(
 		customerId: payload.customerId,
 		firstName: payload.firstName ?? null,
 		traits,
+		promotionId: payload.promotionId ?? null,
 	});
 
 	// 5. Format hook + core

@@ -1,9 +1,13 @@
-import { SupabaseClient } from "@supabase/supabase-js";
-import { Charge, Order, OrderItem, Promotion } from "../interfaces";
-import { supabase as defaultSupabase } from "./supabase";
-import { calculatePromoDiscount } from "./orderUtils";
+import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
+import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
+import { getOrderMethod } from "./orderUtils";
 
-export { isPromotionScheduleActive, calculatePromoDiscount, getPromotionDescription } from "./orderUtils";
+export interface AppliedItemPromotionDiscount {
+	itemIndex: number;
+	itemId: number;
+	promotionId: number;
+	discount: number;
+}
 
 /** Same as CartPage: tax and service fee rates for display total. */
 export const TAX_RATE = 0.06;
@@ -19,17 +23,19 @@ export function calculateDisplayTotalBeforeTip(
 	discountCents: number,
 ): number {
 	const discountedSubtotalCents = subtotalCents - discountCents;
-	const websiteMarkupCents = Math.floor(discountedSubtotalCents * SERVICE_FEE_RATE);
+	const websiteMarkupCents = Math.floor(
+		discountedSubtotalCents * SERVICE_FEE_RATE,
+	);
 	const taxCents = Math.round(discountedSubtotalCents * TAX_RATE);
 	return discountedSubtotalCents + websiteMarkupCents + taxCents;
 }
 
-export function calculateOrderTotal(order: Order) {
-	const subtotal = order.items.reduce((total, item) => {
-		// Calculate base item price
+export function calculateOrderTotal(
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
+) {
+	const subtotal = order.items.filter(item => item.status !== "removed").reduce((total, item) => {
 		const basePrice = item.price;
 
-		// Add selection upcharges
 		const selectionsTotal =
 			item.selections?.reduce((ruleSum, ruleSelection) => {
 				return (
@@ -48,11 +54,22 @@ export function calculateOrderTotal(order: Order) {
 	return Math.floor(subtotal) as number;
 }
 
-export function calculateItemPrice(item: OrderItem): number {
-	// Calculate base item price
-	const basePrice = item.price || 0; // if there are no items i guess
+export function calculateDiscountedOrderSubtotal(
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
+	orderDiscountCents = 0,
+): number {
+	const subtotal = calculateOrderTotal(order);
+	const itemDiscountCents = order.items.reduce(
+		(sum, item) => sum + (item.discount_amount ?? 0),
+		0,
+	);
 
-	// Add selection upcharges
+	return Math.max(0, subtotal - itemDiscountCents - orderDiscountCents);
+}
+
+export function calculateItemPrice(item: OrderItem): number {
+	const basePrice = item.price || 0;
+
 	const selectionsTotal =
 		item.selections?.reduce((ruleSum, ruleSelection) => {
 			return (
@@ -66,6 +83,11 @@ export function calculateItemPrice(item: OrderItem): number {
 	const itemTotal = (basePrice + selectionsTotal) * item.quantity;
 
 	return itemTotal;
+}
+
+/** Completed / captured charges only (matches POS order summary and payment math). */
+export function getSuccessfulCharges(charges: Charge[]): Charge[] {
+	return (charges ?? []).filter((c) => c.charge_status === 1);
 }
 
 // Aggregates multiple charges into a single "main" charge by summing numeric fields.
@@ -94,120 +116,244 @@ export function aggergateCharges(charges: Charge[]): Charge {
 	);
 }
 
-export async function getPromoDiscount(
-	amount: number,
-	order: Order,
-	supabaseOverride?: SupabaseClient,
-): Promise<{ promo?: Promotion; discount: number }> {
-	const supabase = supabaseOverride || defaultSupabase;
-
-	// 1. Get franchise_id from location_id
-	const { data: locationData, error: locationError } = await supabase
-		.from("locations")
-		.select("franchise_id")
-		.eq("location_id", order.location_id)
-		.single();
-
-	if (locationError || !locationData) {
-		console.error("Error fetching franchise_id for location:", locationError);
-		return { discount: 0 };
+/**
+ * Computes discount in cents for one promotion given full order context and a reference timestamp.
+ * Strictly pure: does not use `new Date()`.
+ */
+export function calculatePromoDiscount(
+	promo: Promotion,
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
+	currentDate: Date,
+): number {
+	if (!order.method_id) {
+		throw new Error("Attach method_id to order to calculate promo discount.");
 	}
 
-	if (order.method_id === 3) {
-		return { discount: 0 }; // skip promo code for pos orders
+	if (!order.location_id) {
+		throw new Error("Attach location_id to order to calculate promo discount.");
 	}
 
-	console.log("locationData", JSON.stringify(locationData, null, 2));
-	const franchiseId = locationData.franchise_id;
+	// 1. Preliminary Status Validations
+	if (!promo.is_active) return 0;
 
-	// 2. Collect all promotion candidates
-	const candidates: Promotion[] = [];
-
-
-	console.log("there exists a promo code", order.promo_code);
-	const { data: manualPromo, error: manualError } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("promo_code", order.promo_code)
-		.eq("franchise_id", franchiseId)
-		.eq("is_active", true)
-		.single();
-
-	if (!manualError && manualPromo) {
-		console.log("manualPromo", JSON.stringify(manualPromo, null, 2));
-		candidates.push(manualPromo as Promotion);
+	// Platform Validation
+	const platform = getOrderMethod(order.method_id).toLowerCase() as Platforms;
+	if (
+		promo.platforms &&
+		promo.platforms.length > 0 &&
+		!promo.platforms.includes(platform)
+	) {
+		return 0;
 	}
 
-
-	// 2b. Fetch automatic promotions
-	const { data: autoPromos, error: autoError } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("is_active", true)
-		.eq("franchise_id", franchiseId)
-		.eq("is_automatic", true);
-
-	if (!autoError && autoPromos) {
-		console.log("autoPromos", JSON.stringify(autoPromos, null, 2));
-		const nowDate = new Date();
-
-		// Filter automatic promotions (date validity and location matching)
-		const filteredAutoPromos = autoPromos?.filter((promo: any) => {
-			// Check date validity
-			console.log(
-				"checking date validity. start date",
-				promo.start_date,
-				"end date",
-				promo.end_date,
-			);
-			if (promo.start_date) {
-				const startDate = new Date(promo.start_date);
-				if (startDate > nowDate) return false;
-				console.log("start date is in the future");
-			}
-			if (promo.end_date) {
-				const endDate = new Date(promo.end_date);
-				if (endDate < nowDate) return false;
-				console.log("end date is in the past");
-			}
-
-			// Check location (global (null) or matching)
-			if (
-				promo.location_id !== null &&
-				promo.location_id !== order.location_id
-			) {
-				console.log("location mismatch");
-				return false;
-			}
-
-			console.log("all checks passed");
-			return true;
-		});
-
-		candidates.push(...(filteredAutoPromos as Promotion[]));
-		console.log("candidates", JSON.stringify(candidates, null, 2));
+	// Location Validation
+	if (promo.location_id && promo.location_id !== order.location_id) {
+		return 0;
 	}
 
-	console.log("autoPromos result:", autoPromos, "error:", autoError);
+	// Date Range Validation
+	if (promo.start_date && isBefore(currentDate, new Date(promo.start_date))) {
+		return 0;
+	}
+	if (promo.end_date && isAfter(currentDate, new Date(promo.end_date))) {
+		return 0;
+	}
 
-	// 3. Evaluate all candidates and find the best discount
-	let bestPromo: Promotion | undefined;
-	let bestDiscount = 0;
+	// Schedule Validation (Intervals & Time Windows)
+	if (promo.schedule_details_json) {
+		const { interval, days, start_time, end_time } =
+			promo.schedule_details_json;
 
-	console.log("best promo", bestPromo)
+		if (
+			interval === "weekly" &&
+			days &&
+			// +1: getDay is 0–6 Sun–Sat; schedule uses 1–7
+			!days.includes(getDay(currentDate) + 1)
+		) {
+			return 0;
+		}
 
-	for (const promo of candidates) {
-		console.log("for loop promo", JSON.stringify(promo, null, 2));
-		const discount = calculatePromoDiscount(promo, amount, order.location_id);
-		console.log("discount", discount);
-		if (discount > bestDiscount) {
-			bestDiscount = discount;
-			bestPromo = promo;
+		const dayStart = startOfDay(currentDate);
+
+		if (start_time) {
+			const windowStart = parse(start_time, "HH:mm", dayStart);
+			if (isBefore(currentDate, windowStart)) return 0;
+		}
+
+		if (end_time) {
+			const windowEnd = parse(end_time, "HH:mm", dayStart);
+			if (isAfter(currentDate, windowEnd)) return 0;
 		}
 	}
 
-	return {
-		promo: bestPromo,
-		discount: bestDiscount,
-	};
+	// 2. Validate Order-Level Minimums
+	const cartSubtotal = calculateOrderTotal(order);
+	if (promo.min_purchase_amount && cartSubtotal < promo.min_purchase_amount)
+		return 0;
+
+	const cartQuantity = order.items.reduce(
+		(sum, item) => sum + item.quantity,
+		0,
+	);
+	if (
+		promo.min_purchase_quantity &&
+		cartQuantity < promo.min_purchase_quantity
+	) {
+		return 0;
+	}
+
+	// 2. Filter Eligible Items (If the promotion is restricted)
+	let eligibleItems = order.items;
+	let targetSubtotal = cartSubtotal;
+
+	if (promo.discount_target_type && promo.discount_target_ids?.length) {
+		eligibleItems = order.items.filter((item) => {
+			if (promo.discount_target_type === "category") {
+				return promo.discount_target_ids!.includes(item.category_id);
+			}
+
+			if (promo.discount_target_type === "item") {
+				return promo.discount_target_ids!.includes(item.base_item_id);
+			}
+
+			if (promo.discount_target_type === "item_variant") {
+				return promo.discount_target_ids!.includes(item.item_id);
+			}
+			return false;
+		});
+		targetSubtotal = eligibleItems.reduce(
+			(sum, item) => sum + calculateItemPrice(item),
+			0,
+		);
+	}
+
+	if (eligibleItems.length === 0) return 0;
+
+	// 3. Calculate Discount Value
+	let discount = 0;
+	if (promo.promotion_type_id === 1) {
+		// Percent Off
+		discount = targetSubtotal * (promo.discount_value / 100);
+	} else if (promo.promotion_type_id === 2) {
+		// Fixed Amount Off
+		discount = promo.discount_value;
+	}
+
+	return Math.min(Math.floor(discount), targetSubtotal);
+}
+
+
+export type PromotionClass = "item" | "order" | "private";
+
+/**
+ * Classifies a promotion by how its discount is applied.
+ * - "item"      → is_automatic + has discount_target_type; discount attaches to specific items
+ * - "order"     → is_automatic + no discount_target_type; discount reduces the whole subtotal
+ * - "private"→ !is_automatic; user-initiated, never auto-applied
+ */
+export function classifyPromotion(promo: Promotion): PromotionClass {
+	if (!promo.is_automatic) return "private";
+	return promo.discount_target_type ? "item" : "order";
+}
+
+/**
+ * Finds the best automatic promotion (order-level or item-level) for the current cart.
+ * Code-gated promos are excluded — they bypass this comparison entirely.
+ *
+ * Returns whichever approach yields the higher total discount:
+ *   - { discount, orderPromo }   — a single order-wide promo won
+ *   - { discount, itemDiscounts } — per-item promos won (best promo per item, unconditional or conditioned)
+ *   - { discount: 0 }            — nothing qualifies
+ */
+export function getBestPromoDiscount(
+	order: (Partial<Order> & { items: OrderItem[] }) | Order,
+	activePromotions: Promotion[],
+	currentDate: Date,
+): {
+	discount: number;
+	orderPromo?: Promotion;
+	itemDiscounts?: AppliedItemPromotionDiscount[];
+} {
+	if (!activePromotions.length) return { discount: 0 };
+
+	// --- Best order-level promo ---
+	let bestOrderPromo: Promotion | undefined;
+	let orderDiscount = 0;
+
+	for (const promo of activePromotions) {
+		if (classifyPromotion(promo) !== "order") continue;
+		const amount = calculatePromoDiscount(promo, order, currentDate);
+		if (amount > orderDiscount) {
+			orderDiscount = amount;
+			bestOrderPromo = promo;
+		}
+	}
+
+	// --- Best item promos (one per item, highest discount wins — unconditional + conditioned) ---
+	const activeItems = order.items.filter((i) => i.status !== "removed");
+	const itemPromos = activePromotions.filter(p => classifyPromotion(p) === "item");
+	const bestItemDiscounts: AppliedItemPromotionDiscount[] = [];
+
+	if (itemPromos.length > 0) {
+		activeItems.forEach((item, itemIndex) => {
+			let topDiscount = 0;
+			let topPromoId: number | undefined;
+
+			for (const promo of itemPromos) {
+				const mockOrder = { ...order, items: [item] };
+				const amount = calculatePromoDiscount(promo, mockOrder, currentDate);
+				if (amount > topDiscount) {
+					topDiscount = amount;
+					topPromoId = promo.id;
+				}
+			}
+
+			if (topDiscount > 0 && topPromoId !== undefined) {
+				bestItemDiscounts.push({
+					itemIndex,
+					itemId: item.item_id,
+					promotionId: topPromoId,
+					discount: topDiscount,
+				});
+			}
+		});
+	}
+
+	const totalItemDiscount = bestItemDiscounts.reduce(
+		(sum, d) => sum + d.discount,
+		0,
+	);
+
+	if (orderDiscount === 0 && totalItemDiscount === 0) return { discount: 0 };
+
+	if (orderDiscount >= totalItemDiscount) {
+		return { discount: orderDiscount, orderPromo: bestOrderPromo };
+	}
+
+	return { discount: totalItemDiscount, itemDiscounts: bestItemDiscounts };
+}
+
+export function filterPromotionByStatus(promos: Promotion[], status: string) {
+	if (status === "all") {
+		return promos;
+	} else if (status === "past") {
+		return promos.filter(
+			(p) => p.end_date && isBefore(new Date(p.end_date!), new Date()),
+		);
+	} else if (status === "active") {
+		return promos.filter(
+			(p) =>
+				p.is_active && // not forced off
+				(!p.start_date || isBefore(new Date(p.start_date!), new Date())) && // has started
+				(!p.end_date || isAfter(new Date(p.end_date!), new Date())), // has not ended
+		);
+	} else if (status === "inactive") {
+		return promos.filter(
+			(p) =>
+				!p.is_active || // forced off
+				isAfter(new Date(p.start_date!), new Date()), // hasn't started yet
+		);
+	}
+
+	return promos;
 }

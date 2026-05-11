@@ -1,15 +1,19 @@
 import { useRouter, useLocalSearchParams, Href } from "expo-router";
-import { Text, View, TouchableOpacity, Image, StyleSheet } from "react-native";
+import { Text, View, Pressable, Image, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import { SessionStore } from "@zorgo/native/store";
+import StripeStore from "@zorgo/native/store/StripeStore";
 
 export default function Failure() {
 	const router = useRouter();
 	const params = useLocalSearchParams<{ orderId?: string }>();
 	const orderId = params.orderId;
+	const paymentFailure = StripeStore((state) => state.lastPaymentFailure);
+	const clearPaymentFailure = StripeStore((state) => state.clearPaymentFailure);
 
 	const handleTryAgain = () => {
+		clearPaymentFailure();
 		if (orderId) {
 			router.push(`/payment?orderId=${orderId}` as Href);
 		} else {
@@ -18,6 +22,7 @@ export default function Failure() {
 	};
 
 	const handleCancel = () => {
+		clearPaymentFailure();
 		useCartStore.getState().resetOrder();
 		SessionStore.getState().resetSession();
 		router.replace("/");
@@ -38,24 +43,38 @@ export default function Failure() {
 				</View>
 
 				<Text className="text-white text-3xl font-bold text-center">
-					Something went wrong with your payment.
+					{paymentFailure?.message || "Something went wrong with your payment."}
 				</Text>
+				{paymentFailure?.code ? (
+					<Text className="text-white text-xl text-center opacity-80">
+						Code: {paymentFailure.code}
+					</Text>
+				) : null}
+				{paymentFailure?.declineCode ? (
+					<Text className="text-white text-lg text-center opacity-70">
+						Decline: {paymentFailure.declineCode}
+					</Text>
+				) : null}
 
 				<View className="w-3/4 gap-2 flex flex-row">
-					<TouchableOpacity
+					<Pressable
 						className="flex-1 p-4 bg-white rounded-lg"
-						onPress={handleTryAgain}>
+						onPress={handleTryAgain}
+						style={({ pressed }) => pressed && { opacity: 0.8 }}
+					>
 						<Text className="text-black text-xl font-bold text-center">
 							Try again
 						</Text>
-					</TouchableOpacity>
-					<TouchableOpacity
+					</Pressable>
+					<Pressable
 						className="flex-1 p-4 bg-black rounded-lg"
-						onPress={handleCancel}>
+						onPress={handleCancel}
+						style={({ pressed }) => pressed && { opacity: 0.8 }}
+					>
 						<Text className="text-white text-xl font-bold text-center">
 							Cancel
 						</Text>
-					</TouchableOpacity>
+					</Pressable>
 				</View>
 			</View>
 		</SafeAreaView>

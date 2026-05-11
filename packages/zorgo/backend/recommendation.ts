@@ -1,4 +1,5 @@
 import {
+	BaseItem,
 	OrderComponent,
 	RecommendationMetadata,
 	RecommendationRequest,
@@ -173,7 +174,7 @@ export async function processRecommendations(
 	const [itemsResult, componentsResult] = await Promise.all([
 		supabase
 			.from("items")
-			.select("item_id, name, price, base_items(base_item_id)")
+			.select("item_id, name, price, base_items(*)")
 			.in("item_id", itemIds),
 
 		supabase
@@ -201,7 +202,7 @@ export async function processRecommendations(
 		{
 			name: string;
 			price: number;
-			base_items?: { base_item_id: number } | { base_item_id: number }[] | null;
+			base_items?: BaseItem[];
 		}
 	>(itemsResult.data.map((row) => [row.item_id, row]));
 
@@ -240,6 +241,8 @@ export async function processRecommendations(
 				base_item_id: baseItem?.base_item_id ?? itemId,
 				item: {
 					item_id: itemId,
+					base_item_id: baseItem?.base_item_id ?? itemId,
+					category_id: baseItem?.category_id ?? null,
 					name: itemRow.name,
 					quantity: 1,
 					price: itemRow.price,

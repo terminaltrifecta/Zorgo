@@ -61,17 +61,7 @@ export default function AuthButtons({
         <div className="flex gap-2 items-center">
             <Menu>
                 <MenuButton className="w-56 hidden lg:flex items-center gap-2 text-md h-9 p-1 px-3 rounded-full opacity-50 hover:opacity-100 transition-all duration-200 outline-none">
-                    {user.user_metadata?.avatar_url ? (
-                        <Image
-                            className="rounded-full aspect-square"
-                            src={user.user_metadata.avatar_url}
-                            alt="Avatar"
-                            width={20}
-                            height={20}
-                        />
-                    ) : (
-                        <UserCircle className="h-5 w-5 text-white/80 shrink-0" />
-                    )}
+                    <UserCircle className="h-5 w-5 text-white/80 shrink-0" />
                     <span className="max-w-[140px] truncate text-white/90">
                         {user.email}
                     </span>
@@ -84,19 +74,10 @@ export default function AuthButtons({
                 >
                     <div className="px-4 py-3 border-b border-white/10">
                         <div className="flex items-center gap-3">
-                            {user.user_metadata?.avatar_url ? (
-                                <Image
-                                    className="rounded-full aspect-square shrink-0"
-                                    src={user.user_metadata.avatar_url}
-                                    alt="Avatar"
-                                    width={32}
-                                    height={32}
-                                />
-                            ) : (
-                                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-                                    <UserCircle className="h-5 w-5 text-white/60" />
-                                </div>
-                            )}
+                            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+                                <UserCircle className="h-5 w-5 text-white/60" />
+                            </div>
+
                             <div className="min-w-0 flex-1">
                                 {displayName && (
                                     <p className="text-sm font-medium text-white truncate">

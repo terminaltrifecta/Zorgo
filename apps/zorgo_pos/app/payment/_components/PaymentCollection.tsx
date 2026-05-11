@@ -10,6 +10,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import StripeStore, {
+	useGetLastPaymentFailure,
 	useGetPaymentStatus,
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
@@ -37,6 +38,7 @@ export default function PaymentCollection({
 }: PaymentCollectionProps) {
 	const router = useRouter();
 	const terminal = useTerminal();
+	const lastPaymentFailure = useGetLastPaymentFailure();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
 	const [isFocused, setIsFocused] = useState(false);
@@ -82,11 +84,13 @@ export default function PaymentCollection({
 			paymentStatus === "requiresAction"
 		) {
 			console.log(`[PaymentCollection] navEffect — status=${paymentStatus}, navigating to /payment/failure`);
-			router.replace("/payment/failure");
+			router.replace(
+				orderId ? `/payment/failure?orderId=${orderId}` : "/payment/failure",
+			);
 		} else {
 			console.log(`[PaymentCollection] navEffect — status=${paymentStatus}, no navigation action`);
 		}
-	}, [paymentStatus, isCollecting, onComplete]);
+	}, [paymentStatus, isCollecting, onComplete, orderId, router, lastPaymentFailure]);
 
 	// Reset payment status when entering the payment page to clear any stale state
 	useFocusEffect(
@@ -101,6 +105,7 @@ export default function PaymentCollection({
 			if (!storeState.isCollecting) {
 				console.log(`[PaymentCollection] useFocusEffect — clearing paymentStatus (was: ${storeState.paymentStatus})`);
 				setPaymentStatus(null);
+				storeState.clearPaymentFailure();
 			} else {
 				console.log(`[PaymentCollection] useFocusEffect — NOT clearing paymentStatus, isCollecting=true`);
 			}

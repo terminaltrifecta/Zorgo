@@ -5,7 +5,9 @@ const BASE_URL = "https://amigosstreettacos.net";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const lastModified = new Date();
-	const menuItems = await getBaseMenuSlugRecordsByApiKey();
+	const menuItems = await getBaseMenuSlugRecordsByApiKey(undefined, {
+		assertUniqueSlugs: false,
+	});
 
 	return [
 		{ url: BASE_URL, lastModified },
@@ -16,7 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		{ url: `${BASE_URL}/privacy`, lastModified },
 		{ url: `${BASE_URL}/terms`, lastModified },
 		...menuItems.map((item) => ({
-			url: `${BASE_URL}/menu/${item.slug}`,
+			url: `${BASE_URL}/menu/${item.baseItemId}`,
 			lastModified,
 		})),
 	];

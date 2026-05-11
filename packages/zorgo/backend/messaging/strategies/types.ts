@@ -30,6 +30,7 @@ export type StrategyRenderContext = {
 	customerId: number;
 	firstName?: string | null;
 	traits: CustomerBehaviorTraits;
+	promotionId?: number | null;
 };
 
 /** Deterministic strategy result before the shared short-link CTA is appended. */

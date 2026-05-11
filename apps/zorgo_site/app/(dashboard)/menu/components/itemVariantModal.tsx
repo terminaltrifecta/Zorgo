@@ -6,6 +6,7 @@ import { PlusIcon, Trash } from "lucide-react";
 import type { ItemVariant } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
+import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
 import { openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/ModalBase";
@@ -31,7 +32,7 @@ export function ItemVariantModal({
   const setWorkingData = useModalStore((state) => state.setWorkingData);
   // Subscribe to workingData from store
   const workingVariant = useModalStore(
-    (state) => state.stack[state.stack.length - 1]?.workingData
+    (state) => state.stack[state.stack.length - 1]?.workingData,
   ) as ItemVariant | undefined;
 
   // Lookup parent item and category from store
@@ -47,7 +48,7 @@ export function ItemVariantModal({
       const fresh = originalVariant ?? createDefaultVariant();
       setWorkingData(fresh);
       setPriceInput(
-        originalVariant ? (originalVariant.price / 100).toFixed(2) : ""
+        originalVariant ? (originalVariant.price / 100).toFixed(2) : "",
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional one-time initialization
@@ -73,12 +74,12 @@ export function ItemVariantModal({
     if (originalVariant) {
       await MenuManagementStore.getState().updateItemVariant(
         workingVariant!,
-        baseItemId
+        baseItemId,
       );
     } else {
       await MenuManagementStore.getState().createItemVariant(
         workingVariant!,
-        baseItemId
+        baseItemId,
       );
     }
     goBack();
@@ -88,7 +89,7 @@ export function ItemVariantModal({
     if (originalVariant) {
       await MenuManagementStore.getState().deleteItemVariant(
         originalVariant.item_id,
-        baseItemId
+        baseItemId,
       );
     }
 
@@ -158,6 +159,13 @@ export function ItemVariantModal({
             />
           </div>
         </div>
+
+        <VisibilityPolicyEditor
+          itemId={originalVariant?.item_id}
+          baseItemId={item.base_item_id}
+          categoryId={category?.category_id}
+          targetName={`${workingVariant.name || "this variant"} ${item.name}`.trim()}
+        />
 
         {/* Rule Groups Section */}
         <div className="grid gap-4">

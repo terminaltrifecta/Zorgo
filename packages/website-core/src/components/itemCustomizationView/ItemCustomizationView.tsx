@@ -18,6 +18,7 @@ import {
 	useModalStore,
 } from "@zorgo/universal/store";
 import { getItemPageStyles } from "./itemPageStyles";
+import { twMerge } from "tailwind-merge";
 
 interface Popup {
 	id: number;
@@ -158,9 +159,11 @@ export function ItemCustomizationView({
 		getRuleValidationMessage,
 		handleSubmit: hookHandleSubmit,
 		currentPrice,
+		discountedCurrentPrice,
 		isEditMode,
 	} = useItemCustomization({
 		variant: selectedVariant,
+		menuItem: resolvedItem,
 		item: intent.item,
 		cartIndex: intent.cartIndex,
 	});
@@ -283,7 +286,16 @@ export function ItemCustomizationView({
 				<div className={s.titleBlock}>
 					<h1 className={s.h1}>{resolvedItem.name}</h1>
 					{selectedVariant && (
-						<p className={s.price}>${(currentPrice / 100).toFixed(2)}</p>
+						<p className={`${s.price} flex items-baseline gap-1.5`}>
+							{discountedCurrentPrice !== undefined ? (
+								<>
+									<span>${(discountedCurrentPrice / 100).toFixed(2)}</span>
+									<span className="line-through opacity-50 text-sm">${(currentPrice / 100).toFixed(2)}</span>
+								</>
+							) : (
+								`$${(currentPrice / 100).toFixed(2)}`
+							)}
+						</p>
 					)}
 				</div>
 
@@ -309,12 +321,17 @@ export function ItemCustomizationView({
 											<span className="font-bold text-sm md:text-base capitalize leading-tight mb-1">
 												{variant.name}
 											</span>
-											<span
+											<div
 												className={
 													isSelected ? s.gridSubOn : s.gridSubOff
 												}>
-												${(variant.price / 100).toFixed(2)}
-											</span>
+												
+												{variant.display_price && (
+														<span>${(variant.display_price / 100).toFixed(2)}</span>
+												)}
+												
+												<span className={twMerge("text-sm pl-2", variant.display_price && variant.display_price < variant.price && "line-through opacity-50")}>${(variant.price / 100).toFixed(2)}</span>
+											</div>
 										</button>
 									);
 								})}
@@ -497,8 +514,8 @@ export function ItemCustomizationView({
 							}>
 							{areAllRulesValid()
 								? isEditMode
-									? `Update Item — $${(currentPrice / 100).toFixed(2)}`
-									: `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
+									? `Update Item — $${((discountedCurrentPrice ?? currentPrice) / 100).toFixed(2)}`
+									: `Add to Cart — $${((discountedCurrentPrice ?? currentPrice) / 100).toFixed(2)}`
 								: "Complete Selection"}
 						</button>
 						{workingItem && (

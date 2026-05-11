@@ -1,5 +1,6 @@
 import {
 	habitBuilderStrategy,
+	promotionalBlastStrategy,
 	routineRescuerStrategy,
 } from "./definitions";
 import type { StrategyDefinition, StrategyMessageParts } from "./types";
@@ -8,6 +9,7 @@ import type { CustomerBehaviorTraits } from "../services/behaviorTraits";
 export const STRATEGIES = [
 	habitBuilderStrategy,
 	routineRescuerStrategy,
+	promotionalBlastStrategy,
 ] as const satisfies readonly StrategyDefinition[];
 
 export const STRATEGY_BY_ID = new Map(
@@ -81,5 +83,6 @@ export type {
 } from "./types";
 export {
 	habitBuilderStrategy,
+	promotionalBlastStrategy,
 	routineRescuerStrategy,
 } from "./definitions";

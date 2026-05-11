@@ -152,23 +152,6 @@ export async function upsertMarketingConsent(params: {
 	}
 }
 
-export async function subscribeCustomerFromCheckout(params: {
-	franchiseId: number;
-	customerId: number;
-	supabaseClient?: SupabaseClientLike;
-}): Promise<void> {
-	const { franchiseId, customerId, supabaseClient = supabase } = params;
-
-	await upsertMarketingConsent({
-		franchiseId,
-		customerId,
-		channels: CHECKOUT_MARKETING_CHANNELS,
-		status: "subscribed",
-		consentSource: "checkout_checkbox",
-		supabaseClient,
-	});
-}
-
 export async function unsubscribeCustomerFromSms(params: {
 	franchiseId: number;
 	customerId: number;

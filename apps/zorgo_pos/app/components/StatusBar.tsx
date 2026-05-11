@@ -11,7 +11,7 @@ import {
 	Wifi,
 } from "iconoir-react-native";
 import useLogStore from "@zorgo/universal/store/LogStore";
-import usePrintStore from "@zorgo/native/store/PrinterStore";
+import usePrintStore, { useGetPrinters } from "@zorgo/native/store/PrinterStore";
 import useStripeStore from "@zorgo/native/store/StripeStore";
 
 const COLOR_GREEN = "#22c55e";
@@ -40,7 +40,7 @@ function getSignalColor(value: boolean | null, checked: boolean): string {
 export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
-	const discoveredPrinters = usePrintStore((state) => state.discoveredPrinters);
+	const discoveredPrinters = useGetPrinters();
 	const connectedPrinterIds = usePrintStore((state) => state.connectedPrinterIds);
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
 
@@ -103,7 +103,7 @@ export default function AppStatusBar() {
 					/>
 					{discoveredPrinters.map((printer: any, index: number) => {
 						const printerId = String(
-							printer?.connectionSettings?.identifier || "",
+							printer?.zorgoPrinterId || printer?.connectionSettings?.identifier || "",
 						);
 						const wasConnected = everConnectedPrinters.current.has(printerId);
 						const isConnected = connectedSet.has(printerId);
