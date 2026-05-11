@@ -14,7 +14,7 @@ import type {
   PrinterRole,
   PrinterRouting,
   PrintState,
-  StarPrinter,
+  ProviderPrinterEntry,
 } from "./types";
 
 type SetPrintState = (partial: Partial<PrintState>) => void;
@@ -32,7 +32,7 @@ function updatePrinterEntry(
   patch: Partial<PrintState["printers"]["star"][number]>,
 ): void {
   const printers = get().printers;
-  const update = (entry: any) =>
+  const update = (entry: ProviderPrinterEntry) =>
     entry.id === printerId ? { ...entry, ...patch } : entry;
   const nextPrinters = {
     star: printers.star.map(update),
@@ -82,7 +82,7 @@ export function applyPrinterRecommendationAction(
 export function togglePrinterRoleAssignmentAction(
   get: () => PrintState,
   set: SetPrintState,
-  printerOrId: StarPrinter | string,
+  printerOrId: PrinterDevice | string,
   role: PrinterRole,
 ): void {
   const printerId =

@@ -136,7 +136,7 @@ export function createPrinterRecommendation(
 }
 
 export function normalizeProfile(
-  profile: any,
+  profile: Partial<PrinterProfile> & Record<string, unknown>,
   now = new Date().toISOString(),
 ): PrinterProfile {
   const printableWidthMm = Number(
