@@ -37,12 +37,12 @@ import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
-import deviceAuthRoute from "./routes/device-auth";
 import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
 import { healthRouter } from "./health";
 import { devMiddleware } from "./middleware/dev";
+import tokenRoute from "./routes/token";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -142,7 +142,7 @@ app.use("/metrics", metricsRoute);
 app.use("/s", resolveSlugRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/contact", contactRoute)
-app.use("/device-auth", deviceAuthRoute);
+app.use("/token", tokenRoute);
 
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -171,7 +171,7 @@ app.use((req, res) => {
 			"/recommendations",
 			"/contact",
 			"/item-image",
-			"/device-auth/*",
+			"/token",
 			"/diagnostics/*",
 			"/pos-payment-failures",
 		],

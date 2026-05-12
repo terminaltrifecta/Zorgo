@@ -6,6 +6,7 @@
 import Stripe from "stripe";
 import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
+import { createHmac } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
 import {
@@ -32,6 +33,7 @@ import {
 	getFranchiseIdForLocation,
 	upsertMarketingConsent,
 } from "@zorgo/backend/messaging";
+import { SignJWT } from "jose";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -337,10 +339,10 @@ export async function processOrderToDatabase(
 				phoneNumber == null
 					? { data: null }
 					: await supabase
-							.from("customers")
-							.select("customer_id")
-							.eq("phone_number", phoneNumber)
-							.single();
+						.from("customers")
+						.select("customer_id")
+						.eq("phone_number", phoneNumber)
+						.single();
 
 			if (existingCustomer) {
 				customerId = existingCustomer.customer_id;
@@ -822,11 +824,11 @@ export async function processOrderItem(
 	// insert order item components
 	const components = orderItem.components
 		? orderItem.components.map((component) => ({
-				order_item_id: orderItemId,
-				component_id: component.id,
-				quantity_servings: component.quantity_servings,
-				is_base: component.is_base,
-			}))
+			order_item_id: orderItemId,
+			component_id: component.id,
+			quantity_servings: component.quantity_servings,
+			is_base: component.is_base,
+		}))
 		: [];
 
 	const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -843,34 +845,34 @@ export async function processOrderItem(
 
 	orderItem.selections
 		? orderItem.selections.map((rule) =>
-				rule.selections.map((selection) => {
-					if (selection.type === "item") {
-						selectedItems.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							item: {
-								item_id: selection.id,
-								name: selection.name,
-								price: selection.upcharge,
-							},
-						});
-					} else if (selection.type === "component") {
-						selectedComponents.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							component: {
-								//maybe get rid of entire component object here
-								component_id: selection.id,
-								name: selection.name,
-							},
-						});
-					}
-				}),
-			)
+			rule.selections.map((selection) => {
+				if (selection.type === "item") {
+					selectedItems.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						item: {
+							item_id: selection.id,
+							name: selection.name,
+							price: selection.upcharge,
+						},
+					});
+				} else if (selection.type === "component") {
+					selectedComponents.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						component: {
+							//maybe get rid of entire component object here
+							component_id: selection.id,
+							name: selection.name,
+						},
+					});
+				}
+			}),
+		)
 		: [];
 
 	// push selected items and components to the database
@@ -1139,17 +1141,17 @@ async function getPromotionsFromOrder(
 	const [promosByIdResult, promosByCodeResult] = await Promise.all([
 		promotionIds.length > 0
 			? supabaseClient
-					.from("promotions")
-					.select("*")
-					.in("id", promotionIds)
-					.eq("is_active", true)
+				.from("promotions")
+				.select("*")
+				.in("id", promotionIds)
+				.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 		promoCode
 			? supabaseClient
-					.from("promotions")
-					.select("*")
-					.eq("promo_code", promoCode)
-					.eq("is_active", true)
+				.from("promotions")
+				.select("*")
+				.eq("promo_code", promoCode)
+				.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 	]);
 
@@ -1636,4 +1638,116 @@ export function getMenuItemImagePublicUrl(
 	if (!imagePath) return null;
 	const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
 	return data?.publicUrl ?? null;
+}
+
+
+export async function isDeviceActive(androidId: string): Promise<boolean> {
+	const { data, error } = await supabase
+		.from("devices")
+		.select("*")
+		.eq("android_id", androidId)
+		.single()
+
+	if (error) {
+		console.error("Failed to get device record", error);
+		throw error;
+	}
+
+	if (!data || data.active === false) {
+		return false;
+	} else {
+		return true
+	}
+
+}
+
+
+export async function getToken(androidId: string) {
+
+
+	const deviceAuthSecret = process.env.POS_DEVICE_AUTH_SECRET;
+	const supabaseJwtSecret = process.env.SUPABASE_JWT_SECRET;
+	const supabaseUrl = process.env.SUPABASE_URL;
+
+	if (!deviceAuthSecret) throw new Error("POS_DEVICE_AUTH_SECRET is not configured");
+	if (!supabaseJwtSecret) throw new Error("SUPABASE_JWT_SECRET is not configured");
+	if (!supabaseUrl) throw new Error("SUPABASE_URL is not configured");
+
+	// structure we'll use for the fake email
+	const deviceEmail = `device-${androidId}@zorgo.ai.internal`;
+
+	// make a password only the server can derive
+	const devicePassword = createHmac("sha256", deviceAuthSecret).update(androidId).digest("hex");
+
+
+	// determine if the user is already in supabase
+	const { data: listUserData, error: listUserError } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+	if (!listUserData || listUserError) {
+		throw new Error("Failed to list users");
+	}
+
+	let deviceUserId: string;
+
+
+	// does the user already exist?
+	const existingUser = listUserData.users.find((user) => user.email === deviceEmail);
+
+
+	// if not, make a new entry
+	if (!existingUser) {
+		const { data: createUserData, error: createUserError } = await supabase.auth.admin.createUser({
+			email: deviceEmail,
+			password: devicePassword,
+			email_confirm: true,
+			user_metadata: {
+				android_id: androidId,
+				role: "pos_terminal",
+			},
+		});
+
+		if (createUserError || !createUserData.user.id) {
+			throw new Error("Failed to create device user");
+		}
+
+		deviceUserId = createUserData.user.id;
+
+	} else {
+		// if so, use the existing one we found
+		deviceUserId = existingUser.id;
+	}
+
+
+	// get device id, per devices table, and the location they can access
+	// based off of the passed in android id
+	const { data: deviceRecord, error: deviceError } = await supabase
+		.from("devices")
+		.select("device_id, location_id")
+		.eq("android_id", androidId)
+		.single();
+
+	if (deviceError || !deviceRecord) throw new Error("Device record not found");
+
+
+	// generate a non expiring token for the user
+	// by the use of rls, this token can ONLY be used if
+	// their device.is_active column is true
+	const secret = new TextEncoder().encode(supabaseJwtSecret);
+	const token = await new SignJWT({
+		role: "authenticated",
+		android_id: androidId,
+		device_id: deviceRecord.device_id,
+		location_id: deviceRecord.location_id,
+	})
+		.setProtectedHeader({ alg: "HS256" })
+		.setSubject(deviceUserId)
+		.setAudience("authenticated")
+		.setIssuer(`${supabaseUrl}/auth/v1`)
+		.setIssuedAt(new Date().toISOString())
+		.setExpirationTime("10y")
+		.sign(secret);
+
+
+	return { token, user_id: deviceUserId }
+
+
 }
