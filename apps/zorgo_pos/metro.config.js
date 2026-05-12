@@ -9,6 +9,7 @@ const config = getDefaultConfig(projectRoot);
 // Block other apps in the monorepo to prevent conflicts
 const otherApps = [
 	"zorgo_kiosk",
+	"zorgo_mobile",
 	"zorgo_app",
 	"web",
 	"docs",

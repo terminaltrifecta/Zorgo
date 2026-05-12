@@ -8,7 +8,15 @@ const workspaceRoot = path.resolve(projectRoot, "../..");
 const config = getDefaultConfig(projectRoot);
 
 // Block other apps in the monorepo to prevent conflicts
-const otherApps = ["zorgo_pos", "zorgo_app", "web", "docs", "zorgo_site", "zorgo_backend"];
+const otherApps = [
+    "zorgo_pos",
+    "zorgo_mobile",
+    "zorgo_app",
+    "web",
+    "docs",
+    "zorgo_site",
+    "zorgo_backend",
+];
 const blockListEntries = otherApps.map(
     (appDir) =>
         new RegExp(
