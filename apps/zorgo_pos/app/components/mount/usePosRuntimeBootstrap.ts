@@ -7,6 +7,7 @@ import {
   SessionStore,
   PrinterStore,
   DeviceStore,
+  OrderStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
 import { LocationStore, LogStore } from "@zorgo/universal/store";
@@ -31,6 +32,7 @@ export function initClientsWithNoDeps() {
       // These clients and session state should start before any BLE prompt.
       LocationStore.getState().setSupabaseClient(supabase);
       LogStore.getState().setSupabaseClient(supabase);
+      OrderStore.getState().setSupabaseClient(supabase);
       SessionStore.setState({ timeInitialized: new Date() });
       await DeviceStore.getState().initialize("pos");
       if (DeviceStore.getState().status === "unverified") {

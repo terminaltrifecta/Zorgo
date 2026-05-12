@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { RealtimeChannel } from "@supabase/supabase-js";
+import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
 	addMinutes,
@@ -25,7 +25,6 @@ import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
-import { getAuthHeaders } from "../utils/misc";
 import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
@@ -34,9 +33,17 @@ import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
 
+async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
+	const { data: { session } } = await client.auth.getSession();
+	if (!session) throw new Error("No auth session");
+	return { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
+}
+
 // interface for the store
 interface OrderState {
 	logLevel: number;
+	supabaseClient: SupabaseClient;
+	setSupabaseClient: (client: SupabaseClient) => void;
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
@@ -223,11 +230,12 @@ const mapOrderRow = (orderRow: any): Order => {
 
 // fetch orders within a time range
 const fetchOrdersForRange = async (
+	client: SupabaseClient,
 	location_id: number,
 	startIso: string,
 	endIso: string,
 ) => {
-	const { data: orderRows, error } = await supabase
+	const { data: orderRows, error } = await client
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.eq("location_id", location_id)
@@ -240,9 +248,9 @@ const fetchOrdersForRange = async (
 	return orderRows.map(mapOrderRow);
 };
 
-const fetchOrdersByIds = async (order_ids: number[]) => {
+const fetchOrdersByIds = async (client: SupabaseClient, order_ids: number[]) => {
 	if (!order_ids.length) return [];
-	const { data: orderRows, error } = await supabase
+	const { data: orderRows, error } = await client
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.in("order_id", order_ids);
@@ -257,6 +265,8 @@ const useOrderStore = create<OrderState>()(
 			persist(
 				(set, get) => ({
 					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
+					supabaseClient: supabase,
+					setSupabaseClient: (client) => set({ supabaseClient: client }),
 
 				location_id: null,
 				channel: null,
@@ -335,7 +345,7 @@ const useOrderStore = create<OrderState>()(
 
 					buildOrderObjects: async (order_ids: number[]) => {
 						try {
-							return await fetchOrdersByIds(order_ids);
+							return await fetchOrdersByIds(get().supabaseClient, order_ids);
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error(error, "error getting orders");
@@ -358,7 +368,7 @@ const useOrderStore = create<OrderState>()(
 									endIso: endOfDay(now).toISOString(),
 								};
 						try {
-							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
+							const orders = await fetchOrdersForRange(get().supabaseClient, location_id, startIso, endIso);
 							// Drop results if another `start()` switched location while we were in flight.
 							if (
 								get().location_id != null &&
@@ -402,13 +412,14 @@ const useOrderStore = create<OrderState>()(
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
-								(supabase as any).removeChannel?.(prevChannel);
+								(get().supabaseClient as any).removeChannel?.(prevChannel);
 							} catch (error) {
 								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
 
-						const channel = supabase
+						const client = get().supabaseClient;
+						const channel = client
 							.channel(`orders-changes-${location_id}`)
 							.on(
 								"postgres_changes",
@@ -516,7 +527,7 @@ const useOrderStore = create<OrderState>()(
 						if (channel) {
 							try {
 								channel.unsubscribe();
-								(supabase as any).removeChannel?.(channel);
+								(get().supabaseClient as any).removeChannel?.(channel);
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
@@ -544,7 +555,7 @@ const useOrderStore = create<OrderState>()(
 					completeOrder: async (order_id: number) => {
 						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED);
 						try {
-							await supabase
+							await get().supabaseClient
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
@@ -582,7 +593,7 @@ const useOrderStore = create<OrderState>()(
 							},
 						));
 
-							const headers = await getAuthHeaders();
+							const headers = await authHeaders(get().supabaseClient);
 							const response = await fetch(`${API_BASE_URL}/create-order`, {
 								method: "POST",
 								headers,
@@ -683,7 +694,7 @@ const useOrderStore = create<OrderState>()(
 							throw new Error("Missing order revision for modification.");
 						}
 
-						const headers = await getAuthHeaders();
+						const headers = await authHeaders(get().supabaseClient);
 						const response = await fetch(
 							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify/preview`,
 							{
@@ -717,7 +728,7 @@ const useOrderStore = create<OrderState>()(
 							throw new Error("Missing order revision for modification.");
 						}
 
-						const headers = await getAuthHeaders();
+						const headers = await authHeaders(get().supabaseClient);
 						const response = await fetch(
 							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
 							{
