@@ -1,17 +1,11 @@
-import { useState, useCallback, useEffect } from "react";
-import { View, Text, Switch } from "react-native";
-import { Printer } from "@zorgo/universal/interfaces";
-import { useSharedValue, withSpring, useAnimatedStyle } from "react-native-reanimated";
-import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { Printer as PrinterIcon, NavArrowUp, NavArrowDown } from "iconoir-react-native";
-import Animated from "react-native-reanimated";
-import usePrinterStore from "@zorgo/native/store/PrinterStore"; // adjust path
-import NumericSlider from "./PrinterSettingsPageComponents/NumericSlider";
+import { View, Text } from "react-native";
+import usePrinterStore from "@zorgo/native/store/PrinterStore";
 import Header from "./PrinterSettingsPageComponents/Header";
 import PrinterRow from "./PrinterSettingsPageComponents/PrinterRow";
 import { Printer as PrinterDevice } from "@zorgo/native/store/PrinterUtils/Printer";
 
 
+// connected or disconnected
 function PrinterGroup({ printers, title }: { printers: PrinterDevice[], title: string }) {
   return (
     <View className="w-full bg-darkerBg/50 rounded-xl overflow-hidden">
@@ -27,12 +21,9 @@ function PrinterGroup({ printers, title }: { printers: PrinterDevice[], title: s
 }
 
 export default function PrinterSettingsPage() {
-  console.log("printers in store on render:", usePrinterStore.getState().printers.toString());
-
-
-  const connectedPrinters = Array.from(usePrinterStore.getState().printers.values()).filter((printer) => printer.info.isConnnected);
-  const notConnectedPrinters = Array.from(usePrinterStore.getState().printers.values()).filter((printer) => !printer.info.isConnnected);
-
+  const printers = usePrinterStore((state) => Array.from(state.printers.values()));
+  const connectedPrinters = printers.filter((printer) => Boolean(printer.info.isConnnected.value));
+  const notConnectedPrinters = printers.filter((printer) => !printer.info.isConnnected.value);
 
 
 

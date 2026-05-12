@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import {
   ensureAndroidBlePermissions,
   ensureAndroidLocationServicesEnabled,
@@ -16,6 +17,22 @@ import useCartStore from "@zorgo/universal/store/CartStore";
 
 export function initClientsWithNoDeps() {
   useEffect(() => {
+    let shuttingDownPrinters = false;
+
+    const disconnectPrinters = () => {
+      if (shuttingDownPrinters) return;
+      shuttingDownPrinters = true;
+      void PrinterStore.getState().disconnectAllPrinters().finally(() => {
+        shuttingDownPrinters = false;
+      });
+    };
+
+    const appStateSubscription = AppState.addEventListener("change", (state) => {
+      if (state === "background" || state === "inactive") {
+        disconnectPrinters();
+      }
+    });
+
     const init = async () => {
       
       // set up the promo change modal listener
@@ -58,6 +75,8 @@ export function initClientsWithNoDeps() {
     void init();
 
     return () => {
+      appStateSubscription.remove();
+      disconnectPrinters();
       SessionStore.getState().cleanup();
     };
   }, []);

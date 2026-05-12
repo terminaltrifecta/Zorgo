@@ -36,6 +36,7 @@ import { fetchReceiptStyles } from "./PrinterUtils/fetch";
 import type { DeviceInfo, PrintersDiscovery } from "react-native-esc-pos-printer";
 import { PrintProcessor } from "./PrinterUtils/queue";
 
+import { PrinterInfo } from "../../universal/interfaces";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -88,13 +89,19 @@ const defaultStyle = {
 
 export interface PrintState {
 
-  initialize: (franchiseId: number) => Promise<void>;
+  initialize: (franchiseId?: number) => Promise<void>;
 
   printers: Map<string, Printer>; // string is printer id
+
   addPrinter: (printer: Printer) => void;
 
   connectPrinter: (printerId: string) => Promise<void>;
+
   disconnectPrinter: (printerId: string) => Promise<void>;
+
+  disconnectAllPrinters: () => Promise<void>;
+
+  updatePrinter: (printerId: string, updates: Partial<PrinterInfo>) => void;
 
   discoveredPrinters: { // temporary storage for discovered printers
     star: StarPrinter[];
@@ -129,7 +136,6 @@ export interface PrintState {
   // already printed order ids
   printedOrderIds: Set<number>;
 
-  updatePrinter: (printerId: string, recipe: (printer: Printer) => void) => void;
 
   // queue data and actions
   processor: PrintProcessor; // processor singleton
@@ -166,24 +172,83 @@ const usePrintStore = create<PrintState>()(
       connectPrinter: async (printerId: string) => {
         const printer = get().printers.get(printerId);
         if (!printer) {
-          throw new Error(`Printer with id ${printerId} not found`);
+          console.warn(`Printer ${printerId} not found`);
+          return;
         }
+
         const result = await printer.connect();
-        if (!result.success) {
-          throw new Error(`Failed to connect printer with id ${printerId}`);
-        }
+
+        set((state) => {
+          const storedPrinter = state.printers.get(printerId);
+          if (!storedPrinter) return;
+
+          storedPrinter.info.isConnnected.value = result.success;
+          storedPrinter.info.status.value = result.success ? "connected" : "disconnected";
+          storedPrinter.info.error.value = result.success
+            ? null
+            : result.error instanceof Error
+              ? result.error.message
+              : String(result.error);
+          state.status = result.success ? "connected" : "error";
+          state.error = result.success ? null : storedPrinter.info.error.value;
+        });
       },
 
       disconnectPrinter: async (printerId: string) => {
         const printer = get().printers.get(printerId);
         if (!printer) {
-          throw new Error(`Printer with id ${printerId} not found`);
+          console.warn(`Printer ${printerId} not found`);
+          return;
         }
+
         const result = await printer.disconnect();
-        if (!result.success) {
-          throw new Error(`Failed to disconnect printer with id ${printerId}`);
-        }
+
+        set((state) => {
+          const storedPrinter = state.printers.get(printerId);
+          if (!storedPrinter) return;
+
+          storedPrinter.info.isConnnected.value = false;
+          storedPrinter.info.status.value = result.success ? "disconnected" : "disconnect_failed";
+          storedPrinter.info.error.value = result.success
+            ? null
+            : result.error instanceof Error
+              ? result.error.message
+              : String(result.error);
+          state.error = result.success ? state.error : storedPrinter.info.error.value;
+        });
       },
+
+      disconnectAllPrinters: async () => {
+        const printers = Array.from(get().printers.values());
+        await Promise.allSettled(printers.map((printer) => printer.disconnect()));
+
+        set((state) => {
+          state.printers.forEach((printer) => {
+            printer.info.isConnnected.value = false;
+            printer.info.status.value = "disconnected";
+          });
+          state.status = "initialized";
+          state.error = null;
+        });
+      },
+
+      updatePrinter: (printerId: string, updates: Partial<PrinterInfo>) => {
+        set((state) => {
+          const printer = state.printers.get(printerId);
+          if (!printer) {
+            console.warn(`Printer ${printerId} not found`);
+            return;
+          }
+
+          // Update each field that was passed
+          Object.entries(updates).forEach(([key, fieldUpdate]) => {
+            if (printer.info[key as keyof PrinterInfo]) {
+              printer.info[key as keyof PrinterInfo].value = fieldUpdate.value;
+            }
+          });
+        });
+      },
+
       discoveredPrinters: { star: [], epson: [] },
 
       receiptStyles: new Map<"customer" | "kitchen" | "merchant", ReceiptStyle>([
@@ -230,13 +295,13 @@ const usePrintStore = create<PrintState>()(
 
 
       // initializes star manager
-      initialize: async (franchiseId: number) => {
+      initialize: async (franchiseId?: number) => {
         enableMapSet();
         //  await fetchReceiptStyles(franchiseId);
 
         await fetchReceiptStyles(franchiseId)
         await createStarManager(async () => await discoverStarPrinters());
-        await createEpsonManager(async () => await discoverEpsonPrinters());
+        await createEpsonManager(async () => await discoverEpsonPrinters())
 
       },
 
@@ -262,9 +327,6 @@ const usePrintStore = create<PrintState>()(
       },
 
 
-      updatePrinter: (printerId, recipe) => {
-        console.log("updatePrinter function called");
-      },
 
       processor: PrintProcessor.getInstance(),
       queue: new Map<string, PrintRequest>(),
@@ -279,7 +341,7 @@ const usePrintStore = create<PrintState>()(
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 9,
+      version: 10,
       partialize: (state) => ({
       }),
 

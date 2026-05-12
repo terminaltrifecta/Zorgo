@@ -27,7 +27,7 @@ export default function NumericSlider(
         max: number,
         step: number,
         value: number,
-        onCommit: () => void,
+        onCommit: (value: number) => void,
         unitSuffix: string
     }
 ) {
@@ -46,7 +46,7 @@ export default function NumericSlider(
 
     const commit = useCallback(
         (v: number) => {
-            onCommit();
+            onCommit(v);
         },
         [onCommit]
     );

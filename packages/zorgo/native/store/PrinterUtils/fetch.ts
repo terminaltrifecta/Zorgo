@@ -1,6 +1,6 @@
 import PrinterStore, { PrintState } from "../PrinterStore";
 import { supabase } from "../../utils/supabase"
-import { ReceiptStyle } from "@shared";
+import { ReceiptStyle } from "../../../universal/interfaces";
 
 interface RowSchema {
     id: string;
@@ -14,7 +14,7 @@ interface RowSchema {
 
 
 export async function fetchReceiptStyles(
-    franchiseId: number
+    franchiseId?: number
 ) {
 
     const { data, error } = await supabase

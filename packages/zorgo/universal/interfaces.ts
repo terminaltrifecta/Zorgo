@@ -754,26 +754,31 @@ export interface Printer {
 	PrinterConfig: PrinterInfo;
 }
 
+export interface PrinterInfoProperty {
+	name: string;
+	type: 'boolean' | 'number' | 'number_array' | 'readonly' | 'object';
+	value: any | null;
+	min?: number;
+	max?: number;
+	step?: number;
+}
+
+
 export interface PrinterInfo {
-	interfaceType: "LAN" | "BT" | "USB";
-
-	acceptsAutoPrint: boolean;
-	acceptsManualPrint: boolean;
-	acceptedCategoryIds?: number[]; // if no category ids are provided, all categories are accepted
-
-	isRegisterPrinter: boolean;
-	isKitchenPrinter: boolean;
-	isConnnected: boolean;
-
-
-	dpi: number;
-	verticalScale: number; // how much to vertically strech the receipt image
-	threshold: number
-	effectDiffussion: boolean | null; // null if epson
-	model: string
-
-	status: string;
-	error: string | null;
+	interfaceType: PrinterInfoProperty;
+	acceptsAutoPrint: PrinterInfoProperty;
+	acceptsManualPrint: PrinterInfoProperty;
+	acceptedCategoryIds: PrinterInfoProperty;
+	isRegisterPrinter: PrinterInfoProperty;
+	isKitchenPrinter: PrinterInfoProperty;
+	isConnnected: PrinterInfoProperty;
+	dpi: PrinterInfoProperty;
+	verticalScale: PrinterInfoProperty;
+	threshold: PrinterInfoProperty;
+	effectDiffussion: PrinterInfoProperty;
+	model: PrinterInfoProperty;
+	status: PrinterInfoProperty;
+	error: PrinterInfoProperty;
 }
 
 
