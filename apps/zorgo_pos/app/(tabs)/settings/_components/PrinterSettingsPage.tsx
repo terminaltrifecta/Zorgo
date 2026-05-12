@@ -9,9 +9,10 @@ import usePrinterStore from "@zorgo/native/store/PrinterStore"; // adjust path
 import NumericSlider from "./PrinterSettingsPageComponents/NumericSlider";
 import Header from "./PrinterSettingsPageComponents/Header";
 import PrinterRow from "./PrinterSettingsPageComponents/PrinterRow";
+import { Printer as PrinterDevice } from "@zorgo/native/store/PrinterUtils/Printer";
 
 
-function PrinterGroup({ printers, title }: { printers: Printer[], title: string }) {
+function PrinterGroup({ printers, title }: { printers: PrinterDevice[], title: string }) {
   return (
     <View className="w-full bg-darkerBg/50 rounded-xl overflow-hidden">
       <Text className="text-[32px] font-semibold text-white px-4 py-2">
@@ -28,8 +29,10 @@ function PrinterGroup({ printers, title }: { printers: Printer[], title: string 
 export default function PrinterSettingsPage() {
   console.log("printers in store on render:", usePrinterStore.getState().printers.toString());
 
-  const connectedPrinters = usePrinterStore((state) => state.printers.filter((printer) => printer.PrinterConfig.connected));
-  const notConnectedPrinters = usePrinterStore((state) => state.printers.filter((printer) => !printer.PrinterConfig.connected));
+
+  const connectedPrinters = Array.from(usePrinterStore.getState().printers.values()).filter((printer) => printer.info.isConnnected);
+  const notConnectedPrinters = Array.from(usePrinterStore.getState().printers.values()).filter((printer) => !printer.info.isConnnected);
+
 
 
 

@@ -41,7 +41,7 @@ abstract class PrinterDevice {
 
     // for normalizing async actions and helping ui to interpret
     private async _attemptAction(
-        action: () => Promise<void>,
+        action: () => Promise<unknown>,
         onSuccess: () => void,
         onError: (error: any) => void
     ): Promise<AsyncResult> {
@@ -173,12 +173,8 @@ abstract class PrinterDevice {
 
 // make this let user set stuff
 export class EpsonPrinter extends PrinterDevice {
-    constructor(
-        id: string,
-        name: string,
-        callableObject: EpsonSdkDevice
-    ) {
-        super(id, name, "epson", defaultPrinterInfo, callableObject);
+    constructor(id: string, name: string, callableObject: EpsonSdkDevice, info: Partial<PrinterInfoFields> = {}) {
+        super(id, name, "epson", info, callableObject);
     }
 
     protected async onConnect(): Promise<void> {

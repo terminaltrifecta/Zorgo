@@ -13,7 +13,7 @@ import {
 import useLogStore from "@zorgo/universal/store/LogStore";
 import useStripeStore from "@zorgo/native/store/StripeStore";
 import { PrinterStore } from "@zorgo/native/store";
-import { Printer } from "@zorgo/native/store/PrinterUtils/types";
+import { Printer } from "@zorgo/universal/interfaces";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -42,8 +42,8 @@ export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
 	const discoveredPrinters = PrinterStore.getState().printers;
-	const connectedPrinters = PrinterStore.getState().printers.filter((p: Printer) => p.PrinterConfig.connected);
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
+	const connectedPrinters = Array.from(PrinterStore.getState().printers.entries()).filter(([_, printer]) => printer.info.isConnnected);
 
 	const [now, setNow] = useState(new Date());
 	const everConnectedPrinters = useRef<Set<string>>(new Set());
@@ -102,9 +102,9 @@ export default function AppStatusBar() {
 						strokeWidth={ICON_STROKE}
 						color={stripeConnectedReader ? COLOR_GREEN : COLOR_RED}
 					/>
-					{discoveredPrinters.map((printer: any, index: number) => {
+					{Array.from(discoveredPrinters.entries()).map(([id, printer]: [string, Printer], index: number) => {
 						const printerId = String(
-							printer?.zorgoPrinterId || printer?.connectionSettings?.identifier || "",
+							id || "",
 						);
 						const wasConnected = everConnectedPrinters.current.has(printerId);
 						const isConnected = connectedSet.has(printerId);
@@ -121,7 +121,6 @@ export default function AppStatusBar() {
 								height={ICON_SIZE}
 								strokeWidth={ICON_STROKE}
 								color={color}
-								accessibilityLabel={printer?.information?.model || "Printer"}
 							/>
 						);
 					})}

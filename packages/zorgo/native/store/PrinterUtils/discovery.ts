@@ -145,7 +145,7 @@ function dedupe(
   if (PrinterStore.getState().discoveredPrinters.star.length > 0) {
     console.log("star printers found, about to dedupe");
     const normalizedIds = new Set(
-      PrinterStore.getState().printers
+      Array.from(PrinterStore.getState().printers.values())
         .filter(p => p.provider === "star")
         .map(p => p.id)
     );
@@ -167,10 +167,10 @@ function dedupe(
   if (PrinterStore.getState().discoveredPrinters.epson.length > 0) {
     console.log("epson printers found, about to dedupe");
     const normalizedIds = new Set(
-      PrinterStore.getState().printers
+      Array.from(PrinterStore.getState().printers.values())
         .filter(p => p.provider === "epson")
         .map((p) => {
-          const d = p.device as DeviceInfo;
+          const d = p.info as DeviceInfo;
           return d.macAddress || d.bdAddress || d.ipAddress || d.target || "";
         })
     );
@@ -227,6 +227,7 @@ export async function createEpsonManager(
         status: "discovering"
       });
 
+      // already normalized printers should just be skipped instead of this function
       dedupe();
 
       // rest of your normalization code...

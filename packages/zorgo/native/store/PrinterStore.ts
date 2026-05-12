@@ -93,6 +93,9 @@ export interface PrintState {
   printers: Map<string, Printer>; // string is printer id
   addPrinter: (printer: Printer) => void;
 
+  connectPrinter: (printerId: string) => Promise<void>;
+  disconnectPrinter: (printerId: string) => Promise<void>;
+
   discoveredPrinters: { // temporary storage for discovered printers
     star: StarPrinter[];
     epson: DeviceInfo[];
@@ -160,6 +163,27 @@ const usePrintStore = create<PrintState>()(
         });
       },
 
+      connectPrinter: async (printerId: string) => {
+        const printer = get().printers.get(printerId);
+        if (!printer) {
+          throw new Error(`Printer with id ${printerId} not found`);
+        }
+        const result = await printer.connect();
+        if (!result.success) {
+          throw new Error(`Failed to connect printer with id ${printerId}`);
+        }
+      },
+
+      disconnectPrinter: async (printerId: string) => {
+        const printer = get().printers.get(printerId);
+        if (!printer) {
+          throw new Error(`Printer with id ${printerId} not found`);
+        }
+        const result = await printer.disconnect();
+        if (!result.success) {
+          throw new Error(`Failed to disconnect printer with id ${printerId}`);
+        }
+      },
       discoveredPrinters: { star: [], epson: [] },
 
       receiptStyles: new Map<"customer" | "kitchen" | "merchant", ReceiptStyle>([
