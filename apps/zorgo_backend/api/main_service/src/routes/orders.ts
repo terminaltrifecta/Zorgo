@@ -276,7 +276,7 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 
 		// ── DB writes ─────────────────────────────────────────────────────────────
 
-		const customerId = await resolveCustomerId(normalizedOrder, existingOrder, supabase);
+		const customerId = await resolveCustomerId(normalizedOrder, supabase);
 
 		const settledCharges = getSettledCharges(existingOrder);
 		const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);

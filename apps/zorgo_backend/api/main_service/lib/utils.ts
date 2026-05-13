@@ -25,7 +25,11 @@ import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
 import { ItemVariant } from "@zorgo/universal";
 import { Charge } from "@zorgo/universal/interfaces";
-import { getOrderRow, resolveCustomerId, insertOrderItems } from "@zorgo/universal/utils/orderUtils";
+import {
+	getOrderRow,
+	getOrCreateCustomerID,
+	insertOrderItems,
+} from "@zorgo/universal/utils/orderUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import {
 	CHECKOUT_MARKETING_CHANNELS,
@@ -197,7 +201,6 @@ export const createCustomer = async (
  */
 const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
 
-
 // this is a temporary slop function
 // to get rid of the 7 pm error on all
 // new orders. i know its bad but its just
@@ -260,7 +263,7 @@ export async function processNewOrder(
 		const { total, subtotal, discount, serviceFee, tax } =
 			await calculateOrderTotal(order, 0.06, supabase);
 
-		const customerId = await resolveCustomerId(order, undefined, supabase);
+		const customerId = await getOrCreateCustomerID(order, supabase);
 
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
 		if (shouldOptInMarketing && customerId) {
@@ -268,7 +271,8 @@ export async function processNewOrder(
 				locationId: order.location_id,
 				supabaseClient: supabase,
 			});
-			if (!franchiseId) throw new Error("Failed to get franchise ID for location");
+			if (!franchiseId)
+				throw new Error("Failed to get franchise ID for location");
 			await upsertMarketingConsent({
 				franchiseId,
 				customerId,
@@ -282,21 +286,26 @@ export async function processNewOrder(
 		const timePlaced = new Date();
 		const { data: orderData, error: orderError } = await supabase
 			.from("orders")
-			.insert([{
-				customer_id: customerId,
-				location_id: order.location_id,
-				order_type_id: order.type_id,
-				order_method: order.method_id,
-				time_placed: timePlaced.toISOString(),
-				subtotal,
-				promo_code: order.promo_code || null,
-				time_requested: orderTimeRequestedToDbTimestamptz(order.time_requested, timePlaced),
-				order_status: 1,
-				total,
-				tax,
-				service_fee: serviceFee,
-				discount,
-			}])
+			.insert([
+				{
+					customer_id: customerId,
+					location_id: order.location_id,
+					order_type_id: order.type_id,
+					order_method: order.method_id,
+					time_placed: timePlaced.toISOString(),
+					subtotal,
+					promo_code: order.promo_code || null,
+					time_requested: orderTimeRequestedToDbTimestamptz(
+						order.time_requested,
+						timePlaced,
+					),
+					order_status: 1,
+					total,
+					tax,
+					service_fee: serviceFee,
+					discount,
+				},
+			])
 			.select("*")
 			.single();
 
@@ -681,7 +690,6 @@ async function _processOrderItem(
 	return orderItemId as number;
 }
 
-
 // === EMAIL OPERATIONS ===
 
 export async function sendOrderConfirmation({
@@ -968,9 +976,12 @@ export async function calculateOrderTotal(
 
 		if (order.promo_code) {
 			const orderPromo = promotions.find(
-				(p) => p.promo_code === order.promo_code || String(p.id) === order.promo_code,
+				(p) =>
+					p.promo_code === order.promo_code ||
+					String(p.id) === order.promo_code,
 			);
-			if (orderPromo) discount = calculatePromoDiscount(orderPromo, order, currentDate);
+			if (orderPromo)
+				discount = calculatePromoDiscount(orderPromo, order, currentDate);
 		} else {
 			// For item promos, call calculatePromoDiscount once per unique promo against the
 			// full order so order-level conditions (min_purchase_amount) are evaluated correctly.
@@ -979,7 +990,8 @@ export async function calculateOrderTotal(
 			];
 			for (const promoId of uniquePromoIds) {
 				const promo = promotions.find((p) => p.id === promoId);
-				if (promo) discount += calculatePromoDiscount(promo, order, currentDate);
+				if (promo)
+					discount += calculatePromoDiscount(promo, order, currentDate);
 			}
 		}
 	}
