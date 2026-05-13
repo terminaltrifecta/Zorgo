@@ -1,41 +1,50 @@
 import { create } from "zustand";
-import { Promotion } from "../interfaces";
+import { Promotion, Platforms } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import {
-	type TargetGroup,
-	type MessageBlast,
-	type SentMessageLog,
-	SentMessageLogSchema,
+	type PersonalMarketerRun,
+	type OutboundMessage,
+	OutboundMessageSchema,
 } from "../messagingSchemas";
+import { API_BASE_URL } from "../constants";
+import { getAuthHeaders } from "../utils/misc";
 
 // dependencies
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
-import { isAfter, isBefore } from "date-fns";
 import { useLocationStore as LocationStore } from "./LocationStore";
-import z from "zod";
+import { filterBySchedule } from "../utils/menuUtils";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
 	promotions: Promotion[];
-	/** Consumer-facing: active promos for website/kiosk display */
+	/** All is_active=true promos from DB — unfiltered by schedule. Source of truth for the ticker. */
+	dbActivePromotions: Promotion[];
+	/** Schedule-filtered active promos for the current time window. Used by CartStore and UI. */
 	activePromotions: Promotion[];
 	logLevel: number;
 
 	// personal marketer
 	personalMarketerEnabled: boolean;
-	personalMarketerGroup: TargetGroup | null;
 
 	// messaging metrics
-	recentBlasts: MessageBlast[];
-	recentMessageLogs: SentMessageLog[];
+	recentRuns: PersonalMarketerRun[];
+	recentOutboundMessages: OutboundMessage[];
 
-	getPromotions: (status: string) => Promise<Promotion[]>;
+	/** Gets all promotions for the franchise */
+	getPromotions: (franchiseId: number) => Promise<Promotion[]>;
 
-	/** Fetch active promotions for franchise/location (website/kiosk). Sets activePromotions. */
-	getActivePromotions: (franchiseId: number, locationId?: number) => Promise<Promotion[]>;
+	/** Fetch active promotions for franchise/location (website/kiosk/pos). Sets activePromotions. */
+	getActivePromotions: (
+		franchiseId: number,
+		locationId?: number,
+		platform?: Platforms,
+	) => Promise<Promotion[]>;
 	/** Fetch a single promotion by code. */
-	getPromotionByCode: (code: string, franchiseId: number) => Promise<Promotion | null>;
+	getPromotionByCode: (
+		code: string,
+		franchiseId: number,
+	) => Promise<Promotion | null>;
 
 	addPromotion: (promotion: Promotion) => Promise<void>;
 	updatePromotion: (promotion: Promotion) => Promise<void>;
@@ -44,11 +53,12 @@ export interface PromotionState {
 	// personal marketer actions
 	getPersonalMarketerSettings: () => Promise<void>;
 	setPersonalMarketerEnabled: (enabled: boolean) => Promise<void>;
-	setPersonalMarketerGroup: (group: TargetGroup) => Promise<void>;
 
 	// messaging metrics actions
-	getRecentBlasts: (limit?: number) => Promise<MessageBlast[]>;
-	getRecentMessageLogs: (limit?: number) => Promise<SentMessageLog[]>;
+	getRecentRuns: (limit?: number) => Promise<PersonalMarketerRun[]>;
+	getRecentOutboundMessages: (limit?: number) => Promise<OutboundMessage[]>;
+
+	createBlastRun: (franchiseId: number, promotionId: number) => Promise<PersonalMarketerRun>;
 }
 
 const PromotionStore = create<PromotionState>()(
@@ -56,80 +66,34 @@ const PromotionStore = create<PromotionState>()(
 		immer((set, get) => ({
 			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 			promotions: [],
+			dbActivePromotions: [],
 			activePromotions: [],
 
 			// personal marketer state
 			personalMarketerEnabled: false,
-			personalMarketerGroup: null as TargetGroup | null,
 
 			// messaging metrics state
-			recentBlasts: [] as MessageBlast[],
-			recentMessageLogs: [] as SentMessageLog[],
+			recentRuns: [] as PersonalMarketerRun[],
+			recentOutboundMessages: [] as OutboundMessage[],
 
-			// returns the promotions filtered by status. does not fetch or update the store promotions
-			getPromotions: async (status: string): Promise<Promotion[]> => {
-				get().logLevel <= 1 &&
-					console.log("getPromotions called with status:", status);
-				const normalizedStatus = status.toLowerCase();
-
-				function filterByStatus(promos: Promotion[]) {
-					if (normalizedStatus === "all") {
-						return promos;
-					} else if (normalizedStatus === "past") {
-						return promos.filter(
-							(p) => p.end_date && isBefore(new Date(p.end_date!), new Date()),
-						);
-					} else if (normalizedStatus === "active") {
-						return promos.filter(
-							(p) =>
-								p.is_active && // not forced off
-								(!p.start_date ||
-									isBefore(new Date(p.start_date!), new Date())) && // has started
-								(!p.end_date || isAfter(new Date(p.end_date!), new Date())), // has not ended
-						);
-					} else if (normalizedStatus === "inactive") {
-						return promos.filter(
-							(p) =>
-								!p.is_active || // forced off
-								isAfter(new Date(p.start_date!), new Date()), // hasn't started yet
-						);
-					}
-
-					return promos;
-				}
-
-				// If we already have promotions locally, just filter and return.
-				if (get().promotions.length > 0) {
-					return filterByStatus(get().promotions);
-				}
-
-				const franchiseId = LocationStore.getState().franchiseId;
-				if (!franchiseId) {
-					get().logLevel <= 2 && console.warn("No franchise ID found");
-					return [];
-				}
-
+			getPromotions: async (franchiseId: number): Promise<Promotion[]> => {
 				const { data, error } = await supabase
 					.from("promotions")
 					.select("*")
 					.eq("franchise_id", franchiseId);
 
-				if (error) throw error;
-				if (!data)
-					get().logLevel <= 2 &&
-						console.warn("No promotions found for franchise");
+				if (error) {
+					throw error;
+				}
 
 				set({ promotions: data as Promotion[] }, false, "getPromotions");
-
-				// Avoid recursion: filter the freshly fetched data directly.
-				get().logLevel <= 1 &&
-					console.log("filtering promotions by status", data);
-				return filterByStatus(data as Promotion[]);
+				return data as Promotion[];
 			},
 
 			getActivePromotions: async (
 				franchiseId: number,
-				locationId?: number
+				locationId?: number,
+				platform: Platforms = Platforms.Website,
 			): Promise<Promotion[]> => {
 				const { data, error } = await supabase
 					.from("promotions")
@@ -137,42 +101,22 @@ const PromotionStore = create<PromotionState>()(
 					.eq("is_active", true)
 					.eq("franchise_id", franchiseId);
 
-				if (error) {
-					console.error("Error fetching promotions:", error);
-					set({ activePromotions: [] }, false, "getActivePromotions");
-					return [];
-				}
+				if (error) throw error;
 
-				const nowDate = new Date();
-				const filtered = (data || []).filter((promo: Promotion) => {
-					if (promo.start_date) {
-						const startDate = new Date(promo.start_date);
-						if (startDate > nowDate) return false;
-					}
-					if (promo.end_date) {
-						const endDate = new Date(promo.end_date);
-						if (endDate < nowDate) return false;
-					}
-					if (!promo.is_automatic) return false;
-					if (promo.location_id != null && locationId !== undefined) {
-						if (promo.location_id !== locationId) return false;
-					} else if (promo.location_id != null && locationId === undefined) {
-						return false;
-					}
-					return true;
-				});
+				const all = (data || []) as Promotion[];
+				const active = filterBySchedule(all, platform, locationId);
 
 				set(
-					{ activePromotions: filtered as Promotion[] },
+					{ dbActivePromotions: all, activePromotions: active },
 					false,
-					"getActivePromotions"
+					"getActivePromotions",
 				);
-				return filtered as Promotion[];
+				return active;
 			},
 
 			getPromotionByCode: async (
 				code: string,
-				franchiseId: number
+				franchiseId: number,
 			): Promise<Promotion | null> => {
 				const { data, error } = await supabase
 					.from("promotions")
@@ -267,9 +211,9 @@ const PromotionStore = create<PromotionState>()(
 
 				const { data, error } = await supabase
 					.from("franchise_marketing")
-					.select("personal_marketer, personal_marketer_group")
+					.select("personal_marketer")
 					.eq("franchise_id", franchiseId)
-					.single();
+					.maybeSingle();
 
 				if (error) {
 					get().logLevel <= 3 &&
@@ -282,9 +226,7 @@ const PromotionStore = create<PromotionState>()(
 
 				set(
 					{
-						personalMarketerEnabled: data?.personal_marketer ?? false,
-						personalMarketerGroup:
-							(data?.personal_marketer_group as TargetGroup) ?? null,
+						personalMarketerEnabled: data?.personal_marketer || false,
 					},
 					false,
 					"getPersonalMarketerSettings",
@@ -343,42 +285,13 @@ const PromotionStore = create<PromotionState>()(
 				);
 			},
 
-			setPersonalMarketerGroup: async (group: TargetGroup) => {
-				const franchiseId = LocationStore.getState().franchiseId;
-				if (!franchiseId) {
-					get().logLevel <= 2 &&
-						console.warn("[PROMOTION STORE] No franchise ID found");
-					return;
-				}
-
-				const { error } = await supabase
-					.from("franchise_marketing")
-					.upsert(
-						{ franchise_id: franchiseId, personal_marketer_group: group },
-						{ onConflict: "franchise_id" },
-					);
-
-				if (error) {
-					get().logLevel <= 3 &&
-						console.error(
-							"[PROMOTION STORE] Error setting marketer group:",
-							error.message,
-						);
-					throw error;
-				}
-
-				set(
-					{ personalMarketerGroup: group },
-					false,
-					"setPersonalMarketerGroup",
-				);
-			},
-
 			// ----------------------------------------------------------------
 			// Messaging Metrics
 			// ----------------------------------------------------------------
 
-			getRecentBlasts: async (limit: number = 10): Promise<MessageBlast[]> => {
+			getRecentRuns: async (
+				limit: number = 10,
+			): Promise<PersonalMarketerRun[]> => {
 				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
 					get().logLevel <= 2 &&
@@ -387,7 +300,7 @@ const PromotionStore = create<PromotionState>()(
 				}
 
 				const { data, error } = await supabase
-					.from("message_blasts")
+					.from("personal_marketer_runs")
 					.select("*")
 					.eq("franchise_id", franchiseId)
 					.order("created_at", { ascending: false })
@@ -396,20 +309,20 @@ const PromotionStore = create<PromotionState>()(
 				if (error) {
 					get().logLevel <= 3 &&
 						console.error(
-							"[PROMOTION STORE] Error fetching blasts:",
+							"[PROMOTION STORE] Error fetching marketer runs:",
 							error.message,
 						);
 					throw error;
 				}
 
-				const blasts = (data ?? []) as MessageBlast[];
-				set({ recentBlasts: blasts }, false, "getRecentBlasts");
-				return blasts;
+				const runs = (data ?? []) as PersonalMarketerRun[];
+				set({ recentRuns: runs }, false, "getRecentRuns");
+				return runs;
 			},
 
-			getRecentMessageLogs: async (
+			getRecentOutboundMessages: async (
 				limit: number = 20,
-			): Promise<SentMessageLog[]> => {
+			): Promise<OutboundMessage[]> => {
 				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
 					get().logLevel <= 2 &&
@@ -418,36 +331,59 @@ const PromotionStore = create<PromotionState>()(
 				}
 
 				const { data, error } = await supabase
-					.from("sent_messages_log")
+					.from("outbound_messages")
 					.select("*")
 					.eq("franchise_id", franchiseId)
-					.order("sent_at", { ascending: false })
+					.order("created_at", { ascending: false })
 					.limit(limit);
-
-				get().logLevel > 1 &&
-					console.log(
-						"[PROMOTION STORE] message logs:",
-						JSON.stringify(data, null, 2),
-					);
 
 				if (error) {
 					get().logLevel <= 3 &&
 						console.error(
-							"[PROMOTION STORE] Error fetching message logs:",
+							"[PROMOTION STORE] Error fetching outbound messages:",
 							error.message,
 						);
 					throw error;
 				}
 
-				const logs = SentMessageLogSchema.array().parse(data);
-				
-				console.log(
-					"[PROMOTION STORE] message logs:",
-					JSON.stringify(logs, null, 2),
-				);
+				const parsed = OutboundMessageSchema.array().safeParse(data ?? []);
+				const messages = parsed.success
+					? parsed.data
+					: ((data ?? []) as OutboundMessage[]);
 
-				set({ recentMessageLogs: logs }, false, "getRecentMessageLogs");
-				return logs;
+				set(
+					{ recentOutboundMessages: messages },
+					false,
+					"getRecentOutboundMessages",
+				);
+				return messages;
+			},
+
+			createBlastRun: async (
+				franchiseId: number,
+				promotionId: number,
+			): Promise<PersonalMarketerRun> => {
+				const headers = await getAuthHeaders();
+				const response = await fetch(`${API_BASE_URL}/marketing/create-run`, {
+					method: "POST",
+					headers: { ...headers, "Content-Type": "application/json" },
+					body: JSON.stringify({
+						franchiseId,
+						source: "blast",
+						strategyId: "promotionalBlast",
+						promotionId,
+						dryRun: false,
+					}),
+				});
+
+				if (!response.ok) {
+					const err = await response.json().catch(() => ({}));
+					throw new Error(err?.error ?? `HTTP ${response.status}`);
+				}
+
+				const { run } = await response.json();
+				await get().getRecentRuns();
+				return run as PersonalMarketerRun;
 			},
 		})),
 		{ name: "PromotionStore" },

@@ -1,7 +1,8 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import RuleSelectionModal from "./modals/RuleComponentsModal";
-import { ItemVariant, Customer } from "@zorgo/universal/interfaces";
+import PromoChangeModal from "./modals/PromoChangeModal";
+import { ItemVariant, Customer, Promotion } from "@zorgo/universal/interfaces";
 import ReceiptPreviewModal from "./modals/ReceiptPreviewModal";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
 import PhoneInputModal from "./modals/PhoneInputModal";
@@ -32,6 +33,10 @@ const MODAL_CONFIG: Record<
     NAME_INPUT_MODAL: {
         title: "Customer Name",
         Component: NameInputModal,
+    },
+    PROMO_CHANGE_MODAL: {
+        title: "Promotion available",
+        Component: PromoChangeModal,
     },
 };
 
@@ -104,6 +109,13 @@ export function openNameInputModal(
     useModalStore.getState().openModal({
         type: "NAME_INPUT_MODAL",
         props: { phone, onComplete },
+    });
+}
+
+export function openPromoChangeModal(promotion: Promotion) {
+    useModalStore.getState().openModal({
+        type: "PROMO_CHANGE_MODAL",
+        props: { promotion },
     });
 }
 

@@ -18,25 +18,29 @@
   height: calc(100vh - 4.2rem);
 }
 
-/* navbar */
-/* width */
+/* Global scrollbar — matches Tailwind shell palette (primaryBg / lighterBg / lightestBg) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #515159 #1e1e24;
+}
+
 ::-webkit-scrollbar {
-  width: 10px;
+  width: 8px;
+  height: 8px;
 }
 
-/* Track */
 ::-webkit-scrollbar-track {
-  background: #b1acac;
+  background: #1e1e24;
+  border-radius: 4px;
 }
 
-/* Handle */
 ::-webkit-scrollbar-thumb {
-  background: #d6d6d6;
+  background: #515159;
+  border-radius: 4px;
 }
 
-/* Handle on hover */
 ::-webkit-scrollbar-thumb:hover {
-  background: #c0bfbf;
+  background: #6e6e78;
 }
 
 .claws {
@@ -55,20 +59,21 @@
 /* Thin horizontal scrollbar for device health charts */
 .thin-h-scroll {
   scrollbar-width: thin;
+  scrollbar-color: #515159 #1e1e24;
 }
 .thin-h-scroll::-webkit-scrollbar {
   height: 4px;
 }
 .thin-h-scroll::-webkit-scrollbar-track {
-  background: var(--border);
+  background: #1e1e24;
   border-radius: 2px;
 }
 .thin-h-scroll::-webkit-scrollbar-thumb {
-  background: var(--muted-foreground);
+  background: #515159;
   border-radius: 2px;
 }
 .thin-h-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--foreground);
+  background: #6e6e78;
 }
 
 :root {
@@ -193,7 +198,7 @@ body {
 /* Thin scrollbar for widget properties panel */
 .widget-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(0,0,0,0.2) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }
 .widget-scroll::-webkit-scrollbar {
   width: 6px;
@@ -202,6 +207,9 @@ body {
   background: transparent;
 }
 .widget-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(0,0,0,0.2);
+  background-color: rgba(255, 255, 255, 0.28);
   border-radius: 3px;
+}
+.widget-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.4);
 }

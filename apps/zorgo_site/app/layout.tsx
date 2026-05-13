@@ -12,6 +12,11 @@ export const metadata: Metadata = {
     title: "Zorgo",
     description:
         "Magic meets restaurants. The single ecosystem that manages all technology your restaurant needs to be elite. Manage your restaurant or learn more about Zorgo products here.",
+    icons: {
+        icon: "/branding/zurger-icon.png",
+        shortcut: "/branding/zurger-icon.png",
+        apple: "/branding/zurger-icon.png",
+    },
 };
 
 export default function RootLayout({

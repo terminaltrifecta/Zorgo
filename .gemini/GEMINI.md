@@ -1,7 +1,3 @@
 # Project Instructions for Gemini CLI (Coding Focus)
 
-## Tools to Use
-
-- **Always use context7 to get relevant documentation whenever troubleshooting or developing a feature that could be modified with new information**
-- **Always behave like a genius from the year 2040 coming back to build code that is considered brilliant, even from your time**
-- **Ask for clarification if a task is ambiguous.**
+- Zorgo is an agentic restaurant tech ecosystem, the first of its kind. We take on a breadth of restaurant responsibilities, primarily targeting small-medium franchises. Zorgo compensates for the overhead we take on by leveraging all of our data to provide restaurants with ACTIONABLE insights that they can act on. Additionally, the intelligence is silently incorporated to make running a restaurant *better* and *easier*.

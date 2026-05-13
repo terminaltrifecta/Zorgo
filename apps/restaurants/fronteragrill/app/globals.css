@@ -6,12 +6,72 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: var(--font-oswald);
-    text-transform: uppercase;
 }
 
 body {
-    background-color: rgb(255, 246, 235);
+    font-family: var(--font-body), cursive;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+}
+
+p {
+    display: block;
+    font-family: var(--font-body), cursive;
+    text-transform: none;
+    line-height: 1.68;
+    letter-spacing: 0.015em;
+    color: var(--fronteraWhite);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-body), cursive;
+    text-transform: none;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    color: #fff3e0;
+    font-weight: 700;
+    text-wrap: balance;
+}
+
+button,
+input,
+select,
+textarea,
+label,
+nav {
+    font-family: var(--font-body), cursive;
+}
+
+a,
+button {
+    letter-spacing: 0.06em;
+}
+
+:root {
+    --fronteraBlack: #1d1d1e;
+    --fronteraWhite: #f7ead7;
+    --page-gutter: clamp(24px, 6vw, 80px);
+
+    --content-max-width: 1200px;
+}
+
+.site-shell {
+    width: 100%;
+}
+
+.content-container {
+    width: min(100% - (var(--page-gutter) * 2), var(--content-max-width));
+    margin-inline: auto;
+}
+
+.full-bleed {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
 }
 
 /* Ensure modals appear above everything */
@@ -24,7 +84,7 @@ body {
 }
 
 .whiteBackground {
-    background-color: var(---white);
+    background-color: var(--fronteraWhite);
 }
 
 .whiteBorder {
@@ -37,7 +97,7 @@ body {
 }
 
 .icon {
-    color: var(---black);
+    color: var(--fronteraBlack);
     cursor: pointer;
     transition: 0.125s ease-in-out;
 }
@@ -48,7 +108,7 @@ body {
 
 @layer base {
   :root {
-        --background: 0 0% 100%;
+        --background: 51 79% 82%;
         --foreground: 0 0% 3.9%;
         --card: 0 0% 100%;
         --card-foreground: 0 0% 3.9%;
@@ -106,7 +166,19 @@ body {
   * {
     @apply border-border;
     }
+  /* Dark shell site-wide: inherited text stays readable on fronteraBlack sections.
+     Light surfaces (hero card, featured tiles, terms) set their own text colors. */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-fronteraBlack text-fronteraWhite;
     }
+}
+
+/*
+  Bootstrap reboot (pulled in with react-bootstrap on some routes) is not layered and
+  can override the body colors above. Re-assert shell colors without @layer so copy,
+  menu rows, and rich HTML announcements stay light on charcoal.
+*/
+body {
+  background-color: var(--fronteraBlack);
+  color: var(--fronteraWhite);
 }

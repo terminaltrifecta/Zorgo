@@ -5,8 +5,8 @@
   "main": "dist/server.js",
   "scripts": {
     "start": "node -r dotenv/config dist/server.js",
-    "dev": "ts-node src/server.ts",
-    "build": "tsup",
+    "dev": "node -r ts-node/register src/server.ts",
+    "build": "node ../../../../node_modules/tsup/dist/cli-default.js",
     "smoke": "node scripts/smoke-dist.mjs",
     "demo:alerts": "ts-node src/scripts/alertDemo.ts",
     "test": "vitest run"

@@ -1,0 +1,712 @@
+import { SupabaseClient } from "@supabase/supabase-js";
+import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
+import {
+	BaseItem,
+	Category,
+	Component,
+	ItemVariant,
+	MenuItem,
+	Platforms,
+	Promotion,
+	Rule,
+	VisibilityConditionGroupAssignment,
+	VisibilityEffect,
+} from "../interfaces";
+import { csvFormat } from "./misc";
+import {
+	buildVisibilityEvaluationContext,
+	evaluateVisibilityCondition,
+} from "./visibilityConditions";
+
+export interface Menu {
+	items: MenuItem[];
+	categories: Category[];
+	components: Component[];
+	rules: Rule[];
+}
+
+export interface MenuIds {
+	baseItemIds: number[];
+	categoryIds: number[];
+	itemIds: number[];
+}
+
+type MenuIdRows = {
+	categories: Pick<Category, "category_id">[];
+	baseItems: Pick<BaseItem, "base_item_id" | "category_id">[];
+	items: Pick<ItemVariant, "item_id" | "base_item_id">[];
+};
+
+export async function getMenu(
+	supabase: SupabaseClient,
+	franchiseId: number,
+	exclusions: MenuIds = emptyMenuExclusions(),
+): Promise<Menu> {
+	const categories = await getCategories(
+		supabase,
+		franchiseId,
+		exclusions.categoryIds,
+	);
+
+	if (categories.length === 0) {
+		return buildMenu([], [], [], [], []);
+	}
+
+	const baseItems = await getBaseItems(
+		supabase,
+		franchiseId,
+		exclusions.baseItemIds,
+		categories,
+	);
+
+	if (baseItems.length === 0) {
+		return buildMenu([], [], categories, [], []);
+	}
+
+	const items = await getItems(supabase, baseItems, exclusions.itemIds);
+	const components = await getComponents(supabase, items);
+	const rules = await getRules(supabase, baseItems, categories, items);
+
+	return buildMenu(items, baseItems, categories, components, rules);
+}
+
+/**
+ * Attaches targeted promotions to menu cards without mutating the menu.
+ * Order-wide promos intentionally stay out of menu display pricing.
+ */
+export function fitPromosToMenu(
+	menu: Menu,
+	activePromotions: Promotion[],
+): Menu {
+	const categoryPromoIds = new Map<number, number>();
+	const getDisplayPrice = (price: number, promo: Promotion) => {
+		if (promo.promotion_type_id === 1) {
+			return Math.max(0, Math.floor(price * (1 - promo.discount_value / 100)));
+		}
+		if (promo.promotion_type_id === 2) {
+			return Math.max(0, price - promo.discount_value);
+		}
+		return price;
+	};
+
+	const items = menu.items.map((item) => {
+		let itemPromoId: number | undefined;
+
+		const variants = item.variants.map((variant) => {
+			let bestPromo: Promotion | undefined;
+			let bestDisplayPrice = variant.price;
+
+			for (const promo of activePromotions) {
+				if (
+					!promo.is_active ||
+					promo.id == null ||
+					!promo.discount_target_ids?.length ||
+					promo.min_purchase_amount  // order-level threshold — shown via modal, not baked into menu price
+				) {
+					continue;
+				}
+
+				const targets = promo.discount_target_ids;
+				const applies =
+					(promo.discount_target_type === "category" &&
+						targets.includes(item.category_id)) ||
+					(promo.discount_target_type === "item" &&
+						targets.includes(item.base_item_id)) ||
+					(promo.discount_target_type === "item_variant" &&
+						targets.includes(variant.item_id));
+
+				if (!applies) continue;
+
+				const displayPrice = getDisplayPrice(variant.price, promo);
+				if (displayPrice < bestDisplayPrice) {
+					bestPromo = promo;
+					bestDisplayPrice = displayPrice;
+				}
+			}
+
+			if (!bestPromo || bestDisplayPrice >= variant.price) {
+				return variant;
+			}
+
+			itemPromoId ??= bestPromo.id!;
+			if (bestPromo.discount_target_type === "category") {
+				categoryPromoIds.set(item.category_id, bestPromo.id!);
+			}
+
+			return {
+				...variant,
+				active_promo_id: bestPromo.id!,
+				display_price: bestDisplayPrice,
+			};
+		});
+
+		return { ...item, variants, active_promo_id: itemPromoId };
+	});
+
+	const categories = menu.categories.map((category) => {
+		const { active_promo_id, ...cleanCategory } = category;
+		void active_promo_id;
+
+		const promoId = categoryPromoIds.get(cleanCategory.category_id);
+
+		return promoId == null
+			? cleanCategory
+			: { ...cleanCategory, active_promo_id: promoId };
+	});
+
+	return {
+		...menu,
+		items,
+		categories,
+	};
+}
+
+export async function getMenuExclusions(
+	supabase: SupabaseClient,
+	franchiseId: number,
+	locationId: number,
+	platform: Platforms,
+): Promise<MenuIds> {
+	void locationId;
+
+	const menuIds = await getMenuIds(supabase, franchiseId);
+	const activeAssignments = await getActiveVisibilityAssignments(
+		supabase,
+		franchiseId,
+		platform,
+	);
+
+	if (activeAssignments.length === 0) {
+		return emptyMenuExclusions();
+	}
+
+	const categoryEffects = buildTargetEffectMap(
+		activeAssignments,
+		(assignment) => assignment.category_id,
+	);
+	const baseItemEffects = buildTargetEffectMap(
+		activeAssignments,
+		(assignment) => assignment.base_item_id,
+	);
+	const itemEffects = buildTargetEffectMap(
+		activeAssignments,
+		(assignment) => assignment.item_id,
+	);
+
+	const baseItemById = new Map(
+		menuIds.baseItems.map((baseItem) => [baseItem.base_item_id, baseItem]),
+	);
+	const itemById = new Map(menuIds.items.map((item) => [item.item_id, item]));
+
+	const isCategoryIncluded = (categoryId: number) =>
+		categoryEffects.get(categoryId) !== "exclude";
+
+	const isBaseItemIncluded = (baseItemId: number) => {
+		const effect = baseItemEffects.get(baseItemId);
+		if (effect === "include") return true;
+		if (effect === "exclude") return false;
+
+		const categoryId = baseItemById.get(baseItemId)?.category_id;
+		return categoryId == null || isCategoryIncluded(categoryId);
+	};
+
+	const isItemIncluded = (itemId: number): boolean => {
+		const effect = itemEffects.get(itemId);
+		if (effect === "include") return true;
+		if (effect === "exclude") return false;
+
+		const item = itemById.get(itemId);
+		if (item?.base_item_id == null) return true;
+
+		return isBaseItemIncluded(item.base_item_id);
+	};
+
+	const includedItems = new Set(
+		menuIds.items
+			.filter((item) => isItemIncluded(item.item_id))
+			.map((item) => item.item_id),
+	);
+	const includedBaseItems = new Set(
+		menuIds.baseItems
+			.filter((baseItem) => isBaseItemIncluded(baseItem.base_item_id))
+			.map((baseItem) => baseItem.base_item_id),
+	);
+
+	for (const item of menuIds.items) {
+		if (includedItems.has(item.item_id) && item.base_item_id != null) {
+			includedBaseItems.add(item.base_item_id);
+		}
+	}
+
+	const includedCategories = new Set(
+		menuIds.categories
+			.filter((category) => isCategoryIncluded(category.category_id))
+			.map((category) => category.category_id),
+	);
+
+	for (const baseItem of menuIds.baseItems) {
+		if (includedBaseItems.has(baseItem.base_item_id)) {
+			includedCategories.add(baseItem.category_id);
+		}
+	}
+
+	return {
+		categoryIds: menuIds.categories
+			.map((category) => category.category_id)
+			.filter((categoryId) => !includedCategories.has(categoryId)),
+		baseItemIds: menuIds.baseItems
+			.map((baseItem) => baseItem.base_item_id)
+			.filter((baseItemId) => !includedBaseItems.has(baseItemId)),
+		itemIds: menuIds.items
+			.map((item) => item.item_id)
+			.filter((itemId) => !includedItems.has(itemId)),
+	};
+}
+
+export function getNameFromId(
+	id: number,
+	type: "category" | "item" | "item_variant",
+	menu: Partial<Menu>,
+): string {
+	if (type === "category") {
+		const category = menu.categories?.find(
+			(category) => category.category_id === id,
+		);
+
+		if (category?.name) {
+			return category.name;
+		}
+	} else if (type === "item") {
+		const item = menu.items?.find((item: any) => item.base_item_id === id);
+
+		if (item?.name) {
+			return item.name;
+		}
+	} else if (type === "item_variant") {
+		const item = menu.items?.find((item: any) =>
+			item.variants.find((variant: any) => variant.item_id === id),
+		);
+
+		if (item?.name) {
+			return item.name;
+		}
+	}
+
+	return id.toString(); // default to showing the item id
+}
+
+function emptyMenuExclusions(): MenuIds {
+	return {
+		categoryIds: [],
+		baseItemIds: [],
+		itemIds: [],
+	};
+}
+
+async function getMenuIds(
+	supabase: SupabaseClient,
+	franchiseId: number,
+): Promise<MenuIdRows> {
+	const { data: categories, error: categoriesError } = await supabase
+		.from("categories")
+		.select("category_id")
+		.eq("franchise_id", franchiseId);
+
+	if (categoriesError) {
+		throw categoriesError;
+	}
+
+	const { data: baseItems, error: baseItemsError } = await supabase
+		.from("base_items")
+		.select("base_item_id, category_id")
+		.eq("franchise_id", franchiseId);
+
+	if (baseItemsError) {
+		throw baseItemsError;
+	}
+
+	const baseItemIds = (baseItems ?? []).map((item) => item.base_item_id);
+	const { data: items, error: itemsError } =
+		baseItemIds.length > 0
+			? await supabase
+					.from("items")
+					.select("item_id, base_item_id")
+					.in("base_item_id", baseItemIds)
+			: { data: [], error: null };
+
+	if (itemsError) {
+		throw itemsError;
+	}
+
+	return {
+		categories: categories ?? [],
+		baseItems: baseItems ?? [],
+		items: items ?? [],
+	};
+}
+
+async function getActiveVisibilityAssignments(
+	supabase: SupabaseClient,
+	franchiseId: number,
+	platform: Platforms,
+): Promise<VisibilityConditionGroupAssignment[]> {
+	const { data, error } = await supabase
+		.from("visibility_condition_group_assignments")
+		.select("*, visibility_condition_groups (*)")
+		.eq("visibility_condition_groups.franchise_id", franchiseId)
+		.eq("visibility_condition_groups.platform", platform);
+
+	if (error || !data) {
+		return [];
+	}
+
+	const context = buildVisibilityEvaluationContext({ platform });
+
+	return (data as VisibilityConditionGroupAssignment[]).filter((assignment) => {
+		const group = assignment.visibility_condition_groups;
+
+		if (!group?.condition || group.platform !== context.platform) {
+			return false;
+		}
+
+		try {
+			return evaluateVisibilityCondition(group.condition, context);
+		} catch {
+			return false;
+		}
+	});
+}
+
+function buildTargetEffectMap(
+	assignments: VisibilityConditionGroupAssignment[],
+	selector: (
+		assignment: VisibilityConditionGroupAssignment,
+	) => number | null | undefined,
+): Map<number, VisibilityEffect> {
+	const effectsByTarget = new Map<number, VisibilityEffect[]>();
+
+	for (const assignment of assignments) {
+		const targetId = selector(assignment);
+		if (targetId == null) continue;
+
+		effectsByTarget.set(targetId, [
+			...(effectsByTarget.get(targetId) ?? []),
+			assignment.effect,
+		]);
+	}
+
+	return new Map(
+		Array.from(effectsByTarget.entries()).map(([targetId, effects]) => [
+			targetId,
+			effects.includes("exclude") ? "exclude" : "include",
+		]),
+	);
+}
+
+async function getCategories(
+	supabase: SupabaseClient,
+	franchiseId: number,
+	excludedIds?: number[],
+): Promise<Category[]> {
+	let categoriesQuery = supabase
+		.from("categories")
+		.select("*")
+		.eq("franchise_id", franchiseId);
+
+	if (excludedIds && excludedIds.length > 0) {
+		categoriesQuery = categoriesQuery.not(
+			"category_id",
+			"in",
+			csvFormat(excludedIds),
+		);
+	}
+
+	const { data: categories, error: categoriesError } = await categoriesQuery;
+
+	if (categoriesError) {
+		throw categoriesError;
+	}
+
+	return categories ?? [];
+}
+
+async function getBaseItems(
+	supabase: SupabaseClient,
+	franchiseId: number,
+	excludedIds?: number[],
+	categories?: Category[],
+): Promise<BaseItem[]> {
+	if (categories && categories.length === 0) {
+		return [];
+	}
+
+	let baseItemsQuery = supabase
+		.from("base_items")
+		.select("*")
+		.eq("franchise_id", franchiseId);
+
+	if (excludedIds && excludedIds.length > 0) {
+		baseItemsQuery = baseItemsQuery.not(
+			"base_item_id",
+			"in",
+			csvFormat(excludedIds),
+		);
+	}
+
+	if (categories) {
+		baseItemsQuery = baseItemsQuery.in(
+			"category_id",
+			categories.map((category) => category.category_id),
+		);
+	}
+
+	const { data: baseItems, error: baseItemsError } = await baseItemsQuery;
+
+	if (baseItemsError) {
+		throw baseItemsError;
+	}
+
+	return baseItems ?? [];
+}
+
+async function getItems(
+	supabase: SupabaseClient,
+	baseItems: BaseItem[],
+	excludedIds?: number[],
+): Promise<ItemVariant[]> {
+	if (baseItems && baseItems.length === 0) {
+		return [];
+	}
+
+	let itemsQuery = supabase
+		.from("items")
+		.select("*")
+		.in(
+			"base_item_id",
+			baseItems.map((baseItem) => baseItem.base_item_id),
+		);
+
+	if (excludedIds && excludedIds.length > 0) {
+		itemsQuery = itemsQuery.not("item_id", "in", csvFormat(excludedIds));
+	}
+
+	const { data: items, error: itemsError } = await itemsQuery;
+
+	if (itemsError) {
+		throw itemsError;
+	}
+
+	return items ?? [];
+}
+
+async function getComponents(
+	supabase: SupabaseClient,
+	items: ItemVariant[],
+): Promise<Component[]> {
+	const itemIds = items.map((item) => item.item_id);
+
+	if (itemIds.length === 0) {
+		return [];
+	}
+
+	const { data: components, error: componentsError } = await supabase
+		.from("item_components")
+		.select("components(*), item_id, servings_per_item")
+		.in("item_id", itemIds);
+
+	if (componentsError) {
+		throw componentsError;
+	}
+
+	return (components ?? []).map((component: any) => ({
+		servings_per_item: component.servings_per_item,
+		is_base: component.components?.is_base,
+		price_per_serving: component.components?.price_per_serving,
+		serving_weight: component.components?.serving_weight,
+		component_type_id: component.components?.component_type_id,
+		id: component.components?.id,
+		name: component.components?.name,
+		item_id: component.item_id,
+	}));
+}
+
+async function getRules(
+	supabase: SupabaseClient,
+	baseItems?: BaseItem[],
+	categories?: Category[],
+	items?: ItemVariant[],
+): Promise<Rule[]> {
+	const itemIds = items?.map((item) => item.item_id) ?? [];
+	const baseItemIds = baseItems?.map((baseItem) => baseItem.base_item_id) ?? [];
+	const categoryIds = categories?.map((category) => category.category_id) ?? [];
+
+	if (
+		itemIds.length === 0 &&
+		baseItemIds.length === 0 &&
+		categoryIds.length === 0
+	) {
+		return [];
+	}
+
+	const orFilter = [
+		`item_id.in.(${itemIds.length > 0 ? itemIds.join(",") : -1})`,
+		`base_item_id.in.(${baseItemIds.length > 0 ? baseItemIds.join(",") : -1})`,
+		`category_id.in.(${categoryIds.length > 0 ? categoryIds.join(",") : -1})`,
+	].join(",");
+
+	const { data: ruleData, error: rulesError } = await supabase
+		.from("item_rules")
+		.select(
+			`
+			rule_id,
+			category_id,
+			item_id,
+			base_item_id,
+			group_name,
+			min_selection,
+			max_selection,
+			included_quantity,
+			rule_components (
+				component_id,
+				upcharge_price,
+				components (
+					name
+				)
+			),
+			rule_items (
+				item_id,
+				upcharge_price,
+				items (
+					item_id,
+					name
+				)
+			)
+		`,
+		)
+		.or(orFilter);
+
+	if (rulesError) {
+		throw rulesError;
+	}
+
+	return (ruleData ?? []).map((rule: any) => ({
+		rule_id: rule.rule_id,
+		group_name: rule.group_name,
+		min_selection: rule.min_selection,
+		max_selection: rule.max_selection,
+		included_quantity: rule.included_quantity,
+		category_id: rule.category_id,
+		item_id: rule.item_id,
+		base_item_id: rule.base_item_id,
+
+		components: (rule.rule_components ?? []).map((component: any) => ({
+			component_id: component.component_id,
+			upcharge_price: component.upcharge_price ?? 0,
+			quantity: component.quantity ?? 1,
+			name: component.components?.name ?? component.name ?? "",
+		})),
+
+		items: (rule.rule_items ?? []).map((item: any) => ({
+			item_id: item.item_id,
+			name: item.items?.name ?? item.name ?? "",
+			upcharge_price: item.upcharge_price ?? 0,
+			quantity: item.quantity ?? 1,
+		})),
+	}));
+}
+
+function buildMenu(
+	items: ItemVariant[],
+	baseItems: BaseItem[],
+	categories: Category[],
+	components: Component[],
+	rules: Rule[],
+): Menu {
+	const menu: Menu = {
+		items: [],
+		categories: [],
+		rules,
+		components,
+	};
+
+	menu.items = baseItems.map((baseItem) => ({
+		...baseItem,
+		variants: items
+			.filter((item) => item.base_item_id === baseItem.base_item_id)
+			.map((item) => ({
+				...item,
+				components: components.filter(
+					(component) => component.item_id === item.item_id,
+				),
+				rules: rules.filter((rule) => rule.item_id === item.item_id),
+			})),
+		rules: rules.filter((rule) => rule.base_item_id === baseItem.base_item_id),
+	}));
+
+	menu.categories = categories.map((category) => ({
+		...category,
+		rules: rules.filter((rule) => rule.category_id === category.category_id),
+	}));
+
+	return menu;
+}
+
+export function filterBySchedule(
+	promos: Promotion[],
+	platform: Platforms,
+	locationId: number | undefined,
+	now: Date = new Date(),
+): Promotion[] {
+	return promos.filter((promo) => {
+		if (promo.start_date && new Date(promo.start_date) > now) return false;
+		if (promo.end_date && new Date(promo.end_date) < now) return false;
+
+		if (promo.platforms && promo.platforms.length > 0) {
+			if (!promo.platforms.includes(platform)) return false;
+		}
+
+		if (!promo.is_automatic) return false;
+
+		if (promo.location_id != null && locationId !== undefined) {
+			if (promo.location_id !== locationId) return false;
+		} else if (promo.location_id != null && locationId === undefined) {
+			return false;
+		}
+
+		if (promo.schedule_details_json) {
+			const { interval, days, start_time, end_time } =
+				promo.schedule_details_json;
+
+			if (interval === "weekly" && days && !days.includes(getDay(now) + 1)) {
+				return false;
+			}
+
+			const dayStart = startOfDay(now);
+			if (start_time && isBefore(now, parse(start_time, "HH:mm", dayStart))) {
+				return false;
+			}
+			if (end_time && isAfter(now, parse(end_time, "HH:mm", dayStart))) {
+				return false;
+			}
+		}
+
+		return true;
+	});
+}
+
+export async function getActivePromotions(
+	supabase: SupabaseClient,
+	franchiseId: number,
+	platform: Platforms,
+	locationId?: number,
+): Promise<Promotion[]> {
+	const { data, error } = await supabase
+		.from("promotions")
+		.select("*")
+		.eq("is_active", true)
+		.eq("franchise_id", franchiseId);
+
+	if (error) throw error;
+
+	return filterBySchedule((data || []) as Promotion[], platform, locationId);
+}

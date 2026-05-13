@@ -74,3 +74,7 @@ export * from "./AgentAlertStore";
 // Agent Skill Config Management
 export { default as AgentSkillConfigStore } from "./AgentSkillConfigStore";
 export * from "./AgentSkillConfigStore";
+
+// Recommendation Management
+export { default as RecommendationStore } from "./RecommendationStore";
+export * from "./RecommendationStore";

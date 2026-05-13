@@ -24,10 +24,10 @@ const Button: React.FC<ButtonProps> = ({
   
   // Styles that vary based on variant
   const variantStyles = {
-    default: "bg-brandred text-brandwhite hover:bg-brandblack text-xl",
-    red: "bg-brandred text-brandwhite hover:bg-brandwhite hover:text-brandred text-xl",
-    black: "bg-brandblack text-brandwhite hover:bg-brandwhite hover:text-brandblack text-xl",
-    bigRed: "bg-brandred text-brandwhite w-full text-2xl hover:bg-brandwhite hover:text-brandred disabled:bg-brandblack disabled:hover:text-brandwhite disabled:hover:bg-brandblack",
+    default: "bg-brandRed text-brandWhite hover:bg-brandBlack text-xl",
+    red: "bg-brandRed text-brandWhite hover:bg-brandWhite hover:text-brandRed text-xl",
+    black: "bg-brandBlack text-brandWhite hover:bg-brandWhite hover:text-brandBlack text-xl",
+    bigRed: "bg-brandRed text-brandWhite w-full text-2xl hover:bg-brandWhite hover:text-brandRed disabled:bg-brandBlack disabled:hover:text-brandWhite disabled:hover:bg-brandBlack",
     white: "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
   };
 

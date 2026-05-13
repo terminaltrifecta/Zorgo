@@ -15,6 +15,7 @@ import {
     ReceiptStore,
     BrandingStore,
     LogStore,
+    PromotionStore,
 } from "@zorgo/universal/store";
 
 const mono = Platform.select({
@@ -320,6 +321,7 @@ export default function DebugPage() {
     const brandingState = BrandingStore((s) => s);
     const printerState = PrinterStore((s) => s);
     const logState = LogStore((s) => s);
+    const promotionState = PromotionStore((s) => s);
 
     const orderInQuestion = useGetOrderInQuestion();
     const orderExpectedChannelName =
@@ -345,6 +347,7 @@ export default function DebugPage() {
             buildStoreSection("PrinterStore", printerState),
             buildStoreSection("ReceiptStore", receiptState),
             buildStoreSection("SessionStore", sessionState),
+            buildStoreSection("PromotionStore", promotionState),
         ],
         [
             brandingState,
@@ -360,6 +363,7 @@ export default function DebugPage() {
             printerState,
             receiptState,
             sessionState,
+            promotionState,
         ],
     );
 

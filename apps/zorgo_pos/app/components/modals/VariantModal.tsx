@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useGetMenu } from "@zorgo/universal";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { VariantPriceLabel } from "../VariantPriceLabel";
 
 /**
  * VariantModal (POS)
@@ -80,9 +81,12 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
                     onPress={() => handleVariantSelect(variant)}
                 >
                     <Text style={styles.contentText}>{variant.name}</Text>
-                    <Text style={styles.priceText}>
-                        ${(variant.price / 100).toFixed(2)}
-                    </Text>
+                    <VariantPriceLabel
+                        priceCents={variant.price}
+                        displayPriceCents={variant.display_price}
+                        tone="lightBg"
+                        size="lg"
+                    />
                 </AnimatedButton>
             ))}
         </View>
@@ -122,14 +126,5 @@ const styles = StyleSheet.create({
         fontWeight: 700,
         color: "rgb(0, 0, 0)",
     },
-    // Style for displaying price information
-    priceText: {
-        fontSize: 18,
-        fontWeight: 600,
-        color: "rgb(50, 50, 50)",
-        marginTop: 4,
-    },
-
-
 })
 

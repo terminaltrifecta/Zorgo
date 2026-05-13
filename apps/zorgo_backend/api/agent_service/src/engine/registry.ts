@@ -1,4 +1,4 @@
-import { getBoss } from "@zorgo/backend";
+import { getBoss } from "@zorgo/backend/messaging";
 import type { SkillDefinition, SkillTriggerContext } from "./types";
 
 // Static skill imports — add new skills here.

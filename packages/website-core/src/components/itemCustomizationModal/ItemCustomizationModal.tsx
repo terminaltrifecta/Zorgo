@@ -137,13 +137,14 @@ export function ItemCustomizationModal({
 		handleComponentSelection,
 		areAllRulesValid,
 		getRuleValidationMessage,
-		handleAddToCart: hookHandleAddToCart,
+		handleSubmit: hookHandleSubmit,
 		currentPrice,
-	} = useItemCustomization(
-		selectedVariant,
-		isOpen && selectedVariant !== null,
-		onAddToCart
-	);
+		discountedCurrentPrice,
+	} = useItemCustomization({
+		variant: isOpen && selectedVariant !== null ? selectedVariant : null,
+		menuItem: item,
+		onSubmit: onAddToCart,
+	});
 
 	// Function to trigger haptic feedback
 	const triggerHapticFeedback = () => {
@@ -153,7 +154,7 @@ export function ItemCustomizationModal({
 	};
 
 	const handleAddToCart = () => {
-		const result = hookHandleAddToCart();
+		const result = hookHandleSubmit();
 		if (result) {
 			onClose();
 			const newPopup: Popup = {
@@ -228,8 +229,15 @@ export function ItemCustomizationModal({
 							<div className="text-lg font-black text-gray-800">
 								{workingItem.name}
 							</div>
-							<div className="text-sm text-gray-500">
-								${(currentPrice / 100).toFixed(2)}
+							<div className="text-sm text-gray-500 flex items-baseline gap-1.5">
+								{discountedCurrentPrice !== undefined ? (
+									<>
+										<span>${(discountedCurrentPrice / 100).toFixed(2)}</span>
+										<span className="line-through opacity-50">${(currentPrice / 100).toFixed(2)}</span>
+									</>
+								) : (
+									`$${(currentPrice / 100).toFixed(2)}`
+								)}
 							</div>
 						</div>
 

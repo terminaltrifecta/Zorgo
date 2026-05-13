@@ -28,8 +28,10 @@ export default function SkillsPage() {
 
 	if (!franchiseId) {
 		return (
-			<div className="w-full h-full min-h-screen p-4 sm:p-6 flex items-center justify-center">
-				<p className="text-xl text-gray-500">Loading franchise data...</p>
+			<div className="min-h-screen bg-primaryBg text-white flex items-center justify-center p-6">
+				<div className="animate-pulse text-white/60">
+					Loading franchise data...
+				</div>
 			</div>
 		);
 	}
@@ -37,115 +39,129 @@ export default function SkillsPage() {
 	const isLoading = loading || loadingRegistry;
 
 	return (
-		<div className="w-full h-full min-h-screen p-4 sm:p-6 lg:p-8 flex flex-col gap-8 max-w-5xl mx-auto">
-			<div className="flex flex-col gap-2">
-				<h1 className="text-4xl font-bold flex items-center gap-3">
-					<Bot className="w-10 h-10 text-zirple-200" />
-					Agent Skills
-				</h1>
-				<p className="text-lg text-gray-500">
-					Configure and manage AI agent skills active for your franchise.
-				</p>
-			</div>
+		<div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
+			<div className="flex justify-between flex-col lg:flex-row gap-4">
+				<div className="flex flex-col gap-2">
+					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
+						<Bot className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
+						Agent Skills
+					</div>
+					<div className="text-white/60">
+						Configure and manage AI agent skills active for your franchise.
+					</div>
+				</div>
 
-			<div className="flex flex-col gap-6">
-				<div className="flex items-center justify-betweenpb-4">
+				<div className="flex items-center">
 					{isLoading && (
-						<span className="text-xs text-gray-400 animate-pulse font-medium uppercase tracking-widest">
-							Syncing Registry...
+						<span className="text-xs text-white/50 animate-pulse font-semibold uppercase tracking-widest">
+							Syncing registry...
 						</span>
 					)}
 				</div>
+			</div>
 
-				{registry.length === 0 && !isLoading ? (
-					<div className="text-gray-500 py-16 text-center bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200 flex flex-col items-center gap-4">
-						<div className="p-4 bg-gray-100 rounded-full">
-							<Settings2 className="w-10 h-10 text-gray-400" />
+			{registry.length === 0 && !isLoading ? (
+				<div className="rounded-xl border border-faintWhite bg-darkerBg/60 p-6 text-white/60">
+					<div className="flex items-start gap-4">
+						<div className="p-3 rounded-2xl bg-primaryBg/60 border border-white/10">
+							<Settings2 className="w-6 h-6 text-white/70" />
 						</div>
-						<div className="flex flex-col gap-1">
-							<p className="text-lg font-semibold text-gray-900">
-								No Skills Found
-							</p>
-							<p className="text-sm max-w-xs mx-auto">
+						<div className="min-w-0">
+							<p className="text-white font-semibold">No skills found</p>
+							<p className="mt-1 text-sm text-white/60">
 								There are no skills currently registered in the agent engine.
 							</p>
 						</div>
 					</div>
-				) : (
-					<div className="grid gap-6 md:grid-cols-2">
-						{registry.map((skill) => {
-							const config = configs.find((c) => c.skill_id === skill.id);
-							const isEnabled = config?.enabled ?? false;
+				</div>
+			) : (
+				<div className="grid gap-4 md:grid-cols-2">
+					{registry.map((skill) => {
+						const config = configs.find((c) => c.skill_id === skill.id);
+						const isEnabled = config?.enabled ?? false;
 
-							return (
-								<div
-									key={skill.id}
-									className={`flex flex-col p-6 rounded-3xl border transition-all duration-300 relative overflow-hidden group ${
-										isEnabled
-											? "bg-white border-zirple-200"
-											: "bg-gray-50/50 border-gray-200"
-									}`}>
-
-									<div className="flex items-center justify-between mb-4 relative z-10">
-										<h2 className="text-xl font-bold text-gray-900 tracking-wider">
+						return (
+							<div
+								key={skill.id}
+								className={[
+									"flex flex-col p-6 rounded-2xl border-2 transition-all relative overflow-hidden",
+									isEnabled
+										? "bg-lighterBg border-faintWhite"
+										: "bg-lighterBg/60 border-transparent hover:border-faintWhite",
+								].join(" ")}
+							>
+								<div className="flex items-start justify-between gap-4 mb-4">
+									<div className="min-w-0">
+										<h2 className="text-xl font-semibold tracking-tight text-white truncate">
 											{skill.name}
 										</h2>
-
-										<div className="flex items-center gap-2">
-											<span className="">
-												<Bell
-													className="text-gray-400 w-3 h-3"
-													strokeWidth={3}
-												/>
-											</span>
-											<span className="text-[10px] font-bold uppercase tracking-tighter text-gray-400">
-												{skill.channel}
-											</span>
+										<div className="mt-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-white/40">
+											<Bell className="w-3.5 h-3.5" strokeWidth={3} />
+											<span>{skill.channel}</span>
 										</div>
-
-										<Switch
-											checked={isEnabled}
-											onChange={() => toggleSkill(skill.id, isEnabled)}
-											className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none ring-offset-2 focus:ring-2 focus:ring-zirple-200 ${
-												isEnabled ? "bg-zirple-200" : "bg-gray-300"
-											}`}>
-											<span className="sr-only">Toggle {skill.name}</span>
-											<span
-												className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform duration-200 ease-in-out ${
-													isEnabled ? "translate-x-7" : "translate-x-1"
-												}`}
-											/>
-										</Switch>
 									</div>
 
-									<p
-										className={`text-sm leading-relaxed mb-6 relative z-10 transition-colors duration-300 ${
-											isEnabled ? "text-gray-600" : "text-gray-500"
-										}`}>
-										{skill.description}
-									</p>
-
-									<div className="mt-auto pt-5 border-t border-gray-100/60 flex items-center justify-between relative z-10">
-										<div className="flex items-center gap-2">
-											<div
-												className={`w-2 h-2 rounded-full ${isEnabled ? "bg-green-500 animate-pulse" : "bg-gray-300"}`}
-											/>
-											<span
-												className={`text-xs font-semibold ${isEnabled ? "text-green-700" : "text-gray-500"}`}>
-												{isEnabled ? "Active & Running" : "Disabled"}
-											</span>
-										</div>
-
-										<button className="p-2 text-gray-400 hover:text-zirple-200 hover:bg-zirple-200 rounded-xl transition-all">
-											<Settings2 className="w-4 h-4" />
-										</button>
-									</div>
+									<Switch
+										checked={isEnabled}
+										onChange={() => toggleSkill(skill.id, isEnabled)}
+										className={[
+											"relative inline-flex h-7 w-12 items-center rounded-full transition-colors border border-white/10",
+											isEnabled ? "bg-white/20" : "bg-primaryBg/60",
+										].join(" ")}
+									>
+										<span className="sr-only">Toggle {skill.name}</span>
+										<span
+											className={[
+												"inline-block h-5 w-5 transform rounded-full transition-transform",
+												isEnabled
+													? "translate-x-6 bg-white"
+													: "translate-x-1 bg-white/60",
+											].join(" ")}
+										/>
+									</Switch>
 								</div>
-							);
-						})}
-					</div>
-				)}
-			</div>
+
+								<p
+									className={[
+										"text-sm leading-relaxed mb-6",
+										isEnabled ? "text-white/70" : "text-white/60",
+									].join(" ")}
+								>
+									{skill.description}
+								</p>
+
+								<div className="mt-auto pt-5 border-t border-white/10 flex items-center justify-between">
+									<div className="flex items-center gap-2">
+										<div
+											className={[
+												"w-2 h-2 rounded-full",
+												isEnabled
+													? "bg-emerald-400 animate-pulse"
+													: "bg-white/20",
+											].join(" ")}
+										/>
+										<span
+											className={[
+												"text-xs font-semibold",
+												isEnabled ? "text-emerald-200" : "text-white/50",
+											].join(" ")}
+										>
+											{isEnabled ? "Active & Running" : "Disabled"}
+										</span>
+									</div>
+
+									<button
+										type="button"
+										className="p-2 rounded-full text-white/80 hover:bg-white hover:text-primaryBg transition-colors"
+									>
+										<Settings2 className="w-4 h-4" />
+									</button>
+								</div>
+							</div>
+						);
+					})}
+				</div>
+			)}
 		</div>
 	);
 }

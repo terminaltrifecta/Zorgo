@@ -1,7 +1,7 @@
 meta {
   name: Dev Send Test SMS
   type: http
-  seq: 2
+  seq: 1
 }
 
 post {
@@ -20,22 +20,22 @@ headers {
 
 docs {
   # Dev Send Test SMS (Live – Casey & Gio Only)
-
+  
   Development-only. Enqueues real (non–dry-run) SMS for customers 85 and 93 only,
   with send time = now, so messages go out immediately regardless of the 9–8 send window.
   Use to verify Twilio and the order link end-to-end.
-
+  
   ## Requirements
   - `NODE_ENV=development`
   - Background workers (repo root): `pnpm backend:dev:workers`
   - Twilio configured for the franchise in `franchise_info` (twilio_sid, twilio_phone_number)
   - Customers 85 and 93 have `allow_marketing = true` and valid phone numbers
-
+  
   ## Usage
   1. Start API and workers.
   2. Run this request (no body).
   3. Check worker logs and Twilio; click the link in the SMS to confirm cart prepopulation.
-
+  
   ## Query Parameters
   - `franchiseId` - Franchise to use (default 1)
 }

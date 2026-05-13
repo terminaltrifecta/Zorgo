@@ -20,7 +20,7 @@ export default function Page() {
 	const analytics = InventoryStore((s) => s.analytics);
 	const componentListVersion = InventoryStore((s) => s.componentListVersion);
 
-	const [trackedIds, setTrackedIds] = useState<Set<number> | null>(null);
+	const [trackedIds, setTrackedIds] = useState<Set<number>>(new Set());
 
 	useEffect(() => {
 		if (!selectedLocation?.location_id) {
@@ -61,16 +61,16 @@ export default function Page() {
 		return map;
 	}, [forecast]);
 
-	if (!components || !componentTypes || trackedIds === null)
-		return <div>Loading...</div>;
+	if (!components || !componentTypes) return <div>Loading...</div>;
 
-	const tracked = components.filter((c) => trackedIds.has(c.id));
-	const groupedComponents = componentTypes.map((componentType) => ({
-		componentType,
-		components: tracked.filter((c) => c.component_type_id === componentType.id),
-	}));
+	const groupedComponents = componentTypes
+		.map((componentType) => ({
+			componentType,
+			components: components.filter((c) => c.component_type_id === componentType.id),
+		}))
+		.filter((g) => g.components.length > 0);
 
-	const isEmpty = tracked.length === 0;
+	const isEmpty = components.length === 0;
 
 	return (
 		<div className="mx-auto w-full h-full min-h-screen p-8 flex flex-col gap-8">
@@ -87,33 +87,35 @@ export default function Page() {
 
 			{isEmpty ? (
 				<div className="py-12 text-center text-muted-foreground">
-					{selectedLocation
-						? `No components tracked at ${selectedLocation.name} yet. Click "Add Component" to get started.`
-						: "Select a location to manage components."}
+					No components yet. Click &quot;Add Component&quot; to create one.
 				</div>
 			) : (
-				groupedComponents.map(
-					(group, index) =>
-						group.components.length > 0 && (
-							<div className="flex flex-col gap-4 w-full" key={index}>
-								<div className="text-2xl font-bold">{group.componentType.type_name}</div>
-								<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
-									{group.components.map((component) => {
-										const f = forecastByName.get(component.name) as any;
-										return (
-											<StockCard
-												key={component.id}
-												name={component.name}
-												forecast={f}
-												lowConfidence={f ? lowConfidenceByRef.has(f.referenceId) : false}
-												onOpen={() => openComponentModal(component)}
-											/>
-										);
-									})}
-								</div>
-							</div>
-						),
-				)
+				groupedComponents.map((group) => (
+					<div className="flex flex-col gap-4 w-full" key={group.componentType.id}>
+						<div className="text-2xl font-bold">{group.componentType.type_name}</div>
+						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+							{group.components.map((component) => {
+								const isTracked = trackedIds.has(component.id);
+								const f = isTracked
+									? (forecastByName.get(component.name) as any)
+									: undefined;
+								const hint = selectedLocation
+									? `Not stocked at ${selectedLocation.name}`
+									: "Select a location to view stock";
+								return (
+									<StockCard
+										key={component.id}
+										name={component.name}
+										forecast={f}
+										lowConfidence={f ? lowConfidenceByRef.has(f.referenceId) : false}
+										notSetupHint={hint}
+										onOpen={() => openComponentModal(component)}
+									/>
+								);
+							})}
+						</div>
+					</div>
+				))
 			)}
 		</div>
 	);

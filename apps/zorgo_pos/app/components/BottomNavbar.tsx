@@ -2,11 +2,13 @@ import "../../global.css";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-    Text,
-    View,
-    Pressable,
-    ActivityIndicator,
-    type ViewStyle,
+	Text,
+	View,
+	Pressable,
+	ActivityIndicator,
+	Modal,
+	Alert,
+	type ViewStyle,
 } from "react-native";
 import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -18,435 +20,575 @@ import AgentAlerts from "./AgentAlerts";
 import CalendarModal from "./CalendarModal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
-    BrandingStore,
-    calculateOrderTotal,
-    CartStore,
-    useLocationStore,
-    getPromoDiscount,
+	BrandingStore,
+	calculateOrderTotal,
+	CartStore,
+	useLocationStore,
 } from "@zorgo/universal";
+import {
+	calculateDiscountedOrderSubtotal,
+	calculatePromoDiscount,
+} from "@zorgo/universal/utils/priceUtils";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { SessionStore } from "@zorgo/native/store";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
+import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
+import ConfirmActionModal from "./modals/ConfirmActionModal";
+import ServerSelectionModal from "./modals/ServerSelectionModal";
 
-// --- layout / style tokens (Tailwind class strings) ---
-
-const MENU_ORDER_PILL_CLASS =
-    "flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl";
-
-const TOOLBAR_PRIMARY_BTN_BASE =
-    "gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0";
+const BOTTOM_NAV_HEIGHT = 112;
 
 const NAV_ICON = {
-    color: "white" as const,
-    strokeWidth: 2 as const,
-    width: 24,
-    height: 24,
+	color: "white" as const,
+	strokeWidth: 2 as const,
+	width: 24,
+	height: 24,
 };
 
 // --- shared building blocks ---
 
 type BottomNavButtonProps = {
-    children: ReactNode;
-    className?: string;
-    outerStyle?: ViewStyle;
-    onPress?: () => void;
-    disabled?: boolean;
-    /** `pressable` preserves RN Pressable behavior (loading / disabled) for parity with existing UI. */
-    variant?: "animated" | "pressable";
+	children: ReactNode;
+	className?: string;
+	outerStyle?: ViewStyle;
+	onPress?: () => void;
+	disabled?: boolean;
+	/** `pressable` preserves RN Pressable behavior (loading / disabled) for parity with existing UI. */
+	variant?: "animated" | "pressable";
 };
 
 function BottomNavButton({
-    children,
-    className,
-    outerStyle,
-    onPress,
-    disabled,
-    variant = "animated",
+	children,
+	className,
+	outerStyle,
+	onPress,
+	disabled,
+	variant = "animated",
 }: BottomNavButtonProps) {
-    if (variant === "pressable") {
-        return (
-            <Pressable
-                className={className}
-                onPress={onPress}
-                disabled={disabled}
-                style={outerStyle}
-            >
-                {children}
-            </Pressable>
-        );
-    }
+	if (variant === "pressable") {
+		return (
+			<Pressable
+				className={className}
+				onPress={onPress}
+				disabled={disabled}
+				style={outerStyle}>
+				{children}
+			</Pressable>
+		);
+	}
 
-    const node = (
-        <AnimatedButton
-            className={className}
-            style={outerStyle}
-            onPress={disabled ? undefined : onPress}
-        >
-            {children}
-        </AnimatedButton>
-    );
-    if (disabled) {
-        return <View pointerEvents="none">{node}</View>;
-    }
-    return node;
+	const node = (
+		<AnimatedButton
+			className={className}
+			style={outerStyle}
+			onPress={disabled ? undefined : onPress}>
+			{children}
+		</AnimatedButton>
+	);
+	if (disabled) {
+		return <View pointerEvents="none">{node}</View>;
+	}
+	return node;
 }
 
 const TabSelect = ({
-    selected,
-    values,
-    funcs,
+	selected,
+	values,
+	funcs,
 }: {
-    selected: number;
-    values: string[];
-    funcs: (() => void)[];
+	selected: number;
+	values: string[];
+	funcs: (() => void)[];
 }) => {
-    return (
-        <View
-            className="flex-row items-center justify-center bg-darkerBg rounded-xl border-2 border-faintWhite overflow-hidden"
-            style={{ elevation: 5 }}
-        >
-            {values.map((value, index) => (
-                <Pressable
-                    key={value}
-                    onPress={() => funcs[index]?.()}
-                    className={twMerge(
-                        "px-5 py-3 rounded-lg items-center justify-center",
-                        selected === index + 1 && "bg-lighterBg",
-                    )}
-                >
-                    <Text
-                        className={twMerge(
-                            "text-white text-xl font-semibold opacity-50",
-                            selected === index + 1 && "opacity-100",
-                        )}
-                    >
-                        {value}
-                    </Text>
-                </Pressable>
-            ))}
-        </View>
-    );
+	return (
+		<View
+			className="flex-row items-center justify-center bg-darkerBg rounded-xl border-2 border-faintWhite overflow-hidden"
+			style={{ elevation: 5 }}>
+			{values.map((value, index) => (
+				<AnimatedButton
+					key={value}
+					onPress={() => funcs[index]?.()}
+					toggled={selected === index + 1}
+					className={twMerge(
+						"px-5 py-3 rounded-lg items-center justify-center",
+						selected === index + 1 && "bg-primary",
+					)}>
+					<Text
+						className={twMerge(
+							"text-white text-xl font-semibold opacity-50",
+							selected === index + 1 && "opacity-100",
+						)}>
+						{value}
+					</Text>
+				</AnimatedButton>
+			))}
+		</View>
+	);
 };
 
 function NavbarNavLink({
-    href,
-    label,
-    icon,
-    active,
-    onNavigate,
+	href,
+	label,
+	icon,
+	active,
+	onNavigate,
 }: {
-    href: string;
-    label: string;
-    icon: ReactNode;
-    active: boolean;
-    onNavigate: (page: string) => void;
+	href: string;
+	label: string;
+	icon: ReactNode;
+	active: boolean;
+	onNavigate: (page: string) => void;
 }) {
-    return (
-        <Pressable
-            className="flex-row items-center gap-2"
-            onPress={() => onNavigate(href)}
-        >
-            {icon}
-            <Text
-                className={twMerge(
-                    "text-[rgba(255,255,255,0.5)] text-2xl",
-                    active && "text-white",
-                )}
-            >
-                {label}
-            </Text>
-        </Pressable>
-    );
+	return (
+		<Pressable
+			className="flex-row items-center gap-2"
+			onPress={() => onNavigate(href)}>
+			{icon}
+			<Text
+				className={twMerge(
+					"text-[rgba(255,255,255,0.5)] text-2xl",
+					active && "text-white",
+				)}>
+				{label}
+			</Text>
+		</Pressable>
+	);
 }
 
 // --- page-specific toolbars ---
 
+function getEmployeeDisplayLabel(employee: Employee): string {
+    const display = employee.display_name?.trim();
+    if (display) {
+        return display;
+    }
+    const name = `${employee.first_name} ${employee.last_name}`.trim();
+    return name || "Employee";
+}
+
 const MenuPageButtons = () => {
-    const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
-    const [waitingForDrawerSession, setWaitingForDrawerSession] =
-        useState(false);
-    const { handleAddOrderAndPay, isCreateOrder } = usePosOrderActions();
-    const primaryColor = BrandingStore(
-        (state) => state.branding?.primary_color,
-    );
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
-    const cart = CartStore((state) => state.workingOrder);
-    const customer = CartStore((state) => state.workingOrder.customer);
-    const hasCustomer = !!(customer?.first_name || customer?.customer_id);
-    const orderTypeId = CartStore((state) => state.workingOrder.type_id);
-    const subtotal = calculateOrderTotal(cart);
-    const cartPromoKey = useMemo(
-        () =>
-            JSON.stringify({
-                loc: cart.location_id,
-                code: cart.promo_code ?? null,
-                items: cart.items.map((i) => ({
-                    id: i.item_id,
-                    q: i.quantity,
-                    p: i.price,
-                })),
-            }),
-        [cart.items, cart.location_id, cart.promo_code],
-    );
+	const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
+	const [waitingForDrawerSession, setWaitingForDrawerSession] = useState(false);
+	const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+	const [saveConfirmMessage, setSaveConfirmMessage] = useState("");
+	const [confirmedPaymentAction, setConfirmedPaymentAction] =
+		useState<import("@zorgo/universal").OrderModifyPaymentAction>("none");
+	const {
+		handleAddOrderAndPay,
+		isCreateOrder,
+		previewModifiedOrder,
+		saveModifiedOrder,
+		isSavingModification,
+	} = usePosOrderActions();
+	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+	const cartItems = CartStore((state) => state.workingOrder.items);
+	const customer = CartStore((state) => state.workingOrder.customer);
+	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
+	const editSession = CartStore((state) => state.editSession);
+	const hasMeaningfulEditChanges = CartStore((state) =>
+		state.hasMeaningfulEditChanges(),
+	);
+	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
+	const orderTypeId = CartStore((state) => state.workingOrder.type_id ?? 1);
+	const selectedPromotion = CartStore((state) => state.selectedPromotion);
+	const promoDiscount = useMemo(() => {
+		if (!selectedPromotion || !cartItems.length || !cartLocationId) return 0;
+		try {
+			return calculatePromoDiscount(
+				selectedPromotion,
+				{ items: cartItems, location_id: cartLocationId, method_id: 3 } as any,
+				new Date(),
+			);
+		} catch {
+			return 0;
+		}
+	}, [selectedPromotion, cartItems, cartLocationId]);
+	const cartForPricing = useMemo(
+		() =>
+			({
+				items: cartItems,
+				location_id: cartLocationId,
+				method_id: 3,
+			}) as any,
+		[cartItems, cartLocationId],
+	);
+	const originalSubtotal = useMemo(
+		() => calculateOrderTotal(cartForPricing),
+		[cartForPricing],
+	);
+	const continueSubtotal = useMemo(
+		() => calculateDiscountedOrderSubtotal(cartForPricing, promoDiscount),
+		[cartForPricing, promoDiscount],
+	);
+	const hasContinueDiscount = continueSubtotal < originalSubtotal;
 
-    const [continuePreTaxCents, setContinuePreTaxCents] = useState(subtotal);
+	useEffect(() => {
+		if (CartStore.getState().workingOrder.type_id == null) {
+			CartStore.getState().setOrderType(1);
+		}
+	}, []);
 
-    useEffect(() => {
-        if (cart.items.length === 0 || !cart.location_id) {
-            setContinuePreTaxCents(0);
-            return;
-        }
-        setContinuePreTaxCents(subtotal);
-    }, [cartPromoKey, subtotal]);
+	const activeSessionId = useCashStore((state) => state.activeSessionId);
+	const openSession = useCashStore((state) => state.openSession);
+	const defaultStartingCash = useCashStore(
+		(state) => state.defaultStartingCash,
+	);
+	const selectedLocationId = useLocationStore(
+		(state) => state.selectedLocation?.location_id,
+	);
 
-    const activeSessionId = useCashStore((state) => state.activeSessionId);
-    const openSession = useCashStore((state) => state.openSession);
-    const defaultStartingCash = useCashStore((state) => state.defaultStartingCash);
-    const locationId = useLocationStore(
-        (state) => state.selectedLocation?.location_id,
-    );
+	const checkoutDisabled = editSession
+		? cartItems.length === 0 ||
+			isSavingModification ||
+			!hasMeaningfulEditChanges
+		: cartItems.length === 0 || isCreateOrder;
 
-    const disabled = cart.items.length === 0 || isCreateOrder;
+	const openDrawer = PrinterStore.getState().openRegister;
 
-    const openDrawer = PrinterStore.getState().openRegister;
+	const handleOpenDrawerSession = useCallback(
+		async (startingCash: number) => {
+			if (!selectedLocationId) {
+				return;
+			}
 
-    const handleOpenDrawerSession = useCallback(
-        async (startingCash: number) => {
-            if (!locationId) {
-                return;
-            }
+			setIsOpeningDrawer(true);
+			try {
+				await openSession(selectedLocationId, startingCash);
+				const openedSessionId = useCashStore.getState().activeSessionId;
+				if (!openedSessionId) {
+					return;
+				}
 
-            setIsOpeningDrawer(true);
-            try {
-                await openSession(locationId, startingCash);
-                const openedSessionId = useCashStore.getState().activeSessionId;
-                if (!openedSessionId) {
-                    return;
-                }
+				if (waitingForDrawerSession) {
+					setWaitingForDrawerSession(false);
+					await handleAddOrderAndPay();
+				}
+			} finally {
+				setIsOpeningDrawer(false);
+			}
+		},
+		[
+			waitingForDrawerSession,
+			handleAddOrderAndPay,
+			openSession,
+			selectedLocationId,
+		],
+	);
 
-                if (waitingForDrawerSession) {
-                    setWaitingForDrawerSession(false);
-                    await handleAddOrderAndPay();
-                }
-            } finally {
-                setIsOpeningDrawer(false);
-            }
-        },
-        [waitingForDrawerSession, handleAddOrderAndPay, locationId, openSession],
-    );
+	const handleContinue = useCallback(() => {
+		if (editSession) {
+			const run = async () => {
+				try {
+					const preview = await previewModifiedOrder();
+					if (preview.requiresConfirmation) {
+						setConfirmedPaymentAction(preview.paymentImpact.action);
+						setSaveConfirmMessage(preview.paymentImpact.message);
+						setSaveConfirmOpen(true);
+						return;
+					}
 
-    const handleContinue = useCallback(() => {
-        if (!hasCustomer) {
-            openPhoneInputModal((c) => {
-                CartStore.getState().setCustomer(c);
-                if (!activeSessionId) {
-                    setWaitingForDrawerSession(true);
-                    return;
-                }
-                void handleAddOrderAndPay();
-            });
-            return;
-        }
-        if (!activeSessionId) {
-            setWaitingForDrawerSession(true);
-            return;
-        }
-        void handleAddOrderAndPay();
-    }, [hasCustomer, activeSessionId, handleAddOrderAndPay]);
+					const result = await saveModifiedOrder(preview.paymentImpact.action);
+					CartStore.getState().finishEditSession();
 
+					if (result.paymentAction === "collect_additional_payment") {
+						router.navigate(`/payment?orderId=${result.order.order_id}` as any);
+						return;
+					}
 
+					if (result.paymentAction === "cash_payout_required") {
+						Alert.alert("Cash payout required", result.paymentImpact.message);
+					} else if (result.paymentAction === "refund_processed") {
+						Alert.alert("Refund processed", result.paymentImpact.message);
+					}
 
-    return (
-        <>
-            <OpenDrawerModal
-                visible={waitingForDrawerSession && !activeSessionId}
-                defaultAmount={defaultStartingCash}
-                onConfirm={handleOpenDrawerSession}
-                onClose={() => setWaitingForDrawerSession(false)}
-                loading={isOpeningDrawer}
-                requireAction
-            />
+					router.navigate("/" as any);
+				} catch (error: any) {
+					Alert.alert(
+						"Unable to save order",
+						error?.message ?? "Please try again.",
+					);
+				}
+			};
 
-            <View className="flex-row items-center gap-4 flex-1 justify-end">
-                <BottomNavButton
-                    className={twMerge(
-                        MENU_ORDER_PILL_CLASS,
-                        disabled && "opacity-20",
-                    )}
-                    onPress={openDrawer}
-                >
-                    <Text
-                        className="text-xl font-semibold text-white"
-                    >
-                        Open Drawer
-                    </Text>
-                </BottomNavButton>
+			void run();
+			return;
+		}
 
-                <TabSelect
-                    selected={3 - orderTypeId}
-                    values={["To Go", "Dine In"]}
-                    funcs={[2, 1].map(
-                        (id) => () => CartStore.getState().setOrderType(id),
-                    )}
-                />
-                <BottomNavButton
-                    variant="pressable"
-                    className={twMerge(
-                        MENU_ORDER_PILL_CLASS,
-                        disabled && "opacity-20",
-                    )}
-                    onPress={handleContinue}
-                    disabled={disabled}
-                    outerStyle={{
-                        elevation: 5,
-                        backgroundColor: primaryColor ?? "#6366f1",
-                    }}
-                >
-                    {isCreateOrder ? (
-                        <ActivityIndicator color={primaryText} />
-                    ) : (
-                        <>
-                            <Text
-                                className="text-xl font-semibold"
-                                style={{ color: primaryText }}
-                            >
-                                Continue
-                            </Text>
-                            <Text
-                                className="text-xl font-semibold ml-2.5"
-                                style={{ color: primaryText }}
-                            >
-                                ${(continuePreTaxCents / 100).toFixed(2)}
-                            </Text>
-                        </>
-                    )}
-                </BottomNavButton>
-            </View>
-        </>
-    );
+		if (!activeSessionId) {
+			setWaitingForDrawerSession(true);
+			return;
+		}
+		if (!hasCustomer) {
+			openPhoneInputModal((c) => {
+				CartStore.getState().setCustomer(c);
+				void handleAddOrderAndPay();
+			});
+			return;
+		}
+		void handleAddOrderAndPay();
+	}, [
+		editSession,
+		hasCustomer,
+		activeSessionId,
+		handleAddOrderAndPay,
+		previewModifiedOrder,
+		saveModifiedOrder,
+	]);
+
+	const handleConfirmSave = useCallback(() => {
+		const run = async () => {
+			try {
+				setSaveConfirmOpen(false);
+				const result = await saveModifiedOrder(confirmedPaymentAction);
+				CartStore.getState().finishEditSession();
+
+				if (result.paymentAction === "collect_additional_payment") {
+					router.navigate(`/payment?orderId=${result.order.order_id}` as any);
+					return;
+				}
+
+				if (result.paymentAction === "cash_payout_required") {
+					Alert.alert("Cash payout required", result.paymentImpact.message);
+				} else if (result.paymentAction === "refund_processed") {
+					Alert.alert("Refund processed", result.paymentImpact.message);
+				}
+
+				router.navigate("/" as any);
+			} catch (error: any) {
+				Alert.alert(
+					"Unable to save order",
+					error?.message ?? "Please try again.",
+				);
+			}
+		};
+
+		void run();
+	}, [confirmedPaymentAction, saveModifiedOrder]);
+
+	return (
+		<>
+			<ConfirmActionModal
+				open={saveConfirmOpen}
+				setOpen={setSaveConfirmOpen}
+				title={saveConfirmMessage || "Confirm order update?"}
+				onConfirm={handleConfirmSave}
+			/>
+			<OpenDrawerModal
+				visible={waitingForDrawerSession && !activeSessionId}
+				defaultAmount={defaultStartingCash}
+				onConfirm={handleOpenDrawerSession}
+				onClose={() => setWaitingForDrawerSession(false)}
+				loading={isOpeningDrawer}
+				requireAction
+			/>
+
+			<View className="flex-row items-center gap-4 flex-1 justify-end">
+				<BottomNavButton
+					className={twMerge(
+						"flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
+						isOpeningDrawer && "opacity-50",
+					)}
+					onPress={openDrawer}>
+					<Text className="text-xl font-semibold text-white">Open Drawer</Text>
+				</BottomNavButton>
+
+				<TabSelect
+					selected={orderTypeId === 2 ? 1 : 2}
+					values={["To Go", "Dine In"]}
+					funcs={[2, 1].map(
+						(id) => () => CartStore.getState().setOrderType(id),
+					)}
+				/>
+				<BottomNavButton
+					className={twMerge(
+						"flex-row border-2 border-faintWhite justify-center items-center gap-4 p-3 px-5 rounded-xl bg-primary",
+						checkoutDisabled && "opacity-20",
+					)}
+					onPress={handleContinue}
+					disabled={checkoutDisabled}>
+					<>
+						<Text className="text-xl font-semibold text-primaryText">
+							{editSession ? "Save Changes" : "Continue"}
+						</Text>
+						{hasContinueDiscount ? (
+							<View className="flex-col items-end ml-2.5">
+								<Text className="text-sm font-medium line-through opacity-60 text-primaryText">
+									${(originalSubtotal / 100).toFixed(2)}
+								</Text>
+								<Text className="text-xl font-semibold text-primaryText">
+									${(continueSubtotal / 100).toFixed(2)}
+								</Text>
+							</View>
+						) : (
+							<Text className="text-xl font-semibold ml-2.5 text-primaryText">
+								${(continueSubtotal / 100).toFixed(2)}
+							</Text>
+						)}
+					</>
+				</BottomNavButton>
+			</View>
+			<Modal transparent animationType="none" visible={isCreateOrder || isSavingModification}>
+				<View className="flex-1 items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+					<ActivityIndicator size="large" color="white" />
+				</View>
+			</Modal>
+		</>
+	);
 };
 
 // calendar should be here.. i couldnt get it to work
 const OrderPageButtons = () => {
-    const [showCalendarModal, setShowCalendarModal] = useState(false);
-    const handlePressCalendar = useCallback(() => {
-        setShowCalendarModal((open) => !open);
-    }, []);
+	const [showCalendarModal, setShowCalendarModal] = useState(false);
+	const handlePressCalendar = useCallback(() => {
+		setShowCalendarModal((open) => !open);
+	}, []);
 
-    const startDate = useOrderStore((state) => state.startDate);
-    const endDate = useOrderStore((state) => state.endDate);
-    const isViewingToday =
-        startDate == null ||
-        (startDate != null &&
-            endDate != null &&
-            isSameDay(startDate, endDate) &&
-            isToday(startDate));
+	const startDate = useOrderStore((state) => state.startDate);
+	const endDate = useOrderStore((state) => state.endDate);
+	const isViewingToday =
+		startDate == null ||
+		(startDate != null &&
+			endDate != null &&
+			isSameDay(startDate, endDate) &&
+			isToday(startDate));
 
-    const { view, setView } = useOrdersView();
+	const { view, setView } = useOrdersView();
 
-    return (
-        <>
-            <CalendarModal
-                visible={showCalendarModal}
-                onClose={() => setShowCalendarModal(false)}
-            />
+	return (
+		<>
+			<CalendarModal
+				visible={showCalendarModal}
+				onClose={() => setShowCalendarModal(false)}
+			/>
 
-            <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0 flex-shrink">
-                <BottomNavButton
-                    className={twMerge(TOOLBAR_PRIMARY_BTN_BASE, "w-[50px]")}
-                    onPress={handlePressCalendar}
-                >
-                    <Calendar {...NAV_ICON} />
-                </BottomNavButton>
+			<View className="flex-1 flex-row items-center justify-end gap-4 min-w-0 flex-shrink">
+				<BottomNavButton
+					className={twMerge(
+						"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[50px]",
+					)}
+					onPress={handlePressCalendar}>
+					<Calendar {...NAV_ICON} />
+				</BottomNavButton>
 
-                {isViewingToday && (
-                    <TabSelect
-                        selected={view === "active" ? 1 : 2}
-                        values={["Active", "Past"]}
-                        funcs={[
-                            () => setView("active"),
-                            () => setView("past"),
-                        ]}
-                    />
-                )}
-            </View>
-        </>
-    );
+				{isViewingToday && (
+					<TabSelect
+						selected={view === "active" ? 1 : 2}
+						values={["Active", "Past"]}
+						funcs={[() => setView("active"), () => setView("past")]}
+					/>
+				)}
+			</View>
+		</>
+	);
 };
 
 // default buttons regardless of state
 export default function BottomNavbar() {
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+	const [discardEditOpen, setDiscardEditOpen] = useState(false);
+	const [pendingPage, setPendingPage] = useState<string | null>(null);
+	const activePage = usePathname();
+	const editSession = CartStore((state) => state.editSession);
+	const hasMeaningfulEditChanges = CartStore((state) =>
+		state.hasMeaningfulEditChanges(),
+	);
 
-    const activePage = usePathname();
+	const handlePageChange = useCallback(
+		(page: string) => {
+			if (
+				activePage === "/menu" &&
+				editSession &&
+				hasMeaningfulEditChanges &&
+				page !== "/menu"
+			) {
+				setPendingPage(page);
+				setDiscardEditOpen(true);
+				return;
+			}
+			if (activePage === "/menu" && editSession && page !== "/menu") {
+				CartStore.getState().cancelEditSession(true);
+			}
+			router.navigate(page as any);
+		},
+		[activePage, editSession, hasMeaningfulEditChanges],
+	);
 
-    const handlePageChange = useCallback((page: string) => {
-        router.navigate(page as any);
-    }, []);
+	const handleDiscardEditAndNavigate = useCallback(() => {
+		CartStore.getState().cancelEditSession(true);
+		setDiscardEditOpen(false);
+		if (pendingPage) {
+			router.navigate(pendingPage as any);
+			setPendingPage(null);
+		}
+	}, [pendingPage]);
 
-    const onMenu = activePage === "/menu";
-    const onHome = activePage === "/";
-    const onInventory = activePage === "/inventory";
+	const onMenu = activePage === "/menu";
+	const onHome = activePage === "/";
+	const onInventory = activePage === "/inventory";
 
-    return (
-        <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
-            <View className="px-4 py-4 h-[15vh] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
-                <View className="flex-row items-center gap-8 ml-4 shrink-0">
-                    <AgentAlerts />
-                    <NavbarNavLink
-                        href="/settings"
-                        label="Settings"
-                        icon={<Wrench {...NAV_ICON} />}
-                        active={activePage === "/settings"}
-                        onNavigate={handlePageChange}
-                    />
-                    <NavbarNavLink
-                        href="/"
-                        label="Home"
-                        icon={<Home {...NAV_ICON} />}
-                        active={onHome}
-                        onNavigate={handlePageChange}
-                    />
-                    <NavbarNavLink
-                        href="/inventory"
-                        label="Prep"
-                        icon={<Cutlery {...NAV_ICON} />}
-                        active={onInventory}
-                        onNavigate={handlePageChange}
-                    />
-                </View>
+	return (
+		<SafeAreaView edges={["bottom"]} className="bg-darkerBg">
+			<ConfirmActionModal
+				open={discardEditOpen}
+				setOpen={setDiscardEditOpen}
+				title="Discard changes to this modified order?"
+				onConfirm={handleDiscardEditAndNavigate}
+			/>
 
-                <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
-                    {onMenu && <MenuPageButtons />}
-                    {onHome && (
-                        <>
-                            <OrderPageButtons />
-                            <BottomNavButton
-                                className={twMerge(
-                                    TOOLBAR_PRIMARY_BTN_BASE,
-                                    "w-[150px]",
-                                )}
-                                onPress={() => {
-                                    CartStore.getState().resetOrder();
-                                    handlePageChange("/menu");
-                                }}
-                            >
-                                <Plus {...NAV_ICON} strokeWidth={3} />
-                                <Text
-                                    className="font-bold text-center text-xl text-white"
+			<View
+				className="px-4 flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite"
+				style={{ height: BOTTOM_NAV_HEIGHT }}>
+				<View className="flex-row items-center gap-8 ml-4 shrink-0">
+					<AgentAlerts />
+					<NavbarNavLink
+						href="/settings"
+						label="Settings"
+						icon={<Wrench {...NAV_ICON} />}
+						active={activePage === "/settings"}
+						onNavigate={handlePageChange}
+					/>
+					<NavbarNavLink
+						href="/"
+						label="Home"
+						icon={<Home {...NAV_ICON} />}
+						active={onHome}
+						onNavigate={handlePageChange}
+					/>
+					<NavbarNavLink
+						href="/inventory"
+						label="Prep"
+						icon={<Cutlery {...NAV_ICON} />}
+						active={onInventory}
+						onNavigate={handlePageChange}
+					/>
+				</View>
 
-                                >
-                                    New Order
-                                </Text>
-                            </BottomNavButton>
-                        </>
-                    )}
-                </View>
-            </View>
-        </SafeAreaView>
-    );
+				<View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
+					{onMenu && <MenuPageButtons />}
+					{onHome && (
+						<>
+							<OrderPageButtons />
+							<BottomNavButton
+								className={twMerge(
+									"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[150px]",
+								)}
+								onPress={() => {
+									CartStore.getState().resetOrder();
+									handlePageChange("/menu");
+								}}>
+								<Plus {...NAV_ICON} strokeWidth={3} />
+								<Text className="font-bold text-center text-xl text-white">
+									New Order
+								</Text>
+							</BottomNavButton>
+						</>
+					)}
+				</View>
+			</View>
+		</SafeAreaView>
+	);
 }

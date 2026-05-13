@@ -134,10 +134,23 @@ function StripeInitializer({
 
 			await useStripeStore.getState().fixStaleConnections(terminal, "interval-15s");
 
-			const { connectedReader, isConnecting, state: readerState } =
+			const {
+				connectedReader,
+				isConnecting,
+				state: readerState,
+				nextAutomaticDiscoveryAt,
+			} =
 				useStripeStore.getState();
+			if (
+				nextAutomaticDiscoveryAt != null &&
+				Date.now() < nextAutomaticDiscoveryAt
+			) {
+				return;
+			}
 			if (!connectedReader && !isConnecting && readerState !== "discovering") {
-				void useStripeStore.getState().discoverReaders(terminal);
+				void useStripeStore
+					.getState()
+					.discoverReaders(terminal, { source: "stripe_context_interval" });
 			}
 		}, 15000);
 

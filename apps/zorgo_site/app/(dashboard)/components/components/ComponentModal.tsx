@@ -2,12 +2,12 @@
 
 import { useMemo, useEffect, useState } from "react";
 import {
-	Combobox,
-	ComboboxButton,
-	ComboboxInput,
-	ComboboxOption,
-	ComboboxOptions,
-	Input,
+    Combobox,
+    ComboboxButton,
+    ComboboxInput,
+    ComboboxOption,
+    ComboboxOptions,
+    Input,
 } from "@headlessui/react";
 import { ChevronDown, ArrowUp, RotateCcw, MapPin } from "lucide-react";
 import type { Component } from "@zorgo";
@@ -37,9 +37,9 @@ export function ComponentModal({ component }: { component?: Component }) {
 	const updateComponent = ComponentIngredientStore((state) => state.updateComponent);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 
-	const workingComponent = useModalStore(
-		(state) => state.stack[state.stack.length - 1]?.workingData
-	) as Component | undefined;
+    const workingComponent = useModalStore(
+        (state) => state.stack[state.stack.length - 1]?.workingData,
+    ) as Component | undefined;
 
 	const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
 	const [query, setQuery] = useState("");
@@ -52,24 +52,33 @@ export function ComponentModal({ component }: { component?: Component }) {
 		}
 	}, [component, setWorkingData, workingComponent]);
 
-	const filteredTypes = useMemo(() => {
-		if (!query) return componentTypes;
-		return componentTypes.filter((t) =>
-			t.type_name.toLowerCase().includes(query.toLowerCase())
-		);
-	}, [componentTypes, query]);
+    const filteredTypes = useMemo(() => {
+        if (!query) return componentTypes;
+        return componentTypes.filter((t) =>
+            t.type_name.toLowerCase().includes(query.toLowerCase()),
+        );
+    }, [componentTypes, query]);
 
-	const isModified = useMemo(() => {
+    const isModified = useMemo(() => {
+        if (!workingComponent) return false;
+        if (isNew) return true;
+        return JSON.stringify(workingComponent) !== JSON.stringify(component);
+    }, [workingComponent, component, isNew]);
+
+	const isValid = useMemo(() => {
 		if (!workingComponent) return false;
-		if (isNew) return true;
-		return JSON.stringify(workingComponent) !== JSON.stringify(component);
-	}, [workingComponent, component, isNew]);
+		return (
+			workingComponent.name.trim().length > 0 &&
+			workingComponent.component_type_id > 0
+		);
+	}, [workingComponent]);
 
 	const handleSave = () => {
 		if (!workingComponent) {
 			goBack();
 			return;
 		}
+		if (!isValid) return;
 		if (isNew) {
 			addComponent(workingComponent);
 		} else if (isModified) {
@@ -109,7 +118,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 		goBack();
 	};
 
-	if (!workingComponent) return null;
+    if (!workingComponent) return null;
 
 	return (
 		<ModalBase
@@ -117,6 +126,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 			description="Configure the component details."
 			saveLabel={isModified || isNew ? "Save" : "Close"}
 			onSave={handleSave}
+			saveDisabled={!isValid}
 			onDelete={!isNew && selectedLocation ? handleDelete : undefined}
 		>
 			<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto no-scrollbar">

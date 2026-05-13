@@ -10,17 +10,12 @@ export const ZORGO_PURPLE = "rgb(153,67,233)";
 export const expoGoGoogleClientId =
 	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
-export const API_BASE_URL =
-"http://localhost:4000"
-
-
 export const AGENT_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com/agent"
 	: "https://railway.zorgotech.com/agent";
 
-// export const API_BASE_URL = process.env.NODE_ENV === "production"
-// 	? "https://api.zorgotech.com"
-// 	: "https://railway.zorgotech.com";
+
+export const API_BASE_URL = "https://api.zorgotech.com";
 
 /** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
@@ -53,7 +48,7 @@ export const ORDER_STORE_CONSTANTS = {
 	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `
 	order_id, customer_id, location_id, order_method, order_type_id,
-	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount,
+	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount, revision, updated_at,
 
 	charges (
 		*
@@ -64,7 +59,7 @@ export const ORDER_STORE_CONSTANTS = {
 
 	order_items
 	 (
-		order_item_id, item_id, quantity, price_at_order, order_id, comments,
+		order_item_id, item_id, quantity, price_at_order, order_id, comments, status,
 		items (
 			item_id, name, price,
 			base_items (
@@ -92,5 +87,5 @@ export const ORDER_STORE_CONSTANTS = {
 			components (id, name)
 		)
 	)
-`
-}
+`,
+};

@@ -49,6 +49,6 @@ export const initStores = async (
 		OrderStore.getState().start();
 	}
 	if (StartPrinterStore === true) {
-		PrinterStore.getState().initializeManager();
+		PrinterStore.getState().initialize();
 	}
 };

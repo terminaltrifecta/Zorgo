@@ -50,7 +50,7 @@ export const cateringInfo: CateringInfo[] = [
         pricePerPersonExt: 0,
         pricePerPersonNative: 3799,
         description: "Very large salad for very large events. Lettuce, Cucumbers, Tomatoes, Red Onion, Kalamata Olives, Beets, Banana Peppers, Feta Cheese, Greek dressing on the side.",
-        imageUrl: "/images/caterGreekSalad.png",
+        imageUrl: "/images/cateringSalad.png",
         bannerColor: 1,
         isPackage: false
     },
@@ -67,7 +67,7 @@ export const cateringInfo: CateringInfo[] = [
         name: "Dipping Platter",
         pricePerPersonExt: 0,
         pricePerPersonNative: 1995,
-        description: "Golden, crispy, and convenient to share at a get-together. Comes with choice of hummus, garlic sauce, tzatziki, or spicy feta.",
+        description: "Golden, crispy, and convenient to share at a get-together. Comes with choice of hummus, garlic sauce, YCG, or spicy feta.",
         imageUrl: "/images/caterPC.png",
         bannerColor: 1,
         isPackage: false

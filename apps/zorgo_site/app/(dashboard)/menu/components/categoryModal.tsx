@@ -6,6 +6,7 @@ import type { Category } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import { PlusIcon } from "lucide-react";
 import { RuleButton } from "./RuleButton";
+import { VisibilityPolicyEditor } from "./visibilityPolicyEditor";
 import { openItemModal, openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/ModalBase";
@@ -23,7 +24,7 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
 
   // Subscribe to workingData from store
   const workingCategory = useModalStore(
-    (state) => state.stack[state.stack.length - 1]?.workingData
+    (state) => state.stack[state.stack.length - 1]?.workingData,
   ) as Category | undefined;
 
   // Lookup original from store
@@ -44,11 +45,11 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
   const isValid = workingCategory.name.length > 0;
 
   const rules = allRules.filter(
-    (rule) => rule.category_id === workingCategory.category_id
+    (rule) => rule.category_id === workingCategory.category_id,
   );
 
   const items = allItems.filter(
-    (item) => item.category_id === workingCategory.category_id
+    (item) => item.category_id === workingCategory.category_id,
   );
 
   // Handlers
@@ -64,7 +65,7 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
   const handleDelete = originalCategory
     ? () =>
         MenuManagementStore.getState().deleteCategory(
-          originalCategory.category_id
+          originalCategory.category_id,
         )
     : undefined;
 
@@ -94,6 +95,11 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
             />
           </div>
         </div>
+
+        <VisibilityPolicyEditor
+          categoryId={originalCategory?.category_id}
+          targetName={workingCategory.name || "this category"}
+        />
 
         {/* Items Relating To Category */}
         {originalCategory && (
@@ -126,7 +132,7 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
                     onClick={() =>
                       openItemModal(
                         item.base_item_id,
-                        workingCategory.category_id
+                        workingCategory.category_id,
                       )
                     }
                   >

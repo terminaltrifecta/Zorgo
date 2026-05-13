@@ -3,10 +3,12 @@
 import { useCart } from "../../hooks/useCart";
 import React, { useEffect, useRef, useState } from "react";
 import { CartStore } from "@zorgo/universal/store";
+import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 
 const TIP_PRESETS = [10, 18, 20] as const;
 
 export default function Tips() {
+	const t = useCheckoutToneStyles();
 	const { total, tip: tipCentsFromStore } = useCart();
 	const setTip = CartStore((s) => s.setTip);
 	const [selectedTip, setSelectedTip] = useState<number | "custom" | null>(
@@ -63,16 +65,12 @@ export default function Tips() {
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex flex-wrap items-baseline justify-between gap-2">
-				<h2 className="text-lg font-bold text-gray-800">Add a tip!</h2>
-				<button
-					type="button"
-					onClick={clearTip}
-					className="text-sm font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900"
-				>
+				<h2 className={t.tipsTitle}>Add a tip!</h2>
+				<button type="button" onClick={clearTip} className={t.tipsClear}>
 					No tip
 				</button>
 			</div>
-			<p className="text-sm text-gray-600">
+			<p className={t.tipsHelp}>
 				100% of your tip goes towards supporting the staff preparing your order!
 			</p>
 			<div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -90,11 +88,9 @@ export default function Tips() {
 								handleTipChange((total * tip) / 100);
 							}
 						}}
-						className={`flex items-center justify-between rounded-xl px-6 py-2 ${
-							selectedTip === tip
-								? "bg-gray-900 text-white"
-								: "border-2 border-gray-200 bg-gray-100 text-gray-700 hover:border-gray-300"
-						}`}
+						className={
+							selectedTip === tip ? t.tipBtnOn : t.tipBtnOff
+						}
 					>
 						<span className="font-bold">{tip}%</span>
 						<span className="text-sm">
@@ -114,11 +110,9 @@ export default function Tips() {
 							setSelectedTip("custom");
 						}
 					}}
-					className={`flex items-center justify-between rounded-xl px-4 py-2 ${
-						selectedTip === "custom"
-							? "bg-gray-900 text-white"
-							: "border-2 border-gray-200 text-gray-700 hover:border-gray-300"
-					}`}
+					className={
+						selectedTip === "custom" ? t.tipBtnOn : t.tipBtnOff
+					}
 				>
 					<span className="font-bold">Custom Tip</span>
 					<div className="flex items-center justify-center">
@@ -128,7 +122,7 @@ export default function Tips() {
 							type="text"
 							inputMode="decimal"
 							placeholder="0.00"
-							className="w-16 bg-transparent text-center text-sm outline-none"
+							className={t.tipCustomInput}
 							value={customTipInput}
 							onChange={(e) => handleCustomTipChange(e.target.value)}
 							onFocus={() => {

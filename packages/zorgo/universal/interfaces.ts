@@ -52,9 +52,144 @@ export interface Location {
 	sunday_close?: string;
 }
 
+export interface Employee {
+	employee_id: number;
+	first_name: string;
+	last_name: string;
+	phone_number: number;
+	pin: number;
+	display_name: string;
+	franchise_id: number;
+	email: string;
+	config?: Record<string, unknown> | null;
+	user_id?: string | null;
+	pay_rate?: number | null;
+}
+
 // Helper to get location display name
 export function getLocationDisplayName(location: Location): string {
 	return location.name || "Unnamed Location";
+}
+
+/** Single source for ordering channels (website, kiosk, POS). Values match DB strings. */
+export enum Platforms {
+	Website = "website",
+	Kiosk = "kiosk",
+	Pos = "pos",
+}
+
+export type VisibilityEffect = "include" | "exclude";
+export type MenuVisibilityMode = "runtime" | "preview" | "editor";
+
+export type VisibilityVariable = "dayOfWeek" | "currentTime" | "platform";
+
+export type VisibilityDayCode = "m" | "t" | "w" | "th" | "f" | "sa" | "su";
+
+export type VisibilityLogicalOperator = "and" | "or";
+
+export type VisibilityDayOperator = "is_any_of" | "is_not_any_of";
+
+export type VisibilityTimeOperator =
+	| "before"
+	| "after"
+	| "between"
+	| "on_or_before"
+	| "on_or_after";
+
+export type VisibilityPlatformOperator = "is" | "is_not" | "is_any_of";
+
+export interface VisibilityEvaluationContext {
+	dayOfWeek: VisibilityDayCode;
+	currentTime: string;
+	platform: Platforms;
+}
+
+export interface VisibilityDayRuleNode {
+	id: string;
+	type: "rule";
+	variable: "dayOfWeek";
+	operator: VisibilityDayOperator;
+	value: VisibilityDayCode[];
+}
+
+export interface VisibilityTimeRangeValue {
+	start: string;
+	end: string;
+}
+
+export interface VisibilityTimeRuleNode {
+	id: string;
+	type: "rule";
+	variable: "currentTime";
+	operator: VisibilityTimeOperator;
+	value: string | VisibilityTimeRangeValue;
+}
+
+export interface VisibilityPlatformRuleNode {
+	id: string;
+	type: "rule";
+	variable: "platform";
+	operator: VisibilityPlatformOperator;
+	value: Platforms | Platforms[];
+}
+
+export type VisibilityRuleNode =
+	| VisibilityDayRuleNode
+	| VisibilityTimeRuleNode
+	| VisibilityPlatformRuleNode;
+
+export interface VisibilityConditionGroupNode {
+	id: string;
+	type: "group";
+	name?: string | null;
+	operator: VisibilityLogicalOperator;
+	children: VisibilityConditionNode[];
+}
+
+export interface VisibilityConstantNode {
+	id: string;
+	type: "constant";
+	value: boolean;
+	keyword: "never" | "always";
+}
+
+export type VisibilityConditionNode =
+	| VisibilityRuleNode
+	| VisibilityConditionGroupNode
+	| VisibilityConstantNode;
+
+export interface VisibilityConditionDocument {
+	version: 1;
+	root: VisibilityConditionGroupNode;
+}
+
+export interface VisibilityConditionGroup {
+	id: number;
+	franchise_id: number;
+	name: string;
+	platform: Platforms;
+	condition: VisibilityConditionDocument;
+	display_label?: string | null;
+	condition_version?: number;
+	created_at?: string;
+	updated_at?: string;
+}
+
+export interface VisibilityConditionGroupAssignment {
+	id: number;
+	visibility_condition_group_id: number;
+	effect: VisibilityEffect;
+	category_id?: number | null;
+	base_item_id?: number | null;
+	item_id?: number | null;
+	created_at?: string;
+	visibility_condition_groups?: VisibilityConditionGroup | null;
+}
+
+export interface MenuStoreStartOptions {
+	franchiseId?: number;
+	platform?: Platforms;
+	visibilityMode?: MenuVisibilityMode;
 }
 
 export interface Category {
@@ -62,6 +197,8 @@ export interface Category {
 	name: string;
 	is_catering?: boolean;
 	rules: Rule[];
+
+	active_promo_id?: number; // Tells the UI to highlight the category card or add a badge
 }
 
 export interface ItemVariant {
@@ -69,7 +206,20 @@ export interface ItemVariant {
 	name: string;
 	price: number; // Price in cents
 	components?: Component[];
+	base_item_id?: number;
 	rules?: Rule[];
+
+	display_price?: number; // The calculated promotional price
+	active_promo_id?: number; // The promo driving this variant discount
+}
+
+export interface BaseItem {
+	base_item_id: number;
+	category_id: number;
+	franchise_id: number;
+	name: string;
+	per_person?: boolean | null;
+	image_path?: string | null;
 }
 
 export interface MenuItem {
@@ -81,6 +231,8 @@ export interface MenuItem {
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
+
+	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 }
 
 // Component System
@@ -141,16 +293,23 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
+	base_item_id: number;
 	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
+	display_price?: number; // Visual hint: per-unit effective price after item discount. UI only.
 	order_item_id?: number;
-	category_id?: number;
+	category_id: number;
 	category_name?: string;
 	is_catering?: boolean; // From categories.is_catering flag
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
+
+	status?: "removed";
+
+	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
+	discount_amount?: number;  // The physical amount (in cents) taken off this specific item
 }
 
 export interface OrderComponent extends Component {
@@ -194,12 +353,31 @@ export interface SelectedComponent {
 	component?: { component_id: number; name: string };
 }
 
+export type MarketingChannel = "sms" | "email";
+
+export type MarketingConsentStatus = "subscribed" | "unsubscribed";
+
+export interface MarketingConsent {
+	id?: string;
+	franchise_id: number;
+	customer_id: number;
+	channel: MarketingChannel;
+	status: MarketingConsentStatus;
+	consent_source: string;
+	consented_at?: string | null;
+	revoked_at?: string | null;
+	created_at?: string;
+	updated_at?: string;
+	metadata?: Record<string, unknown>;
+}
+
 export interface Customer {
 	customer_id?: number;
 	first_name: string;
 	last_name: string;
 	phone: string;
 	email?: string;
+	// Compatibility input field while checkout still uses a single opt-in control.
 	allow_marketing?: boolean;
 }
 
@@ -231,6 +409,8 @@ export interface Order {
 	service_fee?: number;
 	discount?: number;
 	meta?: OrderMeta;
+	revision?: number;
+	updated_at?: Date | string;
 }
 
 export interface Charge {
@@ -243,15 +423,61 @@ export interface Charge {
 	discount?: number;
 	service_fee?: number;
 	charge_id?: string;
-	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
+	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
 	created_at?: Date;
 	payment_method?: string;
 	refund_amount?: number;
+	refunded_at?: Date | string;
+	refund_id?: string;
+	drawer_session_id?: number;
+}
+
+export type OrderModifyPaymentAction =
+	| "none"
+	| "collect_additional_payment"
+	| "refund_processed"
+	| "cash_payout_required";
+
+export interface OrderModifyPaymentImpact {
+	amount_already_paid: number;
+	updated_total: number;
+	delta_cents: number;
+	requires_confirmation: boolean;
+	action: OrderModifyPaymentAction;
+	message: string;
+	overpaid_cash_requires_drawer?: boolean;
+}
+
+export interface OrderModifyPreviewRequest {
+	order: Order;
+	expectedRevision?: number;
+	clientEditSessionId?: string;
+}
+
+export interface OrderModifyCommitRequest
+	extends OrderModifyPreviewRequest {
+	confirmedPaymentImpact?: OrderModifyPaymentAction;
+}
+
+export interface OrderModifyPreviewResponse {
+	order: Order;
+	paymentImpact: OrderModifyPaymentImpact;
+	requiresConfirmation: boolean;
+}
+
+export interface OrderModifyCommitResponse
+	extends OrderModifyPreviewResponse {
+	paymentAction: OrderModifyPaymentAction;
+	didRefund: boolean;
+	didVoidPendingCharges: boolean;
+	cashPayoutAmount?: number;
 }
 
 export interface Promotion {
 	id?: number;
 	created_at?: string;
+	/** Platforms where this promotion applies; omit, null, [], or all enum values => all platforms. Persist [] for “all”. */
+	platforms?: Platforms[] | null;
 	name: string;
 	description?: string;
 	discount_value: number;
@@ -280,41 +506,6 @@ export interface PromotionScheduleDetails {
 
 // Printer Interfaces
 
-export interface Printer {
-	printer_id: string; // printer's unique identifier
-	interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
-	model?: string; // Printer model name
-	mode: string; // kitchen, pos, kitchen + pos
-}
-
-export interface ReceiptTemplate {
-	template_id: number;
-	franchise_id: number;
-	purpose: string;
-	template_name: string;
-	receipt_layout: ReceiptLayout[];
-}
-
-export interface ReceiptLayout {
-	layout_id: number;
-	template_id: number;
-	component_id: number;
-	display_order: number;
-	properties: JSON;
-}
-
-export interface ReceiptComponent {
-	component_id: number;
-	component_type: string;
-	name: string;
-	default_properties: JSON;
-}
-
-export interface ReceiptComponentProps {
-	order: Order;
-	layout: ReceiptLayout; // contains the properties & metadata
-	component: ReceiptComponent; // contains the default_properties
-}
 
 export interface Error {
 	message: string;
@@ -322,16 +513,6 @@ export interface Error {
 	level: "info" | "warning" | "error";
 }
 
-export interface StarPrinterSpecs {
-	SeriesName: string;
-	dpi: number;
-	maxWidth: number;
-}
-
-export interface SavedPrinterPreference {
-	printer: Printer;
-	layout: ReceiptTemplate;
-}
 
 export interface MetricRequest {
 	franchiseId: number;
@@ -442,6 +623,9 @@ export interface DeviceRecord {
 	active: boolean;
 	android_id: string | null;
 	last_seen: string | null;
+	auth_secret_hash?: string | null;
+	auth_user_id?: string | null;
+	app_source?: string | null;
 }
 
 export interface LogEntry {
@@ -453,6 +637,55 @@ export interface LogEntry {
 export interface DeviceErrorPayload {
 	stack_trace: string;
 	log_history: LogEntry[];
+}
+
+export type RecommendationStrategy = "top_items" | "discover";
+
+export interface RecommendationRequest {
+	userKey: string;
+	locationId: number;
+	topK?: number;
+	strategy?: RecommendationStrategy;
+	sampleSize?: number;
+	seed?: number;
+}
+
+export interface RecommendationResult {
+	item: OrderItem;
+	base_item_id: number;
+	final_score?: number;
+	score?: number;
+	probability?: number;
+	ingredient_score?: number;
+	molecular_score?: number;
+}
+
+export interface ActivePersonality {
+	name: string;
+	confidence: number;
+	// ML API may return additional personality metadata not yet in the typed contract
+	[key: string]: unknown;
+}
+
+export interface RecommendationMetadata {
+	model?: string;
+	embeddingDim?: number;
+	checkpointPath?: string | null;
+	checkpointName?: string | null;
+	checkpointVersion?: string | null;
+	scorer?: string;
+	servedAt?: string;
+	locationId?: number;
+	[key: string]: unknown;
+}
+
+export interface RecommendationResponse {
+	ok: boolean;
+	locationId: number;
+	strategy: RecommendationStrategy;
+	recommendations: RecommendationResult[];
+	metadata?: RecommendationMetadata | null;
+	activePersonality?: ActivePersonality | null;
 }
 
 export interface DeviceWithHealth extends DeviceRecord {
@@ -527,4 +760,152 @@ export interface ServingSizeTransaction {
 	source: ServingSizeSource;
 	notes?: string;
 	created_at: string;
+}
+
+// ===== DRAWER / PRINTER =====
+
+export interface DrawerTransaction {
+	id: number;
+	sessionId: number;
+	amount: number; // always positive, cents
+	type: "deposit" | "withdrawal";
+	note?: string;
+	createdAt: string;
+}
+
+export interface DrawerReportData {
+	session: PastSession;
+	transactions: DrawerTransaction[];
+	charges: Charge[];
+}
+
+// for universal commands that shall be called for both star and epson printers
+export interface PrinterActions {
+	onConnect: () => {},
+	onDisconnect: () => {},
+	onStatusCheck: () => {},
+	onError: () => {},
+	onPrint: () => {},
+	getDeviceInfo: () => {}
+	getDeviceStatus: () => {}
+}
+
+export interface Printer {
+	id: string;
+	name: string;
+	device: unknown; // StarPrinter | DeviceInfo, object on which we print
+	provider: "star" | "epson";
+	PrinterConfig: PrinterInfo;
+}
+
+export interface PrinterInfo {
+	interfaceType: "LAN" | "BT" | "USB";
+
+	acceptsAutoPrint: boolean;
+	acceptsManualPrint: boolean;
+	acceptedCategoryIds?: number[]; // if no category ids are provided, all categories are accepted
+
+	isRegisterPrinter: boolean;
+	isKitchenPrinter: boolean;
+	isConnnected: boolean;
+
+
+	dpi: number;
+	verticalScale: number; // how much to vertically strech the receipt image
+	threshold: number
+	effectDiffussion: boolean | null; // null if epson
+	model: string
+
+	status: string;
+	error: string | null;
+}
+
+export interface PastSession {
+	id: number;
+	locationId: number;
+	status: "closed";
+	startingCashAmount: number;
+	openedAt: string;
+	closedAt: string;
+	expectedCashAmount: number;
+	actualCashAmount: number;
+	varianceAmount: number;
+}
+
+export interface PastSessionDetails {
+	transactions: DrawerTransaction[];
+	charges: Charge[];
+}
+
+export interface ReceiptStyle {
+	body: {
+		show_prices: boolean;
+		compact_view: boolean;
+		show_modifiers: boolean;
+		show_item_notes: boolean;
+	},
+	footer: {
+		show_tax: boolean;
+		show_tip: boolean;
+		show_service_fee: boolean;
+
+		custom_message: string;
+
+		show_subtotal: boolean;
+		show_grand_total: boolean;
+
+		show_suggested_tips: boolean;
+		suggested_tip_percentages: number[];
+	},
+	global: {
+		font_family: string;
+		base_font_size: "small" | "medium" | "large";
+		text_alignment: string; // left middle or right
+		// should probably add global boldness values
+	},
+	header: {
+		show_logo: boolean;
+		show_time_info: boolean;
+		show_order_number: boolean;
+		order_number_style: string;
+		show_customer_name: boolean;
+	}
+}
+
+export interface PrintJob {
+	id: string; // generated on object init
+	data: {
+		type: "order" | "drawer" | "action"
+		body: Order | DrawerReportData | Action
+	}
+	stuff: {
+		uri: string;
+		componentLayoutCompleted: boolean;
+		attempt: number;
+	}
+	receiptStyle: ReceiptStyle; // for styling receipt component
+	status: "pending" | "capturing" | "captured" | "printing" | "completed" | "failed";
+	error: string | null;
+	targetPrinterId: string;
+}
+
+interface Action {
+	action_name: string;
+	parent_printer_vendor: "star" | "epson";
+	parent_printer_mode: "kitchen" | "register" | "any";
+}
+
+interface Payload {
+	data: {
+		type: "order" | "drawer" | "action";
+		body: Order | DrawerReportData | Action;
+	}
+	diff?: Order | DrawerReportData;
+	diffType?: "add" | "correct";
+}
+
+export interface PrintRequest {
+	payload: Payload;
+	source: "auto" | "manual";
+	requestedStyle: "customer" | "kitchen" | "merchant";
 }

@@ -7,9 +7,14 @@ export default function CompleteSection({setCanProceed}:{setCanProceed:(v: boole
     }, [setCanProceed]);
 
     return (
-        <div className="py-20">
-            <p className="text-center text-7xl font-bold text-fontColor">All Done 🥳</p>
-            <p className="text-center font-xl text-fontColor opacity-75 w-[80%] max-w-[600px] m-auto my-10">You've entered all the information we need! Feel free to go back and check your answers, then press complete when you're ready.</p>
+        <div className="py-6 sm:py-10">
+            <p className="text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                All done 🥳
+            </p>
+            <p className="mt-4 max-w-3xl text-base text-white/70 sm:text-lg">
+                You&apos;ve entered everything we need. Review your details with
+                Previous if needed, then submit when you&apos;re ready.
+            </p>
         </div>
     )
 }

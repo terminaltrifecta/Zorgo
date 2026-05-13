@@ -5,16 +5,7 @@ import { Xmark } from "iconoir-react-native";
 
 interface BackButtonProps {
     onPress: () => void;
-    /**
-     * Optional extra styles for the button container.
-     * Positioning/zIndex are handled internally so it stays top-right.
-     */
     style?: StyleProp<ViewStyle>;
-    /**
-     * Optional offsets (in dp) from the safe-area-adjusted top/right.
-     */
-    topOffset?: number;
-    rightOffset?: number;
 }
 
 export default function BackButton(props: BackButtonProps) {

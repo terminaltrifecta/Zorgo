@@ -55,12 +55,12 @@ export function ColorPicker({
 	return (
 		<div className={twMerge("flex flex-col gap-2", className)}>
 			{label && (
-				<label className="text-sm font-medium text-gray-700">{label}</label>
+				<label className="text-sm font-medium text-white/60">{label}</label>
 			)}
 			<div className="flex items-center gap-3">
 				{/* Native color picker */}
 				<div
-					className="relative w-12 h-12 rounded-lg overflow-hidden border-2 border-gray-200 cursor-pointer shadow-sm hover:shadow-md transition-shadow"
+					className="relative w-12 h-12 rounded-lg overflow-hidden border-2 border-faintWhite cursor-pointer shadow-sm hover:shadow-md transition-shadow"
 					style={{ backgroundColor: isValid ? inputValue : "#ffffff" }}
 				>
 					<input
@@ -79,16 +79,16 @@ export function ColorPicker({
 					placeholder="#000000"
 					maxLength={7}
 					className={twMerge(
-						"flex-1 px-4 py-3 rounded-lg border-2 font-mono text-sm uppercase",
-						"focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent",
+						"flex-1 px-4 py-3 rounded-xl border-2 font-mono text-sm uppercase outline-none transition-colors",
+						"bg-lighterBg text-white placeholder:text-white/40 border-transparent focus:border-faintWhite",
 						isValid
-							? "border-gray-200 bg-white"
-							: "border-red-400 bg-red-50"
+							? ""
+							: "border-red-500/60 bg-red-500/10 text-red-200 placeholder:text-red-200/50"
 					)}
 				/>
 			</div>
 			{!isValid && (
-				<span className="text-xs text-red-500">
+				<span className="text-xs text-red-300">
 					Please enter a valid hex color (e.g., #6636BF)
 				</span>
 			)}

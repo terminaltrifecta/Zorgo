@@ -2,6 +2,8 @@
 // - universal/web receipt component (Tailwind)
 // - native receipt component (nativewind)
 
+import type { OrderItem } from "../interfaces";
+
 export const sizeStyles = {
 	small: {
 		container: "p-3 gap-2",

@@ -20,17 +20,22 @@
 		"backend:build": "cd apps/zorgo_backend/api/main_service && pnpm run build",
 		"backend:build:workers": "cd apps/zorgo_backend/api/background_workers && pnpm run build",
 		"backend:start": "cd apps/zorgo_backend/api/main_service && pnpm run dev",
-		"backend:image-processing": "apps/zorgo_backend/api/ml_api/.venv/bin/python -m uvicorn apps.zorgo_backend.api.ml_api.app.simple_main:app --reload",
+		"backend:machine-learning": "cd apps/zorgo_backend/api/ml_api && .venv/bin/python -m uvicorn app.simple_main:app --reload",
 		"restaurant:amigos:start": "cd apps/restaurants/amigosstreettacos && pnpm dev",
 		"site:start": "cd apps/zorgo_site && pnpm dev",
 		"backend:dev:workers": "cd apps/zorgo_backend/api/background_workers && pnpm run dev",
 		"agent:dev": "cd apps/zorgo_backend/api/agent_service && pnpm run dev",
-		"agent:build": "cd apps/zorgo_backend/api/agent_service && pnpm run build"
+		"agent:build": "cd apps/zorgo_backend/api/agent_service && pnpm run build",
+		"publish:zorgo": "cd packages/zorgo && pnpm run build && node ../../scripts/publish-package.mjs .",
+		"publish:website-core": "cd packages/website-core && pnpm run build && node ../../scripts/publish-package.mjs .",
+		"publish:typescript-config": "node scripts/publish-package.mjs packages/config/typescript-config",
+		"publish:eslint-config": "node scripts/publish-package.mjs packages/config/eslint-config",
+		"publish:all": "pnpm publish:zorgo && pnpm publish:website-core && pnpm publish:typescript-config && pnpm publish:eslint-config"
 	},
 	"devDependencies": {
 		"@babel/core": "7.27.1",
 		"@babel/runtime": "7.27.1",
-		"@types/react": "~19.0.0",
+		"@types/react": "~19.1.17",
 		"@types/react-dom": "19.0.0",
 		"@types/react-native": "^0.73.0",
 		"autoprefixer": "10.4.21",
@@ -50,17 +55,17 @@
 		"typescript": "5.8.2"
 	},
 	"resolutions": {
-    "@stripe/stripe-terminal-react-native": "0.0.1-beta.28"
-},
+		"@stripe/stripe-terminal-react-native": "0.0.1-beta.28"
+	},
 	"packageManager": "pnpm@9.0.0",
 	"engines": {
 		"node": ">=18"
 	},
 	"version": "1.0.0",
 	"dependencies": {
-		"@supabase/supabase-js": "^2.57.4",
-		"expo": "~54.0.12",
-		"minimatch": "^10.0.3",
+		"@supabase/supabase-js": "^2.104.1",
+		"expo": "~54.0.33",
+		"minimatch": "^10.2.5",
 		"react": "19.1.0",
 		"react-native": "0.81.4"
 	},

@@ -10,10 +10,18 @@ interface Props {
     setSaveHandler: (handler: (() => Promise<void>) | null) => void;
 }
 
+interface LocationDraft {
+    name: string;
+    address: string;
+    phone: string;
+}
+
 export default function LocationSection({ setCanProceed, setSaveHandler }: Props){
     const franchiseId = LocationStore((state) => state.franchiseId);
 
-    const [locations, setLocations] = useState([{ name: "", address: "", phone: "" }]);
+    const [locations, setLocations] = useState<LocationDraft[]>([
+        { name: "", address: "", phone: "" },
+    ]);
 
     const addLocation = () => {
         setLocations([...locations, { name: "", address: "", phone: "" }]);
@@ -25,11 +33,11 @@ export default function LocationSection({ setCanProceed, setSaveHandler }: Props
         setLocations(temp);
     }
 
-    const editLocation = (ind: number, data: any) => {
+    const editLocation = (ind: number, data: LocationDraft) => {
         const temp = [...locations];
         temp[ind] = data;
         setLocations(temp);
-    }
+    };
 
     // proceed conditions
     useEffect(() => {
@@ -54,10 +62,16 @@ export default function LocationSection({ setCanProceed, setSaveHandler }: Props
     }, [locations, franchiseId, setSaveHandler]);
 
     return (
-        <div className="w-[80%] max-w-[750px] m-auto gap-8 flex flex-col mt-8">
+        <div className="mx-auto mt-2 flex w-full max-w-4xl flex-col gap-8">
 
-            <p className="text-fontColor font-bold text-5xl">Your Locations</p>
-            <p className="text-fontColor text-xl opacity-75">List the name, address, and phone number of every location in your franchise.</p>
+            <div>
+                <p className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                    Your locations
+                </p>
+                <p className="mt-2 text-base text-white/70 sm:text-lg">
+                    Add every location you want available in the dashboard.
+                </p>
+            </div>
             
             <HorBar/>
 
@@ -68,7 +82,7 @@ export default function LocationSection({ setCanProceed, setSaveHandler }: Props
                         data={location}
                         removeLocation={removeLocation}
                         editLocation={editLocation}
-                        canDelete={locations.length != 1}
+                        canDelete={locations.length !== 1}
                     />
                     <HorBar/>
                 </React.Fragment>
@@ -76,7 +90,7 @@ export default function LocationSection({ setCanProceed, setSaveHandler }: Props
 
             <button
                 onClick={addLocation}
-                className="text-white text-xl bg-fontColor p-4 px-8 w-fit shadow-md rounded-2xl"
+                className="w-fit rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-primaryBg transition-opacity hover:opacity-90"
             >Add Location</button>
 
             
@@ -86,9 +100,9 @@ export default function LocationSection({ setCanProceed, setSaveHandler }: Props
 
 interface LocationFormProps {
     ind: number,
-    data: any,
+    data: LocationDraft,
     removeLocation: (ind: number) => void,
-    editLocation: (ind: number, data: any) => void,
+    editLocation: (ind: number, data: LocationDraft) => void,
     canDelete: boolean
 }
 
@@ -98,12 +112,12 @@ const LocationForm = ({ ind, data, removeLocation, editLocation, canDelete }: Lo
     };
 
     return (
-        <div className="flex flex-col gap-8">
-            <div className="flex justify-between">
-                <p className="text-3xl text-fontColor font-semibold">Location #{ind+1}</p>
+        <div className="flex flex-col gap-6 rounded-2xl border border-white/10 bg-lighterBg/30 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+                <p className="text-xl font-semibold text-white sm:text-2xl">Location #{ind+1}</p>
                 <button
                     onClick={() => removeLocation(ind)}
-                    className={"bg-[#FF4343] text-xl text-white p-1 rounded-xl " + (canDelete?"":"opacity-50 pointer-events-none")}
+                    className={"rounded-xl bg-red-500 p-2 text-white transition-colors " + (canDelete?"hover:bg-red-600":"pointer-events-none opacity-50")}
                 >
                     <Image alt="trash icon" src="/trash.svg" width={100} height={100} className="w-8"/>
                 </button>

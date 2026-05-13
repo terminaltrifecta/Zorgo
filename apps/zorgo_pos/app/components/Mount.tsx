@@ -1,262 +1,106 @@
-import { useEffect, useRef } from "react";
-import { View, Text, Platform } from "react-native";
+import { useEffect } from "react";
+import { Redirect } from "expo-router";
+import { useMemo } from "react";
 import {
-	ensureAndroidBlePermissions,
-	ensureAndroidLocationServicesEnabled,
-} from "@zorgo/native/utils/androidBlePermissions";
-import {
-	SessionStore,
-	OrderStore,
-	PrinterStore,
-	DeviceStore,
-	StripeStore,
-	CashStore,
+  SessionStore,
+  DeviceStore,
 } from "@zorgo/native/store";
-import { supabase } from "@zorgo/native/utils/supabase";
-import {
-	buildPosSignal,
-	collectPosHealthChecks,
-} from "@zorgo/native/utils/posHealthChecks";
-import MenuStore from "@zorgo/universal/store/MenuStore";
-import Receipt from "@zorgo/native/components/Receipt";
-import DrawerReport from "@zorgo/native/components/DrawerReport";
-import {
-	useGetOrderInQuestion,
-	addToPrintQueue,
-} from "@zorgo/native/store/PrinterStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
-	AgentAlertStore,
-	BrandingStore,
-	CartStore,
-	LocationStore,
-	LogStore,
-	ReceiptStore,
-	InventoryStore,
+  LocationStore,
+  ReceiptStore,
 } from "@zorgo/universal/store";
-import { Audio } from "expo-av";
-import { Redirect } from "expo-router";
-
+import { ReceiptSchema } from "@zorgo";
+import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
+import { usePosActivationPolling } from "./mount/usePosActivationPolling";
+import { usePosFranchiseStores } from "./mount/usePosFranchiseStores";
+import { usePosIncomingOrderPrinting } from "./mount/usePosIncomingOrderPrinting";
+import { usePosLocationAccess } from "./mount/usePosLocationAccess";
+import { usePosLocationStores } from "./mount/usePosLocationStores";
+import { usePosLogging } from "./mount/usePosLogging";
+import { initClientsWithNoDeps } from "./mount/usePosRuntimeBootstrap";
+import { openPromoChangeModal } from "./ModalMounter";
 
 export function Mount() {
-	const user = SessionStore((state) => state.user);
-	const sessionId = SessionStore((state) => state.sessionId);
-	const device = DeviceStore((state) => state.device);
-	const deviceStatus = DeviceStore((state) => state.status);
 
-	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
-	const locationId = LocationStore(
-		(state) => state.selectedLocation?.location_id,
-	);
-	const orders = useOrderStore((state) => state.orders);
-	const orderInQuestion = useGetOrderInQuestion();
-	const timeInitialized = useGetTimeInitialized();
-	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
+  // ======= zustand selectors =======
+  const user = SessionStore((state) => state.user);
+  const authBootstrapStatus = SessionStore(
+    (state) => state.authBootstrapStatus,
+  );
+  const sessionId = SessionStore((state) => state.sessionId);
+  const device = DeviceStore((state) => state.device);
+  const activation = DeviceStore((state) => state.activation);
 
-	const soundRef = useRef<Audio.Sound | null>(null);
-	const seenIncomingOrderIdsRef = useRef<Set<number>>(new Set());
+  const franchiseId = LocationStore((state) => state.franchiseId);
+  const locationId = LocationStore(
+    (state) => state.selectedLocation?.location_id,
+  );
+  const orders = useOrderStore((state) => state.orders);
+  const receipts = ReceiptStore((state) => state.receipts);
+  const activeReceiptConfig = ReceiptStore(
+    (state) => state.activeReceipt.config,
+  );
 
-	// Track which orders have been auto-queued for printing
-	/*
-	non-conditionals:
-	start session store, start logStore
-	*/
-	const permissionsGranted = useRef(false);
+  const timeInitialized = useGetTimeInitialized();
 
-	useEffect(() => {
-		const init = async () => {
-			// Set supabase clients and start session immediately — none of this
-			// requires Bluetooth permissions and should not be blocked by the dialog.
-			LocationStore.getState().setSupabaseClient(supabase);
-			LogStore.getState().setSupabaseClient(supabase);
-			SessionStore.setState({ timeInitialized: new Date() });
-			SessionStore.getState().start();
+  // ======= hooks =======
+  initClientsWithNoDeps();
 
-			// One serialized BLE permission flow shared with Stripe (see ensureAndroidBlePermissions).
-			try {
-				const allGranted = await ensureAndroidBlePermissions();
-				permissionsGranted.current = allGranted;
-				if (!allGranted) {
-					console.warn("Not all Android Bluetooth permissions granted");
-				} else {
-					await ensureAndroidLocationServicesEnabled();
-				}
-			} catch (error) {
-				console.error("Permission request error:", error);
-			}
-			DeviceStore.getState().initialize("pos");
-			PrinterStore.getState().initializeStarManager();
-		};
-
-		init();
-
-		return () => {
-			soundRef.current?.unloadAsync();
-			SessionStore.getState().cleanup();
-		};
-	}, []);
+  // checking if the device has been activated; should save afterward
+  usePosActivationPolling(activation);
 
 
-	/*
-	conditionals based on having a device object:
-	set interaction metadata/signature, start heartbeat
-	*/
-	useEffect(() => {
-		if (!device) {
-			return;
-		}
-		LogStore.getState().setMetadata({
-			app_version: DeviceStore.getState().appVersion,
-			device_model: device.device_name || undefined,
-			os: Platform.OS,
-		});
-		// Heartbeat lifecycle is owned only by the `[device, locationId]` effect below
-		// so cleanups do not race and clear the interval without restarting it.
-	}, [device]);
+  // start logging for the app
+  usePosLogging({
+    device,
+    sessionId,
+    franchiseId,
+    locationId,
+  });
 
-	// Signature must update when franchise/location resolve; flush interval should
-	// not restart on every location change (see debug log duplicate initialize).
-	useEffect(() => {
-		if (!device) return;
-		LogStore.getState().setSignature({
-			project_id: "pos",
-			device_id: String(device.device_id),
-			session_id: sessionId,
-			...(franchiseId != null
-				? { franchise_id: String(franchiseId) }
-				: {}),
-			...(locationId != null ? { location_id: locationId } : {}),
-		});
-	}, [device, sessionId, franchiseId, locationId]);
+  // start location store, and start listener in orderStore based
+  // on the resolved locationId
+  usePosLocationAccess({
+    user,
+    device,
+  });
+
+  // links franchiseId from LocationStore to MenuStore, ReceiptStore, BrandingStore
+  // for branding, receipt gen, and pulling the correct menu
+  usePosFranchiseStores({
+    franchiseId,
+    locationId,
+  });
+
+  // links locationId from LocationStore to OrderStore
+  usePosLocationStores(locationId);
+
+  // effect that prints whenever a new order comes in
+  // primarily orderStore -> printerStore
+  usePosIncomingOrderPrinting({
+    orders,
+    timeInitialized,
+  });
 
 
-
-	useEffect(() => {
-		if (!device) return;
-		const stopFlush = LogStore.getState().initialize();
-		return stopFlush;
-	}, [device, sessionId]);
-
-	useEffect(() => {
-		if (!device) return;
-		LogStore.getState().startHeartbeat(collectPosHealthChecks);
-		return () => LogStore.getState().stopHeartbeat();
-	}, [device, locationId]);
-
-	/*
-	conditionals based on having a VALID device object:
-	initialize locationStore
-	*/
-	useEffect(() => {
-		LocationStore.getState()
-			.initialize({
-				user: user ?? undefined,
-				...(device ? { device } : {}),
-			})
-			.catch((err) => console.error("[Mount] LocationStore.initialize failed:", err));
-	}, [user, device]);
-
-	/*
-	conditionals based on having a based on having a franchiseId:
-	initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
-	*/
-	useEffect(() => {
-		if (!franchiseId) {
-			return;
-		}
-
-		MenuStore.getState().setFranchiseId(franchiseId);
-		MenuStore.getState().start();
-		BrandingStore.getState().initialize();
-		ReceiptStore.getState().setSupabaseClient(supabase);
-		ReceiptStore.getState().initialize().catch(console.error);
-
-		return () => MenuStore.getState().cleanup();
-	}, [franchiseId]);
-
-	useEffect(() => {
-		if (!franchiseId) {
-			return;
-		}
-		AgentAlertStore.getState().setSupabaseClient(supabase);
-		void AgentAlertStore.getState().fetchAlerts(
-			franchiseId,
-			locationId,
-			"pos",
-		);
-		AgentAlertStore.getState().subscribe(franchiseId, locationId, "pos");
-		return () => {
-			AgentAlertStore.getState().unsubscribe();
-		};
-	}, [franchiseId, locationId]);
-
-	/*
-	conditionals based on having a based on having a locationId:
-	re-start orderstore if locationId changes to get fresh order data
-	change locationId in cartStore to ensure carts are sent to the right location
-	*/
-	useEffect(() => {
-		if (locationId) {
-			OrderStore.getState().start(locationId);
-			CartStore.getState().setLocationId(locationId);
-			CashStore.getState().initialize(locationId);
-			InventoryStore.getState().fetchStock(locationId);
-			InventoryStore.getState().fetchForecast(locationId);
-		}
-		return () => OrderStore.getState().cleanup();
-	}, [locationId]);
-
-	useEffect(() => {
-		if (!orders || orders.length === 0) return;
-
-		const initializedAt = timeInitialized();
-		if (!initializedAt) return;
-		const appStartMs = new Date(initializedAt as any).getTime();
-		if (isNaN(appStartMs)) return;
-
-		const newOrders = orders.filter(
-			(o) =>
-				(o.order_status === 1 || o.order_status === 6) &&
-				new Date(o.time_placed as any).getTime() > appStartMs,
-		);
-
-		if (newOrders.length === 0) return;
-
-		if (soundRef.current) {
-			soundRef.current.replayAsync(); // replayAsync works even if it already played
-		}
-
-		newOrders.forEach((order) => {
-			if (!seenIncomingOrderIdsRef.current.has(order.order_id)) {
-				seenIncomingOrderIdsRef.current.add(order.order_id);
-				void LogStore.getState().trackHealthSignal(
-					buildPosSignal("order_received", {
-						details: {
-							order_id: order.order_id,
-							order_status: order.order_status,
-						},
-					}),
-				);
-			}
-			addToPrintQueue(order);
-		});
-	}, [orders, timeInitialized]);
-
-	return (
-		<>
-			{!user && <Redirect href="/settings" />}
-			<View style={{ position: "absolute", left: -3000 }}>
-				<Receipt
-					order={(orderInQuestion as any) ?? null}
-					config={receiptConfig as any}
-				/>
-			</View>
-			<View style={{ position: "absolute", left: -3000 }}>
-				<DrawerReport />
-			</View>
-		</>
-	);
+  // hidden print surfaces render the receipt, drawer report off screen
+  return (
+    <>
+      {authBootstrapStatus !== "loading" && !user && (
+        <Redirect href="/settings" />
+      )}
+      <PosHiddenPrintSurfaces />
+    </>
+  );
 }
 
 export default Mount;
+/**
+ * 
+ * <PosHiddenPrintSurfaces
+        orderInQuestion={null}
+        receiptConfig={null}
+      />
+ */

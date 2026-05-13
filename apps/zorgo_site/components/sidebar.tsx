@@ -3,23 +3,29 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
-  BarChart3,
-  Receipt,
-  Building2,
-  Calendar,
-  Package,
-  ChefHat,
-  HomeIcon,
-  Star,
-  LeafyGreen,
-  Cake,
-  Bot,
-  Carrot,
+    BarChart3,
+    Receipt,
+    Building2,
+    Calendar,
+    Package,
+    ChefHat,
+    HomeIcon,
+    Star,
+    LeafyGreen,
+    Carrot,
+    Cake,
+    Bot,
+    TabletSmartphone,
+    MenuIcon,
+    XIcon,
+    UtensilsCrossed,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
 import { FranchiseSelector } from "./FranchiseSelector";
 import { LocationSelector } from "./LocationSelector";
+import { twMerge } from "tailwind-merge";
+import DashboardLoading from "@/app/(dashboard)/loading";
 
 interface SidebarProps {
     children: React.ReactNode;
@@ -29,58 +35,70 @@ const COLLAPSED_WIDTH = 60;
 const EXPANDED_WIDTH = 240;
 
 export const menuItems = [
-  {
-    title: "Dashboard",
-    icon: HomeIcon,
-    route: "/dashboard",
-  },
-  {
-    title: "Menu",
-    icon: ChefHat,
-    route: "/menu",
-  },
-  {
-    title: "Promotions",
-    icon: Star,
-    route: "/promotions",
-  },
-  {
-    title: "Skills",
-    icon: Bot,
-    route: "/skills",
-  },
-  {
-    title: "Ingredients",
-    icon: LeafyGreen,
-    route: "/ingredients",
-  },
-  {
-    title: "Components",
-    icon: Package,
-    route: "/components",
-  },
-  {
-    title: "Franchise",
-    icon: Building2,
-    route: "/franchise",
-  },
-  {
-    title: "Receipts",
-    icon: Receipt,
-    route: "/receipts"
-  }
+    {
+        title: "Dashboard",
+        icon: HomeIcon,
+        route: "/dashboard",
+    },
+    {
+        title: "Menu",
+        icon: ChefHat,
+        route: "/menu",
+    },
+    {
+        title: "Promotions",
+        icon: Star,
+        route: "/promotions",
+    },
+    {
+        title: "Skills",
+        icon: Bot,
+        route: "/skills",
+    },
+    {
+        title: "Ingredients",
+        icon: LeafyGreen,
+        route: "/ingredients",
+    },
+    {
+        title: "Components",
+        icon: Package,
+        route: "/components",
+    },
+    {
+        title: "Franchise",
+        icon: Building2,
+        route: "/franchise",
+    },
+    {
+        title: "Devices",
+        icon: TabletSmartphone,
+        route: "/devices",
+    },
+    {
+        title: "Receipts",
+        icon: Receipt,
+        route: "/receipts",
+    },
 ];
 
 export default function Sidebar({ children }: SidebarProps) {
     const [isHovered, setIsHovered] = useState(false);
     const [isPinned, setIsPinned] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
+    const [mobileExpanded, setMobileExpanded] = useState(false);
+    const [franchiseSelectOpen, setFranchiseSelectOpen] = useState(false);
+    const [isRouteLoading, setIsRouteLoading] = useState(false);
     const router = useRouter();
     const pathname = usePathname();
 
     //gets selected tab from the url "/dashboard", "/receipts", "/menu"
     const selectedTab = pathname.split("/")[1];
     const setSelectedTab = (tab: string) => {
+        if (pathname === tab || pathname.startsWith(`${tab}/`)) {
+            return;
+        }
+        setIsRouteLoading(true);
         router.push(tab);
     };
 
@@ -94,6 +112,10 @@ export default function Sidebar({ children }: SidebarProps) {
     }, [pathname]);
 
     useEffect(() => {
+        setIsRouteLoading(false);
+    }, [pathname]);
+
+    useEffect(() => {
         const mediaQuery = window.matchMedia("(max-width: 768px)");
         const handler = (event: MediaQueryListEvent) =>
             setIsMobile(event.matches);
@@ -102,16 +124,20 @@ export default function Sidebar({ children }: SidebarProps) {
         return () => mediaQuery.removeEventListener("change", handler);
     }, []);
 
-    const isExpanded = isPinned || (isHovered && !isMobile);
+    const isExpanded =
+        isPinned ||
+        (isHovered && !isMobile) ||
+        (!isMobile && franchiseSelectOpen);
     const activeItem = menuItems.find((item) =>
         pathname ? pathname.startsWith(item.route) : false,
     );
 
     return (
-        <div className="flex min-h-screen">
-            {/* Sidebar */}
+        <div className="flex min-h-screen w-full overflow-x-hidden">
+            {isRouteLoading ? <DashboardLoading /> : null}
+            {/* Sidebar, hidden on mobile*/}
             <div
-                className="fixed bg-darkerBg left-0 top-0 shadow-lg transition-all duration-200 z-50 flex flex-col h-screen border-r border-faintWhite"
+                className="fixed bg-darkerBg left-0 top-0 shadow-lg transition-all duration-200 z-50 flex flex-col h-screen border-r border-faintWhite hidden lg:flex"
                 style={{
                     width: isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
                 }}
@@ -194,14 +220,79 @@ export default function Sidebar({ children }: SidebarProps) {
                     }}
                 />
 
-                <div className="mt-auto border-t border-gray-100">
+                {/* Location + Franchise selectors - bottom of sidebar */}
+                <div className="mt-auto border-t border-faintWhite">
                     <LocationSelector isExpanded={isExpanded} />
-                    <FranchiseSelector isExpanded={isExpanded} />
+                    <FranchiseSelector
+                        isExpanded={isExpanded}
+                        onOpenChange={setFranchiseSelectOpen}
+                    />
                 </div>
             </div>
 
+            {/* Mobile menu */}
+            <div
+                className={twMerge(
+                    "fixed bottom-0 left-0 right-0 bg-darkerBg w-full h-full z-50 flex min-h-0 flex-col transition-all duration-200 lg:hidden",
+                    mobileExpanded ? "translate-y-0" : "translate-y-full",
+                )}
+            >
+                <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto">
+                    {menuItems.map((item) => {
+                        const IconComponent = item.icon;
+                        const isActive =
+                            pathname === item.route ||
+                            pathname.startsWith(item.route + "/");
+
+                        return (
+                            <button
+                                key={item.route}
+                                onClick={() => {
+                                    setSelectedTab(item.route);
+                                    setMobileExpanded(false);
+                                }}
+                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${
+                                    isActive ? "bg-lighterBg" : ""
+                                }`}
+                            >
+                                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
+                                    <IconComponent
+                                        size={20}
+                                        aria-hidden="true"
+                                        className={isActive ? "" : "opacity-50"}
+                                    />
+                                </div>
+
+                                <span
+                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
+                                        isActive ? "opacity-100" : "opacity-50"
+                                    } `}
+                                >
+                                    {item.title}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+                <FranchiseSelector
+                    isExpanded={true}
+                    shellOpen={mobileExpanded}
+                    onOpenChange={setFranchiseSelectOpen}
+                />
+            </div>
+            {/* Mobile menu toggle button */}
+            <button
+                className="fixed bottom-4 right-4 z-50 bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border border-faintWhite lg:hidden"
+                onClick={() => setMobileExpanded(!mobileExpanded)}
+            >
+                {mobileExpanded ? (
+                    <XIcon className="w-8 h-8 text-white" />
+                ) : (
+                    <MenuIcon className="w-8 h-8 text-white" />
+                )}
+            </button>
             {/* Main Content */}
-            <div className="flex-1 w-full ml-[60px]">{children}</div>
+            <div className="flex-1 min-w-0 w-full lg:ml-[60px]">{children}</div>
         </div>
     );
 }

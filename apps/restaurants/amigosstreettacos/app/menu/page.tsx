@@ -5,23 +5,15 @@ import ImageOverlay from "../components/ImageOverlay/ImageOverlay";
 import LocationPopup from "../components/LocationPopup/LocationPopup";
 import {
 	Menu,
+	type MenuAccordionItemClasses,
 	useCart,
 	useLocation,
-	usePromotions,
-	getPromotionDescription,
 } from "@zorgo-website-core";
-import { menuItemNameToSlug } from "@zorgo";
 
 export default function MenuPage() {
 	const { addItem } = useCart();
-	const { activePromotions, appliedPromo, discountAmount } = usePromotions();
 	const locationSelection = useLocation(true);
 	const [showLocationPopup, setShowLocationPopup] = useState(false);
-
-	// Filter promotions to only show automatic promotions
-	const automaticPromotions = activePromotions.filter(
-		(promo) => promo.is_automatic
-	);
 
 	useEffect(() => {
 		if (locationSelection.shouldShowLocationModal) {
@@ -29,60 +21,33 @@ export default function MenuPage() {
 		}
 	}, [locationSelection.shouldShowLocationModal]);
 
+	const accordionItemClasses: MenuAccordionItemClasses = {
+		base: "mb-1 overflow-hidden rounded-3xl border border-[#e2e8f0] bg-white",
+		trigger:
+			"text-[#0f172a] transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+		title: "text-base font-semibold tracking-tight text-[#0f172a]",
+		indicator: "text-[#0f172a]",
+		content: "space-y-2 px-4 pb-4",
+		itemRow:
+			"flex items-center gap-4 rounded-2xl border border-[#e2e8f0] px-2",
+		itemLink:
+			"flex-1 rounded-xl p-3 text-left text-[#0f172a] no-underline transition-opacity hover:opacity-90",
+		itemTitle: "text-sm font-semibold leading-tight text-[#0f172a]",
+		itemDescription: "mt-1.5 text-sm leading-snug text-[#64748b]",
+		itemPrice:
+			"shrink-0 text-sm font-semibold tabular-nums text-[#0f172a]",
+		customizeLink:
+			"inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#e2e8f0] text-[#0f172a] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+	};
+
 	return (
 		<div className="d-grid">
 			<ImageOverlay text="Our Menu" img="/static/assets/about/amigosgrub.jpg" />
-			<div className="p-4 gap-y-4 grid">
+			<div className="grid gap-y-4 p-4">
 				<LocationPopup
 					show={showLocationPopup}
 					onClose={() => setShowLocationPopup(false)}
 				/>
-
-				{automaticPromotions.length > 0 && (
-					<div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-						<h3 className="text-lg font-bold text-amber-800 mb-2">
-							Current Promotions
-						</h3>
-						<div className="grid gap-2 sm:grid-cols-2">
-							{automaticPromotions.map((promo) => {
-								const isApplied = appliedPromo?.id === promo.id;
-								return (
-									<div
-										key={promo.id}
-										className={`flex justify-between items-center p-3 rounded-lg border shadow-sm ${
-											isApplied
-												? "bg-green-50 border-green-200"
-												: "bg-white border-amber-100"
-										}`}
-									>
-										<div>
-											<div className={`font-semibold ${
-												isApplied ? "text-green-900" : "text-amber-900"
-											}`}>
-												{promo.name}
-												{isApplied && (
-													<span className="ml-2 text-xs text-green-600">
-														(Applied)
-													</span>
-												)}
-											</div>
-											<div className={`text-xs mt-1 ${
-												isApplied ? "text-green-700" : "text-amber-700"
-											}`}>
-												{getPromotionDescription(promo)}
-											</div>
-											{isApplied && discountAmount > 0 && (
-												<div className="text-xs text-green-600 mt-1 font-medium">
-													Discount: -${(discountAmount / 100).toFixed(2)}
-												</div>
-											)}
-										</div>
-									</div>
-								);
-							})}
-						</div>
-					</div>
-				)}
 
 				<Menu
 					displayType="accordion"
@@ -92,7 +57,11 @@ export default function MenuPage() {
 					showDescription={true}
 					requireLocation={true}
 					itemLinkPrefix="/menu"
-					getItemHref={(item) => `/menu/${menuItemNameToSlug(item.name)}`}
+					accordionItemClasses={accordionItemClasses}
+					loadingClassNames={{
+						root: "border-[#e2e8f0] bg-white text-inherit",
+						text: "text-[#64748b]",
+					}}
 				/>
 			</div>
 		</div>

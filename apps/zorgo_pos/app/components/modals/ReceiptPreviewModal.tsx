@@ -10,6 +10,7 @@ export default function ReceiptPreviewModal() {
 	const { goBack, close, stack, getWorkingData, setWorkingData } =
 		useModalStore();
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
+	const activeReceiptType = ReceiptStore((state) => state.activeReceipt.type);
 
 	return (
 		<ModalBase
@@ -17,14 +18,15 @@ export default function ReceiptPreviewModal() {
 			description="Check out how your receipt will look"
 			saveLabel="Print Receipt"
 			onSave={() => {
-				// print the receipt
-				addToPrintQueue(testOrder as any);
+				addToPrintQueue(testOrder as any, false, {
+					receiptType: activeReceiptType,
+				});
 			}}>
 			<ScrollView
 				className="flex-1"
 				contentContainerClassName="justify-center flex gap-8">
 				<View className="w-fit p-2 1-2 border-gray-600 rounded-xl">
-					<Receipt order={testOrder as any} config={receiptConfig as any} />
+					<Receipt previewOnly order={testOrder as any} config={receiptConfig as any} />
 				</View>
 			</ScrollView>
 		</ModalBase>

@@ -1,6 +1,6 @@
 // app/sitemap.ts
 import { MetadataRoute } from 'next'
-import { menuItemNameToSlug } from '@zorgo'
+import { menuItemNameToSlug } from '@zorgo/universal/utils/menuSlugs'
 import { items as menuItems } from '@/lib/menu'  // adjust path as needed
 import { cateringInfo as cateringItems } from '@/lib/catering'
 import { packages as foodTruckItems } from "@/lib/foodTruck"

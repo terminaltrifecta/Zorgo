@@ -1,12 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import {
-	LocationStore,
-	Promotion,
-	PromotionStore,
-	TargetGroup,
-} from "@zorgo";
+import { useState, useEffect, useMemo } from "react";
+import { LocationStore, Promotion, PromotionStore } from "@zorgo";
 import {
 	Button,
 	Menu,
@@ -14,29 +9,31 @@ import {
 	MenuItem,
 	MenuItems,
 } from "@headlessui/react";
-import { ChevronDown, Plus } from "lucide-react";
-import { openPromotionModal } from "@/components/ModalMounter";
+import { ChevronDown, Megaphone, Plus, Star } from "lucide-react";
+import { openBlastModal, openPromotionModal } from "@/components/ModalMounter";
 import PromotionCard from "./components/PromotionCard";
 import Image from "next/image";
 import { formatRelative } from "date-fns";
 import { twMerge } from "tailwind-merge";
+import { filterPromotionByStatus } from "@zorgo/universal/utils/priceUtils";
 
 export default function PromotionsPage() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
 
 	const [selectedStatus, setSelectedStatus] = useState<string>("All");
-	const allPromotions = PromotionStore((state) => state.promotions);
-	const [promotions, setPromotions] = useState<Promotion[]>(allPromotions); // promotions filtered by status
 
-	const getPromotions = PromotionStore((state) => state.getPromotions);
+	const allPromotions = PromotionStore((state) => state.promotions);
 
 	useEffect(() => {
-		if (!franchiseId) return; // wait until auth has loaded franchiseId
-		getPromotions(selectedStatus).then(setPromotions);
+		if (!franchiseId) return;
 		PromotionStore.getState().getPersonalMarketerSettings();
-		PromotionStore.getState().getRecentBlasts();
-		PromotionStore.getState().getRecentMessageLogs();
-	}, [selectedStatus, franchiseId, allPromotions, getPromotions]);
+		PromotionStore.getState().getRecentRuns();
+		PromotionStore.getState().getRecentOutboundMessages();
+	}, [selectedStatus, franchiseId, allPromotions]);
+
+	const filteredPromotions = useMemo(() => {
+		return filterPromotionByStatus(allPromotions, selectedStatus);
+	}, [allPromotions, selectedStatus]);
 
 	// personal marketer
 
@@ -47,42 +44,7 @@ export default function PromotionsPage() {
 		(state) => state.setPersonalMarketerEnabled,
 	);
 
-	// customer group selections
-	const customerGroups: {
-		group: TargetGroup;
-		name: string;
-		whiteIcon: string;
-		blackIcon: string;
-	}[] = [
-		{
-			group: "Regulars",
-			name: "Regulars",
-			whiteIcon: "/clock-white.png",
-			blackIcon: "/clock-black.png",
-		},
-		{
-			group: "BigBuyers",
-			name: "Big Buyers",
-			whiteIcon: "/dollar-white.png",
-			blackIcon: "/dollar-black.png",
-		},
-		{
-			group: "OneHitWonders",
-			name: "One Hit Wonders",
-			whiteIcon: "/sleep-white.png",
-			blackIcon: "/sleep-black.png",
-		},
-		//{ group: "All", name: "All Customers", whiteIcon: "/people-white.png", blackIcon: "/people-black.png" },
-	];
-
-	const personalMarketerGroup = PromotionStore(
-		(state) => state.personalMarketerGroup,
-	);
-	const setPersonalMarketerGroup = PromotionStore(
-		(state) => state.setPersonalMarketerGroup,
-	);
-
-	const messages = PromotionStore((state) => state.recentMessageLogs);
+	const messages = PromotionStore((state) => state.recentOutboundMessages);
 
 	// pagination ui for messages
 	const messagesPerPage = 5;
@@ -97,10 +59,11 @@ export default function PromotionsPage() {
 	const atEnd = page * messagesPerPage + messagesPerPage >= messages.length;
 
 	return (
-		<div className="w-full min-h-screen bg-primaryBg text-white -mx-4 sm:-mx-6 lg:-mx-8 -my-4 sm:-my-6 lg:-my-8 px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
+		<div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
 				<div className="flex flex-col gap-2">
-					<div className="text-3xl sm:text-4xl font-semibold tracking-tight">
+					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
+						<Star className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
 						Manage Promotions
 					</div>
 					<div className="text-white/60">
@@ -143,16 +106,16 @@ export default function PromotionsPage() {
 				</div>
 			</div>
 
-			{promotions.length === 0 && (
+			{filteredPromotions.length === 0 && (
 				<div className="rounded-xl border border-faintWhite bg-darkerBg/60 p-5 text-white/60">
 					No promotions found. Create a promotion to get started.
 				</div>
 			)}
 
-			{promotions.length > 0 && (
+			{filteredPromotions.length > 0 && (
 				<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 					{/* a button for each promotion */}
-					{promotions.map((promotion) => (
+					{filteredPromotions.map((promotion) => (
 						<PromotionCard key={promotion.id} promotion={promotion} />
 					))}
 				</div>
@@ -172,61 +135,25 @@ export default function PromotionsPage() {
 						</p>
 					</div>
 
-					<SwitchButton
-						state={personalMarketerEnabled}
-						toggle={setPersonalMarketerEnabled}
-					/>
+					<div className="flex items-center gap-4">
+						{personalMarketerEnabled && (
+							<Button
+								onClick={openBlastModal}
+								className="flex items-center gap-2 rounded-full border border-faintWhite bg-primaryBg px-5 py-3 font-semibold shadow-lg hover:border-white/70 transition-colors">
+								<Megaphone strokeWidth={2} className="h-5 w-5" />
+								<span>Send Blast</span>
+							</Button>
+						)}
+						<SwitchButton
+							state={personalMarketerEnabled}
+							toggle={setPersonalMarketerEnabled}
+						/>
+					</div>
 				</div>
 
 				{personalMarketerEnabled && (
 					<div className="rounded-2xl border border-faintWhite bg-darkerBg/40 p-6 sm:p-8 flex flex-col gap-10">
-						<div>
-							<p className="text-xl sm:text-2xl font-semibold">
-								Customer Groups
-							</p>
-							<p className="text-white/60">
-								Select who you want these messages to target.
-							</p>
-
-							<div className="flex flex-col sm:flex-row gap-3 mt-6">
-								{customerGroups.map((group, index) => {
-									const selected = group.group === personalMarketerGroup;
-									return (
-										<button
-											key={index}
-											onClick={() => setPersonalMarketerGroup(group.group)}
-											className={twMerge(
-												"flex-1 rounded-2xl p-4 flex items-center justify-center gap-4 border-2 transition-all",
-												selected
-													? "bg-white text-primaryBg border-white shadow-lg"
-													: "bg-lighterBg/60 text-white border-transparent hover:border-faintWhite"
-											)}
-										>
-											<Image
-												src={selected ? group.blackIcon : group.whiteIcon}
-												height={48}
-												width={48}
-												className={twMerge(
-													"w-10 h-10",
-													selected ? "" : "opacity-80"
-												)}
-												alt={group.name}
-											/>
-											<p
-												className={twMerge(
-													"text-lg font-semibold text-left",
-													selected ? "text-primaryBg" : "text-white"
-												)}
-											>
-												{group.name}
-											</p>
-										</button>
-									);
-								})}
-							</div>
-						</div>
-
-					{/* temporarily removed statstic reports
+						{/* temporarily removed statstic reports
 			<div>
 				<p className="text-fontColor text-2xl font-semibold">Statistic Reports</p>
 				<p className="text-fontColor text-xl opacity-75">See the impact our marketing has made on your business.<br/>Changes may take up to a few days to show.</p>
@@ -266,14 +193,17 @@ export default function PromotionsPage() {
 										{shownMessages.map((message, index) => (
 											<div key={index} className="grid gap-2">
 												<div className="bg-lighterBg p-5 sm:p-6 rounded-2xl border border-white/10 max-w-3xl">
-													<p className="text-white">{message.message}</p>
+													<p className="text-white">
+														{message.rendered_text ?? "(no message body)"}
+													</p>
 												</div>
 												<p className="text-white/60 text-sm">
-													Sent{" "}
-													{formatRelative(
-														new Date(message.sent_at),
-														new Date()
-													)}
+													{message.sent_at
+														? `Sent ${formatRelative(
+																new Date(message.sent_at),
+																new Date(),
+															)}`
+														: `Status: ${message.status}`}
 												</p>
 											</div>
 										))}
@@ -284,17 +214,17 @@ export default function PromotionsPage() {
 											onClick={() => !atStart && setPage(page - 1)}
 											className={twMerge(
 												"px-3 py-2 rounded-xl text-white/80 hover:bg-white/10 transition-colors",
-												atStart && "opacity-40 cursor-not-allowed hover:bg-transparent"
+												atStart &&
+													"opacity-40 cursor-not-allowed hover:bg-transparent",
 											)}
-											disabled={atStart}
-										>
+											disabled={atStart}>
 											Prev
 										</button>
 										<p className="font-semibold text-white/80 px-2">
 											{page * messagesPerPage + 1} -{" "}
 											{Math.min(
 												page * messagesPerPage + messagesPerPage,
-												messages.length
+												messages.length,
 											)}{" "}
 											of {messages.length}
 										</p>
@@ -303,10 +233,10 @@ export default function PromotionsPage() {
 											onClick={() => !atEnd && setPage(page + 1)}
 											className={twMerge(
 												"px-3 py-2 rounded-xl text-white/80 hover:bg-white/10 transition-colors",
-												atEnd && "opacity-40 cursor-not-allowed hover:bg-transparent"
+												atEnd &&
+													"opacity-40 cursor-not-allowed hover:bg-transparent",
 											)}
-											disabled={atEnd}
-										>
+											disabled={atEnd}>
 											Next
 										</button>
 									</div>
@@ -334,9 +264,8 @@ const SwitchButton = ({ state, toggle }: { state: boolean; toggle: any }) => {
 				<div
 					className={twMerge(
 						"h-12 w-12 rounded-3xl flex justify-center items-center shadow-xl transition-all",
-						state ? "bg-white ml-auto" : "bg-white/10"
-					)}
-				>
+						state ? "bg-white ml-auto" : "bg-white/10",
+					)}>
 					{state ? (
 						<Image
 							src="/thumbs-up.png"

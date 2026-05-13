@@ -13,6 +13,7 @@ import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantM
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
+import { BlastModal } from "@/app/(dashboard)/promotions/components/BlastModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { AddComponentModal } from "@/app/(dashboard)/components/components/AddComponentModal";
 import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
@@ -40,19 +41,20 @@ interface RuleModalProps {
 }
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
-	ITEM_MODAL: ItemModal,
-	ITEM_VARIANT_MODAL: ItemVariantModal,
-	RULE_MODAL: RuleModal,
-	CATEGORY_MODAL: CategoryModal,
-	PROMOTION_MODAL: PromotionModal,
-	COMPONENT_MODAL: ComponentModal,
-	ADD_COMPONENT_MODAL: AddComponentModal,
-	INGREDIENT_MODAL: IngredientModal,
-	ADD_INGREDIENT_MODAL: AddIngredientModal,
-	LOCATION_MODAL: LocationModal,
-	CONFIRMATION_MODAL: ConfirmationModal,
-	ORDER_PREVIEW_MODAL: OrderPreviewModal,
-	SYSTEM_ERROR_MODAL: SystemErrorModal,
+    ITEM_MODAL: ItemModal,
+    ITEM_VARIANT_MODAL: ItemVariantModal,
+    RULE_MODAL: RuleModal,
+    CATEGORY_MODAL: CategoryModal,
+    PROMOTION_MODAL: PromotionModal,
+    BLAST_MODAL: BlastModal,
+    COMPONENT_MODAL: ComponentModal,
+    ADD_COMPONENT_MODAL: AddComponentModal,
+    INGREDIENT_MODAL: IngredientModal,
+    ADD_INGREDIENT_MODAL: AddIngredientModal,
+    LOCATION_MODAL: LocationModal,
+    CONFIRMATION_MODAL: ConfirmationModal,
+    ORDER_PREVIEW_MODAL: OrderPreviewModal,
+    SYSTEM_ERROR_MODAL: SystemErrorModal,
     DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
     DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
 };
@@ -97,6 +99,13 @@ export function openPromotionModal(promotionId?: number) {
     useModalStore.getState().openModal({
         type: "PROMOTION_MODAL",
         props: { promotionId },
+    });
+}
+
+export function openBlastModal() {
+    useModalStore.getState().openModal({
+        type: "BLAST_MODAL",
+        props: {},
     });
 }
 

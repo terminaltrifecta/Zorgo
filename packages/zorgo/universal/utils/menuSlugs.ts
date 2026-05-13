@@ -74,7 +74,9 @@ async function getFranchiseIdFromApiKey(apiKey?: string): Promise<number> {
 
 export async function getBaseMenuSlugRecordsByApiKey(
 	apiKey?: string,
+	options: { assertUniqueSlugs?: boolean } = {},
 ): Promise<BaseMenuSlugRecord[]> {
+	const { assertUniqueSlugs: shouldAssertUniqueSlugs = true } = options;
 	const franchiseId = await getFranchiseIdFromApiKey(apiKey);
 	const { data, error } = await supabase
 		.from("base_items")
@@ -96,7 +98,9 @@ export async function getBaseMenuSlugRecordsByApiKey(
 			imagePath: item.image_path ?? null,
 		}));
 
-	assertUniqueSlugs(records);
+	if (shouldAssertUniqueSlugs) {
+		assertUniqueSlugs(records);
+	}
 	return records;
 }
 

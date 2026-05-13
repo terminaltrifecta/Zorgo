@@ -2,7 +2,15 @@
 	"name": "@config/eslint-config",
 	"version": "0.0.0",
 	"type": "module",
-	"private": true,
+	"files": [
+		"*.js",
+		"README.md"
+	],
+	"publishConfig": {
+		"name": "@terminaltrifecta/eslint-config",
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
+	},
 	"exports": {
 		"./base": "./base.js",
 		"./next-js": "./next.js",

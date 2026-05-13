@@ -5,10 +5,10 @@ dotenv.config();
 import type { Server } from "node:http";
 import express from "express";
 import cors from "cors";
-import { startBoss, stopBoss } from "@zorgo/backend";
-import { registerFanOutWorker } from "./fan-out/fanOutWorker";
-import { registerSmsExecutorWorker } from "./sms-executor/smsExecutorWorker";
-import { registerImageProcessingWorker } from "./image-processing/imageProcessingWorker";
+import { startBoss, stopBoss } from "@zorgo/backend/messaging";
+import { registerFanOutWorker } from "./workers/fanOutWorker";
+import { registerSmsExecutorWorker } from "./workers/smsExecutorWorker";
+import { registerImageProcessingWorker } from "./workers/imageProcessingWorker";
 import { healthRouter } from "./health";
 
 const app = express();

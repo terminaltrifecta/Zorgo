@@ -1,38 +1,15 @@
 import "../../../../global.css";
 import {
     Text,
-    TouchableOpacity,
     View,
-    TextInput,
-    Pressable,
-    FlatList,
-    ActivityIndicator,
+    ScrollView,
     StyleSheet,
 } from "react-native";
 
 import MenuItem from "../../../components/MenuItem";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
-import * as ScreenOrientation from "expo-screen-orientation";
-import { Href, Link, router } from "expo-router";
-import { Platform } from "react-native";
-
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import {
-    BrandingStore,
-    calculateOrderTotal,
-    MenuStore,
-} from "@zorgo/universal";
-import { CartStore, Category } from "@zorgo/universal";
-import useOrderStore from "@zorgo/universal/store/OrderStore";
-import {
-    openEditItemModal,
-    openVariantSelectionModal,
-    openPhoneInputModal,
-} from "../../../components/ModalMounter";
-import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { twMerge } from "tailwind-merge";
-import { NavArrowLeft } from "iconoir-react-native";
+import { memo, useDeferredValue, useMemo } from "react";
+import { MenuStore } from "@zorgo/universal";
 
 const styles = StyleSheet.create({
     /** Avoid NativeWind `gap` + flex quirks on Android landscape. */
@@ -57,93 +34,144 @@ const styles = StyleSheet.create({
 
 interface ItemsListProps {
     searchText: string;
-    onViewableItemsChanged: (info: any) => void;
     currentCategory: number;
 }
 
+type MenuRow =
+    | { key: string; type: "header"; title: string }
+    | {
+          key: string;
+          type: "items";
+          itemIds: [number | null, number | null, number | null];
+      };
+
+const MenuCategoryHeader = memo(function MenuCategoryHeader({
+    title,
+}: {
+    title: string;
+}) {
+    return <Text className="text-2xl mb-4 ml-2 text-white">{title}</Text>;
+});
+
+type StoreMenuItem = ReturnType<typeof MenuStore.getState>["items"][number];
+type ItemLookup = Map<number, StoreMenuItem>;
+type SearchableMenuItem = {
+    item: StoreMenuItem;
+    normalizedName: string;
+};
+
+const MenuListRow = memo(function MenuListRow({
+    item,
+    itemLookup,
+}: {
+    item: MenuRow;
+    itemLookup: ItemLookup;
+}) {
+    if (item.type === "header") {
+        return <MenuCategoryHeader title={item.title} />;
+    }
+
+    return (
+        <View style={styles.menuRow}>
+            {item.itemIds.map((itemId, index) => {
+                const menuItem = itemId != null ? itemLookup.get(itemId) : undefined;
+                return (
+                    <View
+                        key={`${item.key}-${itemId ?? `placeholder-${index}`}`}
+                        style={styles.menuCell}
+                    >
+                        <MenuItem
+                            menuItem={menuItem}
+                            placeholder={!menuItem}
+                        />
+                    </View>
+                );
+            })}
+        </View>
+    );
+});
+
 export default function ItemsList({
     searchText,
-    onViewableItemsChanged,
     currentCategory,
 }: ItemsListProps) {
     const categories = MenuStore((state) => state.categories);
     const items = MenuStore((state) => state.items);
+    const deferredSearchText = useDeferredValue(searchText.trim().toLowerCase());
 
-    const menu = useMemo(() => {
-        return categories.map((category: Category) => ({
-            ...category,
-            items: items.filter(
-                (item) => item.category_id === category.category_id,
-            ),
-        }));
-    }, [items, categories]);
+    const itemLookup = useMemo(
+        () => new Map(items.map((item) => [item.base_item_id, item])),
+        [items],
+    );
+
+    const itemsByCategory = useMemo(() => {
+        const groupedItems = new Map<number, SearchableMenuItem[]>();
+        for (const item of items) {
+            const bucket = groupedItems.get(item.category_id) ?? [];
+            bucket.push({
+                item,
+                normalizedName: item.name.toLowerCase(),
+            });
+            groupedItems.set(item.category_id, bucket);
+        }
+
+        return groupedItems;
+    }, [items]);
+
+    const rows = useMemo(() => {
+        const nextRows: MenuRow[] = [];
+
+        for (const [index, category] of categories.entries()) {
+            if (currentCategory !== 0 && currentCategory - 1 !== index) {
+                continue;
+            }
+
+            const matchingItems = (itemsByCategory.get(category.category_id) ?? [])
+                .filter(({ normalizedName }) =>
+                    normalizedName.includes(deferredSearchText),
+                );
+
+            if (matchingItems.length === 0) {
+                continue;
+            }
+
+            nextRows.push({
+                key: `header-${category.category_id}`,
+                type: "header",
+                title: category.name,
+            });
+
+            for (let rowIndex = 0; rowIndex < matchingItems.length; rowIndex += 3) {
+                const rowItems = matchingItems.slice(rowIndex, rowIndex + 3);
+                nextRows.push({
+                    key: `category-${category.category_id}-row-${rowIndex / 3}`,
+                    type: "items",
+                    itemIds: [
+                        rowItems[0]?.item.base_item_id ?? null,
+                        rowItems[1]?.item.base_item_id ?? null,
+                        rowItems[2]?.item.base_item_id ?? null,
+                    ],
+                });
+            }
+        }
+
+        return nextRows;
+    }, [categories, currentCategory, deferredSearchText, itemsByCategory]);
 
     return (
         <View className="flex-1 bg-primaryBg">
-            <FlatList
+            <ScrollView
                 className="flex-1 overflow-x-visible px-8 pt-8"
-                data={menu}
-                renderItem={({ item: menuCategory, index }) => {
-                    const rows = [];
-                    let curRow = [];
-                    for (let i of menuCategory.items) {
-                        if (
-                            !i.name
-                                .toLowerCase()
-                                .includes(searchText.toLowerCase())
-                        )
-                            continue;
-                        curRow.push(
-                            <MenuItem
-                                key={i.base_item_id}
-                                menuItem={i}
-                                onPress={() =>
-                                    openVariantSelectionModal(i.base_item_id)
-                                }
-                            />,
-                        );
-                        if (curRow.length === 3) {
-                            rows.push(curRow);
-                            curRow = [];
-                        }
-                    }
-                    if (curRow.length > 0) {
-                        while (curRow.length < 3) {
-                            const placeholderKey = `${menuCategory.category_id ?? index}-placeholder-${curRow.length}`;
-                            curRow.push(
-                                <MenuItem
-                                    key={placeholderKey}
-                                    menuItem={undefined}
-                                    onPress={() => {}}
-                                    placeholder={true}
-                                />,
-                            );
-                        }
-                        rows.push(curRow);
-                    }
-                    if (
-                        rows.length === 0 ||
-                        (currentCategory !== 0 && currentCategory - 1 !== index)
-                    )
-                        return <></>;
-
-                    return (
-                        <View key={index} className="mb-12">
-                            <Text className="text-2xl mb-4 ml-2 text-white">
-                                {menuCategory.name}
-                            </Text>
-
-                            {rows.map((row, rowIndex) => (
-                                <View key={rowIndex} style={styles.menuRow}>
-                                    <View style={styles.menuCell}>{row[0]}</View>
-                                    <View style={styles.menuCell}>{row[1]}</View>
-                                    <View style={styles.menuCell}>{row[2]}</View>
-                                </View>
-                            ))}
-                        </View>
-                    );
-                }}
-            />
+                showsVerticalScrollIndicator={false}
+            >
+                {rows.map((row) => (
+                    <MenuListRow
+                        key={row.key}
+                        item={row}
+                        itemLookup={itemLookup}
+                    />
+                ))}
+            </ScrollView>
         </View>
     );
 }

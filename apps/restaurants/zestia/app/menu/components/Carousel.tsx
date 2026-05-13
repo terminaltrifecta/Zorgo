@@ -2,7 +2,7 @@
 import { useRef } from "react"
 import { useRouter } from "next/navigation"
 import ItemCard from "./ItemCard"
-import { menuItemNameToSlug } from "@zorgo"
+import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs"
 
 
 export default function CategoryCarousel({ category, itemList, basePath = "/menu" }) {
