@@ -25,6 +25,9 @@ import { usePosLogging } from "./mount/usePosLogging";
 import { initClientsWithNoDeps } from "./mount/usePosRuntimeBootstrap";
 import { openPromoChangeModal } from "./ModalMounter";
 import { useAuthGuard } from "@zorgo/native/utils/hooks/useAuthGuard";
+import { Receipt } from "@zorgo/native/components";
+import { View } from "react-native";
+import DrawerReport from "@zorgo/native/components/DrawerReport";
 
 export function Mount() {
 
@@ -93,16 +96,20 @@ export function Mount() {
   });
 
 
-  // hidden print surfaces render the receipt, drawer report off screen
   return (
     <>
       {authBootstrapStatus !== "loading" && !user && (
         <Redirect href="/settings" />
       )}
-      <PosHiddenPrintSurfaces
-        orderInQuestion={orderInQuestion}
-        receiptConfig={receiptConfig}
-      />
+      <View style={{ position: "absolute", left: -3000 }}>
+        <Receipt
+          order={(orderInQuestion as any) ?? null}
+          config={receiptConfig as any}
+        />
+      </View>
+      <View style={{ position: "absolute", left: -3000 }}>
+        <DrawerReport />
+      </View>
     </>
   );
 }
