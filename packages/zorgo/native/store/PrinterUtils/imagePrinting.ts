@@ -1,30 +1,73 @@
-import { Platform } from "react-native";
-import type { Order } from "../../../universal/interfaces";
-import useLogStore from "../../../universal/store/LogStore";
-import testOrderJson from "../../../universal/utils/testOrder.json";
-import { buildPosSignal } from "../../utils/posHealthChecks";
-import { captureView } from "./capture";
-import {
-  flattenPrinterCollections,
-  getConnectedPrinters,
-  getPrinterId,
-} from "./routing";
-import { getEpsonPrinterConstants, withEpsonPrinter } from "./epsonConnection";
-import type {
-  DrawerReportData,
-  ImagePrintOptions,
-  PrinterDevice,
-  PrinterImagePrintJobKind,
-  PrinterProfile,
-  PrinterRole,
-  PrintState,
-} from "./types";
-import {
-  getStarXpandCommandClass,
-  withStarPrinter,
-} from "./starConnection";
+import { PrinterConstants } from "react-native-esc-pos-printer";
 
-const PRINT_JOB_TIMEOUT_MS = 15_000;
+
+// takes in printer and view ref, prints image
+async function printStarImage() {
+
+}
+
+// takes in printer and view ref, prints image
+async function printEpsonImage() {
+  const PrinterConstants = getEpsonPrinterConstants();
+  await withEpsonPrinter(targetPrinter as EpsonPrinter, async (printer) => {
+    await printer.addImage({
+      source: { uri },
+      width: imageWidthDots,
+    });
+    await printer.addFeedLine?.(2);
+    await printer.addCut?.(PrinterConstants?.CUT_FEED);
+    await withTimeout(
+      printer.sendData(),
+      PRINT_JOB_TIMEOUT_MS,
+      `Printer ${printerId || "unknown"} timed out`,
+    );
+  });
+
+}
+
+// given a job, routes to the correct component and captures
+async function captureView() {
+
+}
+
+
+/*
+the flow will go
+
+1. add order or drawer report to print queue
+- each order or drawer report will be paired with one of the receipt styles
+- this will also be paired with an automatic or manual flag
+
+so a job consists of
+{
+data: unknown
+receiptStyle
+source: "auto" | "manual"
+}
+
+2. process print queue
+- the print queue will first render the data to its respective component
+
+- the styling will then be applied from the receipt style
+- depending on whether the job is automatic or manual, the processor will find the printer with matching conditions
+- also depending on the content type, the processor will route to the kitchen or register specific printer
+
+- the processor ultimately has to append a group of printers that are capable of printing the job
+- if one of the printers has a category specific flag, there will be a seperate receipt captured that
+only renders items of those categories, particularly alcohol
+
+3. at this point, the receipt will be ready to be captured
+we will capture it as soon as the useRef settles and flags as available
+
+
+
+
+
+
+
+/*
+
+
 
 // makes a timeout
 async function withTimeout<T>(
@@ -51,14 +94,7 @@ async function withTimeout<T>(
   }
 }
 
-/**
- * 
- * @param uri - reference to component image you wish to print
- * @param printers - where the image is being printed to
- * @param getProfile - profile of the receipt
- * @param printJobKind - type of print job you are printing (receipt, report, test, etc.)
- * @param options - additional options for the print job
- */
+
 export async function printImageToPrinters(
   uri: string,
   printers: PrinterDevice[],
@@ -68,7 +104,7 @@ export async function printImageToPrinters(
 ): Promise<void> {
   const StarXpandCommandClass = getStarXpandCommandClass();
   const starPrinters = printers.filter(
-    (printer) => printer.provider !== "epson",
+    (printer) => getPrinterProvider(printer) !== "epson",
   );
   if (starPrinters.length > 0 && !StarXpandCommandClass)
     throw new Error("Star printer library not available");
@@ -100,9 +136,9 @@ export async function printImageToPrinters(
       );
 
       try {
-        if (targetPrinter.provider === "epson") {
+        if (getPrinterProvider(targetPrinter) === "epson") {
           const PrinterConstants = getEpsonPrinterConstants();
-          await withEpsonPrinter(targetPrinter as any, async (printer) => {
+          await withEpsonPrinter(targetPrinter as EpsonPrinter, async (printer) => {
             await printer.addImage({
               source: { uri },
               width: imageWidthDots,
@@ -116,21 +152,25 @@ export async function printImageToPrinters(
             );
           });
         } else {
-          const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
+          const Xpand = StarXpandCommandClass;
+          if (!Xpand) {
+            throw new Error("Star printer library not available");
+          }
+          const imageParam = new Xpand.Printer.ImageParameter(
             uri,
             imageWidthDots,
           );
           imageParam.setEffectDiffusion(profile.effectDiffusion);
           imageParam.setThreshold(profile.threshold);
           await withStarPrinter(targetPrinter, async (printer) => {
-            const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+            const builder = new Xpand.StarXpandCommandBuilder();
             builder.addDocument(
-              new StarXpandCommandClass.DocumentBuilder().addPrinter(
-                new StarXpandCommandClass.PrinterBuilder()
-                  .styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
+              new Xpand.DocumentBuilder().addPrinter(
+                new Xpand.PrinterBuilder()
+                  .styleAlignment(Xpand.Printer.Alignment.Center)
                   .actionPrintImage(imageParam)
                   .actionFeedLine(2)
-                  .actionCut(StarXpandCommandClass.Printer.CutType.Partial),
+                  .actionCut(Xpand.Printer.CutType.Partial),
               ),
             );
             const commands = await builder.getCommands();
@@ -354,4 +394,4 @@ export async function printTestAction(
   } finally {
     set({ orderInQuestion: null, receiptTypeInQuestion: null });
   }
-}
+}*/

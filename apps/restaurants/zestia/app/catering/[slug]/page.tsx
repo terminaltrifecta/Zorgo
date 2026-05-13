@@ -1,7 +1,7 @@
 import { cateringInfo, CateringInfo } from "@/lib/catering"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { menuItemNameToSlug } from "@terminaltrifecta/zorgo"
+import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs"
 import Image from "next/image"
 import Button from "@/components/Button"
 

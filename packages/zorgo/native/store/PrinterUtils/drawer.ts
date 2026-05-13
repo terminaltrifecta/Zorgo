@@ -1,22 +1,17 @@
 import useLogStore from "../../../universal/store/LogStore";
 import { buildPosSignal } from "../../utils/posHealthChecks";
-import { getPrinterId } from "./routing";
-import {
-  ensureStarPrinterLibraryAvailable,
-  getStarXpandCommandClass,
-  withStarPrinter,
-} from "./starConnection";
-import type { PrintState } from "./types";
+
+/*
 
 // opens the cash register
 export async function openRegisterAction(get: () => PrintState): Promise<void> {
-  const selectedPrinter = get().getPrintersForRole("register")[0];
+  const selectedPrinter = get().printers.find((printer: any) => printer.roles.includes("register"));
 
   if (!selectedPrinter) throw new Error("No printer selected");
   ensureStarPrinterLibraryAvailable();
   const StarXpandCommandClass = getStarXpandCommandClass();
 
-  const drawerPrinterId = getPrinterId(selectedPrinter);
+  const drawerPrinterId = selectedPrinter.id;
   void useLogStore.getState().trackHealthSignal(
     buildPosSignal("drawer_open_started", {
       details: { printer_id: drawerPrinterId },
@@ -55,3 +50,4 @@ export async function openRegisterAction(get: () => PrintState): Promise<void> {
     throw error;
   }
 }
+*/

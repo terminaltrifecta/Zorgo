@@ -6,13 +6,13 @@ import {
 	Bluetooth,
 	CreditCard,
 	Globe,
-	Printer,
+	Printer as PrinterIcon,
 	Server,
 	Wifi,
 } from "iconoir-react-native";
 import useLogStore from "@zorgo/universal/store/LogStore";
-import usePrintStore, { useGetPrinters } from "@zorgo/native/store/PrinterStore";
 import useStripeStore from "@zorgo/native/store/StripeStore";
+import { PrinterStore } from "@zorgo/native/store";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -40,16 +40,11 @@ function getSignalColor(value: boolean | null, checked: boolean): string {
 export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
-	const discoveredPrinters = useGetPrinters();
-	const connectedPrinterIds = usePrintStore((state) => state.connectedPrinterIds);
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
 
 	const [now, setNow] = useState(new Date());
 	const everConnectedPrinters = useRef<Set<string>>(new Set());
-	const connectedSet = useMemo(
-		() => new Set(connectedPrinterIds),
-		[connectedPrinterIds],
-	);
+
 	const isConnectivityChecked = connectivityStatus.lastChecked !== null;
 
 	useEffect(() => {
@@ -59,11 +54,7 @@ export default function AppStatusBar() {
 		return () => clearInterval(timer);
 	}, []);
 
-	useEffect(() => {
-		for (const printerId of connectedPrinterIds) {
-			everConnectedPrinters.current.add(printerId);
-		}
-	}, [connectedPrinterIds]);
+
 
 	return (
 		<View style={{ paddingTop: insets.top }} className="bg-black">
@@ -101,29 +92,7 @@ export default function AppStatusBar() {
 						strokeWidth={ICON_STROKE}
 						color={stripeConnectedReader ? COLOR_GREEN : COLOR_RED}
 					/>
-					{discoveredPrinters.map((printer: any, index: number) => {
-						const printerId = String(
-							printer?.zorgoPrinterId || printer?.connectionSettings?.identifier || "",
-						);
-						const wasConnected = everConnectedPrinters.current.has(printerId);
-						const isConnected = connectedSet.has(printerId);
-						const color = isConnected
-							? COLOR_GREEN
-							: wasConnected
-								? COLOR_RED
-								: COLOR_GRAY;
 
-						return (
-							<Printer
-								key={printerId || `printer-${index}`}
-								width={ICON_SIZE}
-								height={ICON_SIZE}
-								strokeWidth={ICON_STROKE}
-								color={color}
-								accessibilityLabel={printer?.information?.model || "Printer"}
-							/>
-						);
-					})}
 				</View>
 			</View>
 		</View>
