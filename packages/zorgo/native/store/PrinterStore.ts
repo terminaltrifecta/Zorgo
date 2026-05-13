@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { Order, Printer, Charge } from "../../universal/interfaces";
-import type { PastSession } from "./CashStore";
 
 export interface DrawerTransaction {
   id: number;
@@ -12,7 +11,7 @@ export interface DrawerTransaction {
 }
 
 export interface DrawerReportData {
-  session: PastSession;
+  session: any;
   transactions: DrawerTransaction[];
   charges: Charge[];
 }
@@ -282,15 +281,15 @@ function clamp(value: number, min: number, max: number): number {
 
 const AndroidBluetoothPrinterModule =
   NativeModules.AndroidBluetoothPrinterModule as
-    | {
-        scanDevices: (options?: {
-          timeoutMs?: number;
-          includePaired?: boolean;
-        }) => Promise<AndroidBluetoothDevice[]>;
-        pairDevice: (address: string) => Promise<"bonded" | "already_bonded">;
-        getPairedDevices: () => Promise<AndroidBluetoothDevice[]>;
-      }
-    | undefined;
+  | {
+    scanDevices: (options?: {
+      timeoutMs?: number;
+      includePaired?: boolean;
+    }) => Promise<AndroidBluetoothDevice[]>;
+    pairDevice: (address: string) => Promise<"bonded" | "already_bonded">;
+    getPairedDevices: () => Promise<AndroidBluetoothDevice[]>;
+  }
+  | undefined;
 
 // --- Helpers ---
 
@@ -804,14 +803,14 @@ export interface PrintState {
   manager: StarDeviceDiscoveryManager | null;
   discoveryTimeoutHandle: ReturnType<typeof setTimeout> | null;
   status:
-    | "uninitialized"
-    | "initialized"
-    | "discovering"
-    | "discovered"
-    | "connected"
-    | "error"
-    | "printing"
-    | "scanning_bluetooth";
+  | "uninitialized"
+  | "initialized"
+  | "discovering"
+  | "discovered"
+  | "connected"
+  | "error"
+  | "printing"
+  | "scanning_bluetooth";
   error: string | null;
 
   receiptRef: RefObject<ViewShot> | null;
@@ -918,6 +917,7 @@ const usePrintStore = create<PrintState>()(
       // --- Actions ---
 
       initializeStarManager: async () => {
+        console.log("initializeStarManager");
         const prevHandle = get().discoveryTimeoutHandle;
         if (prevHandle) {
           clearTimeout(prevHandle);
@@ -935,6 +935,7 @@ const usePrintStore = create<PrintState>()(
 
         set({ status: "uninitialized" });
         try {
+          console.log("StarDeviceDiscoveryManagerFactoryClass", StarDeviceDiscoveryManagerFactoryClass);
           if (!StarDeviceDiscoveryManagerFactoryClass) {
             throw new Error("Star printer library not available");
           }
@@ -945,8 +946,10 @@ const usePrintStore = create<PrintState>()(
             console.error(`[PrinterStore] ${message}`);
             throw new Error(message);
           }
+          console.log("interfaces", interfaces);
           const newManager =
             await StarDeviceDiscoveryManagerFactoryClass.create(interfaces);
+          console.log("newManager", newManager);
           set({ manager: newManager, status: "initialized" });
 
           newManager.discoveryTime = get().discoveryTimeout;
@@ -1423,8 +1426,8 @@ const usePrintStore = create<PrintState>()(
 
         const overridePrinter = printerIdOverride
           ? get().discoveredPrinters.find(
-              (p: any) => getPrinterId(p) === printerIdOverride,
-            )
+            (p: any) => getPrinterId(p) === printerIdOverride,
+          )
           : null;
         const targetPrinters = overridePrinter
           ? [overridePrinter]
@@ -1746,8 +1749,8 @@ const usePrintStore = create<PrintState>()(
         const printer =
           typeof printerOrId === "string"
             ? get().discoveredPrinters.find(
-                (p: any) => getPrinterId(p) === printerId,
-              )
+              (p: any) => getPrinterId(p) === printerId,
+            )
             : printerOrId;
         const current =
           get().printerProfiles[printerId] || getDefaultProfile(printer);
@@ -1835,7 +1838,7 @@ const usePrintStore = create<PrintState>()(
             ),
             discoveryTimeout:
               typeof p.discoveryTimeout === "number" &&
-              Number.isFinite(p.discoveryTimeout)
+                Number.isFinite(p.discoveryTimeout)
                 ? Math.min(120_000, Math.max(3_000, p.discoveryTimeout))
                 : 10_000,
           };
@@ -1887,7 +1890,7 @@ const usePrintStore = create<PrintState>()(
         const mergedRouting: PrinterRouting = {
           autoPrintPrinterIds:
             filterValidPrinterIds(persistedRouting.autoPrintPrinterIds).length >
-            0
+              0
               ? filterValidPrinterIds(persistedRouting.autoPrintPrinterIds)
               : [...autoIdsFromRoles],
           manualPrintPrinterIds:
@@ -1902,8 +1905,8 @@ const usePrintStore = create<PrintState>()(
         for (const [id, profile] of Object.entries<any>(mergedProfiles)) {
           const printableWidthMm = Number(
             profile?.printableWidthMm ??
-              profile?.widthMm ??
-              DEFAULT_PRINTABLE_WIDTH_MM,
+            profile?.widthMm ??
+            DEFAULT_PRINTABLE_WIDTH_MM,
           );
           const legacyScale = Number(profile?.imageScale ?? 1);
           const dpi = Math.max(
@@ -1914,8 +1917,8 @@ const usePrintStore = create<PrintState>()(
           );
           const previewWidthPx = Number(
             profile?.previewWidthPx ??
-              profile?.receiptWidth ??
-              getPreviewWidthPxForPrintableWidth(printableWidthMm),
+            profile?.receiptWidth ??
+            getPreviewWidthPxForPrintableWidth(printableWidthMm),
           );
           mergedProfiles[id] = {
             dpi,
@@ -1949,7 +1952,7 @@ const usePrintStore = create<PrintState>()(
         );
         const discoveryTimeout =
           typeof persisted.discoveryTimeout === "number" &&
-          Number.isFinite(persisted.discoveryTimeout)
+            Number.isFinite(persisted.discoveryTimeout)
             ? Math.min(120_000, Math.max(3_000, persisted.discoveryTimeout))
             : 10_000;
         const fromSaved = rebuildDiscoveredFromSavedBluetooth(

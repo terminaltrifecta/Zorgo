@@ -12,10 +12,11 @@ const AccountSettingsPage = () => {
 	const activation = DeviceStore((state) => state.activation);
 	const device = DeviceStore((state) => state.device);
 	const deviceStatus = DeviceStore((state) => state.status);
-	
+
 	const [reauthPending, setReauthPending] = useState(false);
 
 	async function forceReauth() {
+		console.log("forceReauth");
 		if (reauthPending) return;
 		setReauthPending(true);
 		try {
@@ -87,7 +88,7 @@ const AccountSettingsPage = () => {
 					</Pressable>
 				) : null}
 				<Pressable
-					onPress={() => void forceReauth()}
+					onPress={async () => await forceReauth()}
 					disabled={reauthPending}
 					className="rounded-xl border-2 border-faintWhite w-[200px] p-3"
 					style={{ backgroundColor: primaryColor ?? "#2B2B2B", opacity: reauthPending ? 0.5 : 1 }}

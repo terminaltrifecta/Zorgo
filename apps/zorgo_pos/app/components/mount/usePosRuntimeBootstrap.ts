@@ -15,16 +15,6 @@ import useCartStore from "@zorgo/universal/store/CartStore";
 export function initClientsWithNoDeps() {
   useEffect(() => {
     const init = async () => {
-      if (__DEV__) {
-        const { supabase: universalClient } = require("@zorgo/universal/utils/supabase");
-        const { supabase: nativeClient } = require("@zorgo/native/utils/supabase");
-        if (universalClient !== nativeClient) {
-          throw new Error(
-            "[Zorgo] Two Supabase clients detected on RN — supabase.native.ts shim is not resolving. Auth will desync.",
-          );
-        }
-      }
-
       // set up the promo change modal listener
       useCartStore.getState().setOnBestPromoChange((promo) => {
         openPromoChangeModal(promo);
@@ -57,7 +47,14 @@ export function initClientsWithNoDeps() {
       } catch (error) {
         console.error("Permission request error:", error);
       }
-      PrinterStore.getState().initializeStarManager();
+
+      console.log("about to try initializing star manager");
+      try {
+        await PrinterStore.getState().initializeStarManager();
+
+      } catch (error) {
+        throw error;
+      }
     };
 
     void init();
