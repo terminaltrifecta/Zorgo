@@ -1,6 +1,6 @@
 "use client"
 import { packages } from "@/lib/foodTruck";
-import { menuItemNameToSlug } from "@terminaltrifecta/zorgo";
+import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
