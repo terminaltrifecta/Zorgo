@@ -57,7 +57,7 @@ export function initClientsWithNoDeps() {
       } catch (error) {
         console.error("Permission request error:", error);
       }
-      PrinterStore.getState().initialize();
+      PrinterStore.getState().initializeStarManager();
     };
 
     void init();

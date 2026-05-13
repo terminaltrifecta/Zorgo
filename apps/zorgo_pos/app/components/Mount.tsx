@@ -7,7 +7,6 @@ import {
 } from "@zorgo/native/store";
 import {
   useGetOrderInQuestion,
-  useGetReceiptTypeInQuestion,
 } from "@zorgo/native/store/PrinterStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -44,19 +43,12 @@ export function Mount() {
   );
   const orders = useOrderStore((state) => state.orders);
   const orderInQuestion = useGetOrderInQuestion();
-  const receiptTypeInQuestion = useGetReceiptTypeInQuestion();
   const receipts = ReceiptStore((state) => state.receipts);
   const activeReceiptConfig = ReceiptStore(
     (state) => state.activeReceipt.config,
   );
-  const receiptConfig = useMemo(() => {
-    if (receiptTypeInQuestion == null) return activeReceiptConfig;
-    const row = receipts.find((r) => r.type === receiptTypeInQuestion);
-    return (
-      row?.config ??
-      ReceiptSchema.parse({ type: receiptTypeInQuestion }).config
-    );
-  }, [receiptTypeInQuestion, receipts, activeReceiptConfig]);
+  const receiptConfig = activeReceiptConfig
+
   const timeInitialized = useGetTimeInitialized();
 
   // ======= hooks =======

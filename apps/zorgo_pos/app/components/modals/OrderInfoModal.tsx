@@ -171,14 +171,14 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                             </View>
 
                             <OrderDetailHeaderButton
-                                onPress={() => addToPrintQueue(props.order, true, { receiptType: "customer" })}
+                                onPress={() => addToPrintQueue(props.order, true)}
                                 icon={icons.printer}
                                 label="Customer Receipt"
                                 height={contentHeight}
                             />
 
                             <OrderDetailHeaderButton
-                                onPress={() => addToPrintQueue(props.order, true, { receiptType: "merchant" })}
+                                onPress={() => addToPrintQueue(props.order, true)}
                                 icon={icons.printer}
                                 label="Print Bill"
                                 height={contentHeight}
