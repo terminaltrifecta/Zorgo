@@ -17,6 +17,7 @@ export default function IngredientsPage() {
 	const franchiseId = LocationStore((s) => s.franchiseId);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const forecast = InventoryStore((s) => s.forecast);
+	const analytics = InventoryStore((s) => s.analytics);
 	const ingredientListVersion = InventoryStore((s) => s.ingredientListVersion);
 
 	const [ingredients, setIngredients] = useState<FranchiseIngredient[]>([]);
@@ -71,6 +72,16 @@ export default function IngredientsPage() {
 		() => new Map(ingredientForecasts.map((f) => [f.name, f])),
 		[ingredientForecasts],
 	);
+	const lowConfidenceByRef = useMemo(() => {
+		const set = new Set<number>();
+		for (const c of analytics?.confidence ?? []) {
+			if (c.referenceType !== "ingredient") continue;
+			if (c.score != null && c.score < 0.5 && c.correctionCount >= 3) {
+				set.add(c.referenceId);
+			}
+		}
+		return set;
+	}, [analytics]);
 
 	if (loading) return <div className="p-8">Loading...</div>;
 
@@ -95,14 +106,18 @@ export default function IngredientsPage() {
 				</div>
 			) : (
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
-					{ingredients.map((ing) => (
-						<StockCard
-							key={ing.id}
-							name={ing.name}
-							forecast={forecastByName.get(ing.name)}
-							onOpen={() => openIngredientModal(ing.id, ing.name)}
-						/>
-					))}
+					{ingredients.map((ing) => {
+						const f = forecastByName.get(ing.name);
+						return (
+							<StockCard
+								key={ing.id}
+								name={ing.name}
+								forecast={f}
+								lowConfidence={f ? lowConfidenceByRef.has(f.referenceId) : false}
+								onOpen={() => openIngredientModal(ing.id, ing.name)}
+							/>
+						);
+					})}
 				</div>
 			)}
 		</div>

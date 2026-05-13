@@ -12,7 +12,7 @@ import { computeConfidenceForLocation } from "../inventory/confidence";
 import { maybeCorrectGPU } from "../inventory/gpuCorrection";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 import { runNudgingForLocation } from "../inventory/nudging";
-import { deductInventoryForOrder } from "../inventory/deduction";
+import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 
 const router = express.Router();
 
@@ -61,6 +61,39 @@ async function casUpdateStock(
 	return (data?.length ?? 0) > 0;
 }
 
+router.post("/threshold", async (req: any, res: any) => {
+	try {
+		const { locationId, referenceType, referenceId, lowThreshold } = req.body;
+		if (!locationId || !referenceType || !referenceId) {
+			return res.status(400).json({ error: "Missing required fields" });
+		}
+		if (referenceType !== "ingredient" && referenceType !== "component") {
+			return res.status(400).json({ error: "referenceType must be ingredient or component" });
+		}
+
+		const value = lowThreshold === null || lowThreshold === undefined || lowThreshold === ""
+			? null
+			: Number(lowThreshold);
+		if (value !== null && (isNaN(value) || value < 0)) {
+			return res.status(400).json({ error: "lowThreshold must be a non-negative number or null" });
+		}
+
+		const table = referenceType === "ingredient" ? "location_ingredients" : "location_components";
+		const idCol = referenceType === "ingredient" ? "location_ingredient_id" : "location_component_id";
+
+		const { error } = await supabase
+			.from(table)
+			.update({ low_threshold: value })
+			.eq(idCol, referenceId);
+		if (error) return res.status(500).json({ error: error.message });
+
+		return res.json({ success: true, lowThreshold: value });
+	} catch (err) {
+		console.error("[INVENTORY] Threshold update error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
 router.post("/transaction", async (req: any, res: any) => {
 	try {
 		const {
@@ -95,6 +128,8 @@ router.post("/transaction", async (req: any, res: any) => {
 			return res.status(400).json({ error: "quantityChange must be a number" });
 		}
 
+		const parsedUnits = quantityUnits != null && !isNaN(Number(quantityUnits)) ? Number(quantityUnits) : null;
+
 		for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
 			const currentStock = await readStock(referenceType, referenceId);
 			const finalStock = isCorrection ? parsedQty : currentStock + parsedQty;
@@ -107,8 +142,6 @@ router.post("/transaction", async (req: any, res: any) => {
 				}
 				continue;
 			}
-
-			const parsedUnits = quantityUnits != null && !isNaN(Number(quantityUnits)) ? Number(quantityUnits) : null;
 
 			const { data: insertedTx, error: txError } = await supabase
 				.from("inventory_transactions")
@@ -130,17 +163,10 @@ router.post("/transaction", async (req: any, res: any) => {
 				.maybeSingle();
 
 			if (txError) {
-				console.error("[INVENTORY] Transaction insert error:", txError);
-				try {
-					const reverted = await casUpdateStock(referenceType, referenceId, finalStock, currentStock);
-					if (reverted) {
-						console.warn(`[INVENTORY] Compensating rollback succeeded (${finalStock} → ${currentStock}) for ${referenceType}:${referenceId}`);
-					} else {
-						console.error(`[INVENTORY] Compensating rollback FAILED for ${referenceType}:${referenceId} — stock may be desynchronized (expected ${finalStock}, wanted to revert to ${currentStock})`);
-					}
-				} catch (revertErr) {
-					console.error(`[INVENTORY] Compensating rollback threw for ${referenceType}:${referenceId}:`, revertErr);
-				}
+				console.error("[INVENTORY] Transaction insert failed, rolling stock back:", txError);
+				await casUpdateStock(referenceType, referenceId, finalStock, currentStock).catch((e) =>
+					console.error(`[INVENTORY] Rollback threw for ${referenceType}:${referenceId}:`, e),
+				);
 				return res.status(500).json({ error: "Failed to write transaction" });
 			}
 
@@ -155,6 +181,13 @@ router.post("/transaction", async (req: any, res: any) => {
 					correctionCreatedAt: insertedTx.created_at,
 				});
 			}
+
+			notifyZorgoEvent(
+				"inventory.stock_changed",
+				Number(franchiseId),
+				{ location_id: Number(locationId) },
+				Number(locationId),
+			);
 
 			return res.json({ currentStock: finalStock });
 		}
@@ -711,9 +744,8 @@ router.post("/dev/run-nudging", async (req: any, res: any) => {
 	}
 });
 
-// Dev: place a synthetic order at a location and deduct inventory.
-// Goes through the real path: orders -> order_items -> order_item_components -> deductInventoryForOrder.
-// This matches what nudging regresses against.
+// Dev: place a synthetic order at a location, write the same rows a real paid order would,
+// then deduct inventory via the real completion path.
 // Body: { locationId, itemId, quantity }
 router.post("/dev/simulate-order", async (req: any, res: any) => {
 	try {
@@ -723,13 +755,6 @@ router.post("/dev/simulate-order", async (req: any, res: any) => {
 		if (!locationId || !itemId) {
 			return res.status(400).json({ error: "locationId and itemId required" });
 		}
-
-		const { data: location } = await supabase
-			.from("locations")
-			.select("franchise_id")
-			.eq("location_id", locationId)
-			.maybeSingle();
-		if (!location) return res.status(404).json({ error: "Location not found" });
 
 		const { data: item } = await supabase
 			.from("items")
@@ -742,21 +767,12 @@ router.post("/dev/simulate-order", async (req: any, res: any) => {
 			.from("item_components")
 			.select("component_id, servings_per_item")
 			.eq("item_id", itemId);
-
 		if (itemComponentsErr) {
-			return res.status(500).json({ error: `Could not read item components: ${itemComponentsErr.message}` });
+			return res.status(500).json({ error: itemComponentsErr.message });
 		}
-
 		if (!itemComponents?.length) {
 			return res.status(400).json({ error: "Item has no components — nothing to deduct or nudge against" });
 		}
-
-		const componentIds = itemComponents.map((c: any) => c.component_id);
-		const { data: compRows } = await supabase
-			.from("components")
-			.select("id, name")
-			.in("id", componentIds);
-		const nameById = new Map((compRows ?? []).map((c: any) => [c.id, c.name]));
 
 		const { data: stubOrder, error: orderErr } = await supabase
 			.from("orders")
@@ -797,24 +813,10 @@ router.post("/dev/simulate-order", async (req: any, res: any) => {
 			quantity_servings: c.servings_per_item ?? 1,
 		}));
 		const { error: oicErr } = await supabase.from("order_item_components").insert(oicRows);
-		if (oicErr) {
-			return res.status(500).json({ error: oicErr.message });
-		}
+		if (oicErr) return res.status(500).json({ error: oicErr.message });
 
-		const items = [
-			{
-				item_id: itemId,
-				quantity,
-				components: itemComponents.map((c: any) => ({
-					id: c.component_id,
-					name: nameById.get(c.component_id) ?? `component_${c.component_id}`,
-					quantity_servings: c.servings_per_item ?? 1,
-					is_base: c.is_base ?? false,
-				})),
-			},
-		] as any;
+		await deductInventoryForCompletedOrder(stubOrder.order_id);
 
-		await deductInventoryForOrder(stubOrder.order_id, locationId, items);
 		return res.json({
 			success: true,
 			orderId: stubOrder.order_id,

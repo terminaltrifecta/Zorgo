@@ -15,6 +15,7 @@ import { ComponentIngredientStore, useModalStore, InventoryStore, LocationStore,
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { UnitsManager } from "@/components/inventory/UnitsManager";
+import { LowThresholdRow } from "@/components/inventory/LowThresholdRow";
 import { Button } from "@/components/ui/button";
 import { formatQuantity, formatHours } from "@/components/inventory/utils";
 import { Input as ShadInput } from "@/components/ui/input";
@@ -486,10 +487,19 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 						</Button>
 					</div>
 					{locationComponentId != null && (
-						<UnitsManager
-							target={{ kind: "component", parentId: locationComponentId }}
-							locationId={locationId}
-						/>
+						<>
+							<UnitsManager
+								target={{ kind: "component", parentId: locationComponentId }}
+								locationId={locationId}
+							/>
+							<LowThresholdRow
+								locationId={locationId}
+								referenceType="component"
+								referenceId={locationComponentId}
+								displayUnit={item.displayUnit}
+								gramsPerUnit={item.gramsPerUnit}
+							/>
+						</>
 					)}
 				</>
 			) : (

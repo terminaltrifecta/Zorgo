@@ -1,55 +1,108 @@
 import { supabase } from "../../lib/clients";
-import type { OrderItem } from "@zorgo/universal";
+import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 
-export async function deductInventoryForOrder(
-	orderId: number,
-	locationId: number,
-	items: OrderItem[],
-): Promise<void> {
-	const { data: location } = await supabase
-		.from("locations")
-		.select("franchise_id")
-		.eq("location_id", locationId)
-		.single();
+interface OrderItemRow {
+	quantity: number;
+	order_item_components?: Array<{
+		component_id: number;
+		quantity_servings: number | null;
+		components?: { name: string | null } | null;
+	}> | null;
+}
 
-	if (!location) {
-		console.warn(`[INVENTORY] No location found for locationId=${locationId}, skipping deduction`);
+interface ComponentTotal {
+	name: string;
+	totalServings: number;
+}
+
+/**
+ * Deducts inventory for a fully paid order. Safe to call from any
+ * payment-completion path; concurrent calls cannot double-deduct because the
+ * claim is enforced atomically by Postgres via orders.inventory_deducted_at.
+ */
+export async function deductInventoryForCompletedOrder(orderId: number): Promise<void> {
+	const { data: claimed } = await supabase
+		.from("orders")
+		.update({ inventory_deducted_at: new Date().toISOString() })
+		.eq("order_id", orderId)
+		.is("inventory_deducted_at", null)
+		.select("order_id");
+	if (!claimed?.length) return;
+
+	const { data: order } = await supabase
+		.from("orders")
+		.select(`
+			location_id,
+			order_items(
+				quantity,
+				order_item_components(component_id, quantity_servings, components(name))
+			)
+		`)
+		.eq("order_id", orderId)
+		.maybeSingle();
+
+	if (!order?.location_id) {
+		await supabase
+			.from("orders")
+			.update({ inventory_deducted_at: null })
+			.eq("order_id", orderId);
 		return;
 	}
 
-	const franchiseId = location.franchise_id;
+	const { data: locationRow } = await supabase
+		.from("locations")
+		.select("franchise_id")
+		.eq("location_id", order.location_id)
+		.maybeSingle();
+	if (!locationRow?.franchise_id) return;
 
-	const componentServings = new Map<number, { name: string; totalServings: number }>();
+	const componentServings = aggregateServings((order.order_items ?? []) as OrderItemRow[]);
+	if (componentServings.size === 0) return;
+
+	await applyDeductions(orderId, order.location_id, locationRow.franchise_id, componentServings);
+
+	notifyZorgoEvent(
+		"inventory.stock_changed",
+		locationRow.franchise_id,
+		{ location_id: order.location_id },
+		order.location_id,
+	);
+}
+
+function aggregateServings(items: OrderItemRow[]): Map<number, ComponentTotal> {
+	const totals = new Map<number, ComponentTotal>();
 
 	for (const item of items) {
-		if (!item.components?.length) continue;
+		const lines = item.order_item_components ?? [];
+		for (const line of lines) {
+			const servings = (line.quantity_servings ?? 0) * (item.quantity ?? 0);
+			if (servings <= 0) continue;
 
-		for (const comp of item.components) {
-			if (!comp.quantity_servings || comp.quantity_servings <= 0) continue;
-
-			const servings = comp.quantity_servings * item.quantity;
-			const existing = componentServings.get(comp.id);
-
+			const existing = totals.get(line.component_id);
 			if (existing) {
 				existing.totalServings += servings;
-			} else {
-				componentServings.set(comp.id, {
-					name: comp.name || `component_${comp.id}`,
-					totalServings: servings,
-				});
+				continue;
 			}
+			totals.set(line.component_id, {
+				name: line.components?.name ?? `component_${line.component_id}`,
+				totalServings: servings,
+			});
 		}
 	}
 
-	if (componentServings.size === 0) return;
+	return totals;
+}
 
+async function applyDeductions(
+	orderId: number,
+	locationId: number,
+	franchiseId: number,
+	componentServings: Map<number, ComponentTotal>,
+): Promise<void> {
 	const componentIds = [...componentServings.keys()];
 
 	const [componentsRes, mappingsRes, locComponentsRes, locIngredientsRes] = await Promise.all([
-		supabase
-			.from("components")
-			.select("id, prep_ahead")
-			.in("id", componentIds),
+		supabase.from("components").select("id, prep_ahead").in("id", componentIds),
 		supabase
 			.from("component_ingredients")
 			.select("component_id, ingredient_id, grams_per_serving")
@@ -61,149 +114,108 @@ export async function deductInventoryForOrder(
 			.in("component_id", componentIds),
 		supabase
 			.from("location_ingredients")
-			.select("location_ingredient_id, ingredient_id, current_quantity, ingredients(zorgo_ingredient_id, zorgo_ingredients(name))")
+			.select(
+				"location_ingredient_id, ingredient_id, current_quantity, ingredients(zorgo_ingredients(name))",
+			)
 			.eq("location_id", locationId),
 	]);
 
-	const prepAheadMap = new Map<number, boolean>();
-	for (const c of componentsRes.data || []) {
-		prepAheadMap.set(c.id, c.prep_ahead ?? true);
-	}
+	const prepAhead = new Map<number, boolean>();
+	for (const c of componentsRes.data ?? []) prepAhead.set(c.id, c.prep_ahead ?? true);
 
-	const mappingsByComponent = new Map<number, { ingredientId: number; gramsPerServing: number }[]>();
-	for (const m of mappingsRes.data || []) {
+	const mappings = new Map<number, Array<{ ingredientId: number; gramsPerServing: number }>>();
+	for (const m of mappingsRes.data ?? []) {
 		if (!m.grams_per_serving || m.grams_per_serving <= 0) continue;
-		const arr = mappingsByComponent.get(m.component_id);
-		if (arr) {
-			arr.push({ ingredientId: m.ingredient_id, gramsPerServing: m.grams_per_serving });
-		} else {
-			mappingsByComponent.set(m.component_id, [{ ingredientId: m.ingredient_id, gramsPerServing: m.grams_per_serving }]);
-		}
+		const arr = mappings.get(m.component_id) ?? [];
+		arr.push({ ingredientId: m.ingredient_id, gramsPerServing: m.grams_per_serving });
+		mappings.set(m.component_id, arr);
 	}
 
-	const locComponentMap = new Map<number, { locId: number; currentStock: number }>();
-	for (const lc of locComponentsRes.data || []) {
-		locComponentMap.set(lc.component_id, {
+	const locComponents = new Map<number, { locId: number; stock: number }>();
+	for (const lc of locComponentsRes.data ?? []) {
+		locComponents.set(lc.component_id, {
 			locId: lc.location_component_id,
-			currentStock: lc.current_quantity_grams ?? 0,
+			stock: lc.current_quantity_grams ?? 0,
 		});
 	}
 
-	const locIngredientMap = new Map<number, { locId: number; currentStock: number; name: string }>();
-	for (const li of locIngredientsRes.data || []) {
-		const name = (li as any).ingredients?.zorgo_ingredients?.name || `ingredient_${li.ingredient_id}`;
-		locIngredientMap.set(li.ingredient_id, {
+	const locIngredients = new Map<number, { locId: number; stock: number; name: string }>();
+	for (const li of locIngredientsRes.data ?? []) {
+		locIngredients.set(li.ingredient_id, {
 			locId: li.location_ingredient_id,
-			currentStock: li.current_quantity ?? 0,
-			name,
+			stock: li.current_quantity ?? 0,
+			name: (li as any).ingredients?.zorgo_ingredients?.name ?? `ingredient_${li.ingredient_id}`,
 		});
 	}
 
-	const componentDeltas = new Map<number, number>();
-	let componentRowCount = 0;
+	const componentDelta = new Map<number, number>();
+	const ingredientDelta = new Map<number, number>();
 
 	for (const [componentId, { name, totalServings }] of componentServings) {
-		const mappings = mappingsByComponent.get(componentId);
-		if (!mappings?.length) continue;
+		const recipe = mappings.get(componentId);
+		if (!recipe?.length) continue;
 
-		const gramsPerServing = mappings.reduce((sum, m) => sum + m.gramsPerServing, 0);
+		const gramsPerServing = recipe.reduce((s, r) => s + r.gramsPerServing, 0);
 		const totalGrams = totalServings * gramsPerServing;
 
-		const locComp = locComponentMap.get(componentId);
-		if (!locComp) {
-			console.warn(`[INVENTORY] No location_components row for component ${componentId} at location ${locationId}`);
-			continue;
-		}
-
-		const priorDelta = componentDeltas.get(componentId) ?? 0;
-		const newStock = locComp.currentStock + priorDelta - totalGrams;
-		componentDeltas.set(componentId, priorDelta - totalGrams);
-
-		await supabase
-			.from("inventory_transactions")
-			.insert({
-				location_id: locationId,
-				franchise_id: franchiseId,
-				reference_type: "component",
-				reference_id: locComp.locId,
-				reference_name: name,
-				transaction_type: "order_deduction",
-				quantity_change: -totalGrams,
-				current_stock: newStock,
-				order_id: orderId,
-			});
-
-		componentRowCount++;
-	}
-
-	for (const [componentId, delta] of componentDeltas) {
-		if (delta === 0) continue;
-		const locComp = locComponentMap.get(componentId);
+		const locComp = locComponents.get(componentId);
 		if (!locComp) continue;
 
+		const prior = componentDelta.get(componentId) ?? 0;
+		const newStock = locComp.stock + prior - totalGrams;
+		componentDelta.set(componentId, prior - totalGrams);
+
+		await supabase.from("inventory_transactions").insert({
+			location_id: locationId,
+			franchise_id: franchiseId,
+			reference_type: "component",
+			reference_id: locComp.locId,
+			reference_name: name,
+			transaction_type: "order_deduction",
+			quantity_change: -totalGrams,
+			current_stock: newStock,
+			order_id: orderId,
+		});
+
+		if (prepAhead.get(componentId) === false) {
+			for (const r of recipe) {
+				const grams = r.gramsPerServing * totalServings;
+				ingredientDelta.set(r.ingredientId, (ingredientDelta.get(r.ingredientId) ?? 0) - grams);
+			}
+		}
+	}
+
+	for (const [componentId, delta] of componentDelta) {
+		if (delta === 0) continue;
+		const locComp = locComponents.get(componentId);
+		if (!locComp) continue;
 		await supabase
 			.from("location_components")
-			.update({ current_quantity_grams: locComp.currentStock + delta })
+			.update({ current_quantity_grams: locComp.stock + delta })
 			.eq("location_component_id", locComp.locId);
 	}
 
-	const ingredientGrams = new Map<number, number>();
+	for (const [ingredientId, delta] of ingredientDelta) {
+		const locIng = locIngredients.get(ingredientId);
+		if (!locIng || delta === 0) continue;
 
-	for (const [componentId, { totalServings }] of componentServings) {
-		if (prepAheadMap.get(componentId) !== false) continue;
+		const newStock = locIng.stock + delta;
 
-		const mappings = mappingsByComponent.get(componentId);
-		if (!mappings?.length) continue;
-
-		for (const m of mappings) {
-			const grams = m.gramsPerServing * totalServings;
-			ingredientGrams.set(m.ingredientId, (ingredientGrams.get(m.ingredientId) ?? 0) + grams);
-		}
-	}
-
-	const ingredientDeltas = new Map<number, number>();
-	let ingredientRowCount = 0;
-
-	for (const [ingredientId, totalGrams] of ingredientGrams) {
-		const locIng = locIngredientMap.get(ingredientId);
-		if (!locIng) {
-			console.warn(`[INVENTORY] No location_ingredients row for ingredient ${ingredientId} at location ${locationId}`);
-			continue;
-		}
-
-		const priorDelta = ingredientDeltas.get(ingredientId) ?? 0;
-		const newStock = locIng.currentStock + priorDelta - totalGrams;
-		ingredientDeltas.set(ingredientId, priorDelta - totalGrams);
-
-		await supabase
-			.from("inventory_transactions")
-			.insert({
-				location_id: locationId,
-				franchise_id: franchiseId,
-				reference_type: "ingredient",
-				reference_id: locIng.locId,
-				reference_name: locIng.name,
-				transaction_type: "order_deduction",
-				quantity_change: -totalGrams,
-				current_stock: newStock,
-				order_id: orderId,
-			});
-
-		ingredientRowCount++;
-	}
-
-	for (const [ingredientId, delta] of ingredientDeltas) {
-		if (delta === 0) continue;
-		const locIng = locIngredientMap.get(ingredientId);
-		if (!locIng) continue;
+		await supabase.from("inventory_transactions").insert({
+			location_id: locationId,
+			franchise_id: franchiseId,
+			reference_type: "ingredient",
+			reference_id: locIng.locId,
+			reference_name: locIng.name,
+			transaction_type: "order_deduction",
+			quantity_change: delta,
+			current_stock: newStock,
+			order_id: orderId,
+		});
 
 		await supabase
 			.from("location_ingredients")
-			.update({ current_quantity: locIng.currentStock + delta })
+			.update({ current_quantity: newStock })
 			.eq("location_ingredient_id", locIng.locId);
 	}
-
-	console.log(
-		`[INVENTORY] Deducted ${componentRowCount} components, ${ingredientRowCount} ingredients for order #${orderId}`,
-	);
 }

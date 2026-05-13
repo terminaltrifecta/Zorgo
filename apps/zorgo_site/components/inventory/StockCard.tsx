@@ -12,9 +12,10 @@ interface Props {
 	forecast?: ForecastItem;
 	onOpen: () => void;
 	notSetupHint?: string;
+	lowConfidence?: boolean;
 }
 
-export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked at this location" }: Props) {
+export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked at this location", lowConfidence }: Props) {
 	const [busy, setBusy] = useState(false);
 	const selected = LocationStore((s) => s.selectedLocation);
 	const submit = InventoryStore((s) => s.submitTransaction);
@@ -59,7 +60,16 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 		>
 			<div className="flex items-start justify-between gap-2">
 				<div className="font-bold text-base capitalize truncate text-neutral-900">{name}</div>
-				{forecast && <StatusBadge status={forecast.status} />}
+				<div className="flex items-center gap-1.5 shrink-0">
+					{forecast && lowConfidence && (
+						<span
+							className="h-1.5 w-1.5 rounded-full bg-amber-500"
+							title="Estimates are still learning — recent corrections will improve accuracy"
+							aria-label="Low confidence"
+						/>
+					)}
+					{forecast && <StatusBadge status={forecast.status} />}
+				</div>
 			</div>
 
 			{forecast ? (

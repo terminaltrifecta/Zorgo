@@ -5,6 +5,7 @@ import { InventoryStore, LocationStore, supabase, useModalStore, type ForecastIt
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { UnitsManager } from "@/components/inventory/UnitsManager";
+import { LowThresholdRow } from "@/components/inventory/LowThresholdRow";
 import { Button } from "@/components/ui/button";
 import { Input as ShadInput } from "@/components/ui/input";
 import {
@@ -210,10 +211,19 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 						<CorrectionForm item={item} locationId={locationId} franchiseId={franchiseId ?? 0} />
 
 						{item.gramsPerUnit != null && (
-							<UnitsManager
-								target={{ kind: "ingredient", parentId: item.referenceId }}
-								locationId={locationId}
-							/>
+							<>
+								<UnitsManager
+									target={{ kind: "ingredient", parentId: item.referenceId }}
+									locationId={locationId}
+								/>
+								<LowThresholdRow
+									locationId={locationId}
+									referenceType="ingredient"
+									referenceId={item.referenceId}
+									displayUnit={item.displayUnit}
+									gramsPerUnit={item.gramsPerUnit}
+								/>
+							</>
 						)}
 
 						<TransactionList

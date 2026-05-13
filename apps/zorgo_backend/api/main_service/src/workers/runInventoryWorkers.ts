@@ -3,7 +3,12 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import { startBoss, stopBoss } from "../messaging/queue/boss";
-import { registerServingSizeInitWorker, registerUsageVectorWorker, registerNudgingWorker } from "../inventory/workers";
+import {
+	registerServingSizeInitWorker,
+	registerUsageVectorWorker,
+	registerNudgingWorker,
+	registerExpirePendingOrdersWorker,
+} from "../inventory/workers";
 
 async function main() {
 	console.log("[INVENTORY] Starting inventory workers...");
@@ -12,6 +17,7 @@ async function main() {
 	await registerServingSizeInitWorker();
 	await registerUsageVectorWorker();
 	await registerNudgingWorker();
+	await registerExpirePendingOrdersWorker();
 
 	console.log("[INVENTORY] Workers registered and running.");
 }

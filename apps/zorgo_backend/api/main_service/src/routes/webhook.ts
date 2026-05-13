@@ -9,6 +9,7 @@ import {
 import { getOrder } from "@zorgo/universal";
 import { trackServerInteraction } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 
 const router = express.Router();
 
@@ -170,6 +171,10 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 				},
 			);
 		}
+
+		deductInventoryForCompletedOrder(orderId).catch((err) =>
+			console.error(`[INVENTORY] Deduction failed for order ${orderId}:`, err),
+		);
 	} catch (error: any) {
 		console.error(
 			`[WEBHOOK] Error processing payment intent ${event.id}:`,

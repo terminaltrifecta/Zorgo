@@ -2,6 +2,7 @@ import express from "express";
 import { supabase } from "../../lib/clients";
 import { getOrder } from "@zorgo/universal";
 import { allocateChargeLegs, trackOrderCompleted, getChargeAmount, getRemainingBalance, getAmountAlreadyPaid, getSettledCharges, updateOrderStatus } from "../../lib/utils";
+import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 
 const router = express.Router();
 
@@ -47,7 +48,12 @@ router.post("/", async (req, res) => {
 	const isFullyPaid = newAmountPaid >= order.total!;
 
 	await updateOrderStatus(supabase, orderId, isFullyPaid);
-	if (isFullyPaid) await trackOrderCompleted(supabase, orderId, "cash");
+	if (isFullyPaid) {
+		await trackOrderCompleted(supabase, orderId, "cash");
+		deductInventoryForCompletedOrder(orderId).catch((err) =>
+			console.error(`[INVENTORY] Deduction failed for order ${orderId}:`, err),
+		);
+	}
 
 	res.json({
 		success: true,

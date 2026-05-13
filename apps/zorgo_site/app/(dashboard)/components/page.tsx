@@ -17,6 +17,7 @@ export default function Page() {
 	const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const forecast = InventoryStore((s) => s.forecast);
+	const analytics = InventoryStore((s) => s.analytics);
 	const componentListVersion = InventoryStore((s) => s.componentListVersion);
 
 	const [trackedIds, setTrackedIds] = useState<Set<number> | null>(null);
@@ -38,7 +39,19 @@ export default function Page() {
 	useEffect(() => {
 		if (!selectedLocation) return;
 		InventoryStore.getState().fetchForecast(selectedLocation.location_id);
+		InventoryStore.getState().fetchAnalytics(selectedLocation.location_id);
 	}, [selectedLocation?.location_id]);
+
+	const lowConfidenceByRef = useMemo(() => {
+		const set = new Set<number>();
+		for (const c of analytics?.confidence ?? []) {
+			if (c.referenceType !== "component") continue;
+			if (c.score != null && c.score < 0.5 && c.correctionCount >= 3) {
+				set.add(c.referenceId);
+			}
+		}
+		return set;
+	}, [analytics]);
 
 	const forecastByName = useMemo(() => {
 		const map = new Map<string, ReturnType<typeof Object>>();
@@ -85,14 +98,18 @@ export default function Page() {
 							<div className="flex flex-col gap-4 w-full" key={index}>
 								<div className="text-2xl font-bold">{group.componentType.type_name}</div>
 								<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
-									{group.components.map((component) => (
-										<StockCard
-											key={component.id}
-											name={component.name}
-											forecast={forecastByName.get(component.name) as any}
-											onOpen={() => openComponentModal(component)}
-										/>
-									))}
+									{group.components.map((component) => {
+										const f = forecastByName.get(component.name) as any;
+										return (
+											<StockCard
+												key={component.id}
+												name={component.name}
+												forecast={f}
+												lowConfidence={f ? lowConfidenceByRef.has(f.referenceId) : false}
+												onOpen={() => openComponentModal(component)}
+											/>
+										);
+									})}
 								</div>
 							</div>
 						),

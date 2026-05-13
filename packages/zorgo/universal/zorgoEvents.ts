@@ -9,6 +9,7 @@ export const ZorgoEventNameSchema = z.enum([
 	"agent.test",
 	"inventory.ingredient_added",
 	"inventory.component_added",
+	"inventory.stock_changed",
 ]);
 export type ZorgoEventName = z.infer<typeof ZorgoEventNameSchema>;
 
@@ -54,6 +55,13 @@ export const ZORGO_EVENT_REGISTRY = {
 		payloadSchema: z.object({
 			location_component_id: z.number(),
 			component_name: z.string(),
+			location_id: z.number(),
+		}),
+	},
+	"inventory.stock_changed": {
+		description:
+			"Fired whenever stock changes at a location (order deduction, manual correction, restock)",
+		payloadSchema: z.object({
 			location_id: z.number(),
 		}),
 	},

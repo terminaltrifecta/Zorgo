@@ -174,6 +174,13 @@ interface InventoryState {
 		locationId: number;
 	}) => Promise<{ ok: boolean; error?: string }>;
 
+	setLowThreshold: (params: {
+		locationId: number;
+		referenceType: InventoryReferenceType;
+		referenceId: number;
+		lowThreshold: number | null;
+	}) => Promise<{ ok: boolean; error?: string }>;
+
 	saveComponentIngredients: (params: {
 		franchiseId: number;
 		componentId: number;
@@ -639,6 +646,25 @@ const useInventoryStore = create<InventoryState>()(
 					return { ok: true };
 				} catch (err: any) {
 					return { ok: false, error: err?.message ?? "Failed to delete unit" };
+				}
+			},
+
+			setLowThreshold: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/threshold`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify(params),
+					});
+					if (!res.ok) {
+						const err = await res.json().catch(() => ({}));
+						return { ok: false, error: err?.error ?? "Failed to set threshold" };
+					}
+					await get().fetchForecast(params.locationId);
+					return { ok: true };
+				} catch (err: any) {
+					return { ok: false, error: err?.message ?? "Failed to set threshold" };
 				}
 			},
 
