@@ -17,9 +17,6 @@ import {
 	OrderComponent,
 	RuleSelection,
 	OrderMeta,
-	OrderModifyCommitResponse,
-	OrderModifyPaymentAction,
-	OrderModifyPreviewResponse,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
@@ -70,11 +67,7 @@ interface OrderState {
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
-	previewPosOrderModification: (orderOverride?: Order) => Promise<OrderModifyPreviewResponse>;
-	commitPosOrderModification: (
-		confirmedPaymentImpact: OrderModifyPaymentAction,
-		orderOverride?: Order,
-	) => Promise<OrderModifyCommitResponse>;
+	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -684,48 +677,10 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					previewPosOrderModification: async (orderOverride?: Order) => {
+					commitPosOrderModification: async (orderOverride?: Order) => {
 						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
-						const expectedRevision = cartOrder.revision;
 						if (!cartOrder.order_id) {
 							throw new Error("No source order selected for modification.");
-						}
-						if (expectedRevision == null) {
-							throw new Error("Missing order revision for modification.");
-						}
-
-						const headers = await authHeaders(get().supabaseClient);
-						const response = await fetch(
-							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify/preview`,
-							{
-								method: "POST",
-								headers,
-								body: JSON.stringify({
-									order: cartOrder,
-									expectedRevision,
-								}),
-							},
-						);
-
-						if (!response.ok) {
-							const err = await response.json();
-							throw new Error(err.error || `Server error: ${response.status}`);
-						}
-
-						return await response.json();
-					},
-
-					commitPosOrderModification: async (
-						confirmedPaymentImpact: OrderModifyPaymentAction,
-						orderOverride?: Order,
-					) => {
-						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
-						const expectedRevision = cartOrder.revision;
-						if (!cartOrder.order_id) {
-							throw new Error("No source order selected for modification.");
-						}
-						if (expectedRevision == null) {
-							throw new Error("Missing order revision for modification.");
 						}
 
 						const headers = await authHeaders(get().supabaseClient);
@@ -734,11 +689,7 @@ const useOrderStore = create<OrderState>()(
 							{
 								method: "POST",
 								headers,
-								body: JSON.stringify({
-									order: cartOrder,
-									expectedRevision,
-									confirmedPaymentImpact,
-								}),
+								body: JSON.stringify({ order: cartOrder }),
 							},
 						);
 
@@ -751,7 +702,7 @@ const useOrderStore = create<OrderState>()(
 							get().updateOrder(data.order);
 						}
 
-						return data as OrderModifyCommitResponse;
+						return data as { order: Order; diff: Order };
 					},
 
 					setDateRange: (start: Date, end: Date) => {

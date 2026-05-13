@@ -110,7 +110,7 @@ export const OrderItemSchema = z.object({
 	quantity: z.number(),
 	price: z.number(),
 	order_item_id: z.number().nullish(),
-	status: z.enum(["removed"]).nullish(),
+	status: z.enum(["removed", "modified"]).nullish(),
 	category_id: z.number().nullish(),
 	category_name: z.string().nullish(),
 	is_catering: z.boolean().nullish(),

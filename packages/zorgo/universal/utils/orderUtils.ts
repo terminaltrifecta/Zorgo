@@ -11,6 +11,182 @@ import {
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
+// ─── Shared order-processing helpers ───────────────────────────────────────
+
+const RESERVED_GUEST_PHONE_NUMBER = 0;
+
+function parsePhoneNumber(phone: string | number | null | undefined): number | null {
+	if (phone == null) return null;
+	const digits = String(phone).replace(/\D/g, "");
+	if (!digits) return null;
+	const parsed = Number.parseInt(digits, 10);
+	return Number.isFinite(parsed) ? parsed : null;
+}
+
+function isGuestCustomerInternal(customer: Partial<Customer> | null | undefined): boolean {
+	if (!customer) return false;
+	const firstName = String(customer.first_name ?? "").trim().toLowerCase();
+	const lastName = String(customer.last_name ?? "").trim().toLowerCase();
+	const phoneNumber = parsePhoneNumber(customer.phone);
+	return (
+		customer.customer_id === 0 ||
+		phoneNumber === RESERVED_GUEST_PHONE_NUMBER ||
+		(firstName === "guest" && lastName === "customer") ||
+		(firstName === "customer" && lastName === "customer")
+	);
+}
+
+async function getGuestCustomerIdInternal(supabase: any): Promise<number> {
+	const { data, error } = await supabase
+		.from("customers")
+		.select("customer_id")
+		.eq("phone_number", RESERVED_GUEST_PHONE_NUMBER)
+		.order("customer_id", { ascending: true })
+		.limit(1)
+		.single();
+	if (error || !data?.customer_id) {
+		throw error ?? new Error("Reserved guest customer was not found.");
+	}
+	return data.customer_id;
+}
+
+/**
+ * Resolves or creates a customer record and returns their customer_id.
+ * Used by both new order creation and order modification.
+ */
+export async function resolveCustomerId(
+	order: Order,
+	existingOrder: Order | undefined,
+	supabase: any,
+): Promise<number> {
+	const customer = order.customer;
+	let customerId = customer.customer_id;
+	const phoneNumber =
+		customer.phone && customer.phone !== "0"
+			? Number.parseInt(String(customer.phone).replace(/\D/g, ""), 10)
+			: null;
+
+	if (isGuestCustomerInternal(customer) || isGuestCustomerInternal(existingOrder?.customer)) {
+		if (existingOrder?.customer?.customer_id && isGuestCustomerInternal(existingOrder.customer)) {
+			return existingOrder.customer.customer_id;
+		}
+		return getGuestCustomerIdInternal(supabase);
+	}
+
+	if (!customerId && phoneNumber) {
+		const { data: existingCustomer } = await supabase
+			.from("customers")
+			.select("customer_id")
+			.eq("phone_number", phoneNumber)
+			.maybeSingle();
+		customerId = existingCustomer?.customer_id;
+	}
+
+	if (customerId) {
+		const { error } = await supabase
+			.from("customers")
+			.update({
+				first_name: customer.first_name,
+				last_name: customer.last_name,
+				email: customer.email ?? null,
+				phone_number: phoneNumber,
+				allow_marketing: customer.allow_marketing ?? false,
+			})
+			.eq("customer_id", customerId);
+		if (error) throw error;
+		return customerId;
+	}
+
+	const { data, error } = await supabase
+		.from("customers")
+		.insert({
+			first_name: customer.first_name,
+			last_name: customer.last_name,
+			email: customer.email ?? null,
+			phone_number: phoneNumber,
+			allow_marketing: customer.allow_marketing ?? false,
+		})
+		.select("customer_id")
+		.single();
+	if (error) throw error;
+	return data.customer_id;
+}
+
+/**
+ * Inserts order items and their junction rows (components, selected items,
+ * selected components) for the given orderId.
+ */
+export async function insertOrderItems(orderId: number, items: OrderItem[], supabase: any): Promise<void> {
+	if (items.length === 0) return;
+
+	const { data: insertedItems, error: itemsError } = await supabase
+		.from("order_items")
+		.insert(
+			items.map((item) => ({
+				order_id: orderId,
+				item_id: item.item_id,
+				quantity: item.quantity,
+				price_at_order: item.price,
+				comments: item.comments || null,
+			})),
+		)
+		.select("order_item_id");
+
+	if (itemsError) throw itemsError;
+
+	const components: any[] = [];
+	const selectedItems: any[] = [];
+	const selectedComponents: any[] = [];
+
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i];
+		const orderItemId = insertedItems[i].order_item_id;
+
+		for (const component of item.components ?? []) {
+			components.push({
+				order_item_id: orderItemId,
+				component_id: component.id,
+				quantity_servings: component.quantity_servings,
+				is_base: component.is_base,
+			});
+		}
+
+		for (const rule of item.selections ?? []) {
+			for (const selection of rule.selections ?? []) {
+				if (selection.type === "item") {
+					selectedItems.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id ?? 0,
+						item_id: selection.id,
+						quantity: selection.quantity,
+						upcharge_price: selection.upcharge,
+					});
+				} else if (selection.type === "component") {
+					selectedComponents.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id ?? 0,
+						component_id: selection.id,
+						quantity: selection.quantity,
+						upcharge_price: selection.upcharge,
+					});
+				}
+			}
+		}
+	}
+
+	await Promise.all([
+		components.length > 0
+			? supabase.from("order_item_components").insert(components).throwOnError()
+			: Promise.resolve(),
+		selectedItems.length > 0
+			? supabase.from("order_item_selected_items").insert(selectedItems).throwOnError()
+			: Promise.resolve(),
+		selectedComponents.length > 0
+			? supabase.from("order_item_selected_components").insert(selectedComponents).throwOnError()
+			: Promise.resolve(),
+	]);
+}
+
 /**
  * Sets applied_promo_id on items eligible for the given promotion.
  * Used by the personalization service and cart hydration (setCartFromURL)

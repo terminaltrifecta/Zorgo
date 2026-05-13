@@ -2,21 +2,15 @@ import express from "express";
 import {
 	Order,
 	OrderItem,
-	OrderModifyCommitRequest,
-	OrderModifyCommitResponse,
-	OrderModifyPaymentAction,
-	OrderModifyPaymentImpact,
-	OrderModifyPreviewRequest,
-	OrderModifyPreviewResponse,
 	getOrder,
+	resolveCustomerId,
+	insertOrderItems,
 } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import {
 	calculateOrderTotal,
-	getGuestCustomerId,
 	getAmountAlreadyPaid,
 	getSettledCharges,
-	isGuestCustomer,
 	getStripeAccountIdForLocation,
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
@@ -33,137 +27,6 @@ function setCors(res: express.Response) {
 function parseOrderId(raw: string): number | null {
 	const orderId = Number.parseInt(raw, 10);
 	return Number.isFinite(orderId) && orderId > 0 ? orderId : null;
-}
-
-/** When the client omits `server_id`, leave the DB column unchanged on modify. */
-// function serverIdUpdateFromIncomingOrder(
-// 	incoming: Order,
-// ): Partial<Pick<Order, "server_id">> {
-// 	if (!Object.prototype.hasOwnProperty.call(incoming, "server_id")) {
-// 		return {};
-// 	}
-// 	const v = incoming.server_id;
-// 	if (v === null) {
-// 		return { server_id: null };
-// 	}
-// 	const n = Number(v);
-// 	if (Number.isInteger(n) && n > 0) {
-// 		return { server_id: n };
-// 	}
-// 	return {};
-// }
-
-function formatMoney(cents: number): string {
-	return `$${(cents / 100).toFixed(2)}`;
-}
-
-function buildPaymentImpact(
-	order: Order,
-	updatedTotal: number,
-): OrderModifyPaymentImpact {
-	const settledCharges = getSettledCharges(order);
-	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
-	const deltaCents = updatedTotal - amountAlreadyPaid;
-	const hasSettledCharges = settledCharges.length > 0;
-	const hasRefundableCardSettlement = settledCharges.some(
-		(charge) => charge.payment_method !== "cash" && !!charge.charge_id,
-	);
-	const hasCashSettlement = settledCharges.some(
-		(charge) => charge.payment_method === "cash",
-	);
-
-	let action: OrderModifyPaymentAction = "none";
-	let message = "Order updated. No immediate payment action is required.";
-
-	if (deltaCents > 0) {
-		action = "collect_additional_payment";
-		message = `${formatMoney(deltaCents)} remains due after this change.`;
-	} else if (deltaCents < 0) {
-		const refundAmount = Math.abs(deltaCents);
-		action = hasRefundableCardSettlement
-			? "refund_processed"
-			: hasCashSettlement
-				? "cash_payout_required"
-				: "refund_processed";
-		message = hasRefundableCardSettlement
-			? `Refund ${formatMoney(refundAmount)} back to the customer's card.`
-			: hasCashSettlement
-				? `Return ${formatMoney(refundAmount)} in cash and record the payout.`
-				: `Refund ${formatMoney(refundAmount)} to the customer before finishing.`;
-	} else if (hasSettledCharges) {
-		message = "This order has already been paid. Confirm the update to continue.";
-	}
-
-	return {
-		amount_already_paid: amountAlreadyPaid,
-		updated_total: updatedTotal,
-		delta_cents: deltaCents,
-		requires_confirmation: hasSettledCharges,
-		action,
-		message,
-		overpaid_cash_requires_drawer:
-			action === "cash_payout_required" ? true : undefined,
-	};
-}
-
-async function resolveCustomerId(
-	order: Order,
-	existingOrder?: Order,
-): Promise<number> {
-	const customer = order.customer;
-	let customerId = customer.customer_id;
-	const phoneNumber =
-		customer.phone && customer.phone !== "0"
-			? Number.parseInt(String(customer.phone).replace(/\D/g, ""), 10)
-			: null;
-
-	if (isGuestCustomer(customer) || isGuestCustomer(existingOrder?.customer)) {
-		if (
-			existingOrder?.customer?.customer_id &&
-			isGuestCustomer(existingOrder.customer)
-		) {
-			return existingOrder.customer.customer_id;
-		}
-		return getGuestCustomerId(supabase);
-	}
-
-	if (!customerId && phoneNumber) {
-		const { data: existingCustomer } = await supabase
-			.from("customers")
-			.select("customer_id")
-			.eq("phone_number", phoneNumber)
-			.maybeSingle();
-		customerId = existingCustomer?.customer_id;
-	}
-
-	if (customerId) {
-		const { error } = await supabase
-			.from("customers")
-			.update({
-				first_name: customer.first_name,
-				last_name: customer.last_name,
-				email: customer.email ?? null,
-				phone_number: phoneNumber,
-				allow_marketing: customer.allow_marketing ?? false,
-			})
-			.eq("customer_id", customerId);
-		if (error) throw error;
-		return customerId;
-	}
-
-	const { data, error } = await supabase
-		.from("customers")
-		.insert({
-			first_name: customer.first_name,
-			last_name: customer.last_name,
-			email: customer.email ?? null,
-			phone_number: phoneNumber,
-			allow_marketing: customer.allow_marketing ?? false,
-		})
-		.select("customer_id")
-		.single();
-	if (error) throw error;
-	return data.customer_id;
 }
 
 function normalizeEditedOrder(
@@ -197,97 +60,14 @@ function toDbTimeRequested(
 	if (typeof timeRequested === "number") {
 		return orderTimeRequestedToDbTimestamptz(timeRequested, placedAt);
 	}
-
 	const asDate = new Date(timeRequested as string | Date);
 	return Number.isNaN(asDate.getTime()) ? null : asDate.toISOString();
-}
-
-async function insertOrderItems(orderId: number, items: OrderItem[]) {
-	if (items.length === 0) return;
-
-	const { data: insertedItems, error: itemsError } = await supabase
-		.from("order_items")
-		.insert(
-			items.map((item) => ({
-				order_id: orderId,
-				item_id: item.item_id,
-				quantity: item.quantity,
-				price_at_order: item.price,
-				comments: item.comments || null,
-			})),
-		)
-		.select("order_item_id");
-
-	if (itemsError) throw itemsError;
-
-	const components: any[] = [];
-	const selectedItems: any[] = [];
-	const selectedComponents: any[] = [];
-
-	for (let i = 0; i < items.length; i++) {
-		const item = items[i];
-		const orderItemId = insertedItems[i].order_item_id;
-
-		for (const component of item.components ?? []) {
-			components.push({
-				order_item_id: orderItemId,
-				component_id: component.id,
-				quantity_servings: component.quantity_servings,
-				is_base: component.is_base,
-			});
-		}
-
-		for (const rule of item.selections ?? []) {
-			for (const selection of rule.selections ?? []) {
-				if (selection.type === "item") {
-					selectedItems.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id ?? 0,
-						item_id: selection.id,
-						quantity: selection.quantity,
-						upcharge_price: selection.upcharge,
-					});
-				} else if (selection.type === "component") {
-					selectedComponents.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id ?? 0,
-						component_id: selection.id,
-						quantity: selection.quantity,
-						upcharge_price: selection.upcharge,
-					});
-				}
-			}
-		}
-	}
-
-	await Promise.all([
-		components.length > 0
-			? supabase.from("order_item_components").insert(components).throwOnError()
-			: Promise.resolve(),
-		selectedItems.length > 0
-			? supabase.from("order_item_selected_items").insert(selectedItems).throwOnError()
-			: Promise.resolve(),
-		selectedComponents.length > 0
-			? supabase.from("order_item_selected_components").insert(selectedComponents).throwOnError()
-			: Promise.resolve(),
-	]);
-}
-
-async function voidPendingCharges(orderId: number): Promise<boolean> {
-	const { data, error } = await supabase
-		.from("charges")
-		.update({ charge_status: 4 })
-		.eq("order_id", orderId)
-		.eq("charge_status", 2)
-		.select("id");
-	if (error) throw error;
-	return (data?.length ?? 0) > 0;
 }
 
 async function processCardRefund(
 	order: Order,
 	refundAmount: number,
-): Promise<string> {
+): Promise<void> {
 	let remaining = refundAmount;
 	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
 	const refundableCharges = getSettledCharges(order)
@@ -305,157 +85,81 @@ async function processCardRefund(
 			Number(charge.total ?? 0) - Number(charge.tip ?? 0),
 		);
 		if (available <= 0 || !charge.id || !charge.charge_id) continue;
-
 		const amountForCharge = Math.min(available, remaining);
-		await refundChargeWithAmount(
-			charge,
-			stripeAccountId,
-			amountForCharge,
-		);
-
+		await refundChargeWithAmount(charge, stripeAccountId, amountForCharge);
 		remaining -= amountForCharge;
-		if (remaining <= 0) {
-			return `Refunded ${formatMoney(refundAmount)} back to the customer's card.`;
-		}
 	}
 
 	if (remaining > 0) {
 		throw new Error("Unable to refund the full modified-order overpayment.");
 	}
-
-	return `Refunded ${formatMoney(refundAmount)} back to the customer's card.`;
 }
 
-async function processCashPayout(
-	order: Order,
-	payoutAmount: number,
-): Promise<void> {
-	const latestCashCharge = getSettledCharges(order)
-		.filter((charge) => charge.payment_method === "cash")
-		.sort(
-			(a, b) =>
-				new Date(b.created_at ?? 0).getTime() -
-				new Date(a.created_at ?? 0).getTime(),
-		)[0];
+// Fetch existing junction rows for a set of order_item_ids
+async function fetchExistingSelections(orderItemIds: number[]): Promise<{
+	selectedItems: Map<number, any[]>;
+	selectedComponents: Map<number, any[]>;
+}> {
+	const [selectedItemsResult, selectedComponentsResult] = await Promise.all([
+		supabase
+			.from("order_item_selected_items")
+			.select("order_item_id, rule_id, item_id, quantity, upcharge_price")
+			.in("order_item_id", orderItemIds),
+		supabase
+			.from("order_item_selected_components")
+			.select("order_item_id, rule_id, component_id, quantity, upcharge_price")
+			.in("order_item_id", orderItemIds),
+	]);
 
-	const drawerSessionId = latestCashCharge?.drawer_session_id ?? null;
-	const nowIso = new Date().toISOString();
+	if (selectedItemsResult.error) throw selectedItemsResult.error;
+	if (selectedComponentsResult.error) throw selectedComponentsResult.error;
 
-	if (drawerSessionId) {
-		const { error: drawerError } = await supabase
-			.from("drawer_transactions")
-			.insert({
-				session_id: drawerSessionId,
-				amount: payoutAmount,
-				type: "withdrawal",
-				note: `Order #${order.order_id} modification payout`,
-				created_at: nowIso,
-			});
-		if (drawerError) throw drawerError;
+	const selectedItems = new Map<number, any[]>();
+	for (const row of selectedItemsResult.data ?? []) {
+		const list = selectedItems.get(row.order_item_id) ?? [];
+		list.push(row);
+		selectedItems.set(row.order_item_id, list);
 	}
 
-	const { error: chargeError } = await supabase
-		.from("charges")
-		.insert({
-			order_id: order.order_id,
-			total: 0,
-			subtotal: 0,
-			tax: 0,
-			tip: 0,
-			discount: 0,
-			service_fee: 0,
-			charge_id: `cash_payout_${order.order_id}_${Date.now()}`,
-			charge_status: 3,
-			payment_method: "cash",
-			refund_amount: payoutAmount,
-			refunded_at: nowIso,
-			drawer_session_id: drawerSessionId,
-		});
-	if (chargeError) throw chargeError;
+	const selectedComponents = new Map<number, any[]>();
+	for (const row of selectedComponentsResult.data ?? []) {
+		const list = selectedComponents.get(row.order_item_id) ?? [];
+		list.push(row);
+		selectedComponents.set(row.order_item_id, list);
+	}
+
+	return { selectedItems, selectedComponents };
 }
 
-async function buildPreview(
-	orderId: number,
-	requestBody: OrderModifyPreviewRequest | OrderModifyCommitRequest,
-) {
-	if (!requestBody?.order) {
-		throw Object.assign(new Error("Missing order payload."), { statusCode: 400 });
-	}
-	if (!Array.isArray(requestBody.order.items) || requestBody.order.items.length === 0) {
-		throw Object.assign(new Error("Modified order must contain at least one item."), {
-			statusCode: 400,
-		});
-	}
-
-	const existingOrder = await getOrder(orderId, supabase);
-	if (!existingOrder) {
-		throw Object.assign(new Error("Order not found"), { statusCode: 404 });
-	}
-	if (existingOrder.method_id !== 3) {
-		throw Object.assign(new Error("Only POS orders can be modified."), {
-			statusCode: 400,
-		});
-	}
-	if (existingOrder.order_status === 2) {
-		throw Object.assign(new Error("Completed orders cannot be modified."), {
-			statusCode: 400,
-		});
-	}
-
-	if (
-		requestBody.expectedRevision == null ||
-		requestBody.expectedRevision !== (existingOrder.revision ?? 1)
-	) {
-		throw Object.assign(
-			new Error("Order revision mismatch. Reload the order before editing."),
-			{ statusCode: 409 },
-		);
-	}
-
-	const computedTotals = await calculateOrderTotal(requestBody.order, 0.06, supabase);
-	const normalizedOrder = normalizeEditedOrder(
-		orderId,
-		existingOrder,
-		requestBody.order,
-		computedTotals,
+// Serialize incoming selections to a stable key for comparison
+function selectionKey(rules: OrderItem["selections"]): string {
+	return JSON.stringify(
+		(rules ?? [])
+			.map((r) => ({
+				rule_id: r.rule_id,
+				selections: [...(r.selections ?? [])]
+					.sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`))
+					.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge })),
+			}))
+			.sort((a, b) => a.rule_id - b.rule_id),
 	);
-	const paymentImpact = buildPaymentImpact(existingOrder, computedTotals.total);
-
-	return { existingOrder, normalizedOrder, paymentImpact, computedTotals };
 }
 
-router.post("/:orderId/modify/preview", async (req: any, res: any) => {
-	setCors(res);
-	try {
-		if ((req as any).auth?.type !== "jwt") {
-			return res.status(403).json({ error: "POS authentication required" });
-		}
-
-		const orderId = parseOrderId(req.params.orderId);
-		if (!orderId) return res.status(400).json({ error: "Invalid orderId" });
-
-		const requestBody = req.body as OrderModifyPreviewRequest;
-		const { existingOrder, normalizedOrder, paymentImpact } = await buildPreview(
-			orderId,
-			requestBody,
-		);
-
-		if (!(req as any).auth.locationIds.includes(existingOrder.location_id)) {
-			return res.status(403).json({ error: "Unauthorized to modify this order" });
-		}
-
-		const response: OrderModifyPreviewResponse = {
-			order: normalizedOrder,
-			paymentImpact,
-			requiresConfirmation: paymentImpact.requires_confirmation,
-		};
-		return res.status(200).json(response);
-	} catch (error: any) {
-		return res.status(error.statusCode ?? 500).json({
-			error: error.message ?? "Failed to preview order modification",
-		});
-	}
-});
+// Serialize DB junction rows to the same key format for comparison
+function dbSelectionKey(
+	selectedItems: any[],
+	selectedComponents: any[],
+): string {
+	const combined = [
+		...selectedItems.map((r) => ({ type: "item", id: r.item_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
+		...selectedComponents.map((r) => ({ type: "component", id: r.component_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
+	];
+	return JSON.stringify(
+		combined
+			.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge, rule_id: s.rule_id }))
+			.sort((a, b) => `${a.rule_id}:${a.type}:${a.id}`.localeCompare(`${b.rule_id}:${b.type}:${b.id}`)),
+	);
+}
 
 router.post("/:orderId/modify", async (req: any, res: any) => {
 	setCors(res);
@@ -467,31 +171,119 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 		const orderId = parseOrderId(req.params.orderId);
 		if (!orderId) return res.status(400).json({ error: "Invalid orderId" });
 
-		const requestBody = req.body as OrderModifyCommitRequest;
-		const { existingOrder, normalizedOrder, paymentImpact, computedTotals } =
-			await buildPreview(orderId, requestBody);
+		const incomingOrder: Order = req.body?.order;
 
+		if (!incomingOrder) {
+			return res.status(400).json({ error: "Missing order payload." });
+		}
+		if (!Array.isArray(incomingOrder.items) || incomingOrder.items.length === 0) {
+			return res.status(400).json({ error: "Modified order must contain at least one item." });
+		}
+
+		const existingOrder = await getOrder(orderId, supabase);
+		if (!existingOrder) {
+			return res.status(404).json({ error: "Order not found" });
+		}
+		if (existingOrder.method_id !== 3) {
+			return res.status(400).json({ error: "Only POS orders can be modified." });
+		}
+		if (existingOrder.order_status === 2) {
+			return res.status(400).json({ error: "Completed orders cannot be modified." });
+		}
 		if (!(req as any).auth.locationIds.includes(existingOrder.location_id)) {
 			return res.status(403).json({ error: "Unauthorized to modify this order" });
 		}
 
-		if (
-			paymentImpact.requires_confirmation &&
-			requestBody.confirmedPaymentImpact !== paymentImpact.action
-		) {
-			return res.status(409).json({
-				error: "Payment impact changed or was not confirmed.",
-				paymentImpact,
-			});
+		const computedTotals = await calculateOrderTotal(incomingOrder, 0.06, supabase);
+		const normalizedOrder = normalizeEditedOrder(orderId, existingOrder, incomingOrder, computedTotals);
+
+		// ── Diff computation ──────────────────────────────────────────────────────
+
+		const incomingWithId = incomingOrder.items.filter((i) => i.order_item_id);
+		const incomingWithoutId = incomingOrder.items.filter((i) => !i.order_item_id);
+		const incomingKeptIds = new Set(incomingWithId.map((i) => i.order_item_id!));
+
+		// Items in existing order that aren't in the incoming list are "removed"
+		const removedItems: OrderItem[] = (existingOrder.items ?? []).filter(
+			(i) => i.status !== "removed" && i.order_item_id && !incomingKeptIds.has(i.order_item_id!),
+		);
+		const removedIds = removedItems.map((i) => i.order_item_id!);
+
+		// Fetch current junction rows for all kept items so we can detect changes
+		const existingSelections = incomingWithId.length > 0
+			? await fetchExistingSelections(incomingWithId.map((i) => i.order_item_id!))
+			: { selectedItems: new Map(), selectedComponents: new Map() };
+
+		const modifiedItems: OrderItem[] = [];
+		const keptItems: OrderItem[] = [];
+
+		for (const incomingItem of incomingWithId) {
+			const oid = incomingItem.order_item_id!;
+			const dbSItems = existingSelections.selectedItems.get(oid) ?? [];
+			const dbSComps = existingSelections.selectedComponents.get(oid) ?? [];
+
+			const incomingKey = selectionKey(incomingItem.selections);
+			const dbKey = dbSelectionKey(dbSItems, dbSComps);
+
+			if (incomingKey === dbKey) {
+				keptItems.push(incomingItem);
+			} else {
+				// Build annotated diff item with all selections, changed ones flagged
+				const existingByKey = new Map<string, any>();
+				for (const s of dbSItems) existingByKey.set(`item:${s.rule_id}:${s.item_id}`, s);
+				for (const s of dbSComps) existingByKey.set(`component:${s.rule_id}:${s.component_id}`, s);
+
+				const annotatedSelections = (incomingItem.selections ?? []).map((rule) => ({
+					...rule,
+					selections: rule.selections.map((sel) => {
+						const key = `${sel.type}:${rule.rule_id}:${sel.id}`;
+						return existingByKey.has(key) ? sel : { ...sel, status: "added" as const };
+					}),
+				}));
+
+				// Mark selections that were in DB but not in incoming as "removed"
+				const incomingKeys = new Set(
+					(incomingItem.selections ?? []).flatMap((r) =>
+						r.selections.map((s) => `${s.type}:${r.rule_id}:${s.id}`),
+					),
+				);
+				for (const s of dbSItems) {
+					const key = `item:${s.rule_id}:${s.item_id}`;
+					if (!incomingKeys.has(key)) {
+						const existingRule = annotatedSelections.find((r) => r.rule_id === s.rule_id);
+						if (existingRule) {
+							existingRule.selections.push({ type: "item", id: s.item_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" });
+						} else {
+							annotatedSelections.push({ rule_id: s.rule_id, selections: [{ type: "item", id: s.item_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" }] });
+						}
+					}
+				}
+				for (const s of dbSComps) {
+					const key = `component:${s.rule_id}:${s.component_id}`;
+					if (!incomingKeys.has(key)) {
+						const existingRule = annotatedSelections.find((r) => r.rule_id === s.rule_id);
+						if (existingRule) {
+							existingRule.selections.push({ type: "component", id: s.component_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" });
+						} else {
+							annotatedSelections.push({ rule_id: s.rule_id, selections: [{ type: "component", id: s.component_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" }] });
+						}
+					}
+				}
+
+				modifiedItems.push({ ...incomingItem, status: "modified", selections: annotatedSelections });
+			}
 		}
 
-		const customerId = await resolveCustomerId(normalizedOrder, existingOrder);
-		const nextRevision = (existingOrder.revision ?? 1) + 1;
-		let paymentMessage = paymentImpact.message;
+		// ── DB writes ─────────────────────────────────────────────────────────────
+
+		const customerId = await resolveCustomerId(normalizedOrder, existingOrder, supabase);
+
+		const settledCharges = getSettledCharges(existingOrder);
+		const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
 		const nextOrderStatus =
-			paymentImpact.delta_cents > 0 && paymentImpact.amount_already_paid > 0
+			computedTotals.total > amountAlreadyPaid && amountAlreadyPaid > 0
 				? 7
-				: paymentImpact.amount_already_paid > 0
+				: amountAlreadyPaid > 0
 					? 6
 					: 1;
 
@@ -501,10 +293,7 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 				customer_id: customerId,
 				order_type_id: normalizedOrder.type_id,
 				order_method: existingOrder.method_id,
-				time_requested: toDbTimeRequested(
-					normalizedOrder.time_requested,
-					new Date(existingOrder.time_placed),
-				),
+				time_requested: toDbTimeRequested(normalizedOrder.time_requested, new Date(existingOrder.time_placed)),
 				subtotal: computedTotals.subtotal,
 				total: computedTotals.total,
 				tax: computedTotals.tax,
@@ -512,72 +301,75 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 				discount: computedTotals.discount,
 				promo_code: normalizedOrder.promo_code ?? null,
 				order_status: nextOrderStatus,
-				revision: nextRevision,
 				updated_at: new Date().toISOString(),
-				// ...serverIdUpdateFromIncomingOrder(requestBody.order),
 			})
 			.eq("order_id", orderId)
-			.eq("revision", existingOrder.revision ?? 1)
 			.throwOnError();
-
-		// Items with order_item_id are kept; absent ones are removed; items without order_item_id are new.
-		const keptIds = new Set(
-			(normalizedOrder.items ?? []).filter(i => i.order_item_id).map(i => i.order_item_id!),
-		);
-		const removedIds = (existingOrder.items ?? [])
-			.filter(i => i.status !== "removed" && i.order_item_id && !keptIds.has(i.order_item_id!))
-			.map(i => i.order_item_id!);
-		const toInsert = (normalizedOrder.items ?? []).filter(i => !i.order_item_id);
 
 		if (removedIds.length > 0) {
 			await supabase.from("order_items").update({ status: "removed" })
 				.in("order_item_id", removedIds).throwOnError();
 		}
-		await insertOrderItems(orderId, toInsert);
-		const didVoidPendingCharges = await voidPendingCharges(orderId);
 
-		if (paymentImpact.action === "refund_processed" && paymentImpact.delta_cents < 0) {
-			paymentMessage = await processCardRefund(
-				existingOrder,
-				Math.abs(paymentImpact.delta_cents),
-			);
+		// Insert brand-new items
+		if (incomingWithoutId.length > 0) {
+			await insertOrderItems(orderId, incomingWithoutId, supabase);
 		}
 
-		if (
-			paymentImpact.action === "cash_payout_required" &&
-			paymentImpact.delta_cents < 0
-		) {
-			await processCashPayout(
-				existingOrder,
-				Math.abs(paymentImpact.delta_cents),
-			);
-			paymentMessage = `Removed ${formatMoney(
-				Math.abs(paymentImpact.delta_cents),
-			)} from the drawer for this customer payout.`;
+		// For modified items: delete junction rows, re-insert (preserve order_item_id)
+		for (const modItem of modifiedItems) {
+			const oid = modItem.order_item_id!;
+			await Promise.all([
+				supabase.from("order_item_selected_items").delete().eq("order_item_id", oid).throwOnError(),
+				supabase.from("order_item_selected_components").delete().eq("order_item_id", oid).throwOnError(),
+			]);
+			// Re-insert using only the non-removed selections (the real desired state)
+			const cleanSelections = (modItem.selections ?? []).map((r) => ({
+				...r,
+				selections: r.selections.filter((s) => s.status !== "removed"),
+			}));
+			// Build junction rows manually (preserve order_item_id, don't insert a new order_items row)
+			const selectedItems: any[] = [];
+			const selectedComponents: any[] = [];
+			for (const rule of cleanSelections) {
+				for (const sel of rule.selections) {
+					if (sel.type === "item") {
+						selectedItems.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, item_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge });
+					} else {
+						selectedComponents.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, component_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge });
+					}
+				}
+			}
+			await Promise.all([
+				selectedItems.length > 0 ? supabase.from("order_item_selected_items").insert(selectedItems).throwOnError() : Promise.resolve(),
+				selectedComponents.length > 0 ? supabase.from("order_item_selected_components").insert(selectedComponents).throwOnError() : Promise.resolve(),
+			]);
 		}
 
+		// ── Auto-refund if overpaid ───────────────────────────────────────────────
+		const hasCardSettlement = settledCharges.some(
+			(c) => c.payment_method !== "cash" && !!c.charge_id,
+		);
+		if (computedTotals.total < amountAlreadyPaid && hasCardSettlement) {
+			await processCardRefund(existingOrder, amountAlreadyPaid - computedTotals.total);
+		}
+
+		// ── Build response ────────────────────────────────────────────────────────
 		const afterOrder = await getOrder(orderId, supabase);
-		if (!afterOrder) {
-			throw new Error("Modified order could not be reloaded.");
-		}
+		if (!afterOrder) throw new Error("Modified order could not be reloaded.");
 
-		const response: OrderModifyCommitResponse = {
-			order: afterOrder,
-			paymentImpact: {
-				...paymentImpact,
-				message: paymentMessage,
-				updated_total: afterOrder.total ?? paymentImpact.updated_total,
-			},
-			requiresConfirmation: paymentImpact.requires_confirmation,
-			paymentAction: paymentImpact.action,
-			didRefund: paymentImpact.action === "refund_processed",
-			didVoidPendingCharges,
-			cashPayoutAmount:
-				paymentImpact.action === "cash_payout_required"
-					? Math.abs(paymentImpact.delta_cents)
-					: undefined,
+		const diffItems: OrderItem[] = [
+			...incomingWithoutId,
+			...modifiedItems,
+			...removedItems.map((i) => ({ ...i, status: "removed" as const })),
+		];
+
+		const diff: Order = {
+			...afterOrder,
+			items: diffItems,
 		};
-		return res.status(200).json(response);
+
+		return res.status(200).json({ order: afterOrder, diff });
 	} catch (error: any) {
 		return res.status(error.statusCode ?? 500).json({
 			error: error.message ?? "Failed to modify order",
@@ -586,11 +378,6 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 });
 
 router.options("/:orderId/modify", (_req, res) => {
-	setCors(res);
-	res.status(200).end();
-});
-
-router.options("/:orderId/modify/preview", (_req, res) => {
 	setCors(res);
 	res.status(200).end();
 });

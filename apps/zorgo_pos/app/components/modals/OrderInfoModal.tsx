@@ -104,7 +104,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
     };
 
     const handleModifyOrder = () => {
-        CartStore.getState().startEditSession(props.order);
+        CartStore.getState().startEdit(props.order);
         props.setOpen(false);
         router.push("/menu" as Href);
     };

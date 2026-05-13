@@ -15,66 +15,7 @@ import { getStorage } from "../utils/misc";
 import LogStore from "./LogStore";
 import { API_BASE_URL } from "../constants";
 import PromotionStore from "./PromotionStore";
-
-export interface CartEditSession {
-	sourceOrderId: number;
-	originalSnapshot: Order;
-	originalRevision: number;
-	startedAt: string;
-}
-
-function normalizeOrderForEditComparison(order: Order | undefined | null) {
-	if (!order) return null;
-	return {
-		customer: {
-			first_name: order.customer?.first_name ?? "",
-			last_name: order.customer?.last_name ?? "",
-			phone: order.customer?.phone ?? "",
-			email: order.customer?.email ?? "",
-			allow_marketing: order.customer?.allow_marketing ?? false,
-		},
-		location_id: order.location_id ?? 0,
-		type_id: order.type_id ?? 0,
-		time_requested: order.time_requested ?? null,
-		promo_code: order.promo_code ?? null,
-		items: (order.items ?? []).map((item) => ({
-			item_id: item.item_id,
-			quantity: item.quantity,
-			price: item.price,
-			comments: item.comments ?? null,
-			components: (item.components ?? [])
-				.map((component) => ({
-					id: component.id,
-					quantity_servings: component.quantity_servings,
-					is_base: component.is_base ?? false,
-				}))
-				.sort((a, b) => a.id - b.id),
-			selections: (item.selections ?? [])
-				.map((selection) => ({
-					rule_id: selection.rule_id,
-					group_name: selection.group_name ?? "",
-					selections: (selection.selections ?? [])
-						.map((entry) => ({
-							type: entry.type,
-							id: entry.id,
-							quantity: entry.quantity,
-							upcharge: entry.upcharge,
-							name: entry.name,
-						}))
-						.sort((a, b) =>
-							`${a.type}:${a.id}:${a.quantity}:${a.upcharge}:${a.name}`.localeCompare(
-								`${b.type}:${b.id}:${b.quantity}:${b.upcharge}:${b.name}`,
-							),
-						),
-				}))
-				.sort((a, b) =>
-					`${a.rule_id}:${a.group_name}`.localeCompare(
-						`${b.rule_id}:${b.group_name}`,
-					),
-				),
-		})),
-	};
-}
+import deepEqual from "fast-deep-equal";
 
 function normalizeOrderType(typeId: number | null | undefined) {
 	return typeId === 2 ? 2 : 1;
@@ -84,7 +25,8 @@ interface CartState {
 	workingOrder: Order;
 	selectedTip?: number;
 	selectedPromotion?: Promotion;
-	editSession: CartEditSession | null;
+	status: "idle" | "editing";
+	editingSourceOrder: Order | null;
 
 	addItem: (item: OrderItem) => void;
 	removeItem: (index: number) => void;
@@ -103,9 +45,9 @@ interface CartState {
 
 	// for misc order updates
 	setOrder: (order: Order) => void;
-	startEditSession: (order: Order) => void;
-	cancelEditSession: (resetWorkingOrder?: boolean) => void;
-	finishEditSession: () => void;
+	startEdit: (order: Order) => void;
+	cancelEdit: (resetWorkingOrder?: boolean) => void;
+	finishEdit: () => void;
 	hasMeaningfulEditChanges: () => boolean;
 
 	// promo support (DEPRECATED)
@@ -156,7 +98,8 @@ const useCartStore = create<CartState>()(
 					promo_code: undefined,
 					charges: [],
 				},
-				editSession: null,
+				status: "idle" as const,
+				editingSourceOrder: null,
 
 				addItem: (item: OrderItem) => {
 					set((state) => {
@@ -239,7 +182,6 @@ const useCartStore = create<CartState>()(
 						console.log("customer created", data);
 						return data as Customer;
 					}
-					return data as Customer;
 				},
 
 				// used to maintain this
@@ -277,7 +219,8 @@ const useCartStore = create<CartState>()(
 							items: [],
 							promo_code: undefined,
 						},
-						editSession: null,
+						status: "idle" as const,
+						editingSourceOrder: null,
 						selectedTip: undefined,
 						selectedPromotion: undefined,
 						dismissedPromoIds: [],
@@ -291,27 +234,23 @@ const useCartStore = create<CartState>()(
 						};
 					}),
 
-				startEditSession: (order: Order) =>
+				startEdit: (order: Order) =>
 					set((state) => {
 						const normalizedOrder: Order = {
 							...order,
 							type_id: normalizeOrderType(order.type_id),
 							charges: order.charges ?? [],
-							revision: order.revision ?? 1,
 						};
 						state.workingOrder = normalizedOrder;
-						state.editSession = {
-							sourceOrderId: order.order_id,
-							originalSnapshot: normalizedOrder,
-							originalRevision: order.revision ?? 1,
-							startedAt: new Date().toISOString(),
-						};
+						state.editingSourceOrder = normalizedOrder;
+						state.status = "editing";
 						state.selectedTip = undefined;
 					}),
 
-				cancelEditSession: (resetWorkingOrder: boolean = true) =>
+				cancelEdit: (resetWorkingOrder: boolean = true) =>
 					set((state) => {
-						state.editSession = null;
+						state.status = "idle";
+						state.editingSourceOrder = null;
 						state.selectedTip = undefined;
 						if (resetWorkingOrder) {
 							state.workingOrder = {
@@ -337,7 +276,7 @@ const useCartStore = create<CartState>()(
 						}
 					}),
 
-				finishEditSession: () =>
+				finishEdit: () =>
 					set((state) => ({
 						workingOrder: {
 							...state.workingOrder,
@@ -359,22 +298,15 @@ const useCartStore = create<CartState>()(
 							revision: undefined,
 							updated_at: undefined,
 						},
-						editSession: null,
+						status: "idle",
+						editingSourceOrder: null,
 						selectedTip: undefined,
 					})),
 
 				hasMeaningfulEditChanges: () => {
-					const editSession = get().editSession;
-					if (!editSession) return false;
-
-					return (
-						JSON.stringify(
-							normalizeOrderForEditComparison(get().workingOrder),
-						) !==
-						JSON.stringify(
-							normalizeOrderForEditComparison(editSession.originalSnapshot),
-						)
-					);
+					const { status, editingSourceOrder, workingOrder } = get();
+					if (status !== "editing" || !editingSourceOrder) return false;
+					return !deepEqual(editingSourceOrder.items, workingOrder.items);
 				},
 
 				getOrderTotal: () => {
@@ -583,7 +515,7 @@ const useCartStore = create<CartState>()(
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => ({
 				workingOrder: state.workingOrder,
-				editSession: state.editSession,
+				editingSourceOrder: state.editingSourceOrder,
 			}),
 		},
 	),

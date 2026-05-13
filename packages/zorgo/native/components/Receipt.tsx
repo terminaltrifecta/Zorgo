@@ -237,7 +237,7 @@ export default function Receipt({
 									{order.order_id}
 								</Text>
 							)}
-							{order.items.some(i => i.status === "removed") && (
+							{order.items.some(i => i.status === "removed" || i.status === "modified") && (
 								<Text
 									className={[sizes.headerText, "text-red-700 font-black"].join(
 										" ",
@@ -292,11 +292,16 @@ export default function Receipt({
 						{receiptItems.map((item, idx) => {
 							const removals =
 								item.components
-									?.filter((comp: any) => comp.quantity_servings === 0)
+									?.filter((comp: any) => comp.quantity_servings === 0 || comp.status === "removed")
+									.map((comp: any) => comp.name) || [];
+							const addedComponents =
+								item.components
+									?.filter((comp: any) => comp.status === "added")
 									.map((comp: any) => comp.name) || [];
 
 							const price = calculateItemPrice(item as any);
 							const isRemoved = item.status === "removed";
+							const isModified = item.status === "modified";
 
 							return (
 								<React.Fragment key={`${item.item_id}-${idx}`}>
@@ -309,14 +314,14 @@ export default function Receipt({
 													? "justify-center gap-4"
 													: "justify-between",
 											].join(" ")}>
-											<View className="flex flex-row gap-2 items-baseline font-bold">
+											<View className="flex flex-row gap-2 items-baseline font-bold flex-1">
 												<Text
 													className={[
 														sizes.itemQuantity,
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-																											].join(" ")}>
+													].join(" ")}>
 													{item.quantity} x
 												</Text>
 												<Text
@@ -325,9 +330,14 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-																											].join(" ")}>
+													].join(" ")}>
 													{item.name}
 												</Text>
+												{isModified && (
+													<Text className={[sizes.modifier, "text-orange-600 font-black ml-2"].join(" ")}>
+														MODIFY
+													</Text>
+												)}
 											</View>
 											{body.show_prices && (
 												<Text
@@ -336,7 +346,7 @@ export default function Receipt({
 														isRemoved
 															? "text-gray-400 line-through"
 															: "text-black",
-																											].join(" ")}>
+													].join(" ")}>
 													{formatPrice(price)}
 												</Text>
 											)}
@@ -348,29 +358,34 @@ export default function Receipt({
 												(ruleSelection: any, rsIdx: number) => {
 													const activeSelections = (
 														ruleSelection.selections || []
-													).filter((s: any) => (s.quantity ?? 0) > 0);
-													if (activeSelections.length === 0) return null;
+													).filter((s: any) => (s.quantity ?? 0) > 0 && s.status !== "removed");
+													const removedSelections = (
+														ruleSelection.selections || []
+													).filter((s: any) => s.status === "removed");
+													if (activeSelections.length === 0 && removedSelections.length === 0) return null;
 
 													return (
 														<View key={rsIdx} className="ml-6">
-															<Text
-																className={[
-																	sizes.modifier,
-																	"text-gray-600",
-																].join(" ")}>
-																<Text className="font-medium">
-																	{ruleSelection.group_name}:
-																</Text>{" "}
-																{body.compact_view
-																	? activeSelections
+															{activeSelections.length > 0 && (
+																<Text
+																	className={[
+																		sizes.modifier,
+																		"text-gray-600",
+																	].join(" ")}>
+																	<Text className="font-medium">
+																		{ruleSelection.group_name}:
+																	</Text>{" "}
+																	{body.compact_view
+																		? activeSelections
 																			.map((s: any) =>
 																				s.quantity > 1
 																					? `${s.quantity}x ${s.name}`
 																					: s.name,
 																			)
 																			.join(", ")
-																	: ""}
-															</Text>
+																		: ""}
+																</Text>
+															)}
 
 															{!body.compact_view &&
 																activeSelections.map((s: any) => (
@@ -385,6 +400,19 @@ export default function Receipt({
 																			: `• ${s.name}`}
 																	</Text>
 																))}
+
+															{removedSelections.map((s: any) => (
+																<Text
+																	key={`removed-${s.id}`}
+																	className={[
+																		sizes.modifier,
+																		"text-red-700 line-through font-bold ml-2",
+																	].join(" ")}>
+																	{s.quantity > 1
+																		? `• ${s.quantity}x ${s.name}`
+																		: `• ${s.name}`}
+																</Text>
+															))}
 														</View>
 													);
 												},
@@ -394,12 +422,27 @@ export default function Receipt({
 										{body.show_modifiers && removals.length > 0 && (
 											<View className="ml-6">
 												<Text
+													className={[sizes.modifier, "text-red-700"].join(
+														" ",
+													)}>
+													<Text className="font-bold">Remove:</Text>{" "}
+													<Text className="font-bold line-through">
+														{removals.join(", ")}
+													</Text>
+												</Text>
+											</View>
+										)}
+
+										{/* Added components */}
+										{body.show_modifiers && addedComponents.length > 0 && (
+											<View className="ml-6">
+												<Text
 													className={[sizes.modifier, "text-gray-600"].join(
 														" ",
 													)}>
-													<Text className="font-medium">Remove:</Text>{" "}
+													<Text className="font-medium">Add:</Text>{" "}
 													<Text className="font-bold">
-														{removals.join(", ")}
+														{addedComponents.join(", ")}
 													</Text>
 												</Text>
 											</View>

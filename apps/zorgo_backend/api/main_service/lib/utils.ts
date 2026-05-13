@@ -23,9 +23,9 @@ import {
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
-import { ItemVariant, SelectedComponent, SelectedItem } from "@zorgo/universal";
+import { ItemVariant } from "@zorgo/universal";
 import { Charge } from "@zorgo/universal/interfaces";
-import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
+import { getOrderRow, resolveCustomerId, insertOrderItems } from "@zorgo/universal/utils/orderUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import {
 	CHECKOUT_MARKETING_CHANNELS,
@@ -196,56 +196,7 @@ export const createCustomer = async (
  * pickup time is sent as Unix epoch seconds (values well above any minute count).
  */
 const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
-const RESERVED_GUEST_PHONE_NUMBER = 0;
 
-function parsePhoneNumber(
-	phone: string | number | null | undefined,
-): number | null {
-	if (phone == null) return null;
-	const digits = String(phone).replace(/\D/g, "");
-	if (!digits) return null;
-	const parsed = Number.parseInt(digits, 10);
-	return Number.isFinite(parsed) ? parsed : null;
-}
-
-export function isGuestCustomer(
-	customer: Partial<Customer> | null | undefined,
-): boolean {
-	if (!customer) return false;
-
-	const firstName = String(customer.first_name ?? "")
-		.trim()
-		.toLowerCase();
-	const lastName = String(customer.last_name ?? "")
-		.trim()
-		.toLowerCase();
-	const phoneNumber = parsePhoneNumber(customer.phone);
-
-	return (
-		customer.customer_id === 0 ||
-		phoneNumber === RESERVED_GUEST_PHONE_NUMBER ||
-		(firstName === "guest" && lastName === "customer") ||
-		(firstName === "customer" && lastName === "customer")
-	);
-}
-
-export async function getGuestCustomerId(
-	supabaseClient: SupabaseClient | any = supabase,
-): Promise<number> {
-	const { data, error } = await supabaseClient
-		.from("customers")
-		.select("customer_id")
-		.eq("phone_number", RESERVED_GUEST_PHONE_NUMBER)
-		.order("customer_id", { ascending: true })
-		.limit(1)
-		.single();
-
-	if (error || !data?.customer_id) {
-		throw error ?? new Error("Reserved guest customer was not found.");
-	}
-
-	return data.customer_id;
-}
 
 // this is a temporary slop function
 // to get rid of the 7 pm error on all
@@ -301,78 +252,23 @@ export function orderTimeRequestedToDbTimestamptz(
 		: requestedDate.toISOString();
 }
 
-export async function processOrderToDatabase(
+export async function processNewOrder(
 	order: Order,
 	supabase: any,
 ): Promise<Order> {
 	try {
-		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } =
+		const { total, subtotal, discount, serviceFee, tax } =
 			await calculateOrderTotal(order, 0.06, supabase);
 
-		console.log(
-			"deconstructed params from calculateOrderTotal",
-			JSON.stringify({
-				total,
-				subtotal,
-				discount,
-				discountedSubtotal,
-				serviceFee,
-				tax,
-			}),
-		);
+		const customerId = await resolveCustomerId(order, undefined, supabase);
 
-		// 1. Create or find customer
-		let customerId = order.customer.customer_id;
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
-		const phoneNumber = parsePhoneNumber(order.customer.phone);
-
-		if (isGuestCustomer(order.customer)) {
-			customerId = await getGuestCustomerId(supabase);
-		}
-
-		if (!customerId) {
-			// if they didn't provide an id
-			// see if there is one associated with the phone number
-			const { data: existingCustomer } =
-				phoneNumber == null
-					? { data: null }
-					: await supabase
-							.from("customers")
-							.select("customer_id")
-							.eq("phone_number", phoneNumber)
-							.single();
-
-			if (existingCustomer) {
-				customerId = existingCustomer.customer_id;
-			} else {
-				// Create new customer
-				const newCustomerData: Record<string, any> = {
-					first_name: order.customer.first_name,
-					last_name: order.customer.last_name,
-					phone_number: phoneNumber,
-					email: order.customer.email,
-				};
-				const { data: newCustomer, error: customerError } = await supabase
-					.from("customers")
-					.insert([newCustomerData])
-					.select("customer_id")
-					.single();
-
-				if (customerError) throw customerError;
-				customerId = newCustomer.customer_id;
-			}
-		}
-
 		if (shouldOptInMarketing && customerId) {
 			const franchiseId = await getFranchiseIdForLocation({
 				locationId: order.location_id,
 				supabaseClient: supabase,
 			});
-
-			if (!franchiseId) {
-				throw new Error("Failed to get franchise ID for location");
-			}
-
+			if (!franchiseId) throw new Error("Failed to get franchise ID for location");
 			await upsertMarketingConsent({
 				franchiseId,
 				customerId,
@@ -383,49 +279,38 @@ export async function processOrderToDatabase(
 			});
 		}
 
-		// 2. Create main order
 		const timePlaced = new Date();
 		const { data: orderData, error: orderError } = await supabase
 			.from("orders")
-			.insert([
-				{
-					customer_id: customerId,
-					location_id: order.location_id,
-					order_type_id: order.type_id,
-					order_method: order.method_id,
-					time_placed: timePlaced.toISOString(),
-					subtotal,
-					promo_code: order.promo_code || null,
-					time_requested: orderTimeRequestedToDbTimestamptz(
-						order.time_requested,
-						timePlaced,
-					),
-					order_status: 1, // preparing
-					total,
-					tax,
-					service_fee: serviceFee,
-					discount,
-				},
-			])
+			.insert([{
+				customer_id: customerId,
+				location_id: order.location_id,
+				order_type_id: order.type_id,
+				order_method: order.method_id,
+				time_placed: timePlaced.toISOString(),
+				subtotal,
+				promo_code: order.promo_code || null,
+				time_requested: orderTimeRequestedToDbTimestamptz(order.time_requested, timePlaced),
+				order_status: 1,
+				total,
+				tax,
+				service_fee: serviceFee,
+				discount,
+			}])
 			.select("*")
 			.single();
 
 		if (orderError) throw orderError;
 		const orderId = orderData.order_id;
 
-		// 3. Process each order item
-		for (const orderItem of order.items) {
-			await processOrderItem(supabase, orderId, orderItem);
-		}
+		await insertOrderItems(orderId, order.items, supabase);
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
+
 		return {
 			...order,
 			order_id: orderId,
 			time_placed: new Date(orderData.time_placed),
-			customer: {
-				...order.customer,
-				customer_id: customerId,
-			},
+			customer: { ...order.customer, customer_id: customerId },
 			subtotal,
 			total,
 			tax,
@@ -796,128 +681,6 @@ async function _processOrderItem(
 	return orderItemId as number;
 }
 
-export async function processOrderItem(
-	supabase: any,
-	orderId: number,
-	orderItem: OrderItem,
-): Promise<void> {
-	// insert order item
-	const { data: orderItemData, error: orderItemError } = await supabase
-		.from("order_items")
-		.insert([
-			{
-				order_id: orderId,
-				item_id: orderItem.item_id,
-				quantity: orderItem.quantity,
-				price_at_order: orderItem.price,
-				comments: orderItem.comments || null,
-			},
-		])
-		.select("order_item_id")
-		.single();
-
-	if (orderItemError) throw orderItemError;
-	const orderItemId = orderItemData.order_item_id;
-
-	// insert order item components
-	const components = orderItem.components
-		? orderItem.components.map((component) => ({
-				order_item_id: orderItemId,
-				component_id: component.id,
-				quantity_servings: component.quantity_servings,
-				is_base: component.is_base,
-			}))
-		: [];
-
-	const { data: orderItemComponentsData, error: orderItemComponentsError } =
-		await supabase
-			.from("order_item_components")
-			.insert(components)
-			.select("order_item_id");
-
-	if (orderItemComponentsError) throw orderItemComponentsError;
-
-	// insert selected components
-	const selectedItems: Array<SelectedItem> = [];
-	const selectedComponents: Array<SelectedComponent> = [];
-
-	orderItem.selections
-		? orderItem.selections.map((rule) =>
-				rule.selections.map((selection) => {
-					if (selection.type === "item") {
-						selectedItems.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							item: {
-								item_id: selection.id,
-								name: selection.name,
-								price: selection.upcharge,
-							},
-						});
-					} else if (selection.type === "component") {
-						selectedComponents.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							component: {
-								//maybe get rid of entire component object here
-								component_id: selection.id,
-								name: selection.name,
-							},
-						});
-					}
-				}),
-			)
-		: [];
-
-	// push selected items and components to the database
-	const { error: selectedItemsError } = await supabase
-		.from("order_item_selected_items")
-		.insert(
-			selectedItems.map((item) => {
-				return {
-					order_item_id: item.order_item_id,
-					rule_id: item.rule_id,
-					item_id: item.item?.item_id,
-					quantity: item.quantity,
-					upcharge_price: item.upcharge,
-				};
-			}),
-		);
-	const { error: selectedComponentsError } = await supabase
-		.from("order_item_selected_components")
-		.insert(
-			selectedComponents.map((component) => {
-				return {
-					order_item_id: component.order_item_id,
-					rule_id: component.rule_id,
-					component_id: component.component?.component_id,
-					quantity: component.quantity,
-					upcharge_price: component.upcharge,
-				};
-			}),
-		);
-
-	if (selectedItemsError) {
-		console.error(
-			"[ORDER] Failed to insert selected items:",
-			selectedItemsError,
-		);
-		throw selectedItemsError;
-	}
-	if (selectedComponentsError) {
-		console.error(
-			"[ORDER] Failed to insert selected components:",
-			selectedComponentsError,
-		);
-		throw selectedComponentsError;
-	}
-
-	// now we rejoice!
-}
 
 // === EMAIL OPERATIONS ===
 

@@ -305,7 +305,7 @@ export interface OrderItem {
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
 
-	status?: "removed";
+	status?: "removed" | "modified";
 
 	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
     discount_amount?: number;  // The physical amount (in cents) taken off this specific item
@@ -315,6 +315,7 @@ export interface OrderComponent extends Component {
 	quantity_servings: number;
 	upcharge?: number;
 	rule_id?: number;
+	status?: "added" | "removed" | "modified";
 }
 
 export interface RuleSelection {
@@ -330,6 +331,7 @@ export interface Selection {
 	upcharge: number; // Track individual upcharges
 	serving_price?: number;
 	name: string;
+	status?: "added" | "removed" | "modified";
 }
 
 export interface SelectedItem {
@@ -431,46 +433,6 @@ export interface Charge {
   drawer_session_id?: number;
 }
 
-export type OrderModifyPaymentAction =
-  | "none"
-  | "collect_additional_payment"
-  | "refund_processed"
-  | "cash_payout_required";
-
-export interface OrderModifyPaymentImpact {
-  amount_already_paid: number;
-  updated_total: number;
-  delta_cents: number;
-  requires_confirmation: boolean;
-  action: OrderModifyPaymentAction;
-  message: string;
-  overpaid_cash_requires_drawer?: boolean;
-}
-
-export interface OrderModifyPreviewRequest {
-  order: Order;
-  expectedRevision?: number;
-  clientEditSessionId?: string;
-}
-
-export interface OrderModifyCommitRequest
-  extends OrderModifyPreviewRequest {
-  confirmedPaymentImpact?: OrderModifyPaymentAction;
-}
-
-export interface OrderModifyPreviewResponse {
-  order: Order;
-  paymentImpact: OrderModifyPaymentImpact;
-  requiresConfirmation: boolean;
-}
-
-export interface OrderModifyCommitResponse
-  extends OrderModifyPreviewResponse {
-  paymentAction: OrderModifyPaymentAction;
-  didRefund: boolean;
-  didVoidPendingCharges: boolean;
-  cashPayoutAmount?: number;
-}
 
 export interface Promotion {
 	id?: number;

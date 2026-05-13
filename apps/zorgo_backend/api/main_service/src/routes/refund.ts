@@ -11,6 +11,8 @@ import {
 	getStripeAccountIdForLocation,
 	updateOrderPaymentStatus,
 	updateOrderStatusRefund,
+	getSettledCharges,
+	getAmountAlreadyPaid,
 } from "../../lib/utils";
 
 const router = express.Router();
@@ -141,7 +143,7 @@ router.post("/", async (req: any, res: any) => {
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		let { orderId, chargeId, charge, amount } = req.body;
+		let { orderId, chargeId, charge, amount, type } = req.body;
 
 		const { locationIds, franchiseIds } = (req as any).auth as authType;
 
@@ -149,6 +151,53 @@ router.post("/", async (req: any, res: any) => {
 
 		if (!order) {
 			return res.status(404).json({ error: "Order not found" });
+		}
+
+		// Overcharge refund: refund (amount_paid - amount_due) across settled card charges
+		if (type === "overcharge") {
+			if (!locationIds.includes(order.location_id)) {
+				return res.status(403).json({ error: "Unauthorized to refund this order" });
+			}
+
+			const charges = await getOrderCharges(orderId, supabase);
+			const settledCharges = getSettledCharges({ charges } as any);
+			const amountPaid = getAmountAlreadyPaid(settledCharges);
+			const amountDue = Number(order.total ?? 0);
+
+			if (amountPaid <= amountDue) {
+				return res.status(400).json({ error: "Order is not overpaid." });
+			}
+
+			const refundAmount = amountPaid - amountDue;
+			const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
+
+			let remaining = refundAmount;
+			const refundableCharges = settledCharges
+				.filter((c) => c.payment_method !== "cash" && !!c.charge_id)
+				.sort(
+					(a, b) =>
+						new Date(b.created_at ?? 0).getTime() -
+						new Date(a.created_at ?? 0).getTime(),
+				);
+
+			for (const c of refundableCharges) {
+				if (remaining <= 0) break;
+				const available = Math.max(0, Number(c.total ?? 0) - Number(c.tip ?? 0));
+				if (available <= 0 || !c.id || !c.charge_id) continue;
+				const amountForCharge = Math.min(available, remaining);
+				await refundChargeWithAmount(c, stripeAccountId, amountForCharge);
+				remaining -= amountForCharge;
+			}
+
+			if (remaining > 0) {
+				return res.status(500).json({ error: "Unable to refund the full overcharge amount." });
+			}
+
+			return res.status(200).json({
+				success: true,
+				message: `Refunded $${(refundAmount / 100).toFixed(2)} overcharge.`,
+				refundedAmount: refundAmount,
+			});
 		}
 
 		// two flows, one for FULL order refund, one for specific (PARTIAL) charge refund

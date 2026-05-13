@@ -603,7 +603,7 @@ const OrderSummary = ({
     }, [completeOrder, order.order_id]);
 
     const handleAddItemsFromSummary = useCallback(() => {
-        CartStore.getState().startEditSession(order);
+        CartStore.getState().startEdit(order);
         router.push("/menu" as Href);
     }, [order, router]);
 
