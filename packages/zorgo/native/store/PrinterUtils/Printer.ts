@@ -1,11 +1,35 @@
 import type { PrinterInfo, PrinterInfo as PrinterInfoFields } from "../../../universal/interfaces";
 import { Printer as EpsonSdkDevice, PrinterGetSettingsType } from "react-native-esc-pos-printer";
+import { Platform } from "react-native";
 import {
+    InterfaceType,
     StarConnectionSettings,
     StarPrinter as StarSdkPrinter,
     StarXpandCommand,
 } from "react-native-star-io10";
+import { ensureAndroidBlePermissions } from "../../utils/androidBlePermissions";
+
 interface AsyncResult { success: boolean; error?: any; }
+
+// Per-printer serial mutex: ensures only one withPrinter call runs at a time
+const starPrinterMutexes = new Map<string, Promise<void>>();
+
+// Delay helper — gives the printer's port time to release between back-to-back open/close cycles
+function delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Maps the string stored in PrinterInfo back to the InterfaceType enum.
+// The Star SDK requires the actual enum value, not a plain string.
+function resolveInterfaceType(raw: unknown): InterfaceType {
+    switch (String(raw)) {
+        case "Bluetooth": return InterfaceType.Bluetooth;
+        case "BluetoothLE": return InterfaceType.BluetoothLE;
+        case "Usb": return InterfaceType.Usb;
+        case "Lan":
+        default: return InterfaceType.Lan;
+    }
+}
 
 function createDefaultPrinterInfo(): PrinterInfo {
     return {
@@ -26,29 +50,17 @@ function createDefaultPrinterInfo(): PrinterInfo {
     };
 }
 
-
-
-
-
-
 abstract class PrinterDevice {
-    public info: PrinterInfo
+    public info: PrinterInfo;
     constructor(
         public id: string,
         public name: string,
         public provider: "star" | "epson",
         info: Partial<PrinterInfo> = {},
-        public callableObject: unknown  // object on which actions will be called
-
+        public callableObject: unknown
     ) {
-        // allowing us to optionally set data, but provide defaults for the rest
-        this.info = { ...createDefaultPrinterInfo(), ...info }
+        this.info = { ...createDefaultPrinterInfo(), ...info };
     }
-    /*
-    functions that go here are functions whose bodies
-    must be defined by each vendor's own sdk.
-    */
-
 
     protected abstract onConnect(): Promise<void>;
     protected abstract onDisconnect(): Promise<void>;
@@ -57,7 +69,6 @@ abstract class PrinterDevice {
     protected abstract onGetPaperWidth(): Promise<any>;
     protected abstract onGetPrintDensity(): Promise<any>;
 
-    // for normalizing async actions and helping ui to interpret
     private async _attemptAction(
         action: () => Promise<unknown>,
         onSuccess: () => void,
@@ -69,229 +80,218 @@ abstract class PrinterDevice {
             return { success: true };
         } catch (error) {
             onError?.(error);
-            return {
-                success: false,
-                error: error
-            };
+            return { success: false, error };
         }
     }
 
-    /*
-    these async functions are the bridge between interal class functions and zustand
-    the results are normalized in a way that is easy to use for ui. make sure
-    if you add more required methods above, you add the appropriate normalization below
-    */
-
     async connect(): Promise<AsyncResult> {
-        return await this._attemptAction(
+        return this._attemptAction(
             () => this.onConnect(),
             () => { this.info.isConnnected.value = true; },
-            (error) => {
-                console.error("connect failed", error); this.info.isConnnected.value = false;
-            }
+            (error) => { console.error("connect failed", error); this.info.isConnnected.value = false; }
         );
     }
 
     async disconnect(): Promise<AsyncResult> {
-        return await this._attemptAction(
+        return this._attemptAction(
             () => this.onDisconnect(),
             () => { this.info.isConnnected.value = false; },
-            (error) => {
-                console.error("disconnect failed", error);
-            }
+            (error) => { console.error("disconnect failed", error); }
         );
     }
 
     async print(uri: string): Promise<AsyncResult> {
-        return await this._attemptAction(
+        return this._attemptAction(
             () => this.onPrint(uri),
-            () => { /* do nothing */ },
-            (error) => {
-                console.error("print failed", error);
-            }
+            () => { },
+            (error) => { console.error("print failed", error); }
         );
     }
 
     async getPaperWidth(): Promise<AsyncResult> {
-        return await this._attemptAction(
+        return this._attemptAction(
             () => this.onGetPaperWidth(),
-            () => { /* do nothing */ },
-            (error) => {
-                console.error("get paper width failed", error);
-
-            }
+            () => { },
+            (error) => { console.error("get paper width failed", error); }
         );
     }
 
     async getPrintDensity(): Promise<AsyncResult> {
-        return await this._attemptAction(
+        return this._attemptAction(
             () => this.onGetPrintDensity(),
-            () => { /* do nothing */ },
-            (error) => {
-                console.error("get print density failed", error);
-
-            }
+            () => { },
+            (error) => { console.error("get print density failed", error); }
         );
     }
-
 
     async getDeviceStatus(): Promise<AsyncResult> {
-        return await this._attemptAction(
+        return this._attemptAction(
             () => this.onGetDeviceStatus(),
-            () => { /* do nothing */ },
-            (error) => {
-                console.error("get device status failed", error);
-            }
+            () => { },
+            (error) => { console.error("get device status failed", error); }
         );
     }
 
-    /*
-    these are setter functions for internal data, like dpi
-    */
-
-    setDPI(dpi: number): void {
-        this.info.dpi.value = dpi;
-    }
-
-    setVerticalScale(scale: number): void {
-        this.info.verticalScale.value = scale;
-    }
-
-    setThreshold(threshold: number): void {
-        this.info.threshold.value = threshold;
-
-    }
-
+    setDPI(dpi: number): void { this.info.dpi.value = dpi; }
+    setVerticalScale(scale: number): void { this.info.verticalScale.value = scale; }
+    setThreshold(threshold: number): void { this.info.threshold.value = threshold; }
     setRole(role: "register" | "kitchen", enabled: boolean): void {
-        if (role === "register") {
-            this.info.isRegisterPrinter.value = enabled;
-        } else {
-            this.info.isKitchenPrinter.value = enabled;
-        }
+        if (role === "register") { this.info.isRegisterPrinter.value = enabled; }
+        else { this.info.isKitchenPrinter.value = enabled; }
     }
-
-    setAutoPrint(enabled: boolean): void {
-        this.info.acceptsAutoPrint.value = enabled;
-    }
-
-    setManualPrint(enabled: boolean): void {
-        this.info.acceptsManualPrint.value = enabled;
-    }
-
+    setAutoPrint(enabled: boolean): void { this.info.acceptsAutoPrint.value = enabled; }
+    setManualPrint(enabled: boolean): void { this.info.acceptsManualPrint.value = enabled; }
     canAcceptCategory(categoryId: number): boolean {
         if (!this.info.acceptedCategoryIds) return true;
         return this.info.acceptedCategoryIds.value.includes(categoryId);
     }
-
     setAcceptedCategories(categoryIds: number[] | undefined): void {
         this.info.acceptedCategoryIds.value = categoryIds;
     }
 }
 
-
-// make this let user set stuff
 export class EpsonPrinter extends PrinterDevice {
     constructor(id: string, name: string, callableObject: EpsonSdkDevice, info: Partial<PrinterInfoFields> = {}) {
         super(id, name, "epson", info, callableObject);
     }
-
-    protected async onConnect(): Promise<void> {
-        await (this.callableObject as EpsonSdkDevice).connect();
-    }
-
-    protected async onDisconnect(): Promise<void> {
-        await (this.callableObject as EpsonSdkDevice).disconnect();
-    }
-
+    protected async onConnect(): Promise<void> { await (this.callableObject as EpsonSdkDevice).connect(); }
+    protected async onDisconnect(): Promise<void> { await (this.callableObject as EpsonSdkDevice).disconnect(); }
     protected async onPrint(uri: string): Promise<void> {
-
         await (this.callableObject as EpsonSdkDevice).addFeedLine(3);
         await (this.callableObject as EpsonSdkDevice).addImage({ source: { uri }, width: 300 });
         await (this.callableObject as EpsonSdkDevice).addCut();
         await (this.callableObject as EpsonSdkDevice).sendData();
-
     }
-
     protected async onGetPaperWidth(): Promise<any> {
-        return await (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PAPERWIDTH);
+        return (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PAPERWIDTH);
     }
-
     protected async onGetPrintDensity(): Promise<any> {
-        return await (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PRINTDENSITY);
+        return (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PRINTDENSITY);
     }
-
     protected async onGetDeviceStatus(): Promise<any> {
-        // i have no idea what this will return
         console.log(await (this.callableObject as EpsonSdkDevice).getStatus());
     }
 }
 
 export class StarPrinter extends PrinterDevice {
+    // Stores only the connection coordinates — not the discovered StarPrinter object itself,
+    // which is ephemeral and should not be held past the discovery lifecycle.
+    private readonly _identifier: string;
+    private readonly _interfaceType: InterfaceType;
+
     constructor(id: string, name: string, callableObject: StarSdkPrinter, info: Partial<PrinterInfoFields> = {}) {
         super(id, name, "star", info, callableObject);
+        this._identifier = callableObject.connectionSettings.identifier;
+        // Store the live enum value directly from the SDK object at construction time.
+        // Do NOT use String() here — the SDK needs the actual enum.
+        this._interfaceType = callableObject.connectionSettings.interfaceType as InterfaceType;
     }
 
+    /**
+     * Creates a fresh printer connection, runs the given action, then always
+     * closes and disposes. Serialized per printer ID to prevent port contention.
+     * 
+     * Key invariant: we never reuse a StarPrinter SDK object across open/close cycles.
+     * Each withPrinter call creates its own instance from stored coordinates.
+     */
+    private async withPrinter<T>(fn: (printer: StarSdkPrinter) => Promise<T>): Promise<T> {
+        await this.ensureBluetoothPermissions();
+
+        const mutexId = this._identifier || this.id || "star";
+        let releaseMutex!: () => void;
+        const acquired = new Promise<void>(resolve => { releaseMutex = resolve; });
+        const previous = starPrinterMutexes.get(mutexId) ?? Promise.resolve();
+        starPrinterMutexes.set(mutexId, previous.then(() => acquired));
+        await previous;
+
+        try {
+            const settings = new StarConnectionSettings();
+            settings.interfaceType = this._interfaceType;
+            settings.identifier = this._identifier;
+            settings.autoSwitchInterface = false;
+
+            const printer = new StarSdkPrinter(settings);
+            console.log("[StarPrinter] opening", this._identifier, this._interfaceType);
+
+            try {
+                await printer.open();
+                return await fn(printer);
+            } finally {
+                // Always attempt close, but don't let close failure prevent dispose.
+                try { await printer.close(); } catch (e) { console.warn("[StarPrinter] close failed:", e); }
+                try { await printer.dispose(); } catch (e) { console.warn("[StarPrinter] dispose failed:", e); }
+                // Small delay to let the printer-side port fully release before the
+                // next potential open() call — avoids "open failed" on rapid retries.
+                await delay(150);
+            }
+        } finally {
+            releaseMutex();
+            if (starPrinterMutexes.get(mutexId) === acquired) {
+                starPrinterMutexes.delete(mutexId);
+            }
+        }
+    }
+
+    private async ensureBluetoothPermissions(): Promise<void> {
+        if (Platform.OS !== "android") return;
+        const usesBluetooth =
+            this._interfaceType === InterfaceType.Bluetooth ||
+            this._interfaceType === InterfaceType.BluetoothLE;
+        if (!usesBluetooth) return;
+        const granted = await ensureAndroidBlePermissions();
+        if (!granted) {
+            throw new Error("Bluetooth permissions are required for Star printer operations.");
+        }
+    }
+
+    // connect() just validates the printer is reachable. No port is held after this.
     protected async onConnect(): Promise<void> {
-        const discoveredPrinter = this.callableObject as StarSdkPrinter;
-        const settings = new StarConnectionSettings();
-        settings.interfaceType = discoveredPrinter.connectionSettings.interfaceType;
-        settings.identifier = discoveredPrinter.connectionSettings.identifier;
-        settings.autoSwitchInterface = false;
-
-        console.log({
-            interfaceType: settings.interfaceType,
-            identifier: settings.identifier,
-            autoSwitchInterface: settings.autoSwitchInterface,
-            information: discoveredPrinter.information,
+        await this.withPrinter(async (printer) => {
+            const status = await printer.getStatus();
+            console.log("[StarPrinter] connect status:", status);
         });
-
-        const printer = new StarSdkPrinter(settings);
-        printer.openTimeout = discoveredPrinter.openTimeout || 15000;
-
-        await printer.open();
-        this.callableObject = printer;
     }
 
     protected async onDisconnect(): Promise<void> {
-        await (this.callableObject as StarSdkPrinter).close();
+        // Stateless — nothing to disconnect since we don't hold a persistent connection.
     }
 
     protected async onPrint(uri: string): Promise<void> {
-        const imageParam = new StarXpandCommand.Printer.ImageParameter(
-            uri,
-            Number(this.info.dpi.value) || 300
-        );
-        imageParam.setEffectDiffusion(Boolean(this.info.effectDiffussion.value));
-        if (typeof this.info.threshold.value === "number") {
-            imageParam.setThreshold(this.info.threshold.value);
-        }
-
-        const builder = new StarXpandCommand.StarXpandCommandBuilder();
-        builder.addDocument(
-            new StarXpandCommand.DocumentBuilder().addPrinter(
-                new StarXpandCommand.PrinterBuilder()
-                    .styleAlignment(StarXpandCommand.Printer.Alignment.Center)
-                    .actionPrintImage(imageParam)
-                    .actionFeedLine(2)
-                    .actionCut(StarXpandCommand.Printer.CutType.Partial),
-            ),
-        );
-
-        const commands = await builder.getCommands();
-        await (this.callableObject as StarSdkPrinter).print(commands);
+        await this.withPrinter(async (printer) => {
+            const imageParam = new StarXpandCommand.Printer.ImageParameter(
+                uri,
+                Number(this.info.dpi.value) || 300
+            );
+            imageParam.setEffectDiffusion(Boolean(this.info.effectDiffussion.value));
+            if (typeof this.info.threshold.value === "number") {
+                imageParam.setThreshold(this.info.threshold.value);
+            }
+            const builder = new StarXpandCommand.StarXpandCommandBuilder();
+            builder.addDocument(
+                new StarXpandCommand.DocumentBuilder().addPrinter(
+                    new StarXpandCommand.PrinterBuilder()
+                        .styleAlignment(StarXpandCommand.Printer.Alignment.Center)
+                        .actionPrintImage(imageParam)
+                        .actionFeedLine(2)
+                        .actionCut(StarXpandCommand.Printer.CutType.Partial)
+                )
+            );
+            const commands = await builder.getCommands();
+            await printer.print(commands);
+        });
     }
 
     protected async onGetPaperWidth(): Promise<any> {
-        const status = await (this.callableObject as StarSdkPrinter).getStatus();
-        return status.detail?.detectedPaperWidth;
+        return this.withPrinter(async (printer) => {
+            const status = await printer.getStatus();
+            return status.detail?.detectedPaperWidth;
+        });
     }
 
-    protected async onGetPrintDensity(): Promise<any> {
-        return null;
-    }
+    protected async onGetPrintDensity(): Promise<any> { return null; }
 
     protected async onGetDeviceStatus(): Promise<any> {
-        return await (this.callableObject as StarSdkPrinter).getStatus();
+        return this.withPrinter(async (printer) => printer.getStatus());
     }
 }
 
