@@ -569,25 +569,32 @@ export const useSessionStore = create<SessionState>()(
 							});
 							break;
 						}
-						case "TOKEN_REFRESHED": {
-							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - new expiry: ${nextSession?.expires_at}`);
-							LogStore.getState().info(`[Session] Token refreshed, expires: ${nextSession?.expires_at}`);
-							trackPosTelemetry(
-								"session",
-								"token_refreshed",
-								nextSession?.expires_at != null
-									? String(nextSession.expires_at)
-									: undefined,
-								nextSession?.user?.id
-									? { user_id: nextSession.user.id }
-									: undefined,
-							);
-							set({
-								user: nextSession?.user ?? null,
-								authBootstrapStatus: nextSession?.user ? "authenticated" : get().authBootstrapStatus,
-							});
-							break;
-						}
+					case "TOKEN_REFRESHED": {
+						const prevExpiry = get().user?.app_metadata?.expires_at ?? null;
+						console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - new expiry: ${nextSession?.expires_at}`);
+						LogStore.getState().info(`[Session] Token refreshed, expires: ${nextSession?.expires_at}`);
+						trackPosTelemetry(
+							"session",
+							"token_refreshed",
+							nextSession?.expires_at != null
+								? String(nextSession.expires_at)
+								: undefined,
+							nextSession?.user?.id
+								? { user_id: nextSession.user.id }
+								: undefined,
+						);
+						LogStore.getState().track("auth_token_refresh_attempt", {
+							result: "success",
+							old_expires_at: typeof prevExpiry === "number" ? prevExpiry : null,
+							new_expires_at: nextSession?.expires_at ?? null,
+							latency_ms: 0,
+						});
+						set({
+							user: nextSession?.user ?? null,
+							authBootstrapStatus: nextSession?.user ? "authenticated" : get().authBootstrapStatus,
+						});
+						break;
+					}
 						case "USER_UPDATED": {
 							get().logLevel <= 1 &&
 								console.log(
@@ -599,21 +606,33 @@ export const useSessionStore = create<SessionState>()(
 							});
 							break;
 						}
-						case "SIGNED_OUT": {
-							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
-							LogStore.getState().warn("[Session] Signed out");
-							trackPosTelemetry("auth", "signed_out");
-							set({
-								user: null,
-								activeEmployee: null,
-								employees: [],
-								employeeFranchiseId: null,
-							});
+					case "SIGNED_OUT": {
+						console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
+						LogStore.getState().warn("[Session] Signed out");
+						trackPosTelemetry("auth", "signed_out");
 
-							if (get().manualSignOutInFlight) {
-								set({ authBootstrapStatus: "activation_required" });
-								break;
-							}
+						if (!get().manualSignOutInFlight) {
+							const lastUser = get().user;
+							LogStore.getState().track("auth_signed_out_unexpected", {
+								last_known_expires_at: null,
+								last_known_user_id: lastUser?.id ?? null,
+								has_refresh_token: false,
+								ms_since_last_refresh: null,
+							});
+							LogStore.getState().flushNow();
+						}
+
+						set({
+							user: null,
+							activeEmployee: null,
+							employees: [],
+							employeeFranchiseId: null,
+						});
+
+						if (get().manualSignOutInFlight) {
+							set({ authBootstrapStatus: "activation_required" });
+							break;
+						}
 
 							const device = DeviceStore.getState().device;
 							if (device?.active) {

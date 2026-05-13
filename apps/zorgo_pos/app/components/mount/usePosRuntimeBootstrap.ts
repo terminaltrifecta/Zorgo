@@ -7,10 +7,7 @@ import {
   SessionStore,
   PrinterStore,
   DeviceStore,
-  OrderStore,
 } from "@zorgo/native/store";
-import { supabase } from "@zorgo/native/utils/supabase";
-import { LocationStore, LogStore } from "@zorgo/universal/store";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import { openPromoChangeModal } from "../ModalMounter";
 import useCartStore from "@zorgo/universal/store/CartStore";
@@ -18,7 +15,16 @@ import useCartStore from "@zorgo/universal/store/CartStore";
 export function initClientsWithNoDeps() {
   useEffect(() => {
     const init = async () => {
-      
+      if (__DEV__) {
+        const { supabase: universalClient } = require("@zorgo/universal/utils/supabase");
+        const { supabase: nativeClient } = require("@zorgo/native/utils/supabase");
+        if (universalClient !== nativeClient) {
+          throw new Error(
+            "[Zorgo] Two Supabase clients detected on RN — supabase.native.ts shim is not resolving. Auth will desync.",
+          );
+        }
+      }
+
       // set up the promo change modal listener
       useCartStore.getState().setOnBestPromoChange((promo) => {
         openPromoChangeModal(promo);
@@ -30,9 +36,6 @@ export function initClientsWithNoDeps() {
       });
 
       // These clients and session state should start before any BLE prompt.
-      LocationStore.getState().setSupabaseClient(supabase);
-      LogStore.getState().setSupabaseClient(supabase);
-      OrderStore.getState().setSupabaseClient(supabase);
       SessionStore.setState({ timeInitialized: new Date() });
       await DeviceStore.getState().initialize("pos");
       if (DeviceStore.getState().status === "unverified") {

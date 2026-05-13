@@ -25,6 +25,7 @@ import { usePosLocationStores } from "./mount/usePosLocationStores";
 import { usePosLogging } from "./mount/usePosLogging";
 import { initClientsWithNoDeps } from "./mount/usePosRuntimeBootstrap";
 import { openPromoChangeModal } from "./ModalMounter";
+import { useAuthGuard } from "@zorgo/native/utils/hooks/useAuthGuard";
 
 export function Mount() {
 
@@ -60,6 +61,8 @@ export function Mount() {
 
   // ======= hooks =======
   initClientsWithNoDeps();
+
+  useAuthGuard();
 
   // checking if the device has been activated; should save afterward
   usePosActivationPolling(activation);
