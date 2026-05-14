@@ -11,9 +11,11 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   createEpsonManager,
-  discoverStarPrinters,
+  createNormalizedPrinters,
   createStarManager,
-  discoverEpsonPrinters,
+  dedupeNormalizedPrinters,
+  discoverEpsonPrinters as discoverRawEpsonPrinters,
+  discoverPrinterDevices,
 } from "./PrinterUtils";
 import { immer } from "zustand/middleware/immer";
 import deepObjectUpdate from "../../universal/utils/deepObjectUpdate";
@@ -50,7 +52,7 @@ made with <3 from gio and casey :)
 
 
 
-const defaultStyle = {
+export const defaultStyle = {
   "body": {
     "show_prices": true,
     "compact_view": true,
@@ -94,6 +96,8 @@ export interface PrintState {
   printers: Map<string, Printer>; // string is printer id
 
   addPrinter: (printer: Printer) => void;
+
+  discoverPrinters: () => Promise<void>;
 
   connectPrinter: (printerId: string) => Promise<void>;
 
@@ -160,6 +164,40 @@ const usePrintStore = create<PrintState>()(
   persist(
     immer((set, get) => ({
       // --- State ---
+
+      // initializes star manager
+      initialize: async (franchiseId?: number) => {
+        enableMapSet();
+
+
+        // step 1. fetch receipt styles
+        const {
+          customerReceipt,
+          kitchenReceipt,
+          merchantReceipt
+        } = await fetchReceiptStyles(franchiseId);
+
+        // step 2. set receipt styles
+
+        set((state) => {
+          state.receiptStyles.set("customer", customerReceipt);
+          state.receiptStyles.set("kitchen", kitchenReceipt);
+          state.receiptStyles.set("merchant", merchantReceipt);
+        });
+
+        const starManager = await createStarManager(get().discoveryTimeout);
+        const epsonManager = await createEpsonManager();
+
+        set({
+          StarManager: starManager,
+          EpsonManager: epsonManager,
+          status: "initialized",
+          error: null,
+        });
+
+        await get().discoverPrinters();
+
+      },
 
       printers: new Map<string, Printer>(),
 
@@ -293,21 +331,41 @@ const usePrintStore = create<PrintState>()(
       jobListeners: new Set<(jobId: string) => void>(),
 
 
+      discoverPrinters: async () => {
+        const starManager = get().StarManager;
+        const epsonManager = get().EpsonManager;
 
-      // initializes star manager
-      initialize: async (franchiseId?: number) => {
-        enableMapSet();
-        //  await fetchReceiptStyles(franchiseId);
+        if (!starManager || !epsonManager) {
+          set({ status: "error", error: "Printer managers not initialized" });
+          return;
+        }
 
-        await fetchReceiptStyles(franchiseId)
-        await createStarManager(async () => await discoverStarPrinters());
-        await createEpsonManager(async () => await discoverEpsonPrinters())
+        console.log("about to try discovery")
+        set({ status: "discovering", error: null });
 
+        try {
+          const discovered = await discoverPrinterDevices({
+            starManager,
+            epsonManager,
+            discoveryTimeout: get().discoveryTimeout,
+          });
+
+          console.log("normalized printers", discovered);
+          const normalizedPrinters = createNormalizedPrinters(discovered.star, discovered.epson);
+          const newPrinters = dedupeNormalizedPrinters(normalizedPrinters, get().printers);
+
+          console.log("new printers", newPrinters);
+
+          set((state) => {
+            newPrinters.forEach((printer) => {
+              state.printers.set(printer.id, printer);
+            });
+            state.status = state.printers.size > 0 ? "discovered" : "initialized";
+          });
+        } catch (error) {
+          set({ status: "error", error: error instanceof Error ? error.message : String(error) });
+        }
       },
-
-
-      discoverStarPrinters: () => discoverStarPrinters(),
-      discoverEpsonPrinters: () => discoverEpsonPrinters(),
 
       addJobToQueue: (request: PrintJob) => {
         set((state) => {
