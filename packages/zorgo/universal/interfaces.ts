@@ -231,7 +231,7 @@ export interface MenuItem {
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
-	description: string | null;
+	description?: string | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 }
 
