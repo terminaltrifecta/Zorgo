@@ -57,8 +57,11 @@ export default function AmountPicker({
 				keyboardShouldPersistTaps="handled"
 				contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
 			>
-				<Text className="text-white text-center text-2xl opacity-75 mb-4">
-					Choose an amount.
+				<Text className="text-white text-center text-3xl font-bold mb-1">
+					Cash Payment
+				</Text>
+				<Text className="text-white/50 text-center text-lg mb-6">
+					${(total / 100).toFixed(2)} due
 				</Text>
 
 				<View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">

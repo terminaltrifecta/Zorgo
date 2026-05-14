@@ -61,8 +61,11 @@ export default function SplitAmountPicker({
 				keyboardShouldPersistTaps="handled"
 				contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 32 }}
 			>
-				<Text className="text-white text-center text-2xl opacity-75 mb-4">
-					Split amount
+				<Text className="text-white text-center text-3xl font-bold mb-1">
+					Split Payment
+				</Text>
+				<Text className="text-white/50 text-center text-lg mb-6">
+					Split payment amount
 				</Text>
 
 				<View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">
