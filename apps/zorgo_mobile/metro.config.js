@@ -51,4 +51,16 @@ config.resolver.extraNodeModules = {
   ),
 };
 
+// Expo's default monorepo watchFolders include every workspace package. On Windows,
+// Metro often fails with "Failed to start watch mode" when there are many watch roots.
+// Metro's Bundler then swallows the init error but leaves the dependency graph without
+// a file system, and NativeWind (react-native-css-interop) crashes on getSha1.
+// This app resolves libraries through the hoisted root node_modules only.
+if (
+  process.platform === "win32" &&
+  process.env.ZORGO_METRO_FULL_WORKSPACE_WATCH !== "1"
+) {
+  config.watchFolders = [path.join(workspaceRoot, "node_modules")];
+}
+
 module.exports = withNativeWind(config, { input: "./global.css" });
