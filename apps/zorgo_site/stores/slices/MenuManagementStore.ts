@@ -216,6 +216,7 @@ const MenuManagementStore = create<MenuManagementState>()(
         .insert({
           name: baseItem.name,
           franchise_id: franchiseIdForInsert,
+          description: baseItem.description ?? null,
           category_id: baseItem.category_id,
           per_person: baseItem.per_person ?? null,
         })
@@ -250,6 +251,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           name: baseItem.name,
           category_id: baseItem.category_id,
           per_person: baseItem.per_person ?? null,
+          description: baseItem.description ?? null,
         })
         .eq("base_item_id", baseItem.base_item_id)
         .select();
@@ -265,11 +267,12 @@ const MenuManagementStore = create<MenuManagementState>()(
           // updating only base-item level fields from the modal's working copy.
           const merged: MenuItem = existing
             ? {
-                ...existing,
-                name: baseItem.name,
-                category_id: baseItem.category_id,
-                per_person: baseItem.per_person ?? null,
-              }
+              ...existing,
+              name: baseItem.name,
+              category_id: baseItem.category_id,
+              per_person: baseItem.per_person ?? null,
+              description: baseItem.description ?? null,
+            }
             : baseItem;
 
           ms.updateItem(merged);
