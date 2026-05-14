@@ -1,11 +1,36 @@
 import { PrinterStore } from "..";
 import { PrintJob, PrintRequest } from "../../../universal/interfaces";
 import { Order } from "../../../universal/interfaces";
-import { uuidv4 } from "zod";
 import { Printer as PrinterDevice } from "./Printer";
+
+let printJobSequence = 0;
+
+function createPrintJobId(): string {
+  printJobSequence += 1;
+  return `print-job-${Date.now().toString(36)}-${printJobSequence.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
 export class PrintProcessor {
   private static instance: PrintProcessor;
+
+  private debugQueueState(label: string) {
+    const state = PrinterStore.getState();
+    const jobs = Array.from(state.jobs.values()).map((job) => ({
+      id: job.id,
+      status: job.status,
+      targetPrinterId: job.targetPrinterId,
+      attempt: job.stuff.attempt,
+      hasUri: Boolean(job.stuff.uri),
+      itemCount: job.data.type === "order" ? (job.data.body as Order).items.length : undefined,
+    }));
+
+    console.log("[print-queue]", label, {
+      isProcessing: state.isProcessing,
+      currentJobId: state.currentJobId,
+      jobCount: jobs.length,
+      jobs,
+    });
+  }
 
 
   // object should be singleton
@@ -30,6 +55,7 @@ export class PrintProcessor {
     });
 
     console.log("queue.ts: jobs added to queue");
+    this.debugQueueState("after enqueue");
 
     this.processNext();
 
@@ -42,6 +68,8 @@ export class PrintProcessor {
     let targetPrinters = Array.from(PrinterStore.getState().printers.values()).filter(
       (printer: PrinterDevice) => printer.info.isConnnected.value
     );
+
+    console.log("queue.ts: printers", PrinterStore.getState().printers);
     console.log("queue.ts: targetPrinters", targetPrinters);
     const receiptStyles = PrinterStore.getState().receiptStyles;
 
@@ -118,7 +146,7 @@ export class PrintProcessor {
 
 
       return {
-        id: uuidv4().toString(), // sorry gio
+        id: createPrintJobId(),
         data: jobData,
         stuff: {
           componentLayoutCompleted: false,
@@ -132,9 +160,24 @@ export class PrintProcessor {
       } as PrintJob;
     });
     console.log("queue.ts: jobs", jobs);
+    console.log("[print-queue] all jobs being queued", {
+      count: jobs.length,
+      jobs: jobs.map((job) => ({
+        id: job.id,
+        targetPrinterId: job.targetPrinterId,
+        type: job.data.type,
+        itemCount: job.data.type === "order" ? (job.data.body as Order).items.length : undefined,
+      })),
+    });
+
     return jobs;
   }
   private complete(jobId: string, status: "completed" | "failed", error?: unknown) {
+    console.log("[print-queue] complete requested", {
+      jobId,
+      status,
+      error: error instanceof Error ? error.message : error ? String(error) : null,
+    });
 
     switch (status) {
       case "completed":
@@ -159,14 +202,19 @@ export class PrintProcessor {
       state.isProcessing = false;
     });
 
+    this.debugQueueState("after complete");
     void this.processNext();
   }
 
 
   private async processNext() {
-    console.log("queue.ts: processNext");
+    console.log("[print-queue] processNext called");
+    this.debugQueueState("before processNext selection");
 
     if (PrinterStore.getState().isProcessing) {
+      console.log("[print-queue] processNext skipped because queue is already processing", {
+        currentJobId: PrinterStore.getState().currentJobId,
+      });
       return;
     }
 
@@ -175,20 +223,26 @@ export class PrintProcessor {
 
 
     if (!nextJob) {
+      console.log("[print-queue] processNext found no pending job");
       PrinterStore.setState((state) => {
         state.isProcessing = false;
       });
       return;
     }
 
-    console.log("queue.ts: nextJob", nextJob);
+    console.log("[print-queue] selected next job", {
+      jobId: nextJob.id,
+      targetPrinterId: nextJob.targetPrinterId,
+      type: nextJob.data.type,
+      itemCount: nextJob.data.type === "order" ? (nextJob.data.body as Order).items.length : undefined,
+    });
 
     PrinterStore.setState((state) => {
       state.currentJobId = nextJob.id;
       state.isProcessing = true;
     });
 
-    console.log("queue.ts: processing nextJob");
+    this.debugQueueState("after selecting next job");
 
     try {
       await this.processJob(nextJob);
@@ -216,9 +270,21 @@ export class PrintProcessor {
     }
 
     try {
+      console.log("[print-queue] print captured job start", {
+        jobId,
+        targetPrinterId: job.targetPrinterId,
+        uri,
+        currentJobId: PrinterStore.getState().currentJobId,
+      });
       PrinterStore.getState().updateJob(jobId, ["status"], "printing");
       const printer = this.getTargetPrinter(job);
       const result = await printer.print(uri);
+      console.log("[print-queue] printer.print result", {
+        jobId,
+        targetPrinterId: printer.id,
+        success: result.success,
+        error: result.error instanceof Error ? result.error.message : result.error ? String(result.error) : null,
+      });
 
       if (!result.success) {
         throw result.error ?? new Error(`Printer ${printer.id} failed to print`);
@@ -238,6 +304,14 @@ export class PrintProcessor {
     data?: any,
     error?: any
   ) {
+    console.log("[print-queue] notify step update", {
+      jobId,
+      step,
+      status,
+      hasData: Boolean(data),
+      error: error instanceof Error ? error.message : error ? String(error) : null,
+      currentJobId: PrinterStore.getState().currentJobId,
+    });
 
     switch (step) {
       case "capture":
@@ -268,7 +342,14 @@ export class PrintProcessor {
 
   // can process job up to three times before giving up and marking as failed
   private async processJob(job: PrintJob): Promise<void> {
-    console.log("queue.ts: processJob", job);
+    console.log("[print-queue] processJob start", {
+      jobId: job.id,
+      targetPrinterId: job.targetPrinterId,
+      status: job.status,
+      attempt: job.stuff.attempt,
+      type: job.data.type,
+      itemCount: job.data.type === "order" ? (job.data.body as Order).items.length : undefined,
+    });
     if (job.stuff.attempt >= 3) {
       this.complete(job.id, "failed");
       return;

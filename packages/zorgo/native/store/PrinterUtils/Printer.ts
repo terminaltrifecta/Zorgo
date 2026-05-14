@@ -8,6 +8,7 @@ import {
     StarXpandCommand,
 } from "react-native-star-io10";
 import { ensureAndroidBlePermissions } from "../../utils/androidBlePermissions";
+import { STAR_PRINTER_PROFILES } from "./StarDictionary";
 
 interface AsyncResult { success: boolean; error?: any; }
 
@@ -101,10 +102,29 @@ abstract class PrinterDevice {
     }
 
     async print(uri: string): Promise<AsyncResult> {
+        console.log("[printer-device] print requested", {
+            printerId: this.id,
+            name: this.name,
+            provider: this.provider,
+            uri,
+        });
         return this._attemptAction(
             () => this.onPrint(uri),
-            () => { },
-            (error) => { console.error("print failed", error); }
+            () => {
+                console.log("[printer-device] print succeeded", {
+                    printerId: this.id,
+                    provider: this.provider,
+                    uri,
+                });
+            },
+            (error) => {
+                console.error("[printer-device] print failed", {
+                    printerId: this.id,
+                    provider: this.provider,
+                    uri,
+                    error,
+                });
+            }
         );
     }
 
@@ -157,10 +177,25 @@ export class EpsonPrinter extends PrinterDevice {
     protected async onConnect(): Promise<void> { await (this.callableObject as EpsonSdkDevice).connect(); }
     protected async onDisconnect(): Promise<void> { await (this.callableObject as EpsonSdkDevice).disconnect(); }
     protected async onPrint(uri: string): Promise<void> {
-        await (this.callableObject as EpsonSdkDevice).addFeedLine(3);
-        await (this.callableObject as EpsonSdkDevice).addImage({ source: { uri }, width: 300 });
+        console.log("[epson-printer] onPrint start", {
+            printerId: this.id,
+            uri,
+        });
+
+        const paperWidth = await (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PAPERWIDTH);
+        const printableWidth = Math.round(paperWidth.value * (575 / 80));
+        // 575 / 80 is a ratio thats in this library for epson printers ig
+        // move this calculation to init of the object
+
+
+        await (this.callableObject as EpsonSdkDevice).addImage({ source: { uri }, width: printableWidth });
         await (this.callableObject as EpsonSdkDevice).addCut();
         await (this.callableObject as EpsonSdkDevice).sendData();
+        console.log("[epson-printer] onPrint complete", {
+            printerId: this.id,
+            uri,
+            printableWidth,
+        });
     }
     protected async onGetPaperWidth(): Promise<any> {
         return (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PAPERWIDTH);
@@ -257,15 +292,30 @@ export class StarPrinter extends PrinterDevice {
     }
 
     protected async onPrint(uri: string): Promise<void> {
+        console.log("[star-printer] onPrint start", {
+            printerId: this.id,
+            identifier: this._identifier,
+            uri,
+        });
         await this.withPrinter(async (printer) => {
+
+
+            const model = printer._information?._model;
+            // default to 300px; move this out of onPrint function to init
+            const widthPx = model ? STAR_PRINTER_PROFILES[model]?.printableWidthPx : 300;
+
+            console.log("found model", model, "with widthPx", widthPx);
+
+
+            // image param construction
             const imageParam = new StarXpandCommand.Printer.ImageParameter(
                 uri,
-                Number(this.info.dpi.value) || 300
+                widthPx
             );
-            imageParam.setEffectDiffusion(Boolean(this.info.effectDiffussion.value));
-            if (typeof this.info.threshold.value === "number") {
-                imageParam.setThreshold(this.info.threshold.value);
-            }
+
+
+
+            // build command
             const builder = new StarXpandCommand.StarXpandCommandBuilder();
             builder.addDocument(
                 new StarXpandCommand.DocumentBuilder().addPrinter(
@@ -278,6 +328,13 @@ export class StarPrinter extends PrinterDevice {
             );
             const commands = await builder.getCommands();
             await printer.print(commands);
+            console.log("[star-printer] onPrint complete", {
+                printerId: this.id,
+                identifier: this._identifier,
+                uri,
+                model,
+                widthPx,
+            });
         });
     }
 
