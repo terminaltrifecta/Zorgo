@@ -230,6 +230,7 @@ const MenuPageButtons = () => {
 	}, []);
 
 	const activeSessionId = useCashStore((state) => state.activeSessionId);
+	const cashSessionsEnabled = useCashStore((state) => state.cashSessionsEnabled);
 	const openSession = useCashStore((state) => state.openSession);
 	const defaultStartingCash = useCashStore(
 		(state) => state.defaultStartingCash,
@@ -322,7 +323,7 @@ const MenuPageButtons = () => {
 			return;
 		}
 
-		if (!activeSessionId) {
+		if (cashSessionsEnabled && !activeSessionId) {
 			setWaitingForDrawerSession(true);
 			return;
 		}

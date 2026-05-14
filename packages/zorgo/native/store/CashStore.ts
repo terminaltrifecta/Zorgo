@@ -58,6 +58,7 @@ interface CashStoreState {
 
     // --- Persisted settings ---
     defaultStartingCash: number;
+    cashSessionsEnabled: boolean;
 
     // --- Computed getters ---
     getDepositTotal: () => number;
@@ -82,6 +83,7 @@ interface CashStoreState {
     fetchSessionsForDate: (date: Date) => Promise<PastSession[]>;
     fetchSessionDetails: (sessionId: number) => Promise<PastSessionDetails>;
     setDefaultStartingCash: (amount: number) => void;
+    setCashSessionsEnabled: (enabled: boolean) => void;
     _reset: () => void;
 }
 
@@ -104,6 +106,7 @@ const useCashStore = create<CashStoreState>()(
         (set, get) => ({
             ...TRANSIENT_DEFAULT,
             defaultStartingCash: 0,
+            cashSessionsEnabled: true,
 
             // --- Computed getters ---
 
@@ -476,6 +479,8 @@ const useCashStore = create<CashStoreState>()(
 
             setDefaultStartingCash: (amount: number) => set({ defaultStartingCash: amount }),
 
+            setCashSessionsEnabled: (enabled: boolean) => set({ cashSessionsEnabled: enabled }),
+
             _reset: () => set(TRANSIENT_DEFAULT),
         }),
         {
@@ -483,6 +488,7 @@ const useCashStore = create<CashStoreState>()(
             storage: createJSONStorage(() => AsyncStorage),
             partialize: (state) => ({
                 defaultStartingCash: state.defaultStartingCash,
+                cashSessionsEnabled: state.cashSessionsEnabled,
             }),
         }
     )
