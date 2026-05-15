@@ -95,7 +95,6 @@ export function Mount() {
         <Redirect href="/settings" />
       )}
       <PosHiddenPrintSurfaces />
-      {__DEV__ && <ReceiptDebug />}
 
     </>
   );

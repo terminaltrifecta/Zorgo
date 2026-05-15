@@ -110,7 +110,7 @@ export function PosHiddenPrintSurfaces() {
         key={currentJobId ?? "no-job"}
         ref={ref}
         onLayout={onLayout}
-        style={{ position: "absolute", left: 800 }}
+        style={{ position: "absolute", left: 2000, bottom: 2000 }}
       >
         {currentJob?.data.type === "order" ? (
           <Receipt
