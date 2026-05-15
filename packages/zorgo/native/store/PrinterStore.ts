@@ -280,12 +280,22 @@ const usePrintStore = create<PrintState>()(
             return;
           }
 
-          // Update each field that was passed
-          Object.entries(updates).forEach(([key, fieldUpdate]) => {
-            if (printer.info[key as keyof PrinterInfo]) {
-              printer.info[key as keyof PrinterInfo].value = fieldUpdate.value;
-            }
+          // Class instances are not immer-draftable by default.
+          // Replace info/map references so zustand selectors update reliably.
+          const nextInfo: PrinterInfo = { ...printer.info };
+          (Object.entries(updates) as [keyof PrinterInfo, PrinterInfo[keyof PrinterInfo]][]).forEach(([key, fieldUpdate]) => {
+            const currentField = nextInfo[key];
+            if (!currentField || !fieldUpdate) return;
+            nextInfo[key] = {
+              ...currentField,
+              ...fieldUpdate,
+              value: fieldUpdate.value,
+            };
           });
+
+          printer.info = nextInfo;
+          state.printers.set(printerId, printer);
+          state.printers = new Map(state.printers);
         });
       },
 

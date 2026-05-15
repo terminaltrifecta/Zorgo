@@ -8,14 +8,29 @@ import { Printer as PrinterDevice } from "@zorgo/native/store/PrinterUtils/Print
 // connected or disconnected
 function PrinterGroup({ printers, title }: { printers: PrinterDevice[], title: string }) {
   return (
-    <View className="w-full bg-darkerBg/50 rounded-xl overflow-hidden">
-      <Text className="text-[32px] font-semibold text-white px-4 py-2">
-        {title}
-      </Text>
-      {printers.map((printer) => (
-        <PrinterRow key={printer.id} printer={printer} />
-      ))}
-    </View>
+        <View
+            className="w-full bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)]"
+            style={{ elevation: 10 }}
+        >
+            <View className="p-5 bg-lighterBg">
+                <Text className="text-2xl font-semibold text-white">
+                    {title}
+                </Text>
+                <Text className="text-white/60 text-base">
+                    {printers.length} {printers.length === 1 ? "printer" : "printers"}
+                </Text>
+            </View>
+            {printers.map((printer) => (
+                <PrinterRow key={printer.id} printer={printer} />
+            ))}
+            {printers.length === 0 ? (
+                <View className="px-5 py-6 border-t-2 border-[rgba(255,255,255,0.1)]">
+                    <Text className="text-white/60 text-base">
+                        No printers in this group.
+                    </Text>
+                </View>
+            ) : null}
+        </View>
   )
 
 }
@@ -28,16 +43,10 @@ export default function PrinterSettingsPage() {
 
 
   return (
-    <View>
-      <Header />
-
-      <View className="py-4" />
-
-
-      <PrinterGroup printers={connectedPrinters} title="Connected Printers" />
-      <View className="py-4" />
-
-      <PrinterGroup printers={notConnectedPrinters} title="Not Connected" />
-    </View>
+        <View className="flex-1 gap-5 p-5">
+            <Header />
+            <PrinterGroup printers={connectedPrinters} title="Connected Printers" />
+            <PrinterGroup printers={notConnectedPrinters} title="Not Connected" />
+        </View>
   )
 }

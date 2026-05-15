@@ -184,10 +184,13 @@ export function getEpsonDeviceId(device: DeviceInfo): string {
 
 function createNormalizedStarPrinter(printer: StarSdkPrinter): Printer {
   const id = printer.connectionSettings.identifier;
+  const modelName = printer.information?.model ? String(printer.information.model) : "";
 
+  // model is passed in info so the PrinterDevice constructor can call
+  // createDefaultPrinterInfo(model) to initialize dpi from the dictionary.
   return new StarPrinterDevice(
     id,
-    printer.information?.model ? String(printer.information.model) : id,
+    modelName || id,
     printer,
     {
       interfaceType: {
@@ -198,7 +201,7 @@ function createNormalizedStarPrinter(printer: StarSdkPrinter): Printer {
       model: {
         name: "model",
         type: "readonly",
-        value: printer.information?.model ? String(printer.information.model) : "",
+        value: modelName,
       },
     }
   );

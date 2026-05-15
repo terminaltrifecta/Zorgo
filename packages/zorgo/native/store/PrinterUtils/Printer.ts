@@ -8,7 +8,7 @@ import {
     StarXpandCommand,
 } from "react-native-star-io10";
 import { ensureAndroidBlePermissions } from "../../utils/androidBlePermissions";
-import { STAR_PRINTER_PROFILES } from "./StarDictionary";
+import { getPrinterProfile, mmToPx, STAR_PRINTER_PROFILES } from "./StarDictionary";
 
 interface AsyncResult { success: boolean; error?: any; }
 
@@ -32,7 +32,8 @@ function resolveInterfaceType(raw: unknown): InterfaceType {
     }
 }
 
-function createDefaultPrinterInfo(): PrinterInfo {
+export function createDefaultPrinterInfo(model?: string): PrinterInfo {
+    const profile = model ? getPrinterProfile(model) : null;
     return {
         effectDiffussion: { name: "effectDiffussion", type: "boolean", value: null },
         acceptsAutoPrint: { name: "acceptsAutoPrint", type: "boolean", value: true },
@@ -40,7 +41,7 @@ function createDefaultPrinterInfo(): PrinterInfo {
         isRegisterPrinter: { name: "isRegisterPrinter", type: "boolean", value: false },
         isKitchenPrinter: { name: "isKitchenPrinter", type: "boolean", value: true },
         isConnnected: { name: "isConnnected", type: "boolean", value: false },
-        dpi: { name: "dpi", type: "number", value: 300, min: 10, max: 1000, step: 10 },
+        dpi: { name: "dpi", type: "number", value: profile?.dpi ?? 300, min: 10, max: 1000, step: 10 },
         verticalScale: { name: "verticalScale", type: "number", value: 1, min: 0.1, max: 10, step: 0.1 },
         threshold: { name: "threshold", type: "number", value: 0.5, min: 0, max: 1, step: 0.1 },
         acceptedCategoryIds: { name: "acceptedCategoryIds", type: "number_array", value: [] },
@@ -60,7 +61,8 @@ abstract class PrinterDevice {
         info: Partial<PrinterInfo> = {},
         public callableObject: unknown
     ) {
-        this.info = { ...createDefaultPrinterInfo(), ...info };
+        const model = info.model?.value ? String(info.model.value) : undefined;
+        this.info = { ...createDefaultPrinterInfo(model), ...info };
     }
 
     protected abstract onConnect(): Promise<void>;
@@ -183,9 +185,10 @@ export class EpsonPrinter extends PrinterDevice {
         });
 
         const paperWidth = await (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PAPERWIDTH);
-        const printableWidth = Math.round(paperWidth.value * (575 / 80));
-        // 575 / 80 is a ratio thats in this library for epson printers ig
-        // move this calculation to init of the object
+        // 575/80 encodes a 72mm printable area at 203 DPI (72 * 203/25.4 ≈ 575) over 80mm paper.
+        // Scale by user DPI so overrides propagate to image resolution.
+        const dpi = (this.info.dpi.value as number) ?? 203;
+        const printableWidth = Math.round(paperWidth.value * (575 / 80) * (dpi / 203));
 
 
         await (this.callableObject as EpsonSdkDevice).addImage({ source: { uri }, width: printableWidth });
@@ -301,8 +304,11 @@ export class StarPrinter extends PrinterDevice {
 
 
             const model = printer._information?._model;
-            // default to 300px; move this out of onPrint function to init
-            const widthPx = model ? STAR_PRINTER_PROFILES[model]?.printableWidthPx : 300;
+            const profile = model ? STAR_PRINTER_PROFILES[model] : null;
+            const dpi = (this.info.dpi.value as number) ?? 203;
+            // Recompute from mm at the user's DPI so slider overrides propagate to image resolution.
+            // Falls back to 300px for unknown models.
+            const widthPx = profile ? mmToPx(profile.printableWidthMm, dpi) : 300;
 
             console.log("found model", model, "with widthPx", widthPx);
 
