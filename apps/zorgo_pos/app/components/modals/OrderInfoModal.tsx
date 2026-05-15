@@ -8,11 +8,12 @@ import {
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
+import { addJobToQueue } from "@zorgo/native/store/PrinterStore";
 import {
     getOrderMethod,
     Order,
     CartStore,
+    PrintRequest,
 } from "@zorgo";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
@@ -171,14 +172,32 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                             </View>
 
                             <OrderDetailHeaderButton
-                                onPress={() => addToPrintQueue(props.order, true)}
+                                onPress={() => addJobToQueue({
+                                    payload: {
+                                        data: {
+                                            type: "order",
+                                            body: props.order,
+                                        },
+                                    },
+                                    source: "manual",
+                                    requestedStyle: "customer",
+                                })}
                                 icon={icons.printer}
                                 label="Customer Receipt"
                                 height={contentHeight}
                             />
 
                             <OrderDetailHeaderButton
-                                onPress={() => addToPrintQueue(props.order, true)}
+                                onPress={() => addJobToQueue({
+                                    payload: {
+                                        data: {
+                                            type: "order",
+                                            body: props.order,
+                                        },
+                                    },
+                                    source: "manual",
+                                    requestedStyle: "merchant",
+                                })}
                                 icon={icons.printer}
                                 label="Print Bill"
                                 height={contentHeight}

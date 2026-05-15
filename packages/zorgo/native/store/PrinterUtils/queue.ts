@@ -74,10 +74,12 @@ export class PrintProcessor {
     const receiptStyles = PrinterStore.getState().receiptStyles;
 
     if (!receiptStyles) {
-      throw new Error("[queue.ts] no receipt styles");
+      console.error("[queue.ts] no receipt styles");
+      return [];
     }
     if (targetPrinters.length === 0) {
-      throw new Error("[queue.ts] no active printers");
+      console.error("[queue.ts] no active printers");
+      return [];
     }
 
     console.log("queue.ts: source filter", request.source);
@@ -110,7 +112,8 @@ export class PrintProcessor {
 
     console.log("queue.ts: targetPrinters after body type filter", targetPrinters);
     if (targetPrinters.length === 0) {
-      throw new Error("[queue.ts] no printers matched this print request");
+      console.error("[queue.ts] no printers matched this print request");
+
     }
 
     // Receipt style

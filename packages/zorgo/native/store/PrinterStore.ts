@@ -47,7 +47,7 @@ printer discovery and lifecycle management will be stored in this file.
 do NOT change anything in this file unless you can test your changes
 with a printer
 
-made with <3 from gio and casey :)
+made with <3 from gio and casey 
 */
 
 
@@ -151,6 +151,8 @@ export interface PrintState {
   addJobToQueue: (request: PrintJob) => void;
 
   updateJob: (jobId: string, propertyPath: string[], newVal: unknown) => void;
+
+  enqueuePrintRequest: (request: PrintRequest) => void;
 
 }
 
@@ -384,6 +386,11 @@ const usePrintStore = create<PrintState>()(
         });
       },
 
+      enqueuePrintRequest: (request: PrintRequest) => {
+        get().processor.enqueue(request);
+
+      },
+
 
 
       processor: PrintProcessor.getInstance(),
@@ -409,5 +416,7 @@ const usePrintStore = create<PrintState>()(
 
 // --- Exported hooks and actions ---
 
+export const addJobToQueue = (request: PrintRequest) =>
+  usePrintStore.getState().enqueuePrintRequest(request);
 
 export default usePrintStore;

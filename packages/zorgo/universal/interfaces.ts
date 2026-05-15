@@ -870,7 +870,7 @@ interface Action {
 	parent_printer_mode: "kitchen" | "register" | "any";
 }
 
-interface Payload {
+export interface Payload {
 	data: {
 		type: "order" | "drawer" | "action";
 		body: Order | DrawerReportData | Action;
