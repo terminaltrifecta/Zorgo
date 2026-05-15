@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { RealtimeChannel } from "@supabase/supabase-js";
+import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
 	addMinutes,
@@ -17,12 +17,8 @@ import {
 	OrderComponent,
 	RuleSelection,
 	OrderMeta,
-	OrderModifyCommitResponse,
-	OrderModifyPaymentAction,
-	OrderModifyPreviewResponse,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
-import { getAuthHeaders } from "../utils/misc";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
@@ -34,9 +30,17 @@ import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
 
+async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
+	const { data: { session } } = await client.auth.getSession();
+	if (!session) throw new Error("No auth session");
+	return { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
+}
+
 // interface for the store
 interface OrderState {
 	logLevel: number;
+	supabaseClient: SupabaseClient;
+	setSupabaseClient: (client: SupabaseClient) => void;
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
@@ -63,11 +67,7 @@ interface OrderState {
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
-	previewPosOrderModification: (orderOverride?: Order) => Promise<OrderModifyPreviewResponse>;
-	commitPosOrderModification: (
-		confirmedPaymentImpact: OrderModifyPaymentAction,
-		orderOverride?: Order,
-	) => Promise<OrderModifyCommitResponse>;
+	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -223,11 +223,12 @@ const mapOrderRow = (orderRow: any): Order => {
 
 // fetch orders within a time range
 const fetchOrdersForRange = async (
+	client: SupabaseClient,
 	location_id: number,
 	startIso: string,
 	endIso: string,
 ) => {
-	const { data: orderRows, error } = await supabase
+	const { data: orderRows, error } = await client
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.eq("location_id", location_id)
@@ -240,9 +241,9 @@ const fetchOrdersForRange = async (
 	return orderRows.map(mapOrderRow);
 };
 
-const fetchOrdersByIds = async (order_ids: number[]) => {
+const fetchOrdersByIds = async (client: SupabaseClient, order_ids: number[]) => {
 	if (!order_ids.length) return [];
-	const { data: orderRows, error } = await supabase
+	const { data: orderRows, error } = await client
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.in("order_id", order_ids);
@@ -256,9 +257,11 @@ const useOrderStore = create<OrderState>()(
 		devtools(
 			persist(
 				(set, get) => ({
-				logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
+					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
+					supabaseClient: supabase,
+					setSupabaseClient: (client) => set({ supabaseClient: client }),
 
-			location_id: null,
+				location_id: null,
 				channel: null,
 				pollInterval: null,
 				safetyRefetchTimer: null,
@@ -335,7 +338,7 @@ const useOrderStore = create<OrderState>()(
 
 					buildOrderObjects: async (order_ids: number[]) => {
 						try {
-							return await fetchOrdersByIds(order_ids);
+							return await fetchOrdersByIds(get().supabaseClient, order_ids);
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error(error, "error getting orders");
@@ -357,62 +360,32 @@ const useOrderStore = create<OrderState>()(
 									startIso: startOfDay(now).toISOString(),
 									endIso: endOfDay(now).toISOString(),
 								};
-					try {
-						const orders = await fetchOrdersForRange(location_id, startIso, endIso);
-						// Drop results if another `start()` switched location while we were in flight.
-						if (
-							get().location_id != null &&
-							get().location_id !== location_id
-						) {
-							return;
+						try {
+							const orders = await fetchOrdersForRange(get().supabaseClient, location_id, startIso, endIso);
+							// Drop results if another `start()` switched location while we were in flight.
+							if (
+								get().location_id != null &&
+								get().location_id !== location_id
+							) {
+								return;
+							}
+							// Atomically replace orders in a single state update so the UI never
+							// sees an intermediate empty state (previously: clear then add).
+								set((state) => {
+									state.orders = orders.filter(
+										(o: Order) =>
+											o.method_id === 3 ||
+											o.order_status === 6 ||
+											o.order_status === 2,
+									);
+								});
+						} catch (error) {
+							console.error(error, "error fetching orders");
+							LogStore.getState().error(`[Orders] Fetch failed`);
+							if (error instanceof Error) LogStore.getState().reportError(error, true);
+							// On error keep existing orders visible rather than clearing to empty.
 						}
-
-						// When we get an empty result, run an auth canary to distinguish
-						// "legitimately no orders" from "silent auth failure". Only probe if
-						// there were previously visible orders, to avoid false positives.
-						if (orders.length === 0 && get().orders.length > 0) {
-							void (async () => {
-								const { data: sd } = await supabase.auth.getSession();
-								const nowSecs = Math.floor(Date.now() / 1000);
-								const exp = sd?.session?.expires_at ?? null;
-								const tokenExpired = exp != null ? exp < nowSecs : sd?.session == null;
-								let canaryResult: "ok" | "auth_error" | "empty" | "unknown" = "unknown";
-								try {
-									const { error: canaryErr } = await supabase
-										.from("devices")
-										.select("device_id", { head: true, count: "exact" });
-									canaryResult = canaryErr ? "auth_error" : "ok";
-								} catch {
-									canaryResult = "unknown";
-								}
-								if (canaryResult !== "ok" || tokenExpired) {
-									LogStore.getState().track("orders_silent_empty", {
-										location_id,
-										canary_result: canaryResult,
-										access_token_expired: tokenExpired,
-									});
-									LogStore.getState().flushNow();
-								}
-							})();
-						}
-
-						// Atomically replace orders in a single state update so the UI never
-						// sees an intermediate empty state (previously: clear then add).
-							set((state) => {
-								state.orders = orders.filter(
-									(o: Order) =>
-										o.method_id === 3 ||
-										o.order_status === 6 ||
-										o.order_status === 2,
-								);
-							});
-					} catch (error) {
-						console.error(error, "error fetching orders");
-						LogStore.getState().error(`[Orders] Fetch failed`);
-						if (error instanceof Error) LogStore.getState().reportError(error, true);
-						// On error keep existing orders visible rather than clearing to empty.
-					}
-				},
+					},
 
 					orderListener: (location_id: number) => {
 						if (get().location_id !== location_id) return;
@@ -432,13 +405,14 @@ const useOrderStore = create<OrderState>()(
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
-								(supabase as any).removeChannel?.(prevChannel);
+								(get().supabaseClient as any).removeChannel?.(prevChannel);
 							} catch (error) {
 								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
 
-						const channel = supabase
+						const client = get().supabaseClient;
+						const channel = client
 							.channel(`orders-changes-${location_id}`)
 							.on(
 								"postgres_changes",
@@ -507,34 +481,20 @@ const useOrderStore = create<OrderState>()(
 							return;
 						}
 
-					trackPosTelemetry("realtime", "orders_channel_status", status, {
-						location_id,
-					});
-				void LogStore.getState().trackHealthSignal(buildUniversalSignal(
-					"realtime_listener_failed",
-					{
-						failureReason: `Order listener status: ${status}`,
-						details: {
+						trackPosTelemetry("realtime", "orders_channel_status", status, {
 							location_id,
-							realtime_status: status,
-						},
-					},
-				));
-					// Capture the session state at the moment of the channel failure so
-					// ZTech can diagnose whether a JWT expiry caused the disconnect.
-					void (async () => {
-						const { data: sd } = await supabase.auth.getSession();
-						const nowSecs = Math.floor(Date.now() / 1000);
-						const exp = sd?.session?.expires_at ?? null;
-						LogStore.getState().track("realtime_jwt_mismatch", {
-							channel_status: status,
-							location_id,
-							access_token_expired: exp != null ? exp < nowSecs : sd?.session == null,
-							access_token_exp_unix: exp,
 						});
-						LogStore.getState().flushNow();
-					})();
-					console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
+					void LogStore.getState().trackHealthSignal(buildUniversalSignal(
+						"realtime_listener_failed",
+						{
+							failureReason: `Order listener status: ${status}`,
+							details: {
+								location_id,
+								realtime_status: status,
+							},
+						},
+					));
+						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
 						const t = setTimeout(() => {
 							const loc = get().location_id;
 							if (loc != null) get().orderListener(loc);
@@ -560,7 +520,7 @@ const useOrderStore = create<OrderState>()(
 						if (channel) {
 							try {
 								channel.unsubscribe();
-								(supabase as any).removeChannel?.(channel);
+								(get().supabaseClient as any).removeChannel?.(channel);
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
@@ -588,7 +548,7 @@ const useOrderStore = create<OrderState>()(
 					completeOrder: async (order_id: number) => {
 						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED);
 						try {
-							await supabase
+							await get().supabaseClient
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
@@ -626,8 +586,8 @@ const useOrderStore = create<OrderState>()(
 							},
 						));
 
-						const headers = await getAuthHeaders();
- 							const response = await fetch(`${API_BASE_URL}/create-order`, {
+							const headers = await authHeaders(get().supabaseClient);
+							const response = await fetch(`${API_BASE_URL}/create-order`, {
 								method: "POST",
 								headers,
 								body: JSON.stringify({
@@ -717,61 +677,19 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					previewPosOrderModification: async (orderOverride?: Order) => {
+					commitPosOrderModification: async (orderOverride?: Order) => {
 						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
-						const expectedRevision = cartOrder.revision;
 						if (!cartOrder.order_id) {
 							throw new Error("No source order selected for modification.");
 						}
-						if (expectedRevision == null) {
-							throw new Error("Missing order revision for modification.");
-						}
 
-						const headers = await getAuthHeaders();
-						const response = await fetch(
-							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify/preview`,
-							{
-								method: "POST",
-								headers,
-								body: JSON.stringify({
-									order: cartOrder,
-									expectedRevision,
-								}),
-							},
-						);
-
-						if (!response.ok) {
-							const err = await response.json();
-							throw new Error(err.error || `Server error: ${response.status}`);
-						}
-
-						return await response.json();
-					},
-
-					commitPosOrderModification: async (
-						confirmedPaymentImpact: OrderModifyPaymentAction,
-						orderOverride?: Order,
-					) => {
-						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
-						const expectedRevision = cartOrder.revision;
-						if (!cartOrder.order_id) {
-							throw new Error("No source order selected for modification.");
-						}
-						if (expectedRevision == null) {
-							throw new Error("Missing order revision for modification.");
-						}
-
-						const headers = await getAuthHeaders();
+						const headers = await authHeaders(get().supabaseClient);
 						const response = await fetch(
 							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
 							{
 								method: "POST",
 								headers,
-								body: JSON.stringify({
-									order: cartOrder,
-									expectedRevision,
-									confirmedPaymentImpact,
-								}),
+								body: JSON.stringify({ order: cartOrder }),
 							},
 						);
 
@@ -784,7 +702,7 @@ const useOrderStore = create<OrderState>()(
 							get().updateOrder(data.order);
 						}
 
-						return data as OrderModifyCommitResponse;
+						return data as { order: Order; diff: Order };
 					},
 
 					setDateRange: (start: Date, end: Date) => {

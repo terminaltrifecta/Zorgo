@@ -1,21 +1,15 @@
 import { useCallback, useState } from "react";
 import { Href, router } from "expo-router";
-import { CartStore } from "@zorgo/universal";
+import { CartStore, API_BASE_URL } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import type {
-    OrderModifyCommitResponse,
-    OrderModifyPaymentAction,
-    OrderModifyPreviewResponse,
-} from "@zorgo/universal";
+import type { Order } from "@zorgo/universal";
+import { getAuthHeaders } from "@zorgo/universal/utils/misc";
 import { openPhoneInputModal } from "../components/ModalMounter";
 
 export function usePosOrderActions() {
     const itemCount = CartStore((state) => state.workingOrder.items.length);
     const createPosOrder = useOrderStore((state) => state.createPosOrder);
-    const previewPosOrderModification = useOrderStore(
-        (state) => state.previewPosOrderModification,
-    );
     const commitPosOrderModification = useOrderStore(
         (state) => state.commitPosOrderModification,
     );
@@ -98,22 +92,11 @@ export function usePosOrderActions() {
         proceedToPayment();
     }, [itemCount, closeModal, proceedToPayment]);
 
-    const previewModifiedOrder = useCallback(async (): Promise<OrderModifyPreviewResponse> => {
-        setIsSavingModification(true);
-        try {
-            return await previewPosOrderModification();
-        } finally {
-            setIsSavingModification(false);
-        }
-    }, [previewPosOrderModification]);
-
     const saveModifiedOrder = useCallback(
-        async (
-            confirmedPaymentImpact: OrderModifyPaymentAction,
-        ): Promise<OrderModifyCommitResponse> => {
+        async (): Promise<{ order: Order; diff: Order }> => {
             setIsSavingModification(true);
             try {
-                return await commitPosOrderModification(confirmedPaymentImpact);
+                return await commitPosOrderModification();
             } finally {
                 setIsSavingModification(false);
             }
@@ -121,14 +104,26 @@ export function usePosOrderActions() {
         [commitPosOrderModification],
     );
 
+    const refundOvercharge = useCallback(async (orderId: number): Promise<void> => {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_BASE_URL}/refund`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ orderId, type: "overcharge" }),
+        });
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.error || `Server error: ${response.status}`);
+        }
+    }, []);
+
     return {
         isCreatingOrder,
         isSavingModification,
-        // Alias so call sites can use either name.
         isCreateOrder: isCreatingOrder,
         handleAddOrder,
         handleAddOrderAndPay,
-        previewModifiedOrder,
         saveModifiedOrder,
+        refundOvercharge,
     };
 }

@@ -3,7 +3,7 @@
 // orders, they will be visible after the charge is fulfilled (webhook endpoint)
 
 import express from "express";
-import { processOrderToDatabase } from "../../lib/utils";
+import { processNewOrder } from "../../lib/utils";
 import { Order } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
@@ -62,7 +62,7 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			const processedOrder = await processOrderToDatabase(order, supabase);
+			const processedOrder = await processNewOrder(order, supabase);
 
 			const customerId = String(processedOrder.customer.customer_id);
 			const orderId = processedOrder.order_id;

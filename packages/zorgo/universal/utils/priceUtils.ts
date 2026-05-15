@@ -33,23 +33,25 @@ export function calculateDisplayTotalBeforeTip(
 export function calculateOrderTotal(
 	order: (Partial<Order> & { items: OrderItem[] }) | Order,
 ) {
-	const subtotal = order.items.filter(item => item.status !== "removed").reduce((total, item) => {
-		const basePrice = item.price;
+	const subtotal = order.items
+		.filter((item) => item.status !== "removed")
+		.reduce((total, item) => {
+			const basePrice = item.price;
 
-		const selectionsTotal =
-			item.selections?.reduce((ruleSum, ruleSelection) => {
-				return (
-					ruleSum +
-					ruleSelection.selections.reduce((selSum, selection) => {
-						return selSum + selection.upcharge;
-					}, 0)
-				);
-			}, 0) || 0;
+			const selectionsTotal =
+				item.selections?.reduce((ruleSum, ruleSelection) => {
+					return (
+						ruleSum +
+						ruleSelection.selections.reduce((selSum, selection) => {
+							return selSum + selection.upcharge;
+						}, 0)
+					);
+				}, 0) || 0;
 
-		const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
+			const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
 
-		return total + itemTotal;
-	}, 0);
+			return total + itemTotal;
+		}, 0);
 
 	return Math.floor(subtotal) as number;
 }
@@ -291,7 +293,9 @@ export function getBestPromoDiscount(
 
 	// --- Best item promos (one per item, highest discount wins — unconditional + conditioned) ---
 	const activeItems = order.items.filter((i) => i.status !== "removed");
-	const itemPromos = activePromotions.filter(p => classifyPromotion(p) === "item");
+	const itemPromos = activePromotions.filter(
+		(p) => classifyPromotion(p) === "item",
+	);
 	const bestItemDiscounts: AppliedItemPromotionDiscount[] = [];
 
 	if (itemPromos.length > 0) {
@@ -356,4 +360,8 @@ export function filterPromotionByStatus(promos: Promotion[], status: string) {
 	}
 
 	return promos;
+}
+
+export function calculateTax(subtotal: number) {
+	return Math.round(subtotal * TAX_RATE); // eventually will be based off location
 }

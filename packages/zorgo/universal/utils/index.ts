@@ -13,7 +13,13 @@ export {
 } from "./priceUtils";
 export * from "./supabase";
 
-export { getOrder, getOrderCharges, getOrderMethod } from "./orderUtils";
+export {
+	getOrder,
+	getOrderCharges,
+	getOrderMethod,
+	getOrCreateCustomerID as resolveCustomerId,
+	insertOrderItems,
+} from "./orderUtils";
 export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
 export { localDayOrderBounds } from "./ordersTimeRange";
 export {

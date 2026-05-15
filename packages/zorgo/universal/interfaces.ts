@@ -3,67 +3,67 @@ type InterfaceType = any;
 
 // Franchise Interface
 export interface Franchise {
-	franchise_id: number;
-	name: string;
-	manager_id?: string;
-	design_id?: number; // Reference to franchise_branding table
-	site_url?: string;
+  franchise_id: number;
+  name: string;
+  manager_id?: string;
+  design_id?: number; // Reference to franchise_branding table
+  site_url?: string;
 }
 
 // Franchise Design Interface
 export interface FranchiseBranding {
-	design_id: number;
-	franchise_id: number;
-	primary_color: string;
-	primary_text: string;
-	accent_color: string;
-	accent_text: string;
-	background_color: string;
-	background_text: string;
-	created_at?: string;
-	updated_at?: string;
+  design_id: number;
+  franchise_id: number;
+  primary_color: string;
+  primary_text: string;
+  accent_color: string;
+  accent_text: string;
+  background_color: string;
+  background_text: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // Menu Interfaces
 export interface Location {
-	location_id: number;
-	franchise_id: number;
-	name: string; // Location name (public schema uses 'name')
-	address?: string;
-	force_close?: boolean;
+  location_id: number;
+  franchise_id: number;
+  name: string; // Location name (public schema uses 'name')
+  address?: string;
+  force_close?: boolean;
 
-	// these are temporary and for the website to function properly
-	stripe_account_id?: string;
-	stripe_location_id?: string;
+  // these are temporary and for the website to function properly
+  stripe_account_id?: string;
+  stripe_location_id?: string;
 
-	monday_open?: string;
-	monday_close?: string;
-	tuesday_open?: string;
-	tuesday_close?: string;
-	wednesday_open?: string;
-	wednesday_close?: string;
-	thursday_open?: string;
-	thursday_close?: string;
-	friday_open?: string;
-	friday_close?: string;
-	saturday_open?: string;
-	saturday_close?: string;
-	sunday_open?: string;
-	sunday_close?: string;
+  monday_open?: string;
+  monday_close?: string;
+  tuesday_open?: string;
+  tuesday_close?: string;
+  wednesday_open?: string;
+  wednesday_close?: string;
+  thursday_open?: string;
+  thursday_close?: string;
+  friday_open?: string;
+  friday_close?: string;
+  saturday_open?: string;
+  saturday_close?: string;
+  sunday_open?: string;
+  sunday_close?: string;
 }
 
 export interface Employee {
-	employee_id: number;
-	first_name: string;
-	last_name: string;
-	phone_number: number;
-	pin: number;
-	display_name: string;
-	franchise_id: number;
-	email: string;
-	config?: Record<string, unknown> | null;
-	user_id?: string | null;
-	pay_rate?: number | null;
+  employee_id: number;
+  first_name: string;
+  last_name: string;
+  phone_number: number;
+  pin: number;
+  display_name: string;
+  franchise_id: number;
+  email: string;
+  config?: Record<string, unknown> | null;
+  user_id?: string | null;
+  pay_rate?: number | null;
 }
 
 // Helper to get location display name
@@ -90,11 +90,11 @@ export type VisibilityLogicalOperator = "and" | "or";
 export type VisibilityDayOperator = "is_any_of" | "is_not_any_of";
 
 export type VisibilityTimeOperator =
-	| "before"
-	| "after"
-	| "between"
-	| "on_or_before"
-	| "on_or_after";
+  | "before"
+  | "after"
+  | "between"
+  | "on_or_before"
+  | "on_or_after";
 
 export type VisibilityPlatformOperator = "is" | "is_not" | "is_any_of";
 
@@ -105,24 +105,24 @@ export interface VisibilityEvaluationContext {
 }
 
 export interface VisibilityDayRuleNode {
-	id: string;
-	type: "rule";
-	variable: "dayOfWeek";
-	operator: VisibilityDayOperator;
-	value: VisibilityDayCode[];
+  id: string;
+  type: "rule";
+  variable: "dayOfWeek";
+  operator: VisibilityDayOperator;
+  value: VisibilityDayCode[];
 }
 
 export interface VisibilityTimeRangeValue {
-	start: string;
-	end: string;
+  start: string;
+  end: string;
 }
 
 export interface VisibilityTimeRuleNode {
-	id: string;
-	type: "rule";
-	variable: "currentTime";
-	operator: VisibilityTimeOperator;
-	value: string | VisibilityTimeRangeValue;
+  id: string;
+  type: "rule";
+  variable: "currentTime";
+  operator: VisibilityTimeOperator;
+  value: string | VisibilityTimeRangeValue;
 }
 
 export interface VisibilityPlatformRuleNode {
@@ -134,9 +134,9 @@ export interface VisibilityPlatformRuleNode {
 }
 
 export type VisibilityRuleNode =
-	| VisibilityDayRuleNode
-	| VisibilityTimeRuleNode
-	| VisibilityPlatformRuleNode;
+  | VisibilityDayRuleNode
+  | VisibilityTimeRuleNode
+  | VisibilityPlatformRuleNode;
 
 export interface VisibilityConditionGroupNode {
 	id: string;
@@ -231,7 +231,7 @@ export interface MenuItem {
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
-	description?: string | null;
+
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 }
 
@@ -305,16 +305,17 @@ export interface OrderItem {
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
 
-	status?: "removed";
+	status?: "removed" | "modified";
 
 	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
-	discount_amount?: number;  // The physical amount (in cents) taken off this specific item
+    discount_amount?: number;  // The physical amount (in cents) taken off this specific item
 }
 
 export interface OrderComponent extends Component {
 	quantity_servings: number;
 	upcharge?: number;
 	rule_id?: number;
+	status?: "added" | "removed" | "modified";
 }
 
 export interface RuleSelection {
@@ -330,6 +331,7 @@ export interface Selection {
 	upcharge: number; // Track individual upcharges
 	serving_price?: number;
 	name: string;
+	status?: "added" | "removed" | "modified";
 }
 
 export interface SelectedItem {
@@ -391,86 +393,46 @@ export interface OrderMeta {
 }
 
 export interface Order {
-	order_id: number;
-	customer: Customer;
-	location_id: number;
-	method_id: number; // kiosk, pos, etc
-	type_id: number; // delivery, pickup, dine-in
-	time_placed: Date; // Unix timestamp
-	time_requested?: number;
-	items: OrderItem[];
-	order_status: number;
-	promo_code?: string;
-	charges: Charge[];
-	subtotal?: number;
-	total?: number;
-	tax?: number;
-	service_fee?: number;
-	discount?: number;
-	meta?: OrderMeta;
-	revision?: number;
-	updated_at?: Date | string;
+  order_id: number;
+  customer: Customer;
+  location_id: number;
+  method_id: number; // kiosk, pos, etc
+  type_id: number; // delivery, pickup, dine-in
+  time_placed: Date; // Unix timestamp
+  time_requested?: number;
+  items: OrderItem[];
+  order_status: number;
+  promo_code?: string;
+  charges: Charge[];
+  subtotal?: number;
+  total?: number;
+  tax?: number;
+  service_fee?: number;
+  discount?: number;
+  meta?: OrderMeta;
+  revision?: number;
+  updated_at?: Date | string;
 }
 
 export interface Charge {
-	id?: number;
-	order_id?: number;
-	total: number;
-	subtotal: number;
-	tax: number;
-	tip?: number;
-	discount?: number;
-	service_fee?: number;
-	charge_id?: string;
-	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
-	created_at?: Date;
-	payment_method?: string;
-	refund_amount?: number;
-	refunded_at?: Date | string;
-	refund_id?: string;
-	drawer_session_id?: number;
+  id?: number;
+  order_id?: number;
+  total: number;
+  subtotal: number;
+  tax: number;
+  tip?: number;
+  discount?: number;
+  service_fee?: number;
+  charge_id?: string;
+  charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
+  created_at?: Date;
+  payment_method?: string;
+  refund_amount?: number;
+  refunded_at?: Date | string;
+  refund_id?: string;
+  drawer_session_id?: number;
 }
 
-export type OrderModifyPaymentAction =
-	| "none"
-	| "collect_additional_payment"
-	| "refund_processed"
-	| "cash_payout_required";
-
-export interface OrderModifyPaymentImpact {
-	amount_already_paid: number;
-	updated_total: number;
-	delta_cents: number;
-	requires_confirmation: boolean;
-	action: OrderModifyPaymentAction;
-	message: string;
-	overpaid_cash_requires_drawer?: boolean;
-}
-
-export interface OrderModifyPreviewRequest {
-	order: Order;
-	expectedRevision?: number;
-	clientEditSessionId?: string;
-}
-
-export interface OrderModifyCommitRequest
-	extends OrderModifyPreviewRequest {
-	confirmedPaymentImpact?: OrderModifyPaymentAction;
-}
-
-export interface OrderModifyPreviewResponse {
-	order: Order;
-	paymentImpact: OrderModifyPaymentImpact;
-	requiresConfirmation: boolean;
-}
-
-export interface OrderModifyCommitResponse
-	extends OrderModifyPreviewResponse {
-	paymentAction: OrderModifyPaymentAction;
-	didRefund: boolean;
-	didVoidPendingCharges: boolean;
-	cashPayoutAmount?: number;
-}
 
 export interface Promotion {
 	id?: number;
@@ -505,6 +467,41 @@ export interface PromotionScheduleDetails {
 
 // Printer Interfaces
 
+export interface Printer {
+	printer_id: string; // printer's unique identifier
+	interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
+	model?: string; // Printer model name
+	mode: string; // kitchen, pos, kitchen + pos
+}
+
+export interface ReceiptTemplate {
+	template_id: number;
+	franchise_id: number;
+	purpose: string;
+	template_name: string;
+	receipt_layout: ReceiptLayout[];
+}
+
+export interface ReceiptLayout {
+	layout_id: number;
+	template_id: number;
+	component_id: number;
+	display_order: number;
+	properties: JSON;
+}
+
+export interface ReceiptComponent {
+	component_id: number;
+	component_type: string;
+	name: string;
+	default_properties: JSON;
+}
+
+export interface ReceiptComponentProps {
+	order: Order;
+	layout: ReceiptLayout; // contains the properties & metadata
+	component: ReceiptComponent; // contains the default_properties
+}
 
 export interface Error {
 	message: string;
@@ -512,6 +509,16 @@ export interface Error {
 	level: "info" | "warning" | "error";
 }
 
+export interface StarPrinterSpecs {
+	SeriesName: string;
+	dpi: number;
+	maxWidth: number;
+}
+
+export interface SavedPrinterPreference {
+	printer: Printer;
+	layout: ReceiptTemplate;
+}
 
 export interface MetricRequest {
 	franchiseId: number;
@@ -578,20 +585,20 @@ export interface MetricStats {
 export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
-	| {
-		id: number;
-		metricId: number;
-		type: "graph";
-		title: string;
-		propertyIndex: number;
-		stat: MetricStatsProperty;
-	}
-	| {
-		id: number;
-		metricId: number;
-		type: "list";
-		title: string;
-	};
+  | {
+    id: number;
+    metricId: number;
+    type: "graph";
+    title: string;
+    propertyIndex: number;
+    stat: MetricStatsProperty;
+  }
+  | {
+    id: number;
+    metricId: number;
+    type: "list";
+    title: string;
+  };
 
 export interface RawStats {
 	min: number;
@@ -652,7 +659,6 @@ export interface RecommendationRequest {
 export interface RecommendationResult {
 	item: OrderItem;
 	base_item_id: number;
-	description?: string | null;
 	final_score?: number;
 	score?: number;
 	probability?: number;
@@ -712,169 +718,4 @@ export interface DeviceError {
 	payload: DeviceErrorPayload;
 	critical: boolean;
 	created_at: string;
-}
-
-
-
-
-
-export interface DrawerTransaction {
-	id: number;
-	sessionId: number;
-	amount: number;
-	type: "deposit" | "withdrawal";
-	note?: string;
-	createdAt: string;
-}
-
-export interface DrawerReportData {
-	session: PastSession;
-	transactions: DrawerTransaction[];
-	charges: Charge[];
-}
-
-
-
-// for universal commands that shall be called for both star and epson printers
-export interface PrinterActions {
-	onConnect: () => {},
-	onDisconnect: () => {},
-	onStatusCheck: () => {},
-	onError: () => {},
-	onPrint: () => {},
-	getDeviceInfo: () => {}
-	getDeviceStatus: () => {}
-}
-
-
-export interface Printer {
-	id: string;
-	name: string;
-	device: unknown; // StarPrinter | DeviceInfo, object on which we print
-	provider: "star" | "epson";
-	PrinterConfig: PrinterInfo;
-}
-
-export interface PrinterInfo {
-	interfaceType: "LAN" | "BT" | "USB";
-
-	acceptsAutoPrint: boolean;
-	acceptsManualPrint: boolean;
-	acceptedCategoryIds?: number[]; // if no category ids are provided, all categories are accepted
-
-	isRegisterPrinter: boolean;
-	isKitchenPrinter: boolean;
-	isConnnected: boolean;
-
-
-	dpi: number;
-	verticalScale: number; // how much to vertically strech the receipt image
-	threshold: number
-	effectDiffussion: boolean | null; // null if epson
-	model: string
-
-	status: string;
-	error: string | null;
-}
-
-
-
-export interface DrawerTransaction {
-	id: number;
-	sessionId: number;
-	amount: number; // always positive, cents
-	type: "deposit" | "withdrawal";
-	note?: string;
-	createdAt: string;
-}
-
-export interface PastSession {
-	id: number;
-	locationId: number;
-	status: "closed";
-	startingCashAmount: number;
-	openedAt: string;
-	closedAt: string;
-	expectedCashAmount: number;
-	actualCashAmount: number;
-	varianceAmount: number;
-}
-
-export interface PastSessionDetails {
-	transactions: DrawerTransaction[];
-	charges: Charge[];
-}
-
-
-export interface ReceiptStyle {
-	body: {
-		show_prices: boolean;
-		compact_view: boolean;
-		show_modifiers: boolean;
-		show_item_notes: boolean;
-	},
-	footer: {
-		show_tax: boolean;
-		show_tip: boolean;
-		show_service_fee: boolean;
-
-		custom_message: string;
-
-		show_subtotal: boolean;
-		show_grand_total: boolean;
-
-		show_suggested_tips: boolean;
-		suggested_tip_percentages: number[];
-	},
-	global: {
-		font_family: string;
-		base_font_size: "small" | "medium" | "large";
-		text_alignment: string; // left middle or right
-		// should probably add global boldness values
-	},
-	header: {
-		show_logo: boolean;
-		show_time_info: boolean;
-		show_order_number: boolean;
-		order_number_style: string;
-		show_customer_name: boolean;
-	}
-}
-
-export interface PrintJob {
-	id: string; // generated on object init
-	data: {
-		type: "order" | "drawer" | "action"
-		body: Order | DrawerReportData | Action
-	}
-	stuff: {
-		uri: string;
-		componentLayoutCompleted: boolean;
-		attempt: number;
-	}
-	receiptStyle: ReceiptStyle; // for styling receipt component
-	status: "pending" | "capturing" | "captured" | "printing" | "completed" | "failed";
-	error: string | null;
-	targetPrinterId: string;
-}
-
-interface Action {
-	action_name: string;
-	parent_printer_vendor: "star" | "epson";
-	parent_printer_mode: "kitchen" | "register" | "any";
-}
-
-interface Payload {
-	data: {
-		type: "order" | "drawer" | "action";
-		body: Order | DrawerReportData | Action;
-	}
-	diff?: Order | DrawerReportData;
-	diffType?: "add" | "correct";
-}
-
-export interface PrintRequest {
-	payload: Payload;
-	source: "auto" | "manual";
-	requestedStyle: "customer" | "kitchen" | "merchant";
 }
