@@ -6,7 +6,6 @@ import {
 } from "@zorgo/native/utils/androidBlePermissions";
 import {
   SessionStore,
-  PrinterStore,
   DeviceStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
@@ -19,22 +18,12 @@ export function initClientsWithNoDeps() {
   useEffect(() => {
     let shuttingDownPrinters = false;
 
-    const disconnectPrinters = () => {
-      if (shuttingDownPrinters) return;
-      shuttingDownPrinters = true;
-      void PrinterStore.getState().disconnectAllPrinters().finally(() => {
-        shuttingDownPrinters = false;
-      });
-    };
 
-    const appStateSubscription = AppState.addEventListener("change", (state) => {
-      if (state === "background" || state === "inactive") {
-        disconnectPrinters();
-      }
-    });
+
+
 
     const init = async () => {
-      
+
       // set up the promo change modal listener
       useCartStore.getState().setOnBestPromoChange((promo) => {
         openPromoChangeModal(promo);
@@ -69,14 +58,11 @@ export function initClientsWithNoDeps() {
       } catch (error) {
         console.error("Permission request error:", error);
       }
-      PrinterStore.getState().initialize();
     };
 
     void init();
 
     return () => {
-      appStateSubscription.remove();
-      disconnectPrinters();
       SessionStore.getState().cleanup();
     };
   }, []);

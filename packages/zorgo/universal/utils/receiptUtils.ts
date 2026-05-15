@@ -32,14 +32,14 @@ export const sizeStyles = {
 	large: {
 		container: "p-6 gap-4",
 		orderNumber: "text-5xl",
-		headerText: "text-base",
-		itemName: "text-lg font-semibold",
-		itemQuantity: "text-lg",
-		modifier: "text-base",
-		notes: "text-base italic",
-		price: "text-lg",
+		headerText: "text-lg",
+		itemName: "text-2xl font-semibold",
+		itemQuantity: "text-2xl",
+		modifier: "text-xl",
+		notes: "text-xl italic",
+		price: "text-xl",
 		total: "text-xl font-bold",
-		footer: "text-base",
+		footer: "text-xl",
 	},
 };
 

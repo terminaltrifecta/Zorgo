@@ -1,6 +1,5 @@
-import { useEffect } from "react";
 import { Redirect } from "expo-router";
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   SessionStore,
   DeviceStore,
@@ -9,9 +8,8 @@ import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
   LocationStore,
-  ReceiptStore,
 } from "@zorgo/universal/store";
-import { ReceiptSchema } from "@zorgo";
+import { Order, ReceiptStyle, testOrder } from "@zorgo";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
 import { usePosActivationPolling } from "./mount/usePosActivationPolling";
 import { usePosFranchiseStores } from "./mount/usePosFranchiseStores";
@@ -20,7 +18,9 @@ import { usePosLocationAccess } from "./mount/usePosLocationAccess";
 import { usePosLocationStores } from "./mount/usePosLocationStores";
 import { usePosLogging } from "./mount/usePosLogging";
 import { initClientsWithNoDeps } from "./mount/usePosRuntimeBootstrap";
-import { openPromoChangeModal } from "./ModalMounter";
+import ReceiptDebug from "./ReceiptDebug";
+import useStartPrinters from "./mount/useStartPrinters";
+
 
 export function Mount() {
 
@@ -38,12 +38,12 @@ export function Mount() {
     (state) => state.selectedLocation?.location_id,
   );
   const orders = useOrderStore((state) => state.orders);
-  const receipts = ReceiptStore((state) => state.receipts);
-  const activeReceiptConfig = ReceiptStore(
-    (state) => state.activeReceipt.config,
-  );
+
+
+
 
   const timeInitialized = useGetTimeInitialized();
+
 
   // ======= hooks =======
   initClientsWithNoDeps();
@@ -74,6 +74,9 @@ export function Mount() {
     locationId,
   });
 
+  useStartPrinters({ franchiseId });
+
+
   // links locationId from LocationStore to OrderStore
   usePosLocationStores(locationId);
 
@@ -92,15 +95,10 @@ export function Mount() {
         <Redirect href="/settings" />
       )}
       <PosHiddenPrintSurfaces />
+      {__DEV__ && <ReceiptDebug />}
+
     </>
   );
 }
 
 export default Mount;
-/**
- * 
- * <PosHiddenPrintSurfaces
-        orderInQuestion={null}
-        receiptConfig={null}
-      />
- */

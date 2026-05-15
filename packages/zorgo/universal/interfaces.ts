@@ -407,6 +407,7 @@ export interface Order {
 	tax?: number;
 	service_fee?: number;
 	discount?: number;
+	tip?: number;
 	meta?: OrderMeta;
 	revision?: number;
 	updated_at?: Date | string;
