@@ -13,6 +13,7 @@ import {
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
 import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
+import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
@@ -349,15 +350,30 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
-        <VisibilityPolicyEditor
-          baseItemId={originalItem?.base_item_id}
-          categoryId={originalItem?.category_id}
-          targetName={workingItem.name || "this item"}
-        />
 
         {/* Image Upload Section */}
         {originalItem && (
           <ItemImageUpload baseItemId={originalItem.base_item_id} />
+        )}
+
+        {/* Base Components Section (single-variant items) */}
+        {originalItem && numVariants === 1 && (
+          <div className="grid gap-4">
+            <h2 className="font-bold text-xl">Base Components</h2>
+            <p className="text-white/60 text-sm">
+              Components included in this item by default.
+            </p>
+            <ComponentPicker
+              components={workingItem.variants[0]?.components ?? []}
+              onChange={(components) => {
+                const variant = workingItem.variants[0]!;
+                setWorkingData({
+                  ...workingItem,
+                  variants: [{ ...variant, components }],
+                });
+              }}
+            />
+          </div>
         )}
 
         {/* Variants Section */}

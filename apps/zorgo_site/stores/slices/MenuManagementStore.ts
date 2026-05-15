@@ -72,6 +72,9 @@ interface MenuManagementState {
   updateComponent: (component: Component) => Promise<void>;
   deleteComponent: (componentId: number) => Promise<void>;
 
+  // item_components (recipe: which components are in a variant)
+  syncItemComponents: (itemId: number, components: Component[]) => Promise<void>;
+
   listVisibilityConditionGroups: (
     franchiseId?: number,
   ) => Promise<VisibilityConditionGroup[]>;
@@ -317,16 +320,21 @@ const MenuManagementStore = create<MenuManagementState>()(
           name: itemVariant.name,
           price: itemVariant.price,
           base_item_id: baseItemId,
-        }) // gotta add support for components soon
+        })
         .select()
         .single();
+
+      if (!error && data && itemVariant.components && itemVariant.components.length > 0) {
+        await get().syncItemComponents(data.item_id, itemVariant.components);
+      }
+
       get().wasCallSuccessful(
         "createItemVariant",
         () => {
           if (data) {
             const newVariant: ItemVariant = {
               ...data,
-              components: [],
+              components: itemVariant.components || [],
               rules: [],
             };
 
@@ -349,6 +357,11 @@ const MenuManagementStore = create<MenuManagementState>()(
         .eq("item_id", itemVariant.item_id)
         .select()
         .single();
+
+      if (!error && data) {
+        await get().syncItemComponents(itemVariant.item_id, itemVariant.components || []);
+      }
+
       get().wasCallSuccessful(
         "updateItemVariant",
         () => {
@@ -359,7 +372,7 @@ const MenuManagementStore = create<MenuManagementState>()(
 
             const updatedVariant: ItemVariant = {
               ...data,
-              components: existingVariant?.components || [],
+              components: itemVariant.components || [],
               rules: existingVariant?.rules || [],
             };
             MenuStore.getState().updateVariant(updatedVariant, baseItemId);
@@ -705,6 +718,35 @@ const MenuManagementStore = create<MenuManagementState>()(
         error,
         data,
       );
+    },
+
+    syncItemComponents: async (itemId: number, components: Component[]) => {
+      await supabase.from("item_components").delete().eq("item_id", itemId);
+
+      if (components.length > 0) {
+        const rows = components.map((c) => ({
+          item_id: itemId,
+          component_id: c.id,
+          servings_per_item: c.servings_per_item ?? 1,
+        }));
+        const { error } = await supabase.from("item_components").insert(rows);
+        if (error) {
+          console.error("[MENU MANAGEMENT] Failed to sync item_components:", error);
+          return;
+        }
+      }
+
+      // Reflect the updated components in local state
+      const ms = MenuStore.getState();
+      const base = ms.items.find((i) =>
+        i.variants?.some((v) => v.item_id === itemId),
+      );
+      if (base) {
+        const updatedVariants = base.variants.map((v) =>
+          v.item_id === itemId ? { ...v, components } : v,
+        );
+        ms.updateItem({ ...base, variants: updatedVariants });
+      }
     },
 
     listVisibilityConditionGroups: async (passedFranchiseId) => {
