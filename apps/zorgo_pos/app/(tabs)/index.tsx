@@ -20,6 +20,7 @@ import {
     BrandingStore,
     localDayOrderBounds,
     LocationStore,
+    supabase,
 } from "@zorgo/universal";
 import { SessionStore } from "@zorgo/native/store";
 import { GoogleCircleSolid, MapPin } from "iconoir-react-native";
@@ -38,7 +39,6 @@ export default function Index() {
     const endDate = useOrderStore((state) => state.endDate);
     const sessionUser = SessionStore((state) => state.user);
     const device = LocationStore((state) => state.device);
-    const supabaseClient = LocationStore((state) => state.supabaseClient);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
     const locationId = selectedLocation?.location_id ?? null;
@@ -108,7 +108,7 @@ export default function Index() {
     // make sure we still refresh orders at least once.
     useEffect(() => {
         if (!locationId) return;
-        const { data } = supabaseClient.auth.onAuthStateChange((event) => {
+        const { data } = supabase.auth.onAuthStateChange((event) => {
             if (
                 event !== "SIGNED_IN" &&
                 event !== "TOKEN_REFRESHED" &&
@@ -126,7 +126,7 @@ export default function Index() {
         return () => {
             data.subscription.unsubscribe();
         };
-    }, [locationId, activeOrders.length, pastOrders.length, refreshOrdersForRange, supabaseClient]);
+    }, [locationId, activeOrders.length, pastOrders.length, refreshOrdersForRange]);
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
     if (!hasSelectedLocation || (sessionUser == null && device == null)) {

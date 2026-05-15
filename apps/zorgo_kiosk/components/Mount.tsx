@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { View, PermissionsAndroid, Platform } from "react-native";
 import { SessionStore, DeviceStore } from "@zorgo/native/store";
-import { supabase } from "@zorgo/native/utils/supabase";
 import { collectKioskHealthChecks } from "@zorgo/native/utils/kioskHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
@@ -34,8 +33,6 @@ export function Mount() {
 	*/
   useEffect(() => {
     const init = async () => {
-      LocationStore.getState().setSupabaseClient(supabase);
-      LogStore.getState().setSupabaseClient(supabase);
       SessionStore.setState({ timeInitialized: new Date() });
       await DeviceStore.getState().initialize("kiosk");
       if (DeviceStore.getState().status === "unverified") {
@@ -129,7 +126,6 @@ export function Mount() {
       visibilityMode: "runtime",
     });
     BrandingStore.getState().initialize();
-    ReceiptStore.getState().setSupabaseClient(supabase);
     ReceiptStore.getState().initialize().catch(console.error);
   }, [franchiseId]);
 

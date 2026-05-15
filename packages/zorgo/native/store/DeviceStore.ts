@@ -9,12 +9,14 @@ import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import {
 	clearStoredActivationState,
 	createActivationRequest,
+	clearPendingDeviceSecret,
 	deleteDeviceSecret,
 	generateDeviceSecret,
 	getActivationStatus,
 	getDeviceSecret,
 	getStoredActivationState,
-	setDeviceSecret,
+	promotePendingDeviceSecret,
+	setPendingDeviceSecret,
 	setStoredActivationState,
 	sha256Hex,
 	type DeviceActivationState,
@@ -140,13 +142,14 @@ const useDeviceStore = create<DeviceState>()(
 					return activation;
 				}
 
-				let deviceSecret = await getDeviceSecret();
-				if (!deviceSecret || forceNew) {
-					deviceSecret = generateDeviceSecret();
-					await setDeviceSecret(deviceSecret);
+				const savedDeviceSecret = await getDeviceSecret();
+				let activationSecret = savedDeviceSecret;
+				if (!activationSecret || forceNew) {
+					activationSecret = generateDeviceSecret();
+					await setPendingDeviceSecret(activationSecret);
 				}
 
-				const deviceSecretHash = await sha256Hex(deviceSecret);
+				const deviceSecretHash = await sha256Hex(activationSecret);
 				const deviceName = DeviceInfo.getModel();
 				const nextActivation = await createActivationRequest({
 					androidId,
@@ -173,6 +176,7 @@ const useDeviceStore = create<DeviceState>()(
 				set({ activation: nextActivation });
 
 				if (nextStatus === "approved" || nextStatus === "claimed") {
+					await promotePendingDeviceSecret();
 					await get().verifyDevice();
 				}
 
@@ -184,6 +188,7 @@ const useDeviceStore = create<DeviceState>()(
 				if (dropSecret) {
 					await deleteDeviceSecret();
 				}
+				await clearPendingDeviceSecret();
 				set({ activation: null });
 			},
 		}),

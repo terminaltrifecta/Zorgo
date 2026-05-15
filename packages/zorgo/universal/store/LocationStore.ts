@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import { User, SupabaseClient } from "@supabase/supabase-js";
-import { supabase, supabase as universalSupabase } from "../utils/supabase";
+import { User } from "@supabase/supabase-js";
+import { supabase } from "../utils/supabase";
 import { DeviceRecord, Franchise, Location } from "../interfaces";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
@@ -11,7 +11,6 @@ interface LocationState {
 	locations: Location[];
 	franchises: Franchise[];
 	forceClose: boolean | null;
-	supabaseClient: SupabaseClient;
 	logLevel: number;
 
 	device: DeviceRecord | null;
@@ -21,7 +20,6 @@ interface LocationState {
 	fetchLocations: () => Promise<Location[]>;
 	refreshAccessContext: () => Promise<Location[]>;
 
-	setSupabaseClient: (client: SupabaseClient) => void;
 	initialize: ({
 		device,
 		user,
@@ -70,24 +68,19 @@ interface LocationState {
 export const useLocationStore = create<LocationState>()(
 	persist(
 		devtools((set, get) => ({
-			logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
-			selectedLocation: null,
+		logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
+		selectedLocation: null,
 
-			franchises: [],
+		franchises: [],
 
-			user: undefined,
-			franchiseId: undefined,
-			device: null,
+		user: undefined,
+		franchiseId: undefined,
+		device: null,
 
-			forceClose: null,
-			locations: [],
-			supabaseClient: universalSupabase,
+		forceClose: null,
+		locations: [],
 
-			setSupabaseClient: (client: SupabaseClient) => {
-				set({ supabaseClient: client });
-			},
-
-			refreshAccessContext: async () => {
+		refreshAccessContext: async () => {
 				const locations = await get().fetchLocations();
 				await get().syncSelectedLocation();
 				return locations;
@@ -230,7 +223,7 @@ export const useLocationStore = create<LocationState>()(
 
 			// requires locationId
 			fetchForceClose: async () => {
-				const client = get().supabaseClient;
+				const client = supabase;
 				const { data, error } = await client
 					.from("locations")
 					.select("force_close")
@@ -243,7 +236,7 @@ export const useLocationStore = create<LocationState>()(
 
 			// requires locationId
 			setForceClose: async (value: boolean) => {
-				const client = get().supabaseClient;
+				const client = supabase;
 				const { data, error } = await client
 					.from("locations")
 					.update({ force_close: value })
@@ -255,7 +248,7 @@ export const useLocationStore = create<LocationState>()(
 			},
 
 			getLocationsByUser: async () => {
-				const client = get().supabaseClient;
+				const client = supabase;
 				const userId = get().user?.id;
 				const deviceLocationId = get().device?.location_id;
 
@@ -312,7 +305,7 @@ export const useLocationStore = create<LocationState>()(
 			getLocationsById: async () => {
 				const { logLevel } = get();
 				const deviceLocationId = get().device?.location_id;
-				const client = get().supabaseClient;
+				const client = supabase;
 
 				const { data: location, error: locationIdError } = await client
 					.from("locations")
@@ -340,7 +333,7 @@ export const useLocationStore = create<LocationState>()(
 
 			// Get locations by franchise ID
 			getLocationsByFranchise: async (franchiseId: number) => {
-				const client = get().supabaseClient;
+				const client = supabase;
 
 				const { data, error } = await client
 					.from("locations")
@@ -417,7 +410,7 @@ export const useLocationStore = create<LocationState>()(
 				locationId: number,
 				updates: Partial<Location>,
 			) => {
-				const client = get().supabaseClient;
+				const client = supabase;
 
 				// Remove location_name if present (public schema uses 'name')
 				const { location_name, ...cleanUpdates } = updates as any;
@@ -456,7 +449,7 @@ export const useLocationStore = create<LocationState>()(
 				franchiseId: number,
 				locationData: Partial<Location>,
 			) => {
-				const client = get().supabaseClient;
+				const client = supabase;
 				let userId = get().user?.id;
 
 				// 1. Ensure User is authenticated
@@ -519,7 +512,7 @@ export const useLocationStore = create<LocationState>()(
 
 			// Delete a location
 			deleteLocation: async (locationId: number) => {
-				const client = get().supabaseClient;
+				const client = supabase;
 
 				// Ensure user is initialized (for RLS to work)
 				const {
@@ -574,7 +567,7 @@ export const useLocationStore = create<LocationState>()(
 				role: string,
 				locationId: number | null,
 			) => {
-				const client = get().supabaseClient;
+				const client = supabase;
 				const franchiseId = get().franchiseId;
 				const currentUserId = get().user?.id;
 
@@ -619,7 +612,7 @@ export const useLocationStore = create<LocationState>()(
 			 * Should only be called if a user exists
 			 */
 			getFranchises: async () => {
-				const client = get().supabaseClient;
+				const client = supabase;
 				let userId = get().user?.id;
 
 				// If we don't have a user yet, try to hydrate from Supabase auth.
@@ -717,7 +710,7 @@ export const useLocationStore = create<LocationState>()(
 				franchiseId: number,
 				updates: Partial<Franchise>,
 			) => {
-				const client = get().supabaseClient;
+				const client = supabase;
 
 				// Only send fields that exist in the database
 				const dbUpdates: Record<string, any> = {};

@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import {
     getOrderMethod,
     Order,
@@ -28,8 +29,6 @@ import {
 
 } from "iconoir-react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { PrinterStore } from "@zorgo/native/store";
-
 
 
 interface OrderDetailProps {
@@ -95,8 +94,6 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
     const isActiveOrder = props.order.order_status !== 2;
 
     const charges = props.order?.charges ?? [];
-
-    const processor = PrinterStore.getState().processor;
 
     const [headerRowHeight, setHeaderRowHeight] = useState(0);
     const contentHeight = headerRowHeight > 0 ? Math.round(headerRowHeight * 0.7) : undefined;
@@ -174,38 +171,16 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                             </View>
 
                             <OrderDetailHeaderButton
-                                onPress={() => processor.enqueue(
-                                    {
-                                        payload:
-                                        {
-                                            data: {
-                                                type: "order",
-                                                body: props.order
-                                            },
-                                        },
-                                        source: "manual",
-                                        requestedStyle: "customer"
-                                    })}
+                                onPress={() => addToPrintQueue(props.order, true)}
                                 icon={icons.printer}
                                 label="Customer Receipt"
                                 height={contentHeight}
                             />
 
                             <OrderDetailHeaderButton
-                                onPress={() => processor.enqueue(
-                                    {
-                                        payload:
-                                        {
-                                            data: {
-                                                type: "order",
-                                                body: props.order
-                                            },
-                                        },
-                                        source: "manual",
-                                        requestedStyle: "merchant"
-                                    })}
+                                onPress={() => addToPrintQueue(props.order, true)}
                                 icon={icons.printer}
-                                label="Kitchen Receipt"
+                                label="Print Bill"
                                 height={contentHeight}
                             />
 

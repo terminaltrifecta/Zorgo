@@ -1,0 +1,25 @@
+name: Enforce native import boundary
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fail if web apps import from @zorgo/native
+        run: |
+          # These apps are Next.js / web-only and must never import native code.
+          WEB_DIRS="apps/zorgo_site apps/zorgo_backend apps/restaurants"
+          PATTERN='@zorgo/native'
+          FOUND=$(grep -r --include="*.ts" --include="*.tsx" --include="*.js" "$PATTERN" $WEB_DIRS 2>/dev/null || true)
+          if [ -n "$FOUND" ]; then
+            echo "ERROR: web-app code imports from @zorgo/native — this will break server/web bundles:"
+            echo "$FOUND"
+            exit 1
+          fi
+          echo "OK: no @zorgo/native imports found in web apps."
