@@ -13,6 +13,7 @@ import {
 import useLogStore from "@zorgo/universal/store/LogStore";
 import useStripeStore from "@zorgo/native/store/StripeStore";
 import { PrinterStore } from "@zorgo/native/store";
+import { Printer } from "@zorgo/universal/interfaces";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -40,11 +41,16 @@ function getSignalColor(value: boolean | null, checked: boolean): string {
 export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
+	const discoveredPrinters = PrinterStore.getState().printers;
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
+	const connectedPrinters = Array.from(PrinterStore.getState().printers.entries()).filter(([_, printer]) => printer.info.isConnnected);
 
 	const [now, setNow] = useState(new Date());
 	const everConnectedPrinters = useRef<Set<string>>(new Set());
-
+	const connectedSet = useMemo(
+		() => new Set(connectedPrinters.map((printer: any) => printer.id)),
+		[connectedPrinters],
+	);
 	const isConnectivityChecked = connectivityStatus.lastChecked !== null;
 
 	useEffect(() => {
@@ -54,7 +60,11 @@ export default function AppStatusBar() {
 		return () => clearInterval(timer);
 	}, []);
 
-
+	useEffect(() => {
+		for (const p of connectedPrinters) {
+			everConnectedPrinters.current.add(p.id);
+		}
+	}, [connectedPrinters]);
 
 	return (
 		<View style={{ paddingTop: insets.top }} className="bg-black">
@@ -92,7 +102,28 @@ export default function AppStatusBar() {
 						strokeWidth={ICON_STROKE}
 						color={stripeConnectedReader ? COLOR_GREEN : COLOR_RED}
 					/>
+					{Array.from(discoveredPrinters.entries()).map(([id, printer]: [string, Printer], index: number) => {
+						const printerId = String(
+							id || "",
+						);
+						const wasConnected = everConnectedPrinters.current.has(printerId);
+						const isConnected = connectedSet.has(printerId);
+						const color = isConnected
+							? COLOR_GREEN
+							: wasConnected
+								? COLOR_RED
+								: COLOR_GRAY;
 
+						return (
+							<PrinterIcon
+								key={printerId || `printer-${index}`}
+								width={ICON_SIZE}
+								height={ICON_SIZE}
+								strokeWidth={ICON_STROKE}
+								color={color}
+							/>
+						);
+					})}
 				</View>
 			</View>
 		</View>

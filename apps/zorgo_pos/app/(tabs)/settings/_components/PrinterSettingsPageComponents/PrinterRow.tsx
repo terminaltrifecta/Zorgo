@@ -1,59 +1,28 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { View, Text, Switch } from "react-native";
-import { Printer } from "@zorgo/universal/interfaces";
 import { useSharedValue, withSpring, useAnimatedStyle } from "react-native-reanimated";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { Printer as PrinterIcon, NavArrowUp, NavArrowDown, Plus } from "iconoir-react-native";
 import Animated from "react-native-reanimated";
-import usePrinterStore from "@zorgo/native/store/PrinterStore"; // adjust path
+import usePrinterStore from "@zorgo/native/store/PrinterStore";
 import NumericSlider from "./NumericSlider";
+import { Printer as PrinterDevice } from "@zorgo/native/store/PrinterUtils/Printer";
+import { PrinterInfo, PrinterInfoProperty } from "@zorgo/universal/interfaces";
 
-type SettingConfig = {
-    key: string;
-    label: string;
-    type: 'boolean' | 'number' | 'readonly' | 'object';
-    value: any;
-    min?: number;
-    max?: number;
-    step?: number;
-    path: string[]; // path to nested property
+type PrinterInfoEntry = [keyof PrinterInfo, PrinterInfoProperty];
+
+const printerInfoEntries = (info: PrinterInfo): PrinterInfoEntry[] => {
+    return Object.entries(info) as PrinterInfoEntry[];
 };
 
-export default function PrinterRow({ printer }: { printer: Printer }) {
+export default function PrinterRow({ printer }: { printer: PrinterDevice }) {
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const height = useSharedValue(0);
     const opacity = useSharedValue(0);
+    const updatePrinter = usePrinterStore((state) => state.updatePrinter);
+    const connectPrinter = usePrinterStore((state) => state.connectPrinter);
 
-
-    // Define your settings configuration
-    const settings: SettingConfig[] = [
-        { key: 'provider', label: 'Provider', type: 'readonly', value: printer.provider, path: ['provider'] },
-        { key: 'interfaceType', label: 'Interface', type: 'readonly', value: printer.PrinterConfig.interfaceType, path: ['PrinterConfig', 'interfaceType'] },
-        { key: 'connected', label: 'Connected', type: 'readonly', value: printer.PrinterConfig.connected, path: ['PrinterConfig', 'connected'] },
-        { key: 'name', label: 'Name', type: 'readonly', value: printer.name, path: ['name'] },
-        { key: 'acceptsAutoPrint', label: 'Auto Print', type: 'boolean', value: printer.PrinterConfig.acceptsAutoPrint, path: ['PrinterConfig', 'acceptsAutoPrint'] },
-        { key: 'acceptsManualPrint', label: 'Manual Print', type: 'boolean', value: printer.PrinterConfig.acceptsManualPrint, path: ['PrinterConfig', 'acceptsManualPrint'] },
-        { key: 'kitchen', label: 'Kitchen Role', type: 'boolean', value: printer.PrinterConfig.roles.kitchen, path: ['PrinterConfig', 'roles', 'kitchen'] },
-        { key: 'register', label: 'Register Role', type: 'boolean', value: printer.PrinterConfig.roles.register, path: ['PrinterConfig', 'roles', 'register'] },
-        { key: 'dpi', label: 'DPI', type: 'number', value: printer.PrinterConfig.profile.dpi, min: 200, max: 600, step: 100, path: ['PrinterConfig', 'profile', 'dpi'] },
-        { key: 'verticleScale', label: 'Vertical Scale', type: 'number', value: printer.PrinterConfig.profile.verticleScale, min: 0.5, max: 2, step: 0.1, path: ['PrinterConfig', 'profile', 'verticleScale'] },
-    ];
-
-    const handleUpdate = useCallback(
-        (path: string[], value: unknown) => {
-            usePrinterStore.getState().updatePrinter(printer.id, (draft) => {
-                let cur: any = draft;
-                for (let i = 0; i < path.length - 1; i++) {
-                    cur = cur[path[i]!];
-                }
-                cur[path[path.length - 1]!] = value;
-            });
-        },
-        [printer.id],
-    );
-
-
-    const DROPDOWN_HEIGHT = settings.length * 64; // 64px per row
+    const DROPDOWN_HEIGHT = printerInfoEntries(printer.info).length * 64;
 
     const SPRING_CONFIG = {
         damping: 25,
@@ -75,39 +44,70 @@ export default function PrinterRow({ printer }: { printer: Printer }) {
         height: Math.max(0, height.value),
         opacity: opacity.value,
         overflow: 'hidden',
+        flexDirection: 'column',
     }));
 
-    const renderSettingControl = (setting: SettingConfig) => {
-        switch (setting.type) {
-            case 'boolean':
+    function onValChange(key: keyof PrinterInfo, value: PrinterInfoProperty["value"]) {
+        updatePrinter(printer.id, {
+            [key]: { value },
+        } as Partial<PrinterInfo>);
+    }
+
+    function renderPropertyControl(key: keyof PrinterInfo, property: PrinterInfoProperty) {
+        switch (property.type) {
+            case "boolean":
                 return (
                     <Switch
-                        value={setting.value}
-                        onValueChange={(val) => handleUpdate(setting.path, val)}
+                        value={Boolean(property.value)}
+                        onValueChange={(nextValue) => onValChange(key, nextValue)}
                     />
                 );
-            case 'number':
+            case "number":
+                if (
+                    typeof property.value !== "number" ||
+                    typeof property.min !== "number" ||
+                    typeof property.max !== "number" ||
+                    typeof property.step !== "number"
+                ) {
+                    return <Text className="text-white/60">Invalid config</Text>;
+                }
+
                 return (
                     <NumericSlider
-                        label={setting.label}
-                        unitSuffix={"inches "}
-                        value={setting.value}
-                        min={setting.min!}
-                        max={setting.max!}
-                        step={setting.step!}
-                        onCommit={() => handleUpdate(setting.path, setting.value)}
+                        label={property.name}
+                        min={property.min}
+                        max={property.max}
+                        step={property.step}
+                        value={property.value}
+                        onCommit={(nextValue) => onValChange(key, nextValue)}
+                        unitSuffix=""
                     />
                 );
-            case 'readonly':
+            case "readonly":
                 return (
-                    <Text className="text-white/60 text-[18px] italic">
-                        {String(setting.value)}
+                    <Text className="text-white/70 text-[16px]">
+                        {property.value == null ? "None" : String(property.value)}
                     </Text>
                 );
+            case "number_array":
+            case "object":
             default:
-                return null;
+                return (
+                    <Text className="text-white/70 text-[16px]">
+                        {JSON.stringify(property.value)}
+                    </Text>
+                );
         }
-    };
+    }
+
+    async function handleActionPress() {
+        if (printer.info.isConnnected.value) {
+            setDropdownOpen(!dropdownOpen);
+            return;
+        }
+
+        await connectPrinter(printer.id);
+    }
 
     return (
         <View className="flex flex-col">
@@ -116,24 +116,20 @@ export default function PrinterRow({ printer }: { printer: Printer }) {
                     <PrinterIcon
                         width={40}
                         height={40}
-                        color={printer.PrinterConfig.connected ? "green" : "red"}
+                        color={printer.info.isConnnected.value ? "green" : "red"}
                     />
                 </View>
                 <View className="justify-center" style={{ flex: 5 }}>
                     <Text className="text-white text-[24px] font-semibold">
-                        {printer.name} - {printer.PrinterConfig.interfaceType}
+                        {printer.name} - {String(printer.info.interfaceType.value)}
                     </Text>
                 </View>
                 <AnimatedButton
                     className="justify-center items-center"
-                    onPress={
-                        printer.PrinterConfig.connected ?
-                            () => setDropdownOpen(!dropdownOpen) :
-                            () => handleUpdate(['PrinterConfig', 'connected'], true)
-                    }
+                    onPress={handleActionPress}
                     style={{ flex: 1 }}
                 >
-                    {printer.PrinterConfig.connected ?
+                    {printer.info.isConnnected.value ?
                         dropdownOpen ? (
                             <NavArrowUp width={32} height={32} color="white" />) :
                             (<NavArrowDown width={32} height={32} color="white" />)
@@ -143,21 +139,23 @@ export default function PrinterRow({ printer }: { printer: Printer }) {
                 </AnimatedButton>
             </View>
 
-            <Animated.View style={animatedStyle} className="flex flex-col w-full bg-white/10">
-                {settings.map((setting, index) => (
+            <Animated.View style={animatedStyle} className="flex flex-col w-full bg-white/10"
+            >
+                {printerInfoEntries(printer.info).map(([key, value], index) => (
                     <View
-                        key={setting.key}
-                        className={`w-full flex flex-row h-16 items-center px-4 ${index % 2 === 0 ? 'bg-white/5' : 'bg-black/5'
-                            }`}
+                        key={key}
+                        style={{ minHeight: 64 }}
+                        className={`w-full flex flex-row items-center px-4 
+                            ${index % 2 === 0 ? 'bg-white/5' : 'bg-black/5'}`}
                     >
                         <View className="justify-center" style={{ flex: 2 }}>
                             <Text className="text-white text-[18px] font-semibold">
-                                {setting.label}
+                                {key}
                             </Text>
                         </View>
 
                         <View className="justify-center items-end" style={{ flex: 2 }}>
-                            {renderSettingControl(setting)}
+                            {renderPropertyControl(key, value)}
                         </View>
                     </View>
                 ))}

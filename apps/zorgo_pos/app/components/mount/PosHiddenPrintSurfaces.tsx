@@ -16,79 +16,116 @@ export function PosHiddenPrintSurfaces() {
   const ref = useRef<ViewShot>(null);
   const currentJobId = PrinterStore((state) => state.currentJobId);
   const currentJob = PrinterStore((state) => state.jobs.get(currentJobId ?? ""));
-  const [layoutCompleted, setLayoutCompleted] = useState(false);
 
+  const [laidOutJobId, setLaidOutJobId] = useState<string | null>(null);
+  const capturedJobIdRef = useRef<string | null>(null);
 
-  // capture and set ref on re-render if all conditions are met
+  console.log("[hidden-print] render", {
+    currentJobId,
+    targetPrinterId: currentJob?.targetPrinterId,
+    status: currentJob?.status,
+    laidOutJobId,
+    capturedJobId: capturedJobIdRef.current,
+    type: currentJob?.data.type,
+  });
+
   useEffect(() => {
-    if (!ref.current || !currentJobId || !layoutCompleted) {
-      console.log("[PosHiddenPrintSurfaces] Layout not completed, cannot capture image");
+    if (!ref.current || !currentJobId) {
+      console.log("[hidden-print] capture skipped: missing ref or current job", {
+        hasRef: Boolean(ref.current),
+        currentJobId,
+        laidOutJobId,
+      });
       return;
     }
-    console.log("PosHiddenPrintSurfaces: capturing image");
+    if (laidOutJobId !== currentJobId) {
+      console.log("[hidden-print] capture skipped: layout belongs to different job", {
+        currentJobId,
+        laidOutJobId,
+      });
+      return;
+    }
+    if (capturedJobIdRef.current === currentJobId) {
+      console.log("[hidden-print] capture skipped: job already captured", {
+        currentJobId,
+      });
+      return;
+    }
 
-    captureRef(ref.current,
-      {
-        format: "png",
-        quality: 0.9,
-        result: "tmpfile"
-      }).then(uri => {
-        console.log("Image captured. Uri: ", uri);
-        PrinterStore.getState().processor.notifyStepUpdate(currentJobId, "capture", "success", uri);
+    capturedJobIdRef.current = currentJobId;
+    console.log("[hidden-print] capture start", {
+      currentJobId,
+      targetPrinterId: currentJob?.targetPrinterId,
+      status: currentJob?.status,
+    });
 
-      }).catch(error => {
-        console.error("Error capturing image: ", error);
-        PrinterStore.getState().processor.notifyStepUpdate(currentJobId, "capture", "failure", null, error);
-
-      }
-
-      )
-  }, [currentJobId, layoutCompleted]);
-
-  // reset local layout state when job changes
-  useEffect(() => {
-    setLayoutCompleted(false);
-  }, [currentJobId]);
-
-
+    captureRef(ref.current, {
+      format: "png",
+      quality: 0.9,
+      result: "tmpfile",
+    })
+      .then((uri) => {
+        console.log("[hidden-print] capture success", {
+          currentJobId,
+          targetPrinterId: currentJob?.targetPrinterId,
+          uri,
+        });
+        PrinterStore.getState().processor.notifyStepUpdate(
+          currentJobId,
+          "capture",
+          "success",
+          uri,
+        );
+      })
+      .catch((error) => {
+        capturedJobIdRef.current = null;
+        console.error("[hidden-print] capture failure", {
+          currentJobId,
+          targetPrinterId: currentJob?.targetPrinterId,
+          error,
+        });
+        PrinterStore.getState().processor.notifyStepUpdate(
+          currentJobId,
+          "capture",
+          "failure",
+          null,
+          error,
+        );
+      });
+  }, [currentJobId, laidOutJobId]);
 
   function onLayout() {
-    if (!currentJobId) {
-      console.log("no job id, cannot layout")
-      return;
-    };
-
-    console.log("setting local layout state to true")
-    setLayoutCompleted(true);
+    if (!currentJobId) return;
+    console.log("[hidden-print] layout", {
+      currentJobId,
+      targetPrinterId: currentJob?.targetPrinterId,
+      status: currentJob?.status,
+    });
+    setLaidOutJobId(currentJobId);
   }
 
   return (
     <>
       <ViewShot
-        style={{ position: "absolute", left: 800 }}
+        key={currentJobId ?? "no-job"}
         ref={ref}
         onLayout={onLayout}
-        options={{
-          fileName: "Your-File-Name",
-          format: "jpg",
-          quality: 0.9
-        }}>
+        style={{ position: "absolute", left: 800 }}
+      >
         {currentJob?.data.type === "order" ? (
-
           <Receipt
+            key={currentJobId}
             order={currentJob.data.body as Order}
-            config={currentJob.receiptStyle as ReceiptStyle} />
-
-        ) :
-          currentJob?.data.type === "drawer" ? (
-            <DrawerReport />
-          ) :
-            (<View>
-              <Text>
-                No job selected
-              </Text>
-            </View>)}
-      </ViewShot >
+            config={currentJob.receiptStyle as ReceiptStyle}
+          />
+        ) : currentJob?.data.type === "drawer" ? (
+          <DrawerReport key={currentJobId} />
+        ) : (
+          <View>
+            <Text>No job selected</Text>
+          </View>
+        )}
+      </ViewShot>
 
     </>
   );

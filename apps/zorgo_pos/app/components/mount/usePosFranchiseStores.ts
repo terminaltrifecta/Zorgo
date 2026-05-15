@@ -10,11 +10,7 @@ import {
 } from "@zorgo/universal/store";
 import { Platforms } from "@zorgo/universal/interfaces";
 
-type LocationId =
-  | NonNullable<
-      ReturnType<typeof LocationStore.getState>["selectedLocation"]
-    >["location_id"]
-  | undefined;
+
 
 export function usePosFranchiseStores({
   franchiseId,

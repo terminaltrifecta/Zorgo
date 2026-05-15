@@ -1,20 +1,29 @@
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import {
   ensureAndroidBlePermissions,
   ensureAndroidLocationServicesEnabled,
 } from "@zorgo/native/utils/androidBlePermissions";
 import {
   SessionStore,
-  PrinterStore,
   DeviceStore,
 } from "@zorgo/native/store";
+import { supabase } from "@zorgo/native/utils/supabase";
+import { LocationStore, LogStore } from "@zorgo/universal/store";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import { openPromoChangeModal } from "../ModalMounter";
 import useCartStore from "@zorgo/universal/store/CartStore";
 
 export function initClientsWithNoDeps() {
   useEffect(() => {
+    let shuttingDownPrinters = false;
+
+
+
+
+
     const init = async () => {
+
       // set up the promo change modal listener
       useCartStore.getState().setOnBestPromoChange((promo) => {
         openPromoChangeModal(promo);
@@ -26,6 +35,8 @@ export function initClientsWithNoDeps() {
       });
 
       // These clients and session state should start before any BLE prompt.
+      LocationStore.getState().setSupabaseClient(supabase);
+      LogStore.getState().setSupabaseClient(supabase);
       SessionStore.setState({ timeInitialized: new Date() });
       await DeviceStore.getState().initialize("pos");
       if (DeviceStore.getState().status === "unverified") {
@@ -46,14 +57,6 @@ export function initClientsWithNoDeps() {
         }
       } catch (error) {
         console.error("Permission request error:", error);
-      }
-
-      console.log("about to try initializing star manager");
-      try {
-        await PrinterStore.getState().initializeStarManager();
-
-      } catch (error) {
-        throw error;
       }
     };
 
