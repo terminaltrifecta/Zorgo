@@ -430,8 +430,6 @@ export interface ZorgoIngredient {
 export interface IngredientWithStock extends Ingredient {
   stock?: LocationIngredientsStock;
   unit?: InventoryUnit;
-  transactions?: IngredientTransaction[];
-  constituents?: IngredientConstituent[];
   constituent_ingredients?: Ingredient[];
 }
 
@@ -442,7 +440,6 @@ export interface ComponentWithStock extends Component {
   ingredient_details?: Ingredient[];
   containers?: ComponentContainer[];
   container_details?: Container[];
-  transactions?: ComponentTransaction[];
 }
 
 export interface ItemWithComponents extends Item {

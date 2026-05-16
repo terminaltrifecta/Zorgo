@@ -358,6 +358,7 @@ const useInventoryStore = create<InventoryState>()(
 					const entries: ConfidenceEntry[] = [];
 					for (const [key, val] of Object.entries(data.confidence || {})) {
 						const [refType, refId] = key.split(":");
+						if (!refType || !refId) continue;
 						const v = val as { score: number | null; verified: boolean; correctionCount: number };
 						entries.push({
 							key,

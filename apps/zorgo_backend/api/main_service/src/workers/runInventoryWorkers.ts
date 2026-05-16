@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-import { startBoss, stopBoss } from "../messaging/queue/boss";
+import { startBoss, stopBoss } from "@zorgo/backend/messaging";
 import {
 	registerServingSizeInitWorker,
 	registerUsageVectorWorker,

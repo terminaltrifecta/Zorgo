@@ -1,4 +1,4 @@
-import { getBoss } from "../../messaging/queue/boss";
+import { getBoss } from "@zorgo/backend/messaging";
 import { SCHEDULE_EXPIRE_PENDING_ORDERS } from "../config";
 import { supabase } from "../../../lib/clients";
 

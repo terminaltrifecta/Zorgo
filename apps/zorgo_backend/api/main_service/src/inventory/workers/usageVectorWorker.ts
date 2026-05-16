@@ -1,4 +1,4 @@
-import { getBoss } from "../../messaging/queue/boss";
+import { getBoss } from "@zorgo/backend/messaging";
 import { SCHEDULE_USAGE_VECTOR } from "../config";
 import { supabase } from "../../../lib/clients";
 import { slotIndex } from "../utils";

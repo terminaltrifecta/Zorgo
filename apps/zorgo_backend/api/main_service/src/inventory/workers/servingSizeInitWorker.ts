@@ -1,5 +1,5 @@
 import type { Job } from "pg-boss";
-import { getBoss } from "../../messaging/queue/boss";
+import { getBoss } from "@zorgo/backend/messaging";
 import { QUEUE_SERVING_SIZE_INIT } from "../config";
 import type { ServingSizeInitJob } from "../types";
 import { estimateServingSizes } from "../ai";

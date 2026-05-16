@@ -11,6 +11,7 @@ import { handleResponse } from "./action";
 const mySkill: SkillDefinition = {
 	skillId: "my-skill",
 	skillName: "My Skill",
+	description: "Short human-readable summary of what this skill does.",
 	version: 1,
 	channel: "tech", // "tech" | "pos" | "both"
 	trigger: triggerConfig,

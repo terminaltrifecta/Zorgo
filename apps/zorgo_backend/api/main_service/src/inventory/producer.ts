@@ -1,4 +1,4 @@
-import { getBoss } from "../messaging/queue/boss";
+import { getBoss } from "@zorgo/backend/messaging";
 import { QUEUE_SERVING_SIZE_INIT } from "./config";
 import type { ServingSizeInitJob } from "./types";
 

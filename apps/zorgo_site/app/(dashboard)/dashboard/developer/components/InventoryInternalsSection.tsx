@@ -221,10 +221,10 @@ export function InventoryInternalsSection({ locationId }: InventoryInternalsSect
 							</TableHeader>
 							<TableBody>
 								{vectorKeys.map((key) => {
-									const vec = analytics!.vectors[key];
+									const vec = analytics!.vectors[key] ?? [];
 									const nonZero = vec.filter((v) => v > 0).length;
 									const total = vec.reduce((a, b) => a + b, 0);
-									const peak = Math.max(...vec);
+									const peak = vec.length ? Math.max(...vec) : 0;
 									return (
 										<TableRow key={key}>
 											<TableCell className="font-medium">{nameMap.get(key) ?? key}</TableCell>
