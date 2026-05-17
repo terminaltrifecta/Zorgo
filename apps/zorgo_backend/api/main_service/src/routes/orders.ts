@@ -187,9 +187,6 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 		if (existingOrder.method_id !== 3) {
 			return res.status(400).json({ error: "Only POS orders can be modified." });
 		}
-		if (existingOrder.order_status === 2) {
-			return res.status(400).json({ error: "Completed orders cannot be modified." });
-		}
 		if (!(req as any).auth.locationIds.includes(existingOrder.location_id)) {
 			return res.status(403).json({ error: "Unauthorized to modify this order" });
 		}

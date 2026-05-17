@@ -17,6 +17,7 @@ import {
 	OrderComponent,
 	RuleSelection,
 	OrderMeta,
+	Charge,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
@@ -68,6 +69,7 @@ interface OrderState {
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
+	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -606,8 +608,8 @@ const useOrderStore = create<OrderState>()(
 								throw new Error(err.error || `Server error: ${response.status}`);
 							}
 
-							const data = await response.json();
-							const orderId = data.orderId;
+							const data = await response.json() as { orderId: number; charge?: Charge };
+							const { orderId, charge } = data;
 							const activeDiagnosticContext =
 								LogStore.getState().activeDiagnosticContext;
 							if (activeDiagnosticContext) {
@@ -632,6 +634,11 @@ const useOrderStore = create<OrderState>()(
 							const now = new Date();
 							const newOrder: Order = {
 								order_id: orderId,
+								total: charge?.total,
+								subtotal: charge?.subtotal,
+								tax: charge?.tax,
+								service_fee: charge?.service_fee,
+								discount: charge?.discount,
 								customer: cartOrder.customer,
 								location_id: locationId,
 								method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID,
@@ -703,6 +710,32 @@ const useOrderStore = create<OrderState>()(
 						}
 
 						return data as { order: Order; diff: Order };
+					},
+
+					refundOrder: async (orderId: number, amount?: number) => {
+						const headers = await authHeaders(get().supabaseClient);
+						const body: Record<string, unknown> = { orderId };
+						if (typeof amount === "number") body.amount = amount;
+
+						const response = await fetch(`${API_BASE_URL}/refund`, {
+							method: "POST",
+							headers,
+							body: JSON.stringify(body),
+						});
+
+						const data = await response.json();
+						if (!response.ok) {
+							throw new Error(data.error || `Server error: ${response.status}`);
+						}
+
+						// Re-fetch the order so the store reflects updated charge/status data
+						const locationId = LocationStore.getState().selectedLocation?.location_id;
+						if (locationId != null) {
+							const refreshed = await get().buildOrderObjects([orderId]);
+							if (refreshed[0]) get().updateOrder(refreshed[0]);
+						}
+
+						return data as { message: string; refundedAmount?: number };
 					},
 
 					setDateRange: (start: Date, end: Date) => {

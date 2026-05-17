@@ -11,7 +11,10 @@ import { PrinterStore } from "@zorgo/native/store";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
-import { calculateDiscountedOrderSubtotal, calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
+import {
+	calculateDiscountedOrderSubtotal,
+	calculateOrderTotal,
+} from "@zorgo/universal/utils/priceUtils";
 
 export type PaymentStep =
 	| { step: "main" }
@@ -58,20 +61,32 @@ export function usePaymentFlow(orderId: number | undefined) {
 			return;
 		}
 		let cancelled = false;
-		setOrderReady(false);
 		setFetchedOrder(undefined);
+
+		// Unblock immediately if the store already has server-calculated totals
+		const storeOrder = useOrderStore
+			.getState()
+			.orders.find((o) => o.order_id === orderId);
+		if (storeOrder?.total != null) {
+			setOrderReady(true);
+		} else {
+			setOrderReady(false);
+		}
+
+		// Always reconcile in the background to get charges and full nested data
 		useOrderStore
 			.getState()
 			.buildOrderObjects([orderId])
 			.then((rows) => {
-				if (!cancelled) setFetchedOrder(rows[0]);
+				if (!cancelled) {
+					setFetchedOrder(rows[0]);
+					setOrderReady(true);
+				}
 			})
 			.catch(() => {
 				if (!cancelled) setFetchedOrder(undefined);
-			})
-			.finally(() => {
-				if (!cancelled) setOrderReady(true);
 			});
+
 		return () => {
 			cancelled = true;
 		};
@@ -222,10 +237,13 @@ export function usePaymentFlow(orderId: number | undefined) {
 					sessionId: useCashStore.getState().activeSessionId,
 				}),
 			});
-			const data = await res.json();
-			if (!res.ok) throw new Error("Failed to charge cash");
+		const data = await res.json();
+		if (!res.ok) {
+			throw new Error(data.error ?? `Failed to charge cash: ${res.statusText}`);
+		}
+			
 			useCashStore.getState().appendCharge(data.charge as Charge);
-			PrinterStore.getState().openRegister();
+			// PrinterStore.getState().openRegister();
 			const remBalance: number = data.remainingBalance ?? 0;
 			if (remBalance > 0) setStillOwed(remBalance);
 			if (cashGiven > chargeAmount) {
@@ -330,6 +348,6 @@ export function usePaymentFlow(orderId: number | undefined) {
 		cancel,
 		payLater,
 		printBill,
-		subtotal
+		subtotal,
 	};
 }

@@ -16,16 +16,12 @@ import {
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import { format, addMinutes, isToday } from "date-fns";
-import { isOrderPaid } from "../hooks/useOrderSections";
+import { isOrderCompleted, isOrderPaid } from "../hooks/useOrderSections";
 import { twMerge } from "tailwind-merge";
 import { Href, router } from "expo-router";
-import OrderInfoModal from "./modals/OrderInfoModal";
-import {
-	CreditCard,
-	Check,
-	MoreVert,
-} from "iconoir-react-native";
-import { memo, useState } from "react";
+import { openOrderInfoModal } from "./ModalMounter";
+import { CreditCard, Check, MoreVert } from "iconoir-react-native";
+import { memo } from "react";
 import { getRemovedComponents } from "@zorgo/universal/utils/orderUtils";
 
 function OrderSummaryItem({
@@ -114,11 +110,11 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 			<View className="flex-row justify-between opacity-75">
 				<Text className="text-xl font-bold text-white">Subtotal</Text>
 				<View className="flex flex-row gap-2">
-					{hasDiscount && (
+					{hasDiscount ? (
 						<Text className="text-xl font-bold text-white">
 							{formatPrice(subtotal - order.discount!)}
 						</Text>
-					)}
+					) : null}
 					<Text
 						className={twMerge(
 							"text-xl font-bold text-white",
@@ -162,22 +158,13 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 	);
 }
 
-function OrderSummaryHeader({
-	order,
-	orderInfoModalOpen,
-	setOrderInfoModalOpen,
-}: {
-	order: Order;
-	orderInfoModalOpen: boolean;
-	setOrderInfoModalOpen: (open: boolean) => void;
-}) {
+function OrderSummaryHeader({ order }: { order: Order }) {
 	const isHistorical = !isToday(new Date(order.time_placed));
-	const isPartiallyPaid = order.order_status === 7;
 	const isPaid = order.order_status === 2 || order.order_status === 6;
 	const isUnpaid = !isPaid && !isHistorical;
 
 	return (
-		<Pressable onPress={() => setOrderInfoModalOpen(true)}>
+		<Pressable onPress={() => openOrderInfoModal(order)}>
 			<View className="flex-row justify-between items-center ">
 				<View className="flex-1">
 					<Text className="text-2xl font-semibold text-white capitalize">
@@ -213,7 +200,7 @@ function OrderFooter({ order }: { order: Order }) {
 	const completeOrder = OrderStore((state) => state.completeOrder);
 
 	return (
-		<View className="p-4 w-full">
+		<View className="p-4 pt-0 w-full">
 			<View className="flex-row gap-3 w-full">
 				<Pressable
 					className="w-full"
@@ -259,32 +246,18 @@ const OrderSummary = ({
 	order: Order;
 	containerMaxHeight?: number;
 }) => {
-	const isKitchenComplete = order.order_status === 2;
+	const completed = isOrderCompleted(order);
 	const items = order?.items ?? [];
-	const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
 
 	return (
 		<View
-			className={twMerge(
-				"bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink h-[30rem] w-full",
-				isKitchenComplete && "opacity-60",
-			)}
+			className="bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink h-[30rem] w-full"
 			style={{
 				elevation: 10,
 				...(containerMaxHeight ? { maxHeight: containerMaxHeight } : {}),
 			}}>
-			<OrderInfoModal
-				order={order}
-				open={orderInfoModalOpen}
-				setOpen={setOrderInfoModalOpen}
-			/>
 			<View className="p-5 bg-lighterBg">
-				{/* header */}
-				<OrderSummaryHeader
-					order={order}
-					orderInfoModalOpen={orderInfoModalOpen}
-					setOrderInfoModalOpen={setOrderInfoModalOpen}
-				/>
+				<OrderSummaryHeader order={order} />
 			</View>
 
 			<ScrollView
@@ -303,12 +276,12 @@ const OrderSummary = ({
 				))}
 			</ScrollView>
 
-			<View className="px-4">
+			<View className="px-4 pb-4">
 				<OrderSummaryChargeBreakdown order={order} />
 			</View>
 
 			{/* footer */}
-			<OrderFooter order={order} />
+			{!completed && <OrderFooter order={order} />}
 		</View>
 	);
 };

@@ -5,7 +5,8 @@ import { devtools } from "zustand/middleware";
 export interface ModalInstance {
 	type: string; // specific to the app
 	props: any;
-	workingData?: any; // per-modal cached state	
+	workingData?: any; // per-modal cached state
+	displayStyle?: "fullscreen" | "dialog";
 }
 
 interface ModalState {
