@@ -884,3 +884,17 @@ export interface PrintRequest {
 	source: "auto" | "manual";
 	requestedStyle: "customer" | "kitchen" | "merchant";
 }
+
+export interface PromoMessage {
+	customer_id: number;
+	customer_first_name: string;
+	customer_last_name: string;
+	message_content?: string;
+	did_click?: boolean;
+	did_order?: boolean;
+	messages_recieved_prior: number;
+	message_queued_to_send: Date;
+	date_created: Date;
+	strategy_id: string;
+	strategy_name: string;
+}
