@@ -155,6 +155,52 @@ const PosPaymentFailedContent = z.object({
 
 // ── The single source of truth: event name -> content schema ──
 
+// ── Auth diagnostic events ──
+
+const AuthSessionSnapshotContent = z.object({
+	has_access_token: z.boolean(),
+	access_token_seconds_remaining: z.number().nullable(),
+	has_refresh_token: z.boolean(),
+	zustand_user_id: z.string().nullable(),
+	session_user_id: z.string().nullable(),
+	zustand_matches_session: z.boolean(),
+	device_id: z.number().nullable(),
+});
+
+const AuthSignedOutUnexpectedContent = z.object({
+	last_known_expires_at: z.number().nullable(),
+	last_known_user_id: z.string().nullable(),
+	has_refresh_token: z.boolean(),
+	ms_since_last_refresh: z.number().nullable(),
+});
+
+const AuthTokenRefreshAttemptContent = z.object({
+	result: z.enum(["success", "invalid_grant", "network_error", "timeout", "unknown"]),
+	old_expires_at: z.number().nullable(),
+	new_expires_at: z.number().nullable(),
+	latency_ms: z.number(),
+});
+
+const AuthGuardStaleSessionContent = z.object({
+	zustand_user_id: z.string().nullable(),
+	session_state: z.enum(["null", "expired", "valid"]),
+	expires_at_unix: z.number().nullable(),
+	seconds_remaining: z.number().nullable(),
+});
+
+const RealtimeJwtMismatchContent = z.object({
+	channel_status: z.string(),
+	location_id: z.number(),
+	access_token_expired: z.boolean(),
+	access_token_exp_unix: z.number().nullable(),
+});
+
+const OrdersSilentEmptyContent = z.object({
+	location_id: z.number(),
+	canary_result: z.enum(["ok", "auth_error", "empty", "unknown"]),
+	access_token_expired: z.boolean(),
+});
+
 export const interactionEvents = {
 	session_start: SessionStartContent,
 	session_end: SessionEndContent,
@@ -203,6 +249,14 @@ export const interactionEvents = {
 	}),
 	device_health_check: DeviceHealthCheckEventContentSchema,
 	device_sync_signal: DeviceHealthSignalEventContentSchema,
+
+	// ── Auth diagnostic events ──
+	auth_session_snapshot: AuthSessionSnapshotContent,
+	auth_signed_out_unexpected: AuthSignedOutUnexpectedContent,
+	auth_token_refresh_attempt: AuthTokenRefreshAttemptContent,
+	auth_guard_stale_session: AuthGuardStaleSessionContent,
+	realtime_jwt_mismatch: RealtimeJwtMismatchContent,
+	orders_silent_empty: OrdersSilentEmptyContent,
 
 	// ── Marketer events ──
 	marketing_message_queued: MarketingMessageQueuedContent,

@@ -35,6 +35,7 @@ import {
 	type PosSignalKey,
 } from "../../universal/posHealthChecks";
 import NetInfo from "@react-native-community/netinfo";
+import { supabase } from "../../universal/utils/supabase";
 import DeviceStore from "../store/DeviceStore";
 import PrinterStore from "../store/PrinterStore";
 import SessionStore from "../store/SessionStore";
@@ -55,8 +56,10 @@ export function buildPosSignal(
 /**
  * Collect all periodic health checks for the POS device.
  * Called by LogStore.startHeartbeat() every HEARTBEAT_INTERVAL_MS.
+ *
+ * @param sessionValid - pre-fetched live session validity (from collectPosHeartbeatSnapshot)
  */
-export function collectPosHealthChecks(): DeviceHealthCheckEventContent[] {
+export function collectPosHealthChecks(sessionValid: boolean): DeviceHealthCheckEventContent[] {
 	const check = (key: PosCheckKey, ok: boolean, failureReason: string) =>
 		buildHealthCheckEvent(key, POS_CHECKS[key], ok, failureReason);
 
@@ -68,8 +71,8 @@ export function collectPosHealthChecks(): DeviceHealthCheckEventContent[] {
 		),
 		check(
 			"session_authenticated",
-			Boolean(SessionStore.getState().user),
-			"Not authenticated",
+			sessionValid,
+			sessionValid ? "Not authenticated" : "Session absent or access token expired",
 		),
 		check(
 			"location_selected",
@@ -116,7 +119,11 @@ async function probeUrl(url: string): Promise<boolean> {
 }
 
 export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollectionResult> {
-	const netState = await NetInfo.fetch();
+	const [netState, sessionResult] = await Promise.all([
+		NetInfo.fetch(),
+		supabase.auth.getSession(),
+	]);
+
 	const wifi = Boolean(netState.isConnected);
 	const bluetooth =
 		Boolean(StripeStore.getState().connectedReader) ||
@@ -126,8 +133,14 @@ export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollection
 		: false;
 	const api = wifi ? await probeUrl(`${API_BASE_URL}/health`) : false;
 
+	const liveSession = sessionResult.data?.session ?? null;
+	const nowSecs = Math.floor(Date.now() / 1000);
+	const sessionValid =
+		liveSession != null &&
+		(liveSession.expires_at == null || liveSession.expires_at > nowSecs);
+
 	return {
-		healthChecks: collectPosHealthChecks(),
+		healthChecks: collectPosHealthChecks(sessionValid),
 		connectivityStatus: {
 			wifi,
 			internet,
@@ -139,7 +152,8 @@ export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollection
 			printer_count: PrinterStore.getState().connectedPrinterIds.length,
 			location_id: LocationStore.getState().selectedLocation?.location_id ?? null,
 			order_listener_active: Boolean(OrderStore.getState().channel),
-			session_authenticated: Boolean(SessionStore.getState().user),
+			session_authenticated: sessionValid,
+			session_expires_at: liveSession?.expires_at ?? null,
 			device_verified: DeviceStore.getState().status === "verified",
 		},
 	};

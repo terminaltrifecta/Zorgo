@@ -5,12 +5,8 @@ import {
 } from "@zorgo/native/utils/androidBlePermissions";
 import {
   SessionStore,
-  PrinterStore,
   DeviceStore,
-  OrderStore,
 } from "@zorgo/native/store";
-import { supabase } from "@zorgo/native/utils/supabase";
-import { LocationStore, LogStore } from "@zorgo/universal/store";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import { openPromoChangeModal } from "../ModalMounter";
 import useCartStore from "@zorgo/universal/store/CartStore";
@@ -18,7 +14,8 @@ import useCartStore from "@zorgo/universal/store/CartStore";
 export function initClientsWithNoDeps() {
   useEffect(() => {
     const init = async () => {
-      
+
+
       // set up the promo change modal listener
       useCartStore.getState().setOnBestPromoChange((promo) => {
         openPromoChangeModal(promo);
@@ -30,9 +27,6 @@ export function initClientsWithNoDeps() {
       });
 
       // These clients and session state should start before any BLE prompt.
-      LocationStore.getState().setSupabaseClient(supabase);
-      LogStore.getState().setSupabaseClient(supabase);
-      OrderStore.getState().setSupabaseClient(supabase);
       SessionStore.setState({ timeInitialized: new Date() });
       await DeviceStore.getState().initialize("pos");
       if (DeviceStore.getState().status === "unverified") {
@@ -54,7 +48,6 @@ export function initClientsWithNoDeps() {
       } catch (error) {
         console.error("Permission request error:", error);
       }
-      PrinterStore.getState().initialize();
     };
 
     void init();

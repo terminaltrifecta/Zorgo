@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { SessionStore, DeviceStore } from "@zorgo/native/store";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
+import { trackPosTelemetry } from "@zorgo/universal/utils/trackPosTelemetry";
 
 const AccountSettingsPage = () => {
 	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
@@ -11,6 +12,32 @@ const AccountSettingsPage = () => {
 	const activation = DeviceStore((state) => state.activation);
 	const device = DeviceStore((state) => state.device);
 	const deviceStatus = DeviceStore((state) => state.status);
+
+	const [reauthPending, setReauthPending] = useState(false);
+
+	async function forceReauth() {
+		console.log("forceReauth");
+		if (reauthPending) return;
+		setReauthPending(true);
+		try {
+			await SessionStore.getState().clearLocalAuthState();
+			const currentDevice = DeviceStore.getState().device || undefined;
+			if (currentDevice) {
+				await SessionStore.getState().authenticateDevice(currentDevice);
+				trackPosTelemetry("auth", "force_reauth_success", undefined, {
+					device_id: currentDevice.device_id,
+				});
+			}
+		} catch (err) {
+			trackPosTelemetry(
+				"auth",
+				"force_reauth_failed",
+				err instanceof Error ? err.message : String(err),
+			);
+		} finally {
+			setReauthPending(false);
+		}
+	};
 
 	const statusLabel = user
 		? "Authenticated"
@@ -48,7 +75,7 @@ const AccountSettingsPage = () => {
 					</Text>
 				) : null}
 			</View>
-			<View className="flex-row gap-4">
+			<View className="flex-row gap-4 flex-wrap">
 				{user ? (
 					<Pressable
 						onPress={() => void signOut()}
@@ -60,6 +87,16 @@ const AccountSettingsPage = () => {
 						</Text>
 					</Pressable>
 				) : null}
+				<Pressable
+					onPress={async () => await forceReauth()}
+					disabled={reauthPending}
+					className="rounded-xl border-2 border-faintWhite w-[200px] p-3"
+					style={{ backgroundColor: primaryColor ?? "#2B2B2B", opacity: reauthPending ? 0.5 : 1 }}
+				>
+					<Text className="text-xl font-bold text-center" style={{ color: primaryText ?? "#fff" }}>
+						{reauthPending ? "Reconnecting…" : "Force Re-auth"}
+					</Text>
+				</Pressable>
 				<Pressable
 					onPress={() => void DeviceStore.getState().startActivation(true)}
 					className="rounded-xl border-2 border-faintWhite w-[220px] p-3"

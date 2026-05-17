@@ -92,7 +92,7 @@ export default function Index() {
 	// make sure we still refresh orders at least once.
 	useEffect(() => {
 		if (!locationId) return;
-		const { data } = supabaseClient.auth.onAuthStateChange((event) => {
+		const { data } = supabaseClient.auth.onAuthStateChange((event: any) => {
 			if (
 				event !== "SIGNED_IN" &&
 				event !== "TOKEN_REFRESHED" &&

@@ -285,6 +285,11 @@ export function ItemCustomizationView({
 
 				<div className={s.titleBlock}>
 					<h1 className={s.h1}>{resolvedItem.name}</h1>
+					{resolvedItem.description && (
+						<h2>
+							{resolvedItem.description}
+						</h2>
+					)}
 					{selectedVariant && (
 						<p className={`${s.price} flex items-baseline gap-1.5`}>
 							{discountedCurrentPrice !== undefined ? (
@@ -325,11 +330,11 @@ export function ItemCustomizationView({
 												className={
 													isSelected ? s.gridSubOn : s.gridSubOff
 												}>
-												
+
 												{variant.display_price && (
-														<span>${(variant.display_price / 100).toFixed(2)}</span>
+													<span>${(variant.display_price / 100).toFixed(2)}</span>
 												)}
-												
+
 												<span className={twMerge("text-sm pl-2", variant.display_price && variant.display_price < variant.price && "line-through opacity-50")}>${(variant.price / 100).toFixed(2)}</span>
 											</div>
 										</button>
@@ -478,6 +483,8 @@ export function ItemCustomizationView({
 									</div>
 								</div>
 							)}
+
+
 
 							<div className="grid grid-cols-1 items-start gap-8 pb-12 pt-4 md:grid-cols-2">
 								<div className="space-y-4 text-left">

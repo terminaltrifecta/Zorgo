@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import {
   AgentAlertStore,
@@ -11,11 +10,7 @@ import {
 } from "@zorgo/universal/store";
 import { Platforms } from "@zorgo/universal/interfaces";
 
-type LocationId =
-  | NonNullable<
-      ReturnType<typeof LocationStore.getState>["selectedLocation"]
-    >["location_id"]
-  | undefined;
+
 
 export function usePosFranchiseStores({
   franchiseId,
@@ -31,7 +26,6 @@ export function usePosFranchiseStores({
 
     MenuStore.getState().setFranchiseId(franchiseId);
     BrandingStore.getState().initialize();
-    ReceiptStore.getState().setSupabaseClient(supabase);
     ReceiptStore.getState().initialize().catch(console.error);
 
     (async () => {
@@ -55,7 +49,6 @@ export function usePosFranchiseStores({
     if (!franchiseId) {
       return;
     }
-    AgentAlertStore.getState().setSupabaseClient(supabase);
     void AgentAlertStore.getState().fetchAlerts(franchiseId, locationId, "pos");
     AgentAlertStore.getState().subscribe(franchiseId, locationId, "pos");
     return () => {

@@ -1,7 +1,7 @@
 "use client"
 
 import ItemCard from "@/app/menu/components/ItemCard"
-import { menuItemNameToSlug } from "@terminaltrifecta/zorgo"
+import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs"
 import { useRouter } from "next/navigation"
 import { cateringInfo, CateringInfo } from "@/lib/catering"
 
