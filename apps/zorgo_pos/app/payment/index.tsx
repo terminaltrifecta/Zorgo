@@ -117,7 +117,7 @@ export default function Payment() {
 					<BackButton onPress={pf.cancel} />
 					<View className="gap-2 flex-1 justify-end items-center px-2">
 						<Text className="text-[128px] font-semibold text-white text-center leading-none">
-							${(pf.selectedTip / 100).toFixed(2)}
+							${(pf.subtotal / 100).toFixed(2)}
 						</Text>
 					</View>
 					<View className="flex-1 w-full min-h-[200px]">

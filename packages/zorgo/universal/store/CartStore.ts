@@ -4,7 +4,7 @@ import { supabase } from "../utils/supabase";
 import { immer } from "zustand/middleware/immer";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import {
-	calculateOrderTotal,
+	calculateOrderSubtotal,
 	calculatePromoDiscount,
 	classifyPromotion,
 	getBestPromoDiscount,
@@ -310,7 +310,7 @@ const useCartStore = create<CartState>()(
 				},
 
 				getOrderTotal: () => {
-					return calculateOrderTotal(get().workingOrder);
+					return calculateOrderSubtotal(get().workingOrder);
 				},
 
 				setCartFromURL: async (
@@ -445,7 +445,8 @@ const useCartStore = create<CartState>()(
 								if (item) {
 									item.applied_promo_id = d.promotionId;
 									item.discount_amount = d.discount;
-									item.display_price = item.price - Math.round(d.discount / item.quantity);
+									item.display_price =
+										item.price - Math.round(d.discount / item.quantity);
 								}
 							}
 						});

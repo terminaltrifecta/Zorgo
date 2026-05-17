@@ -4,11 +4,14 @@ import type { Promotion, Order } from "../../../universal";
 import { Platforms } from "../../../universal/interfaces";
 import {
 	calculatePromoDiscount,
-	calculateOrderTotal,
+	calculateOrderSubtotal,
 	calculateDisplayTotalBeforeTip,
 	getBestPromoDiscount,
 } from "../../../universal/utils/priceUtils";
-import { getOrder, applyPromoToCartItems } from "../../../universal/utils/orderUtils";
+import {
+	getOrder,
+	applyPromoToCartItems,
+} from "../../../universal/utils/orderUtils";
 import { createBackendSupabase } from "../../supabase";
 import { getActivePromotions } from "../../../universal/utils/menuUtils";
 
@@ -67,9 +70,14 @@ export async function getPersonalizedContent(params: {
 				// Pick the item promo with the highest contribution across all items
 				const promoTotals = new Map<number, number>();
 				for (const d of best.itemDiscounts) {
-					promoTotals.set(d.promotionId, (promoTotals.get(d.promotionId) ?? 0) + d.discount);
+					promoTotals.set(
+						d.promotionId,
+						(promoTotals.get(d.promotionId) ?? 0) + d.discount,
+					);
 				}
-				const topPromoId = [...promoTotals.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+				const topPromoId = [...promoTotals.entries()].sort(
+					(a, b) => b[1] - a[1],
+				)[0]?.[0];
 				promo = activePromos.find((p) => p.id === topPromoId) ?? null;
 			}
 		}
@@ -82,7 +90,7 @@ export async function getPersonalizedContent(params: {
 		if (promo && lastOrder) {
 			const fullOrder = await getOrder(lastOrder.order_id, supabase);
 			if (fullOrder) {
-				const subtotalCents = calculateOrderTotal(fullOrder);
+				const subtotalCents = calculateOrderSubtotal(fullOrder);
 
 				const discountCents = calculatePromoDiscount(
 					promo,

@@ -1,5 +1,5 @@
 export {
-	calculateOrderTotal,
+	calculateOrderSubtotal as calculateOrderTotal,
 	calculateItemPrice,
 	aggergateCharges,
 	getBestPromoDiscount,
