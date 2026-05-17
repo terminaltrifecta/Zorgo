@@ -885,16 +885,31 @@ export interface PrintRequest {
 	requestedStyle: "customer" | "kitchen" | "merchant";
 }
 
+
+// for frontend use only
 export interface PromoMessage {
 	customer_id: number;
 	customer_first_name: string;
 	customer_last_name: string;
+
 	message_content?: string;
-	did_click?: boolean;
-	did_order?: boolean;
-	messages_recieved_prior: number;
-	message_queued_to_send: Date;
-	date_created: Date;
-	strategy_id: string;
+
+
+	status: "ignored" | "clicked" | "ordered" | "error"
+	order_value?: number; // in cents, only if they ordered in the same session as the text
+
+
+	will_send_at: Date;
+	date_created_at: Date;
+	date_sent_at?: Date;
+
+	// so client doesnt need to recompute
+	formatted_date_will_send_at: string;
+	formatted_date_created: string;
+	formatted_date_sent_at?: string;
+
+	promo_type: "text" | "email";
+
+	strategy_id: number;
 	strategy_name: string;
 }

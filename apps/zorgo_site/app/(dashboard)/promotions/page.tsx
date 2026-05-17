@@ -1,29 +1,83 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { LocationStore, Promotion, PromotionStore } from "@zorgo";
-import {
-	Button,
-	Menu,
-	MenuButton,
-	MenuItem,
-	MenuItems,
-} from "@headlessui/react";
-import { ChevronDown, Megaphone, Plus, Star } from "lucide-react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { LocationStore, PromoMessage, Promotion, PromotionStore } from "@zorgo";
+import { Star } from "lucide-react";
 import { openBlastModal, openPromotionModal } from "@/components/ModalMounter";
-import PromotionCard from "./components/PromotionCard";
-import Image from "next/image";
-import { formatRelative } from "date-fns";
-import { twMerge } from "tailwind-merge";
 import { filterPromotionByStatus } from "@zorgo/universal/utils/priceUtils";
+import MessageQueueTimelinePrototype from "./components/Timeline";
+import MessageRow from "./components/PersonalMarketer/MessageRow";
+import {
+	HeaderButtons,
+	SendBlastButton,
+	ActivatePersonalMarketer,
+	AddPromotionButton,
+	SelectStatus,
+	PromotionCards
+} from "./components/InteractiveComponents";
+
+const sampleMessages: PromoMessage[] = [
+	{
+		customer_id: 1,
+		customer_first_name: "Andrew",
+		customer_last_name: "Hanna",
+		will_send_at: new Date("2026-01-26T12:00:00Z"),
+		date_created_at: new Date("2026-01-26T12:00:00Z"),
+		formatted_date_will_send_at: "01/26 12:00PM EST",
+		formatted_date_created: "01/26 12:00PM EST",
+		promo_type: "text",
+		strategy_id: 1,
+		strategy_name: "Promotional Blast",
+		status: "ordered",
+		order_value: 1000,
+	},
+	{
+		customer_id: 1,
+		customer_first_name: "Gio",
+		customer_last_name: "Mandwee",
+		will_send_at: new Date("2026-01-26T12:00:00Z"),
+		date_created_at: new Date("2026-01-26T12:00:00Z"),
+		formatted_date_will_send_at: "01/26 12:00PM EST",
+		formatted_date_created: "01/26 12:00PM EST",
+		promo_type: "text",
+		strategy_id: 1,
+		strategy_name: "Promotional Blast",
+		status: "ignored",
+		order_value: 0,
+	},
+	{
+		customer_id: 1,
+		customer_first_name: "Aiden",
+		customer_last_name: "Alazo",
+		will_send_at: new Date("2026-01-26T12:00:00Z"),
+		date_created_at: new Date("2026-01-26T12:00:00Z"),
+		formatted_date_will_send_at: "01/26 12:00PM EST",
+		formatted_date_created: "01/26 12:00PM EST",
+		promo_type: "text",
+		strategy_id: 1,
+		strategy_name: "Promotional Blast",
+		status: "error",
+		order_value: 0,
+	}
+];
 
 export default function PromotionsPage() {
-	const franchiseId = LocationStore((state) => state.franchiseId);
 
+	// local state
+	const [tab, setTab] = useState<"promotions" | "personalMarketer">("promotions");
 	const [selectedStatus, setSelectedStatus] = useState<string>("All");
 
+	// zustand data
+	const franchiseId = LocationStore((state) => state.franchiseId);
 	const allPromotions = PromotionStore((state) => state.promotions);
+	const personalMarketerEnabled = PromotionStore(
+		(state) => state.personalMarketerEnabled,
+	);
+	const setPersonalMarketerEnabled = PromotionStore(
+		(state) => state.setPersonalMarketerEnabled,
+	);
 
+	// hooks
 	useEffect(() => {
 		if (!franchiseId) return;
 		PromotionStore.getState().getPersonalMarketerSettings();
@@ -35,20 +89,7 @@ export default function PromotionsPage() {
 		return filterPromotionByStatus(allPromotions, selectedStatus);
 	}, [allPromotions, selectedStatus]);
 
-	const [tab, setTab] = useState<"promotions" | "personalMarketer">("promotions");
-
-
-	const personalMarketerEnabled = PromotionStore(
-		(state) => state.personalMarketerEnabled,
-	);
-	const setPersonalMarketerEnabled = PromotionStore(
-		(state) => state.setPersonalMarketerEnabled,
-	);
-
-
-
-
-
+	// shared header for both tabs
 	function Header({ pageState }: { pageState: "promotions" | "personalMarketer" }) {
 		const headerContent: Record<"promotions" | "personalMarketer", { title: string; description: string }> = {
 			promotions: {
@@ -63,14 +104,10 @@ export default function PromotionsPage() {
 
 
 		return (
-
-
-			<div className="flex justify-between flex-col  gap-4">
+			<div className="flex justify-between flex-col gap-4">
 				<div className="flex flex-col gap-2">
 					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
 						<Star className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
-
-
 						<div className="flex w-full items-center justify-between">
 							<div>
 								{headerContent[pageState].title}
@@ -94,152 +131,56 @@ export default function PromotionsPage() {
 					</div>
 				</div>
 
-
-
 				<HeaderButtons>
 					{pageState === "promotions" && (
 						<>
-							<AddPromotionButton />
-							<SelectStatus />
+							<AddPromotionButton openPromotionModal={openPromotionModal} />
+							<SelectStatus selectedStatus={selectedStatus} setSelectedStatus={setSelectedStatus} />
 						</>
 					)}
 					{pageState === "personalMarketer" && (
 						<>
-							<SendBlastButton />
-							<ActivatePersonalMarketer />
+							<SendBlastButton openBlastModal={openBlastModal} />
+							<ActivatePersonalMarketer personalMarketerEnabled={personalMarketerEnabled} setPersonalMarketerEnabled={setPersonalMarketerEnabled} />
 						</>
 					)}
 				</HeaderButtons>
 
 			</div>
-
-
 		)
 
 	}
 
-	// buttons and stuff
-
-	function PromotionCards({ filteredPromotions }: { filteredPromotions: Promotion[] }) {
+	// content organizer
+	function Content({ subtitle, children }: { subtitle: string; children: React.ReactNode }) {
 		return (
 			<>
-				{filteredPromotions.length === 0 && (
-					<div className="rounded-xl border border-faintWhite bg-darkerBg/60 p-5 text-white/60">
-						No promotions found. Create a promotion to get started.
+				<div className="flex flex-col gap-2">
+					<div className="text-white/60 text-2xl font-semibold">
+						{subtitle}
 					</div>
-				)}
-
-				{filteredPromotions.length > 0 && (
-					<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-						{/* a button for each promotion */}
-						{filteredPromotions.map((promotion) => (
-							<PromotionCard key={promotion.id} promotion={promotion} />
-						))}
-					</div>
-				)}
+					{children}
+				</div>
 			</>
 		)
 	}
 
-	function SelectStatus() {
-		return (
-			<Menu>
-				<MenuButton className="flex gap-2 justify-center items-center rounded-full border border-faintWhite bg-primaryBg px-5 py-3 font-semibold shadow-lg hover:border-white/70 transition-colors">
-					<div className="px-1">{selectedStatus}</div>
-					<ChevronDown strokeWidth={2.5} className="h-5 w-5" />
-				</MenuButton>
-				<MenuItems
-					anchor="bottom"
-					transition
-					className="focus:outline-none transition bg-primaryBg text-white rounded-xl border-2 border-faintWhite shadow-xl mt-2 overflow-hidden">
-					{["All", "Active", "Inactive", "Past"].map((option) => (
-						<MenuItem key={option}>
-							<button
-								onClick={() => setSelectedStatus(option)}
-								className="w-full text-left px-4 py-3 data-[focus]:bg-lighterBg data-[focus]:text-white transition-colors">
-								{option}
-							</button>
-						</MenuItem>
-					))}
-				</MenuItems>
-			</Menu>
-		)
-	}
-
-	function AddPromotionButton() {
-		return (
-			<Button
-				onClick={() => openPromotionModal()}
-				className="flex justify-center items-center gap-2 rounded-full bg-white text-primaryBg px-5 py-3 font-semibold shadow-lg transition-all hover:opacity-90">
-				<Plus strokeWidth={3} className="h-5 w-5" />
-				<div>Add Promotion</div>
-			</Button>
-		)
-	}
-
-	function HeaderButtons({ children }: { children: React.ReactNode }) {
-		return (
-			<div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-end w-full">
-				{children}
-			</div>
-		)
-	}
-
-	function SendBlastButton() {
-		return (
-			<Button
-				onClick={openBlastModal}
-				className="flex items-center gap-2 rounded-full border border-faintWhite bg-primaryBg px-5 py-3 font-semibold shadow-lg hover:border-white/70 transition-colors">
-				<Megaphone strokeWidth={2} className="h-5 w-5" />
-				<span>Send Blast</span>
-			</Button>
-		)
-	}
-
-	function ActivatePersonalMarketer() {
-		return (
-			<SwitchButton
-				state={personalMarketerEnabled}
-				toggle={setPersonalMarketerEnabled}
-			/>
-		)
-	}
-
-	const SwitchButton = ({ state, toggle }: { state: boolean; toggle: any }) => {
-		return (
-			<div className="flex items-center gap-3">
-				<div
-					className="h-12 w-24 bg-lighterBg/60 rounded-3xl p-1 overflow-visible cursor-pointer border border-white/10 hover:border-faintWhite transition-colors"
-					onClick={() => toggle(!state)}>
-					<div
-						className={twMerge(
-							"h-10 w-10 rounded-3xl flex justify-center items-center shadow-xl transition-all",
-							state ? "bg-white ml-auto" : "bg-white/10",
-						)}>
-						{state ? (
-							<Image
-								src="/thumbs-up.png"
-								width={300}
-								height={300}
-								className="w-8 h-8"
-								alt="thumbs up"
-							/>
-						) : (
-							<p className="text-white/80 font-semibold text-sm">OFF</p>
-						)}
-					</div>
-				</div>
-
-			</div>
-		);
-	};
-
 
 	// page states
+
 	function PersonalMarketerTab() {
 		return (
 			<>
 				<Header pageState="personalMarketer" />
+				<Content subtitle="Message Queue">
+					<MessageQueueTimelinePrototype />
+				</Content>
+				<Content subtitle="Sent Messages">
+					<div className="h-16">
+						<MessageRow message={sampleMessages[2]!} />
+
+					</div>
+				</Content>
 
 			</>
 		)
@@ -267,4 +208,3 @@ export default function PromotionsPage() {
 		</div>
 	);
 }
-
