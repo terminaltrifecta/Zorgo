@@ -31,6 +31,7 @@ export async function createShortUrl(params: {
 	runId: string;
 	customerId: number;
 	franchiseId: number;
+	locationId: number;
 	phoneNumber: string;
 	strategyId: string;
 	strategyVariantId: string | null;
@@ -86,7 +87,7 @@ export async function createShortUrl(params: {
 		const outboundMessageResponse = await client.query<{ id: string }>(
 			`
 			INSERT INTO public.outbound_messages (
-			run_id, franchise_id, customer_id, channel, status, strategy_id,
+			run_id, franchise_id, customer_id, location_id, channel, status, strategy_id,
 			strategy_variant_id, used_fallback, scheduled_for,
 			sent_at, recipient_address, rendered_text, recommendation_metadata
 			) VALUES ($1, $2, $3, 'sms', $4, $5, $6, $7, $8, NULL, $9, $10, $11::jsonb)
@@ -96,6 +97,7 @@ export async function createShortUrl(params: {
 				params.runId,
 				params.franchiseId,
 				params.customerId,
+				params.locationId,
 				status,
 				params.strategyId,
 				params.strategyVariantId,

@@ -7,6 +7,7 @@ import {
 	type OutboundSmsJob,
 } from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
+import { getLocationAffinity } from "@zorgo/backend/messaging/services/personalization";
 
 const TEST_CUSTOMER_IDS = [85, 93] as const; // Casey & Gio for live Twilio verification
 
@@ -64,6 +65,7 @@ router.post("/", async (req, res) => {
 			return;
 		}
 
+
 		const now = new Date();
 		const boss = await getBoss();
 		const subscribedIds = await getSubscribedCustomerIds({
@@ -77,6 +79,12 @@ router.post("/", async (req, res) => {
 		for (const c of customers) {
 			if (!subscribedIds.has(Number(c.customer_id))) continue;
 
+			// calculate their fave location
+			const locationId = await getLocationAffinity(
+				Number(c.customer_id),
+				franchiseId,
+			);
+
 			const job: OutboundSmsJob = {
 				runId: run.id,
 				franchiseId,
@@ -86,6 +94,7 @@ router.post("/", async (req, res) => {
 					typeof c.first_name === "string" && c.first_name.trim()
 						? c.first_name.trim()
 						: null,
+				locationId,
 				strategyId,
 				promotionId: null,
 				sendAfterTime: now.toISOString(),

@@ -21,6 +21,7 @@ export interface OutboundSmsJob {
 	runId: string;
 	outboundMessageId?: string;
 	franchiseId: number;
+	locationId: number;
 	customerId: number;
 	phoneNumber: string;
 	firstName?: string | null;
