@@ -35,13 +35,12 @@ import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { SessionStore } from "@zorgo/native/store";
-import PrinterStore, { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
+import PrinterStore, {
+	addToPrintQueue,
+} from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
-import ServerSelectionModal from "./modals/ServerSelectionModal";
-
-const BOTTOM_NAV_HEIGHT = 112;
 
 const NAV_ICON = {
 	color: "white" as const,
@@ -163,12 +162,12 @@ function NavbarNavLink({
 // --- page-specific toolbars ---
 
 function getEmployeeDisplayLabel(employee: Employee): string {
-    const display = employee.display_name?.trim();
-    if (display) {
-        return display;
-    }
-    const name = `${employee.first_name} ${employee.last_name}`.trim();
-    return name || "Employee";
+	const display = employee.display_name?.trim();
+	if (display) {
+		return display;
+	}
+	const name = `${employee.first_name} ${employee.last_name}`.trim();
+	return name || "Employee";
 }
 
 const MenuPageButtons = () => {
@@ -230,7 +229,9 @@ const MenuPageButtons = () => {
 	}, []);
 
 	const activeSessionId = useCashStore((state) => state.activeSessionId);
-	const cashSessionsEnabled = useCashStore((state) => state.cashSessionsEnabled);
+	const cashSessionsEnabled = useCashStore(
+		(state) => state.cashSessionsEnabled,
+	);
 	const openSession = useCashStore((state) => state.openSession);
 	const defaultStartingCash = useCashStore(
 		(state) => state.defaultStartingCash,
@@ -239,11 +240,12 @@ const MenuPageButtons = () => {
 		(state) => state.selectedLocation?.location_id,
 	);
 
-	const checkoutDisabled = editStatus === "editing"
-		? cartItems.length === 0 ||
-			isSavingModification ||
-			!hasMeaningfulEditChanges
-		: cartItems.length === 0 || isCreateOrder;
+	const checkoutDisabled =
+		editStatus === "editing"
+			? cartItems.length === 0 ||
+				isSavingModification ||
+				!hasMeaningfulEditChanges
+			: cartItems.length === 0 || isCreateOrder;
 
 	const openDrawer = PrinterStore.getState().openRegister;
 
@@ -293,8 +295,14 @@ const MenuPageButtons = () => {
 						addToPrintQueue(result.diff, false, { receiptType: "kitchen" });
 					}
 
-					if (previousTotal !== undefined && result.order.total < previousTotal) {
-						const refundAmount = ((previousTotal - result.order.total) / 100).toFixed(2);
+					if (
+						previousTotal !== undefined &&
+						result.order.total < previousTotal
+					) {
+						const refundAmount = (
+							(previousTotal - result.order.total) /
+							100
+						).toFixed(2);
 						Alert.alert(
 							"Refund available",
 							`This order was overpaid by $${refundAmount}. Issue a refund?`,
@@ -400,8 +408,13 @@ const MenuPageButtons = () => {
 					</>
 				</BottomNavButton>
 			</View>
-			<Modal transparent animationType="none" visible={isCreateOrder || isSavingModification}>
-				<View className="flex-1 items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+			<Modal
+				transparent
+				animationType="none"
+				visible={isCreateOrder || isSavingModification}>
+				<View
+					className="flex-1 items-center justify-center"
+					style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
 					<ActivityIndicator size="large" color="white" />
 				</View>
 			</Modal>
@@ -477,7 +490,11 @@ export default function BottomNavbar() {
 				setDiscardEditOpen(true);
 				return;
 			}
-			if (activePage === "/menu" && editStatus === "editing" && page !== "/menu") {
+			if (
+				activePage === "/menu" &&
+				editStatus === "editing" &&
+				page !== "/menu"
+			) {
 				CartStore.getState().cancelEdit(true);
 			}
 			router.navigate(page as any);
@@ -506,9 +523,7 @@ export default function BottomNavbar() {
 				onConfirm={handleDiscardEditAndNavigate}
 			/>
 
-			<View
-				className="px-4 flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite"
-				style={{ height: BOTTOM_NAV_HEIGHT }}>
+			<View className="px-4 flex-row gap-4 p-3 md:py-6 bg-darkerBg border-t border-faintWhite">
 				<View className="flex-row items-center gap-8 ml-4 shrink-0">
 					<AgentAlerts />
 					<NavbarNavLink
