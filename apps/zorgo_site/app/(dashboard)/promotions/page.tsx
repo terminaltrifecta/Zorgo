@@ -40,22 +40,42 @@ function createSampleMessages(count: number): PromoMessage[] {
 
 		messages.push({
 			customer_id: i + 1,
-			customer_first_name: firstName,
-			customer_last_name: lastName,
+			first_name: firstName,
+			last_name: lastName,
 			message_content: `Hello, how are you?`,
 			order_value: order_value,
 			status: status,
+			date_created_at: new Date(),
 			date_sent_at: date_sent_at,
-		} as PromoMessage);
+			promo_type: "text",
+			strategy_id: 1,
+			strategy_name: "test",
+		} as unknown as PromoMessage);
 	}
 
 	return messages;
 }
 
-const messages = createSampleMessages(100);
+const messages = createSampleMessages(203);
 
 
 
+function DataSummary({ title, value }: { title: string; value: string }) {
+	return (
+		<div className="flex flex-1 rounded-2xl bg-lighterBg border-2 border-transparent p-5 sm:p-6 flex-col gap-3 w-full
+                text-left whitespace-normal transition-all hover:border-faintWhite hover:-translate-y-[2px] 
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20">
+
+			<div className="text-white/60 text-2xl font-semibold">
+				{title}
+			</div>
+			<div className="text-white/80 text-4xl font-semibold">
+				{value}
+			</div>
+
+		</div>
+	)
+}
 
 
 export default function PromotionsPage() {
@@ -174,6 +194,12 @@ export default function PromotionsPage() {
 		return (
 			<>
 				<Header pageState="personalMarketer" />
+				<Content subtitle="Overview">
+					<div className="flex flex-row gap-4">
+						<DataSummary title="Customers Reached" value="100" />
+						<DataSummary title="Value Generated" value="$1000" />
+					</div>
+				</Content>
 
 				<Content subtitle="Sent Messages">
 					<Paginator

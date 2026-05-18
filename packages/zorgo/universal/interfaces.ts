@@ -889,8 +889,8 @@ export interface PrintRequest {
 // for frontend use only
 export interface PromoMessage {
 	customer_id: number;
-	customer_first_name: string;
-	customer_last_name: string;
+	first_name: string;
+	last_name: string;
 
 	message_content?: string;
 
@@ -899,14 +899,8 @@ export interface PromoMessage {
 	order_value?: number; // in cents, only if they ordered in the same session as the text
 
 
-	will_send_at: Date;
 	date_created_at: Date;
 	date_sent_at?: Date;
-
-	// so client doesnt need to recompute
-	formatted_date_will_send_at: string;
-	formatted_date_created: string;
-	formatted_date_sent_at?: string;
 
 	promo_type: "text" | "email";
 

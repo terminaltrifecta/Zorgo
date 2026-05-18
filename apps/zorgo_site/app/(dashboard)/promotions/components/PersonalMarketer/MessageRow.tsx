@@ -70,7 +70,7 @@ export default function MessageRow({ message }: { message: PromoMessage }) {
 
             <div className="flex-1 w-full h-full flex flex-row">
                 <div className="flex-1 h-full">
-                    <TextCol text={`${message.customer_first_name} ${message.customer_last_name} `} />
+                    <TextCol text={`${message.first_name} ${message.last_name} `} />
                 </div>
                 <div className="flex-1 h-full">
                     <TextCol text={getStatusValue(message.status, message.order_value)} />
