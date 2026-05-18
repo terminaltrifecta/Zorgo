@@ -8,6 +8,7 @@ export default function MessageRow({ message }: { message: PromoMessage }) {
         return (
             <div className="w-full h-full
              text-center content-center items-center
+             flex-1
               text-[20px] font-semibold
              wrap 
               ">
@@ -59,7 +60,7 @@ export default function MessageRow({ message }: { message: PromoMessage }) {
 
                 <div className="flex-[2]  h-full">
 
-                    <TextCol text={"01/26 12:00PM EST"} />
+                    <TextCol text={message.date_sent_at!.toLocaleString()} />
 
                 </div>
 

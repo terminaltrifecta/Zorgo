@@ -31,7 +31,7 @@ export const ReceiptConfigSchema = z.object({
 		})
 		.prefault({}),
 
-		footer: z
+	footer: z
 		.object({
 			show_tax_breakdown: z.boolean().default(true),
 			show_subtotal: z.boolean().default(true),

@@ -254,7 +254,10 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 		["Blast recipients (in range)", row.recipients],
 		["Visited site after blast", row.visited_after],
 		["Follow-up rate (%)", Number(row.follow_up_pct)],
+
 	];
+
+	console.log("blast_to_site_followup", rows);
 
 	return {
 		metricId: "blast_to_site_followup",

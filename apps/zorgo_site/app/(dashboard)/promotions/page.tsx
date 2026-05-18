@@ -15,56 +15,53 @@ import {
 	SelectStatus,
 	PromotionCards
 } from "./components/InteractiveComponents";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
+import Paginator from "@/components/Paginator";
 
-const sampleMessages: PromoMessage[] = [
-	{
-		customer_id: 1,
-		customer_first_name: "Andrew",
-		customer_last_name: "Hanna",
-		will_send_at: new Date("2026-01-26T12:00:00Z"),
-		date_created_at: new Date("2026-01-26T12:00:00Z"),
-		formatted_date_will_send_at: "01/26 12:00PM EST",
-		formatted_date_created: "01/26 12:00PM EST",
-		promo_type: "text",
-		strategy_id: 1,
-		strategy_name: "Promotional Blast",
-		status: "ordered",
-		order_value: 1000,
-	},
-	{
-		customer_id: 1,
-		customer_first_name: "Gio",
-		customer_last_name: "Mandwee",
-		will_send_at: new Date("2026-01-26T12:00:00Z"),
-		date_created_at: new Date("2026-01-26T12:00:00Z"),
-		formatted_date_will_send_at: "01/26 12:00PM EST",
-		formatted_date_created: "01/26 12:00PM EST",
-		promo_type: "text",
-		strategy_id: 1,
-		strategy_name: "Promotional Blast",
-		status: "ignored",
-		order_value: 0,
-	},
-	{
-		customer_id: 1,
-		customer_first_name: "Aiden",
-		customer_last_name: "Alazo",
-		will_send_at: new Date("2026-01-26T12:00:00Z"),
-		date_created_at: new Date("2026-01-26T12:00:00Z"),
-		formatted_date_will_send_at: "01/26 12:00PM EST",
-		formatted_date_created: "01/26 12:00PM EST",
-		promo_type: "text",
-		strategy_id: 1,
-		strategy_name: "Promotional Blast",
-		status: "error",
-		order_value: 0,
+
+function createSampleMessages(count: number): PromoMessage[] {
+
+	const firstNames = ["andrew", "michael", "gio", "alina", "casey", "hanna"]
+	const lastNames = ["hanna", "richard", "mandwee", "drozdov", "donegan", "andrew"]
+
+	let messages = [] as PromoMessage[];
+	for (let i = 0; i < count; i++) {
+		const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
+		const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
+		const status = Math.random() < 0.25 ? "ignored" : Math.random() < 0.5 ? "ordered" : Math.random() < 0.75 ? "clicked" : "error";
+		const date_sent_at = new Date(Date.now() + Math.random() * 1000 * 60 * 60 * 24 * 30);
+		let order_value = 0;
+
+		if (status === "ordered") {
+			order_value = Math.floor(Math.random() * 10000);
+		}
+
+		messages.push({
+			customer_id: i + 1,
+			customer_first_name: firstName,
+			customer_last_name: lastName,
+			message_content: `Hello, how are you?`,
+			order_value: order_value,
+			status: status,
+			date_sent_at: date_sent_at,
+		} as PromoMessage);
 	}
-];
+
+	return messages;
+}
+
+const messages = createSampleMessages(100);
+
+
+
+
 
 export default function PromotionsPage() {
 
 	// local state
-	const [tab, setTab] = useState<"promotions" | "personalMarketer">("promotions");
+	const [tab, setTab] = useState<"promotions" | "personalMarketer">("personalMarketer");
 	const [selectedStatus, setSelectedStatus] = useState<string>("All");
 
 	// zustand data
@@ -76,6 +73,7 @@ export default function PromotionsPage() {
 	const setPersonalMarketerEnabled = PromotionStore(
 		(state) => state.setPersonalMarketerEnabled,
 	);
+	const promoMessages = messages;
 
 	// hooks
 	useEffect(() => {
@@ -83,7 +81,11 @@ export default function PromotionsPage() {
 		PromotionStore.getState().getPersonalMarketerSettings();
 		PromotionStore.getState().getRecentRuns();
 		PromotionStore.getState().getRecentOutboundMessages();
-	}, [selectedStatus, franchiseId, allPromotions]);
+
+		console.log("about to get promo messages")
+
+
+	}, [franchiseId]);
 
 	const filteredPromotions = useMemo(() => {
 		return filterPromotionByStatus(allPromotions, selectedStatus);
@@ -166,20 +168,19 @@ export default function PromotionsPage() {
 	}
 
 
-	// page states
 
+	// page states
 	function PersonalMarketerTab() {
 		return (
 			<>
 				<Header pageState="personalMarketer" />
-				<Content subtitle="Message Queue">
-					<MessageQueueTimelinePrototype />
-				</Content>
-				<Content subtitle="Sent Messages">
-					<div className="h-16">
-						<MessageRow message={sampleMessages[2]!} />
 
-					</div>
+				<Content subtitle="Sent Messages">
+					<Paginator
+						IteratableComponent={({ item }) => <MessageRow message={item} />}
+						data={promoMessages}
+					/>
+
 				</Content>
 
 			</>

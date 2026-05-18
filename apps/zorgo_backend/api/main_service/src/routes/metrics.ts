@@ -1,15 +1,14 @@
 import express from "express";
 import { Pool } from "pg";
 import {
-	MetricRequestSchema,
-	MetricResponseSchema,
-	DEVELOPER_METRIC_IDS,
-	isDeveloperEmail,
+  MetricRequestSchema,
+  MetricResponseSchema,
+  DEVELOPER_METRIC_IDS,
+  isDeveloperEmail,
 } from "@zorgo/universal";
 import { metricsDispatcher } from "../metrics/dispatcher";
 import { supabase } from "../../lib/clients";
 
-const router = express.Router();
 let pool: Pool | null = null;
 
 function getPool(): Pool {
@@ -29,6 +28,8 @@ function getPool(): Pool {
   }
   return pool;
 }
+
+const router = express.Router();
 
 router.get("/health", (req, res) => {
   res.json({

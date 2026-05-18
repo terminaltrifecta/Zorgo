@@ -91,7 +91,7 @@ export const getPromoMessages: MetricHandler = async (params, pool) => {
         row.strategy_id ?? "",
         row.strategy_name ?? "",
     ]);
-
+    console.log("promo message", row);
     return {
         metricId: "promo_messages" as any,
         meta: {
