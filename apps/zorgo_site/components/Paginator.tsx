@@ -19,7 +19,7 @@ export default function Paginator<T>({
     return (
         <div className="h-[1200px] w-full">
             <ControlBar setPageFunction={setPage} pages={pages} page={page} pageSize={pageSize} setPageSize={setPageSize} />
-            <div className="flex-[8] bg-darkerBg/60 rounded-xl flex flex-col gap-2 px-4 py-2">
+            <div className="flex-[8] rounded-xl flex flex-col gap-2 px-4 py-2">
                 {visibleData.map((item, idx) => (
                     <div className="h-16 gap-2" key={idx}>
                         <IteratableComponent item={item} />

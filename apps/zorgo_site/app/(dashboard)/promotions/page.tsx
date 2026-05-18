@@ -1,11 +1,16 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
-import { LocationStore, PromoMessage, Promotion, PromotionStore } from "@zorgo";
+import { useState, useEffect, useMemo } from "react";
+import {
+	LocationStore,
+	PromoMessage,
+	PromotionStore,
+	useMetric,
+	type MetricRequestParams,
+} from "@zorgo";
 import { Star } from "lucide-react";
-import { openBlastModal, openPromotionModal } from "@/components/ModalMounter";
+import { openBlastModal, openPromoMessageModal, openPromotionModal } from "@/components/ModalMounter";
 import { filterPromotionByStatus } from "@zorgo/universal/utils/priceUtils";
-import MessageQueueTimelinePrototype from "./components/Timeline";
 import MessageRow from "./components/PersonalMarketer/MessageRow";
 import {
 	HeaderButtons,
@@ -13,52 +18,27 @@ import {
 	ActivatePersonalMarketer,
 	AddPromotionButton,
 	SelectStatus,
-	PromotionCards
+	PromotionCards,
 } from "./components/InteractiveComponents";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { SkipBack, SkipForward, StepBack, StepForward } from "lucide-react";
 import Paginator from "@/components/Paginator";
 
 
-function createSampleMessages(count: number): PromoMessage[] {
-
-	const firstNames = ["andrew", "michael", "gio", "alina", "casey", "hanna"]
-	const lastNames = ["hanna", "richard", "mandwee", "drozdov", "donegan", "andrew"]
-
-	let messages = [] as PromoMessage[];
-	for (let i = 0; i < count; i++) {
-		const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
-		const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
-		const status = Math.random() < 0.25 ? "ignored" : Math.random() < 0.5 ? "ordered" : Math.random() < 0.75 ? "clicked" : "error";
-		const date_sent_at = new Date(Date.now() + Math.random() * 1000 * 60 * 60 * 24 * 30);
-		let order_value = 0;
-
-		if (status === "ordered") {
-			order_value = Math.floor(Math.random() * 10000);
-		}
-
-		messages.push({
-			customer_id: i + 1,
-			first_name: firstName,
-			last_name: lastName,
-			message_content: `Hello, how are you?`,
-			order_value: order_value,
-			status: status,
-			date_created_at: new Date(),
-			date_sent_at: date_sent_at,
-			promo_type: "text",
-			strategy_id: 1,
-			strategy_name: "test",
-		} as unknown as PromoMessage);
-	}
-
-	return messages;
+function buildPromoMessageParams(franchiseId: number | null): MetricRequestParams | null {
+	if (!franchiseId) return null;
+	const end = new Date();
+	const start = new Date(end.getTime() - 1000 * 60 * 60 * 24 * 365 * 5);
+	return {
+		metricId: "promo_messages",
+		franchiseId,
+		startDate: start.toISOString(),
+		endDate: end.toISOString(),
+		groupSize: "day",
+		comparison: "none",
+		timezone: "UTC",
+		page: 1,
+		pageSize: 500,
+	};
 }
-
-const messages = createSampleMessages(203);
-
-
 
 function DataSummary({ title, value }: { title: string; value: string }) {
 	return (
@@ -66,11 +46,12 @@ function DataSummary({ title, value }: { title: string; value: string }) {
                 text-left whitespace-normal transition-all hover:border-faintWhite hover:-translate-y-[2px] 
                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20">
 
-			<div className="text-white/60 text-2xl font-semibold">
-				{title}
-			</div>
+
 			<div className="text-white/80 text-4xl font-semibold">
 				{value}
+			</div>
+			<div className="text-white/60 text-lg">
+				{title}
 			</div>
 
 		</div>
@@ -93,7 +74,27 @@ export default function PromotionsPage() {
 	const setPersonalMarketerEnabled = PromotionStore(
 		(state) => state.setPersonalMarketerEnabled,
 	);
-	const promoMessages = messages;
+
+	const promoMessageParams = useMemo(
+		() => buildPromoMessageParams(franchiseId ?? null),
+		[franchiseId],
+	);
+	const {
+		data: promoMessageMetric,
+		loading: promoMessagesLoading,
+		error: promoMessagesError,
+	} = useMetric(promoMessageParams);
+
+	const promoMessages = useMemo(() => {
+		if (!promoMessageMetric || promoMessageMetric.result.kind !== "table") return [];
+		const { columns, rows } = promoMessageMetric.result;
+		return rows.map((row) => {
+			const keyedRow = Object.fromEntries(
+				columns.map((col, idx) => [col.key, row[idx]]),
+			);
+			return keyedRow as unknown as PromoMessage;
+		});
+	}, [promoMessageMetric]);
 
 	// hooks
 	useEffect(() => {
@@ -120,7 +121,7 @@ export default function PromotionsPage() {
 			},
 			personalMarketer: {
 				title: "Personal Marketer",
-				description: "Personal Marketer Text",
+				description: "Automatically send promotional messages to your customers.",
 			},
 		};
 
@@ -136,7 +137,7 @@ export default function PromotionsPage() {
 
 							</div>
 
-							<div className="text-right text-md text-white/40
+							<div className="text-right text-[25px] text-white/40
 							hover:text-white cursor-pointer
 							select-none
 							"
@@ -187,23 +188,39 @@ export default function PromotionsPage() {
 		)
 	}
 
-
-
 	// page states
 	function PersonalMarketerTab() {
+		const customersReached = useMemo(() => {
+			return promoMessages.filter((m) => m.status !== "error").length;
+		}, [promoMessages]);
+		const valueGenerated = useMemo(() => {
+			return promoMessages.filter((m) => m.status === "ordered").reduce((acc, m) => acc + (m.order_value ?? 0), 0);
+		}, [promoMessages]);
+
 		return (
 			<>
 				<Header pageState="personalMarketer" />
 				<Content subtitle="Overview">
 					<div className="flex flex-row gap-4">
-						<DataSummary title="Customers Reached" value="100" />
-						<DataSummary title="Value Generated" value="$1000" />
+						<DataSummary title="Customers Reached" value={customersReached.toString()} />
+						<DataSummary title="Dollars Generated by Personal Marketer" value={`$${(valueGenerated / 100).toFixed(2)}`} />
 					</div>
 				</Content>
 
 				<Content subtitle="Sent Messages">
+					{promoMessagesLoading && (
+						<div className="text-white/60">Loading messages...</div>
+					)}
+					{promoMessagesError && (
+						<div className="text-red-300">{promoMessagesError}</div>
+					)}
 					<Paginator
-						IteratableComponent={({ item }) => <MessageRow message={item} />}
+						IteratableComponent={({ item }) => (
+							<MessageRow
+								message={item}
+								onPress={() => openPromoMessageModal(item)}
+							/>
+						)}
 						data={promoMessages}
 					/>
 
