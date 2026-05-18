@@ -1,26 +1,14 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.content}>
-                <Text style={styles.text}>Hello World</Text>
+        <SafeAreaView className="flex-1 bg-white">
+            <View className="flex-1 items-center justify-center">
+                <Text className="text-2xl font-bold text-red-500">
+                    Hello World
+                </Text>
             </View>
         </SafeAreaView>
     );
 }
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    content: {
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    text: {
-        fontSize: 24,
-    },
-});

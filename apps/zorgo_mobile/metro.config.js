@@ -41,6 +41,11 @@ config.resolver.extraNodeModules = {
   "react-dom": path.resolve(workspaceRoot, "node_modules/react-dom"),
   "expo-router": path.resolve(workspaceRoot, "node_modules/expo-router"),
   "@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
+  nativewind: path.resolve(workspaceRoot, "node_modules/nativewind"),
+  "react-native-css-interop": path.resolve(
+    workspaceRoot,
+    "node_modules/react-native-css-interop"
+  ),
   "react-native-safe-area-context": path.resolve(
     workspaceRoot,
     "node_modules/react-native-safe-area-context"
