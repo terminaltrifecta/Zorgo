@@ -7,12 +7,10 @@ import useCartStore from "@zorgo/universal/store/CartStore";
 import useCashStore from "@zorgo/native/store/CashStore";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
-import { PrinterStore } from "@zorgo/native/store";
-import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
+import { openRegister, printCustomerBill } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
 import {
-	calculateDiscountedOrderSubtotal,
 	calculateOrderTotal,
 } from "@zorgo/universal/utils/priceUtils";
 
@@ -23,11 +21,11 @@ export type PaymentStep =
 	| { step: "tip"; splitAmount?: number }
 	| { step: "cash_tender"; splitAmount?: number }
 	| {
-			step: "collecting";
-			clientSecret: string;
-			displayAmount: number;
-			tipCents: number;
-	  }
+		step: "collecting";
+		clientSecret: string;
+		displayAmount: number;
+		tipCents: number;
+	}
 	| { step: "change_due"; cashGiven: number; chargedAmount: number };
 
 export function usePaymentFlow(orderId: number | undefined) {
@@ -237,13 +235,13 @@ export function usePaymentFlow(orderId: number | undefined) {
 					sessionId: useCashStore.getState().activeSessionId,
 				}),
 			});
-		const data = await res.json();
-		if (!res.ok) {
-			throw new Error(data.error ?? `Failed to charge cash: ${res.statusText}`);
-		}
-			
+			const data = await res.json();
+			if (!res.ok) {
+				throw new Error(data.error ?? `Failed to charge cash: ${res.statusText}`);
+			}
+
 			useCashStore.getState().appendCharge(data.charge as Charge);
-			// PrinterStore.getState().openRegister();
+			openRegister();
 			const remBalance: number = data.remainingBalance ?? 0;
 			if (remBalance > 0) setStillOwed(remBalance);
 			if (cashGiven > chargeAmount) {
@@ -324,7 +322,7 @@ export function usePaymentFlow(orderId: number | undefined) {
 
 	const printBill = () => {
 		if (!order) return;
-		addToPrintQueue(order, true, { receiptType: "merchant" });
+		printCustomerBill(order);
 		router.replace("/menu");
 	};
 

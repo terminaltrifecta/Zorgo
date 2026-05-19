@@ -35,9 +35,9 @@ import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { SessionStore } from "@zorgo/native/store";
-import PrinterStore, {
-	requestPrintJob,
-
+import {
+	openRegister,
+	autoPrintOrder,
 } from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
@@ -248,9 +248,6 @@ const MenuPageButtons = () => {
 			!hasMeaningfulEditChanges
 			: cartItems.length === 0 || isCreateOrder;
 
-	const openDrawer = useCallback(() => {
-		requestPrintJob({ payload: { data: { type: "drawer" } }, source: "auto", requestedStyle: "merchant" });
-	}, []);
 
 	const handleOpenDrawerSession = useCallback(
 		async (startingCash: number) => {
@@ -295,14 +292,7 @@ const MenuPageButtons = () => {
 					CartStore.getState().finishEdit();
 
 					if (result.diff.items.length > 0) {
-						requestPrintJob(
-							{
-								payload:
-									{ data: { type: "order", body: result.diff } },
-								source: "auto",
-								requestedStyle: "kitchen"
-							}
-						);
+						autoPrintOrder(result.order);
 					}
 
 					if (
@@ -380,7 +370,7 @@ const MenuPageButtons = () => {
 						"flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
 						isOpeningDrawer && "opacity-50",
 					)}
-					onPress={openDrawer}>
+					onPress={() => openRegister()}>
 					<Text className="text-xl font-semibold text-white">Open Drawer</Text>
 				</BottomNavButton>
 
@@ -433,7 +423,6 @@ const MenuPageButtons = () => {
 	);
 };
 
-// calendar should be here.. i couldnt get it to work
 const OrderPageButtons = () => {
 	const [showCalendarModal, setShowCalendarModal] = useState(false);
 	const handlePressCalendar = useCallback(() => {

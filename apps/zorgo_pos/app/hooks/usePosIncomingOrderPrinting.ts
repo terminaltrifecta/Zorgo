@@ -3,7 +3,7 @@ import { Audio } from "expo-av";
 import { buildPosSignal } from "@zorgo/native/utils/posHealthChecks";
 import { LogStore } from "@zorgo/universal/store";
 import type { Order } from "@zorgo/universal/interfaces";
-import PrinterStore, { requestPrintJob } from "@zorgo/native/store/PrinterStore";
+import PrinterStore, { autoPrintOrder } from "@zorgo/native/store/PrinterStore";
 
 export function usePosIncomingOrderPrinting({
   orders,
@@ -68,16 +68,7 @@ export function usePosIncomingOrderPrinting({
           }),
         );
 
-        requestPrintJob({
-          payload: {
-            data: {
-              type: "order",
-              body: order,
-            },
-          },
-          source: "auto",
-          requestedStyle: "kitchen",
-        });
+        autoPrintOrder(order);
       }
     });
   }, [orders, timeInitialized, hasPrinters]);

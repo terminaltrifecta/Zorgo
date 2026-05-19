@@ -8,7 +8,7 @@ import {
   DeviceStore,
 } from "@zorgo/native/store";
 import { API_BASE_URL } from "@zorgo/universal/constants";
-import { openPromoChangeModal } from "../ModalMounter";
+import { openPromoChangeModal } from "../components/ModalMounter";
 import useCartStore from "@zorgo/universal/store/CartStore";
 
 export function initClientsWithNoDeps() {

@@ -3,7 +3,7 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import RuleSelectionModal from "./modals/RuleComponentsModal";
 import PromoChangeModal from "./modals/PromoChangeModal";
 import { ItemVariant, Customer, Promotion } from "@zorgo/universal/interfaces";
-import ReceiptPreviewModal from "./modals/ReceiptPreviewModal";
+import Receipt from "@zorgo/native/components/Receipt";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
 import PhoneInputModal from "./modals/PhoneInputModal";
 import NameInputModal from "./modals/NameInputModal";
@@ -22,10 +22,7 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
         title: "Any modifications?",
         Component: RuleSelectionModal,
     },
-    RECEIPT_PREVIEW_MODAL: {
-        title: "Receipt Preview",
-        Component: ReceiptPreviewModal,
-    },
+
     CUSTOM_AMOUNT_MODAL: {
         title: "Enter Amount",
         Component: CustomAmountInputModal,

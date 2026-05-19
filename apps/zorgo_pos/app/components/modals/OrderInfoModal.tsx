@@ -7,7 +7,7 @@ import {
     ActivityIndicator,
 } from "react-native";
 
-import { requestPrintJob } from "@zorgo/native/store/PrinterStore";
+import { printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
 import { getOrderMethod, Order, CartStore, calculateOrderTotal, aggergateCharges } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -185,13 +185,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                 </View>
 
                 <OrderDetailHeaderButton
-                    onPress={() =>
-                        requestPrintJob({
-                            payload: { data: { type: "order", body: order } },
-                            source: "manual",
-                            requestedStyle: "customer",
-                        })
-                    }
+                    onPress={() => printCustomerReceipt(order)}
                     icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
                     label="Print"
                     height={contentHeight}

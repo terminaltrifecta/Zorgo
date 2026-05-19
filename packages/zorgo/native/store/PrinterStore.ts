@@ -468,6 +468,16 @@ export function printCustomerBill(order: Order) {
   )
 }
 
+export function printDrawerReport(drawerReport: DrawerReportData) {
+  usePrintStore.getState().requestPrinterJob(
+    {
+      requestType: "PrintDrawerReportRequest",
+      drawerReport: drawerReport,
+      source: "manual",
+    }
+  )
+}
+
 export function openRegister() {
   usePrintStore.getState().requestPrinterJob(
     {
