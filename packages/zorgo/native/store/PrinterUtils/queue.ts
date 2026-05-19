@@ -1,7 +1,8 @@
 import { PrinterStore } from "..";
-import { PrintJob, PrintRequest } from "../../../universal/interfaces";
-import { Order } from "../../../universal/interfaces";
+import { PrinterActionRequest, PrintJob } from "../../../universal/interfaces";
+import { Order, PrintOrderRequest, PrintDrawerReportRequest } from "../../../universal/interfaces";
 import { Printer as PrinterDevice } from "./Printer";
+
 
 let printJobSequence = 0;
 
@@ -13,27 +14,11 @@ function createPrintJobId(): string {
 export class PrintProcessor {
   private static instance: PrintProcessor;
 
-  private debugQueueState(label: string) {
-    const state = PrinterStore.getState();
-    const jobs = Array.from(state.jobs.values()).map((job) => ({
-      id: job.id,
-      status: job.status,
-      targetPrinterId: job.targetPrinterId,
-      attempt: job.stuff.attempt,
-      hasUri: Boolean(job.stuff.uri),
-      itemCount: job.data.type === "order" ? (job.data.body as Order).items.length : undefined,
-    }));
 
-    console.log("[print-queue]", label, {
-      isProcessing: state.isProcessing,
-      currentJobId: state.currentJobId,
-      jobCount: jobs.length,
-      jobs,
-    });
-  }
-
-
-  // object should be singleton
+  /**
+   * @returns Singleton instance of PrintProcessor class.
+   * @description For processing orders in PrinterStore.
+   */
   static getInstance(): PrintProcessor {
     if (!PrintProcessor.instance) {
       PrintProcessor.instance = new PrintProcessor();
@@ -41,38 +26,39 @@ export class PrintProcessor {
     return PrintProcessor.instance;
   }
 
-  enqueue(request: PrintRequest) {
-
-    console.log("queue.ts: enqueue", request);
+  /**
+   * @param request Object to be processed through all connected printers.
+   * @description Transforms request into one or more jobs to be printed, or executed by printers.
+   */
+  enqueue(request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) {
 
     // create a job object
     const jobs = this.buildJob(request);
 
-    console.log("queue.ts: jobs", jobs);
 
     jobs.forEach((job) => {
-      PrinterStore.getState().addJobToQueue(job);
+      PrinterStore.getState()._createJob(job);
     });
 
     console.log("queue.ts: jobs added to queue");
-    this.debugQueueState("after enqueue");
 
     this.processNext();
 
   }
 
   // returns array of jobs based on request conditions
-  private buildJob(request: PrintRequest): PrintJob[] {
+  private buildJob(request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest): PrintJob[] {
     console.log("queue.ts: buildJob", request);
 
+    // step 1. get available printers
     let targetPrinters = Array.from(PrinterStore.getState().printers.values()).filter(
       (printer: PrinterDevice) => printer.info.isConnnected.value
     );
 
-    console.log("queue.ts: printers", PrinterStore.getState().printers);
-    console.log("queue.ts: targetPrinters", targetPrinters);
+    // step 2. get available receipt styles
     const receiptStyles = PrinterStore.getState().receiptStyles;
 
+    // guard for cases that shouldnt happen
     if (!receiptStyles) {
       console.error("[queue.ts] no receipt styles");
       return [];
@@ -82,9 +68,8 @@ export class PrintProcessor {
       return [];
     }
 
-    console.log("queue.ts: source filter", request.source);
 
-    // Source filter
+    // step 3. filter printers based on request source
     switch (request.source) {
       case "auto":
         targetPrinters = targetPrinters.filter((p) => p.info.acceptsAutoPrint.value);
@@ -96,16 +81,14 @@ export class PrintProcessor {
         throw new Error("[queue.ts] invalid source");
     }
 
-    console.log("queue.ts: body type filter", request.payload.data.type);
-
-    // Body type filter
-    switch (request.payload.data.type) {
-      case "order":
+    // step 4. printer filters based on 
+    switch (request.requestType) {
+      case "PrintOrderRequest": // all printers can print orders
         break;
-      case "drawer":
+      case "PrintDrawerReportRequest": // only register printers can print drawer reports
         targetPrinters = targetPrinters.filter((p) => !p.info.isKitchenPrinter.value);
         break;
-      case "action":
+      case "PrinterActionRequest": // for now, only register printers can handle actions. specifically the drawer opening
         targetPrinters = targetPrinters.filter((p) => p.info.isRegisterPrinter.value);
         break;
     }
@@ -116,65 +99,78 @@ export class PrintProcessor {
 
     }
 
-    // Receipt style
-    const receiptStyle = PrinterStore.getState().getReceiptStyle(request.requestedStyle);
+    const receiptStyle = request.requestType !== "PrinterActionRequest"
+      ? PrinterStore.getState().getReceiptStyle(request.requestedStyle!)
+      : undefined;
 
-    console.log("queue.ts: receiptStyle", receiptStyle);
 
-    // Create one job per printer with appropriate data
-    const jobs: PrintJob[] = targetPrinters.map((printer) => {
-      console.log("queue.ts: creating job for printer", printer.id);
-      console.log("queue.ts: request.payload.data", request.payload.data);
-      let jobData = request.payload.data;
-      console.log("queue.ts: jobData", jobData);
 
-      // If this printer has category filters AND we're printing an order
-      if (
-        printer.info.acceptedCategoryIds.value?.length &&
-        request.payload.data.type === "order"
-      ) {
-        const filteredOrder: Order = {
-          ...(request.payload.data.body as Order),
-          items: (request.payload.data.body as Order).items.filter((item) =>
-            printer.info.acceptedCategoryIds.value?.includes(item.category_id) ?? false
-          ),
-        };
+    let jobs: PrintJob[] = [];
 
-        console.log("queue.ts: filteredOrder", filteredOrder);
-        jobData = {
-          ...request.payload.data,
-          body: filteredOrder,
-        };
+    targetPrinters.forEach((printer) => {
+
+      // step 1. check if we're dealing with category filters
+
+      switch (request.requestType) {
+        case "PrintOrderRequest": {
+          const acceptedCategoryIds = printer.info.acceptedCategoryIds.value;
+          let orderForPrinter = request.order;
+
+          if (acceptedCategoryIds?.length > 0) {
+            const filteredItems = request.order.items.filter((item) => acceptedCategoryIds.includes(item.category_id));
+            if (filteredItems.length === 0) {
+              break;
+            }
+            orderForPrinter = { ...request.order, items: filteredItems };
+          }
+
+          const orderRequest: PrintOrderRequest = {
+            ...request,
+            order: orderForPrinter,
+          };
+
+          jobs.push({
+            id: createPrintJobId(),
+            data: orderRequest,
+            targetPrinterId: printer.id,
+            attempt: 0,
+            status: "pending",
+            error: null,
+            receiptStyle,
+          });
+          break;
+        }
+        case "PrintDrawerReportRequest":
+          jobs.push({
+            id: createPrintJobId(),
+            data: { ...request },
+            targetPrinterId: printer.id,
+            attempt: 0,
+            status: "pending",
+            error: null,
+            receiptStyle,
+          });
+          break;
+        case "PrinterActionRequest":
+          jobs.push({
+            id: createPrintJobId(),
+            data: { ...request },
+            targetPrinterId: printer.id,
+            attempt: 0,
+            status: "pending",
+            error: null,
+          });
+          break;
       }
 
+    })
 
-      return {
-        id: createPrintJobId(),
-        data: jobData,
-        stuff: {
-          componentLayoutCompleted: false,
-          uri: "",
-          attempt: 0,
-        },
-        receiptStyle: receiptStyle,
-        status: "pending",
-        error: null,
-        targetPrinterId: printer.id, // Single printer per job
-      } as PrintJob;
-    });
+
     console.log("queue.ts: jobs", jobs);
-    console.log("[print-queue] all jobs being queued", {
-      count: jobs.length,
-      jobs: jobs.map((job) => ({
-        id: job.id,
-        targetPrinterId: job.targetPrinterId,
-        type: job.data.type,
-        itemCount: job.data.type === "order" ? (job.data.body as Order).items.length : undefined,
-      })),
-    });
 
     return jobs;
   }
+
   private complete(jobId: string, status: "completed" | "failed", error?: unknown) {
     console.log("[print-queue] complete requested", {
       jobId,
@@ -205,14 +201,12 @@ export class PrintProcessor {
       state.isProcessing = false;
     });
 
-    this.debugQueueState("after complete");
     void this.processNext();
   }
 
 
   private async processNext() {
     console.log("[print-queue] processNext called");
-    this.debugQueueState("before processNext selection");
 
     if (PrinterStore.getState().isProcessing) {
       console.log("[print-queue] processNext skipped because queue is already processing", {
@@ -233,19 +227,12 @@ export class PrintProcessor {
       return;
     }
 
-    console.log("[print-queue] selected next job", {
-      jobId: nextJob.id,
-      targetPrinterId: nextJob.targetPrinterId,
-      type: nextJob.data.type,
-      itemCount: nextJob.data.type === "order" ? (nextJob.data.body as Order).items.length : undefined,
-    });
 
     PrinterStore.setState((state) => {
       state.currentJobId = nextJob.id;
       state.isProcessing = true;
     });
 
-    this.debugQueueState("after selecting next job");
 
     try {
       await this.processJob(nextJob);
@@ -345,21 +332,14 @@ export class PrintProcessor {
 
   // can process job up to three times before giving up and marking as failed
   private async processJob(job: PrintJob): Promise<void> {
-    console.log("[print-queue] processJob start", {
-      jobId: job.id,
-      targetPrinterId: job.targetPrinterId,
-      status: job.status,
-      attempt: job.stuff.attempt,
-      type: job.data.type,
-      itemCount: job.data.type === "order" ? (job.data.body as Order).items.length : undefined,
-    });
-    if (job.stuff.attempt >= 3) {
+
+    if (job.attempt >= 3) {
       this.complete(job.id, "failed");
       return;
     }
     console.log("queue.ts: processJob: updating status to capturing");
     // Update status to processing
-    PrinterStore.getState().updateJob(job.id, ["stuff", "attempt"], job.stuff.attempt + 1)
+    PrinterStore.getState().updateJob(job.id, ["attempt"], job.attempt + 1)
 
     PrinterStore.getState().updateJob(job.id, ["status"], "capturing")
     // Step 1: get receipt uri for current job

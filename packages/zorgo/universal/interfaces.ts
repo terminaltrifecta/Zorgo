@@ -850,40 +850,58 @@ export interface ReceiptStyle {
 	}
 }
 
+// output of processor. one job corresponds to one printer.
 export interface PrintJob {
 	id: string; // generated on object init
-	data: {
-		type: "order" | "drawer" | "action"
-		body: Order | DrawerReportData | Action
-	}
-	stuff: {
-		uri: string;
-		componentLayoutCompleted: boolean;
-		attempt: number;
-	}
-	receiptStyle: ReceiptStyle; // for styling receipt component
-	status: "pending" | "capturing" | "captured" | "printing" | "completed" | "failed";
+	data: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest;
+	attempt: number;
+	status: "pending" | "capturing" | "captured" | "printing" | "running" | "completed" | "failed";
 	error: string | null;
 	targetPrinterId: string;
+
+	// properties for a receipt being processed. does not apply to actions.
+	uri?: string;
+	receiptStyle?: ReceiptStyle;
+	componentLayoutCompleted?: boolean;
 }
 
-interface Action {
-	action_name: string;
-	parent_printer_vendor: "star" | "epson";
-	parent_printer_mode: "kitchen" | "register" | "any";
-}
 
-export interface Payload {
-	data: {
-		type: "order" | "drawer" | "action";
-		body: Order | DrawerReportData | Action;
-	}
-	diff?: Order | DrawerReportData;
-	diffType?: "add" | "correct";
-}
-
-export interface PrintRequest {
-	payload: Payload;
+// input of processor. one request will generate one or more jobs.
+interface PrintRequest {
 	source: "auto" | "manual";
-	requestedStyle: "customer" | "kitchen" | "merchant";
+	requestedStyle?: "customer" | "kitchen" | "merchant";
+}
+
+
+
+export interface PrintOrderRequest extends PrintRequest {
+	requestType: "PrintOrderRequest";
+	order: Order;
+	correction?: PrintOrderCorrectionRequest;
+}
+
+export interface PrintOrderCorrectionRequest {
+	correctedOrder: Order;
+	diffType: "add" | "correct"; // add emphasizes new items, correct crosses out all old items
+}
+
+export interface PrintDrawerReportRequest extends PrintRequest {
+	requestType: "PrintDrawerReportRequest";
+	drawerReport: DrawerReportData;
+	correction?: PrintDrawerCorrectionRequest;
+}
+
+export interface PrintDrawerCorrectionRequest {
+	correctedDrawerReport: DrawerReportData;
+	diffType: "correct"; // users can only correct old drawer reports; first iteration will be visible on corrected receipt
+
+}
+
+
+
+export interface PrinterActionRequest extends PrintRequest {
+	requestType: "PrinterActionRequest";
+	action_name: "open_register";
+	vendor: "star" | "epson";
+	requiredMode: "kitchen" | "register" | "any";
 }

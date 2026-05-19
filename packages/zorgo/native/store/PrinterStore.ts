@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import {
   PrintJob,
-  PrintRequest,
   ReceiptStyle,
   DrawerReportData,
+  PrintOrderRequest,
+  PrintDrawerReportRequest,
+  PrinterActionRequest,
 } from "../../universal/interfaces";
 import type { RefObject } from "react";
 import type ViewShot from "react-native-view-shot";
@@ -30,7 +32,7 @@ import type {
   StarPrinter,
 
 } from "react-native-star-io10";
-
+import type { Order } from "../../universal/interfaces";
 
 import { fetchReceiptStyles } from "./PrinterUtils/fetch";
 
@@ -148,11 +150,11 @@ export interface PrintState {
 
   queueIsProcessing: boolean; // process lock 
 
-  addJobToQueue: (request: PrintJob) => void;
+  _createJob: (request: PrintJob) => void;
 
   updateJob: (jobId: string, propertyPath: string[], newVal: unknown) => void;
 
-  enqueuePrintRequest: (request: PrintRequest) => void;
+  requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) => void;
 
 }
 
@@ -379,7 +381,7 @@ const usePrintStore = create<PrintState>()(
         }
       },
 
-      addJobToQueue: (request: PrintJob) => {
+      _createJob: (request: PrintJob) => {
         set((state) => {
           state.jobs.set(request.id, request);
         });
@@ -396,7 +398,7 @@ const usePrintStore = create<PrintState>()(
         });
       },
 
-      enqueuePrintRequest: (request: PrintRequest) => {
+      requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) => {
         get().processor.enqueue(request);
 
       },
@@ -404,7 +406,7 @@ const usePrintStore = create<PrintState>()(
 
 
       processor: PrintProcessor.getInstance(),
-      queue: new Map<string, PrintRequest>(),
+      queue: new Map<string, unknown>(),
       jobs: new Map<string, PrintJob>(),
 
       queueIsProcessing: false,
@@ -426,7 +428,56 @@ const usePrintStore = create<PrintState>()(
 
 // --- Exported hooks and actions ---
 
-export const addJobToQueue = (request: PrintRequest) =>
-  usePrintStore.getState().enqueuePrintRequest(request);
+export const requestPrintJob = (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) =>
+  usePrintStore.getState().requestPrinterJob(request);
+
+export function autoPrintOrder(order: Order) {
+  usePrintStore.getState().requestPrinterJob(
+    {
+      requestType: "PrintOrderRequest",
+      order: order,
+      source: "auto",
+      requestedStyle: "kitchen",
+    }
+
+  )
+
+}
+
+export function printCustomerReceipt(order: Order) {
+  usePrintStore.getState().requestPrinterJob(
+    {
+      requestType: "PrintOrderRequest",
+      order: order,
+      source: "manual",
+      requestedStyle: "customer",
+    }
+
+  )
+}
+
+export function printCustomerBill(order: Order) {
+  usePrintStore.getState().requestPrinterJob(
+    {
+      requestType: "PrintOrderRequest",
+      order: order,
+      source: "manual",
+      requestedStyle: "merchant",
+    }
+
+  )
+}
+
+export function openRegister() {
+  usePrintStore.getState().requestPrinterJob(
+    {
+      requestType: "PrinterActionRequest",
+      action_name: "open_register",
+      vendor: "star",
+      requiredMode: "register",
+      source: "manual",
+    }
+  )
+}
 
 export default usePrintStore;

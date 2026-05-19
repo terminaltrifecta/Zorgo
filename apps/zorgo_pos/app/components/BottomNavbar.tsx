@@ -36,7 +36,8 @@ import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { SessionStore } from "@zorgo/native/store";
 import PrinterStore, {
-	addToPrintQueue,
+	requestPrintJob,
+
 } from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
@@ -243,11 +244,13 @@ const MenuPageButtons = () => {
 	const checkoutDisabled =
 		editStatus === "editing"
 			? cartItems.length === 0 ||
-				isSavingModification ||
-				!hasMeaningfulEditChanges
+			isSavingModification ||
+			!hasMeaningfulEditChanges
 			: cartItems.length === 0 || isCreateOrder;
 
-	const openDrawer = PrinterStore.getState().openRegister;
+	const openDrawer = useCallback(() => {
+		requestPrintJob({ payload: { data: { type: "drawer" } }, source: "auto", requestedStyle: "merchant" });
+	}, []);
 
 	const handleOpenDrawerSession = useCallback(
 		async (startingCash: number) => {
@@ -292,11 +295,19 @@ const MenuPageButtons = () => {
 					CartStore.getState().finishEdit();
 
 					if (result.diff.items.length > 0) {
-						addToPrintQueue(result.diff, false, { receiptType: "kitchen" });
+						requestPrintJob(
+							{
+								payload:
+									{ data: { type: "order", body: result.diff } },
+								source: "auto",
+								requestedStyle: "kitchen"
+							}
+						);
 					}
 
 					if (
 						previousTotal !== undefined &&
+						result.order.total !== undefined &&
 						result.order.total < previousTotal
 					) {
 						const refundAmount = (

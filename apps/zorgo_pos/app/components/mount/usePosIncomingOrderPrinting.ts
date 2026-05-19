@@ -3,7 +3,7 @@ import { Audio } from "expo-av";
 import { buildPosSignal } from "@zorgo/native/utils/posHealthChecks";
 import { LogStore } from "@zorgo/universal/store";
 import type { Order } from "@zorgo/universal/interfaces";
-import PrinterStore, { addJobToQueue } from "@zorgo/native/store/PrinterStore";
+import PrinterStore, { requestPrintJob } from "@zorgo/native/store/PrinterStore";
 
 export function usePosIncomingOrderPrinting({
   orders,
@@ -68,7 +68,7 @@ export function usePosIncomingOrderPrinting({
           }),
         );
 
-        addJobToQueue({
+        requestPrintJob({
           payload: {
             data: {
               type: "order",
