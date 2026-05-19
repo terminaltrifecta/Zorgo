@@ -1,20 +1,9 @@
 import type { MetricTableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
+import { OutboundMessage } from "@zorgo/universal/messagingSchemas";
+import { Order, MessageResult } from "@zorgo/universal/interfaces";
 
-interface PromoMessageMetricRow {
-    customer_id: number | null;
-    first_name: string | null;
-    last_name: string | null;
-    message_content: string | null;
-    status: "ignored" | "clicked" | "ordered" | "error";
-    order_value: number | null;
-    date_created_at: Date | string;
-    date_sent_at: Date | string | null;
-    promo_type: "text" | "email";
-    strategy_id: number;
-    strategy_name: string;
-    total_rows: number;
-}
+
 
 const promoMessagesQuery = `
 WITH base AS (
@@ -23,12 +12,16 @@ WITH base AS (
 		om.customer_id,
 		COALESCE(c.first_name, '') AS first_name,
 		COALESCE(c.last_name, '') AS last_name,
-		COALESCE(om.rendered_text, om.rendered_subject, '') AS message_content,
+		c.email,
+		c.phone_number,
+		om.rendered_subject,
+		om.rendered_text,
 		om.status AS outbound_status,
 		om.channel,
 		om.strategy_id AS strategy_id_raw,
-		om.created_at AS date_created_at,
-		om.sent_at AS date_sent_at,
+		om.sent_at,
+		om.scheduled_for,
+		om.recipient_address,
 		su.slug,
 		su.order_id,
 		o.total AS order_value,
@@ -70,7 +63,10 @@ normalized AS (
 		customer_id,
 		first_name,
 		last_name,
-		message_content,
+		email,
+		phone_number,
+		rendered_subject,
+		rendered_text,
 		CASE
 			WHEN order_id IS NOT NULL
 				AND first_click_at IS NOT NULL
@@ -88,22 +84,10 @@ normalized AS (
 			THEN order_value
 			ELSE NULL
 		END AS order_value,
-		date_created_at,
-		date_sent_at,
-		CASE WHEN channel = 'email' THEN 'email' ELSE 'text' END::text AS promo_type,
-		CASE
-			WHEN strategy_id_raw ~ '^[0-9]+$' THEN strategy_id_raw::int
-			WHEN strategy_id_raw = 'habitBuilder' THEN 1
-			WHEN strategy_id_raw = 'routineRescuer' THEN 2
-			WHEN strategy_id_raw = 'promotionalBlast' THEN 3
-			ELSE 0
-		END AS strategy_id,
-		CASE
-			WHEN strategy_id_raw = 'habitBuilder' THEN 'Habit Builder'
-			WHEN strategy_id_raw = 'routineRescuer' THEN 'Routine Rescuer'
-			WHEN strategy_id_raw = 'promotionalBlast' THEN 'Promotional Blast'
-			ELSE COALESCE(strategy_id_raw, 'Unknown')
-		END AS strategy_name,
+		COALESCE(strategy_id_raw, '') AS strategy_id,
+		sent_at,
+		scheduled_for,
+		recipient_address,
 		COUNT(*) OVER ()::int AS total_rows
 	FROM base
 )
@@ -111,89 +95,98 @@ SELECT
 	customer_id,
 	first_name,
 	last_name,
-	message_content,
+	email,
+	phone_number,
+	rendered_subject,
+	rendered_text,
+	strategy_id,
+	sent_at,
+	scheduled_for,
+	recipient_address,
 	status,
 	order_value,
-	date_created_at,
-	date_sent_at,
-	promo_type,
-	strategy_id,
-	strategy_name,
 	total_rows
 FROM normalized
-ORDER BY date_sent_at DESC NULLS LAST, date_created_at DESC
+ORDER BY sent_at DESC NULLS LAST
 LIMIT $6
 OFFSET $7;
 `;
 
 export const getPromoMessages: MetricHandler = async (params, pool) => {
-    const locationIds = params.locationId?.length
-        ? params.locationId.map(Number).filter(Number.isFinite)
-        : [];
-    const strategyId =
-        typeof (params as { strategyId?: unknown }).strategyId === "string"
-            ? String((params as { strategyId?: string }).strategyId).trim()
-            : null;
-    const page = params.page ?? 1;
-    const pageSize = params.pageSize ?? 50;
-    const offset = (page - 1) * pageSize;
+	// type safety to not crash backend i guess
+	const locationIds = params.locationId?.length
+		? params.locationId.map(Number).filter(Number.isFinite)
+		: [];
+	const strategyId =
+		typeof (params as { strategyId?: unknown }).strategyId === "string"
+			? String((params as { strategyId?: string }).strategyId).trim()
+			: null;
 
-    const result = await pool.query<PromoMessageMetricRow>(promoMessagesQuery, [
-        Number(params.franchiseId),
-        locationIds,
-        params.startDate,
-        params.endDate,
-        strategyId && strategyId.length > 0 ? strategyId : null,
-        pageSize,
-        offset,
-    ]);
+	const pageSize = params.pageSize ?? 100;
+	const page = params.page ?? 1;
+	const offset = (page - 1) * pageSize;
+	const toIsoOrNull = (value: unknown): string | null => {
+		if (value instanceof Date) return value.toISOString();
+		return typeof value === "string" ? value : null;
+	};
 
-    const columns: MetricTableColumn[] = [
-        { key: "customer_id", label: "Customer ID", dataType: "integer" },
-        { key: "first_name", label: "First Name", dataType: "string" },
-        { key: "last_name", label: "Last Name", dataType: "string" },
-        { key: "message_content", label: "Message", dataType: "string" },
-        { key: "status", label: "Status", dataType: "string" },
-        { key: "order_value", label: "Order Value", dataType: "currency" },
-        { key: "date_created_at", label: "Date Created", dataType: "date" },
-        { key: "date_sent_at", label: "Date Sent", dataType: "date" },
-        { key: "promo_type", label: "Promo Type", dataType: "string" },
-        { key: "strategy_id", label: "Strategy ID", dataType: "integer" },
-        { key: "strategy_name", label: "Strategy", dataType: "string" },
-    ];
+	const result = await pool.query<MessageResult>(promoMessagesQuery, [
+		Number(params.franchiseId),
+		locationIds,
+		params.startDate,
+		params.endDate,
+		strategyId && strategyId.length > 0 ? strategyId : null,
+		pageSize,
+		offset,
+	]);
 
-    const rows = result.rows.map((row) => [
-        row.customer_id ?? null,
-        row.first_name ?? "",
-        row.last_name ?? "",
-        row.message_content ?? "",
-        row.status,
-        row.order_value ?? null,
-        row.date_created_at instanceof Date
-            ? row.date_created_at.toISOString()
-            : new Date(row.date_created_at).toISOString(),
-        row.date_sent_at
-            ? row.date_sent_at instanceof Date
-                ? row.date_sent_at.toISOString()
-                : new Date(row.date_sent_at).toISOString()
-            : null,
-        row.promo_type,
-        row.strategy_id,
-        row.strategy_name,
-    ]);
+	const rows = result.rows.map((row: MessageResult) => [
+		// customer info; who it was sent to 
+		row.customer_id ?? null,
+		row.first_name ?? "",
+		row.last_name ?? "",
+		row.email ?? null,
+		row.phone_number ?? null,
 
-    return {
-        metricId: "promo_messages" as any,
-        meta: {
-            startDate: params.startDate,
-            endDate: params.endDate,
-            groupSize: params.groupSize,
-        },
-        result: {
-            kind: "table",
-            columns,
-            rows,
-            totalRows: result.rows[0] ? Number(result.rows[0].total_rows) : 0,
-        },
-    };
+		// actual message content; what and where it sent
+		row.rendered_subject ?? null,
+		row.rendered_text ?? null,
+		row.strategy_id ?? null,
+		toIsoOrNull(row.sent_at),
+		toIsoOrNull(row.scheduled_for),
+		row.recipient_address ?? null,
+
+		// interactivity; 
+		row.status, // what the customer did
+		row.order_value ?? null, // only if they ordered
+	]);
+
+	return {
+		metricId: "promo_messages" as any,
+		meta: {
+			startDate: params.startDate,
+			endDate: params.endDate,
+			groupSize: params.groupSize,
+		},
+		result: {
+			rows,
+			totalRows: result.rows.length,
+			kind: "table",
+			columns: [
+				{ key: "customer_id", label: "Customer ID", dataType: "integer" },
+				{ key: "first_name", label: "First Name", dataType: "string" },
+				{ key: "last_name", label: "Last Name", dataType: "string" },
+				{ key: "email", label: "Email", dataType: "string" },
+				{ key: "phone", label: "Phone", dataType: "string" },
+				{ key: "rendered_subject", label: "Subject", dataType: "string" },
+				{ key: "rendered_text", label: "Message", dataType: "string" },
+				{ key: "strategy_id", label: "Strategy ID", dataType: "integer" },
+				{ key: "sent_at", label: "Sent At", dataType: "date" },
+				{ key: "scheduled_for", label: "Scheduled For", dataType: "date" },
+				{ key: "recipient_address", label: "Recipient Address", dataType: "string" },
+				{ key: "status", label: "Status", dataType: "string" },
+				{ key: "order_value", label: "Order Value", dataType: "currency" },
+			],
+		},
+	};
 };

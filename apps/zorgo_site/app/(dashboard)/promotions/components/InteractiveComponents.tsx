@@ -64,7 +64,7 @@ export function AddPromotionButton({ openPromotionModal }: { openPromotionModal:
 
 export function HeaderButtons({ children }: { children: React.ReactNode }) {
     return (
-        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-end w-full">
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-start w-full">
             {children}
         </div>
     )

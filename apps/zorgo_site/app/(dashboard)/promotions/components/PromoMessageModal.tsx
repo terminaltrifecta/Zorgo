@@ -1,14 +1,14 @@
 "use client";
 
-import { PromoMessage, useModalStore } from "@zorgo";
+import { MessageResult, useModalStore } from "@zorgo";
 import { format } from "date-fns";
 import ModalBase from "@/components/ModalBase";
 
-function renderStatus(message: PromoMessage) {
+function renderStatus(message: MessageResult) {
 	switch (message.status) {
 		case "ordered":
-			if ((message.order_value ?? 0) > 0) {
-				return `Ordered ($${((message.order_value ?? 0) / 100).toFixed(2)})`;
+			if (message.order_value && message.order_value > 0) {
+				return `Ordered ($${(message.order_value / 100).toFixed(2)})`;
 			}
 			return "Abandoned Cart";
 		case "clicked":
@@ -31,7 +31,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 	);
 }
 
-export function PromoMessageModal({ message }: { message: PromoMessage }) {
+export function PromoMessageModal({ message }: { message: MessageResult }) {
 	const close = useModalStore((state) => state.close);
 
 	return (
@@ -49,17 +49,16 @@ export function PromoMessageModal({ message }: { message: PromoMessage }) {
 				<DetailRow
 					label="Sent At"
 					value={
-						message.date_sent_at
-							? format(message.date_sent_at, "MM/dd/yyyy hh:mm a")
+						message.sent_at
+							? format(message.sent_at, "MM/dd/yyyy hh:mm a")
 							: "Not sent"
 					}
 				/>
 				<DetailRow label="Status" value={renderStatus(message)} />
-				<DetailRow label="Message Type" value={message.promo_type.toUpperCase()} />
-				<DetailRow label="Strategy" value={message.strategy_name} />
+				<DetailRow label="Strategy" value={message.strategy_id || "Unknown"} />
 				<DetailRow
 					label="Message Content"
-					value={message.message_content?.trim() || "No message content available."}
+					value={message.rendered_text?.trim() || "No message content available."}
 				/>
 			</div>
 		</ModalBase>

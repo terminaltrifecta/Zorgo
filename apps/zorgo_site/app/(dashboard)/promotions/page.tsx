@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from "react";
 import {
 	LocationStore,
-	PromoMessage,
 	PromotionStore,
 	useMetric,
 	type MetricRequestParams,
@@ -21,24 +20,10 @@ import {
 	PromotionCards,
 } from "./components/InteractiveComponents";
 import Paginator from "@/components/Paginator";
+import { useGetOutboundMessages } from "@zorgo/universal/store/PromoUtils/hooks";
+import Header from "./components/PersonalMarketer/Header";
+import Content from "./components/PersonalMarketer/ContentBox";
 
-
-function buildPromoMessageParams(franchiseId: number | null): MetricRequestParams | null {
-	if (!franchiseId) return null;
-	const end = new Date();
-	const start = new Date(end.getTime() - 1000 * 60 * 60 * 24 * 365 * 5);
-	return {
-		metricId: "promo_messages",
-		franchiseId,
-		startDate: start.toISOString(),
-		endDate: end.toISOString(),
-		groupSize: "day",
-		comparison: "none",
-		timezone: "UTC",
-		page: 1,
-		pageSize: 500,
-	};
-}
 
 function DataSummary({ title, value }: { title: string; value: string }) {
 	return (
@@ -75,156 +60,127 @@ export default function PromotionsPage() {
 		(state) => state.setPersonalMarketerEnabled,
 	);
 
-	const promoMessageParams = useMemo(
-		() => buildPromoMessageParams(franchiseId ?? null),
-		[franchiseId],
-	);
-	const {
-		data: promoMessageMetric,
-		loading: promoMessagesLoading,
-		error: promoMessagesError,
-	} = useMetric(promoMessageParams);
+	const { messages, loading, error } = useGetOutboundMessages(franchiseId);
 
-	const promoMessages = useMemo(() => {
-		if (!promoMessageMetric || promoMessageMetric.result.kind !== "table") return [];
-		const { columns, rows } = promoMessageMetric.result;
-		return rows.map((row) => {
-			const keyedRow = Object.fromEntries(
-				columns.map((col, idx) => [col.key, row[idx]]),
-			);
-			return keyedRow as unknown as PromoMessage;
-		});
-	}, [promoMessageMetric]);
 
 	// hooks
 	useEffect(() => {
 		if (!franchiseId) return;
 		PromotionStore.getState().getPersonalMarketerSettings();
 		PromotionStore.getState().getRecentRuns();
-		PromotionStore.getState().getRecentOutboundMessages();
-
-		console.log("about to get promo messages")
 
 
 	}, [franchiseId]);
 
+
 	const filteredPromotions = useMemo(() => {
 		return filterPromotionByStatus(allPromotions, selectedStatus);
 	}, [allPromotions, selectedStatus]);
+	const isPersonalMarketerLocked = tab === "personalMarketer" && !personalMarketerEnabled;
 
-	// shared header for both tabs
-	function Header({ pageState }: { pageState: "promotions" | "personalMarketer" }) {
-		const headerContent: Record<"promotions" | "personalMarketer", { title: string; description: string }> = {
-			promotions: {
-				title: "Manage Promotions",
-				description: "Create promotions, schedule discounts, and configure Personal Marketer.",
-			},
-			personalMarketer: {
-				title: "Personal Marketer",
-				description: "Automatically send promotional messages to your customers.",
-			},
+	useEffect(() => {
+		if (!isPersonalMarketerLocked) return;
+
+		const previousBodyOverflow = document.body.style.overflow;
+		const previousHtmlOverflow = document.documentElement.style.overflow;
+
+		document.body.style.overflow = "hidden";
+		document.documentElement.style.overflow = "hidden";
+
+		const preventScroll = (event: WheelEvent | TouchEvent) => {
+			event.preventDefault();
+		};
+		const preventArrowScroll = (event: KeyboardEvent) => {
+			const blockedKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
+			if (blockedKeys.includes(event.key)) {
+				event.preventDefault();
+			}
 		};
 
+		window.addEventListener("wheel", preventScroll, { passive: false });
+		window.addEventListener("touchmove", preventScroll, { passive: false });
+		window.addEventListener("keydown", preventArrowScroll);
 
-		return (
-			<div className="flex justify-between flex-col gap-4">
-				<div className="flex flex-col gap-2">
-					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
-						<Star className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
-						<div className="flex w-full items-center justify-between">
-							<div>
-								{headerContent[pageState].title}
+		return () => {
+			document.body.style.overflow = previousBodyOverflow;
+			document.documentElement.style.overflow = previousHtmlOverflow;
+			window.removeEventListener("wheel", preventScroll);
+			window.removeEventListener("touchmove", preventScroll);
+			window.removeEventListener("keydown", preventArrowScroll);
+		};
+	}, [isPersonalMarketerLocked]);
 
-							</div>
+	// shared header for both tabs
 
-							<div className="text-right text-[25px] text-white/40
-							hover:text-white cursor-pointer
-							select-none
-							"
-								onClick={() => setTab(pageState === "promotions" ? "personalMarketer" : "promotions")}
-							>
-								{headerContent[pageState === "promotions" ? "personalMarketer" : "promotions"].title} &rarr;
-							</div>
-
-						</div>
-
-					</div>
-					<div className="text-white/60">
-						{headerContent[pageState].description}
-					</div>
-				</div>
-
-				<HeaderButtons>
-					{pageState === "promotions" && (
-						<>
-							<AddPromotionButton openPromotionModal={openPromotionModal} />
-							<SelectStatus selectedStatus={selectedStatus} setSelectedStatus={setSelectedStatus} />
-						</>
-					)}
-					{pageState === "personalMarketer" && (
-						<>
-							<SendBlastButton openBlastModal={openBlastModal} />
-							<ActivatePersonalMarketer personalMarketerEnabled={personalMarketerEnabled} setPersonalMarketerEnabled={setPersonalMarketerEnabled} />
-						</>
-					)}
-				</HeaderButtons>
-
-			</div>
-		)
-
-	}
 
 	// content organizer
-	function Content({ subtitle, children }: { subtitle: string; children: React.ReactNode }) {
-		return (
-			<>
-				<div className="flex flex-col gap-2">
-					<div className="text-white/60 text-2xl font-semibold">
-						{subtitle}
-					</div>
-					{children}
-				</div>
-			</>
-		)
-	}
+
 
 	// page states
 	function PersonalMarketerTab() {
 		const customersReached = useMemo(() => {
-			return promoMessages.filter((m) => m.status !== "error").length;
-		}, [promoMessages]);
+			return messages.filter((m) => m.status !== "error").length;
+		}, [messages]);
 		const valueGenerated = useMemo(() => {
-			return promoMessages.filter((m) => m.status === "ordered").reduce((acc, m) => acc + (m.order_value ?? 0), 0);
-		}, [promoMessages]);
+			return messages.filter((m) => m.status === "ordered").reduce((acc, m) => acc + (m.order_value ?? 0), 0);
+		}, [messages]);
 
 		return (
 			<>
-				<Header pageState="personalMarketer" />
-				<Content subtitle="Overview">
-					<div className="flex flex-row gap-4">
-						<DataSummary title="Customers Reached" value={customersReached.toString()} />
-						<DataSummary title="Dollars Generated by Personal Marketer" value={`$${(valueGenerated / 100).toFixed(2)}`} />
-					</div>
-				</Content>
+				<Header
+					pageState="personalMarketer"
+					setTab={setTab}
+					selectedStatus={selectedStatus}
+					setSelectedStatus={setSelectedStatus}
+					personalMarketerEnabled={personalMarketerEnabled}
+					setPersonalMarketerEnabled={setPersonalMarketerEnabled}
+				/>
 
-				<Content subtitle="Sent Messages">
-					{promoMessagesLoading && (
-						<div className="text-white/60">Loading messages...</div>
+				<div className="relative">
+					{!personalMarketerEnabled && (
+						<>
+							<div className="pointer-events-none fixed inset-0 z-40 flex flex-col items-center justify-center bg-gradient-to-b from-transparent via-black/85 to-black/90
+							transition-all duration-300 ease-in-out
+							">
+								<h1 className="text-white text-2xl font-bold text-center px-48">
+									Enable Personal Marketer to view your sent messages and see outreach information.
+								</h1>
+							</div>
+							<div className="absolute inset-0 z-40" aria-hidden="true" />
+						</>
 					)}
-					{promoMessagesError && (
-						<div className="text-red-300">{promoMessagesError}</div>
-					)}
-					<Paginator
-						IteratableComponent={({ item }) => (
-							<MessageRow
-								message={item}
-								onPress={() => openPromoMessageModal(item)}
+
+					<div className="relative z-30">
+						<Content subtitle="Overview">
+							<div className="flex flex-row gap-4">
+								<DataSummary title="Customers Reached" value={customersReached.toString()} />
+								<DataSummary title="Dollars Generated by Personal Marketer" value={`$${(valueGenerated / 100).toFixed(2)}`} />
+							</div>
+						</Content>
+
+
+						<Content subtitle="Sent Messages">
+							{loading && (
+								<div className="text-white/60">Loading messages...</div>
+							)}
+							{error && (
+								<div className="text-red-300">{error}</div>
+							)}
+							<Paginator
+								IteratableComponent={({ item }) => (
+									<MessageRow
+										message={item}
+										onPress={() => openPromoMessageModal(item)}
+									/>
+								)}
+								data={messages}
 							/>
-						)}
-						data={promoMessages}
-					/>
 
-				</Content>
+						</Content>
+					</div>
+				</div>
+
+
 
 			</>
 		)
@@ -233,8 +189,21 @@ export default function PromotionsPage() {
 	function PromotionsTab() {
 		return (
 			<>
-				<Header pageState="promotions" />
-				<PromotionCards filteredPromotions={filteredPromotions} />
+
+				<Header
+					pageState="promotions"
+					setTab={setTab}
+					selectedStatus={selectedStatus}
+					setSelectedStatus={setSelectedStatus}
+					personalMarketerEnabled={personalMarketerEnabled}
+					setPersonalMarketerEnabled={setPersonalMarketerEnabled}
+				/>
+				<Content subtitle="Promotions">
+					<PromotionCards filteredPromotions={filteredPromotions} />
+				</Content>
+
+
+
 
 			</>
 		)

@@ -1,3 +1,5 @@
+import { OutboundMessage } from "./messagingSchemas";
+
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
 
@@ -886,24 +888,18 @@ export interface PrintRequest {
 }
 
 
-// for frontend use only
-export interface PromoMessage {
-	customer_id: number;
+export interface MessageResult {
+	customer_id: number | null;
 	first_name: string;
 	last_name: string;
-
-	message_content?: string;
-
-
-	status: "ignored" | "clicked" | "ordered" | "error"
-	order_value?: number; // in cents, only if they ordered in the same session as the text
-
-
-	date_created_at: Date;
-	date_sent_at?: Date;
-
-	promo_type: "text" | "email";
-
-	strategy_id: number;
-	strategy_name: string;
+	email: string | null;
+	phone_number: string | null;
+	rendered_subject: OutboundMessage["rendered_subject"] | null;
+	rendered_text: OutboundMessage["rendered_text"] | null;
+	strategy_id: OutboundMessage["strategy_id"] | null;
+	sent_at: OutboundMessage["sent_at"] | null;
+	scheduled_for: OutboundMessage["scheduled_for"] | null;
+	recipient_address: OutboundMessage["recipient_address"] | null;
+	order_value: Order["total"] | null;
+	status: "ignored" | "clicked" | "ordered" | "abandoned_cart" | "error";
 }

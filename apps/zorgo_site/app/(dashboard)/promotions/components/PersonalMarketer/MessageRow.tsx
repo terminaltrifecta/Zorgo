@@ -1,8 +1,8 @@
-import { PromoMessage } from "@zorgo/universal";
+import { MessageResult } from "@zorgo/universal";
 import { MailCheck, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 
-export default function MessageRow({ message, onPress }: { message: PromoMessage, onPress: () => void }) {
+export default function MessageRow({ message, onPress }: { message: MessageResult, onPress: () => void }) {
 
     // subcomponent for rendering text
     function TextCol({ text }: { text: string }) {
@@ -20,12 +20,12 @@ export default function MessageRow({ message, onPress }: { message: PromoMessage
 
 
     function getStatusValue(
-        status: PromoMessage["status"],
-        orderValue?: number
+        status: MessageResult["status"],
+        orderValue?: MessageResult["order_value"]
     ) {
         switch (status) {
             case "ordered":
-                if (orderValue! > 0) {
+                if (orderValue && orderValue > 0) {
                     return `Spent $${(orderValue! / 100).toFixed(2)}`
                 } else {
                     return "Abandoned Cart";
@@ -68,7 +68,7 @@ export default function MessageRow({ message, onPress }: { message: PromoMessage
 
                 <div className="flex-[2]  h-full">
 
-                    <TextCol text={format(message.date_sent_at!, "MM/dd/yyyy hh:mm a")} />
+                    <TextCol text={format(message.sent_at!, "MM/dd/yyyy hh:mm a")} />
 
                 </div>
 
