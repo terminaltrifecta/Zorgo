@@ -948,6 +948,7 @@ async function getPromotionsFromOrder(
 
 /**
  * Calculate the total price which needs to be paid for an order.
+ * @deprecated Use the version in priceUtils.ts instead
  * @param order the order whose total is being calculated
  * @param taxRate a rate greater than 1; 1.06 for a 6% tax rate
  * @returns the total price which needs to be paid
@@ -1044,6 +1045,10 @@ export async function calculateOrderSubtotal(order: Order): Promise<number> {
 	return Math.floor(subtotal);
 }
 
+
+/**
+ * @deprecated Use the version in priceUtils.ts instead
+ */
 export function calculateApplicationFee(
 	amount: number,
 	methodId: number,

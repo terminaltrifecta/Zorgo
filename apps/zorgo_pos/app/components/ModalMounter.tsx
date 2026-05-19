@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { View, Pressable, StyleSheet } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import RuleSelectionModal from "./modals/RuleComponentsModal";
 import PromoChangeModal from "./modals/PromoChangeModal";
@@ -9,11 +9,15 @@ import PhoneInputModal from "./modals/PhoneInputModal";
 import NameInputModal from "./modals/NameInputModal";
 import { ReceiptStore } from "@zorgo/universal";
 import BackButton from "./BackButton";
+import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
+import { Order } from "@zorgo";
 
-const MODAL_CONFIG: Record<
-    string,
-    { title: string; Component: React.ComponentType<any> }
-> = {
+interface ModalConfig {
+    title?: string;
+    Component: React.ComponentType<any>;
+}
+
+const MODAL_CONFIG: Record<string, ModalConfig> = {
     RULE_SELECTION_MODAL: {
         title: "Any modifications?",
         Component: RuleSelectionModal,
@@ -38,11 +42,18 @@ const MODAL_CONFIG: Record<
         title: "Promotion available",
         Component: PromoChangeModal,
     },
+    ORDER_INFO: {
+        Component: OrderInfoContent,
+    },
+    ORDER_REFUND: {
+        Component: RefundContent,
+    },
 };
+
+// ── Openers ───────────────────────────────────────────────────────────────────
 
 export function openVariantSelectionModal(baseItemId: number) {
     useModalStore.getState().openModal({
-        // Variant selection is now handled as the first "rule" inside RULE_SELECTION_MODAL.
         type: "RULE_SELECTION_MODAL",
         props: { baseItemId },
     });
@@ -51,8 +62,6 @@ export function openVariantSelectionModal(baseItemId: number) {
 export function openRuleSelectionModal(variant: ItemVariant) {
     useModalStore.getState().openModal({
         type: "RULE_SELECTION_MODAL",
-        // Back-compat entry point: modal will render variant as the first rule.
-        // baseItemId is optional in the modal now (it can infer variants from menu when provided).
         props: { variant },
     });
 }
@@ -65,13 +74,7 @@ export function openEditItemModal(
 ) {
     useModalStore.getState().openModal({
         type: "RULE_SELECTION_MODAL",
-        props: {
-            variant,
-            baseItemId,
-            editMode: true,
-            editIndex,
-            existingItem,
-        },
+        props: { variant, baseItemId, editMode: true, editIndex, existingItem },
     });
 }
 
@@ -119,6 +122,16 @@ export function openPromoChangeModal(promotion: Promotion) {
     });
 }
 
+export function openOrderInfoModal(order: Order) {
+    useModalStore.getState().openModal({
+        type: "ORDER_INFO",
+        props: { order },
+        displayStyle: "dialog",
+    });
+}
+
+// ── Renderer ──────────────────────────────────────────────────────────────────
+
 export function ModalMounter() {
     const stack = useModalStore((state) => state.stack);
     const close = useModalStore((state) => state.close);
@@ -128,11 +141,24 @@ export function ModalMounter() {
     const config = currentModal ? MODAL_CONFIG[currentModal.type] : null;
     const Component = config ? config.Component : null;
 
-    if (!isOpen) return null;
-    if (!currentModal || !Component || !config) return null;
+    if (!isOpen || !currentModal || !Component || !config) return null;
+
+    if (currentModal.displayStyle === "dialog") {
+        return (
+            <View style={styles.dialogOverlay}>
+                <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+                <Pressable
+                    className="bg-darkerBg rounded-2xl border-2 border-[rgba(255,255,255,0.25)] overflow-hidden"
+                    style={styles.dialogCard}
+                    onPress={(e) => e.stopPropagation()}>
+                    <Component {...currentModal.props} />
+                </Pressable>
+            </View>
+        );
+    }
 
     return (
-        <View style={styles.container} className="bg-primaryBg">
+        <View style={styles.fullscreen} className="bg-primaryBg">
             <BackButton onPress={close} />
             <Component {...currentModal.props} />
         </View>
@@ -140,7 +166,7 @@ export function ModalMounter() {
 }
 
 const styles = StyleSheet.create({
-    container: {
+    fullscreen: {
         position: "absolute",
         top: 0,
         left: 0,
@@ -149,38 +175,20 @@ const styles = StyleSheet.create({
         zIndex: 9999,
         elevation: 999,
     },
-    backdrop: {
+    dialogOverlay: {
         position: "absolute",
         top: 0,
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: "rgba(0,0,0,0.35)",
-    },
-    modalCard: {
-        margin: 24,
-        height: "80%",
-        backgroundColor: "white",
-        borderRadius: 18,
-        padding: 18,
-        flexDirection: "column",
-    },
-    headerContainer: {
-        flex: 1,
+        zIndex: 9999,
+        elevation: 999,
         justifyContent: "center",
-        paddingLeft: "5%",
-        backgroundColor: "white",
+        alignItems: "center",
+        backgroundColor: "rgba(0,0,0,0.6)",
     },
-    headerText: {
-        fontSize: 48,
-        fontWeight: 700,
-        color: "rgb(75,75,100)",
-    },
-    contentContainer: {
-        gap: 24,
-        flex: 5,
-        backgroundColor: "white",
-        paddingLeft: "5%",
-        paddingRight: "5%",
+    dialogCard: {
+        width: "80%",
+        height: "80%",
     },
 });

@@ -16,16 +16,12 @@ import {
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import { format, addMinutes, isToday } from "date-fns";
-import { isOrderPaid } from "../hooks/useOrderSections";
+import { isOrderCompleted, isOrderPaid } from "../hooks/useOrderSections";
 import { twMerge } from "tailwind-merge";
 import { Href, router } from "expo-router";
-import OrderInfoModal from "./modals/OrderInfoModal";
-import {
-	CreditCard,
-	Check,
-	MoreVert,
-} from "iconoir-react-native";
-import { memo, useState } from "react";
+import { openOrderInfoModal } from "./ModalMounter";
+import { CreditCard, Check, MoreVert } from "iconoir-react-native";
+import { memo } from "react";
 import { getRemovedComponents } from "@zorgo/universal/utils/orderUtils";
 
 function OrderSummaryItem({
@@ -38,15 +34,15 @@ function OrderSummaryItem({
 	const removedComponents = getRemovedComponents(item);
 
 	return (
-		<View className="flex-row mb-2 ">
+		<View className="flex-row mb-1 md:mb-2 ">
 			<View className="flex-1">
-				<Text className="text-xl font-bold b text-white">
+				<Text className="text-base md:text-xl font-bold b text-white">
 					{item.quantity} x
 				</Text>
 			</View>
 
 			<View className="flex-[4]">
-				<Text className="text-xl font-semibold text-white">{item.name}</Text>
+				<Text className="text-base md:text-xl font-semibold text-white">{item.name}</Text>
 
 				<View>
 					{/* selections */}
@@ -57,10 +53,10 @@ function OrderSummaryItem({
 						return (
 							<View key={ruleSelectionIndex}>
 								<View className="flex-row justify-between">
-									<Text className="text-xl font-semibold text-white opacity-75">
+									<Text className="text-base md:text-xl font-semibold text-white opacity-75">
 										{ruleSelection.group_name}:{" "}
 									</Text>
-									<Text className="text-xl font-semibold text-white opacity-50">
+									<Text className="text-base md:text-xl font-semibold text-white opacity-50">
 										{ruleString}
 									</Text>
 								</View>
@@ -71,17 +67,17 @@ function OrderSummaryItem({
 					{/* removed components */}
 					{removedComponents.length > 0 && (
 						<View>
-							<Text className="text-xl font-semibold text-white opacity-75">
+							<Text className="text-base md:text-xl font-semibold text-white opacity-75">
 								Removed Ingredients:{" "}
 							</Text>
-							<Text className="text-xl font-semibold text-white opacity-50">
+							<Text className="text-base md:text-xl font-semibold text-white opacity-50">
 								{removedComponents.map((c) => c.name).join(", ")}
 							</Text>
 						</View>
 					)}
 
 					{item.comments ? (
-						<Text className="text-xl italic font-semibold text-white opacity-50">
+						<Text className="text-base md:text-xl italic font-semibold text-white opacity-50">
 							{item.comments}
 						</Text>
 					) : null}
@@ -109,19 +105,19 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 	);
 
 	return (
-		<View className="mt-4 border-t-2 border-[rgba(255,255,255,0.1)] pt-3 gap-1.5">
+		<View className="mt-2 md:mt-4 border-t-2 border-[rgba(255,255,255,0.1)] pt-2 md:pt-3 gap-1 md:gap-1.5">
 			{/* subtotal */}
 			<View className="flex-row justify-between opacity-75">
-				<Text className="text-xl font-bold text-white">Subtotal</Text>
+				<Text className="text-base md:text-xl font-bold text-white">Subtotal</Text>
 				<View className="flex flex-row gap-2">
-					{hasDiscount && (
-						<Text className="text-xl font-bold text-white">
+					{hasDiscount ? (
+						<Text className="text-base md:text-xl font-bold text-white">
 							{formatPrice(subtotal - order.discount!)}
 						</Text>
-					)}
+					) : null}
 					<Text
 						className={twMerge(
-							"text-xl font-bold text-white",
+							"text-base md:text-xl font-bold text-white",
 							hasDiscount && "opacity-50 line-through",
 						)}>
 						{formatPrice(subtotal)}
@@ -132,8 +128,8 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 			{/* tip */}
 			{tips > 0 && (
 				<View className="flex-row justify-between opacity-75">
-					<Text className="text-xl font-bold text-white">Tip</Text>
-					<Text className="text-xl font-bold text-white">
+					<Text className="text-base md:text-xl font-bold text-white">Tip</Text>
+					<Text className="text-base md:text-xl font-bold text-white">
 						{formatPrice(tips)}
 					</Text>
 				</View>
@@ -142,8 +138,8 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 			{/* total */}
 			{!partiallyPaid && (
 				<View className={twMerge("flex-row justify-between")}>
-					<Text className="text-xl font-bold text-white">Total</Text>
-					<Text className="text-xl font-bold text-white">
+					<Text className="text-base md:text-xl font-bold text-white">Total</Text>
+					<Text className="text-base md:text-xl font-bold text-white">
 						{formatPrice(order.total || 0)}
 					</Text>
 				</View>
@@ -152,8 +148,8 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 			{/* remaining */}
 			{partiallyPaid && (
 				<View className="flex-row justify-between">
-					<Text className="text-xl font-bold text-white">Remaining</Text>
-					<Text className="text-xl font-bold text-white">
+					<Text className="text-base md:text-xl font-bold text-white">Remaining</Text>
+					<Text className="text-base md:text-xl font-bold text-white">
 						{formatPrice(remaining)}
 					</Text>
 				</View>
@@ -162,40 +158,31 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 	);
 }
 
-function OrderSummaryHeader({
-	order,
-	orderInfoModalOpen,
-	setOrderInfoModalOpen,
-}: {
-	order: Order;
-	orderInfoModalOpen: boolean;
-	setOrderInfoModalOpen: (open: boolean) => void;
-}) {
+function OrderSummaryHeader({ order }: { order: Order }) {
 	const isHistorical = !isToday(new Date(order.time_placed));
-	const isPartiallyPaid = order.order_status === 7;
 	const isPaid = order.order_status === 2 || order.order_status === 6;
 	const isUnpaid = !isPaid && !isHistorical;
 
 	return (
-		<Pressable onPress={() => setOrderInfoModalOpen(true)}>
+		<Pressable onPress={() => openOrderInfoModal(order)}>
 			<View className="flex-row justify-between items-center ">
 				<View className="flex-1">
-					<Text className="text-2xl font-semibold text-white capitalize">
+					<Text className="text-lg md:text-2xl font-semibold text-white capitalize">
 						{order.customer.first_name + " " + order.customer.last_name}
 					</Text>
 
-					<Text className="text-white text-xl opacity-75">
+					<Text className="text-white text-base md:text-xl opacity-75">
 						#{order.order_id} {order.type_id === 1 ? "Dine In" : "To Go"}
 					</Text>
 
 					{isUnpaid && !isHistorical && (
-						<Text className="text-white text-xl opacity-75">
+						<Text className="text-white text-base md:text-xl opacity-75">
 							Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
 						</Text>
 					)}
 
 					{(isPaid || isHistorical) && (
-						<Text className="text-white text-xl opacity-75 text-wrap">
+						<Text className="text-white text-base md:text-xl opacity-75 text-wrap">
 							{isHistorical && isUnpaid ? "Placed " : "Ordered "}
 							{format(new Date(order.time_placed), "MM/d/yy h:mm a")}
 						</Text>
@@ -213,7 +200,7 @@ function OrderFooter({ order }: { order: Order }) {
 	const completeOrder = OrderStore((state) => state.completeOrder);
 
 	return (
-		<View className="p-4 w-full">
+		<View className="p-3 pt-0 md:p-4 md:pt-0 w-full">
 			<View className="flex-row gap-3 w-full">
 				<Pressable
 					className="w-full"
@@ -242,7 +229,7 @@ function OrderFooter({ order }: { order: Order }) {
 							<Check width={24} height={24} strokeWidth={2} color="white" />
 						)}
 
-						<Text className="text-base font-bold text-white">
+						<Text className="text-sm md:text-base font-bold text-white">
 							{isUnpaid ? "Pay" : "Complete"}
 						</Text>
 					</View>
@@ -259,37 +246,23 @@ const OrderSummary = ({
 	order: Order;
 	containerMaxHeight?: number;
 }) => {
-	const isKitchenComplete = order.order_status === 2;
+	const completed = isOrderCompleted(order);
 	const items = order?.items ?? [];
-	const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
 
 	return (
 		<View
-			className={twMerge(
-				"bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink h-[30rem] w-full",
-				isKitchenComplete && "opacity-60",
-			)}
+			className="bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink h-[30rem] w-full"
 			style={{
 				elevation: 10,
 				...(containerMaxHeight ? { maxHeight: containerMaxHeight } : {}),
 			}}>
-			<OrderInfoModal
-				order={order}
-				open={orderInfoModalOpen}
-				setOpen={setOrderInfoModalOpen}
-			/>
-			<View className="p-5 bg-lighterBg">
-				{/* header */}
-				<OrderSummaryHeader
-					order={order}
-					orderInfoModalOpen={orderInfoModalOpen}
-					setOrderInfoModalOpen={setOrderInfoModalOpen}
-				/>
+			<View className="p-3 md:p-5 bg-lighterBg">
+				<OrderSummaryHeader order={order} />
 			</View>
 
 			<ScrollView
 				className="min-h-0"
-				contentContainerClassName="p-4"
+				contentContainerClassName="p-3 md:p-4"
 				nestedScrollEnabled
 				scrollEventThrottle={16}>
 				{items.map((item, index) => (
@@ -303,12 +276,12 @@ const OrderSummary = ({
 				))}
 			</ScrollView>
 
-			<View className="px-4">
+			<View className="px-3 pb-3 md:px-4 md:pb-4">
 				<OrderSummaryChargeBreakdown order={order} />
 			</View>
 
 			{/* footer */}
-			<OrderFooter order={order} />
+			{!completed && <OrderFooter order={order} />}
 		</View>
 	);
 };

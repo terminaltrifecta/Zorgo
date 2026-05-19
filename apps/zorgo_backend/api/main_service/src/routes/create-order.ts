@@ -4,7 +4,7 @@
 
 import express from "express";
 import { processNewOrder } from "../../lib/utils";
-import { Order } from "@zorgo/universal";
+import { Order, Charge } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
@@ -119,8 +119,18 @@ router.post("/", async (req: any, res: any) => {
 				});
 			}
 
+			const orderCharge: Charge = {
+				order_id: orderId,
+				total: processedOrder.total ?? 0,
+				subtotal: processedOrder.subtotal ?? 0,
+				tax: processedOrder.tax ?? 0,
+				service_fee: processedOrder.service_fee,
+				discount: processedOrder.discount,
+			};
+
 			res.json({
 				orderId: orderId,
+				charge: orderCharge,
 			});
 		} catch (err: any) {
 			console.error("Order creation error:", err.message);

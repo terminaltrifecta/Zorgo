@@ -11,6 +11,10 @@ import { PrinterStore } from "@zorgo/native/store";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
+import {
+	calculateDiscountedOrderSubtotal,
+	calculateOrderTotal,
+} from "@zorgo/universal/utils/priceUtils";
 
 export type PaymentStep =
 	| { step: "main" }
@@ -18,7 +22,12 @@ export type PaymentStep =
 	| { step: "pick_payment_type"; splitAmount: number }
 	| { step: "tip"; splitAmount?: number }
 	| { step: "cash_tender"; splitAmount?: number }
-	| { step: "collecting"; clientSecret: string; displayAmount: number; tipCents: number }
+	| {
+			step: "collecting";
+			clientSecret: string;
+			displayAmount: number;
+			tipCents: number;
+	  }
 	| { step: "change_due"; cashGiven: number; chargedAmount: number };
 
 export function usePaymentFlow(orderId: number | undefined) {
@@ -34,8 +43,15 @@ export function usePaymentFlow(orderId: number | undefined) {
 	const pendingCardRemainingBalanceRef = useRef<number>(0);
 
 	const orders = useOrderStore((state) => state.orders);
-	const orderFromStore = orderId ? orders.find((o) => o.order_id === orderId) : undefined;
+	const orderFromStore = orderId
+		? orders.find((o) => o.order_id === orderId)
+		: undefined;
 	const order = fetchedOrder ?? orderFromStore;
+
+	const subtotal = useMemo(
+		() => (order ? calculateOrderTotal(order, selectedTip) : 0),
+		[order, selectedTip],
+	);
 
 	// Order hydration
 	useEffect(() => {
@@ -45,15 +61,35 @@ export function usePaymentFlow(orderId: number | undefined) {
 			return;
 		}
 		let cancelled = false;
-		setOrderReady(false);
 		setFetchedOrder(undefined);
+
+		// Unblock immediately if the store already has server-calculated totals
+		const storeOrder = useOrderStore
+			.getState()
+			.orders.find((o) => o.order_id === orderId);
+		if (storeOrder?.total != null) {
+			setOrderReady(true);
+		} else {
+			setOrderReady(false);
+		}
+
+		// Always reconcile in the background to get charges and full nested data
 		useOrderStore
 			.getState()
 			.buildOrderObjects([orderId])
-			.then((rows) => { if (!cancelled) setFetchedOrder(rows[0]); })
-			.catch(() => { if (!cancelled) setFetchedOrder(undefined); })
-			.finally(() => { if (!cancelled) setOrderReady(true); });
-		return () => { cancelled = true; };
+			.then((rows) => {
+				if (!cancelled) {
+					setFetchedOrder(rows[0]);
+					setOrderReady(true);
+				}
+			})
+			.catch(() => {
+				if (!cancelled) setFetchedOrder(undefined);
+			});
+
+		return () => {
+			cancelled = true;
+		};
 	}, [orderId]);
 
 	const amountPaidTowardOrder = useMemo(
@@ -64,9 +100,10 @@ export function usePaymentFlow(orderId: number | undefined) {
 		[order],
 	);
 
-	const remaining = stillOwed > 0
-		? stillOwed
-		: Math.max(0, (order?.total ?? 0) - amountPaidTowardOrder);
+	const remaining =
+		stillOwed > 0
+			? stillOwed
+			: Math.max(0, (order?.total ?? 0) - amountPaidTowardOrder);
 
 	// Customer display side-effects
 	const setPaymentSummary = useCustomerDisplayStore((s) => s.setPaymentSummary);
@@ -98,8 +135,16 @@ export function usePaymentFlow(orderId: number | undefined) {
 			total: order.total ?? 0,
 		});
 	}, [
-		orderReady, order, flow, remaining, stillOwed, selectedTip,
-		setCashChange, setCashDue, setPartialPaid, setPaymentSummary,
+		orderReady,
+		order,
+		flow,
+		remaining,
+		stillOwed,
+		selectedTip,
+		setCashChange,
+		setCashDue,
+		setPartialPaid,
+		setPaymentSummary,
 	]);
 
 	useEffect(() => () => resetCustomerDisplay(), [resetCustomerDisplay]);
@@ -111,7 +156,9 @@ export function usePaymentFlow(orderId: number | undefined) {
 		try {
 			const rows = await useOrderStore.getState().buildOrderObjects([orderId]);
 			setFetchedOrder(rows[0]);
-		} catch { /* keep existing order on failure */ }
+		} catch {
+			/* keep existing order on failure */
+		}
 	};
 
 	const navigateHome = () => {
@@ -137,7 +184,8 @@ export function usePaymentFlow(orderId: number | undefined) {
 		setFlow({ step: "pick_payment_type", splitAmount: amount });
 
 	const confirmPaymentType = (method: "card" | "cash") => {
-		const splitAmount = flow.step === "pick_payment_type" ? flow.splitAmount : undefined;
+		const splitAmount =
+			flow.step === "pick_payment_type" ? flow.splitAmount : undefined;
 		if (method === "card") {
 			useCartStore.getState().setTip(0);
 			setFlow({ step: "tip", splitAmount });
@@ -154,13 +202,19 @@ export function usePaymentFlow(orderId: number | undefined) {
 		setTipLoading(true);
 		try {
 			const { clientSecret, remainingBalance, chargeTotal } =
-				await StripeStore.getState().getOrderPaymentIntent(orderId, tipCents, chargeAmount);
-			if (!clientSecret) throw new Error("No payment intent returned from server.");
+				await StripeStore.getState().getOrderPaymentIntent(
+					orderId,
+					tipCents,
+					chargeAmount,
+				);
+			if (!clientSecret)
+				throw new Error("No payment intent returned from server.");
 			pendingCardRemainingBalanceRef.current = remainingBalance ?? 0;
-			const displayAmount = chargeTotal ?? (chargeAmount + tipCents);
+			const displayAmount = chargeTotal ?? chargeAmount + tipCents;
 			setFlow({ step: "collecting", clientSecret, displayAmount, tipCents });
 		} catch (err) {
-			const message = err instanceof Error ? err.message : "Could not start card payment.";
+			const message =
+				err instanceof Error ? err.message : "Could not start card payment.";
 			Alert.alert("Card payment", message);
 		} finally {
 			setTipLoading(false);
@@ -169,7 +223,8 @@ export function usePaymentFlow(orderId: number | undefined) {
 
 	const confirmCashTender = async (cashGiven: number) => {
 		if (!orderId) return;
-		const splitAmount = flow.step === "cash_tender" ? flow.splitAmount : undefined;
+		const splitAmount =
+			flow.step === "cash_tender" ? flow.splitAmount : undefined;
 		const chargeAmount = Math.min(splitAmount ?? remaining, remaining);
 		try {
 			const headers = await useSessionStore.getState().getAuthHeaders();
@@ -182,10 +237,13 @@ export function usePaymentFlow(orderId: number | undefined) {
 					sessionId: useCashStore.getState().activeSessionId,
 				}),
 			});
-			const data = await res.json();
-			if (!res.ok) throw new Error("Failed to charge cash");
+		const data = await res.json();
+		if (!res.ok) {
+			throw new Error(data.error ?? `Failed to charge cash: ${res.statusText}`);
+		}
+			
 			useCashStore.getState().appendCharge(data.charge as Charge);
-			PrinterStore.getState().openRegister();
+			// PrinterStore.getState().openRegister();
 			const remBalance: number = data.remainingBalance ?? 0;
 			if (remBalance > 0) setStillOwed(remBalance);
 			if (cashGiven > chargeAmount) {
@@ -198,7 +256,10 @@ export function usePaymentFlow(orderId: number | undefined) {
 			}
 		} catch (error) {
 			console.error("Failed to charge cash:", error);
-			Alert.alert("Payment failed", "Could not process cash payment. Please try again.");
+			Alert.alert(
+				"Payment failed",
+				"Could not process cash payment. Please try again.",
+			);
 		}
 	};
 
@@ -287,5 +348,6 @@ export function usePaymentFlow(orderId: number | undefined) {
 		cancel,
 		payLater,
 		printBill,
+		subtotal,
 	};
 }

@@ -307,7 +307,7 @@ export interface OrderItem {
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
 
-	status?: "removed";
+	status?: "removed" | "modified"; // default case --> added
 
 	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
 	discount_amount?: number;  // The physical amount (in cents) taken off this specific item
@@ -332,6 +332,9 @@ export interface Selection {
 	upcharge: number; // Track individual upcharges
 	serving_price?: number;
 	name: string;
+
+	status?: "removed" | "modified" | "added";
+
 }
 
 export interface SelectedItem {

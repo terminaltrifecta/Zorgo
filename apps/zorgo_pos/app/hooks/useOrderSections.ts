@@ -18,7 +18,7 @@ const byDateDesc = (a: Order, b: Order) =>
     new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime();
 
 /** COMPLETED (2): kitchen / POS finished; excluded from Active tab. */
-const isOrderCompleted = (order: Order): boolean => order.order_status === 2;
+export const isOrderCompleted = (order: Order): boolean => order.order_status === 2;
 
 /**
  * Returns orders split for the home Active/Past tabs: Active = not yet COMPLETED (2);

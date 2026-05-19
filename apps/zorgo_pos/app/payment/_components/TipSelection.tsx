@@ -35,7 +35,7 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 	const tipForPercent = (pct: number) =>
 		Math.round((subtotal * pct) / 100);
 
-	const presets: { key: PresetKey; label: string; cents: number }[] = [
+	const presets: { key: PresetKey; label: string; cents?: number }[] = [
 		{ key: "none", label: "No tip", cents: 0 },
 		{ key: "10", label: "10%", cents: tipForPercent(10) },
 		{ key: "15", label: "15%", cents: tipForPercent(15) },
@@ -92,7 +92,7 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 					return (
 						<AnimatedButton
 							key={key}
-							onPress={() => handlePresetPress(key, cents)}
+							onPress={() => handlePresetPress(key, cents ?? 0)}
 							className={`min-w-[140px] flex-1 rounded-xl py-8 border-2 items-center justify-center ${isSelected
 								? "bg-primary border-primary"
 								: "bg-lighterBg border-faintWhite"
@@ -100,10 +100,10 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 							style={{ elevation: 10 }}
 						>
 							<Text className="text-3xl font-semibold text-white">
-								${(cents / 100).toFixed(2)}
+								{cents ? `$${(cents / 100).toFixed(2)}` : label}
 							</Text>
 							<Text className="text-base text-white opacity-60 mt-1">
-								{label}
+								{cents ? label : null}
 							</Text>
 						</AnimatedButton>
 					);
