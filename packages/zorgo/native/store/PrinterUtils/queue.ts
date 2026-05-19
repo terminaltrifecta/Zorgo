@@ -88,8 +88,23 @@ export class PrintProcessor {
       case "PrintDrawerReportRequest": // only register printers can print drawer reports
         targetPrinters = targetPrinters.filter((p) => !p.info.isKitchenPrinter.value);
         break;
-      case "PrinterActionRequest": // for now, only register printers can handle actions. specifically the drawer opening
-        targetPrinters = targetPrinters.filter((p) => p.info.isRegisterPrinter.value);
+      case "PrinterActionRequest":
+        targetPrinters = targetPrinters.filter((p) => {
+          if (p.provider !== request.vendor) {
+            return false;
+          }
+
+          switch (request.requiredMode) {
+            case "register":
+              return p.info.isRegisterPrinter.value;
+            case "kitchen":
+              return p.info.isKitchenPrinter.value;
+            case "any":
+              return true;
+            default:
+              return false;
+          }
+        });
         break;
     }
 
@@ -228,6 +243,7 @@ export class PrintProcessor {
     }
 
 
+    // what the receipt renders is determined by the current job in the receipt store.
     PrinterStore.setState((state) => {
       state.currentJobId = nextJob.id;
       state.isProcessing = true;
@@ -337,9 +353,31 @@ export class PrintProcessor {
       this.complete(job.id, "failed");
       return;
     }
-    console.log("queue.ts: processJob: updating status to capturing");
     // Update status to processing
     PrinterStore.getState().updateJob(job.id, ["attempt"], job.attempt + 1)
+
+    if (job.data.requestType === "PrinterActionRequest") {
+      try {
+        PrinterStore.getState().updateJob(job.id, ["status"], "running");
+        const printer = this.getTargetPrinter(job);
+
+        switch (job.data.action_name) {
+          case "open_register": {
+            const result = await printer.openCashRegister();
+            if (!result.success) {
+              throw result.error ?? new Error(`Printer ${printer.id} failed to open cash register`);
+            }
+            this.complete(job.id, "completed");
+            return;
+          }
+          default:
+            throw new Error(`Unsupported printer action: ${String(job.data.action_name)}`);
+        }
+      } catch (error) {
+        this.complete(job.id, "failed", error);
+        return;
+      }
+    }
 
     PrinterStore.getState().updateJob(job.id, ["status"], "capturing")
     // Step 1: get receipt uri for current job
