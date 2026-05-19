@@ -22,6 +22,19 @@ import { getLocationAffinity } from "@zorgo/backend/messaging/services/personali
 
 const DEFAULT_TIMEZONE = "America/Detroit";
 
+function getStrategyDisplayName(strategyId: string): string {
+	switch (strategyId) {
+		case "habitBuilder":
+			return "Habit Builder";
+		case "routineRescuer":
+			return "Routine Rescuer";
+		case "promotionalBlast":
+			return "Promotional Blast";
+		default:
+			return strategyId;
+	}
+}
+
 export async function registerFanOutWorker() {
 	const boss = await getBoss();
 
@@ -166,6 +179,17 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 			singletonKey: `${runId}:${recipient.customer_id}`,
 			singletonSeconds: JOB_SINGLETON_SECONDS,
 		});
+
+		const strategyDisplayName = getStrategyDisplayName(selection.strategy.id);
+		const customerName = [recipient.first_name, recipient.last_name]
+			.map((part) => (typeof part === "string" ? part.trim() : ""))
+			.filter(Boolean)
+			.join(" ");
+		const customerLabel = customerName || String(recipient.customer_id);
+
+		console.log(
+			`[PersonalMarketer]: Queued text by strategy [${strategyDisplayName}] to customer [${customerLabel}]`,
+		);
 
 		trackServerInteraction(
 			supabase,

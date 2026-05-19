@@ -90,7 +90,7 @@ export async function createShortUrl(params: {
 			run_id, franchise_id, customer_id, location_id, channel, status, strategy_id,
 			strategy_variant_id, used_fallback, scheduled_for,
 			sent_at, recipient_address, rendered_text, recommendation_metadata
-			) VALUES ($1, $2, $3, $4, 'sms', $5, $6, $7, $8, NULL, $9, $10, $11, $12::jsonb)
+			) VALUES ($1, $2, $3, $4, 'sms', $5, $6, $7, $8, $9, NULL, $10, $11, $12::jsonb)
 			RETURNING id
 			`,
 			[
