@@ -71,6 +71,7 @@ abstract class PrinterDevice {
     protected abstract onGetDeviceStatus(): Promise<void>;
     protected abstract onGetPaperWidth(): Promise<any>;
     protected abstract onGetPrintDensity(): Promise<any>;
+    protected abstract onOpenCashRegister(): Promise<void>;
 
     private async _attemptAction(
         action: () => Promise<unknown>,
@@ -154,6 +155,14 @@ abstract class PrinterDevice {
         );
     }
 
+    async openCashRegister(): Promise<AsyncResult> {
+        return this._attemptAction(
+            () => this.onOpenCashRegister(),
+            () => { },
+            (error) => { console.error("open cash register failed", error); }
+        );
+    }
+
     setDPI(dpi: number): void { this.info.dpi.value = dpi; }
     setVerticalScale(scale: number): void { this.info.verticalScale.value = scale; }
     setThreshold(threshold: number): void { this.info.threshold.value = threshold; }
@@ -185,8 +194,6 @@ export class EpsonPrinter extends PrinterDevice {
         });
 
         const paperWidth = await (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PAPERWIDTH);
-        // 575/80 encodes a 72mm printable area at 203 DPI (72 * 203/25.4 ≈ 575) over 80mm paper.
-        // Scale by user DPI so overrides propagate to image resolution.
         const dpi = (this.info.dpi.value as number) ?? 203;
         const printableWidth = Math.round(paperWidth.value * (575 / 80) * (dpi / 203));
 
@@ -209,6 +216,9 @@ export class EpsonPrinter extends PrinterDevice {
     protected async onGetDeviceStatus(): Promise<any> {
         console.log(await (this.callableObject as EpsonSdkDevice).getStatus());
     }
+    protected async onOpenCashRegister(): Promise<void> {
+        console.log("not yet implemented for epson");
+    }
 }
 
 export class StarPrinter extends PrinterDevice {
@@ -225,21 +235,17 @@ export class StarPrinter extends PrinterDevice {
         this._interfaceType = callableObject.connectionSettings.interfaceType as InterfaceType;
     }
 
-    /**
-     * Creates a fresh printer connection, runs the given action, then always
-     * closes and disposes. Serialized per printer ID to prevent port contention.
-     * 
-     * Key invariant: we never reuse a StarPrinter SDK object across open/close cycles.
-     * Each withPrinter call creates its own instance from stored coordinates.
-     */
+
     private async withPrinter<T>(fn: (printer: StarSdkPrinter) => Promise<T>): Promise<T> {
         await this.ensureBluetoothPermissions();
 
         const mutexId = this._identifier || this.id || "star";
-        let releaseMutex!: () => void;
-        const acquired = new Promise<void>(resolve => { releaseMutex = resolve; });
         const previous = starPrinterMutexes.get(mutexId) ?? Promise.resolve();
-        starPrinterMutexes.set(mutexId, previous.then(() => acquired));
+        let releaseMutex: () => void = () => { };
+        const current = new Promise<void>((resolve) => {
+            releaseMutex = resolve;
+        });
+        starPrinterMutexes.set(mutexId, current);
         await previous;
 
         try {
@@ -264,7 +270,7 @@ export class StarPrinter extends PrinterDevice {
             }
         } finally {
             releaseMutex();
-            if (starPrinterMutexes.get(mutexId) === acquired) {
+            if (starPrinterMutexes.get(mutexId) === current) {
                 starPrinterMutexes.delete(mutexId);
             }
         }
@@ -300,6 +306,7 @@ export class StarPrinter extends PrinterDevice {
             identifier: this._identifier,
             uri,
         });
+
         await this.withPrinter(async (printer) => {
 
 
@@ -355,6 +362,27 @@ export class StarPrinter extends PrinterDevice {
 
     protected async onGetDeviceStatus(): Promise<any> {
         return this.withPrinter(async (printer) => printer.getStatus());
+    }
+    protected async onOpenCashRegister(): Promise<void> {
+
+        await this.withPrinter(async (printer) => {
+
+            const builder = new StarXpandCommand.StarXpandCommandBuilder();
+            builder.addDocument(
+                new StarXpandCommand.DocumentBuilder().addDrawer(
+                    new StarXpandCommand.DrawerBuilder().actionOpen(
+                        new StarXpandCommand.Drawer.OpenParameter().setChannel(
+                            StarXpandCommand.Drawer.Channel.No1,
+                        ),
+                    ),
+                ),
+            );
+
+            const commands = await builder.getCommands();
+            await printer.print(commands);
+
+        });
+
     }
 }
 
