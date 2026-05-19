@@ -6,7 +6,7 @@ import Animated, {
     useAnimatedStyle,
 } from "react-native-reanimated";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { Printer as PrinterIcon, NavArrowUp, NavArrowDown, Plus, Undo, Xmark } from "iconoir-react-native";
+import { Printer as PrinterIcon, NavArrowUp, NavArrowDown, Plus, Undo, Xmark, Check } from "iconoir-react-native";
 import usePrinterStore from "@zorgo/native/store/PrinterStore";
 import NumericSlider from "./NumericSlider";
 import { createDefaultPrinterInfo, Printer as PrinterDevice } from "@zorgo/native/store/PrinterUtils/Printer";
@@ -17,8 +17,9 @@ type PrinterInfoEntry = [keyof PrinterInfo, PrinterInfoProperty];
 
 const BASE_ROW_HEIGHT = 72;
 const NUMBER_ROW_HEIGHT = 120;
-const CATEGORY_CHIP_ROW_HEIGHT = 44;
-const CATEGORY_ROW_PADDING = 64;
+const CATEGORY_CHECKBOX_ROW_HEIGHT = 68;
+const CATEGORY_LIST_GAP = 8;
+const CATEGORY_SECTION_STATIC_HEIGHT = 84;
 const DISCONNECT_ROW_HEIGHT = 72;
 
 // These fields are managed by the system, not the user — no reset button.
@@ -35,7 +36,12 @@ const SPRING_CONFIG = {
 function getPropertyRowHeight(property: PrinterInfoProperty, numCategories: number): number {
     if (property.type === "number") return NUMBER_ROW_HEIGHT;
     if (property.type === "number_array") {
-        return CATEGORY_ROW_PADDING + Math.ceil(numCategories / 3) * CATEGORY_CHIP_ROW_HEIGHT;
+        if (numCategories <= 0) return CATEGORY_SECTION_STATIC_HEIGHT + 26;
+        return (
+            CATEGORY_SECTION_STATIC_HEIGHT +
+            numCategories * CATEGORY_CHECKBOX_ROW_HEIGHT +
+            (numCategories - 1) * CATEGORY_LIST_GAP
+        );
     }
     return BASE_ROW_HEIGHT;
 }
@@ -219,72 +225,40 @@ export default function PrinterRow({ printer }: { printer: PrinterDevice }) {
 
             {/* Expandable settings panel */}
             <Animated.View style={animatedStyle} className="flex flex-col w-full bg-darkerBg">
+
                 {entries.map(([key, value], index) => {
                     const rowBg = index % 2 === 0 ? "bg-white/[0.03]" : "bg-transparent";
                     const borderTop = "border-t border-[rgba(255,255,255,0.08)]";
 
-                    // Category ID multi-select chips
+                    // Category ID multi-select checkboxes
                     if (value.type === "number_array") {
                         const selectedIds: number[] = (value.value as number[]) ?? [];
                         const allAccepted = selectedIds.length === 0;
 
                         return (
+
                             <View
                                 key={key}
-                                style={{ minHeight: getPropertyRowHeight(value, categories.length) }}
-                                className={`w-full px-5 py-4 ${borderTop} ${rowBg}`}
+                                style={{ minHeight: BASE_ROW_HEIGHT }}
+                                className={`w-full  px-5 ${borderTop} ${rowBg}`}
                             >
-                                <View className="flex-row items-center justify-between mb-3">
-                                    <View className="flex-row items-center gap-2 flex-1">
-                                        <Text className="text-white text-lg font-semibold">
-                                            {value.name || key}
-                                        </Text>
-                                        <ResetButton onPress={() => resetField(key)} />
-                                    </View>
-                                    <Text className="text-white/40 text-sm">
-                                        {allAccepted ? "All accepted" : `${selectedIds.length} selected`}
-                                    </Text>
-                                </View>
-                                {categories.length === 0 ? (
-                                    <Text className="text-white/40 text-base">No categories loaded</Text>
-                                ) : (
-                                    <View className="flex-row flex-wrap gap-2">
-                                        {categories.map((cat) => {
-                                            const isActive = !allAccepted && selectedIds.includes(cat.category_id);
-                                            return (
-                                                <Pressable
-                                                    key={cat.category_id}
-                                                    onPress={() => toggleCategoryId(key, cat.category_id)}
-                                                    style={({ pressed }) => ({
-                                                        opacity: pressed ? 0.7 : 1,
-                                                        backgroundColor: isActive
-                                                            ? "rgba(167,139,250,0.2)"
-                                                            : "rgba(255,255,255,0.07)",
-                                                        borderWidth: 1.5,
-                                                        borderColor: isActive
-                                                            ? "rgba(167,139,250,0.65)"
-                                                            : "rgba(255,255,255,0.14)",
-                                                        borderRadius: 8,
-                                                        paddingHorizontal: 12,
-                                                        paddingVertical: 7,
-                                                    })}
-                                                >
-                                                    <Text
-                                                        style={{
-                                                            color: isActive
-                                                                ? "rgb(196,181,253)"
-                                                                : "rgba(255,255,255,0.55)",
-                                                            fontSize: 14,
-                                                            fontWeight: isActive ? "600" : "400",
-                                                        }}
-                                                    >
-                                                        {cat.name}
-                                                    </Text>
-                                                </Pressable>
-                                            );
-                                        })}
-                                    </View>
-                                )}
+                                <Text className="text-white text-lg font-semibold py-4">
+                                    Enable one of the switches if you want the printer to only print from that category. If everything is off, all items will print.
+                                </Text>
+
+                                {categories.map((cat) => (
+                                    <>
+                                        <View key={cat.category_id + index} className=" h-12 flex flex-row justify-between items-center">
+                                            <Text className="text-white text-lg font-semibold">{cat.name}</Text>
+
+                                            <Switch
+                                                value={selectedIds.includes(cat.category_id)}
+                                                onValueChange={() => toggleCategoryId(key, cat.category_id)}
+                                            />
+                                        </View>
+
+                                    </>
+                                ))}
                             </View>
                         );
                     }

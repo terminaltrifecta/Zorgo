@@ -7,6 +7,7 @@ import Receipt from "@zorgo/native/components/Receipt";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
 import PhoneInputModal from "./modals/PhoneInputModal";
 import NameInputModal from "./modals/NameInputModal";
+import NewOrderModal from "./modals/NewOrderModal";
 import { ReceiptStore } from "@zorgo/universal";
 import BackButton from "./BackButton";
 import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
@@ -45,6 +46,9 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
     ORDER_REFUND: {
         Component: RefundContent,
     },
+    NEW_ORDER_MODAL: {
+        Component: NewOrderModal,
+    }
 };
 
 // ── Openers ───────────────────────────────────────────────────────────────────
@@ -99,6 +103,19 @@ export function openPhoneInputModal(
     useModalStore.getState().openModal({
         type: "PHONE_INPUT_MODAL",
         props: { onComplete, onClose },
+    });
+}
+
+export function openNewOrderModal(
+    onConfirm: () => void,
+    options?: {
+        title?: string;
+        flashIntervalMs?: number;
+    },
+) {
+    useModalStore.getState().openModal({
+        type: "NEW_ORDER_MODAL",
+        props: { onConfirm, ...options },
     });
 }
 

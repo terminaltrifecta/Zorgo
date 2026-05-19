@@ -20,6 +20,7 @@ import { usePosLogging } from "../hooks/usePosLogging";
 import { initClientsWithNoDeps } from "../hooks/usePosRuntimeBootstrap";
 import ReceiptDebug from "./ReceiptDebug";
 import useStartPrinters from "../hooks/useStartPrinters";
+import { openNewOrderModal } from "./ModalMounter";
 
 
 export function Mount() {
@@ -50,6 +51,12 @@ export function Mount() {
 
   // checking if the device has been activated; should save afterward
   usePosActivationPolling(activation);
+
+
+  useEffect(() => {
+    openNewOrderModal(() => {
+    });
+  }, []);
 
 
   // start logging for the app

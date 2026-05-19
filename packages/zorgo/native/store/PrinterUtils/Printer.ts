@@ -197,7 +197,7 @@ export class EpsonPrinter extends PrinterDevice {
         const dpi = (this.info.dpi.value as number) ?? 203;
         const printableWidth = Math.round(paperWidth.value * (575 / 80) * (dpi / 203));
 
-
+        await (this.callableObject as EpsonSdkDevice).clearCommandBuffer();
         await (this.callableObject as EpsonSdkDevice).addImage({ source: { uri }, width: printableWidth });
         await (this.callableObject as EpsonSdkDevice).addCut();
         await (this.callableObject as EpsonSdkDevice).sendData();

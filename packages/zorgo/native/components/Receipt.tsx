@@ -46,7 +46,6 @@ export default function Receipt({
 	// ====== things we'll get from the receipt config ======
 
 	// based off printer width
-	const receiptWidth = 300
 
 
 	// ====== from style config ======
@@ -73,12 +72,12 @@ export default function Receipt({
 		<View
 			collapsable={false}
 			style={{
-				width: receiptWidth, // in pixels
+				width: 300, // in pixels
 			}}>
 			<View
 				collapsable={false}
 				style={{
-					width: receiptWidth,
+					width: 300,
 				}}
 				className={[
 					"bg-white flex flex-col",
