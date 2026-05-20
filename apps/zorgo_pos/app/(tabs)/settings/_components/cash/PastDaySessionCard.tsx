@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Plus, Minus, Printer, NavArrowDown, NavArrowRight } from "iconoir-react-native";
 import useCashStore, { PastSession, PastSessionDetails } from "@zorgo/native/store/CashStore";
-import usePrinterStore from "@zorgo/native/store/PrinterStore";
+import { printDrawerReport } from "@zorgo/native/store/PrinterStore";
 import { SummaryRow } from "./SummaryRow";
 import { formatCents, formatTimestamp, formatDateTime } from "./cashHelpers";
 
@@ -55,7 +55,7 @@ export function PastDaySessionCard({
         if (!details) return;
         setPrinting(true);
         try {
-            await usePrinterStore.getState().printDrawerReport({
+            printDrawerReport({
                 session,
                 transactions: details.transactions,
                 charges: details.charges,

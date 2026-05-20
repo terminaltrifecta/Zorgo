@@ -117,9 +117,10 @@ export class PrintProcessor {
 
     }
 
-    const receiptStyle = request.requestType !== "PrinterActionRequest"
-      ? PrinterStore.getState().getReceiptStyle(request.requestedStyle!)
-      : undefined;
+    const receiptStyle =
+      request.requestType === "PrintOrderRequest"
+        ? PrinterStore.getState().getReceiptStyle(request.requestedStyle!)
+        : undefined;
 
 
 

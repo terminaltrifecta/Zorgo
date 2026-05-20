@@ -8,10 +8,8 @@ import { captureRef } from "react-native-view-shot";
 import { PrinterStore } from "@zorgo/native/store";
 import { PrintJob } from "@zorgo/universal/interfaces";
 
-/** Wait for receipt layout to stop changing before capturing (ms). */
 const LAYOUT_SETTLE_MS = 48;
 
-// captures receipt
 
 export function PosHiddenPrintSurfaces() {
   const ref = useRef<ViewShot | null>(null);
@@ -47,7 +45,6 @@ export function PosHiddenPrintSurfaces() {
     measuredGenerationRef.current = sessionGenerationRef.current;
     setContentHeight((prev) => {
       if (prev !== height) {
-        // Content grew/shrank (e.g. discount row) — allow a fresh capture for this job.
         capturedJobIdRef.current = null;
         captureInFlightRef.current = false;
       }
@@ -55,7 +52,6 @@ export function PosHiddenPrintSurfaces() {
     });
   }
 
-  // Capture after height is known, ViewShot has been sized, and layout has settled.
   useEffect(() => {
     if (!isCapturing || !currentJobId || !currentJob) return;
     if (contentHeight === null || contentHeight <= 0) return;
@@ -165,7 +161,7 @@ function PrintSurface({
       : <Text>Missing receipt style</Text>;
   }
   if (job.data.requestType === "PrintDrawerReportRequest") {
-    return <DrawerReport key={jobId} />;
+    return <DrawerReport key={jobId} data={job.data.drawerReport} layoutWidth={layoutWidth} />;
   }
   return null;
 }
