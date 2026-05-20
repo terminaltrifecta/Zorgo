@@ -885,7 +885,7 @@ export interface PrintJob {
 // input of processor. one request will generate one or more jobs.
 interface PrintRequest {
 	source: "auto" | "manual";
-	requestedStyle: "customer" | "kitchen" | "merchant";
+	requestedStyle?: "customer" | "kitchen" | "merchant";
 }
 
 
