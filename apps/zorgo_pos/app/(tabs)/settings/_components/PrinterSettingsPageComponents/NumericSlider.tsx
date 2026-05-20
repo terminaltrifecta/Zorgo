@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -54,12 +54,13 @@ export default function NumericSlider(
     const safeMin = Math.min(min, max);
     const safeMax = Math.max(min, max);
     const safeStep = step > 0 ? step : 1;
-    const [displayValue, setDisplayValue] = useState(() =>
-        snapToStep(value, safeMin, safeMax, safeStep)
-    );
+    const initialValue = snapToStep(value, safeMin, safeMax, safeStep);
+    const [displayValue, setDisplayValue] = useState(initialValue);
+    const committedValueRef = useRef(initialValue);
     const trackWidth = useSharedValue(0);
     const thumbX = useSharedValue(0);
     const panStartThumbX = useSharedValue(0);
+    const isGesturing = useSharedValue(false);
     const minSv = useSharedValue(safeMin);
     const maxSv = useSharedValue(safeMax);
     const stepSv = useSharedValue(safeStep);
@@ -79,32 +80,50 @@ export default function NumericSlider(
         stepSv.value = safeStep;
     }, [safeMin, safeMax, safeStep, minSv, maxSv, stepSv]);
 
-    const commit = useCallback(
-        (v: number) => {
-            onCommit(v);
+    const setDisplayValueIfChanged = useCallback(
+        (nextValue: number) => {
+            setDisplayValue((previousValue) =>
+                previousValue === nextValue ? previousValue : nextValue
+            );
+        },
+        []
+    );
+
+    const commitIfChanged = useCallback(
+        (nextValue: number) => {
+            if (nextValue === committedValueRef.current) return;
+            committedValueRef.current = nextValue;
+            onCommit(nextValue);
         },
         [onCommit]
     );
 
     const syncThumbFromValue = useCallback(
-        (layoutWidth: number, v: number) => {
+        (layoutWidth: number, v: number, animate = false) => {
             if (layoutWidth <= THUMB_SIZE) return;
             const span = layoutWidth - THUMB_SIZE;
             const range = Math.max(1e-6, safeMax - safeMin);
             const snapped = snapToStep(v, safeMin, safeMax, safeStep);
             const ratio = (snapped - safeMin) / range;
-            thumbX.value = clampNumber(ratio * span, 0, span);
-            setDisplayValue(snapped);
+            const targetX = clampNumber(ratio * span, 0, span);
+            if (!isGesturing.value) {
+                thumbX.value = animate ? withSpring(targetX, SLIDER_SPRING) : targetX;
+                setDisplayValueIfChanged(snapped);
+            }
         },
-        [safeMin, safeMax, safeStep, thumbX]
+        [safeMin, safeMax, safeStep, thumbX, isGesturing, setDisplayValueIfChanged]
     );
 
     useEffect(() => {
+        const snapped = snapToStep(value, safeMin, safeMax, safeStep);
+        committedValueRef.current = snapped;
         const w = trackWidth.value;
         if (w > THUMB_SIZE) {
-            syncThumbFromValue(w, value);
+            syncThumbFromValue(w, value, true);
+            return;
         }
-    }, [value, min, max, syncThumbFromValue, trackWidth]);
+        setDisplayValueIfChanged(snapped);
+    }, [value, safeMin, safeMax, safeStep, syncThumbFromValue, trackWidth, setDisplayValueIfChanged]);
 
     const onTrackLayout = (e: LayoutChangeEvent) => {
         const w = e.nativeEvent.layout.width;
@@ -116,6 +135,7 @@ export default function NumericSlider(
         .minDistance(0)
         .onBegin((e) => {
             "worklet";
+            isGesturing.value = true;
             const w = trackWidth.value;
             if (w <= THUMB_SIZE) return;
             const span = w - THUMB_SIZE;
@@ -126,7 +146,7 @@ export default function NumericSlider(
             const ratio = clampNumber(fromTouch / span, 0, 1);
             const raw = minSv.value + ratio * (maxSv.value - minSv.value);
             const nextValue = snapToStep(raw, minSv.value, maxSv.value, stepSv.value);
-            runOnJS(setDisplayValue)(nextValue);
+            runOnJS(setDisplayValueIfChanged)(nextValue);
         })
         .onUpdate((e) => {
             "worklet";
@@ -139,7 +159,7 @@ export default function NumericSlider(
             const ratio = clampNumber(nextX / span, 0, 1);
             const raw = minSv.value + ratio * (maxSv.value - minSv.value);
             const nextValue = snapToStep(raw, minSv.value, maxSv.value, stepSv.value);
-            runOnJS(setDisplayValue)(nextValue);
+            runOnJS(setDisplayValueIfChanged)(nextValue);
         })
         .onEnd(() => {
             "worklet";
@@ -153,8 +173,12 @@ export default function NumericSlider(
             const snappedX = snappedRatio * (w - THUMB_SIZE);
             thumbX.value = withSpring(snappedX, SLIDER_SPRING);
 
-            runOnJS(setDisplayValue)(v);
-            runOnJS(commit)(v);
+            runOnJS(setDisplayValueIfChanged)(v);
+            runOnJS(commitIfChanged)(v);
+        })
+        .onFinalize(() => {
+            "worklet";
+            isGesturing.value = false;
         });
 
     const fillStyle = useAnimatedStyle(() => ({

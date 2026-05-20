@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
-import { Audio } from "expo-av";
 import { buildPosSignal } from "@zorgo/native/utils/posHealthChecks";
 import { LogStore } from "@zorgo/universal/store";
 import type { Order } from "@zorgo/universal/interfaces";
-import PrinterStore, { addJobToQueue } from "@zorgo/native/store/PrinterStore";
+import PrinterStore, { autoPrintOrder } from "@zorgo/native/store/PrinterStore";
+import { openNewOrderModal } from "../components/ModalMounter";
 
 export function usePosIncomingOrderPrinting({
   orders,
@@ -12,20 +12,12 @@ export function usePosIncomingOrderPrinting({
   orders: Order[];
   timeInitialized: () => unknown;
 }) {
-  const soundRef = useRef<Audio.Sound | null>(null);
   const seenIncomingOrderIdsRef = useRef<Set<number>>(new Set());
 
   // Reactive subscription — re-renders (and re-runs the effect) when a printer connects or disconnects
   const hasPrinters = PrinterStore((state) =>
     Array.from(state.printers.values()).some((p) => p.info.isConnnected.value === true)
   );
-
-  useEffect(() => {
-    const sound = soundRef.current;
-    return () => {
-      void sound?.unloadAsync();
-    };
-  }, []);
 
   useEffect(() => {
     if (!hasPrinters) return;
@@ -43,10 +35,6 @@ export function usePosIncomingOrderPrinting({
     );
 
     if (newOrders.length === 0) return;
-
-    if (soundRef.current) {
-      soundRef.current.replayAsync();
-    }
 
     newOrders.forEach((order) => {
       if (!seenIncomingOrderIdsRef.current.has(order.order_id)) {
@@ -68,15 +56,8 @@ export function usePosIncomingOrderPrinting({
           }),
         );
 
-        addJobToQueue({
-          payload: {
-            data: {
-              type: "order",
-              body: order,
-            },
-          },
-          source: "auto",
-          requestedStyle: "kitchen",
+        openNewOrderModal(() => {
+          autoPrintOrder(order);
         });
       }
     });

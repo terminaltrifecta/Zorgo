@@ -7,7 +7,7 @@ import {
     ActivityIndicator,
 } from "react-native";
 
-import { addJobToQueue } from "@zorgo/native/store/PrinterStore";
+import { printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
 import { getOrderMethod, Order, CartStore, calculateOrderTotal, aggergateCharges } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -48,7 +48,7 @@ function OrderDetail(props: OrderDetailProps) {
                 {props.icon}
                 <Text className="text-base md:text-xl font-bold text-white">{props.label}</Text>
             </View>
-            
+
             <Text className="text-base md:text-xl font-bold text-white text-wrap overflow-hidden flex-1">{props.value}</Text>
         </View>
     );
@@ -185,13 +185,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                 </View>
 
                 <OrderDetailHeaderButton
-                    onPress={() =>
-                        addJobToQueue({
-                            payload: { data: { type: "order", body: order } },
-                            source: "manual",
-                            requestedStyle: "customer",
-                        })
-                    }
+                    onPress={() => printCustomerReceipt(order)}
                     icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
                     label="Print"
                     height={contentHeight}
@@ -241,10 +235,10 @@ export function OrderInfoContent({ order }: { order: Order }) {
                             order.customer?.last_name +
                             (order.customer?.phone
                                 ? " - " +
-                                  order.customer?.phone?.replace(
-                                      /(\d{3})(\d{3})(\d{4})/,
-                                      "($1) $2-$3",
-                                  )
+                                order.customer?.phone?.replace(
+                                    /(\d{3})(\d{3})(\d{4})/,
+                                    "($1) $2-$3",
+                                )
                                 : "")
                         }
                     />

@@ -32,6 +32,7 @@ interface ReceiptProps {
 	order: Order;
 	config: ReceiptStyle;
 	logo?: string;
+	layoutWidth?: number;
 }
 
 export default function Receipt({
@@ -39,18 +40,6 @@ export default function Receipt({
 	config,
 	logo,
 }: ReceiptProps) {
-
-
-
-
-	// ====== things we'll get from the receipt config ======
-
-	// based off printer width
-	const receiptWidth = 300
-
-
-	// ====== from style config ======
-
 
 
 
@@ -72,14 +61,9 @@ export default function Receipt({
 
 		<View
 			collapsable={false}
-			style={{
-				width: receiptWidth, // in pixels
-			}}>
+			style={{ width: 350 }}>
 			<View
 				collapsable={false}
-				style={{
-					width: receiptWidth,
-				}}
 				className={[
 					"bg-white flex flex-col",
 					fontFamily,
@@ -177,10 +161,11 @@ export default function Receipt({
 												? "justify-center gap-4"
 												: "justify-between",
 										].join(" ")}>
-										<View className="flex flex-row gap-2 items-baseline font-bold">
+										<View className="min-w-0 flex-1 shrink flex-row gap-2 items-baseline font-bold">
 											<Text
 												className={[
 													sizes.itemQuantity,
+													"shrink-0",
 													isRemoved
 														? "text-gray-400 line-through"
 														: "text-black",
@@ -190,6 +175,7 @@ export default function Receipt({
 											<Text
 												className={[
 													sizes.itemName,
+													"shrink",
 													isRemoved
 														? "text-gray-400 line-through"
 														: "text-black",
@@ -201,6 +187,7 @@ export default function Receipt({
 											<Text
 												className={[
 													sizes.price,
+													"shrink-0",
 													isRemoved
 														? "text-gray-400 line-through"
 														: "text-black",
@@ -315,13 +302,21 @@ export default function Receipt({
 									{formatPrice(order.tax ?? 0)}
 								</Text>
 							</View>
-							{order.service_fee && order.service_fee > 0 && (
+							{(order.service_fee ?? 0) > 0 && (
 								<View className="flex flex-row justify-between">
 									<Text className={[sizes.price, "text-gray-600"].join(" ")}>
 										Service fee
 									</Text>
 									<Text className={[sizes.price, "text-gray-600"].join(" ")}>
 										{formatPrice(order.service_fee ?? 0)}
+									</Text>
+								</View>
+							)}
+							{(order.discount ?? 0) > 0 && (
+								<View className="flex flex-row justify-between">
+									<Text className={[sizes.price, "text-gray-600"].join(" ")}>Discount</Text>
+									<Text className={[sizes.price, "text-gray-600"].join(" ")}>
+										-{formatPrice(order.discount!)}
 									</Text>
 								</View>
 							)}

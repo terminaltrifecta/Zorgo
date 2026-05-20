@@ -6,7 +6,7 @@ import usePrinterStore from "@zorgo/native/store/PrinterStore";
 import { useLocationStore } from "@zorgo/universal/store/LocationStore";
 import { SummaryRow } from "./SummaryRow";
 import { formatCents, formatTimestamp } from "./cashHelpers";
-
+import { printDrawerReport } from "@zorgo/native/store/PrinterStore";
 interface DrawerTransaction {
     id: number;
     type: "deposit" | "withdrawal";
@@ -40,14 +40,14 @@ export function SessionSummaryCard({
         const state = useCashStore.getState();
         setPrinting(true);
         try {
-            await usePrinterStore.getState().printDrawerReport({
+            printDrawerReport({
                 session: {
                     id: activeSessionId,
                     locationId: locationId ?? 0,
                     status: "closed",
                     startingCashAmount: startingCash,
                     openedAt: openedAt ?? "",
-                    closedAt: "",
+                    closedAt: new Date().toISOString(),
                     expectedCashAmount: state.getExpectedCash(),
                     actualCashAmount: 0,
                     varianceAmount: 0,
@@ -112,11 +112,10 @@ export function SessionSummaryCard({
                             >
                                 <View className="flex-row items-center gap-3">
                                     <View
-                                        className={`w-7 h-7 rounded-full items-center justify-center ${
-                                            tx.type === "deposit"
-                                                ? "bg-green-500/20"
-                                                : "bg-red-500/20"
-                                        }`}
+                                        className={`w-7 h-7 rounded-full items-center justify-center ${tx.type === "deposit"
+                                            ? "bg-green-500/20"
+                                            : "bg-red-500/20"
+                                            }`}
                                     >
                                         {tx.type === "deposit" ? (
                                             <Plus color="#4ade80" width={14} height={14} />

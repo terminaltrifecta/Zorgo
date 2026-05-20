@@ -11,15 +11,16 @@ import {
 } from "@zorgo/universal/store";
 import { Order, ReceiptStyle, testOrder } from "@zorgo";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
-import { usePosActivationPolling } from "./mount/usePosActivationPolling";
-import { usePosFranchiseStores } from "./mount/usePosFranchiseStores";
-import { usePosIncomingOrderPrinting } from "./mount/usePosIncomingOrderPrinting";
-import { usePosLocationAccess } from "./mount/usePosLocationAccess";
-import { usePosLocationStores } from "./mount/usePosLocationStores";
-import { usePosLogging } from "./mount/usePosLogging";
-import { initClientsWithNoDeps } from "./mount/usePosRuntimeBootstrap";
+import { usePosActivationPolling } from "../hooks/usePosActivationPolling";
+import { usePosFranchiseStores } from "../hooks/usePosFranchiseStores";
+import { usePosIncomingOrderPrinting } from "../hooks/usePosIncomingOrderPrinting";
+import { usePosLocationAccess } from "../hooks/usePosLocationAccess";
+import { usePosLocationStores } from "../hooks/usePosLocationStores";
+import { usePosLogging } from "../hooks/usePosLogging";
+import { initClientsWithNoDeps } from "../hooks/usePosRuntimeBootstrap";
 import ReceiptDebug from "./ReceiptDebug";
-import useStartPrinters from "./mount/useStartPrinters";
+import useStartPrinters from "../hooks/useStartPrinters";
+import { openNewOrderModal } from "./ModalMounter";
 
 
 export function Mount() {
@@ -50,6 +51,8 @@ export function Mount() {
 
   // checking if the device has been activated; should save afterward
   usePosActivationPolling(activation);
+
+
 
 
   // start logging for the app

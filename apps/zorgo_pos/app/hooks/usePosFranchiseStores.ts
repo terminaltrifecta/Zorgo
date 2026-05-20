@@ -17,7 +17,7 @@ export function usePosFranchiseStores({
   locationId,
 }: {
   franchiseId: ReturnType<typeof LocationStore.getState>["franchiseId"];
-  locationId: LocationId;
+  locationId: number | undefined;
 }) {
   useEffect(() => {
     if (!franchiseId) {
