@@ -302,7 +302,7 @@ export default function Receipt({
 									{formatPrice(order.tax ?? 0)}
 								</Text>
 							</View>
-							{order.service_fee && order.service_fee > 0 && (
+							{(order.service_fee ?? 0) > 0 && (
 								<View className="flex flex-row justify-between">
 									<Text className={[sizes.price, "text-gray-600"].join(" ")}>
 										Service fee

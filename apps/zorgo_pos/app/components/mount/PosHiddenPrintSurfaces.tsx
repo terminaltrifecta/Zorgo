@@ -1,19 +1,22 @@
-import { View } from "react-native";
+import { View, InteractionManager } from "react-native";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
 import { Text } from "react-native";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ViewShot from "react-native-view-shot";
 import { captureRef } from "react-native-view-shot";
 import { PrinterStore } from "@zorgo/native/store";
-import { PrintJob, ReceiptStyle } from "@zorgo/universal/interfaces";
+import { PrintJob } from "@zorgo/universal/interfaces";
+
+/** Wait for receipt layout to stop changing before capturing (ms). */
+const LAYOUT_SETTLE_MS = 48;
 
 // captures receipt
-
 
 export function PosHiddenPrintSurfaces() {
   const ref = useRef<ViewShot | null>(null);
   const capturedJobIdRef = useRef<string | null>(null);
+  const captureInFlightRef = useRef(false);
   const sessionGenerationRef = useRef(0);
   const measuredGenerationRef = useRef(-1);
 
@@ -29,7 +32,6 @@ export function PosHiddenPrintSurfaces() {
     (currentJob.data.requestType === "PrintOrderRequest" ||
       currentJob.data.requestType === "PrintDrawerReportRequest");
 
-
   const [contentHeight, setContentHeight] = useState<number | null>(null);
 
   // Reset before paint so we never accept a layout measurement from the previous session.
@@ -38,31 +40,81 @@ export function PosHiddenPrintSurfaces() {
     measuredGenerationRef.current = -1;
     setContentHeight(null);
     capturedJobIdRef.current = null;
+    captureInFlightRef.current = false;
   }, [currentJobId]);
 
   function onInnerLayout(height: number) {
     measuredGenerationRef.current = sessionGenerationRef.current;
-    setContentHeight(height);
+    setContentHeight((prev) => {
+      if (prev !== height) {
+        // Content grew/shrank (e.g. discount row) — allow a fresh capture for this job.
+        capturedJobIdRef.current = null;
+        captureInFlightRef.current = false;
+      }
+      return height;
+    });
   }
 
-  function onViewShotLayout() {
+  // Capture after height is known, ViewShot has been sized, and layout has settled.
+  useEffect(() => {
+    if (!isCapturing || !currentJobId || !currentJob) return;
     if (contentHeight === null || contentHeight <= 0) return;
     if (measuredGenerationRef.current !== sessionGenerationRef.current) return;
-    if (!ref.current || !currentJobId || !isCapturing) return;
-    if (capturedJobIdRef.current === currentJobId) return;
 
-    capturedJobIdRef.current = currentJobId;
+    const generation = sessionGenerationRef.current;
+    const jobId = currentJobId;
+    const jobSnapshot = currentJob;
 
-    const jobSnapshot = currentJob!;
-    captureRef(ref, { format: "png", quality: 0.9, result: "tmpfile" })
-      .then((uri) =>
-        PrinterStore.getState().processor.notifyStepUpdate(jobSnapshot.id, "capture", "success", uri)
-      )
-      .catch((error) => {
-        capturedJobIdRef.current = null;
-        PrinterStore.getState().processor.notifyStepUpdate(jobSnapshot.id, "capture", "failure", null, error);
+    let cancelled = false;
+    let interactionTask: { cancel: () => void } | null = null;
+
+    const settleTimer = setTimeout(() => {
+      interactionTask = InteractionManager.runAfterInteractions(() => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (cancelled) return;
+            if (generation !== sessionGenerationRef.current) return;
+            if (!ref.current) return;
+            if (capturedJobIdRef.current === jobId || captureInFlightRef.current) return;
+
+            capturedJobIdRef.current = jobId;
+            captureInFlightRef.current = true;
+
+            captureRef(ref, { format: "png", quality: 0.9, result: "tmpfile" })
+              .then((uri) => {
+                if (cancelled || generation !== sessionGenerationRef.current) return;
+                PrinterStore.getState().processor.notifyStepUpdate(
+                  jobSnapshot.id,
+                  "capture",
+                  "success",
+                  uri,
+                );
+              })
+              .catch((error) => {
+                capturedJobIdRef.current = null;
+                if (cancelled || generation !== sessionGenerationRef.current) return;
+                PrinterStore.getState().processor.notifyStepUpdate(
+                  jobSnapshot.id,
+                  "capture",
+                  "failure",
+                  null,
+                  error,
+                );
+              })
+              .finally(() => {
+                captureInFlightRef.current = false;
+              });
+          });
+        });
       });
-  }
+    }, LAYOUT_SETTLE_MS);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(settleTimer);
+      interactionTask?.cancel();
+    };
+  }, [contentHeight, isCapturing, currentJobId, currentJob, verticalScale]);
 
   const captureHeight = contentHeight != null ? contentHeight * verticalScale : undefined;
 
@@ -70,7 +122,6 @@ export function PosHiddenPrintSurfaces() {
     <ViewShot
       key={currentJobId ?? "no-job"}
       ref={ref}
-      onLayout={onViewShotLayout}
       style={{
         position: "absolute",
         left: 2000,
