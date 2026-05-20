@@ -11,8 +11,11 @@ function createPrintJobId(): string {
   return `print-job-${Date.now().toString(36)}-${printJobSequence.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+const CAPTURE_TIMEOUT_MS = 15_000;
+
 export class PrintProcessor {
   private static instance: PrintProcessor;
+  private captureTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
 
   /**
@@ -186,7 +189,29 @@ export class PrintProcessor {
     return jobs;
   }
 
+  private clearCaptureTimeout(jobId: string) {
+    const timeout = this.captureTimeouts.get(jobId);
+    if (timeout) {
+      clearTimeout(timeout);
+      this.captureTimeouts.delete(jobId);
+    }
+  }
+
+  private scheduleCaptureTimeout(jobId: string) {
+    this.clearCaptureTimeout(jobId);
+    const timeout = setTimeout(() => {
+      this.captureTimeouts.delete(jobId);
+      const job = PrinterStore.getState().jobs.get(jobId);
+      if (job?.status === "capturing") {
+        console.error(`[PrintProcessor] Capture timed out for job ${jobId}`);
+        this.complete(jobId, "failed", new Error("Receipt capture timed out"));
+      }
+    }, CAPTURE_TIMEOUT_MS);
+    this.captureTimeouts.set(jobId, timeout);
+  }
+
   private complete(jobId: string, status: "completed" | "failed", error?: unknown) {
+    this.clearCaptureTimeout(jobId);
     console.log("[print-queue] complete requested", {
       jobId,
       status,
@@ -321,6 +346,7 @@ export class PrintProcessor {
 
     switch (step) {
       case "capture":
+        this.clearCaptureTimeout(jobId);
         if (status === "success") {
           PrinterStore.getState().updateJob(jobId, ["status"], "captured");
           PrinterStore.getState().updateJob(jobId, ["stuff", "uri"], data);
@@ -379,7 +405,8 @@ export class PrintProcessor {
       }
     }
 
-    PrinterStore.getState().updateJob(job.id, ["status"], "capturing")
+    PrinterStore.getState().updateJob(job.id, ["status"], "capturing");
+    this.scheduleCaptureTimeout(job.id);
     // Step 1: get receipt uri for current job
 
 

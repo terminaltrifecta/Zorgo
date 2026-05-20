@@ -2,10 +2,9 @@ import { View } from "react-native";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
 import { Text } from "react-native";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import ViewShot from "react-native-view-shot";
 import { captureRef } from "react-native-view-shot";
-import { useEffect } from "react";
 import { PrinterStore } from "@zorgo/native/store";
 import { PrintJob, ReceiptStyle } from "@zorgo/universal/interfaces";
 
@@ -13,8 +12,10 @@ import { PrintJob, ReceiptStyle } from "@zorgo/universal/interfaces";
 
 
 export function PosHiddenPrintSurfaces() {
-  const ref = useRef<ViewShot | null>(null); // ref to viewshot
-  const capturedJobIdRef = useRef<string | null>(null); // for preventing duplicate captures
+  const ref = useRef<ViewShot | null>(null);
+  const capturedJobIdRef = useRef<string | null>(null);
+  const sessionGenerationRef = useRef(0);
+  const measuredGenerationRef = useRef(-1);
 
   const currentJobId = PrinterStore((s) => s.currentJobId);
   const currentJob = PrinterStore((s) => s.jobs.get(s.currentJobId ?? ""));
@@ -22,29 +23,34 @@ export function PosHiddenPrintSurfaces() {
     const printerId = s.jobs.get(s.currentJobId ?? "")?.targetPrinterId;
     return printerId ? (s.printers.get(printerId)?.info.verticalScale.value ?? 1) : 1;
   });
-  const captureWidth = PrinterStore((s) => {
-    const printerId = s.jobs.get(s.currentJobId ?? "")?.targetPrinterId;
-    const width = printerId ? s.printers.get(printerId)?.info.dpi.value : undefined;
-    return typeof width === "number" && width > 0 ? width : 400;
-  });
 
   const isCapturing =
     currentJob?.status === "capturing" &&
     (currentJob.data.requestType === "PrintOrderRequest" ||
       currentJob.data.requestType === "PrintDrawerReportRequest");
 
+
   const [contentHeight, setContentHeight] = useState<number | null>(null);
 
-  useEffect(() => {
+  // Reset before paint so we never accept a layout measurement from the previous session.
+  useLayoutEffect(() => {
+    sessionGenerationRef.current += 1;
+    measuredGenerationRef.current = -1;
     setContentHeight(null);
-  }, [currentJobId, captureWidth]);
+    capturedJobIdRef.current = null;
+  }, [currentJobId]);
 
-  // fires after ViewShot lays out — by then contentHeight may or may not be set.
-  // when contentHeight changes the ViewShot height changes, triggering this again.
+  function onInnerLayout(height: number) {
+    measuredGenerationRef.current = sessionGenerationRef.current;
+    setContentHeight(height);
+  }
+
   function onViewShotLayout() {
-    if (contentHeight === null) return; // wait until content height is measured
+    if (contentHeight === null || contentHeight <= 0) return;
+    if (measuredGenerationRef.current !== sessionGenerationRef.current) return;
     if (!ref.current || !currentJobId || !isCapturing) return;
     if (capturedJobIdRef.current === currentJobId) return;
+
     capturedJobIdRef.current = currentJobId;
 
     const jobSnapshot = currentJob!;
@@ -53,12 +59,11 @@ export function PosHiddenPrintSurfaces() {
         PrinterStore.getState().processor.notifyStepUpdate(jobSnapshot.id, "capture", "success", uri)
       )
       .catch((error) => {
-        capturedJobIdRef.current = null; // allow retry
+        capturedJobIdRef.current = null;
         PrinterStore.getState().processor.notifyStepUpdate(jobSnapshot.id, "capture", "failure", null, error);
       });
   }
 
-  // The scaled height the ViewShot needs to capture in order to include all transformed content.
   const captureHeight = contentHeight != null ? contentHeight * verticalScale : undefined;
 
   return (
@@ -66,23 +71,46 @@ export function PosHiddenPrintSurfaces() {
       key={currentJobId ?? "no-job"}
       ref={ref}
       onLayout={onViewShotLayout}
-      style={{ position: "absolute", left: 2000, bottom: 2000, height: captureHeight }}
+      style={{
+        position: "absolute",
+        left: 2000,
+        bottom: 2000,
+        height: captureHeight,
+      }}
     >
       <View
-        style={{ transform: [{ scaleY: verticalScale }], transformOrigin: "top", width: captureWidth }}
-        onLayout={(e) => setContentHeight(e.nativeEvent.layout.height)}
+        style={{
+          transform: [{ scaleY: verticalScale }],
+          transformOrigin: "top",
+        }}
+        onLayout={(e) => onInnerLayout(e.nativeEvent.layout.height)}
       >
-        <PrintSurface job={currentJob} jobId={currentJobId} />
+        <PrintSurface job={currentJob} jobId={currentJobId} layoutWidth={350} />
       </View>
     </ViewShot>
   );
 }
 
-function PrintSurface({ job, jobId }: { job: PrintJob | undefined; jobId: string | null }) {
+function PrintSurface({
+  job,
+  jobId,
+  layoutWidth,
+}: {
+  job: PrintJob | undefined;
+  jobId: string | null;
+  layoutWidth: number;
+}) {
   if (!job) return <Text>No job selected</Text>;
   if (job.data.requestType === "PrintOrderRequest") {
     return job.receiptStyle
-      ? <Receipt key={jobId} order={job.data.order} config={job.receiptStyle} />
+      ? (
+        <Receipt
+          key={jobId}
+          order={job.data.order}
+          config={job.receiptStyle}
+          layoutWidth={layoutWidth}
+        />
+      )
       : <Text>Missing receipt style</Text>;
   }
   if (job.data.requestType === "PrintDrawerReportRequest") {
