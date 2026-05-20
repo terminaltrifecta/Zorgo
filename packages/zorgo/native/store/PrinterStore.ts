@@ -20,6 +20,7 @@ import {
   discoverPrinterDevices,
 } from "./PrinterUtils";
 import { immer } from "zustand/middleware/immer";
+import { current } from "immer";
 import deepObjectUpdate from "../../universal/utils/deepObjectUpdate";
 import { enableMapSet } from "immer";
 import { Printer } from "./PrinterUtils/Printer";
@@ -40,7 +41,17 @@ import { fetchReceiptStyles } from "./PrinterUtils/fetch";
 import type { DeviceInfo, PrintersDiscovery } from "react-native-esc-pos-printer";
 import { PrintProcessor } from "./PrinterUtils/queue";
 
-import { PrinterInfo } from "../../universal/interfaces";
+import { PrinterInfo, PersistedPrinterConfig } from "../../universal/interfaces";
+
+/** Plain copy of printer.info — class instances are not immer drafts, so current() cannot be used. */
+function clonePrinterInfo(info: PrinterInfo): PrinterInfo {
+  const next = {} as PrinterInfo;
+  (Object.keys(info) as (keyof PrinterInfo)[]).forEach((key) => {
+    const field = info[key];
+    if (field) next[key] = { ...field };
+  });
+  return next;
+}
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -108,6 +119,10 @@ export interface PrintState {
   disconnectAllPrinters: () => Promise<void>;
 
   updatePrinter: (printerId: string, updates: Partial<PrinterInfo>) => void;
+
+  // Persisted config cache: keyed by "provider:id", holds only user-configurable fields.
+  // Applied automatically when a known printer is rediscovered.
+  savedPrinterConfigs: Record<string, PersistedPrinterConfig>;
 
   discoveredPrinters: { // temporary storage for discovered printers
     star: StarPrinter[];
@@ -282,9 +297,8 @@ const usePrintStore = create<PrintState>()(
             return;
           }
 
-          // Class instances are not immer-draftable by default.
-          // Replace info/map references so zustand selectors update reliably.
-          const nextInfo: PrinterInfo = { ...printer.info };
+          // Class instances are not immer-draftable — clone fields to plain objects before replacing info.
+          const nextInfo = clonePrinterInfo(printer.info);
           (Object.entries(updates) as [keyof PrinterInfo, PrinterInfo[keyof PrinterInfo]][]).forEach(([key, fieldUpdate]) => {
             const currentField = nextInfo[key];
             if (!currentField || !fieldUpdate) return;
@@ -297,9 +311,14 @@ const usePrintStore = create<PrintState>()(
 
           printer.info = nextInfo;
           state.printers.set(printerId, printer);
-          state.printers = new Map(state.printers);
+
+          const configKey = `${printer.provider}:${printer.id}`;
+          const { isConnnected: _c, status: _s, error: _e, interfaceType: _i, model: _m, ...configurable } = nextInfo;
+          state.savedPrinterConfigs[configKey] = configurable;
         });
       },
+
+      savedPrinterConfigs: {} as Record<string, PersistedPrinterConfig>,
 
       discoveredPrinters: { star: [], epson: [] },
 
@@ -372,6 +391,14 @@ const usePrintStore = create<PrintState>()(
 
           set((state) => {
             newPrinters.forEach((printer) => {
+              const configKey = `${printer.provider}:${printer.id}`;
+              const saved = state.savedPrinterConfigs[configKey];
+              if (saved) {
+                // current() extracts a plain snapshot — without this, spreading the immer
+                // draft proxy leaves live proxy references in printer.info that become
+                // invalid (Proxy handler is null) once the set() callback returns.
+                printer.info = { ...printer.info, ...current(saved) };
+              }
               state.printers.set(printer.id, printer);
             });
             state.status = state.printers.size > 0 ? "discovered" : "initialized";
@@ -418,10 +445,10 @@ const usePrintStore = create<PrintState>()(
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 10,
+      version: 11,
       partialize: (state) => ({
+        savedPrinterConfigs: state.savedPrinterConfigs,
       }),
-
     },
   ),
 );
@@ -484,7 +511,7 @@ export function openRegister() {
       requestType: "PrinterActionRequest",
       action_name: "open_register",
       vendor: "star",
-      requiredMode: "register",
+      requiredMode: "any",
       source: "manual",
     }
   )

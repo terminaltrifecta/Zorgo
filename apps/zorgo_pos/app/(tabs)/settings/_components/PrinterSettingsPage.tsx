@@ -7,7 +7,7 @@ import { Printer as PrinterDevice } from "@zorgo/native/store/PrinterUtils/Print
 
 // connected or disconnected
 function PrinterGroup({ printers, title }: { printers: PrinterDevice[], title: string }) {
-  return (
+    return (
         <View
             className="w-full bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)]"
             style={{ elevation: 10 }}
@@ -31,22 +31,22 @@ function PrinterGroup({ printers, title }: { printers: PrinterDevice[], title: s
                 </View>
             ) : null}
         </View>
-  )
+    )
 
 }
 
 export default function PrinterSettingsPage() {
-  const printers = usePrinterStore((state) => Array.from(state.printers.values()));
-  const connectedPrinters = printers.filter((printer) => Boolean(printer.info.isConnnected.value));
-  const notConnectedPrinters = printers.filter((printer) => !printer.info.isConnnected.value);
+    const printers = usePrinterStore((state) => Array.from(state.printers.values()));
+    const connectedPrinters = printers.filter((printer) => Boolean(printer.info.isConnnected.value));
+    const notConnectedPrinters = printers.filter((printer) => !printer.info.isConnnected.value);
 
 
 
-  return (
+    return (
         <View className="flex-1 gap-5 p-5">
             <Header />
             <PrinterGroup printers={connectedPrinters} title="Connected Printers" />
             <PrinterGroup printers={notConnectedPrinters} title="Not Connected" />
         </View>
-  )
+    )
 }

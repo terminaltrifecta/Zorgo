@@ -41,7 +41,7 @@ export function createDefaultPrinterInfo(model?: string): PrinterInfo {
         isRegisterPrinter: { name: "isRegisterPrinter", type: "boolean", value: false },
         isKitchenPrinter: { name: "isKitchenPrinter", type: "boolean", value: true },
         isConnnected: { name: "isConnnected", type: "boolean", value: false },
-        dpi: { name: "dpi", type: "number", value: profile?.dpi ?? 300, min: 10, max: 1000, step: 10 },
+        dpi: { name: "dpi", type: "number", value: profile?.printableWidthPx ?? 576, min: 100, max: profile?.printableWidthPx ?? 832, step: 8 },
         verticalScale: { name: "verticalScale", type: "number", value: 1, min: 0.1, max: 10, step: 0.1 },
         threshold: { name: "threshold", type: "number", value: 0.5, min: 0, max: 1, step: 0.1 },
         acceptedCategoryIds: { name: "acceptedCategoryIds", type: "number_array", value: [] },
@@ -194,8 +194,8 @@ export class EpsonPrinter extends PrinterDevice {
         });
 
         const paperWidth = await (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PAPERWIDTH);
-        const dpi = (this.info.dpi.value as number) ?? 203;
-        const printableWidth = Math.round(paperWidth.value * (575 / 80) * (dpi / 203));
+        const printableWidth = Math.round(paperWidth.value * (575 / 80));
+
 
         await (this.callableObject as EpsonSdkDevice).clearCommandBuffer();
         await (this.callableObject as EpsonSdkDevice).addImage({ source: { uri }, width: printableWidth });
@@ -309,22 +309,12 @@ export class StarPrinter extends PrinterDevice {
 
         await this.withPrinter(async (printer) => {
 
+            const width = Math.round(Number(this.info.dpi.value));
+            if (!Number.isFinite(width) || width <= 0) {
+                throw new Error(`Invalid Star print width: ${this.info.dpi.value}`);
+            }
 
-            const model = printer._information?._model;
-            const profile = model ? STAR_PRINTER_PROFILES[model] : null;
-            const dpi = (this.info.dpi.value as number) ?? 203;
-            // Recompute from mm at the user's DPI so slider overrides propagate to image resolution.
-            // Falls back to 300px for unknown models.
-            const widthPx = profile ? mmToPx(profile.printableWidthMm, dpi) : 300;
-
-            console.log("found model", model, "with widthPx", widthPx);
-
-
-            // image param construction
-            const imageParam = new StarXpandCommand.Printer.ImageParameter(
-                uri,
-                widthPx
-            );
+            const imageParam = new StarXpandCommand.Printer.ImageParameter(uri, width);
 
 
 
@@ -345,8 +335,6 @@ export class StarPrinter extends PrinterDevice {
                 printerId: this.id,
                 identifier: this._identifier,
                 uri,
-                model,
-                widthPx,
             });
         });
     }

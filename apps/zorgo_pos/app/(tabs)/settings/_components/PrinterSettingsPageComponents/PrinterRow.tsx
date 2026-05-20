@@ -247,17 +247,15 @@ export default function PrinterRow({ printer }: { printer: PrinterDevice }) {
                                 </Text>
 
                                 {categories.map((cat) => (
-                                    <>
-                                        <View key={cat.category_id + index} className=" h-12 flex flex-row justify-between items-center">
-                                            <Text className="text-white text-lg font-semibold">{cat.name}</Text>
+                                    <View key={cat.category_id + index} className=" h-12 flex flex-row justify-between items-center">
+                                        <Text className="text-white text-lg font-semibold">{cat.name}</Text>
 
-                                            <Switch
-                                                value={selectedIds.includes(cat.category_id)}
-                                                onValueChange={() => toggleCategoryId(key, cat.category_id)}
-                                            />
-                                        </View>
+                                        <Switch
+                                            value={selectedIds.includes(cat.category_id)}
+                                            onValueChange={() => toggleCategoryId(key, cat.category_id)}
+                                        />
+                                    </View>
 
-                                    </>
                                 ))}
                             </View>
                         );

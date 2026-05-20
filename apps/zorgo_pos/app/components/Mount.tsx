@@ -53,10 +53,6 @@ export function Mount() {
   usePosActivationPolling(activation);
 
 
-  useEffect(() => {
-    openNewOrderModal(() => {
-    });
-  }, []);
 
 
   // start logging for the app

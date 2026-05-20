@@ -786,6 +786,20 @@ export interface PrinterInfo {
 	error: PrinterInfoProperty;
 }
 
+// The subset of PrinterInfo that is user-configurable and safe to persist across sessions.
+// Excludes transient/readonly fields: isConnnected, status, error, interfaceType, model.
+export type PersistedPrinterConfig = Pick<PrinterInfo,
+	| "acceptsAutoPrint"
+	| "acceptsManualPrint"
+	| "isRegisterPrinter"
+	| "isKitchenPrinter"
+	| "dpi"
+	| "verticalScale"
+	| "threshold"
+	| "effectDiffussion"
+	| "acceptedCategoryIds"
+>;
+
 
 
 export interface DrawerTransaction {

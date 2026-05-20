@@ -22,14 +22,27 @@ export function PosHiddenPrintSurfaces() {
     const printerId = s.jobs.get(s.currentJobId ?? "")?.targetPrinterId;
     return printerId ? (s.printers.get(printerId)?.info.verticalScale.value ?? 1) : 1;
   });
+  const captureWidth = PrinterStore((s) => {
+    const printerId = s.jobs.get(s.currentJobId ?? "")?.targetPrinterId;
+    const width = printerId ? s.printers.get(printerId)?.info.dpi.value : undefined;
+    return typeof width === "number" && width > 0 ? width : 400;
+  });
 
   const isCapturing =
     currentJob?.status === "capturing" &&
     (currentJob.data.requestType === "PrintOrderRequest" ||
       currentJob.data.requestType === "PrintDrawerReportRequest");
 
-  // signals when ready to capture
-  function onLayout() {
+  const [contentHeight, setContentHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    setContentHeight(null);
+  }, [currentJobId, captureWidth]);
+
+  // fires after ViewShot lays out — by then contentHeight may or may not be set.
+  // when contentHeight changes the ViewShot height changes, triggering this again.
+  function onViewShotLayout() {
+    if (contentHeight === null) return; // wait until content height is measured
     if (!ref.current || !currentJobId || !isCapturing) return;
     if (capturedJobIdRef.current === currentJobId) return;
     capturedJobIdRef.current = currentJobId;
@@ -45,14 +58,20 @@ export function PosHiddenPrintSurfaces() {
       });
   }
 
+  // The scaled height the ViewShot needs to capture in order to include all transformed content.
+  const captureHeight = contentHeight != null ? contentHeight * verticalScale : undefined;
+
   return (
     <ViewShot
       key={currentJobId ?? "no-job"}
       ref={ref}
-      onLayout={onLayout}
-      style={{ position: "absolute", left: 2000, bottom: 2000 }}
+      onLayout={onViewShotLayout}
+      style={{ position: "absolute", left: 2000, bottom: 2000, height: captureHeight }}
     >
-      <View style={{ transform: [{ scaleY: verticalScale }], transformOrigin: "top" }}>
+      <View
+        style={{ transform: [{ scaleY: verticalScale }], transformOrigin: "top", width: captureWidth }}
+        onLayout={(e) => setContentHeight(e.nativeEvent.layout.height)}
+      >
         <PrintSurface job={currentJob} jobId={currentJobId} />
       </View>
     </ViewShot>

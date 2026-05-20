@@ -251,7 +251,7 @@ const OrderSummary = ({
 
 	return (
 		<View
-			className="bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink h-[30rem] w-full"
+			className="bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink h-full w-full"
 			style={{
 				elevation: 10,
 				...(containerMaxHeight ? { maxHeight: containerMaxHeight } : {}),

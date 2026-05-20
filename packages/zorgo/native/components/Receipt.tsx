@@ -72,12 +72,12 @@ export default function Receipt({
 		<View
 			collapsable={false}
 			style={{
-				width: 300, // in pixels
+				width: "100%",
 			}}>
 			<View
 				collapsable={false}
 				style={{
-					width: 300,
+					width: "100%",
 				}}
 				className={[
 					"bg-white flex flex-col",
