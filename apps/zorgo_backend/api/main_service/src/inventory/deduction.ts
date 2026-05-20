@@ -157,6 +157,18 @@ async function applyDeductions(
 
 		const gramsPerServing = recipe.reduce((s, r) => s + r.gramsPerServing, 0);
 		const totalGrams = totalServings * gramsPerServing;
+		const isPrepAhead = prepAhead.get(componentId) !== false;
+
+		// Fresh-prep components have no real stock counter — their availability
+		// is bounded by ingredient stock. Don't write a component-level audit row
+		// or touch current_quantity_grams; flow straight through to ingredients.
+		if (!isPrepAhead) {
+			for (const r of recipe) {
+				const grams = r.gramsPerServing * totalServings;
+				ingredientDelta.set(r.ingredientId, (ingredientDelta.get(r.ingredientId) ?? 0) - grams);
+			}
+			continue;
+		}
 
 		const locComp = locComponents.get(componentId);
 		if (!locComp) continue;
@@ -176,23 +188,21 @@ async function applyDeductions(
 			current_stock: newStock,
 			order_id: orderId,
 		});
-
-		if (prepAhead.get(componentId) === false) {
-			for (const r of recipe) {
-				const grams = r.gramsPerServing * totalServings;
-				ingredientDelta.set(r.ingredientId, (ingredientDelta.get(r.ingredientId) ?? 0) - grams);
-			}
-		}
 	}
 
 	for (const [componentId, delta] of componentDelta) {
 		if (delta === 0) continue;
 		const locComp = locComponents.get(componentId);
 		if (!locComp) continue;
-		await supabase
+		const { error } = await supabase
 			.from("location_components")
 			.update({ current_quantity_grams: locComp.stock + delta })
 			.eq("location_component_id", locComp.locId);
+		if (error) {
+			throw new Error(
+				`location_components update failed for component ${componentId}: ${error.message}`,
+			);
+		}
 	}
 
 	for (const [ingredientId, delta] of ingredientDelta) {
@@ -213,9 +223,14 @@ async function applyDeductions(
 			order_id: orderId,
 		});
 
-		await supabase
+		const { error } = await supabase
 			.from("location_ingredients")
 			.update({ current_quantity: newStock })
 			.eq("location_ingredient_id", locIng.locId);
+		if (error) {
+			throw new Error(
+				`location_ingredients update failed for ingredient ${ingredientId}: ${error.message}`,
+			);
+		}
 	}
 }

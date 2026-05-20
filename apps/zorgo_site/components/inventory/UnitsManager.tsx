@@ -6,15 +6,17 @@ import type { UnitOption } from "@zorgo/universal/store/InventoryStore";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Check, Plus, Sparkles, Trash2 } from "lucide-react";
+import { AIGuessUnit } from "./AIGuessUnit";
 
 interface Props {
 	target: { kind: "ingredient" | "component"; parentId: number };
 	locationId: number;
+	itemName?: string;
 }
 
 const FIELD = "bg-white text-neutral-900 border-neutral-300 placeholder:text-neutral-500";
 
-export function UnitsManager({ target, locationId }: Props) {
+export function UnitsManager({ target, locationId, itemName }: Props) {
 	const [units, setUnits] = useState<UnitOption[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [adding, setAdding] = useState(false);
@@ -40,6 +42,12 @@ export function UnitsManager({ target, locationId }: Props) {
 		? { locationIngredientId: target.parentId, locationId }
 		: { locationComponentId: target.parentId, locationId };
 
+	const resetAdd = () => {
+		setAdding(false);
+		setName("");
+		setGrams("");
+	};
+
 	const handleAdd = async () => {
 		const g = parseFloat(grams);
 		if (!name.trim() || !g || g <= 0) return;
@@ -50,7 +58,7 @@ export function UnitsManager({ target, locationId }: Props) {
 			gramsPerUnit: g,
 		});
 		if (!created) { setError("Could not save unit."); return; }
-		setName(""); setGrams(""); setAdding(false);
+		resetAdd();
 		refresh();
 	};
 
@@ -129,11 +137,23 @@ export function UnitsManager({ target, locationId }: Props) {
 
 			{adding && (
 				<div className="flex flex-col gap-2 pt-2 border-t border-neutral-100">
+					{itemName && (
+						<AIGuessUnit
+							itemName={itemName}
+							currentUnitName={name}
+							currentGrams={grams}
+							onApply={(unitName, gramsPerUnit) => {
+								setName(unitName);
+								setGrams(String(gramsPerUnit));
+							}}
+						/>
+					)}
+
 					<Input className={FIELD} placeholder='Unit name (e.g. "case", "head")' value={name} onChange={(e) => setName(e.target.value)} />
 					<Input className={FIELD} type="number" min={1} step="any" placeholder="Grams per unit" value={grams} onChange={(e) => setGrams(e.target.value)} />
 					<div className="flex gap-2">
 						<Button size="sm" className="flex-1 bg-neutral-900 text-white hover:bg-neutral-800" onClick={handleAdd}>Save</Button>
-						<Button size="sm" variant="outline" className="flex-1" onClick={() => { setAdding(false); setName(""); setGrams(""); }}>Cancel</Button>
+						<Button size="sm" variant="outline" className="flex-1" onClick={resetAdd}>Cancel</Button>
 					</div>
 				</div>
 			)}

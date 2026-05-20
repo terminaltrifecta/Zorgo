@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { LocationStore } from "@zorgo";
 import {
     Select,
@@ -7,9 +8,15 @@ import {
     SelectItem,
     SelectTrigger,
 } from "@/components/ui/select";
-import { MapPin } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ChevronDown, MapPin } from "lucide-react";
 
-interface Props { isExpanded: boolean }
+interface Props {
+    isExpanded: boolean;
+}
+
+const EASE = [0.4, 0, 0.2, 1] as const;
+const DURATION = 0.2;
 
 export function LocationSelector({ isExpanded }: Props) {
     const locations = LocationStore((s) => s.locations);
@@ -20,11 +27,13 @@ export function LocationSelector({ isExpanded }: Props) {
     const fallback = real[0];
     if (!fallback) return null;
 
-    const value = selected ? String(selected.location_id) : String(fallback.location_id);
+    const value = selected
+        ? String(selected.location_id)
+        : String(fallback.location_id);
     const label = selected?.name ?? fallback.name ?? "Location";
 
     return (
-        <div className="px-3 pt-3">
+        <div className="px-2">
             <Select
                 value={value}
                 onValueChange={(v) => {
@@ -33,18 +42,61 @@ export function LocationSelector({ isExpanded }: Props) {
                 }}
             >
                 <SelectTrigger
-                    className={`w-full h-9 transition-all ${
-                        isExpanded ? "opacity-100" : "opacity-0 pointer-events-none"
-                    }`}
+                    className={cn(
+                        "flex h-9 w-full items-center overflow-hidden rounded-lg border border-faintWhite bg-transparent text-sm font-medium text-white shadow-none",
+                        "transition-[padding,background-color] duration-200",
+                        "hover:bg-lighterBg data-[state=open]:bg-transparent",
+                        "focus:ring-0 focus:ring-offset-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-faintWhite",
+                        "[&>svg:last-child]:hidden",
+                        isExpanded ? "px-2.5" : "justify-center px-0",
+                    )}
+                    aria-label={isExpanded ? undefined : "Select location"}
                 >
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                        <MapPin className="h-4 w-4 text-gray-500 flex-shrink-0" />
-                        <span className="text-sm truncate">{label}</span>
-                    </div>
+                    <MapPin
+                        className="h-5 w-5 flex-shrink-0 text-white opacity-60"
+                        aria-hidden
+                    />
+                    <motion.span
+                        initial={false}
+                        animate={{
+                            maxWidth: isExpanded ? 200 : 0,
+                            opacity: isExpanded ? 1 : 0,
+                            marginLeft: isExpanded ? 8 : 0,
+                        }}
+                        transition={{
+                            duration: DURATION,
+                            ease: EASE,
+                            opacity: {
+                                duration: 0.15,
+                                delay: isExpanded ? 0.075 : 0,
+                                ease: EASE,
+                            },
+                        }}
+                        className="min-w-0 flex-1 truncate text-left text-white/90"
+                    >
+                        {label}
+                    </motion.span>
+                    <motion.span
+                        initial={false}
+                        animate={{
+                            maxWidth: isExpanded ? 16 : 0,
+                            opacity: isExpanded ? 0.6 : 0,
+                            marginLeft: isExpanded ? 4 : 0,
+                        }}
+                        transition={{ duration: DURATION, ease: EASE }}
+                        className="flex flex-shrink-0 items-center overflow-hidden"
+                        aria-hidden
+                    >
+                        <ChevronDown className="h-4 w-4 text-white" />
+                    </motion.span>
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="border-2 border-faintWhite bg-primaryBg text-white [&_svg]:text-white">
                     {real.map((loc) => (
-                        <SelectItem key={loc.location_id} value={String(loc.location_id)}>
+                        <SelectItem
+                            key={loc.location_id}
+                            value={String(loc.location_id)}
+                            className="cursor-pointer rounded-md py-2.5 text-white focus:bg-lighterBg focus:text-white data-[highlighted]:bg-lighterBg data-[highlighted]:text-white"
+                        >
                             {loc.name}
                         </SelectItem>
                     ))}

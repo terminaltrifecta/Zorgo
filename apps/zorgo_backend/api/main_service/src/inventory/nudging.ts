@@ -1,5 +1,6 @@
 import { supabase } from "../../lib/clients";
 import { solveNNLS } from "./math/regression";
+import { runItemServingsNudgingForLocation } from "./itemServingsNudging";
 
 const ANCHOR_TYPES = ["supplier_delivery", "manual_restock", "manual_correction"];
 const RESTOCK_TYPES = ["supplier_delivery", "manual_restock"];
@@ -25,15 +26,21 @@ export async function runNudgingForLocation(locationId: number): Promise<{ updat
 		.select("location_ingredient_id, ingredient_id")
 		.eq("location_id", locationId);
 
-	if (error || !ingredients?.length) return { updated: 0, skipped: 0 };
-
 	let updated = 0;
 	let skipped = 0;
-	for (const li of ingredients) {
-		const result = await nudgeIngredient(locationId, li.location_ingredient_id, li.ingredient_id);
-		updated += result.updated;
-		skipped += result.skipped;
+
+	if (!error && ingredients?.length) {
+		for (const li of ingredients) {
+			const result = await nudgeIngredient(locationId, li.location_ingredient_id, li.ingredient_id);
+			updated += result.updated;
+			skipped += result.skipped;
+		}
 	}
+
+	const itemPass = await runItemServingsNudgingForLocation(locationId);
+	updated += itemPass.updated;
+	skipped += itemPass.skipped;
+
 	return { updated, skipped };
 }
 

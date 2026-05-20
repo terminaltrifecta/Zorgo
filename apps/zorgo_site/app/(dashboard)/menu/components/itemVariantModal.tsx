@@ -10,6 +10,7 @@ import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibi
 import { openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/ModalBase";
+import { RecipeEditor } from "@/components/inventory/RecipeEditor";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -165,6 +166,12 @@ export function ItemVariantModal({
           baseItemId={item.base_item_id}
           categoryId={category?.category_id}
           targetName={`${workingVariant.name || "this variant"} ${item.name}`.trim()}
+        />
+
+        <RecipeEditor
+          itemId={originalVariant?.item_id}
+          itemName={`${workingVariant.name || ""} ${item.name}`.trim() || item.name}
+          franchiseId={item.franchise_id}
         />
 
         {/* Rule Groups Section */}

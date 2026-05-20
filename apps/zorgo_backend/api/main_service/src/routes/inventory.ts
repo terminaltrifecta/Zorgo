@@ -1,4 +1,5 @@
 import express from "express";
+import { estimateServingsPerItem, estimateUnitOptions } from "@zorgo/backend";
 import { supabase } from "../../lib/clients";
 import { enqueueServingSizeInit } from "../inventory/producer";
 import { VECTOR_SIZE, slotIndex } from "../inventory/utils";
@@ -60,6 +61,118 @@ async function casUpdateStock(
 	if (error) throw new Error(`Stock update failed: ${error.message}`);
 	return (data?.length ?? 0) > 0;
 }
+
+router.post("/item-recipe", async (req: any, res: any) => {
+	try {
+		const { itemId, rows } = req.body ?? {};
+		if (typeof itemId !== "number") {
+			return res.status(400).json({ error: "itemId is required" });
+		}
+		if (!Array.isArray(rows)) {
+			return res.status(400).json({ error: "rows must be an array" });
+		}
+
+		const cleaned: Array<{ component_id: number; servings_per_item: number }> = [];
+		for (const r of rows) {
+			const cid = Number(r?.componentId);
+			const spi = Number(r?.servingsPerItem);
+			if (!Number.isFinite(cid) || cid <= 0) continue;
+			if (!Number.isFinite(spi) || spi <= 0) continue;
+			cleaned.push({ component_id: cid, servings_per_item: spi });
+		}
+
+		const keepIds = cleaned.map((r) => r.component_id);
+		const deleteQuery = supabase
+			.from("item_components")
+			.delete()
+			.eq("item_id", itemId);
+		const { error: delErr } = keepIds.length > 0
+			? await deleteQuery.not("component_id", "in", `(${keepIds.join(",")})`)
+			: await deleteQuery;
+		if (delErr) {
+			console.error("[INVENTORY] item-recipe delete failed:", delErr);
+			return res.status(500).json({ error: delErr.message });
+		}
+
+		if (cleaned.length > 0) {
+			const upsertRows = cleaned.map((r) => ({ item_id: itemId, ...r }));
+			const { error: upErr } = await supabase
+				.from("item_components")
+				.upsert(upsertRows, { onConflict: "item_id,component_id" });
+			if (upErr) {
+				console.error("[INVENTORY] item-recipe upsert failed:", upErr);
+				return res.status(500).json({ error: upErr.message });
+			}
+		}
+
+		return res.json({ saved: cleaned.length });
+	} catch (err) {
+		console.error("[INVENTORY] item-recipe error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.post("/estimate-unit", async (req: any, res: any) => {
+	try {
+		const { name, packaging } = req.body ?? {};
+		if (typeof name !== "string" || !name.trim()) {
+			return res.status(400).json({ error: "name is required" });
+		}
+		if (typeof packaging !== "string" || !packaging.trim()) {
+			return res.status(400).json({ error: "packaging is required" });
+		}
+		const candidates = await estimateUnitOptions(name.trim(), packaging.trim());
+		return res.json({ candidates });
+	} catch (err) {
+		console.error("[INVENTORY] Estimate unit error:", err);
+		return res.status(500).json({ error: "Failed to estimate unit" });
+	}
+});
+
+router.post("/estimate-servings", async (req: any, res: any) => {
+	try {
+		const { itemName, componentId } = req.body ?? {};
+		if (typeof itemName !== "string" || !itemName.trim()) {
+			return res.status(400).json({ error: "itemName is required" });
+		}
+		if (typeof componentId !== "number" || !Number.isFinite(componentId)) {
+			return res.status(400).json({ error: "componentId must be a number" });
+		}
+
+		const { data: comp, error: compErr } = await supabase
+			.from("components")
+			.select("id, name")
+			.eq("id", componentId)
+			.maybeSingle();
+		if (compErr) return res.status(500).json({ error: compErr.message });
+		if (!comp) return res.status(404).json({ error: "Component not found" });
+
+		const { data: ingRows, error: ingErr } = await supabase
+			.from("component_ingredients")
+			.select("grams_per_serving")
+			.eq("component_id", componentId);
+		if (ingErr) return res.status(500).json({ error: ingErr.message });
+
+		const gramsPerServing = (ingRows ?? []).reduce(
+			(sum, r: any) => sum + Number(r.grams_per_serving ?? 0),
+			0,
+		);
+
+		const candidates = await estimateServingsPerItem(
+			itemName.trim(),
+			(comp as any).name as string,
+			gramsPerServing,
+		);
+		return res.json({
+			candidates,
+			componentName: (comp as any).name,
+			gramsPerServing,
+		});
+	} catch (err) {
+		console.error("[INVENTORY] Estimate servings error:", err);
+		return res.status(500).json({ error: "Failed to estimate servings" });
+	}
+});
 
 router.post("/threshold", async (req: any, res: any) => {
 	try {
@@ -354,7 +467,7 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 				supabase
 					.from("location_components")
 					.select(
-						"location_component_id, current_quantity_grams, low_threshold, preferred_display_unit, grams_per_unit, components(id, name)",
+						"location_component_id, current_quantity_grams, low_threshold, preferred_display_unit, grams_per_unit, components(id, name, prep_ahead)",
 					)
 					.eq("location_id", locationId),
 				supabase
@@ -402,6 +515,11 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 		}
 
 		for (const row of componentRes.data || []) {
+			// Fresh-prep components don't have a real stock counter — their availability
+			// flows through ingredient rows. Forecasting them with current_quantity_grams
+			// produces noise (the counter only ever decrements), so omit them entirely.
+			if ((row as any).components?.prep_ahead === false) continue;
+
 			const refId = row.location_component_id as number;
 			const currentStock = (row.current_quantity_grams as number) ?? 0;
 			const name =

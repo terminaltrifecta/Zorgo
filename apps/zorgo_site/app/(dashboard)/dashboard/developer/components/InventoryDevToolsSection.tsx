@@ -144,9 +144,9 @@ export function InventoryDevToolsSection({ locationId }: Props) {
 
 	return (
 		<div className="flex flex-col gap-4 text-foreground">
-			<p className="text-sm text-foreground/70">
+			<p className="text-sm text-foreground/70 text-white">
 				Place a synthetic order for a real menu item. The order goes through{" "}
-				<code className="font-mono text-xs">orders → order_items → order_item_components</code>,
+				<code className="font-mono text-xs text-white">orders → order_items → order_item_components</code>,
 				which is exactly what the nightly nudging routine regresses against. After a few orders
 				and at least one manual stock correction, click <strong>Run nudging now</strong> and you
 				should see grams-per-serving adjust.
@@ -154,7 +154,7 @@ export function InventoryDevToolsSection({ locationId }: Props) {
 
 			<div className="flex flex-wrap items-end gap-3">
 				<div className="flex flex-col gap-1">
-					<label className="text-xs text-foreground/60">Menu item</label>
+					<label className="text-xs text-foreground/60 text-white">Menu item</label>
 					<select
 						value={pickedId ?? ""}
 						onChange={(e) => setPickedId(Number(e.target.value))}
@@ -178,13 +178,13 @@ export function InventoryDevToolsSection({ locationId }: Props) {
 						className={`${inputClass} w-24`}
 					/>
 				</div>
-				<Button onClick={placeOrder} disabled={busy !== null || !pickedId} className="h-9">
+				<Button onClick={placeOrder} disabled={busy !== null || !pickedId} className="h-9 bg-black text-white border-white hover:bg-white hover:text-black">
 					{busy === "order" ? "Placing..." : "Place test order"}
 				</Button>
 				<Button
 					onClick={runNudging}
 					disabled={busy !== null}
-					className="h-9 bg-foreground/10 text-foreground hover:bg-foreground/15 border border-input"
+					className="h-9 bg-foreground/10 text-foreground hover:bg-foreground/15 border border-input bg-black text-white"
 				>
 					{busy === "nudge" ? "Running..." : "Run nudging now"}
 				</Button>

@@ -13,9 +13,10 @@ interface Props {
 	onOpen: () => void;
 	notSetupHint?: string;
 	lowConfidence?: boolean;
+	freshPrep?: boolean;
 }
 
-export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked at this location", lowConfidence }: Props) {
+export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked at this location", lowConfidence, freshPrep }: Props) {
 	const [busy, setBusy] = useState(false);
 	const selected = LocationStore((s) => s.selectedLocation);
 	const submit = InventoryStore((s) => s.submitTransaction);
@@ -50,16 +51,41 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 		if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); }
 	};
 
+	const cardBase =
+		"group relative bg-white border border-neutral-200 rounded-xl p-3 hover:shadow-md transition shadow-sm text-neutral-900 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 min-h-[136px]";
+
+	if (freshPrep) {
+		return (
+			<div
+				role="button"
+				tabIndex={0}
+				onClick={onOpen}
+				onKeyDown={handleKey}
+				className={`${cardBase} flex items-center justify-center text-center`}
+			>
+				<span
+					className="absolute top-2.5 right-2.5 inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide"
+					title="Made-to-order: capacity is bounded by the underlying ingredients"
+				>
+					Fresh
+				</span>
+				<div className="font-bold text-sm capitalize text-neutral-900 px-6 break-words">
+					{name}
+				</div>
+			</div>
+		);
+	}
+
 	return (
 		<div
 			role="button"
 			tabIndex={0}
 			onClick={onOpen}
 			onKeyDown={handleKey}
-			className="group relative bg-white border border-neutral-200 rounded-xl p-4 text-left flex flex-col gap-3 hover:shadow-md transition shadow-sm text-neutral-900 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+			className={`${cardBase} text-left flex flex-col gap-2`}
 		>
 			<div className="flex items-start justify-between gap-2">
-				<div className="font-bold text-base capitalize truncate text-neutral-900">{name}</div>
+				<div className="font-bold text-sm capitalize truncate text-neutral-900">{name}</div>
 				<div className="flex items-center gap-1.5 shrink-0">
 					{forecast && lowConfidence && (
 						<span
@@ -73,11 +99,11 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 			</div>
 
 			{forecast ? (
-				<div className="flex flex-col gap-1">
-					<div className="text-2xl font-black tabular-nums text-neutral-900">
+				<div className="flex flex-col gap-0.5">
+					<div className="text-xl font-black tabular-nums text-neutral-900 leading-tight">
 						{formatQuantity(stock, unit, gpu)}
 					</div>
-					<div className="text-xs text-neutral-500">
+					<div className="text-[11px] text-neutral-500">
 						{forecast.hoursUntilEmpty != null
 							? `${formatHours(forecast.hoursUntilEmpty)} left`
 							: "No usage data yet"}
@@ -92,9 +118,9 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 					type="button"
 					onClick={restockOne}
 					disabled={busy}
-					className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-900 hover:bg-neutral-100 disabled:opacity-50 transition"
+					className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-medium text-neutral-900 hover:bg-neutral-100 disabled:opacity-50 transition"
 				>
-					<Plus className="h-3.5 w-3.5" />
+					<Plus className="h-3 w-3" />
 					Restock 1 {unit ?? "unit"}
 				</button>
 			)}

@@ -121,7 +121,7 @@ async function loadStockRefs(supabase: SupabaseClient, locationId: number): Prom
 			.eq("location_id", locationId),
 		supabase
 			.from("location_components")
-			.select("location_component_id, current_quantity_grams, low_threshold, components(id, name)")
+			.select("location_component_id, current_quantity_grams, low_threshold, components(id, name, prep_ahead)")
 			.eq("location_id", locationId),
 	]);
 
@@ -136,6 +136,10 @@ async function loadStockRefs(supabase: SupabaseClient, locationId: number): Prom
 		});
 	}
 	for (const row of components ?? []) {
+		// Fresh-prep components have no real stock counter; alerting on them
+		// would fire on a meaningless monotonically-decreasing number.
+		if ((row as any).components?.prep_ahead === false) continue;
+
 		refs.push({
 			type: "component",
 			id: row.location_component_id as number,

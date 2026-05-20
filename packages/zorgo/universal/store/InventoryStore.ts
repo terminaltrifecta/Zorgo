@@ -181,12 +181,37 @@ interface InventoryState {
 		lowThreshold: number | null;
 	}) => Promise<{ ok: boolean; error?: string }>;
 
+	estimateUnit: (params: {
+		name: string;
+		packaging: string;
+	}) => Promise<{
+		ok: boolean;
+		candidates?: Array<{ unitName: string; gramsPerUnit: number }>;
+		error?: string;
+	}>;
+
+	estimateServings: (params: {
+		itemName: string;
+		componentId: number;
+	}) => Promise<{
+		ok: boolean;
+		candidates?: Array<{ servingsPerItem: number; reasoning?: string }>;
+		componentName?: string;
+		gramsPerServing?: number;
+		error?: string;
+	}>;
+
 	saveComponentIngredients: (params: {
 		franchiseId: number;
 		componentId: number;
 		componentName: string;
 		ingredients: { ingredientId: number; name: string; gramsPerServing?: number }[];
 	}) => Promise<{ saved: number; pendingAiEstimate: number } | null>;
+
+	saveItemRecipe: (params: {
+		itemId: number;
+		rows: { componentId: number; servingsPerItem: number }[];
+	}) => Promise<{ ok: boolean; saved?: number; error?: string }>;
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
@@ -669,6 +694,49 @@ const useInventoryStore = create<InventoryState>()(
 				}
 			},
 
+			estimateUnit: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/estimate-unit`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify(params),
+					});
+					if (!res.ok) {
+						const err = await res.json().catch(() => ({}));
+						return { ok: false, error: err?.error ?? "Failed to estimate unit" };
+					}
+					const json = await res.json();
+					return { ok: true, candidates: json.candidates ?? [] };
+				} catch (err: any) {
+					return { ok: false, error: err?.message ?? "Failed to estimate unit" };
+				}
+			},
+
+			estimateServings: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/estimate-servings`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify(params),
+					});
+					if (!res.ok) {
+						const err = await res.json().catch(() => ({}));
+						return { ok: false, error: err?.error ?? "Failed to estimate servings" };
+					}
+					const json = await res.json();
+					return {
+						ok: true,
+						candidates: json.candidates ?? [],
+						componentName: json.componentName,
+						gramsPerServing: json.gramsPerServing,
+					};
+				} catch (err: any) {
+					return { ok: false, error: err?.message ?? "Failed to estimate servings" };
+				}
+			},
+
 			saveComponentIngredients: async (params) => {
 				try {
 					const headers = await getAuthHeaders();
@@ -688,6 +756,25 @@ const useInventoryStore = create<InventoryState>()(
 				} catch (err) {
 					console.error("[INVENTORY STORE] component-ingredients error:", err);
 					return null;
+				}
+			},
+
+			saveItemRecipe: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/item-recipe`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify(params),
+					});
+					if (!res.ok) {
+						const err = await res.json().catch(() => ({}));
+						return { ok: false, error: err?.error ?? "Failed to save recipe" };
+					}
+					const json = await res.json();
+					return { ok: true, saved: json.saved };
+				} catch (err: any) {
+					return { ok: false, error: err?.message ?? "Failed to save recipe" };
 				}
 			},
 		})),

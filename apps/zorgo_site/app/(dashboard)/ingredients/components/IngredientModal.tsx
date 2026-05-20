@@ -5,6 +5,7 @@ import { InventoryStore, LocationStore, supabase, useModalStore, type ForecastIt
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { UnitsManager } from "@/components/inventory/UnitsManager";
+import { AIGuessUnit } from "@/components/inventory/AIGuessUnit";
 import { LowThresholdRow } from "@/components/inventory/LowThresholdRow";
 import { Button } from "@/components/ui/button";
 import { Input as ShadInput } from "@/components/ui/input";
@@ -62,7 +63,7 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 	}, [selectedLocation?.location_id, realLocations, locationId]);
 
 	useEffect(() => {
-		if (!ingredientId || !locationId) return;
+		if (ingredientId == null || locationId == null) return;
 		setLocationIngredientId(null);
 		setComponentLinks([]);
 
@@ -215,6 +216,7 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 								<UnitsManager
 									target={{ kind: "ingredient", parentId: item.referenceId }}
 									locationId={locationId}
+									itemName={item.name}
 								/>
 								<LowThresholdRow
 									locationId={locationId}
@@ -324,6 +326,15 @@ function CorrectionForm({ item, locationId, franchiseId }: { item: ForecastItem;
 				<p className="text-xs text-neutral-700">
 					How does this ingredient arrive? We use grams internally so stock matches recipes and usage; the unit name is what you count in (case, head, etc.). An approximate weight is fine—use the supplier label, weigh once, or a typical amount.
 				</p>
+				<AIGuessUnit
+					itemName={item.name}
+					currentUnitName={unitName}
+					currentGrams={unitGrams}
+					onApply={(n, g) => {
+						setUnitName(n);
+						setUnitGrams(String(g));
+					}}
+				/>
 				<ShadInput className={INVENTORY_FIELD} placeholder='Unit name (e.g. "bag", "case")' value={unitName} onChange={(e) => setUnitName(e.target.value)} />
 				<ShadInput className={INVENTORY_FIELD} type="number" placeholder="Grams per unit" value={unitGrams} onChange={(e) => setUnitGrams(e.target.value)} min={1} step="any" />
 				<Button className={`w-full ${INVENTORY_PRIMARY_BTN}`} disabled={!unitName.trim() || !unitGrams || savingUnit} onClick={handleUnitSetup}>

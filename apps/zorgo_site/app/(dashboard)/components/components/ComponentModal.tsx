@@ -15,6 +15,7 @@ import { ComponentIngredientStore, useModalStore, InventoryStore, LocationStore,
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { UnitsManager } from "@/components/inventory/UnitsManager";
+import { AIGuessUnit } from "@/components/inventory/AIGuessUnit";
 import { LowThresholdRow } from "@/components/inventory/LowThresholdRow";
 import { Button } from "@/components/ui/button";
 import { formatQuantity, formatHours } from "@/components/inventory/utils";
@@ -187,13 +188,27 @@ export function ComponentModal({ component }: { component?: Component }) {
 					</Combobox>
 				</div>
 
-				{!isNew && <ComponentStockSection componentId={workingComponent.id} componentName={workingComponent.name} />}
+				{!isNew && (
+					<ComponentStockSection
+						componentId={workingComponent.id}
+						componentName={workingComponent.name}
+						isFreshPrep={workingComponent.prep_ahead === false}
+					/>
+				)}
 			</div>
 		</ModalBase>
 	);
 }
 
-function ComponentStockSection({ componentId, componentName }: { componentId: number; componentName: string }) {
+function ComponentStockSection({
+	componentId,
+	componentName,
+	isFreshPrep,
+}: {
+	componentId: number;
+	componentName: string;
+	isFreshPrep: boolean;
+}) {
 	const locations = LocationStore((s) => s.locations);
 	const franchiseId = LocationStore((s) => s.franchiseId);
 	const forecast = InventoryStore((s) => s.forecast);
@@ -216,7 +231,7 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	}, [selectedLocation?.location_id, realLocations, locationId]);
 
 	useEffect(() => {
-		if (!locationId || !componentId) {
+		if (locationId == null || componentId == null) {
 			setLocationComponentId(null);
 			return;
 		}
@@ -323,6 +338,27 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 		);
 	}
 
+	if (isFreshPrep) {
+		return (
+			<div className="flex flex-col gap-3">
+				<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+					<span className="text-neutral-800 font-medium">Stock</span>
+					{realLocations.length > 1 ? locationBlock : (
+						<span className="text-sm text-neutral-800">{locationName}</span>
+					)}
+				</div>
+				<div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-4">
+					<p className="text-sm font-medium text-emerald-900">Made fresh per order</p>
+					<p className="text-xs text-emerald-800/80 mt-1">
+						This component isn't batch-prepped, so it has no stock counter of its own.
+						How many you can serve is bounded by the underlying ingredients — manage their
+						stock on the Ingredients page and the forecast will follow automatically.
+					</p>
+				</div>
+			</div>
+		);
+	}
+
 	if (locationComponentId == null) {
 		return (
 			<div className="flex flex-col gap-3">
@@ -392,6 +428,15 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 					<p className="text-xs text-neutral-700">
 						Stock is stored in grams for orders and math. Choose the unit your team uses (cambro, batch, pan, container, etc.) and roughly how many grams that is—approximate is fine.
 					</p>
+					<AIGuessUnit
+						itemName={componentName}
+						currentUnitName={unitName}
+						currentGrams={unitGrams}
+						onApply={(n, g) => {
+							setUnitName(n);
+							setUnitGrams(String(g));
+						}}
+					/>
 					<ShadInput
 						className={COMPONENT_FIELD}
 						placeholder='Unit (e.g. "cambro", "batch", "pan")'
@@ -501,6 +546,7 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 							<UnitsManager
 								target={{ kind: "component", parentId: locationComponentId }}
 								locationId={locationId}
+								itemName={componentName}
 							/>
 							<LowThresholdRow
 								locationId={locationId}

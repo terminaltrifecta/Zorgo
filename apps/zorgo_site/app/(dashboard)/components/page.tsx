@@ -95,8 +95,9 @@ export default function Page() {
 						<div className="text-2xl font-bold">{group.componentType.type_name}</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
 							{group.components.map((component) => {
+								const isFreshPrep = component.prep_ahead === false;
 								const isTracked = trackedIds.has(component.id);
-								const f = isTracked
+								const f = isTracked && !isFreshPrep
 									? (forecastByName.get(component.name) as any)
 									: undefined;
 								const hint = selectedLocation
@@ -107,6 +108,7 @@ export default function Page() {
 										key={component.id}
 										name={component.name}
 										forecast={f}
+										freshPrep={isFreshPrep}
 										lowConfidence={f ? lowConfidenceByRef.has(f.referenceId) : false}
 										notSetupHint={hint}
 										onOpen={() => openComponentModal(component)}
