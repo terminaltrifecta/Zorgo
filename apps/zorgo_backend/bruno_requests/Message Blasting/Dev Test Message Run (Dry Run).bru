@@ -1,0 +1,45 @@
+meta {
+  name: Dev Test Message Run (Dry Run)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/dev/test-message-run?franchiseId={{franchise_id}}
+  body: json
+  auth: none
+}
+
+params:query {
+  franchiseId: {{franchise_id}}
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "franchiseId": {{franchise_id}},
+    "strategyId": "habitBuilder",
+    "source": "manual",
+    "dryRun": true
+  }
+}
+
+docs {
+  # Dev Test Message Run (Dry Run)
+  
+  Development-only endpoint that creates a personal marketer run and enqueues fanout work in dry-run mode.
+  
+  ## Requirements
+  - `NODE_ENV=development`
+  - Main service running
+  - Background workers running (`pnpm backend:dev:workers`)
+  
+  ## Query Parameters
+  - `franchiseId` - Franchise id to target
+  
+  ## Strategy
+  - Set `strategyId` in the body to `habitBuilder` or `routineRescuer`.
+}

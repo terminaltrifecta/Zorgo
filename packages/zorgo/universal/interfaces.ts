@@ -1,3 +1,5 @@
+import { OutboundMessage } from "./messagingSchemas";
+
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
 
@@ -883,8 +885,27 @@ export interface PrintJob {
 // input of processor. one request will generate one or more jobs.
 interface PrintRequest {
 	source: "auto" | "manual";
-	requestedStyle?: "customer" | "kitchen" | "merchant";
+	requestedStyle: "customer" | "kitchen" | "merchant";
 }
+
+
+export interface MessageResult {
+	customer_id: number | null;
+	first_name: string;
+	last_name: string;
+	email: string | null;
+	phone_number: string | null;
+	rendered_subject: OutboundMessage["rendered_subject"] | null;
+	rendered_text: OutboundMessage["rendered_text"] | null;
+	strategy_id: OutboundMessage["strategy_id"] | null;
+	sent_at: OutboundMessage["sent_at"] | null;
+	scheduled_for: OutboundMessage["scheduled_for"] | null;
+	recipient_address: OutboundMessage["recipient_address"] | null;
+	order_value: Order["total"] | null;
+	status: "ignored" | "clicked" | "ordered" | "abandoned_cart" | "error";
+}
+
+
 
 
 

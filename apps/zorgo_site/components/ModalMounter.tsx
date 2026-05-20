@@ -1,6 +1,6 @@
 "use client";
 
-import { Rule, useModalStore, ComponentType, Component, Order } from "@zorgo";
+import { Rule, useModalStore, ComponentType, Component, Order, PromoMessage } from "@zorgo";
 import {
     Dialog,
     DialogPanel,
@@ -14,6 +14,7 @@ import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { BlastModal } from "@/app/(dashboard)/promotions/components/BlastModal";
+import { PromoMessageModal } from "@/app/(dashboard)/promotions/components/PromoMessageModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
@@ -37,6 +38,10 @@ interface RuleModalProps {
     rule?: Rule;
 }
 
+interface PromoMessageModalProps {
+    message: PromoMessage;
+}
+
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     ITEM_MODAL: ItemModal,
     ITEM_VARIANT_MODAL: ItemVariantModal,
@@ -44,6 +49,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     CATEGORY_MODAL: CategoryModal,
     PROMOTION_MODAL: PromotionModal,
     BLAST_MODAL: BlastModal,
+    PROMO_MESSAGE_MODAL: PromoMessageModal,
     COMPONENT_MODAL: ComponentModal,
     LOCATION_MODAL: LocationModal,
     CONFIRMATION_MODAL: ConfirmationModal,
@@ -100,6 +106,13 @@ export function openBlastModal() {
     useModalStore.getState().openModal({
         type: "BLAST_MODAL",
         props: {},
+    });
+}
+
+export function openPromoMessageModal(message: PromoMessage) {
+    useModalStore.getState().openModal({
+        type: "PROMO_MESSAGE_MODAL",
+        props: { message } as PromoMessageModalProps,
     });
 }
 

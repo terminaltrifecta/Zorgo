@@ -158,6 +158,8 @@ export const METRIC_CATALOG = {
 	peak_traffic_hours: { kind: "table", category: "traffic" },
 	blast_to_site_followup: { kind: "table", category: "marketing" },
 	item_page_to_order_rate: { kind: "scalar", category: "conversion" },
+	// Personal Marketer
+	promo_messages: { kind: "table", category: "marketing" },
 } as const satisfies Record<
 	string,
 	{ kind: MetricResultKind; category: string }
@@ -210,6 +212,8 @@ export const MetricRequestSchema = z.object({
 	 * for that check_key only (newest first).
 	 */
 	periodicCheckKey: z.string().optional(),
+	/** Optional Personal Marketer filter for one strategy id/key. */
+	strategyId: z.string().optional(),
 	startDate: z.iso.datetime(),
 	endDate: z.iso.datetime(),
 	windowWidth: z.number().default(1920),

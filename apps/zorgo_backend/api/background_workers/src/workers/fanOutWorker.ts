@@ -18,8 +18,22 @@ import {
 } from "@zorgo/backend/messaging";
 import { trackServerInteraction } from "@zorgo/backend";
 import { supabase } from "../lib/supabase";
+import { getLocationAffinity } from "@zorgo/backend/messaging/services/personalization";
 
 const DEFAULT_TIMEZONE = "America/Detroit";
+
+function getStrategyDisplayName(strategyId: string): string {
+	switch (strategyId) {
+		case "habitBuilder":
+			return "Habit Builder";
+		case "routineRescuer":
+			return "Routine Rescuer";
+		case "promotionalBlast":
+			return "Promotional Blast";
+		default:
+			return strategyId;
+	}
+}
 
 export async function registerFanOutWorker() {
 	const boss = await getBoss();
@@ -53,14 +67,16 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 	const customerIds = allTargeted.flatMap((c) =>
 		typeof c.customer_id === "number" ? [c.customer_id] : [],
 	);
+
+	// new set overrides the cooldown filter
 	const recentlySent = isBlast
 		? new Set<number>()
 		: await getRecentlySentCustomerIds(
-				customerIds,
-				franchiseId,
-				CADENCE_COOLDOWN_DAYS,
-				dryRun,
-			);
+			customerIds,
+			franchiseId,
+			CADENCE_COOLDOWN_DAYS,
+			dryRun,
+		);
 
 	let skippedOptOut = 0;
 	let skippedCooldown = 0;
@@ -124,11 +140,11 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 		const sampledTime = isBlast
 			? sampleBlastSendTime(DEFAULT_TIMEZONE)
 			: sampleSendTimeFromHistory({
-					now: new Date(),
-					histogram: traits.orderHourHistogram,
-					totalObservations: traits.totalObservations,
-					defaultFallback: baseFallbackTime,
-				});
+				now: new Date(),
+				histogram: traits.orderHourHistogram,
+				totalObservations: traits.totalObservations,
+				defaultFallback: baseFallbackTime,
+			});
 
 		// Never schedule before the franchise's send window opens.
 		const scheduledFor =
@@ -138,10 +154,17 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 					? baseFallbackTime
 					: sampledTime;
 
+		// calculate their fave location
+		const locationId = await getLocationAffinity(
+			recipient.customer_id,
+			franchiseId,
+		);
+
 		const job: OutboundSmsJob = {
 			runId,
 			franchiseId,
 			customerId: recipient.customer_id,
+			locationId,
 			phoneNumber: recipient.phone,
 			firstName: recipient.first_name?.trim() || null,
 			strategyId: selection.strategy.id,
@@ -156,6 +179,17 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 			singletonKey: `${runId}:${recipient.customer_id}`,
 			singletonSeconds: JOB_SINGLETON_SECONDS,
 		});
+
+		const strategyDisplayName = getStrategyDisplayName(selection.strategy.id);
+		const customerName = [recipient.first_name, recipient.last_name]
+			.map((part) => (typeof part === "string" ? part.trim() : ""))
+			.filter(Boolean)
+			.join(" ");
+		const customerLabel = customerName || String(recipient.customer_id);
+
+		console.log(
+			`[PersonalMarketer]: Queued text by strategy [${strategyDisplayName}] to customer [${customerLabel}]`,
+		);
 
 		trackServerInteraction(
 			supabase,

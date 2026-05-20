@@ -80,11 +80,11 @@ export async function loadCustomerBehaviorTraits(params: {
 	const lastOrderAt = row.last_order_at ? new Date(row.last_order_at) : null;
 	const daysSinceLastOrder = lastOrderAt
 		? Math.max(
-				0,
-				Math.floor(
-					(Date.now() - lastOrderAt.getTime()) / (1000 * 60 * 60 * 24),
-				),
-			)
+			0,
+			Math.floor(
+				(Date.now() - lastOrderAt.getTime()) / (1000 * 60 * 60 * 24),
+			),
+		)
 		: null;
 
 	return {
@@ -181,7 +181,7 @@ export async function updateCustomerBehaviorTraits(
 	timePlaced: Date,
 	subtotalCents?: number,
 ): Promise<void> {
-	
+
 	// manually guards against null database values
 	if (!subtotalCents) {
 		console.error(
@@ -189,7 +189,7 @@ export async function updateCustomerBehaviorTraits(
 			{ locationId, customerId, timePlaced },
 		);
 		return;
-	
+
 	}
 
 	const franchiseId = await getFranchiseIdForLocation({
