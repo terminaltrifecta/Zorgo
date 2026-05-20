@@ -29,9 +29,137 @@ function parseOrderId(raw: string): number | null {
 	return Number.isFinite(orderId) && orderId > 0 ? orderId : null;
 }
 
+function normalizeEditedOrder(
+	orderId: number,
+	existingOrder: Order,
+	incomingOrder: Order,
+	computedTotals: Awaited<ReturnType<typeof calculateOrderTotal>>,
+): Order {
+	return {
+		...existingOrder,
+		...incomingOrder,
+		order_id: orderId,
+		location_id: existingOrder.location_id,
+		method_id: existingOrder.method_id,
+		charges: existingOrder.charges,
+		time_placed: existingOrder.time_placed,
+		revision: existingOrder.revision,
+		subtotal: computedTotals.subtotal,
+		total: computedTotals.total,
+		tax: computedTotals.tax,
+		service_fee: computedTotals.serviceFee,
+		discount: computedTotals.discount,
+	};
+}
 
+function toDbTimeRequested(
+	timeRequested: Order["time_requested"],
+	placedAt: Date,
+): string | null {
+	if (timeRequested == null) return null;
+	if (typeof timeRequested === "number") {
+		return orderTimeRequestedToDbTimestamptz(timeRequested, placedAt);
+	}
+	const asDate = new Date(timeRequested as string | Date);
+	return Number.isNaN(asDate.getTime()) ? null : asDate.toISOString();
+}
 
+async function processCardRefund(
+	order: Order,
+	refundAmount: number,
+): Promise<void> {
+	let remaining = refundAmount;
+	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
+	const refundableCharges = getSettledCharges(order)
+		.filter((charge) => charge.payment_method !== "cash" && !!charge.charge_id)
+		.sort(
+			(a, b) =>
+				new Date(b.created_at ?? 0).getTime() -
+				new Date(a.created_at ?? 0).getTime(),
+		);
 
+	for (const charge of refundableCharges) {
+		if (remaining <= 0) break;
+		const available = Math.max(
+			0,
+			Number(charge.total ?? 0) - Number(charge.tip ?? 0),
+		);
+		if (available <= 0 || !charge.id || !charge.charge_id) continue;
+		const amountForCharge = Math.min(available, remaining);
+		await refundChargeWithAmount(charge, stripeAccountId, amountForCharge);
+		remaining -= amountForCharge;
+	}
+
+	if (remaining > 0) {
+		throw new Error("Unable to refund the full modified-order overpayment.");
+	}
+}
+
+// Fetch existing junction rows for a set of order_item_ids
+async function fetchExistingSelections(orderItemIds: number[]): Promise<{
+	selectedItems: Map<number, any[]>;
+	selectedComponents: Map<number, any[]>;
+}> {
+	const [selectedItemsResult, selectedComponentsResult] = await Promise.all([
+		supabase
+			.from("order_item_selected_items")
+			.select("order_item_id, rule_id, item_id, quantity, upcharge_price")
+			.in("order_item_id", orderItemIds),
+		supabase
+			.from("order_item_selected_components")
+			.select("order_item_id, rule_id, component_id, quantity, upcharge_price")
+			.in("order_item_id", orderItemIds),
+	]);
+
+	if (selectedItemsResult.error) throw selectedItemsResult.error;
+	if (selectedComponentsResult.error) throw selectedComponentsResult.error;
+
+	const selectedItems = new Map<number, any[]>();
+	for (const row of selectedItemsResult.data ?? []) {
+		const list = selectedItems.get(row.order_item_id) ?? [];
+		list.push(row);
+		selectedItems.set(row.order_item_id, list);
+	}
+
+	const selectedComponents = new Map<number, any[]>();
+	for (const row of selectedComponentsResult.data ?? []) {
+		const list = selectedComponents.get(row.order_item_id) ?? [];
+		list.push(row);
+		selectedComponents.set(row.order_item_id, list);
+	}
+
+	return { selectedItems, selectedComponents };
+}
+
+// Serialize incoming selections to a stable key for comparison
+function selectionKey(rules: OrderItem["selections"]): string {
+	return JSON.stringify(
+		(rules ?? [])
+			.map((r) => ({
+				rule_id: r.rule_id,
+				selections: [...(r.selections ?? [])]
+					.sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`))
+					.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge })),
+			}))
+			.sort((a, b) => a.rule_id - b.rule_id),
+	);
+}
+
+// Serialize DB junction rows to the same key format for comparison
+function dbSelectionKey(
+	selectedItems: any[],
+	selectedComponents: any[],
+): string {
+	const combined = [
+		...selectedItems.map((r) => ({ type: "item", id: r.item_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
+		...selectedComponents.map((r) => ({ type: "component", id: r.component_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
+	];
+	return JSON.stringify(
+		combined
+			.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge, rule_id: s.rule_id }))
+			.sort((a, b) => `${a.rule_id}:${a.type}:${a.id}`.localeCompare(`${b.rule_id}:${b.type}:${b.id}`)),
+	);
+}
 
 router.post("/:orderId/modify", async (req: any, res: any) => {
 	setCors(res);
