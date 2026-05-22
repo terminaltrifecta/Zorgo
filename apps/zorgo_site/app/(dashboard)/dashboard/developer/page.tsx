@@ -18,8 +18,6 @@ import DashboardFilters from "../components/DashboardFilters";
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
 import { InventoryInternalsSection } from "./components/InventoryInternalsSection";
-import { InventoryDevToolsSection } from "./components/InventoryDevToolsSection";
-import { AgentDevToolsSection } from "./components/AgentDevToolsSection";
 import {
 	devMutedClass,
 	devSectionClass,
@@ -373,23 +371,6 @@ export default function DeveloperDashboardPage() {
                         startDate={startDate}
                         endDate={endDate}
                         franchiseId={franchiseId}
-                        locationId={locationId}
-                    />
-                </section>
-
-                <section className={devSectionClass}>
-                    <h2 className="mb-4 text-lg font-semibold tracking-tight text-white">
-                        Inventory Test Tools
-                    </h2>
-                    <InventoryDevToolsSection locationId={locationId} />
-                </section>
-
-                <section className={devSectionClass}>
-                    <h2 className="mb-4 text-lg font-semibold tracking-tight text-white">
-                        Agent Modal Triggers
-                    </h2>
-                    <AgentDevToolsSection
-                        franchiseId={selectedLocation?.franchise_id ?? null}
                         locationId={locationId}
                     />
                 </section>

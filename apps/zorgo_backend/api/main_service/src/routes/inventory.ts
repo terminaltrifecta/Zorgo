@@ -12,8 +12,6 @@ import {
 import { computeConfidenceForLocation } from "../inventory/confidence";
 import { maybeCorrectGPU } from "../inventory/gpuCorrection";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
-import { runNudgingForLocation } from "../inventory/nudging";
-import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 
 const router = express.Router();
 
@@ -846,105 +844,6 @@ router.post("/components/notify-added", async (req: any, res: any) => {
 	} catch (err) {
 		console.error("[INVENTORY] component notify-added error:", err);
 		return res.status(500).json({ error: "Internal server error" });
-	}
-});
-
-// Dev: trigger the nightly nudging routine on demand for a single location.
-router.post("/dev/run-nudging", async (req: any, res: any) => {
-	try {
-		const locationId = Number(req.body?.locationId);
-		if (!locationId) return res.status(400).json({ error: "locationId required" });
-		const result = await runNudgingForLocation(locationId);
-		return res.json({ success: true, ...result });
-	} catch (err: any) {
-		console.error("[INVENTORY] dev run-nudging error:", err);
-		return res.status(500).json({ error: err?.message || "Internal server error" });
-	}
-});
-
-// Dev: place a synthetic order at a location, write the same rows a real paid order would,
-// then deduct inventory via the real completion path.
-// Body: { locationId, itemId, quantity }
-router.post("/dev/simulate-order", async (req: any, res: any) => {
-	try {
-		const locationId = Number(req.body?.locationId);
-		const itemId = Number(req.body?.itemId);
-		const quantity = Math.max(1, Number(req.body?.quantity) || 1);
-		if (!locationId || !itemId) {
-			return res.status(400).json({ error: "locationId and itemId required" });
-		}
-
-		const { data: item } = await supabase
-			.from("items")
-			.select("item_id, name, price")
-			.eq("item_id", itemId)
-			.maybeSingle();
-		if (!item) return res.status(404).json({ error: "Item not found" });
-
-		const { data: itemComponents, error: itemComponentsErr } = await supabase
-			.from("item_components")
-			.select("component_id, servings_per_item")
-			.eq("item_id", itemId);
-		if (itemComponentsErr) {
-			return res.status(500).json({ error: itemComponentsErr.message });
-		}
-		if (!itemComponents?.length) {
-			return res.status(400).json({ error: "Item has no components — nothing to deduct or nudge against" });
-		}
-
-		const { data: stubOrder, error: orderErr } = await supabase
-			.from("orders")
-			.insert({
-				customer_id: 98,
-				location_id: locationId,
-				order_status: 1,
-				subtotal: 0,
-				total: 0,
-				tax: 0,
-				service_fee: 0,
-				discount: 0,
-				time_placed: new Date().toISOString(),
-			})
-			.select("order_id")
-			.single();
-		if (orderErr || !stubOrder) {
-			return res.status(500).json({ error: orderErr?.message || "Could not create stub order" });
-		}
-
-		const { data: stubOrderItem, error: itemErr } = await supabase
-			.from("order_items")
-			.insert({
-				order_id: stubOrder.order_id,
-				item_id: itemId,
-				quantity,
-				price_at_order: item.price ?? 0,
-			})
-			.select("order_item_id")
-			.single();
-		if (itemErr || !stubOrderItem) {
-			return res.status(500).json({ error: itemErr?.message || "Could not create order_item" });
-		}
-
-		const oicRows = itemComponents.map((c: any) => ({
-			order_item_id: stubOrderItem.order_item_id,
-			component_id: c.component_id,
-			quantity_servings: c.servings_per_item ?? 1,
-		}));
-		const { error: oicErr } = await supabase.from("order_item_components").insert(oicRows);
-		if (oicErr) return res.status(500).json({ error: oicErr.message });
-
-		await deductInventoryForCompletedOrder(stubOrder.order_id);
-
-		return res.json({
-			success: true,
-			orderId: stubOrder.order_id,
-			itemName: item.name,
-			quantity,
-			componentsDeducted: itemComponents.length,
-		});
-	} catch (err: any) {
-		console.error("[INVENTORY] dev simulate-order error:", err);
-		return res.status(500).json({ error: err?.message || "Internal server error" });
 	}
 });
 

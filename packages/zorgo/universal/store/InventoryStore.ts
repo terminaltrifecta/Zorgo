@@ -92,13 +92,6 @@ interface InventoryState {
 		franchiseId: number;
 	}) => Promise<void>;
 
-	devRunNudging: (locationId: number) => Promise<{ ok: boolean; updated?: number; skipped?: number; error?: string }>;
-	devSimulateOrder: (params: {
-		locationId: number;
-		itemId: number;
-		quantity: number;
-	}) => Promise<{ ok: boolean; orderId?: number; itemName?: string; quantity?: number; error?: string }>;
-
 	fetchStock: (locationId: number) => Promise<void>;
 	fetchForecast: (locationId: number) => Promise<void>;
 	fetchAnalytics: (locationId: number) => Promise<void>;
@@ -287,39 +280,6 @@ const useInventoryStore = create<InventoryState>()(
 					}, false, "deleteLocationComponent/done");
 					void get().fetchForecast(locationId);
 					return { ok: true };
-				} catch (err: any) {
-					return { ok: false, error: err?.message || "Network error" };
-				}
-			},
-
-			devRunNudging: async (locationId) => {
-				try {
-					const headers = await getAuthHeaders();
-					const res = await fetch(`${API_BASE_URL}/inventory/dev/run-nudging`, {
-						method: "POST",
-						headers,
-						body: JSON.stringify({ locationId }),
-					});
-					const body = await res.json().catch(() => ({}));
-					if (!res.ok) return { ok: false, error: body?.error || `HTTP ${res.status}` };
-					return { ok: true, updated: body.updated, skipped: body.skipped };
-				} catch (err: any) {
-					return { ok: false, error: err?.message || "Network error" };
-				}
-			},
-
-			devSimulateOrder: async ({ locationId, itemId, quantity }) => {
-				try {
-					const headers = await getAuthHeaders();
-					const res = await fetch(`${API_BASE_URL}/inventory/dev/simulate-order`, {
-						method: "POST",
-						headers,
-						body: JSON.stringify({ locationId, itemId, quantity }),
-					});
-					const body = await res.json().catch(() => ({}));
-					if (!res.ok) return { ok: false, error: body?.error || `HTTP ${res.status}` };
-					void get().fetchForecast(locationId);
-					return { ok: true, orderId: body.orderId, itemName: body.itemName, quantity: body.quantity };
 				} catch (err: any) {
 					return { ok: false, error: err?.message || "Network error" };
 				}
