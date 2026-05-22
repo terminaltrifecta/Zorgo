@@ -44,4 +44,5 @@ yarn-error.log*
 /apps/zorgo_backend/api/ml_api/app/services/__pycache__
 /.cursor
 
-docs
+docs/*
+!docs/inventory/

@@ -36,6 +36,7 @@ import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
 import contactRoute from "./routes/contact";
+import inventoryRoute from "./routes/inventory";
 import itemImageRoute from "./routes/item-image";
 import deviceAuthRoute from "./routes/device-auth";
 import diagnosticsRoute from "./routes/diagnostics";
@@ -126,6 +127,7 @@ app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
 app.use("/marketing", authMiddleware, marketingRoute);
 app.use("/refund", authMiddleware, refundRoute);
+app.use("/inventory", authMiddleware, inventoryRoute);
 app.use("/orders", authMiddleware, ordersRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
@@ -170,6 +172,7 @@ app.use((req, res) => {
 			"/orders/*",
 			"/recommendations",
 			"/contact",
+			"/inventory",
 			"/item-image",
 			"/device-auth/*",
 			"/diagnostics/*",

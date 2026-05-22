@@ -240,14 +240,15 @@ export interface MenuItem {
 // Component System
 export interface Component {
 	id: number;
-	servings_per_item?: number; // How many servings this provides to the item
-	is_base?: boolean; // Is this a default component?
+	servings_per_item?: number;
+	is_base?: boolean;
 	price_per_serving?: number;
 	franchise_id?: number;
 	component_type_id: number;
 	serving_weight?: number;
-	name: string; // Component name for display
+	name: string;
 	item_id?: number;
+	prep_ahead?: boolean;
 }
 
 export interface ComponentType {
@@ -720,14 +721,60 @@ export interface DeviceError {
 	created_at: string;
 }
 
+// ===== INVENTORY MANAGEMENT =====
 
+export type InventoryReferenceType = "ingredient" | "component" | "misc";
+export type InventoryTransactionType =
+	| "order_deduction"
+	| "supplier_delivery"
+	| "manual_restock"
+	| "manual_correction"
+	| "waste"
+	| "batch_prep";
 
+export interface InventoryTransaction {
+	id: number;
+	location_id: number;
+	franchise_id: number;
+	reference_type: InventoryReferenceType;
+	reference_id: number;
+	reference_name: string;
+	transaction_type: InventoryTransactionType;
+	quantity_change: number;
+	current_stock: number;
+	display_unit?: string;
+	order_id?: number;
+	component_id?: number;
+	component_name?: string;
+	confidence_score?: number;
+	notes?: string;
+	created_at: string;
+}
 
+export type ServingSizeSource =
+	| "ai_init"
+	| "pos_feedback"
+	| "manual_override"
+	| "algorithmic";
+
+export interface ServingSizeTransaction {
+	id: number;
+	component_id: number;
+	ingredient_id: number;
+	estimated_grams: number;
+	confidence_score?: number;
+	verified: boolean;
+	source: ServingSizeSource;
+	notes?: string;
+	created_at: string;
+}
+
+// ===== DRAWER / PRINTER =====
 
 export interface DrawerTransaction {
 	id: number;
 	sessionId: number;
-	amount: number;
+	amount: number; // always positive, cents
 	type: "deposit" | "withdrawal";
 	note?: string;
 	createdAt: string;
@@ -739,8 +786,6 @@ export interface DrawerReportData {
 	charges: Charge[];
 }
 
-
-
 // for universal commands that shall be called for both star and epson printers
 export interface PrinterActions {
 	onConnect: () => {},
@@ -751,7 +796,6 @@ export interface PrinterActions {
 	getDeviceInfo: () => {}
 	getDeviceStatus: () => {}
 }
-
 
 export interface Printer {
 	id: string;
@@ -829,7 +873,6 @@ export interface PastSessionDetails {
 	transactions: DrawerTransaction[];
 	charges: Charge[];
 }
-
 
 export interface ReceiptStyle {
 	body: {

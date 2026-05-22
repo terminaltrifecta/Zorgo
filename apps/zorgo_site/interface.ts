@@ -239,27 +239,28 @@ export interface TimelineShift {
 
 // ===== INVENTORY MANAGEMENT INTERFACES =====
 
-// Core Inventory Entities - Fixed to match actual DB schema
+// Core Inventory Entities
 export interface Ingredient {
-  id: number; // Fixed: actual PK is 'id' not 'ingredient_id'
-  name: string; // Fixed: added missing name field
+  id: number;
+  name: string;
   franchise_id: number;
   zorgo_ingredient_id?: number;
   is_processed?: boolean;
 }
 
 export interface Component {
-  id: number; // Fixed: actual PK is 'id' not 'component_id'
+  id: number;
   name: string;
   franchise_id: number;
   component_type_id?: number;
   serving_weight?: number;
   in_container?: boolean;
+  prep_ahead: boolean;
 }
 
 export interface ComponentType {
-  id: number; // Fixed: should match actual PK
-  type_name: string; // Fixed: actual column name
+  id: number;
+  type_name: string;
 }
 
 export interface InventoryUnit {
@@ -267,61 +268,98 @@ export interface InventoryUnit {
   name: string;
 }
 
-// Stock Management - Fixed to match actual DB schema
+// Stock Management
 export interface LocationIngredientsStock {
-  location_ingredient_id: number; // Fixed: actual PK name in DB
+  location_ingredient_id: number;
   location_id: number;
   ingredient_id: number;
-  current_quantity: number; // Fixed: actual column name
-  low_threshold: number; // Fixed: actual column name
+  current_quantity: number;
+  low_threshold: number;
+  preferred_display_unit?: string;
 }
 
 export interface LocationComponentsStock {
-  location_component_id: number; // Fixed: actual PK name in DB
+  location_component_id: number;
   location_id: number;
   component_id: number;
-  current_quantity_grams: number; // Fixed: actual column name
-  low_threshold: number; // Fixed: actual column name
+  current_quantity_grams: number;
+  low_threshold: number;
+  preferred_display_unit?: string | null;
+  grams_per_unit?: number | null;
 }
 
-// Inventory Tracking
-export interface Inventory {
-  franchise_id: number;
+// Unified inventory_transactions (B4 v2)
+export type InventoryReferenceType = 'ingredient' | 'component' | 'misc';
+export type InventoryTransactionType =
+  | 'order_deduction'
+  | 'supplier_delivery'
+  | 'manual_restock'
+  | 'manual_correction'
+  | 'waste'
+  | 'batch_prep';
+
+export interface InventoryTransaction {
+  id: number;
   location_id: number;
+  franchise_id: number;
+  reference_type: InventoryReferenceType;
+  reference_id: number;
+  reference_name: string;
+  transaction_type: InventoryTransactionType;
+  quantity_change: number;
+  current_stock: number;
+  display_unit?: string;
+  order_id?: number;
+  component_id?: number;
+  component_name?: string;
+  confidence_score?: number;
+  notes?: string;
+  created_at: string;
+}
+
+// Serving size transaction log (AI-initialized, POS-feedback-corrected)
+// Every change is a row. Current value lives on component_ingredients.grams_per_serving.
+export type ServingSizeSource = 'ai_init' | 'pos_feedback' | 'manual_override' | 'algorithmic';
+
+export interface ServingSizeTransaction {
+  id: number;
+  component_id: number;
   ingredient_id: number;
-  unit_measurement_id?: number;
-  time_measured: string; // timestamp with time zone
-  quantity?: number;
+  estimated_grams: number;
+  confidence_score?: number;
+  verified: boolean;
+  source: ServingSizeSource;
+  notes?: string;
+  created_at: string;
 }
 
-// Transactions - Fixed to match actual DB schema
-export interface IngredientTransaction {
-  inventory_transaction_id: number; // Fixed: actual PK name in DB
-  ingredient_id: number;
-  quantity_grams_change: number; // Fixed: actual field name in DB
-  notes: string; // Fixed: required in DB
-  created_at: string; // timestamp without time zone
+// 336-vector weekly usage model
+export interface UsageVector {
+  id: number;
+  location_id: number;
+  reference_type: 'ingredient' | 'component';
+  reference_id: number;
+  vector: number[];
+  sample_counts: number[];
+  updated_at: string;
 }
 
-export interface ComponentTransaction {
-  id: number; // Fixed: actual PK name in DB
-  location_component_id: number; // Fixed: references location_components table
-  quantity_servings_changed: number; // Fixed: actual field name in DB
-  notes: string; // Fixed: required in DB
-  created_at: string; // timestamp with time zone
-}
-
-// Relationships - Fixed to match actual DB schema
+// Relationships
 export interface ComponentIngredient {
   component_id: number;
   ingredient_id: number;
-  grams_per_serving: number; // Fixed: actual column name
+  grams_per_serving: number;
 }
 
-// This interface seems to be missing from the original diff, adding a placeholder
+export interface ItemComponent {
+  id: number;
+  item_id: number;
+  component_id: number;
+  servings_per_item: number;
+}
+
 export interface Container {
   container_id: number;
-  // other container properties
 }
 
 export interface ComponentContainer {
@@ -329,14 +367,8 @@ export interface ComponentContainer {
   container_id: number;
   net_grams: number;
   servings_per_container: number;
-  created_at: string; // timestamp with time zone
-  updated_at: string; // timestamp with time zone
-}
-
-export interface IngredientConstituent {
-  processed_ingredient_id: number; // Actual PK name in DB
-  constituent_ingredient_id: number;
-  percentage_composition?: number;
+  created_at: string;
+  updated_at: string;
 }
 
 // Menu Items and Components
@@ -398,8 +430,6 @@ export interface ZorgoIngredient {
 export interface IngredientWithStock extends Ingredient {
   stock?: LocationIngredientsStock;
   unit?: InventoryUnit;
-  transactions?: IngredientTransaction[];
-  constituents?: IngredientConstituent[];
   constituent_ingredients?: Ingredient[];
 }
 
@@ -410,7 +440,6 @@ export interface ComponentWithStock extends Component {
   ingredient_details?: Ingredient[];
   containers?: ComponentContainer[];
   container_details?: Container[];
-  transactions?: ComponentTransaction[];
 }
 
 export interface ItemWithComponents extends Item {

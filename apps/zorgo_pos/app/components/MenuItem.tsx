@@ -3,6 +3,8 @@ import type { MenuItem as MenuItemType } from "@zorgo/universal";
 import { Pressable, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { InventoryStore, MenuStore } from "@zorgo/universal";
+import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
 import { openVariantSelectionModal } from "./ModalMounter";
 import { VariantPriceLabel } from "./VariantPriceLabel";
 
@@ -44,7 +46,6 @@ function MenuItem({
     }, [menuItem, onPress]);
 
     const { regularPriceCents, displayPriceCents } = useMemo(() => {
-        
         if (!menuItem?.variants?.length) {
             return {
                 regularPriceCents: null as number | null,
@@ -55,12 +56,11 @@ function MenuItem({
         const effective = Math.min(
             ...menuItem.variants.map((v) => v.display_price ?? v.price),
         );
-        
+
         return {
             regularPriceCents: regular,
             displayPriceCents: effective,
         };
-
     }, [menuItem?.variants]);
 
     if (placeholder) {
@@ -84,9 +84,12 @@ function MenuItem({
             style={TILE_STYLE}
         >
             <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
-                <Text className="text-white text-xl" style={{ flexShrink: 1 }}>
-                    {menuItem.name}
-                </Text>
+                <View className="flex-row items-center gap-2">
+                    <Text className="text-white text-xl flex-1" style={{ flexShrink: 1 }}>
+                        {menuItem.name}
+                    </Text>
+                    <LowStockDot itemId={menuItem.base_item_id} />
+                </View>
                 {regularPriceCents != null ? (
                     <VariantPriceLabel
                         priceCents={regularPriceCents}
@@ -98,6 +101,33 @@ function MenuItem({
             </View>
         </AnimatedButton>
     );
+}
+
+function LowStockDot({ itemId }: { itemId: number }) {
+    const allComponents = MenuStore((s) => s.components);
+    const forecast = InventoryStore((s) => s.forecast);
+
+    const worstStatus = useMemo(() => {
+        const itemComps = (allComponents || []).filter((c) => c.item_id === itemId);
+        if (itemComps.length === 0 || forecast.length === 0) return null;
+
+        const forecastByName = new Map<string, ForecastItem>();
+        for (const f of forecast) forecastByName.set(f.name.toLowerCase(), f);
+
+        let worst: "green" | "yellow" | "red" = "green";
+        for (const comp of itemComps) {
+            const f = forecastByName.get(comp.name.toLowerCase());
+            if (!f) continue;
+            if (f.status === "red") return "red";
+            if (f.status === "yellow") worst = "yellow";
+        }
+        return worst === "green" ? null : worst;
+    }, [allComponents, forecast, itemId]);
+
+    if (!worstStatus) return null;
+
+    const dotColor = worstStatus === "red" ? "bg-red-500" : "bg-amber-500";
+    return <View className={`h-3 w-3 rounded-full ${dotColor}`} />;
 }
 
 export default memo(MenuItem);

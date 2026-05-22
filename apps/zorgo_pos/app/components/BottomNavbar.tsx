@@ -14,7 +14,7 @@ import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isSameDay, isToday } from "date-fns";
 import { twMerge } from "tailwind-merge";
-import { Plus, Calendar, Home, Wrench } from "iconoir-react-native";
+import { Plus, Calendar, Home, Wrench, Cutlery } from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
 import CalendarModal from "./CalendarModal";
@@ -513,6 +513,7 @@ export default function BottomNavbar() {
 
 	const onMenu = activePage === "/menu";
 	const onHome = activePage === "/";
+	const onInventory = activePage === "/inventory";
 
 	return (
 		<SafeAreaView edges={["bottom"]} className="bg-darkerBg">
@@ -538,6 +539,13 @@ export default function BottomNavbar() {
 						label="Home"
 						icon={<Home {...NAV_ICON} />}
 						active={onHome}
+						onNavigate={handlePageChange}
+					/>
+					<NavbarNavLink
+						href="/inventory"
+						label="Prep"
+						icon={<Cutlery {...NAV_ICON} />}
+						active={onInventory}
 						onNavigate={handlePageChange}
 					/>
 				</View>

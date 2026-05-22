@@ -5,11 +5,11 @@ import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import type { SkillTriggerContext } from "./types";
 
-interface TriggerJobData {
-	franchiseId: number;
+export type AgentTriggerJobPayload = {
+	franchiseId?: number;
 	locationId?: number;
 	invokedBy?: SkillTriggerContext["invokedBy"];
-}
+};
 
 async function getEnabledFranchises(skillId: string): Promise<Array<{ franchise_id: number; config: Record<string, unknown> }>> {
 	const { data, error } = await supabase
@@ -38,7 +38,27 @@ async function getFranchiseConfigs(skillId: string, franchiseId: number): Promis
 	return data ? [data] : [];
 }
 
-async function handleTriggerJob(skillId: string, jobData: TriggerJobData): Promise<void> {
+// When an event names a franchise but no enabled config row exists yet,
+// run with default config (events are an explicit user signal). Cron stays strict.
+async function getFranchiseConfigsForEvent(
+	skillId: string,
+	franchiseId: number,
+): Promise<Array<{ franchise_id: number; config: Record<string, unknown> }>> {
+	const enabled = await getFranchiseConfigs(skillId, franchiseId);
+	if (enabled.length > 0) return enabled;
+
+	const { data: anyRow } = await supabase
+		.from("agent_skill_config")
+		.select("enabled")
+		.eq("skill_id", skillId)
+		.eq("franchise_id", franchiseId)
+		.maybeSingle();
+
+	if (anyRow && anyRow.enabled === false) return [];
+	return [{ franchise_id: franchiseId, config: {} }];
+}
+
+async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload): Promise<void> {
 	const skill = skills.get(skillId);
 	if (!skill) {
 		console.error(`[TRIGGER_WORKER] Skill "${skillId}" not found in registry`);
@@ -46,9 +66,18 @@ async function handleTriggerJob(skillId: string, jobData: TriggerJobData): Promi
 	}
 
 	const invokedBy = jobData.invokedBy ?? { type: "cron" };
-	const franchiseConfigs = jobData.franchiseId 
-		? await getFranchiseConfigs(skillId, jobData.franchiseId)
+	const franchiseConfigs = jobData.franchiseId
+		? invokedBy.type === "event"
+			? await getFranchiseConfigsForEvent(skillId, jobData.franchiseId)
+			: await getFranchiseConfigs(skillId, jobData.franchiseId)
 		: await getEnabledFranchises(skillId);
+
+	if (franchiseConfigs.length === 0) {
+		console.log(
+			`[TRIGGER_WORKER] No enabled config for "${skillId}" (franchise=${jobData.franchiseId ?? "all"}); skipping.`,
+		);
+		return;
+	}
 
 	for (const { franchise_id, config: skillConfig } of franchiseConfigs) {
 		try {
@@ -113,9 +142,17 @@ export async function registerTriggerWorkers(): Promise<void> {
 			console.log(
 				`[TRIGGER_WORKER] Processing job for skill "${skill.skillId}"`,
 			);
-			await handleTriggerJob(skill.skillId, (job.data ?? {}) as TriggerJobData);
+			await handleTriggerJob(skill.skillId, (job.data ?? {}) as AgentTriggerJobPayload);
 		});
 
 		console.log(`[TRIGGER_WORKER] Worker registered for queue "${queueName}"`);
 	}
+}
+
+/** Same work as the pg-boss worker, for demos and one-off checks (no queue). */
+export async function runAgentTriggerJob(
+	skillId: string,
+	jobData: AgentTriggerJobPayload = {},
+): Promise<void> {
+	await handleTriggerJob(skillId, jobData);
 }

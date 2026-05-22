@@ -227,7 +227,7 @@ function TextOption({
 			<Label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
 				{option.label}
 			</Label>
-			<div className="flex gap-2">
+			<div className="flex gap-2 items-stretch">
 				<input
 					type="text"
 					value={text}
@@ -238,12 +238,12 @@ function TextOption({
 						}
 					}}
 					placeholder="Type your response..."
-					className="flex-1 px-3 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-zirple-500/50 focus:border-zirple-500 bg-white"
+					className="flex-1 h-11 px-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-zirple-500/50 focus:border-zirple-500"
 				/>
-				<button 
+				<button
 					disabled={!text.trim()}
 					onClick={() => handleOptionPress(option, text.trim())}
-					className="px-4 py-2.5 bg-gray-900 hover:bg-black disabled:bg-gray-300 text-white rounded-lg font-medium transition-colors"
+					className="h-11 px-5 bg-gray-900 hover:bg-black disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg font-medium transition-colors"
 				>
 					Send
 				</button>
@@ -266,7 +266,7 @@ function NumberOption({
 			<Label className="text-xs font-bold text-gray-500 uppercase tracking-wider">
 				{option.label}
 			</Label>
-			<div className="flex gap-2">
+			<div className="flex gap-2 items-stretch">
 				<input
 					type="number"
 					value={text}
@@ -277,12 +277,12 @@ function NumberOption({
 						}
 					}}
 					placeholder="0"
-					className="flex-1 px-3 py-2.5 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-zirple-500/50 focus:border-zirple-500 bg-white"
+					className="flex-1 h-11 px-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-zirple-500/50 focus:border-zirple-500"
 				/>
-				<button 
+				<button
 					disabled={!text.trim()}
 					onClick={() => handleOptionPress(option, text.trim())}
-					className="px-4 py-2.5 bg-gray-900 hover:bg-black disabled:bg-gray-300 text-white rounded-lg font-medium transition-colors"
+					className="h-11 px-5 bg-gray-900 hover:bg-black disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-lg font-medium transition-colors"
 				>
 					Send
 				</button>
