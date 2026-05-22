@@ -1,6 +1,6 @@
 "use client";
 
-import { Rule, useModalStore, ComponentType, Component, Order, PromoMessage } from "@zorgo";
+import { Rule, useModalStore, ComponentType, Component, Order, MessageResult } from "@zorgo";
 import {
     Dialog,
     DialogPanel,
@@ -39,7 +39,7 @@ interface RuleModalProps {
 }
 
 interface PromoMessageModalProps {
-    message: PromoMessage;
+    message: MessageResult;
 }
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
@@ -109,7 +109,7 @@ export function openBlastModal() {
     });
 }
 
-export function openPromoMessageModal(message: PromoMessage) {
+export function openPromoMessageModal(message: MessageResult) {
     useModalStore.getState().openModal({
         type: "PROMO_MESSAGE_MODAL",
         props: { message } as PromoMessageModalProps,
