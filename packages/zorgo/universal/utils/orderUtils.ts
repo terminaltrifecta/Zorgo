@@ -24,7 +24,7 @@ function isGuestCustomer(
 }
 
 async function getGuestCustomerId(supabase: any): Promise<number> {
-	
+
 	const { data, error } = await supabase
 		.from("customers")
 		.select("customer_id")
@@ -131,6 +131,7 @@ export async function insertOrderItems(
 
 	for (let i = 0; i < items.length; i++) {
 		const item = items[i];
+		if (!item) continue;
 		const orderItemId = insertedItems[i].order_item_id;
 
 		for (const component of item.components ?? []) {
@@ -171,15 +172,15 @@ export async function insertOrderItems(
 			: Promise.resolve(),
 		selectedItems.length > 0
 			? supabase
-					.from("order_item_selected_items")
-					.insert(selectedItems)
-					.throwOnError()
+				.from("order_item_selected_items")
+				.insert(selectedItems)
+				.throwOnError()
 			: Promise.resolve(),
 		selectedComponents.length > 0
 			? supabase
-					.from("order_item_selected_components")
-					.insert(selectedComponents)
-					.throwOnError()
+				.from("order_item_selected_components")
+				.insert(selectedComponents)
+				.throwOnError()
 			: Promise.resolve(),
 	]);
 }
