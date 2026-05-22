@@ -4,11 +4,14 @@ import type { Promotion, Order } from "../../../universal";
 import { Platforms } from "../../../universal/interfaces";
 import {
 	calculatePromoDiscount,
-	calculateOrderTotal,
+	calculateOrderSubtotal,
 	calculateDisplayTotalBeforeTip,
 	getBestPromoDiscount,
 } from "../../../universal/utils/priceUtils";
-import { getOrder, applyPromoToCartItems } from "../../../universal/utils/orderUtils";
+import {
+	getOrder,
+	applyPromoToCartItems,
+} from "../../../universal/utils/orderUtils";
 import { createBackendSupabase } from "../../supabase";
 import { getActivePromotions } from "../../../universal/utils/menuUtils";
 
@@ -67,9 +70,14 @@ export async function getPersonalizedContent(params: {
 				// Pick the item promo with the highest contribution across all items
 				const promoTotals = new Map<number, number>();
 				for (const d of best.itemDiscounts) {
-					promoTotals.set(d.promotionId, (promoTotals.get(d.promotionId) ?? 0) + d.discount);
+					promoTotals.set(
+						d.promotionId,
+						(promoTotals.get(d.promotionId) ?? 0) + d.discount,
+					);
 				}
-				const topPromoId = [...promoTotals.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+				const topPromoId = [...promoTotals.entries()].sort(
+					(a, b) => b[1] - a[1],
+				)[0]?.[0];
 				promo = activePromos.find((p) => p.id === topPromoId) ?? null;
 			}
 		}
@@ -82,7 +90,7 @@ export async function getPersonalizedContent(params: {
 		if (promo && lastOrder) {
 			const fullOrder = await getOrder(lastOrder.order_id, supabase);
 			if (fullOrder) {
-				const subtotalCents = calculateOrderTotal(fullOrder);
+				const subtotalCents = calculateOrderSubtotal(fullOrder);
 
 				const discountCents = calculatePromoDiscount(
 					promo,
@@ -191,4 +199,64 @@ export function computeNextAllowedSendTime(params: {
 	}
 
 	return localNow;
+}
+
+
+// returns customer's most preferred location
+export async function getLocationAffinity(
+	customerId: number,
+	franchiseId: number,
+): Promise<number> {
+
+	console.log("getting location affinity for customer", customerId, "in franchise", franchiseId);
+
+	// step 1. get all location ids for this franchise
+	const { data: locations, error: locationsError } = await supabase
+		.from("locations")
+		.select("location_id")
+		.eq("franchise_id", franchiseId);
+
+	if (locationsError) {
+		throw new Error("failed to get franchise locations: " + locationsError.message);
+	}
+
+	const locationIds = (locations ?? []).map((location) => Number(location.location_id));
+	if (!locationIds.length) {
+		throw new Error("no locations found for franchise");
+	}
+
+	// step 2. fetch this customer's orders at those locations
+	const { data: orders, error: ordersError } = await supabase
+		.from("orders")
+		.select("location_id")
+		.eq("customer_id", customerId)
+		.in("location_id", locationIds);
+
+	if (ordersError) {
+		throw new Error("failed to get locations for customer: " + ordersError.message);
+	}
+	if (!orders?.length) {
+		throw new Error("no orders found for customer in franchise");
+	}
+
+	// step 3. count appearances of each location_id
+	const locationCounts = locationIds.reduce<Record<number, number>>((acc, locationId) => {
+		acc[locationId] = 0;
+		return acc;
+	}, {});
+	for (const order of orders) {
+		const locationId = Number(order.location_id);
+		locationCounts[locationId] = (locationCounts[locationId] ?? 0) + 1;
+	}
+
+
+	// step 4. return the location_id with the highest count
+	const topLocation = Object.entries(locationCounts).sort(([, a], [, b]) => b - a)[0];
+	if (!topLocation) {
+		throw new Error("no location affinity found for customer");
+	}
+
+	const [topLocationId] = topLocation;
+
+	return Number(topLocationId);
 }

@@ -6,13 +6,14 @@ import {
 	Bluetooth,
 	CreditCard,
 	Globe,
-	Printer,
+	Printer as PrinterIcon,
 	Server,
 	Wifi,
 } from "iconoir-react-native";
 import useLogStore from "@zorgo/universal/store/LogStore";
-import usePrintStore, { useGetPrinters } from "@zorgo/native/store/PrinterStore";
 import useStripeStore from "@zorgo/native/store/StripeStore";
+import { PrinterStore } from "@zorgo/native/store";
+import { Printer } from "@zorgo/universal/interfaces";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -21,15 +22,7 @@ const COLOR_UNKNOWN = "rgba(255,255,255,0.6)";
 
 const ICON_SIZE = 16;
 const ICON_STROKE = 2;
-/**
- * 
-		<Bluetooth
-						width={ICON_SIZE}
-						height={ICON_SIZE}
-						strokeWidth={ICON_STROKE}
-						color={getSignalColor(connectivityStatus.bluetooth, isConnectivityChecked)}
-					/>
- */
+
 
 function getSignalColor(value: boolean | null, checked: boolean): string {
 	if (!checked) return COLOR_UNKNOWN;
@@ -37,20 +30,19 @@ function getSignalColor(value: boolean | null, checked: boolean): string {
 	return value ? COLOR_GREEN : COLOR_RED;
 }
 
+
+
 export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
-	const discoveredPrinters = useGetPrinters();
-	const connectedPrinterIds = usePrintStore((state) => state.connectedPrinterIds);
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
 
 	const [now, setNow] = useState(new Date());
-	const everConnectedPrinters = useRef<Set<string>>(new Set());
-	const connectedSet = useMemo(
-		() => new Set(connectedPrinterIds),
-		[connectedPrinterIds],
-	);
 	const isConnectivityChecked = connectivityStatus.lastChecked !== null;
+
+	// subscription
+	const discoveredPrintersLength = PrinterStore((state) => state.discoveredPrinters.star.length + state.discoveredPrinters.epson.length);
+	const connectedPrintersLength = PrinterStore((state) => Array.from(state.printers.entries()).filter(([_, printer]) => printer.info.isConnnected).length);
 
 	useEffect(() => {
 		const timer = setInterval(() => {
@@ -59,11 +51,6 @@ export default function AppStatusBar() {
 		return () => clearInterval(timer);
 	}, []);
 
-	useEffect(() => {
-		for (const printerId of connectedPrinterIds) {
-			everConnectedPrinters.current.add(printerId);
-		}
-	}, [connectedPrinterIds]);
 
 	return (
 		<View style={{ paddingTop: insets.top }} className="bg-black">
@@ -101,29 +88,22 @@ export default function AppStatusBar() {
 						strokeWidth={ICON_STROKE}
 						color={stripeConnectedReader ? COLOR_GREEN : COLOR_RED}
 					/>
-					{discoveredPrinters.map((printer: any, index: number) => {
-						const printerId = String(
-							printer?.zorgoPrinterId || printer?.connectionSettings?.identifier || "",
-						);
-						const wasConnected = everConnectedPrinters.current.has(printerId);
-						const isConnected = connectedSet.has(printerId);
-						const color = isConnected
-							? COLOR_GREEN
-							: wasConnected
-								? COLOR_RED
-								: COLOR_GRAY;
-
-						return (
-							<Printer
-								key={printerId || `printer-${index}`}
-								width={ICON_SIZE}
-								height={ICON_SIZE}
-								strokeWidth={ICON_STROKE}
-								color={color}
-								accessibilityLabel={printer?.information?.model || "Printer"}
-							/>
-						);
-					})}
+					{discoveredPrintersLength > 0 ? (
+						<PrinterIcon
+							width={ICON_SIZE}
+							height={ICON_SIZE}
+							strokeWidth={ICON_STROKE}
+							color={COLOR_GRAY}
+						/>
+					) : null}
+					{connectedPrintersLength > 0 ? (
+						<PrinterIcon
+							width={ICON_SIZE}
+							height={ICON_SIZE}
+							strokeWidth={ICON_STROKE}
+							color={COLOR_GREEN}
+						/>
+					) : null}
 				</View>
 			</View>
 		</View>

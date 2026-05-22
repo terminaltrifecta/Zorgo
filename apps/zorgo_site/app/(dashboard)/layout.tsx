@@ -17,7 +17,7 @@ export default function DashboardLayout({
                 <div className="flex-1 min-w-0 bg-primaryBg p-4 sm:p-6 lg:p-16">
                     {children}
                 </div>
-                <div className="mt-auto px-4 sm:px-6 lg:px-8">
+                <div className="mt-auto bg-primaryBg px-4 sm:px-6 lg:px-8">
                     <Footer />
                 </div>
             </div>

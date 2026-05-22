@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabase as universalSupabase } from "../utils/supabase";
+import { supabase } from "../utils/supabase";
 import { AgentSkillMetadata } from "../agentRegistry";
 import { AGENT_URL } from "../constants";
 
@@ -19,9 +18,6 @@ interface AgentSkillConfigState {
 	loading: boolean;
 	loadingRegistry: boolean;
 	error: string | null;
-	supabaseClient: SupabaseClient;
-
-	setSupabaseClient: (client: SupabaseClient) => void;
 
 	initialize: (franchiseId: number) => Promise<void>;
 	fetchConfigs: (franchiseId: number) => Promise<void>;
@@ -40,16 +36,13 @@ interface AgentSkillConfigState {
 const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 	devtools(
 		(set, get) => ({
-			configs: [],
-			registry: [],
-			loading: false,
-			loadingRegistry: false,
-			error: null,
-			supabaseClient: universalSupabase,
+		configs: [],
+		registry: [],
+		loading: false,
+		loadingRegistry: false,
+		error: null,
 
-			setSupabaseClient: (client) => set({ supabaseClient: client }),
-
-			initialize: async (franchiseId) => {
+		initialize: async (franchiseId) => {
 				set({ loading: true, error: null });
 				try {
 					await get().fetchConfigs(franchiseId);
@@ -64,8 +57,8 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 			fetchConfigs: async (franchiseId) => {
 				set({ loading: true, error: null });
 
-				const { data, error } = await get()
-					.supabaseClient.from("agent_skill_config")
+				const { data, error } = await supabase
+					.from("agent_skill_config")
 					.select("*")
 					.eq("franchise_id", franchiseId);
 
@@ -91,8 +84,8 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 			},
 
 			enableSkill: async (franchiseId, skillId) => {
-				const { error } = await get()
-					.supabaseClient.from("agent_skill_config")
+				const { error } = await supabase
+					.from("agent_skill_config")
 					.upsert(
 						{
 							franchise_id: franchiseId,
@@ -118,8 +111,8 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 			},
 
 			disableSkill: async (franchiseId, skillId) => {
-				const { error } = await get()
-					.supabaseClient.from("agent_skill_config")
+				const { error } = await supabase
+					.from("agent_skill_config")
 					.upsert(
 						{
 							franchise_id: franchiseId,
@@ -145,8 +138,8 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 			},
 
 			updateSkillConfig: async (franchiseId, skillId, config) => {
-				const { error } = await get()
-					.supabaseClient.from("agent_skill_config")
+				const { error } = await supabase
+					.from("agent_skill_config")
 					.upsert(
 						{
 							franchise_id: franchiseId,

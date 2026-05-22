@@ -165,11 +165,10 @@ export default function Sidebar({ children }: SidebarProps) {
                                 <button
                                     key={item.route}
                                     onClick={() => setSelectedTab(item.route)}
-                                    className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${
-                                        isActive
-                                            ? "bg-lighterBg"
-                                            : "hover:bg-lighterBg"
-                                    }`}
+                                    className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${isActive
+                                        ? "bg-lighterBg"
+                                        : "hover:bg-lighterBg"
+                                        }`}
                                 >
                                     <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
                                         <IconComponent
@@ -182,13 +181,12 @@ export default function Sidebar({ children }: SidebarProps) {
                                     </div>
 
                                     <span
-                                        className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-                                            isExpanded
-                                                ? isActive
-                                                    ? "opacity-100"
-                                                    : "opacity-50"
-                                                : "opacity-0"
-                                        } `}
+                                        className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${isExpanded
+                                            ? isActive
+                                                ? "opacity-100"
+                                                : "opacity-50"
+                                            : "opacity-0"
+                                            } `}
                                     >
                                         {item.title}
                                     </span>
@@ -241,9 +239,8 @@ export default function Sidebar({ children }: SidebarProps) {
                                     setSelectedTab(item.route);
                                     setMobileExpanded(false);
                                 }}
-                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${
-                                    isActive ? "bg-lighterBg" : ""
-                                }`}
+                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${isActive ? "bg-lighterBg" : ""
+                                    }`}
                             >
                                 <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
                                     <IconComponent
@@ -254,9 +251,8 @@ export default function Sidebar({ children }: SidebarProps) {
                                 </div>
 
                                 <span
-                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-                                        isActive ? "opacity-100" : "opacity-50"
-                                    } `}
+                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${isActive ? "opacity-100" : "opacity-50"
+                                        } `}
                                 >
                                     {item.title}
                                 </span>
@@ -272,7 +268,7 @@ export default function Sidebar({ children }: SidebarProps) {
             </div>
             {/* Mobile menu toggle button */}
             <button
-                className="fixed bottom-4 right-4 z-50 bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border border-faintWhite lg:hidden"
+                className="fixed bottom-4 right-4 z-[70] bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border border-faintWhite lg:hidden "
                 onClick={() => setMobileExpanded(!mobileExpanded)}
             >
                 {mobileExpanded ? (

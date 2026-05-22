@@ -191,6 +191,7 @@ async function createAndLogShortUrl(args: {
 		runId: payload.runId,
 		customerId: payload.customerId,
 		franchiseId: payload.franchiseId,
+		locationId: payload.locationId,
 		phoneNumber: payload.phoneNumber,
 		strategyId: strategyResult.strategyId,
 		strategyVariantId: strategyResult.variantId,

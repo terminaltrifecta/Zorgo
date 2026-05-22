@@ -30,35 +30,76 @@ export function calculateDisplayTotalBeforeTip(
 	return discountedSubtotalCents + websiteMarkupCents + taxCents;
 }
 
-export function calculateOrderTotal(
+export function calculateOrderSubtotal(
 	order: (Partial<Order> & { items: OrderItem[] }) | Order,
 ) {
-	const subtotal = order.items.filter(item => item.status !== "removed").reduce((total, item) => {
-		const basePrice = item.price;
+	const subtotal = order.items
+		.filter((item) => item.status !== "removed")
+		.reduce((total, item) => {
+			const basePrice = item.price;
 
-		const selectionsTotal =
-			item.selections?.reduce((ruleSum, ruleSelection) => {
-				return (
-					ruleSum +
-					ruleSelection.selections.reduce((selSum, selection) => {
-						return selSum + selection.upcharge;
-					}, 0)
-				);
-			}, 0) || 0;
+			const selectionsTotal =
+				item.selections?.reduce((ruleSum, ruleSelection) => {
+					return (
+						ruleSum +
+						ruleSelection.selections.reduce((selSum, selection) => {
+							return selSum + selection.upcharge;
+						}, 0)
+					);
+				}, 0) || 0;
 
-		const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
+			const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
 
-		return total + itemTotal;
-	}, 0);
+			return total + itemTotal;
+		}, 0);
 
 	return Math.floor(subtotal) as number;
+}
+
+export function calculateOrderTotal(
+	order: Order,
+	selectedTip?: number,
+	promotions?: Promotion[],
+): number {
+	let total = 0;
+
+	const subtotal = calculateDiscountedOrderSubtotal(order);
+
+	const tax = calculateTax(subtotal);
+
+	const serviceFee = calculateApplicationFee(subtotal, order.method_id);
+
+	// if tip wasn't provided, infer it
+	const tip = selectedTip ?? calculateTip(order);
+
+	total = subtotal + tax + serviceFee + tip;
+
+	return total;
+
+}
+
+export function calculateTip(order: Order): number {
+	return order.charges.reduce((acc, charge) => acc + (charge.tip || 0), 0);
+}
+
+export function calculateApplicationFee(
+	amount: number,
+	methodId: number,
+): number {
+	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
+	switch (methodId) {
+		case 1:
+			return 25;
+		default:
+			return Math.floor(0.04 * amount);
+	}
 }
 
 export function calculateDiscountedOrderSubtotal(
 	order: (Partial<Order> & { items: OrderItem[] }) | Order,
 	orderDiscountCents = 0,
 ): number {
-	const subtotal = calculateOrderTotal(order);
+	const subtotal = calculateOrderSubtotal(order);
 	const itemDiscountCents = order.items.reduce(
 		(sum, item) => sum + (item.discount_amount ?? 0),
 		0,
@@ -187,7 +228,7 @@ export function calculatePromoDiscount(
 	}
 
 	// 2. Validate Order-Level Minimums
-	const cartSubtotal = calculateOrderTotal(order);
+	const cartSubtotal = calculateOrderSubtotal(order);
 	if (promo.min_purchase_amount && cartSubtotal < promo.min_purchase_amount)
 		return 0;
 
@@ -242,7 +283,6 @@ export function calculatePromoDiscount(
 	return Math.min(Math.floor(discount), targetSubtotal);
 }
 
-
 export type PromotionClass = "item" | "order" | "private";
 
 /**
@@ -291,7 +331,9 @@ export function getBestPromoDiscount(
 
 	// --- Best item promos (one per item, highest discount wins — unconditional + conditioned) ---
 	const activeItems = order.items.filter((i) => i.status !== "removed");
-	const itemPromos = activePromotions.filter(p => classifyPromotion(p) === "item");
+	const itemPromos = activePromotions.filter(
+		(p) => classifyPromotion(p) === "item",
+	);
 	const bestItemDiscounts: AppliedItemPromotionDiscount[] = [];
 
 	if (itemPromos.length > 0) {
@@ -356,4 +398,8 @@ export function filterPromotionByStatus(promos: Promotion[], status: string) {
 	}
 
 	return promos;
+}
+
+export function calculateTax(subtotal: number) {
+	return Math.round(subtotal * TAX_RATE); // eventually will be based off location
 }

@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next'
 import { items as menuItems } from './lib/menu'
-import { menuItemNameToSlug } from '@terminaltrifecta/zorgo'
+import { menuItemNameToSlug } from '@zorgo/universal/utils/menuSlugs'
 
 const nextConfig: NextConfig = {
     outputFileTracingRoot: process.cwd(),
@@ -18,8 +18,8 @@ const nextConfig: NextConfig = {
         return menuRedirects
     },
     transpilePackages: [
-        "@terminaltrifecta/zorgo",
-        "@terminaltrifecta/zorgo-website-core",
+        "@zorgo",
+        "@zorgo-website-core",
     ],
 }
 

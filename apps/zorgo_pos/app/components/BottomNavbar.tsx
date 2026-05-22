@@ -35,13 +35,13 @@ import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { SessionStore } from "@zorgo/native/store";
-import PrinterStore from "@zorgo/native/store/PrinterStore";
+import {
+	openRegister,
+	autoPrintOrder,
+} from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
-import ServerSelectionModal from "./modals/ServerSelectionModal";
-
-const BOTTOM_NAV_HEIGHT = 112;
 
 const NAV_ICON = {
 	color: "white" as const,
@@ -163,33 +163,29 @@ function NavbarNavLink({
 // --- page-specific toolbars ---
 
 function getEmployeeDisplayLabel(employee: Employee): string {
-    const display = employee.display_name?.trim();
-    if (display) {
-        return display;
-    }
-    const name = `${employee.first_name} ${employee.last_name}`.trim();
-    return name || "Employee";
+	const display = employee.display_name?.trim();
+	if (display) {
+		return display;
+	}
+	const name = `${employee.first_name} ${employee.last_name}`.trim();
+	return name || "Employee";
 }
 
 const MenuPageButtons = () => {
 	const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
 	const [waitingForDrawerSession, setWaitingForDrawerSession] = useState(false);
-	const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
-	const [saveConfirmMessage, setSaveConfirmMessage] = useState("");
-	const [confirmedPaymentAction, setConfirmedPaymentAction] =
-		useState<import("@zorgo/universal").OrderModifyPaymentAction>("none");
 	const {
 		handleAddOrderAndPay,
 		isCreateOrder,
-		previewModifiedOrder,
 		saveModifiedOrder,
+		refundOvercharge,
 		isSavingModification,
 	} = usePosOrderActions();
 	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const customer = CartStore((state) => state.workingOrder.customer);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
-	const editSession = CartStore((state) => state.editSession);
+	const editStatus = CartStore((state) => state.status);
 	const hasMeaningfulEditChanges = CartStore((state) =>
 		state.hasMeaningfulEditChanges(),
 	);
@@ -234,6 +230,9 @@ const MenuPageButtons = () => {
 	}, []);
 
 	const activeSessionId = useCashStore((state) => state.activeSessionId);
+	const cashSessionsEnabled = useCashStore(
+		(state) => state.cashSessionsEnabled,
+	);
 	const openSession = useCashStore((state) => state.openSession);
 	const defaultStartingCash = useCashStore(
 		(state) => state.defaultStartingCash,
@@ -242,13 +241,13 @@ const MenuPageButtons = () => {
 		(state) => state.selectedLocation?.location_id,
 	);
 
-	const checkoutDisabled = editSession
-		? cartItems.length === 0 ||
+	const checkoutDisabled =
+		editStatus === "editing"
+			? cartItems.length === 0 ||
 			isSavingModification ||
 			!hasMeaningfulEditChanges
-		: cartItems.length === 0 || isCreateOrder;
+			: cartItems.length === 0 || isCreateOrder;
 
-	const openDrawer = PrinterStore.getState().openRegister;
 
 	const handleOpenDrawerSession = useCallback(
 		async (startingCash: number) => {
@@ -281,29 +280,43 @@ const MenuPageButtons = () => {
 	);
 
 	const handleContinue = useCallback(() => {
-		if (editSession) {
+		if (editStatus === "editing") {
 			const run = async () => {
 				try {
-					const preview = await previewModifiedOrder();
-					if (preview.requiresConfirmation) {
-						setConfirmedPaymentAction(preview.paymentImpact.action);
-						setSaveConfirmMessage(preview.paymentImpact.message);
-						setSaveConfirmOpen(true);
-						return;
+					const cartOrder = CartStore.getState().workingOrder;
+					const previousTotal = useOrderStore
+						.getState()
+						.orders.find((o) => o.order_id === cartOrder.order_id)?.total;
+
+					const result = await saveModifiedOrder();
+					CartStore.getState().finishEdit();
+
+					if (result.diff.items.length > 0) {
+						autoPrintOrder(result.order);
 					}
 
-					const result = await saveModifiedOrder(preview.paymentImpact.action);
-					CartStore.getState().finishEditSession();
-
-					if (result.paymentAction === "collect_additional_payment") {
-						router.navigate(`/payment?orderId=${result.order.order_id}` as any);
-						return;
-					}
-
-					if (result.paymentAction === "cash_payout_required") {
-						Alert.alert("Cash payout required", result.paymentImpact.message);
-					} else if (result.paymentAction === "refund_processed") {
-						Alert.alert("Refund processed", result.paymentImpact.message);
+					if (
+						previousTotal !== undefined &&
+						result.order.total !== undefined &&
+						result.order.total < previousTotal
+					) {
+						const refundAmount = (
+							(previousTotal - result.order.total) /
+							100
+						).toFixed(2);
+						Alert.alert(
+							"Refund available",
+							`This order was overpaid by $${refundAmount}. Issue a refund?`,
+							[
+								{ text: "Not now", style: "cancel" },
+								{
+									text: "Refund",
+									onPress: () => {
+										void refundOvercharge(result.order.order_id);
+									},
+								},
+							],
+						);
 					}
 
 					router.navigate("/" as any);
@@ -319,7 +332,7 @@ const MenuPageButtons = () => {
 			return;
 		}
 
-		if (!activeSessionId) {
+		if (cashSessionsEnabled && !activeSessionId) {
 			setWaitingForDrawerSession(true);
 			return;
 		}
@@ -332,52 +345,16 @@ const MenuPageButtons = () => {
 		}
 		void handleAddOrderAndPay();
 	}, [
-		editSession,
+		editStatus,
 		hasCustomer,
 		activeSessionId,
 		handleAddOrderAndPay,
-		previewModifiedOrder,
 		saveModifiedOrder,
+		refundOvercharge,
 	]);
-
-	const handleConfirmSave = useCallback(() => {
-		const run = async () => {
-			try {
-				setSaveConfirmOpen(false);
-				const result = await saveModifiedOrder(confirmedPaymentAction);
-				CartStore.getState().finishEditSession();
-
-				if (result.paymentAction === "collect_additional_payment") {
-					router.navigate(`/payment?orderId=${result.order.order_id}` as any);
-					return;
-				}
-
-				if (result.paymentAction === "cash_payout_required") {
-					Alert.alert("Cash payout required", result.paymentImpact.message);
-				} else if (result.paymentAction === "refund_processed") {
-					Alert.alert("Refund processed", result.paymentImpact.message);
-				}
-
-				router.navigate("/" as any);
-			} catch (error: any) {
-				Alert.alert(
-					"Unable to save order",
-					error?.message ?? "Please try again.",
-				);
-			}
-		};
-
-		void run();
-	}, [confirmedPaymentAction, saveModifiedOrder]);
 
 	return (
 		<>
-			<ConfirmActionModal
-				open={saveConfirmOpen}
-				setOpen={setSaveConfirmOpen}
-				title={saveConfirmMessage || "Confirm order update?"}
-				onConfirm={handleConfirmSave}
-			/>
 			<OpenDrawerModal
 				visible={waitingForDrawerSession && !activeSessionId}
 				defaultAmount={defaultStartingCash}
@@ -393,7 +370,7 @@ const MenuPageButtons = () => {
 						"flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
 						isOpeningDrawer && "opacity-50",
 					)}
-					onPress={openDrawer}>
+					onPress={() => openRegister()}>
 					<Text className="text-xl font-semibold text-white">Open Drawer</Text>
 				</BottomNavButton>
 
@@ -413,7 +390,7 @@ const MenuPageButtons = () => {
 					disabled={checkoutDisabled}>
 					<>
 						<Text className="text-xl font-semibold text-primaryText">
-							{editSession ? "Save Changes" : "Continue"}
+							{editStatus === "editing" ? "Save Changes" : "Continue"}
 						</Text>
 						{hasContinueDiscount ? (
 							<View className="flex-col items-end ml-2.5">
@@ -432,8 +409,13 @@ const MenuPageButtons = () => {
 					</>
 				</BottomNavButton>
 			</View>
-			<Modal transparent animationType="none" visible={isCreateOrder || isSavingModification}>
-				<View className="flex-1 items-center justify-center" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+			<Modal
+				transparent
+				animationType="none"
+				visible={isCreateOrder || isSavingModification}>
+				<View
+					className="flex-1 items-center justify-center"
+					style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
 					<ActivityIndicator size="large" color="white" />
 				</View>
 			</Modal>
@@ -441,7 +423,6 @@ const MenuPageButtons = () => {
 	);
 };
 
-// calendar should be here.. i couldnt get it to work
 const OrderPageButtons = () => {
 	const [showCalendarModal, setShowCalendarModal] = useState(false);
 	const handlePressCalendar = useCallback(() => {
@@ -492,7 +473,7 @@ export default function BottomNavbar() {
 	const [discardEditOpen, setDiscardEditOpen] = useState(false);
 	const [pendingPage, setPendingPage] = useState<string | null>(null);
 	const activePage = usePathname();
-	const editSession = CartStore((state) => state.editSession);
+	const editStatus = CartStore((state) => state.status);
 	const hasMeaningfulEditChanges = CartStore((state) =>
 		state.hasMeaningfulEditChanges(),
 	);
@@ -501,7 +482,7 @@ export default function BottomNavbar() {
 		(page: string) => {
 			if (
 				activePage === "/menu" &&
-				editSession &&
+				editStatus === "editing" &&
 				hasMeaningfulEditChanges &&
 				page !== "/menu"
 			) {
@@ -509,16 +490,20 @@ export default function BottomNavbar() {
 				setDiscardEditOpen(true);
 				return;
 			}
-			if (activePage === "/menu" && editSession && page !== "/menu") {
-				CartStore.getState().cancelEditSession(true);
+			if (
+				activePage === "/menu" &&
+				editStatus === "editing" &&
+				page !== "/menu"
+			) {
+				CartStore.getState().cancelEdit(true);
 			}
 			router.navigate(page as any);
 		},
-		[activePage, editSession, hasMeaningfulEditChanges],
+		[activePage, editStatus, hasMeaningfulEditChanges],
 	);
 
 	const handleDiscardEditAndNavigate = useCallback(() => {
-		CartStore.getState().cancelEditSession(true);
+		CartStore.getState().cancelEdit(true);
 		setDiscardEditOpen(false);
 		if (pendingPage) {
 			router.navigate(pendingPage as any);
@@ -538,9 +523,7 @@ export default function BottomNavbar() {
 				onConfirm={handleDiscardEditAndNavigate}
 			/>
 
-			<View
-				className="px-4 flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite"
-				style={{ height: BOTTOM_NAV_HEIGHT }}>
+			<View className="px-4 flex-row gap-4 p-3 md:py-6 bg-darkerBg border-t border-faintWhite">
 				<View className="flex-row items-center gap-8 ml-4 shrink-0">
 					<AgentAlerts />
 					<NavbarNavLink

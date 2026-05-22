@@ -30,7 +30,7 @@ async function loadLatestOrderContext(
 	}
 
 	const locationIds = locations.map((location) => Number(location.location_id));
-	
+
 	if (!locationIds.length) return null;
 
 	const { data: orderData, error: orderError } = await supabase
@@ -139,8 +139,7 @@ export const promotionalBlastStrategy: StrategyDefinition = {
 	description:
 		"Manually triggered blast that sends a specific promotion to all subscribed customers.",
 	evaluate(): StrategyEligibility {
-		// Always eligible — blast targeting is handled at the run level, not per-customer.
-		return { eligible: true, score: 999 };
+		return { eligible: true, score: 1 };
 	},
 	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
 		const promotionId = context.promotionId;
