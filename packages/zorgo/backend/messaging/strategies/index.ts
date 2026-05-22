@@ -6,8 +6,6 @@ import {
 import type { StrategyDefinition, StrategyMessageParts } from "./types";
 import type { CustomerBehaviorTraits } from "../services/behaviorTraits";
 
-// Ordered by descending priority. promotionalBlast has score 1 so it only
-// wins as a last-resort fallback when no targeted strategy applies.
 export const STRATEGIES = [
 	habitBuilderStrategy,
 	routineRescuerStrategy,

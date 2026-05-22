@@ -30,7 +30,7 @@ async function loadLatestOrderContext(
 	}
 
 	const locationIds = locations.map((location) => Number(location.location_id));
-	
+
 	if (!locationIds.length) return null;
 
 	const { data: orderData, error: orderError } = await supabase
@@ -139,9 +139,6 @@ export const promotionalBlastStrategy: StrategyDefinition = {
 	description:
 		"Manually triggered blast that sends a specific promotion to all subscribed customers.",
 	evaluate(): StrategyEligibility {
-		// Always eligible as a last-resort fallback. Score 1 ensures targeted
-		// strategies (habitBuilder, routineRescuer) always win when applicable.
-		// Blast runs reach this via overrideId and never depend on score.
 		return { eligible: true, score: 1 };
 	},
 	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {

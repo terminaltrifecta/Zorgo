@@ -10,7 +10,7 @@ import type {
 } from "../../engine/types";
 
 export const triggerConfig: SkillTriggerConfig = {
-	cron: "0 13 * * *",
+	cron: "0 16 * * *",
 };
 
 export async function onTrigger(
@@ -18,7 +18,7 @@ export async function onTrigger(
 ): Promise<SkillTriggerOutput[]> {
 	const { supabase, franchiseId } = context;
 
-	const dryRun = (process.env.MESSAGING_DRY_RUN || "true") === "true";
+	const dryRun = (process.env.MESSAGING_DRY_RUN ?? "true") === "true";
 
 	const request: CreateMarketerRunRequest = {
 		franchiseId,
