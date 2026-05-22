@@ -50,8 +50,8 @@ export async function registerFanOutWorker() {
 
 async function handleRunFanout(payload: PersonalMarketerRunJob) {
 	const { runId, franchiseId, requestedStrategyId, promotionId } = payload;
-	const dryRun =
-		(process.env.MESSAGING_DRY_RUN ?? "true") === "true" || payload.dryRun;
+
+	const dryRun = (process.env.MESSAGING_DRY_RUN ?? "true") === "true";
 	const isBlast = payload.source === "blast";
 
 	console.log(

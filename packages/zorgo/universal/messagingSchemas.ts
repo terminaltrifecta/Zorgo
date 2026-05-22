@@ -81,7 +81,7 @@ export const CreateMarketerRunBodySchema = z
 		strategyId: z.string().min(1).nullable().default(null),
 		override: z.record(z.string(), z.unknown()).nullable().default(null),
 		promotionId: z.number().int().nullable().default(null),
-		dryRun: z.boolean().default(true),
+		dryRun: z.boolean().default(false),
 	})
 	.strict()
 	.superRefine((data, ctx) => {
@@ -94,7 +94,7 @@ export const CreateMarketerRunBodySchema = z
 		}
 	});
 
-	export type CreateMarketerRunRequest = z.input<
+export type CreateMarketerRunRequest = z.input<
 	typeof CreateMarketerRunBodySchema
 >;
 

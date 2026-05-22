@@ -139,8 +139,10 @@ export const promotionalBlastStrategy: StrategyDefinition = {
 	description:
 		"Manually triggered blast that sends a specific promotion to all subscribed customers.",
 	evaluate(): StrategyEligibility {
-		// Always eligible — blast targeting is handled at the run level, not per-customer.
-		return { eligible: true, score: 999 };
+		// Always eligible as a last-resort fallback. Score 1 ensures targeted
+		// strategies (habitBuilder, routineRescuer) always win when applicable.
+		// Blast runs reach this via overrideId and never depend on score.
+		return { eligible: true, score: 1 };
 	},
 	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
 		const promotionId = context.promotionId;
