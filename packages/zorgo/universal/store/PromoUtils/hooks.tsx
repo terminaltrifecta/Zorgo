@@ -1,7 +1,7 @@
 
 import { useMetric } from "../TelemetryStore";
 import { MetricRequestParams } from "../TelemetryStore";
-import { MessageResult } from "@shared/interfaces";
+import { Promotion, Platforms, MessageResult } from "../../interfaces";
 import { useMemo } from "react";
 
 export function useGetOutboundMessages(
