@@ -1,0 +1,12 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index 88a75f25e74d17e207024ff08da353129a5c87f8..ade3a97cee8e054e30679df9c8ece51741da3460 100755
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -45,6 +45,7 @@ android {
+     }
+     lintOptions {
+         disable 'GradleCompatible'
++        disable 'KotlinNullnessAnnotation'
+     }
+     compileOptions {
+         sourceCompatibility JavaVersion.VERSION_1_8
