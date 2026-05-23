@@ -11,11 +11,12 @@ import {
 } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { CartStore, useGetMenu } from "@zorgo/universal";
+import { CartStore, PromotionStore, useGetMenu } from "@zorgo/universal";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import OptionButton from "./_components/OptionButton";
 import {
     NavArrowDownSolid,
+    NavArrowRight,
     NavArrowUpSolid,
     TrashSolid,
 } from "iconoir-react-native";
@@ -28,10 +29,12 @@ import {
     Rule,
     RuleComponent,
     RuleItem,
+    Promotion,
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
 import { KeyboardAwareScreen } from "../EmployeeInputComponents/KeyboardAwareScreen";
 import { VariantPriceLabel } from "../VariantPriceLabel";
+import { openPromoCatalogModal } from "../ModalMounter";
 
 interface RuleSelectionModalProps {
     baseItemId?: number;
@@ -45,6 +48,7 @@ interface RuleSelectionWorkingData {
     baseItemId?: number;
     selectedVariantId: number | null;
     workingItem: OrderItem | null;
+    overridePromo?: Promotion | null;
 }
 
 const CUSTOMIZATION_FOOTER_HEIGHT = 112;
@@ -88,6 +92,7 @@ export default function RuleSelectionModal({
     const addItem = CartStore((s) => s.addItem);
     const updateItem = CartStore((s) => s.updateItem);
     const removeItem = CartStore((s) => s.removeItem);
+    const liveCartItems = CartStore((s) => s.workingOrder.items);
     const { height } = useWindowDimensions();
     const [keyboardHeight, setKeyboardHeight] = useState(0);
 
@@ -152,13 +157,20 @@ export default function RuleSelectionModal({
         return p ? createWorkingItem(variant, p) : null;
     });
 
+    // Derived directly from workingData. goBack() preserves parent workingData when
+    // dismissing dialogs, and onSelect writes to the parent stack slot (index=1), so
+    // this value survives opening/closing PromoCatalogModal without local state.
+    const overridePromo: Promotion | null | undefined =
+        saved && "overridePromo" in saved ? saved.overridePromo : undefined;
+
     useEffect(() => {
         setWorkingData({
             baseItemId,
             selectedVariantId,
             workingItem,
+            overridePromo,
         } satisfies RuleSelectionWorkingData);
-    }, [baseItemId, selectedVariantId, setWorkingData, workingItem]);
+    }, [baseItemId, overridePromo, selectedVariantId, setWorkingData, workingItem]);
 
     // Auto-select the only variant (or re-sync when menu loads)
     useEffect(() => {
@@ -266,6 +278,20 @@ export default function RuleSelectionModal({
         });
     }, [variant, workingItem]);
 
+    const displayedPromo = useMemo<Promotion | null>(() => {
+        if (overridePromo !== undefined) return overridePromo;
+        const activePromotions = PromotionStore.getState().activePromotions;
+        // In edit mode, read applied_promo_id from the live CartStore item so that
+        // wipeItemPromos() (called when an order-level promo is applied) is reflected
+        // immediately — the existingItem prop is stale from modal-open time.
+        const liveAppliedPromoId =
+            editMode && editIndex != null
+                ? liveCartItems[editIndex]?.applied_promo_id
+                : existingItem?.applied_promo_id;
+        const promoId = liveAppliedPromoId ?? variant?.active_promo_id;
+        return activePromotions.find((p) => p.id === promoId) ?? null;
+    }, [overridePromo, editMode, editIndex, liveCartItems, existingItem?.applied_promo_id, variant?.active_promo_id]);
+
     // Handle rule selection (component or item)
     const handleRuleSelection = (
         rule: Rule,
@@ -354,10 +380,12 @@ export default function RuleSelectionModal({
 
     const handleAddToCart = () => {
         if (!workingItem || !isValid) return;
-        close(); // must close before addItem so checkBestPromo's modal isn't immediately cleared
-        editMode && editIndex !== undefined
-            ? updateItem(workingItem, editIndex)
-            : addItem(workingItem);
+        close();
+        if (editMode && editIndex !== undefined) {
+            updateItem(workingItem, editIndex, overridePromo);
+        } else {
+            addItem(workingItem, overridePromo);
+        }
     };
 
     const handleDeleteFromCart = useCallback(() => {
@@ -650,48 +678,97 @@ export default function RuleSelectionModal({
                         multiline
                     />
                 </View>
+
+                {/* Promotion selector */}
+                <View style={styles.section}>
+                    <Text className="text-white/60 text-xs font-semibold uppercase tracking-widest mb-3">
+                        Promotion
+                    </Text>
+                    <AnimatedButton
+                        className={`flex-row items-center gap-3 px-4 py-3 rounded-xl border-2 ${
+                            displayedPromo
+                                ? "bg-primary border-primary"
+                                : "border-faintWhite"
+                        }`}
+                        onPress={() =>
+                            openPromoCatalogModal({
+                                currentPromoId: displayedPromo?.id,
+                                itemContext: workingItem
+                                    ? {
+                                        baseItemId: workingItem.base_item_id,
+                                        itemId: workingItem.item_id,
+                                        categoryId: workingItem.category_id,
+                                    }
+                                    : undefined,
+                                workingItem: workingItem ?? undefined,
+                                onSelect: (promo) => {
+                                    const store = useModalStore.getState();
+                                    const ruleIdx = store.stack.findIndex(m => m.type === "RULE_SELECTION_MODAL");
+                                    if (ruleIdx < 0) return;
+                                    const parentData = store.stack[ruleIdx]?.workingData ?? {};
+                                    store.setWorkingData({ ...parentData, overridePromo: promo }, store.stack.length - 1 - ruleIdx);
+                                },
+                            })
+                        }
+                    >
+                        <Text
+                            className={`text-base font-bold flex-1 ${displayedPromo ? "text-primaryText" : "text-white/70"}`}
+                        >
+                            {displayedPromo ? displayedPromo.name : "No promotion"}
+                        </Text>
+                        <NavArrowRight
+                            width={14}
+                            height={14}
+                            color={displayedPromo ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.3)"}
+                            strokeWidth={2}
+                        />
+                    </AnimatedButton>
+                </View>
                 </KeyboardAwareScreen>
             </View>
 
             {/* Footer */}
             <View
-                className="bg-darkerBg flex-row gap-4 px-4 items-center border-t border-faintWhite"
+                className="bg-darkerBg px-4 border-t border-faintWhite"
                 style={{ height: CUSTOMIZATION_FOOTER_HEIGHT }}
             >
-                <Text className="text-white text-3xl font-semibold flex-1 ml-4">
-                    {workingItem?.name}
-                </Text>
+                {/* Row 1: name + controls */}
+                <View className="flex-row gap-4 items-center flex-1">
+                    <Text className="text-white text-3xl font-semibold flex-1 ml-4">
+                        {workingItem?.name}
+                    </Text>
 
-                {/* count control */}
-                <Incrementer
-                    workingItem={workingItem}
-                    setWorkingItem={(item) => setWorkingItem(item)}
-                    onDelete={
-                        editMode && editIndex != null
-                            ? handleDeleteFromCart
-                            : undefined
-                    }
-                />
-                <AnimatedButton
-                    className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50"}`}
-                    onPress={handleAddToCart}
-                    style={{ elevation: 10 }}
-                >
-                    <View className="flex-row items-center gap-2">
-                        <Text className="text-white text-xl font-semibold">
-                            {editMode ? "Update" : "Add to Cart"} $
-                            {(displayPrice / 100).toFixed(2)}
-                        </Text>
-                        {hasDiscountedDisplayPrice ? (
-                            <Text
-                                className="text-white text-base font-semibold opacity-60"
-                                style={{ textDecorationLine: "line-through" }}
-                            >
-                                ${(originalPrice / 100).toFixed(2)}
+                    {/* count control */}
+                    <Incrementer
+                        workingItem={workingItem}
+                        setWorkingItem={(item) => setWorkingItem(item)}
+                        onDelete={
+                            editMode && editIndex != null
+                                ? handleDeleteFromCart
+                                : undefined
+                        }
+                    />
+                    <AnimatedButton
+                        className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50"}`}
+                        onPress={handleAddToCart}
+                        style={{ elevation: 10 }}
+                    >
+                        <View className="flex-row items-center gap-2">
+                            <Text className="text-white text-xl font-semibold">
+                                {editMode ? "Update" : "Add to Cart"} $
+                                {(displayPrice / 100).toFixed(2)}
                             </Text>
-                        ) : null}
-                    </View>
-                </AnimatedButton>
+                            {hasDiscountedDisplayPrice ? (
+                                <Text
+                                    className="text-white text-base font-semibold opacity-60"
+                                    style={{ textDecorationLine: "line-through" }}
+                                >
+                                    ${(originalPrice / 100).toFixed(2)}
+                                </Text>
+                            ) : null}
+                        </View>
+                    </AnimatedButton>
+                </View>
             </View>
         </View>
     );

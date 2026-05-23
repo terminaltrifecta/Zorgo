@@ -1,14 +1,15 @@
 import { View, Pressable, StyleSheet } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import RuleSelectionModal from "./modals/RuleComponentsModal";
-import PromoChangeModal from "./modals/PromoChangeModal";
+import ConfirmationModal, { ConfirmationModalProps } from "./modals/ConfirmationModal";
+import PromoCatalogModal, { PromoCatalogModalProps } from "./modals/PromoCatalogModal";
 import { ItemVariant, Customer, Promotion } from "@zorgo/universal/interfaces";
 import Receipt from "@zorgo/native/components/Receipt";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
 import PhoneInputModal from "./modals/PhoneInputModal";
 import NameInputModal from "./modals/NameInputModal";
 import NewOrderModal from "./modals/NewOrderModal";
-import { ReceiptStore } from "@zorgo/universal";
+import { CartStore, ReceiptStore, calculatePromoDiscount } from "@zorgo/universal";
 import BackButton from "./BackButton";
 import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
 import { Order } from "@zorgo";
@@ -16,6 +17,8 @@ import { Order } from "@zorgo";
 interface ModalConfig {
     title?: string;
     Component: React.ComponentType<any>;
+    /** When true the dialog card auto-sizes to content instead of filling 80% of the screen. */
+    compact?: true;
 }
 
 const MODAL_CONFIG: Record<string, ModalConfig> = {
@@ -36,10 +39,6 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
         title: "Customer Name",
         Component: NameInputModal,
     },
-    PROMO_CHANGE_MODAL: {
-        title: "Promotion available",
-        Component: PromoChangeModal,
-    },
     ORDER_INFO: {
         Component: OrderInfoContent,
     },
@@ -48,7 +47,15 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
     },
     NEW_ORDER_MODAL: {
         Component: NewOrderModal,
-    }
+    },
+    CONFIRMATION_MODAL: {
+        Component: ConfirmationModal,
+        compact: true,
+    },
+    PROMO_CATALOG_MODAL: {
+        title: "Select Promotion",
+        Component: PromoCatalogModal,
+    },
 };
 
 // ── Openers ───────────────────────────────────────────────────────────────────
@@ -129,10 +136,46 @@ export function openNameInputModal(
     });
 }
 
-export function openPromoChangeModal(promotion: Promotion) {
+export function openConfirmationModal(props: ConfirmationModalProps) {
     useModalStore.getState().openModal({
-        type: "PROMO_CHANGE_MODAL",
-        props: { promotion },
+        type: "CONFIRMATION_MODAL",
+        props,
+        displayStyle: "dialog",
+    });
+}
+
+export function openPromoCatalogModal(props: PromoCatalogModalProps) {
+    useModalStore.getState().openModal({
+        type: "PROMO_CATALOG_MODAL",
+        props,
+        displayStyle: "dialog",
+    });
+}
+
+export function openPromoChangeModal(promotion: Promotion) {
+    const savingsCents = calculatePromoDiscount(
+        promotion,
+        CartStore.getState().workingOrder,
+        new Date(),
+    );
+    const current = CartStore.getState().selectedPromotion;
+
+    openConfirmationModal({
+        header: "Better offer available",
+        subtitle: promotion.name,
+        description: current ? `Replaces: ${current.name}` : undefined,
+        badge: savingsCents > 0 ? `Save $${(savingsCents / 100).toFixed(2)}` : undefined,
+        buttonLayout: "column",
+        confirmText: "Apply promotion",
+        rejectText: "No thanks",
+        onConfirm: () => {
+            CartStore.getState().applyOrderPromotion(promotion);
+        },
+        onReject: () => {
+            if (promotion.id != null) {
+                CartStore.getState().dismissPromo(promotion.id);
+            }
+        },
     });
 }
 
@@ -158,12 +201,17 @@ export function ModalMounter() {
     if (!isOpen || !currentModal || !Component || !config) return null;
 
     if (currentModal.displayStyle === "dialog") {
+        const cardStyle = config.compact ? styles.compactDialogCard : styles.dialogCard;
+        const handleBackdropPress = () => {
+            currentModal.props?.onReject?.();
+            close();
+        };
         return (
             <View style={styles.dialogOverlay}>
-                <Pressable style={StyleSheet.absoluteFill} onPress={close} />
+                <Pressable style={StyleSheet.absoluteFill} onPress={handleBackdropPress} />
                 <Pressable
                     className="bg-darkerBg rounded-2xl border-2 border-[rgba(255,255,255,0.25)] overflow-hidden"
-                    style={styles.dialogCard}
+                    style={cardStyle}
                     onPress={(e) => e.stopPropagation()}>
                     <Component {...currentModal.props} />
                 </Pressable>
@@ -204,5 +252,9 @@ const styles = StyleSheet.create({
     dialogCard: {
         width: "80%",
         height: "80%",
+    },
+    compactDialogCard: {
+        width: "80%",
+        maxWidth: 480,
     },
 });

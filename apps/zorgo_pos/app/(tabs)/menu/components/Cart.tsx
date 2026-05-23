@@ -1,11 +1,12 @@
 import "../../../../global.css";
 import { Text, View, FlatList } from "react-native";
 import { useCallback, useMemo } from "react";
-import { CartStore, MenuStore, OrderItem } from "@zorgo/universal";
+import { CartStore, MenuStore, OrderItem, Promotion } from "@zorgo/universal";
 import { calculatePromoDiscount } from "@zorgo/universal/utils/priceUtils";
-import { openEditItemModal } from "../../../components/ModalMounter";
-import { Cart as CartIcon } from "iconoir-react-native";
+import { openEditItemModal, openPromoCatalogModal } from "../../../components/ModalMounter";
+import { Cart as CartIcon, NavArrowRight } from "iconoir-react-native";
 import { ItemRow } from "./ItemRow";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export default function Cart() {
 	const cartItems = CartStore((state) => state.workingOrder.items);
@@ -115,25 +116,80 @@ export default function Cart() {
 				)}
 			</View>
 
-			{/* render at the bottom of the cart view */}
-			{totalItemDiscount > 0 && (
-				<View className="flex-row justify-between items-center mt-2 pt-3 border-t border-faintWhite">
-					<Text className="text-white/70 text-sm font-medium">Item discounts:</Text>
-					<Text className="text-primaryText text-sm font-semibold">
-						−${(totalItemDiscount / 100).toFixed(2)}
-					</Text>
-				</View>
-			)}
-			{promoDiscount > 0 && selectedPromotion ? (
-				<View className="flex-row justify-between items-center mt-2 pt-3 border-t border-faintWhite">
-					<Text className="text-white/70 text-sm font-medium">
-						Promotion discount:
-					</Text>
-					<Text className="text-primaryText text-sm font-semibold">
-						−${(promoDiscount / 100).toFixed(2)}
-					</Text>
+		{/* Promo + discount group */}
+		{cartItems.length > 0 ? (
+			<View className="mt-2 pt-3 border-t border-faintWhite">
+				<PromoIndicatorButton
+					selectedPromotion={selectedPromotion}
+					promoDiscount={promoDiscount}
+					totalItemDiscount={totalItemDiscount}
+					hasActiveItemPromos={totalItemDiscount > 0 && !selectedPromotion}
+				/>
+			</View>
+		) : null}
+		</View>
+	);
+}
+
+function PromoIndicatorButton({
+	selectedPromotion,
+	promoDiscount,
+	totalItemDiscount,
+	hasActiveItemPromos,
+}: {
+	selectedPromotion: Promotion | undefined;
+	promoDiscount: number;
+	totalItemDiscount: number;
+	hasActiveItemPromos: boolean;
+}) {
+	const handlePress = () => {
+		openPromoCatalogModal({
+			currentPromoId: selectedPromotion?.id,
+			hasActiveItemPromos,
+			onSelect: (promo) => {
+				CartStore.getState().overrideOrderPromotion(promo);
+			},
+		});
+	};
+
+	let leftText: string;
+	let leftClassName: string;
+	let rightText: string | null = null;
+	let rightClassName: string = "";
+
+	if (selectedPromotion) {
+		leftText = selectedPromotion.name;
+		leftClassName = "text-white text-sm font-semibold";
+		if (promoDiscount > 0) {
+			rightText = `−$${(promoDiscount / 100).toFixed(2)}`;
+			rightClassName = "text-primary text-sm font-semibold";
+		}
+	} else if (hasActiveItemPromos) {
+		leftText = "Item discounts";
+		leftClassName = "text-white text-sm font-semibold";
+		rightText = `−$${(totalItemDiscount / 100).toFixed(2)}`;
+		rightClassName = "text-primary text-sm font-semibold";
+	} else {
+		leftText = "Promotion";
+		leftClassName = "text-xs font-semibold uppercase tracking-widest text-white/30";
+		rightText = "Add";
+		rightClassName = "text-white/25 text-sm";
+	}
+
+	return (
+		<AnimatedButton
+			className="flex-row items-center justify-between px-1 py-0.5"
+			onPress={handlePress}
+		>
+			<Text className={leftClassName}>{leftText}</Text>
+			{rightText ? (
+				<View className="flex-row items-center gap-1">
+					<Text className={rightClassName}>{rightText}</Text>
+					{!selectedPromotion && !hasActiveItemPromos && (
+						<NavArrowRight width={11} height={11} color="rgba(255,255,255,0.2)" strokeWidth={2} />
+					)}
 				</View>
 			) : null}
-		</View>
+		</AnimatedButton>
 	);
 }
