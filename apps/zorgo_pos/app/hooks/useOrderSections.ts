@@ -17,8 +17,9 @@ export const isOrderPaid = (order: Order): boolean =>
 const byDateDesc = (a: Order, b: Order) =>
     new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime();
 
-/** COMPLETED (2): kitchen / POS finished; excluded from Active tab. */
-export const isOrderCompleted = (order: Order): boolean => order.order_status === 2;
+/** COMPLETED (2) or KITCHEN_DONE (9): finished; excluded from Active tab. */
+export const isOrderCompleted = (order: Order): boolean =>
+    order.order_status === 2 || order.order_status === 9;
 
 /**
  * Returns orders split for the home Active/Past tabs: Active = not yet COMPLETED (2);

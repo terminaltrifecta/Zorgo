@@ -3,16 +3,19 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
+import { Settings } from 'lucide-react';
 import OrderCard from '@/components/OrderCard';
 import ItemsSidebar from '@/components/ItemsSidebar';
 import Clock from '@/components/Clock';
-import { mockOrders } from '@/lib/mockOrders';
+import Activation from '@/components/Activation';
 import useOrderStore from '@zorgo/universal/store/OrderStore';
+import { useKdsBoot } from '@/lib/useKdsBoot';
 
 export default function Home() {
   const router = useRouter();
+  const boot = useKdsBoot();
   const orders = useOrderStore((state) => state.orders);
-  const completeOrder = useOrderStore((state) => state.completeOrder);
+  const kitchenComplete = useOrderStore((state) => state.kitchenComplete);
   
   const [showToast, setShowToast] = useState(false);
   const [twoRowLayout, setTwoRowLayout] = useState(false);
@@ -22,12 +25,8 @@ export default function Home() {
   interface itemStateDict {
     [key: number]: boolean[];
   }
-  const completedTemp:itemStateDict = {};
-  for(let i of orders){
-    const cur = [];
-    for(let j of i.items) cur.push(false);
-    completedTemp[i.order_id] = cur;
-  }
+  const completedTemp: itemStateDict = {};
+  for (const i of orders) completedTemp[i.order_id] = i.items.map(() => false);
 
   const [itemsCompleted, setItemsCompleted] = useState(completedTemp);
   const toggleItemComplete = (orderId:number, itemInd:number) =>{
@@ -55,51 +54,31 @@ export default function Home() {
   }, [twoRowLayout]);
 
   const handleRemoveOrder = (orderId: number) => {
-    void completeOrder(orderId);
-
-    // play the little check mark sound
-    const audio = new Audio('/static/Material design check mark with modern UI confirmation.wav');
-    audio.play().catch(err => console.error('Error playing sound:', err));
-
-    // show the "order complete" toast
+    void kitchenComplete(orderId);
     setShowToast(true);
     setTimeout(() => setShowToast(false), 2000);
   };
 
+  if (boot.status === 'loading') {
+    return <div className="h-screen flex items-center justify-center bg-primaryBg text-white/70">Loading…</div>;
+  }
+  if (boot.status === 'activation_required' || boot.status === 'error') {
+    return <Activation activation={boot.activation} error={boot.error} onStart={boot.startActivation} />;
+  }
+
   return (
-    <div className="h-screen flex bg-gray-200">
-      {/* left side where the orders show up */}
+    <div className="h-screen flex bg-primaryBg text-white">
       <div className="flex-1 flex flex-col min-w-0">
-        {/* clock and settings button at the top */}
         <div className="flex justify-between items-center p-6 pb-4">
           <Clock />
-          <motion.button
+          <button
+            type="button"
             onClick={() => router.push('/settings')}
-            className="w-14 h-14 bg-white rounded-2xl shadow-md flex items-center justify-center"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+            className="w-12 h-12 rounded-xl bg-lighterBg border border-white/10 hover:border-white/30 flex items-center justify-center transition-colors"
+            aria-label="Settings"
           >
-            <svg
-              className="w-7 h-7 text-gray-700"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-              />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-              />
-            </svg>
-          </motion.button>
+            <Settings className="w-5 h-5 text-white/80" />
+          </button>
         </div>
 
         {/* all the order cards go here */}
@@ -112,14 +91,10 @@ export default function Home() {
                   <motion.div
                     key={order.order_id}
                     layout
-                    initial={{ opacity: 0, scale: 0.9, x: -20 }}
-                    animate={{ opacity: 1, scale: 1, x: 0 }}
-                    exit={{ opacity: 0, scale: 0.9, x: -20 }}
-                    transition={{
-                      duration: 0.15,
-                      ease: [0.16, 1, 0.3, 1],
-                      layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-                    }}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 8 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
                   >
                     <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} />
                   </motion.div>
@@ -138,14 +113,10 @@ export default function Home() {
                     <motion.div
                       key={order.order_id}
                       layout
-                      initial={{ opacity: 0, scale: 0.9, y: -20 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, y: -20 }}
-                      transition={{
-                        duration: 0.15,
-                        ease: [0.16, 1, 0.3, 1],
-                        layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-                      }}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
                       className="h-full"
                     >
                       <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
@@ -163,14 +134,10 @@ export default function Home() {
                     <motion.div
                       key={order.order_id}
                       layout
-                      initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                      transition={{
-                        duration: 0.15,
-                        ease: [0.16, 1, 0.3, 1],
-                        layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-                      }}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
                       className="h-full"
                     >
                       <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
@@ -186,13 +153,21 @@ export default function Home() {
       {/* right side showing what items are needed */}
       <ItemsSidebar orders={orders} completed={itemsCompleted}/>
 
-      {showToast && (
-        <div className="toast toast-center toast-bottom">
-          <div className="bg-gray-700 text-white px-6 py-3 rounded-lg shadow-lg">
-            <span className="text-center block">Order Complete</span>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {showToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.2 }}
+            className="fixed left-1/2 -translate-x-1/2 bottom-6 z-50"
+          >
+            <div className="bg-lighterBg border border-white/10 text-white px-6 py-3 rounded-xl shadow-2xl">
+              Order Complete
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -6,6 +6,44 @@ import { authMiddleware } from "../middleware/auth";
 
 const router = express.Router();
 
+// Tiny in-memory sliding-window rate limiter.
+// keyFn -> bucket; reset every windowMs; returns middleware that 429s on overflow.
+// Per-process only (no Redis); good enough for single-instance deployments and a
+// real ceiling against replay/brute-force without dragging in an extra dep.
+function rateLimit(opts: {
+	windowMs: number;
+	max: number;
+	keyFn: (req: express.Request) => string;
+}) {
+	const buckets = new Map<string, { count: number; resetAt: number }>();
+	return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+		const key = opts.keyFn(req);
+		const now = Date.now();
+		const bucket = buckets.get(key);
+		if (!bucket || bucket.resetAt < now) {
+			buckets.set(key, { count: 1, resetAt: now + opts.windowMs });
+			return next();
+		}
+		bucket.count += 1;
+		if (bucket.count > opts.max) {
+			return res.status(429).json({ error: "Too many requests" });
+		}
+		return next();
+	};
+}
+
+const credentialsRateLimit = rateLimit({
+	windowMs: 60_000,
+	max: 10,
+	keyFn: (req) => `creds:${req.body?.androidId ?? req.ip}`,
+});
+
+const activationRateLimit = rateLimit({
+	windowMs: 60_000,
+	max: 5,
+	keyFn: (req) => `activate:${req.ip}`,
+});
+
 const activationStatuses = ["pending", "approved", "rejected", "claimed"] as const;
 
 const requestActivationSchema = z.object({
@@ -37,27 +75,16 @@ const updateDeviceAccessSchema = z.object({
 
 type ActivationStatus = (typeof activationStatuses)[number];
 
-function getDeviceAuthSecret(): string {
-	const secret = process.env.DEVICE_AUTH_SECRET;
-	if (!secret) {
-		throw new Error("DEVICE_AUTH_SECRET must be configured");
-	}
-	return secret;
-}
-
 function hashDeviceSecret(deviceSecret: string): string {
 	return crypto.createHash("sha256").update(deviceSecret).digest("hex");
 }
 
+// Email is stable per device; password rotates each /credentials call.
+// 32 bytes -> 64 hex chars; Supabase/bcrypt rejects passwords > 72 chars.
 function deriveDeviceCredentials(deviceId: number) {
-	const password = crypto
-		.createHmac("sha256", getDeviceAuthSecret())
-		.update(`device:${deviceId}`)
-		.digest("hex");
-
 	return {
 		email: `device-${deviceId}@zorgotech.internal`,
-		password,
+		password: crypto.randomBytes(32).toString("hex"),
 	};
 }
 
@@ -329,7 +356,7 @@ function resolveDeviceHomeLocationId(input: {
 	return input.existingDevice?.location_id ?? input.approvedLocationId;
 }
 
-router.post("/activate/request", async (req, res) => {
+router.post("/activate/request", activationRateLimit, async (req, res) => {
 	try {
 		const body = requestActivationSchema.parse(req.body);
 		const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
@@ -644,7 +671,52 @@ router.delete("/devices/:deviceId/access/:locationId", authMiddleware, async (re
 	}
 });
 
-router.post("/credentials", async (req, res) => {
+// Kill switch: flips devices.active = false AND invalidates the Supabase session so
+// in-flight JWTs/refresh-tokens stop working immediately. /credentials already refuses
+// inactive devices, so an attacker can't re-fetch new creds either.
+router.post("/devices/:deviceId/deactivate", authMiddleware, async (req, res) => {
+	try {
+		const deviceId = z.coerce.number().int().positive().parse(req.params.deviceId);
+		const auth = (req as any).auth as { locationIds: number[] };
+
+		const { data: device, error: lookupError } = await supabase
+			.from("devices")
+			.select("device_id, location_id, auth_user_id, active")
+			.eq("device_id", deviceId)
+			.maybeSingle();
+
+		if (lookupError || !device) {
+			return res.status(404).json({ error: "Device not found" });
+		}
+
+		if (!auth.locationIds.includes(device.location_id)) {
+			return res.status(403).json({ error: "Not authorized for this location" });
+		}
+
+		const { error: updateError } = await supabase
+			.from("devices")
+			.update({ active: false })
+			.eq("device_id", deviceId);
+		if (updateError) throw new Error(updateError.message);
+
+		if (device.auth_user_id) {
+			// Best-effort: revoke active sessions. We don't fail the request if this errors —
+			// the device is already inactive, so /credentials will refuse new logins.
+			const { error: signOutError } = await supabase.auth.admin.signOut(device.auth_user_id);
+			if (signOutError) {
+				console.warn("[device-auth] admin.signOut failed:", signOutError.message);
+			}
+		}
+
+		return res.json({ ok: true });
+	} catch (error) {
+		return res.status(400).json({
+			error: error instanceof Error ? error.message : "Failed to deactivate device",
+		});
+	}
+});
+
+router.post("/credentials", credentialsRateLimit, async (req, res) => {
 	try {
 		const body = credentialsSchema.parse(req.body);
 		const { data: device, error } = await supabase

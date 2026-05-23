@@ -16,8 +16,7 @@ export const AGENT_URL = process.env.NODE_ENV === "production"
 
 export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
-	: "https://railway.zorgotech.com";
-
+	: "http://localhost:4000";
 
 /** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
@@ -44,6 +43,8 @@ export const ORDER_STORE_CONSTANTS = {
 		COMPLETED: 2,
 		PAID: 6,
 		PARTIALLY_PAID: 7,
+		/** KDS bump terminal -> POS treats as past-order. */
+		KITCHEN_DONE: 9,
 	},
 	POS_METHOD_ID: 3,
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */

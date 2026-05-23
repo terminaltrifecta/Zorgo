@@ -243,6 +243,17 @@ export const InteractionSchema = z
 export type Interaction = z.infer<typeof InteractionSchema>;
 
 // =================================================================
+// Per-device settings (devices.settings JSONB column)
+// =================================================================
+// KDS-only today; add other surfaces' settings here as they need persistence.
+export const KdsDeviceSettingsSchema = z.object({
+	autoPrint: z.boolean().default(true),
+	printSize: z.number().int().min(8).max(24).default(12),
+	printerIndex: z.number().int().min(0).default(0),
+});
+export type KdsDeviceSettings = z.infer<typeof KdsDeviceSettingsSchema>;
+
+// =================================================================
 // Metrics
 // =================================================================
 export * from "./metricSchemas";

@@ -1,32 +1,68 @@
 'use client';
 
+// Settings panel. Surfaces mirror ztech management-page rhythm: section label ->
+// rounded card with hairline dividers. Toggle is a Headless UI Switch (same as ToggleRow).
+
 import { useRouter } from 'next/navigation';
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import SettingsToggle from '@/components/SettingsToggle';
-import SettingsNumberInput from '@/components/SettingsNumberInput';
+import { useState, useEffect } from 'react';
+import { Switch } from '@headlessui/react';
+import { X } from 'lucide-react';
+import { supabase } from '@zorgo/universal/utils/supabase';
 import Clock from '@/components/Clock';
+import { useDeviceSettings } from '@/lib/useDeviceSettings';
+
+function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <Switch
+      checked={checked}
+      onChange={onChange}
+      className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors border border-white/10 ${checked ? 'bg-white/20' : 'bg-lighterBg/60'}`}
+    >
+      <span
+        className={`inline-block h-5 w-5 transform rounded-full transition-transform shadow-xl ${checked ? 'translate-x-6 bg-white' : 'translate-x-1 bg-white/60'}`}
+      />
+    </Switch>
+  );
+}
+
+function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="w-full max-w-[800px] mx-auto mt-10">
+      <p className="text-xs font-semibold uppercase tracking-widest text-white/40 mb-3 px-1">{title}</p>
+      <div className="bg-lighterBg border border-white/5 rounded-2xl divide-y divide-white/5">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, right }: { label: string; right: React.ReactNode }) {
+  return (
+    <div className="flex justify-between items-center px-5 py-4">
+      <span className="text-base font-medium text-white/85">{label}</span>
+      {right}
+    </div>
+  );
+}
 
 export default function Settings() {
   const router = useRouter();
-
-  const [autoPrint, setAutoPrint] = useState(true);
-  const [printSize, setPrintSize] = useState(12);
-
+  // Operational prefs persist on devices.settings (visible to ops in ztech).
+  const [deviceId, setDeviceId] = useState<number | null>(null);
+  const { settings, update } = useDeviceSettings(deviceId);
+  // Personal prefs stay client-local — no value in roundtripping to the DB.
   const [orderChime, setOrderChime] = useState(true);
   const [changeMadeChime, setChangeMadeChime] = useState(true);
-
   const [twoRowLayout, setTwoRowLayout] = useState(false);
+  const printers = ['Printer 1', 'Printer 2', 'Printer 3'];
 
-  const printers = ["Printer 1", "Printer 2", "Printer 3"];
-  const [printerIndex, setPrinterIndex] = useState(0);
-
-  // Load and save two-row layout setting
   useEffect(() => {
+    void supabase.auth.getUser().then(({ data }) => {
+      const id = data.user?.user_metadata?.device_id;
+      if (typeof id === 'number') setDeviceId(id);
+    });
     const saved = localStorage.getItem('twoRowLayout');
-    if (saved !== null) {
-      setTwoRowLayout(saved === 'true');
-    }
+    if (saved !== null) setTwoRowLayout(saved === 'true');
   }, []);
 
   useEffect(() => {
@@ -34,154 +70,63 @@ export default function Settings() {
   }, [twoRowLayout]);
 
   return (
-    <>
-
-    <div className="h-screen flex bg-gray-200">
-      <div className="flex-1 overflow-y-auto pb-20">
-
+    <div className="h-screen flex bg-primaryBg text-white">
+      <div className="flex-1 overflow-y-auto pb-16">
         <div className="flex justify-between items-center p-6 pb-4">
-            <Clock />
-            <motion.button
+          <Clock />
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="w-12 h-12 rounded-xl bg-lighterBg border border-white/10 hover:border-white/30 flex items-center justify-center transition-colors"
+            aria-label="Close settings"
+          >
+            <X className="w-5 h-5 text-white/80" />
+          </button>
+        </div>
 
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-              onClick={() => router.back()}
-              className="w-14 h-14 bg-white rounded-2xl shadow-md flex items-center justify-center"
-             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="rgb(75,75,100)" strokeLinecap="round" strokeWidth="3" d="M20 20L4 4m16 0L4 20"/></svg>
-             </motion.button>
-                 
-                  
-              </div>
+        <SectionCard title="Printing">
+          <Row label="Auto Print" right={<Toggle checked={settings.autoPrint} onChange={(v) => update('autoPrint', v)} />} />
+          <Row
+            label="Print Size"
+            right={
+              <input
+                type="number"
+                value={settings.printSize}
+                onChange={(e) => update('printSize', parseInt(e.target.value) || 12)}
+                className="w-20 h-10 text-center text-base font-semibold bg-darkerBg border border-white/10 rounded-lg text-white tabular-nums"
+              />
+            }
+          />
+        </SectionCard>
 
-        <AnimatePresence mode="popLayout">
+        <SectionCard title="Printer">
+          {printers.map((p, i) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => update('printerIndex', i)}
+              className="w-full text-left px-5 py-4 flex justify-between items-center hover:bg-white/[0.03] transition-colors"
+            >
+              <span className="text-base font-medium text-white/85">{p}</span>
+              <span className={`text-sm font-medium ${i === settings.printerIndex ? 'text-emerald-400' : 'text-white/40'}`}>
+                {i === settings.printerIndex ? 'Connected' : 'Not Connected'}
+              </span>
+            </button>
+          ))}
+        </SectionCard>
 
-          {/* Printing Configuration */}
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Printing Configuration</p>
-          </div>
-          
+        <SectionCard title="Sounds">
+          <Row label="Order Chime" right={<Toggle checked={orderChime} onChange={setOrderChime} />} />
+          <Row label="Change Made Chime" right={<Toggle checked={changeMadeChime} onChange={setChangeMadeChime} />} />
+        </SectionCard>
 
-          <motion.div
-
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Auto Print</p>
-              <SettingsToggle val={autoPrint} toggleValue={setAutoPrint}/>
-            </div>
-
-            <div className="w-[100%] h-[2px] bg-[rgba(0,0,0,0.1)] mt-[12px] mb-[12px]"></div>
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Print Size</p>
-              <SettingsNumberInput val={printSize} updateValue={setPrintSize}/>
-            </div>
-
-          </motion.div>
-
-          {/* Select Printer */}
-
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Select Printer</p>
-          </div>
-          
-
-          <motion.div 
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
-
-            {printers.map((printer,index) => (
-              <div>
-                <div className="flex justify-between items-center">
-                  <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">{printer}</p>
-                  <p className="text-[22px] font-semibold text-[rgba(75,75,100,.5)]">{index == printerIndex?"Connected":"Not Connected"}</p>
-                </div>
-
-                {index != printers.length-1
-                ?<div className="w-[100%] h-[2px] bg-[rgba(0,0,0,0.1)] mt-[12px] mb-[12px]"></div>
-                :<></>}
-                
-              </div>
-            ))}
-
-          </motion.div>
-
-
-          {/* Sounds */}
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Sounds</p>
-          </div>
-          
-
-          <motion.div 
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Order Chime</p>
-              <SettingsToggle val={orderChime} toggleValue={setOrderChime}/>
-            </div>
-
-            <div className="w-[100%] h-[2px] bg-[rgba(0,0,0,0.1)] mt-[12px] mb-[12px]"></div>
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Change Made Chime</p>
-              <SettingsToggle val={changeMadeChime} toggleValue={setChangeMadeChime}/>
-            </div>
-
-          </motion.div>
-
-          {/* Display */}
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Display</p>
-          </div>
-
-
-          <motion.div
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }}  className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">{twoRowLayout ? 'Two Row' : 'One Row'}</p>
-              <SettingsToggle val={twoRowLayout} toggleValue={setTwoRowLayout}/>
-            </div>
-
-          </motion.div>
-        </AnimatePresence>
-
+        <SectionCard title="Display">
+          <Row
+            label={twoRowLayout ? 'Two Row' : 'One Row'}
+            right={<Toggle checked={twoRowLayout} onChange={setTwoRowLayout} />}
+          />
+        </SectionCard>
       </div>
     </div>
-    </>
   );
 }

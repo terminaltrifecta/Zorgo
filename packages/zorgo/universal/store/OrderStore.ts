@@ -31,6 +31,23 @@ import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
 
+/** Which surface the store is serving — controls visibility filter. */
+export type OrderStoreMode = "pos" | "kitchen";
+
+/** What stays in the store for a given mode. POS keeps its own orders + paid/done from any channel; kitchen keeps anything fired & not yet kitchen-done. */
+const keepForMode = (mode: OrderStoreMode, o: Order): boolean => {
+	const S = ORDER_STORE_CONSTANTS.ORDER_STATUS;
+	if (mode === "kitchen") {
+		return o.order_status === S.PREPARING
+			|| o.order_status === S.PAID
+			|| o.order_status === S.PARTIALLY_PAID;
+	}
+	return o.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID
+		|| o.order_status === S.PAID
+		|| o.order_status === S.COMPLETED
+		|| o.order_status === S.KITCHEN_DONE;
+};
+
 async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
 	const { data: { session } } = await client.auth.getSession();
 	if (!session) throw new Error("No auth session");
@@ -56,17 +73,21 @@ interface OrderState {
 	reconnectTimer: ReturnType<typeof setTimeout> | null;
 	startDate: Date | null;
 	endDate: Date | null;
+	/** Which surface this store instance is serving; default "pos". */
+	mode: OrderStoreMode;
 	addOrders: (orders: Order[]) => void;
 	updateOrder: (order: Order) => void;
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
 	setDateRange: (start: Date, end: Date) => void;
-	start: (location_id: number) => Promise<void>;
+	start: (location_id: number, mode?: OrderStoreMode) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
+	/** KDS bump terminal -> writes KITCHEN_DONE; rolls back on error. */
+	kitchenComplete: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
@@ -271,15 +292,13 @@ const useOrderStore = create<OrderState>()(
 					startDate: null,
 					endDate: null,
 					orders: [],
+					mode: "pos",
 					orderListenerSubscribeStatus: null,
 					orderListenerSubscribeStatusAt: null,
 
 					addOrders: (orders: Order[]) =>
 						set((state) => {
-							// only allow pos orders of any type OR paid/completed orders of !pos types
-							const filteredOrders = orders.filter(
-								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2
-							);
+							const filteredOrders = orders.filter((o) => keepForMode(state.mode, o));
 							const incomingIds = new Set(filteredOrders.map((o) => o.order_id));
 							state.orders = [
 								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
@@ -303,9 +322,9 @@ const useOrderStore = create<OrderState>()(
 
 					clearOrders: () => set({ orders: [] }),
 
-				start: async (locationId: number) => {
+				start: async (locationId: number, mode: OrderStoreMode = "pos") => {
 					const generation = ++orderStoreStartGeneration;
-					set({ location_id: locationId });
+					set({ location_id: locationId, mode });
 					if (!locationId) return;
 
 					// Clear any stale poll interval from a previous start() call.
@@ -374,12 +393,7 @@ const useOrderStore = create<OrderState>()(
 							// Atomically replace orders in a single state update so the UI never
 							// sees an intermediate empty state (previously: clear then add).
 								set((state) => {
-									state.orders = orders.filter(
-										(o: Order) =>
-											o.method_id === 3 ||
-											o.order_status === 6 ||
-											o.order_status === 2,
-									);
+									state.orders = orders.filter((o: Order) => keepForMode(state.mode, o));
 								});
 						} catch (error) {
 							console.error(error, "error fetching orders");
@@ -559,6 +573,23 @@ const useOrderStore = create<OrderState>()(
 							if (error instanceof Error) LogStore.getState().reportError(error);
 							// rollback
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
+						}
+					},
+
+					// KDS bump -> writes KITCHEN_DONE; rolls back to PREPARING on error.
+					kitchenComplete: async (order_id: number) => {
+						const prev = get().orders.find((o) => o.order_id === order_id)?.order_status
+							?? ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING;
+						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE);
+						try {
+							await get().supabaseClient
+								.from("orders")
+								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE })
+								.eq("order_id", order_id);
+						} catch (error) {
+							console.error(error, "error kitchen-completing order");
+							if (error instanceof Error) LogStore.getState().reportError(error);
+							get().updateOrderStatus(order_id, prev);
 						}
 					},
 
