@@ -30,40 +30,81 @@ export function calculateDisplayTotalBeforeTip(
 	return discountedSubtotalCents + websiteMarkupCents + taxCents;
 }
 
-export function calculateOrderSubtotal(
-	order: (Partial<Order> & { items: OrderItem[] }) | Order,
-) {
+export function calculateItemPrice(
+	item: OrderItem,
+	useDisplay: boolean = false,
+): number {
+	const basePrice = useDisplay ? item.display_price || 0 : item.price || 0;
+
+	const selectionsTotal =
+		item.selections?.reduce((ruleSum, ruleSelection) => {
+			return (
+				ruleSum +
+				ruleSelection.selections.reduce((selSum, selection) => {
+					return selSum + selection.upcharge;
+				}, 0)
+			);
+		}, 0) || 0;
+
+	const itemTotal = (basePrice + selectionsTotal) * item.quantity;
+
+	return itemTotal;
+}
+
+/**
+ * Calculates the subtotal of an order, excluding *tax, service fee, tip, and discounts*.
+ * @param order - The order to calculate the subtotal for
+ * @returns Subtotal in cents
+ */
+export function calculateOrderSubtotal({
+	order,
+	useDiscount = false,
+	currentDate,
+	promotions,
+}: {
+	order: Partial<Order> & { items: OrderItem[] };
+	useDiscount?: boolean;
+	currentDate?: Date;
+	promotions?: Promotion[];
+}) {
+	if (useDiscount && (!promotions || !currentDate)) {
+		throw new Error(
+			"Promotions and current date are required when calculating discounted subtotal.",
+		);
+	}
+
 	const subtotal = order.items
 		.filter((item) => item.status !== "removed")
 		.reduce((total, item) => {
-			const basePrice = item.price;
-
-			const selectionsTotal =
-				item.selections?.reduce((ruleSum, ruleSelection) => {
-					return (
-						ruleSum +
-						ruleSelection.selections.reduce((selSum, selection) => {
-							return selSum + selection.upcharge;
-						}, 0)
-					);
-				}, 0) || 0;
-
-			const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
-
-			return total + itemTotal;
+			return total + calculateItemPrice(item);
 		}, 0);
 
-	return Math.floor(subtotal) as number;
+	const discount = useDiscount
+		? (calculateOrderDiscount({
+				order,
+				promotions: promotions!,
+				currentDate: currentDate!,
+			})?.discount ?? 0)
+		: 0;
+
+	return Math.floor(subtotal - discount) as number;
 }
 
 export function calculateOrderTotal(
 	order: Order,
 	selectedTip?: number,
+	currentDate: Date = new Date(),
 	promotions?: Promotion[],
 ): number {
 	let total = 0;
 
-	const subtotal = calculateDiscountedOrderSubtotal(order);
+	// calculates discounted subtotal
+	const subtotal = calculateOrderSubtotal({
+		order,
+		useDiscount: true,
+		promotions,
+		currentDate,
+	});
 
 	const tax = calculateTax(subtotal);
 
@@ -75,7 +116,6 @@ export function calculateOrderTotal(
 	total = subtotal + tax + serviceFee + tip;
 
 	return total;
-
 }
 
 export function calculateTip(order: Order): number {
@@ -93,37 +133,6 @@ export function calculateApplicationFee(
 		default:
 			return Math.floor(0.04 * amount);
 	}
-}
-
-export function calculateDiscountedOrderSubtotal(
-	order: (Partial<Order> & { items: OrderItem[] }) | Order,
-	orderDiscountCents = 0,
-): number {
-	const subtotal = calculateOrderSubtotal(order);
-	const itemDiscountCents = order.items.reduce(
-		(sum, item) => sum + (item.discount_amount ?? 0),
-		0,
-	);
-
-	return Math.max(0, subtotal - itemDiscountCents - orderDiscountCents);
-}
-
-export function calculateItemPrice(item: OrderItem): number {
-	const basePrice = item.price || 0;
-
-	const selectionsTotal =
-		item.selections?.reduce((ruleSum, ruleSelection) => {
-			return (
-				ruleSum +
-				ruleSelection.selections.reduce((selSum, selection) => {
-					return selSum + selection.upcharge;
-				}, 0)
-			);
-		}, 0) || 0;
-
-	const itemTotal = (basePrice + selectionsTotal) * item.quantity;
-
-	return itemTotal;
 }
 
 /** Completed / captured charges only (matches POS order summary and payment math). */
@@ -228,7 +237,7 @@ export function calculatePromoDiscount(
 	}
 
 	// 2. Validate Order-Level Minimums
-	const cartSubtotal = calculateOrderSubtotal(order);
+	const cartSubtotal = calculateOrderSubtotal({ order });
 	if (promo.min_purchase_amount && cartSubtotal < promo.min_purchase_amount)
 		return 0;
 
@@ -281,6 +290,58 @@ export function calculatePromoDiscount(
 	}
 
 	return Math.min(Math.floor(discount), targetSubtotal);
+}
+
+/**
+ * Calculates the discount of an order based on applied promotions. Uses order promotion if present, otherwise uses item promotions.
+ * @param order - The order to calculate the discount for
+ * @returns Discount in cents
+ */
+export function calculateOrderDiscount({
+	order,
+	promotions,
+	currentDate,
+	workingItem,
+}: {
+	order: Partial<Order> & { items: OrderItem[] };
+	promotions: Promotion[];
+	currentDate: Date;
+	workingItem?: OrderItem;
+}): { promotion: Promotion; discount: number } | null {
+	let promotion: Promotion | null = null;
+	let discount = 0;
+
+	// 1. if a working item exists and has a promotion applied, use it
+	if (workingItem?.applied_promo_id) {
+		const promo = promotions.find((p) => p.id === workingItem.applied_promo_id);
+		if (promo) {
+			promotion = promo;
+			discount = calculatePromoDiscount(promo, order, currentDate);
+		}
+	}
+
+	// 2. if an order promo is selected, use it
+	else if (order.promo_code) {
+		const promo = promotions.find((p) => p.id === order.promo_code);
+		if (promo) {
+			promotion = promo;
+			discount = calculatePromoDiscount(promo, order, currentDate);
+		}
+	}
+
+	// 3. if no order promotion is selected BUT item promotions exist, use item promotions
+	else if (order.items.some((item) => item.discount_amount)) {
+		for (const item of order.items) {
+			if (item.discount_amount) discount += item.discount_amount;
+		}
+
+		promotion = {
+			name: "Item Promotions",
+			discount_value: discount,
+		} as Promotion;
+	}
+
+	return promotion && discount > 0 ? { promotion, discount } : null;
 }
 
 export type PromotionClass = "item" | "order" | "private";

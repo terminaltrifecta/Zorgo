@@ -21,7 +21,7 @@ interface ModalState {
 
 	// Working data (called by modal components)
 	setWorkingData: (data: any, index?: number) => void;
-	getWorkingData: () => any;
+	getWorkingData: (index?: number) => any;
 }
 
 export const useModalStore = create<ModalState>()(
@@ -77,10 +77,10 @@ export const useModalStore = create<ModalState>()(
 				set({ stack: newStack });
 			},
 
-			getWorkingData: () => {
+			getWorkingData: (index: number = 0) => {
 				const stack = get().stack;
 				if (stack.length === 0) return undefined;
-				return stack[stack.length - 1]?.workingData;
+				return stack[stack.length - 1 - index]?.workingData;
 			},
 		}),
 		{ name: "ModalStore" }

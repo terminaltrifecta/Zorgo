@@ -74,7 +74,7 @@ export default function PromoCatalogModal({
 	workingItem,
 }: PromoCatalogModalProps) {
 	const { goBack } = useModalStore();
-	const allPromotions = PromotionStore((s) => s.activePromotions);
+	const allPromotions = PromotionStore((s) => s.allPromotions);
 	const workingOrder = CartStore((s) => s.workingOrder);
 
 	const now = useMemo(() => new Date(), []);
