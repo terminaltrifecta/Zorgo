@@ -471,7 +471,7 @@ export default function CustomerDisplay() {
 	const items = CartStore((s) => s.workingOrder.items);
 	const subtotal = CartStore((s) =>
 		s.workingOrder.items.length > 0
-			? calculateOrderSubtotal(s.workingOrder)
+			? calculateOrderSubtotal({ order: s.workingOrder })
 			: 0,
 	);
 	const selectedTip = CartStore((s) => s.selectedTip);

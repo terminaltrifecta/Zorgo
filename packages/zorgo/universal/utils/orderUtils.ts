@@ -8,6 +8,8 @@ import {
 	RuleSelection,
 	Charge,
 	Promotion,
+	ItemVariant,
+	MenuItem,
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
@@ -119,6 +121,8 @@ export async function insertOrderItems(
 				quantity: item.quantity,
 				price_at_order: item.price,
 				comments: item.comments || null,
+				applied_promo_id: item.applied_promo_id ?? null,
+				discount_amount: item.discount_amount ?? 0,
 			})),
 		)
 		.select("order_item_id");
@@ -408,6 +412,8 @@ export async function getOrder(
 				category_id: item.items?.base_items?.category_id,
 				category_name: item.items?.base_items?.categories?.name,
 				is_catering: item.items?.base_items?.categories?.is_catering || false,
+				applied_promo_id: item.applied_promo_id ?? undefined,
+				discount_amount: item.discount_amount ?? 0,
 				components: components || undefined,
 				selections: selections || undefined,
 			};
@@ -509,6 +515,26 @@ export async function getOrderRow(
 		console.error("[ORDER] Failed to get order row:", error);
 		throw new Error(`Failed to retrieve order row: ${error}`);
 	}
+}
+
+export function createOrderItemFromVariant(
+	variant: ItemVariant,
+	parent: MenuItem,
+): OrderItem {
+	return {
+		item_id: variant.item_id,
+		base_item_id: parent.base_item_id,
+		category_id: parent.category_id,
+		name: variant.name,
+		quantity: 1,
+		price: variant.price,
+		components: (variant.components ?? []).map((c) => ({
+			...c,
+			quantity_servings: c.servings_per_item ?? 1,
+		})) as OrderComponent[],
+		selections: [],
+		comments: "",
+	};
 }
 
 export function getRemovedComponents(orderItem: OrderItem): OrderComponent[] {

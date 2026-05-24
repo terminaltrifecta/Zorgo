@@ -19,15 +19,10 @@ import { Plus, Calendar, Home, Wrench } from "iconoir-react-native";
 import AgentAlerts from "./AgentAlerts";
 import CalendarModal from "./CalendarModal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import { CartStore, useLocationStore } from "@zorgo/universal";
 import {
-	BrandingStore,
-	calculateOrderTotal,
-	CartStore,
-	useLocationStore,
-} from "@zorgo/universal";
-import {
-	calculateDiscountedOrderSubtotal,
-	calculatePromoDiscount,
+	calculateOrderSubtotal,
+	resolveCartDiscount,
 } from "@zorgo/universal/utils/priceUtils";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
@@ -35,10 +30,7 @@ import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { SessionStore } from "@zorgo/native/store";
-import {
-	openRegister,
-	autoPrintOrder,
-} from "@zorgo/native/store/PrinterStore";
+import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
@@ -181,47 +173,41 @@ const MenuPageButtons = () => {
 		refundOvercharge,
 		isSavingModification,
 	} = usePosOrderActions();
-	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-	const cartItems = CartStore((state) => state.workingOrder.items);
-	const customer = CartStore((state) => state.workingOrder.customer);
-	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
+	const workingOrder = CartStore((s) => s.workingOrder);
+	const customer = workingOrder.customer;
 	const editStatus = CartStore((state) => state.status);
+	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const hasMeaningfulEditChanges = CartStore((state) =>
 		state.hasMeaningfulEditChanges(),
 	);
 	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
-	const orderTypeId = CartStore((state) => state.workingOrder.type_id ?? 1);
-	const selectedPromotion = CartStore((state) => state.selectedPromotion);
-	const promoDiscount = useMemo(() => {
-		if (!selectedPromotion || !cartItems.length || !cartLocationId) return 0;
-		try {
-			return calculatePromoDiscount(
-				selectedPromotion,
-				{ items: cartItems, location_id: cartLocationId, method_id: 3 } as any,
-				new Date(),
-			);
-		} catch {
-			return 0;
-		}
-	}, [selectedPromotion, cartItems, cartLocationId]);
-	const cartForPricing = useMemo(
+	const orderTypeId = workingOrder.type_id ?? 1;
+
+	const subtotal = useMemo(
+		() => calculateOrderSubtotal({ order: workingOrder }),
+		[workingOrder],
+	);
+
+	const { discount } = useMemo(
 		() =>
-			({
-				items: cartItems,
-				location_id: cartLocationId,
-				method_id: 3,
-			}) as any,
-		[cartItems, cartLocationId],
+			resolveCartDiscount(
+				{
+					items: workingOrder.items,
+					location_id: workingOrder.location_id,
+					method_id: workingOrder.method_id,
+				} as any,
+				selectedPromotion,
+			),
+		[
+			selectedPromotion,
+			workingOrder.items,
+			workingOrder.location_id,
+			workingOrder.method_id,
+		],
 	);
-	const originalSubtotal = useMemo(
-		() => calculateOrderTotal(cartForPricing),
-		[cartForPricing],
-	);
-	const continueSubtotal = useMemo(
-		() => calculateDiscountedOrderSubtotal(cartForPricing, promoDiscount),
-		[cartForPricing, promoDiscount],
-	);
-	const hasContinueDiscount = continueSubtotal < originalSubtotal;
+
+	const discountedSubtotal = subtotal - discount;
+	const discounted = discount > 0;
 
 	useEffect(() => {
 		if (CartStore.getState().workingOrder.type_id == null) {
@@ -243,11 +229,10 @@ const MenuPageButtons = () => {
 
 	const checkoutDisabled =
 		editStatus === "editing"
-			? cartItems.length === 0 ||
-			isSavingModification ||
-			!hasMeaningfulEditChanges
-			: cartItems.length === 0 || isCreateOrder;
-
+			? workingOrder.items.length === 0 ||
+				isSavingModification ||
+				!hasMeaningfulEditChanges
+			: workingOrder.items.length === 0 || isCreateOrder;
 
 	const handleOpenDrawerSession = useCallback(
 		async (startingCash: number) => {
@@ -392,20 +377,20 @@ const MenuPageButtons = () => {
 						<Text className="text-xl font-semibold text-primaryText">
 							{editStatus === "editing" ? "Save Changes" : "Continue"}
 						</Text>
-						{hasContinueDiscount ? (
-							<View className="flex-col items-end ml-2.5">
-								<Text className="text-sm font-medium line-through opacity-60 text-primaryText">
-									${(originalSubtotal / 100).toFixed(2)}
-								</Text>
-								<Text className="text-xl font-semibold text-primaryText">
-									${(continueSubtotal / 100).toFixed(2)}
-								</Text>
-							</View>
-						) : (
-							<Text className="text-xl font-semibold ml-2.5 text-primaryText">
-								${(continueSubtotal / 100).toFixed(2)}
+						<View className="flex-col items-end ml-2.5">
+							<Text
+								className={twMerge(
+									"text-primaryText",
+									discounted ? "line-through opacity-60 text-sm" : "font-semibold text-base",
+								)}>
+								${(subtotal / 100).toFixed(2)}
 							</Text>
-						)}
+							{discounted && (
+								<Text className="text-xl font-semibold text-primaryText">
+									${(discountedSubtotal / 100).toFixed(2)}
+								</Text>
+							)}
+						</View>
 					</>
 				</BottomNavButton>
 			</View>

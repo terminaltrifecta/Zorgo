@@ -7,7 +7,6 @@ import {
 } from "react-native";
 import {
 	aggergateCharges,
-	calculateOrderTotal,
 	CartStore,
 	Charge,
 	Order,
@@ -23,6 +22,7 @@ import { openOrderInfoModal } from "./ModalMounter";
 import { CreditCard, Check, MoreVert } from "iconoir-react-native";
 import { memo } from "react";
 import { getRemovedComponents } from "@zorgo/universal/utils/orderUtils";
+import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 
 function OrderSummaryItem({
 	orderId,
@@ -93,7 +93,7 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 		0,
 	);
 
-	const subtotal = order.subtotal ?? calculateOrderTotal(order);
+	const subtotal = order.subtotal ?? calculateOrderSubtotal({ order });
 	const hasDiscount = order.discount && order.discount > 0;
 	const remaining = order.total! - amountPaid;
 

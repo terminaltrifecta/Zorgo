@@ -73,7 +73,8 @@ export default function PromoCatalogModal({
 	itemContext,
 	workingItem,
 }: PromoCatalogModalProps) {
-	const { goBack } = useModalStore();
+	const close = useModalStore((s) => s.close);
+	const goBack = useModalStore((s) => s.goBack);
 	const allPromotions = PromotionStore((s) => s.allPromotions);
 	const workingOrder = CartStore((s) => s.workingOrder);
 
@@ -117,7 +118,7 @@ export default function PromoCatalogModal({
 				confirmText: "Apply",
 				onConfirm: () => {
 					onSelect(promo);
-					goBack();
+					close();
 				},
 			});
 			return;
@@ -133,7 +134,7 @@ export default function PromoCatalogModal({
 					confirmText: "Apply",
 					onConfirm: () => {
 						onSelect(promo);
-						goBack();
+						close();
 					},
 				});
 				return;

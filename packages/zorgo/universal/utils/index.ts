@@ -1,5 +1,6 @@
 export {
-	calculateOrderSubtotal as calculateOrderTotal,
+	calculateOrderSubtotal,
+	calculateOrderTotal,
 	calculateItemPrice,
 	aggergateCharges,
 	getBestPromoDiscount,
@@ -19,6 +20,7 @@ export {
 	getOrderMethod,
 	getOrCreateCustomerID as resolveCustomerId,
 	insertOrderItems,
+	createOrderItemFromVariant,
 } from "./orderUtils";
 export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
 export { localDayOrderBounds } from "./ordersTimeRange";
@@ -26,6 +28,7 @@ export {
 	fitPromosToMenu,
 	getMenu,
 	getMenuExclusions,
+	getBaseItemFromVariant,
 	type Menu,
 	type MenuIds as MenuExclusionIds,
 } from "./menuUtils";

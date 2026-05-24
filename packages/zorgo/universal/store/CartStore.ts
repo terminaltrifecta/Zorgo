@@ -374,7 +374,7 @@ const useCartStore = create<CartState>()(
 				},
 
 				getOrderTotal: () => {
-					return calculateOrderSubtotal(get().workingOrder);
+					return calculateOrderSubtotal({ order: get().workingOrder });
 				},
 
 				setCartFromURL: async (

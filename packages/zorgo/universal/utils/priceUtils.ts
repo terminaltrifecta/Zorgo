@@ -58,64 +58,23 @@ export function calculateItemPrice(
  */
 export function calculateOrderSubtotal({
 	order,
-	useDiscount = false,
-	currentDate,
-	promotions,
 }: {
 	order: Partial<Order> & { items: OrderItem[] };
-	useDiscount?: boolean;
-	currentDate?: Date;
-	promotions?: Promotion[];
 }) {
-	if (useDiscount && (!promotions || !currentDate)) {
-		throw new Error(
-			"Promotions and current date are required when calculating discounted subtotal.",
-		);
-	}
-
-	const subtotal = order.items
+	return order.items
 		.filter((item) => item.status !== "removed")
-		.reduce((total, item) => {
-			return total + calculateItemPrice(item);
-		}, 0);
-
-	const discount = useDiscount
-		? (calculateOrderDiscount({
-				order,
-				promotions: promotions!,
-				currentDate: currentDate!,
-			})?.discount ?? 0)
-		: 0;
-
-	return Math.floor(subtotal - discount) as number;
+		.reduce((total, item) => total + calculateItemPrice(item), 0);
 }
 
 export function calculateOrderTotal(
 	order: Order,
 	selectedTip?: number,
-	currentDate: Date = new Date(),
-	promotions?: Promotion[],
 ): number {
-	let total = 0;
-
-	// calculates discounted subtotal
-	const subtotal = calculateOrderSubtotal({
-		order,
-		useDiscount: true,
-		promotions,
-		currentDate,
-	});
-
+	const subtotal = calculateOrderSubtotal({ order });
 	const tax = calculateTax(subtotal);
-
 	const serviceFee = calculateApplicationFee(subtotal, order.method_id);
-
-	// if tip wasn't provided, infer it
 	const tip = selectedTip ?? calculateTip(order);
-
-	total = subtotal + tax + serviceFee + tip;
-
-	return total;
+	return subtotal + tax + serviceFee + tip;
 }
 
 export function calculateTip(order: Order): number {
@@ -292,58 +251,6 @@ export function calculatePromoDiscount(
 	return Math.min(Math.floor(discount), targetSubtotal);
 }
 
-/**
- * Calculates the discount of an order based on applied promotions. Uses order promotion if present, otherwise uses item promotions.
- * @param order - The order to calculate the discount for
- * @returns Discount in cents
- */
-export function calculateOrderDiscount({
-	order,
-	promotions,
-	currentDate,
-	workingItem,
-}: {
-	order: Partial<Order> & { items: OrderItem[] };
-	promotions: Promotion[];
-	currentDate: Date;
-	workingItem?: OrderItem;
-}): { promotion: Promotion; discount: number } | null {
-	let promotion: Promotion | null = null;
-	let discount = 0;
-
-	// 1. if a working item exists and has a promotion applied, use it
-	if (workingItem?.applied_promo_id) {
-		const promo = promotions.find((p) => p.id === workingItem.applied_promo_id);
-		if (promo) {
-			promotion = promo;
-			discount = calculatePromoDiscount(promo, order, currentDate);
-		}
-	}
-
-	// 2. if an order promo is selected, use it
-	else if (order.promo_code) {
-		const promo = promotions.find((p) => p.id === order.promo_code);
-		if (promo) {
-			promotion = promo;
-			discount = calculatePromoDiscount(promo, order, currentDate);
-		}
-	}
-
-	// 3. if no order promotion is selected BUT item promotions exist, use item promotions
-	else if (order.items.some((item) => item.discount_amount)) {
-		for (const item of order.items) {
-			if (item.discount_amount) discount += item.discount_amount;
-		}
-
-		promotion = {
-			name: "Item Promotions",
-			discount_value: discount,
-		} as Promotion;
-	}
-
-	return promotion && discount > 0 ? { promotion, discount } : null;
-}
-
 export type PromotionClass = "item" | "order" | "private";
 
 /**
@@ -434,6 +341,39 @@ export function getBestPromoDiscount(
 	}
 
 	return { discount: totalItemDiscount, itemDiscounts: bestItemDiscounts };
+}
+
+/**
+ * Resolves the display name and discount amount for the active cart promotion.
+ * Handles both order-level promos (selectedPromotion) and item-level promos (discount_amount on items).
+ */
+export function resolveCartDiscount(
+	order: Partial<Order> & { items: OrderItem[] },
+	selectedPromotion: Promotion | undefined,
+	currentDate: Date = new Date(),
+): { name?: string; discount: number } {
+	if (selectedPromotion) {
+		try {
+			const discount = calculatePromoDiscount(
+				selectedPromotion,
+				order,
+				currentDate,
+			);
+			return { name: selectedPromotion.name, discount };
+		} catch {
+			return { name: selectedPromotion.name, discount: 0 };
+		}
+	}
+
+	const itemDiscount = order.items.reduce(
+		(sum, item) => sum + (item.discount_amount ?? 0),
+		0,
+	);
+	if (itemDiscount > 0) {
+		return { name: "Item discounts", discount: itemDiscount };
+	}
+
+	return { discount: 0 };
 }
 
 export function filterPromotionByStatus(promos: Promotion[], status: string) {

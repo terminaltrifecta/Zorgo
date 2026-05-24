@@ -8,7 +8,8 @@ import {
 } from "react-native";
 
 import { printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
-import { getOrderMethod, Order, CartStore, calculateOrderTotal, aggergateCharges } from "@zorgo";
+import { getOrderMethod, Order, CartStore, aggergateCharges } from "@zorgo";
+import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useModalStore from "@zorgo/universal/store/ModalStore";
@@ -82,7 +83,7 @@ function OrderDetailHeaderButton(props: {
 }
 
 function DetailedPriceBreakdown({ order }: { order: Order }) {
-    const subtotal = order.subtotal ?? calculateOrderTotal(order);
+    const subtotal = order.subtotal ?? calculateOrderSubtotal({ order });
     const discount = order.discount || 0;
     const tax = order.tax || 0;
     const serviceFee = order.service_fee || 0;

@@ -651,6 +651,17 @@ function buildMenu(
 	return menu;
 }
 
+export function getBaseItemFromVariant(
+	menu: MenuItem[],
+	variant: ItemVariant,
+	baseItemId?: number,
+): MenuItem | undefined {
+	if (baseItemId != null) {
+		return menu.find((i) => i.base_item_id === baseItemId);
+	}
+	return menu.find((i) => i.variants.some((v) => v.item_id === variant.item_id));
+}
+
 export function filterBySchedule(
 	promos: Promotion[],
 	platform: Platforms,

@@ -1,13 +1,17 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, {
+	useState,
+	useEffect,
+	useMemo,
+	useCallback,
+	useRef,
+} from "react";
 import {
 	View,
 	Text,
 	StyleSheet,
-	ScrollView,
 	TextInput,
 	Pressable,
 	Keyboard,
-	useWindowDimensions,
 } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
@@ -21,10 +25,7 @@ import {
 } from "iconoir-react-native";
 import {
 	ItemVariant,
-	MenuItem,
 	OrderItem,
-	OrderComponent,
-	Component,
 	Rule,
 	RuleComponent,
 	RuleItem,
@@ -34,7 +35,12 @@ import { twMerge } from "tailwind-merge";
 import { KeyboardAwareScreen } from "../EmployeeInputComponents/KeyboardAwareScreen";
 import { VariantPriceLabel } from "../VariantPriceLabel";
 import { openPromoCatalogModal } from "../ModalMounter";
-import { getOrderPromo } from "@zorgo/universal/utils/priceUtils";
+import {
+	calculateItemPrice,
+	calculatePromoDiscount,
+	createOrderItemFromVariant,
+	getBaseItemFromVariant,
+} from "@zorgo/universal/utils";
 
 interface RuleSelectionModalProps {
 	baseItemId?: number;
@@ -45,43 +51,10 @@ interface RuleSelectionModalProps {
 }
 
 interface RuleSelectionWorkingData {
-	baseItemId?: number;
-	selectedVariantId: number | null;
 	workingItem: OrderItem | null;
-	overridePromo?: Promotion | null;
 }
 
 const CUSTOMIZATION_FOOTER_HEIGHT = 112;
-
-function getBaseItemFromVariant(
-	menu: MenuItem[],
-	variant: ItemVariant,
-	baseItemId?: number,
-): MenuItem | undefined {
-	if (baseItemId != null) {
-		return menu.find((i) => i.base_item_id === baseItemId);
-	}
-	return menu.find((i) =>
-		i.variants.some((v) => v.item_id === variant.item_id),
-	);
-}
-
-function createWorkingItem(variant: ItemVariant, parent: MenuItem): OrderItem {
-	return {
-		item_id: variant.item_id,
-		base_item_id: parent.base_item_id,
-		category_id: parent.category_id,
-		name: variant.name,
-		quantity: 1,
-		price: variant.price,
-		components: (variant.components || []).map((c) => ({
-			...c,
-			quantity_servings: c.servings_per_item ?? 1,
-		})) as OrderComponent[],
-		selections: [],
-		comments: "",
-	};
-}
 
 export default function RuleSelectionModal({
 	variant: variantFromProps,
@@ -93,187 +66,115 @@ export default function RuleSelectionModal({
 	const addItem = CartStore((s) => s.addItem);
 	const updateItem = CartStore((s) => s.updateItem);
 	const removeItem = CartStore((s) => s.removeItem);
+	const cart = CartStore((s) => s.workingOrder);
 
+	const close = useModalStore((s) => s.close);
 	const setWorkingData = useModalStore((s) => s.setWorkingData);
-	const goBack = useModalStore((s) => s.goBack);
 	const getWorkingData = useModalStore((s) => s.getWorkingData);
 	const workingItem = useModalStore(
-		(s) => s.stack[s.stack.length - 1]?.workingData?.workingItem,
+		(s) =>
+			(s.stack[s.stack.length - 1]?.workingData as RuleSelectionWorkingData)
+				?.workingItem ?? null,
 	);
 
 	const allPromotions = PromotionStore((s) => s.allPromotions);
-	const stack = useModalStore((s) => s.stack);
-
-	const cart = CartStore((s) => s.workingOrder);
-	const [keyboardHeight, setKeyboardHeight] = useState(0);
-
 	const menu = useGetMenu();
+	const [keyboardHeight, setKeyboardHeight] = useState(0);
 
 	const variants = useMemo<ItemVariant[]>(() => {
 		if (baseItemId != null) {
-			const parent = menu.find((i) => i.base_item_id === baseItemId);
-			return parent?.variants ?? [];
+			return menu.find((i) => i.base_item_id === baseItemId)?.variants ?? [];
 		}
 		return variantFromProps ? [variantFromProps] : [];
 	}, [baseItemId, menu, variantFromProps]);
 
-	const saved = getWorkingData() as RuleSelectionWorkingData | undefined;
+	const variant = useMemo<ItemVariant | null>(() => {
+		if (variantFromProps) return variantFromProps;
+		if (!workingItem) return null;
+		return variants.find((v) => v.item_id === workingItem.item_id) ?? null;
+	}, [workingItem, variantFromProps, variants]);
 
 	useEffect(() => {
-		const showSubscription = Keyboard.addListener(
-			"keyboardDidShow",
-			(event) => {
-				setKeyboardHeight(event.endCoordinates.height);
-			},
+		const show = Keyboard.addListener("keyboardDidShow", (e) =>
+			setKeyboardHeight(e.endCoordinates.height),
 		);
-		const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
-			setKeyboardHeight(0);
-		});
-
+		const hide = Keyboard.addListener("keyboardDidHide", () =>
+			setKeyboardHeight(0),
+		);
 		return () => {
-			showSubscription.remove();
-			hideSubscription.remove();
+			show.remove();
+			hide.remove();
 		};
 	}, []);
 
-	const [selectedVariantId, setSelectedVariantId] = useState<number | null>(
-		() => {
-			if (variantFromProps) return variantFromProps.item_id;
-			if (editMode && existingItem) return existingItem.item_id;
-			if (saved?.baseItemId === baseItemId && saved?.selectedVariantId != null)
-				return saved.selectedVariantId;
-			if (variants.length >= 1) return variants[0]!.item_id;
-			return null;
-		},
-	);
-
-	const variant = useMemo<ItemVariant | null>(() => {
-		if (variantFromProps) return variantFromProps;
-		if (selectedVariantId == null) return null;
-		return variants.find((v) => v.item_id === selectedVariantId) ?? null;
-	}, [selectedVariantId, variantFromProps, variants]);
-
-	// Auto-select the only variant (or re-sync when menu loads)
+	const initialized = useRef(false);
 	useEffect(() => {
-		if (variantFromProps) return;
-		if (selectedVariantId != null) return;
-		if (variants.length >= 1) {
-			setSelectedVariantId(variants[0]!.item_id);
-		}
-	}, [selectedVariantId, variantFromProps, variants]);
-
-	// Initialize working item & keep updated
-	useEffect(() => {
-		// no item, initialize
-		if (!workingItem) {
-			if (editMode && existingItem) {
-				setWorkingData({
-					baseItemId,
-					selectedVariantId,
-					workingItem: existingItem,
-				});
-			}
-
-			if (
-				saved?.baseItemId === baseItemId &&
-				saved?.selectedVariantId === selectedVariantId &&
-				saved?.workingItem
-			) {
-				setWorkingData(saved);
-			}
-		}
-
-		// regardless of whether an item exists, update it on changes
-
-		const baseItem =
-			variant && getBaseItemFromVariant(menu, variant, baseItemId);
-
-		if (!baseItem) return;
-		
-        setWorkingItem(createWorkingItem(variant, baseItem));
-        
-	}, [baseItemId, menu, variant, workingItem]);
-
-	// Get override promotion if one exists
-	const overridePromo = useMemo(() => {
-		if (getWorkingData().overridePromo) {
-			return getWorkingData().overridePromo;
-		}
-	}, [editMode, editIndex, cart.items, cart.promo_code]);
-
-	const displayedPromo = useMemo(() => {
-		return getOrderPromo({
-			order: cart,
-			promotions: allPromotions,
-			currentDate: new Date(),
-			workingItem: workingItem ?? undefined,
-		});
-	}, [getWorkingData().overridePromo, cart.promo_code]);
-
-	// Save working data whenever something changes
-	useEffect(() => {
+		if (initialized.current || workingItem) return;
+		const v = variantFromProps ?? variants[0] ?? null;
+		if (!v) return;
+		const parent = getBaseItemFromVariant(menu, v, baseItemId);
+		if (!parent) return;
+		initialized.current = true;
 		setWorkingData({
-			baseItemId,
-			selectedVariantId,
-			workingItem,
-			overridePromo,
+			workingItem:
+				editMode && existingItem
+					? existingItem
+					: createOrderItemFromVariant(v, parent),
 		} satisfies RuleSelectionWorkingData);
 	}, [
-		baseItemId,
-		overridePromo,
-		selectedVariantId,
-		setWorkingData,
+		menu,
 		workingItem,
+		variants,
+		variantFromProps,
+		baseItemId,
+		editMode,
+		existingItem,
+		setWorkingData,
 	]);
+
+	const setWorkingItem = useCallback(
+		(
+			updater:
+				| OrderItem
+				| null
+				| ((prev: OrderItem | null) => OrderItem | null),
+		) => {
+			const current = getWorkingData() as RuleSelectionWorkingData | undefined;
+			const next =
+				typeof updater === "function"
+					? updater(current?.workingItem ?? null)
+					: updater;
+			setWorkingData({ workingItem: next });
+		},
+		[getWorkingData, setWorkingData],
+	);
 
 	const handleVariantChange = useCallback(
 		(nextVariant: ItemVariant) => {
-			setSelectedVariantId(nextVariant.item_id);
-			setWorkingItem((prev) => {
-				const p = getBaseItemFromVariant(menu, nextVariant, baseItemId);
-				if (!p) return prev ?? null;
-				const next = createWorkingItem(nextVariant, p);
-				if (prev) {
-					next.quantity = prev.quantity;
-					next.comments = prev.comments;
-				}
-				return next;
-			});
+			const parent = getBaseItemFromVariant(menu, nextVariant, baseItemId);
+			if (!parent) return;
+			const next = createOrderItemFromVariant(nextVariant, parent);
+			if (workingItem) {
+				next.quantity = workingItem.quantity;
+				next.comments = workingItem.comments;
+			}
+			setWorkingData({ workingItem: next });
 		},
-		[baseItemId, menu],
+		[baseItemId, menu, workingItem, setWorkingData],
 	);
 
-	const activeComponents = useMemo(
-		() =>
-			(workingItem?.components || [])
-				.filter((c) => c.quantity_servings > 0)
-				.map((c) => ({ id: c.id, name: c.name, isDefault: true })),
-		[workingItem?.components],
-	);
+	const displayedPromo = useMemo(() => {
+		if (!workingItem?.applied_promo_id) return null;
+		const promo = allPromotions.find((p) => p.id === workingItem.applied_promo_id);
+		if (!promo) return null;
+		const mockOrder = { ...cart, items: [workingItem] };
+		const discount = calculatePromoDiscount(promo, mockOrder, new Date());
+		return discount > 0 ? { promotion: promo, discount } : null;
+	}, [workingItem?.applied_promo_id, allPromotions, cart]);
 
-	// Selected rule options for display
-	const selectedOptions = useMemo(
-		() =>
-			(workingItem?.selections || []).flatMap((rs) =>
-				rs.selections.map((s) => ({
-					id: s.id,
-					name: s.name,
-					isDefault: false,
-				})),
-			),
-		[workingItem?.selections],
-	);
+	const itemPrice = workingItem ? calculateItemPrice(workingItem) : 0;
+	const discountAmount = displayedPromo?.discount ?? 0;
 
-	// Combined list for header
-	const allComponents = useMemo(
-		() =>
-			[...activeComponents, ...selectedOptions].sort((a, b) =>
-				a.name.localeCompare(b.name),
-			),
-		[activeComponents, selectedOptions],
-	);
-
-	// Validation
 	const isValid = useMemo(() => {
 		if (!variant || !workingItem) return false;
 		return (variant.rules ?? []).every((rule) => {
@@ -286,7 +187,6 @@ export default function RuleSelectionModal({
 		});
 	}, [variant, workingItem]);
 
-	// Handle rule selection (component or item)
 	const handleRuleSelection = (
 		rule: Rule,
 		option: RuleComponent | RuleItem,
@@ -304,35 +204,32 @@ export default function RuleSelectionModal({
 			const existingRuleSelection = currentSelections.find(
 				(s) => s.rule_id === rule.rule_id,
 			);
-
 			const isAlreadySelected = existingRuleSelection?.selections.some(
 				(sel) => sel.id === id && sel.type === type,
 			);
 
 			if (isAlreadySelected) {
-				const updatedSelections = currentSelections
-					.map((ruleSelection) =>
-						ruleSelection.rule_id === rule.rule_id
-							? {
-									...ruleSelection,
-									selections: ruleSelection.selections.filter(
-										(sel) => !(sel.id === id && sel.type === type),
-									),
-								}
-							: ruleSelection,
-					)
-					.filter((ruleSelection) => ruleSelection.selections.length > 0);
-
-				return { ...currentItem, selections: updatedSelections };
+				return {
+					...currentItem,
+					selections: currentSelections
+						.map((rs) =>
+							rs.rule_id === rule.rule_id
+								? {
+										...rs,
+										selections: rs.selections.filter(
+											(sel) => !(sel.id === id && sel.type === type),
+										),
+									}
+								: rs,
+						)
+						.filter((rs) => rs.selections.length > 0),
+				};
 			}
 
 			const currentCount =
-				existingRuleSelection?.selections.reduce(
-					(total, sel) => total + sel.quantity,
-					0,
-				) ?? 0;
-
-			if (currentCount >= rule.max_selection!) {
+				existingRuleSelection?.selections.reduce((t, s) => t + s.quantity, 0) ??
+				0;
+			if (rule.max_selection != null && currentCount >= rule.max_selection) {
 				return currentItem;
 			}
 
@@ -345,163 +242,135 @@ export default function RuleSelectionModal({
 			};
 
 			if (existingRuleSelection) {
-				const updatedSelections = currentSelections.map((ruleSelection) =>
-					ruleSelection.rule_id === rule.rule_id
-						? {
-								...ruleSelection,
-								selections: [...ruleSelection.selections, newSelection],
-							}
-						: ruleSelection,
-				);
-				return { ...currentItem, selections: updatedSelections };
+				return {
+					...currentItem,
+					selections: currentSelections.map((rs) =>
+						rs.rule_id === rule.rule_id
+							? { ...rs, selections: [...rs.selections, newSelection] }
+							: rs,
+					),
+				};
 			}
 
-			const newRuleSelection = {
-				rule_id: rule.rule_id!,
-				group_name: rule.group_name,
-				selections: [newSelection],
-			};
 			return {
 				...currentItem,
-				selections: [...currentSelections, newRuleSelection],
+				selections: [
+					...currentSelections,
+					{
+						rule_id: rule.rule_id!,
+						group_name: rule.group_name,
+						selections: [newSelection],
+					},
+				],
 			};
 		});
 	};
 
+	function handlePromoSelect(promo: Promotion | null) {
+		const { stack: liveStack, setWorkingData: liveSet } =
+			useModalStore.getState();
+		const ruleIdx = liveStack.findIndex(
+			(m) => m.type === "RULE_SELECTION_MODAL",
+		);
+		if (ruleIdx < 0) return;
+		const depth = liveStack.length - 1 - ruleIdx;
+		const parentItem = (
+			liveStack[ruleIdx]?.workingData as RuleSelectionWorkingData
+		)?.workingItem;
+		if (!parentItem) return;
+		liveSet(
+			{
+				workingItem: promo
+					? { ...parentItem, applied_promo_id: promo.id }
+					: { ...parentItem, applied_promo_id: undefined },
+			},
+			depth,
+		);
+	}
+
 	const handleAddToCart = () => {
 		if (!workingItem || !isValid) return;
+		const promoOverride = workingItem.applied_promo_id
+			? allPromotions.find((p) => p.id === workingItem.applied_promo_id)
+			: undefined;
 		close();
 		if (editMode && editIndex !== undefined) {
-			updateItem(workingItem, editIndex, overridePromo);
+			updateItem(workingItem, editIndex, promoOverride);
 		} else {
-			addItem(workingItem, overridePromo);
+			addItem(workingItem, promoOverride);
 		}
 	};
 
 	const handleDeleteFromCart = useCallback(() => {
-		if (!editMode) return;
-		if (editIndex == null) return;
+		if (!editMode || editIndex == null) return;
 		removeItem(editIndex);
 		close();
 	}, [close, editIndex, editMode, removeItem]);
 
-	function handlePromoSelect(promo: Promotion) {
-		const ruleId = stack.findIndex((m) => m.type === "RULE_SELECTION_MODAL");
-
-		if (ruleId < 0) return;
-
-		const parentData = stack[ruleId]?.workingData ?? {};
-
-		setWorkingData(
-			{ ...parentData, overridePromo: promo },
-			stack.length - 1 - ruleId,
-		);
-	}
-
-	// If we don't yet have a variant selected, render variant selection as the first "rule".
-	if (!variant) {
-		if (variants.length === 0) {
-			// Menu may still be loading; avoid closing prematurely.
-			if (baseItemId != null && menu.length === 0) return null;
-			close();
-			return null;
-		}
-
-		return (
-			<View style={styles.container}>
-				<View style={styles.header}>
-					<View style={styles.headerRow}>
-						<Text style={styles.variantName}>Choose a Variant</Text>
-					</View>
-				</View>
-
-				<ScrollView
-					style={styles.scroll}
-					contentContainerStyle={styles.scrollContent}>
-					<View style={styles.section}>
-						<Text className="text-white text-2xl font-semibold">Variant</Text>
-						<View style={styles.variantGrid}>
-							{variants.map((v) => (
-								<Pressable
-									key={v.item_id}
-									className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
-									style={{ elevation: 10 }}
-									onPress={() => handleVariantChange(v)}>
-									<Text className="text-white text-xl">{v.name}</Text>
-									<VariantPriceLabel
-										priceCents={v.price}
-										displayPriceCents={v.display_price}
-										tone="darkBg"
-										size="lg"
-									/>
-								</Pressable>
-							))}
-						</View>
-					</View>
-				</ScrollView>
-			</View>
-		);
-	}
-
 	if (!workingItem) return null;
+
+	const baseItemName =
+		(variant ? getBaseItemFromVariant(menu, variant, baseItemId)?.name : null) ??
+		workingItem.name;
 
 	return (
 		<View style={styles.container}>
 			{/* Content */}
 			<View style={styles.scroll}>
-				<KeyboardAwareScreen spaceHeight={keyboardHeight}>
-					{/* Variant (treated as the first rule) */}
+				<KeyboardAwareScreen spaceHeight={keyboardHeight} centerWhenKeyboardHidden={false}>
+					{/* Item name header */}
+					<View style={{ marginBottom: 28 }}>
+						<Text className="text-white text-4xl font-bold">{baseItemName}</Text>
+					</View>
+
+					{/* Variant selector */}
 					{baseItemId != null && variants.length > 1 && (
 						<View style={styles.section}>
 							<Text className="text-white text-2xl font-semibold">
 								Select a variant
 							</Text>
 							<View style={styles.variantGrid}>
-								{variants.map((v) => {
-									const toggled = v.item_id === variant.item_id;
-									return (
-										<View className="w-[25%] p-2" key={v.item_id}>
-											<Pressable
-												className={twMerge(
-													"bg-primaryBg rounded-xl p-8 border-2 border-faintWhite",
-													toggled ? "bg-lighterBg" : "",
-												)}
-												style={{ elevation: 10 }}
-												onPress={() => handleVariantChange(v)}>
-												<Text className="text-white text-xl">{v.name}</Text>
-												<VariantPriceLabel
-													priceCents={v.price}
-													displayPriceCents={v.display_price}
-													tone="darkBg"
-													size="lg"
-												/>
-											</Pressable>
-										</View>
-									);
-								})}
+								{variants.map((v) => (
+									<View className="w-[25%] p-2" key={v.item_id}>
+										<Pressable
+											className={twMerge(
+												"bg-primaryBg rounded-xl p-8 border-2 border-faintWhite",
+												v.item_id === variant?.item_id ? "bg-lighterBg" : "",
+											)}
+											style={{ elevation: 10 }}
+											onPress={() => handleVariantChange(v)}>
+											<Text className="text-white text-xl">{v.name}</Text>
+											<VariantPriceLabel
+												priceCents={v.price}
+												displayPriceCents={v.display_price}
+												tone="darkBg"
+												size="lg"
+											/>
+										</Pressable>
+									</View>
+								))}
 							</View>
 						</View>
 					)}
 
 					{/* Rules */}
-					{(variant.rules ?? []).map((rule: Rule) => {
+					{(variant?.rules ?? []).map((rule: Rule) => {
 						const ruleSelection = workingItem.selections?.find(
 							(s) => s.rule_id === rule.rule_id,
 						);
 						const totalSelected =
 							ruleSelection?.selections.reduce((a, s) => a + s.quantity, 0) ??
 							0;
-						const isRequired = rule.min_selection > 0;
 						const isSatisfied = totalSelected >= rule.min_selection;
-						const maxSel = rule.max_selection!;
-						const minSel = rule.min_selection;
 
 						let message = "";
-						if (maxSel != Infinity) {
-							if (minSel == maxSel) message = `Choose ${minSel}`;
-							else message = `Choose ${minSel} to ${maxSel}`;
-						} else if (minSel > 0) {
-							message = `Choose at least ${minSel}`;
+						const max = rule.max_selection;
+						const min = rule.min_selection;
+						if (max != null && max !== Infinity) {
+							message =
+								min === max ? `Choose ${min}` : `Choose ${min} to ${max}`;
+						} else if (min > 0) {
+							message = `Choose at least ${min}`;
 						} else {
 							message = "Choose any";
 						}
@@ -533,14 +402,15 @@ export default function RuleSelectionModal({
 											(s) =>
 												s.id === comp.component_id && s.type === "component",
 										);
-										const selectionLimitReached =
-											!sel && totalSelected >= maxSel;
 										return (
 											<OptionButton
 												key={`comp-${comp.component_id}`}
 												toggled={!!sel}
 												type="ruleComponent"
-												disabled={selectionLimitReached}
+												disabled={
+													!sel &&
+													totalSelected >= (rule.max_selection ?? Infinity)
+												}
 												onPress={() =>
 													handleRuleSelection(rule, comp, "component")
 												}
@@ -552,14 +422,15 @@ export default function RuleSelectionModal({
 										const sel = ruleSelection?.selections.find(
 											(s) => s.id === item.item_id && s.type === "item",
 										);
-										const selectionLimitReached =
-											!sel && totalSelected >= maxSel;
 										return (
 											<OptionButton
 												key={`item-${item.item_id}`}
 												toggled={!!sel}
 												type="ruleItem"
-												disabled={selectionLimitReached}
+												disabled={
+													!sel &&
+													totalSelected >= (rule.max_selection ?? Infinity)
+												}
 												onPress={() => handleRuleSelection(rule, item, "item")}
 												ruleItem={item}
 											/>
@@ -571,16 +442,16 @@ export default function RuleSelectionModal({
 					})}
 
 					{/* Default Ingredients */}
-					{(variant.components ?? []).length > 0 && (
+					{(variant?.components ?? []).length > 0 && (
 						<View style={styles.section}>
 							<Text className="text-white text-2xl font-semibold">
 								Default Ingredients
 							</Text>
 							<View style={styles.grid}>
 								{(workingItem.components ?? []).map((comp) => {
-									const original = variant.components?.find(
+									const original = variant?.components?.find(
 										(c) => c.id === comp.id,
-									) as Component;
+									);
 									const isActive = comp.quantity_servings > 0;
 									return (
 										<OptionButton
@@ -617,9 +488,8 @@ export default function RuleSelectionModal({
 						</View>
 					)}
 
-					{/* Comments */}
-
-					<View style={styles.section} className="w-3/4">
+					{/* Special Instructions */}
+					<View style={styles.section}>
 						<Text className="text-white text-2xl font-semibold">
 							Special Instructions
 						</Text>
@@ -637,9 +507,9 @@ export default function RuleSelectionModal({
 						/>
 					</View>
 
-					{/* Promotion selector */}
+					{/* Promotion */}
 					<View style={styles.section}>
-						<Text className="text-white/60 text-xs font-semibold uppercase tracking-widest mb-3">
+						<Text className="text-white text-2xl font-semibold mb-3">
 							Promotion
 						</Text>
 						<AnimatedButton
@@ -650,21 +520,21 @@ export default function RuleSelectionModal({
 							}`}
 							onPress={() =>
 								openPromoCatalogModal({
-									currentPromoId: displayedPromo?.id,
-									itemContext: workingItem
-										? {
-												baseItemId: workingItem.base_item_id,
-												itemId: workingItem.item_id,
-												categoryId: workingItem.category_id,
-											}
-										: undefined,
-									workingItem: workingItem ?? undefined,
+									currentPromoId: displayedPromo?.promotion.id,
+									itemContext: {
+										baseItemId: workingItem.base_item_id,
+										itemId: workingItem.item_id,
+										categoryId: workingItem.category_id,
+									},
+									workingItem,
 									onSelect: handlePromoSelect,
 								})
 							}>
 							<Text
 								className={`text-base font-bold flex-1 ${displayedPromo ? "text-primaryText" : "text-white/70"}`}>
-								{displayedPromo ? displayedPromo.name : "No promotion"}
+								{displayedPromo
+									? displayedPromo.promotion.name
+									: "No promotion"}
 							</Text>
 							<NavArrowRight
 								width={14}
@@ -683,13 +553,11 @@ export default function RuleSelectionModal({
 			<View
 				className="bg-darkerBg px-4 border-t border-faintWhite"
 				style={{ height: CUSTOMIZATION_FOOTER_HEIGHT }}>
-				{/* Row 1: name + controls */}
 				<View className="flex-row gap-4 items-center flex-1">
 					<Text className="text-white text-3xl font-semibold flex-1 ml-4">
-						{workingItem?.name}
+						{workingItem.name}
 					</Text>
 
-					{/* count control */}
 					<Incrementer
 						workingItem={workingItem}
 						setWorkingItem={(item) => setWorkingItem(item)}
@@ -697,6 +565,7 @@ export default function RuleSelectionModal({
 							editMode && editIndex != null ? handleDeleteFromCart : undefined
 						}
 					/>
+
 					<AnimatedButton
 						className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50"}`}
 						onPress={handleAddToCart}
@@ -704,13 +573,13 @@ export default function RuleSelectionModal({
 						<View className="flex-row items-center gap-2">
 							<Text className="text-white text-xl font-semibold">
 								{editMode ? "Update" : "Add to Cart"} $
-								{(displayPrice / 100).toFixed(2)}
+								{((itemPrice - discountAmount) / 100).toFixed(2)}
 							</Text>
-							{hasDiscountedDisplayPrice ? (
+							{discountAmount > 0 ? (
 								<Text
 									className="text-white text-base font-semibold opacity-60"
 									style={{ textDecorationLine: "line-through" }}>
-									${(originalPrice / 100).toFixed(2)}
+									${(itemPrice / 100).toFixed(2)}
 								</Text>
 							) : null}
 						</View>
@@ -734,22 +603,18 @@ const Incrementer = ({
 		<View
 			className="flex-row items-center gap-4 border-2 border-faintWhite rounded-xl p-4 py-2 bg-darkerBg"
 			style={{ elevation: 10 }}>
-			{/* decrement button */}
 			<AnimatedButton
 				className="px-2"
 				onPress={() => {
 					const next = workingItem.quantity - 1;
-
 					if (next <= 0) {
 						if (onDelete) {
 							onDelete();
 							return;
 						}
-						// If no delete action is supplied, clamp at 1 (e.g. add-to-cart flow).
 						setWorkingItem({ ...workingItem, quantity: 1 });
 						return;
 					}
-
 					setWorkingItem({ ...workingItem, quantity: next });
 				}}>
 				{workingItem.quantity <= 1 && onDelete ? (
@@ -767,18 +632,16 @@ const Incrementer = ({
 				)}
 			</AnimatedButton>
 
-			{/* count text */}
 			<Text className="text-white text-xl font-semibold">
-				{workingItem?.quantity}
+				{workingItem.quantity}
 			</Text>
 
-			{/* increment button */}
 			<AnimatedButton
 				className="px-2"
 				onPress={() =>
 					setWorkingItem({
 						...workingItem,
-						quantity: workingItem?.quantity + 1,
+						quantity: workingItem.quantity + 1,
 					})
 				}>
 				<NavArrowUpSolid
@@ -791,33 +654,11 @@ const Incrementer = ({
 	);
 };
 
-const shadow = { shadowColor: "rgb(0,0,0)", elevation: 12, shadowRadius: 5 };
-
 const styles = StyleSheet.create({
 	container: { flex: 1 },
 
-	// Header
-	header: {
-		paddingHorizontal: 16,
-		paddingBottom: 12,
-		borderBottomWidth: 1,
-		borderBottomColor: "rgba(0,0,0,0.1),",
-	},
-	headerRow: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "center",
-	},
-	variantName: { fontSize: 28, fontWeight: "800", color: "rgb(40,40,60)" },
-	summary: { marginTop: 8, fontSize: 16, lineHeight: 22 },
-	defaultText: { color: "rgb(75,85,99)" },
-	selectedText: { color: "rgb(147,51,234)", fontWeight: "600" },
-
-	// Scroll
 	scroll: { flex: 1 },
-	scrollContent: { paddingHorizontal: 32, paddingTop: 32, paddingBottom: 32 },
 
-	// Section
 	section: { marginBottom: 24 },
 	sectionHeader: {
 		flexDirection: "row",
@@ -825,119 +666,13 @@ const styles = StyleSheet.create({
 		gap: 12,
 		marginBottom: 4,
 	},
-	sectionSub: { fontSize: 14, color: "rgb(107,114,128)", marginBottom: 12 },
-	badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-	badgeReq: { backgroundColor: "rgb(254,202,202)" },
-	badgeOk: { backgroundColor: "rgb(187,247,208)" },
-	badgeText: { fontSize: 12, fontWeight: "600", color: "#000" },
 	grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 8 },
 
-	// Variant "rule"
 	variantGrid: {
 		flexDirection: "row",
 		flexWrap: "wrap",
 		marginTop: 12,
 	},
-	variantBtn: {
-		width: 180,
-		paddingVertical: 14,
-		paddingHorizontal: 12,
-		borderRadius: 12,
-		backgroundColor: "white",
-		alignItems: "center",
-		justifyContent: "center",
-		...shadow,
-	},
-	variantBtnSelected: {
-		borderWidth: 3,
-		borderColor: "rgb(147,51,234)",
-	},
-	variantBtnText: { fontSize: 18, fontWeight: "800", color: "#000" },
-	variantBtnSubText: {
-		marginTop: 4,
-		fontSize: 14,
-		fontWeight: "700",
-		color: "rgb(75,85,99)",
-	},
 
-	// Comments
-	comments: {
-		marginTop: 8,
-		backgroundColor: "rgb(243,244,246)",
-		borderRadius: 12,
-		padding: 14,
-		fontSize: 16,
-		color: "#000",
-		minHeight: 80,
-		textAlignVertical: "top",
-	},
 
-	// Quantity
-	quantityRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		marginTop: 12,
-	},
-	qtyBtnWrapper: { width: 50, height: 50, marginHorizontal: 10 },
-	qtyBtn: {
-		width: 50,
-		height: 50,
-		borderRadius: 12,
-		backgroundColor: "rgb(229,231,235)",
-		alignItems: "center",
-		justifyContent: "center",
-		...shadow,
-	},
-	qtyBtnText: { fontSize: 28, fontWeight: "800", color: "#000" },
-	qtyValue: {
-		fontSize: 28,
-		fontWeight: "800",
-		color: "rgb(40,40,60)",
-		width: 50,
-		textAlign: "center",
-		marginHorizontal: 10,
-	},
-
-	// Footer
-	footer: {
-		flexDirection: "row",
-		gap: 12,
-		minHeight: CUSTOMIZATION_FOOTER_HEIGHT,
-		paddingHorizontal: 16,
-		paddingVertical: 12,
-		borderTopWidth: 1,
-		borderTopColor: "rgba(0,0,0,0.1)",
-	},
-	cancelBtn: {
-		flex: 1,
-		backgroundColor: "rgb(229,231,235)",
-		borderRadius: 12,
-		alignItems: "center",
-		justifyContent: "center",
-		paddingVertical: 14,
-		...shadow,
-	},
-	cancelText: { fontSize: 18, fontWeight: "800", color: "rgb(75,85,99)" },
-	backBtn: {
-		flex: 1,
-		backgroundColor: "rgb(229,231,235)",
-		borderRadius: 12,
-		alignItems: "center",
-		justifyContent: "center",
-		paddingVertical: 14,
-		...shadow,
-	},
-	backText: { fontSize: 18, fontWeight: "800", color: "#000" },
-	addBtn: {
-		flex: 2,
-		backgroundColor: "rgb(147,51,234)",
-		borderRadius: 12,
-		alignItems: "center",
-		justifyContent: "center",
-		paddingVertical: 14,
-		...shadow,
-	},
-	addBtnDisabled: { backgroundColor: "rgb(156,163,175)" },
-	addText: { fontSize: 18, fontWeight: "900", color: "white" },
 });
