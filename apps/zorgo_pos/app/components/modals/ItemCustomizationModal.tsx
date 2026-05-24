@@ -1,21 +1,8 @@
-import React, {
-	useState,
-	useEffect,
-	useMemo,
-	useCallback,
-	useRef,
-} from "react";
-import {
-	View,
-	Text,
-	StyleSheet,
-	TextInput,
-	Pressable,
-	Keyboard,
-} from "react-native";
+import React, { useEffect, useMemo } from "react";
+import { View, Text, StyleSheet, TextInput, Pressable } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { CartStore, PromotionStore, useGetMenu } from "@zorgo/universal";
+import { CartStore, PromotionStore } from "@zorgo/universal";
 import OptionButton from "./_components/OptionButton";
 import {
 	NavArrowDownSolid,
@@ -30,6 +17,7 @@ import {
 	RuleComponent,
 	RuleItem,
 	Promotion,
+	MenuItem,
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
 import { KeyboardAwareScreen } from "../EmployeeInputComponents/KeyboardAwareScreen";
@@ -39,30 +27,27 @@ import {
 	calculateItemPrice,
 	calculatePromoDiscount,
 	createOrderItemFromVariant,
-	getBaseItemFromVariant,
+	isOrderItemValid,
+	getRuleSelectionMessage,
+	toggleRuleSelection,
+	toggleOrderItemComponent,
 } from "@zorgo/universal/utils";
 
-interface RuleSelectionModalProps {
-	baseItemId?: number;
-	variant?: ItemVariant;
-	editMode?: boolean;
-	editIndex?: number;
-	existingItem?: OrderItem;
+interface ItemCustomizationModalProps {
+	item: MenuItem;
+	edit?: { item: OrderItem; index: number };
 }
 
-interface RuleSelectionWorkingData {
+interface WorkingData {
 	workingItem: OrderItem | null;
 }
 
 const CUSTOMIZATION_FOOTER_HEIGHT = 112;
 
-export default function RuleSelectionModal({
-	variant: variantFromProps,
-	baseItemId,
-	editMode = false,
-	editIndex,
-	existingItem,
-}: RuleSelectionModalProps) {
+export default function ItemCustomizationModal({
+	item,
+	edit,
+}: ItemCustomizationModalProps) {
 	const addItem = CartStore((s) => s.addItem);
 	const updateItem = CartStore((s) => s.updateItem);
 	const removeItem = CartStore((s) => s.removeItem);
@@ -70,102 +55,44 @@ export default function RuleSelectionModal({
 
 	const close = useModalStore((s) => s.close);
 	const setWorkingData = useModalStore((s) => s.setWorkingData);
-	const getWorkingData = useModalStore((s) => s.getWorkingData);
 	const workingItem = useModalStore(
 		(s) =>
-			(s.stack[s.stack.length - 1]?.workingData as RuleSelectionWorkingData)
-				?.workingItem ?? null,
+			(s.stack[s.stack.length - 1]?.workingData as WorkingData)?.workingItem ??
+			null,
 	);
 
 	const allPromotions = PromotionStore((s) => s.allPromotions);
-	const menu = useGetMenu();
-	const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-	const variants = useMemo<ItemVariant[]>(() => {
-		if (baseItemId != null) {
-			return menu.find((i) => i.base_item_id === baseItemId)?.variants ?? [];
-		}
-		return variantFromProps ? [variantFromProps] : [];
-	}, [baseItemId, menu, variantFromProps]);
+	const variants = item.variants;
 
-	const variant = useMemo<ItemVariant | null>(() => {
-		if (variantFromProps) return variantFromProps;
-		if (!workingItem) return null;
-		return variants.find((v) => v.item_id === workingItem.item_id) ?? null;
-	}, [workingItem, variantFromProps, variants]);
+	const variantId =
+		edit?.item.item_id ?? workingItem?.item_id ?? variants[0]?.item_id ?? null;
+	const variant = variantId
+		? variants.find((v) => v.item_id === variantId)
+		: null;
 
 	useEffect(() => {
-		const show = Keyboard.addListener("keyboardDidShow", (e) =>
-			setKeyboardHeight(e.endCoordinates.height),
-		);
-		const hide = Keyboard.addListener("keyboardDidHide", () =>
-			setKeyboardHeight(0),
-		);
-		return () => {
-			show.remove();
-			hide.remove();
-		};
-	}, []);
-
-	const initialized = useRef(false);
-	useEffect(() => {
-		if (initialized.current || workingItem) return;
-		const v = variantFromProps ?? variants[0] ?? null;
-		if (!v) return;
-		const parent = getBaseItemFromVariant(menu, v, baseItemId);
-		if (!parent) return;
-		initialized.current = true;
+		if (workingItem) return;
+		if (!variant) return;
 		setWorkingData({
-			workingItem:
-				editMode && existingItem
-					? existingItem
-					: createOrderItemFromVariant(v, parent),
-		} satisfies RuleSelectionWorkingData);
-	}, [
-		menu,
-		workingItem,
-		variants,
-		variantFromProps,
-		baseItemId,
-		editMode,
-		existingItem,
-		setWorkingData,
-	]);
+			workingItem: edit ? edit.item : createOrderItemFromVariant(variant, item),
+		} satisfies WorkingData);
+	}, [variant, setWorkingData]);
 
-	const setWorkingItem = useCallback(
-		(
-			updater:
-				| OrderItem
-				| null
-				| ((prev: OrderItem | null) => OrderItem | null),
-		) => {
-			const current = getWorkingData() as RuleSelectionWorkingData | undefined;
-			const next =
-				typeof updater === "function"
-					? updater(current?.workingItem ?? null)
-					: updater;
-			setWorkingData({ workingItem: next });
-		},
-		[getWorkingData, setWorkingData],
-	);
-
-	const handleVariantChange = useCallback(
-		(nextVariant: ItemVariant) => {
-			const parent = getBaseItemFromVariant(menu, nextVariant, baseItemId);
-			if (!parent) return;
-			const next = createOrderItemFromVariant(nextVariant, parent);
-			if (workingItem) {
-				next.quantity = workingItem.quantity;
-				next.comments = workingItem.comments;
-			}
-			setWorkingData({ workingItem: next });
-		},
-		[baseItemId, menu, workingItem, setWorkingData],
-	);
+	const handleVariantChange = (nextVariant: ItemVariant) => {
+		const next = createOrderItemFromVariant(nextVariant, item);
+		if (workingItem) {
+			next.quantity = workingItem.quantity;
+			next.comments = workingItem.comments;
+		}
+		setWorkingData({ workingItem: next });
+	};
 
 	const displayedPromo = useMemo(() => {
 		if (!workingItem?.applied_promo_id) return null;
-		const promo = allPromotions.find((p) => p.id === workingItem.applied_promo_id);
+		const promo = allPromotions.find(
+			(p) => p.id === workingItem.applied_promo_id,
+		);
 		if (!promo) return null;
 		const mockOrder = { ...cart, items: [workingItem] };
 		const discount = calculatePromoDiscount(promo, mockOrder, new Date());
@@ -175,94 +102,17 @@ export default function RuleSelectionModal({
 	const itemPrice = workingItem ? calculateItemPrice(workingItem) : 0;
 	const discountAmount = displayedPromo?.discount ?? 0;
 
-	const isValid = useMemo(() => {
-		if (!variant || !workingItem) return false;
-		return (variant.rules ?? []).every((rule) => {
-			if (rule.min_selection === 0) return true;
-			const count =
-				workingItem.selections
-					?.find((s) => s.rule_id === rule.rule_id)
-					?.selections.reduce((acc, s) => acc + s.quantity, 0) ?? 0;
-			return count >= rule.min_selection;
-		});
-	}, [variant, workingItem]);
+	const isValid =
+		!!variant && !!workingItem && isOrderItemValid(workingItem, variant);
 
 	const handleRuleSelection = (
 		rule: Rule,
 		option: RuleComponent | RuleItem,
 		type: "component" | "item",
 	) => {
-		const id =
-			type === "component"
-				? (option as RuleComponent).component_id
-				: (option as RuleItem).item_id;
-
-		setWorkingItem((currentItem) => {
-			if (!currentItem) return currentItem;
-
-			const currentSelections = currentItem.selections ?? [];
-			const existingRuleSelection = currentSelections.find(
-				(s) => s.rule_id === rule.rule_id,
-			);
-			const isAlreadySelected = existingRuleSelection?.selections.some(
-				(sel) => sel.id === id && sel.type === type,
-			);
-
-			if (isAlreadySelected) {
-				return {
-					...currentItem,
-					selections: currentSelections
-						.map((rs) =>
-							rs.rule_id === rule.rule_id
-								? {
-										...rs,
-										selections: rs.selections.filter(
-											(sel) => !(sel.id === id && sel.type === type),
-										),
-									}
-								: rs,
-						)
-						.filter((rs) => rs.selections.length > 0),
-				};
-			}
-
-			const currentCount =
-				existingRuleSelection?.selections.reduce((t, s) => t + s.quantity, 0) ??
-				0;
-			if (rule.max_selection != null && currentCount >= rule.max_selection) {
-				return currentItem;
-			}
-
-			const newSelection = {
-				id,
-				quantity: 1,
-				type,
-				upcharge: option.upcharge_price || 0,
-				name: option.name,
-			};
-
-			if (existingRuleSelection) {
-				return {
-					...currentItem,
-					selections: currentSelections.map((rs) =>
-						rs.rule_id === rule.rule_id
-							? { ...rs, selections: [...rs.selections, newSelection] }
-							: rs,
-					),
-				};
-			}
-
-			return {
-				...currentItem,
-				selections: [
-					...currentSelections,
-					{
-						rule_id: rule.rule_id!,
-						group_name: rule.group_name,
-						selections: [newSelection],
-					},
-				],
-			};
+		if (!workingItem) return;
+		setWorkingData({
+			workingItem: toggleRuleSelection(workingItem, rule, option, type),
 		});
 	};
 
@@ -270,13 +120,12 @@ export default function RuleSelectionModal({
 		const { stack: liveStack, setWorkingData: liveSet } =
 			useModalStore.getState();
 		const ruleIdx = liveStack.findIndex(
-			(m) => m.type === "RULE_SELECTION_MODAL",
+			(m) => m.type === "ITEM_CUSTOMIZATION_MODAL",
 		);
 		if (ruleIdx < 0) return;
 		const depth = liveStack.length - 1 - ruleIdx;
-		const parentItem = (
-			liveStack[ruleIdx]?.workingData as RuleSelectionWorkingData
-		)?.workingItem;
+		const parentItem = (liveStack[ruleIdx]?.workingData as WorkingData)
+			?.workingItem;
 		if (!parentItem) return;
 		liveSet(
 			{
@@ -294,37 +143,35 @@ export default function RuleSelectionModal({
 			? allPromotions.find((p) => p.id === workingItem.applied_promo_id)
 			: undefined;
 		close();
-		if (editMode && editIndex !== undefined) {
-			updateItem(workingItem, editIndex, promoOverride);
+		if (edit) {
+			updateItem(workingItem, edit.index, promoOverride);
 		} else {
 			addItem(workingItem, promoOverride);
 		}
 	};
 
-	const handleDeleteFromCart = useCallback(() => {
-		if (!editMode || editIndex == null) return;
-		removeItem(editIndex);
+	const handleDeleteFromCart = () => {
+		if (!edit) return;
+		removeItem(edit.index);
 		close();
-	}, [close, editIndex, editMode, removeItem]);
+	};
 
 	if (!workingItem) return null;
-
-	const baseItemName =
-		(variant ? getBaseItemFromVariant(menu, variant, baseItemId)?.name : null) ??
-		workingItem.name;
 
 	return (
 		<View style={styles.container}>
 			{/* Content */}
 			<View style={styles.scroll}>
-				<KeyboardAwareScreen spaceHeight={keyboardHeight} centerWhenKeyboardHidden={false}>
+				<KeyboardAwareScreen
+					spaceHeight={CUSTOMIZATION_FOOTER_HEIGHT}
+					centerWhenKeyboardHidden={false}>
 					{/* Item name header */}
 					<View style={{ marginBottom: 28 }}>
-						<Text className="text-white text-4xl font-bold">{baseItemName}</Text>
+						<Text className="text-white text-4xl font-bold">{item.name}</Text>
 					</View>
 
 					{/* Variant selector */}
-					{baseItemId != null && variants.length > 1 && (
+					{variants.length > 1 && (
 						<View style={styles.section}>
 							<Text className="text-white text-2xl font-semibold">
 								Select a variant
@@ -362,18 +209,7 @@ export default function RuleSelectionModal({
 							ruleSelection?.selections.reduce((a, s) => a + s.quantity, 0) ??
 							0;
 						const isSatisfied = totalSelected >= rule.min_selection;
-
-						let message = "";
-						const max = rule.max_selection;
-						const min = rule.min_selection;
-						if (max != null && max !== Infinity) {
-							message =
-								min === max ? `Choose ${min}` : `Choose ${min} to ${max}`;
-						} else if (min > 0) {
-							message = `Choose at least ${min}`;
-						} else {
-							message = "Choose any";
-						}
+						const message = getRuleSelectionMessage(rule);
 
 						return (
 							<View key={rule.rule_id} style={styles.section}>
@@ -458,27 +294,15 @@ export default function RuleSelectionModal({
 											key={`default-${comp.id}`}
 											toggled={isActive}
 											type="component"
-											onPress={() => {
-												const originalQuantity =
-													original?.servings_per_item ?? 1;
-												setWorkingItem((currentItem) => {
-													if (!currentItem) return currentItem;
-													return {
-														...currentItem,
-														components: currentItem.components?.map((c) =>
-															c.id === comp.id
-																? {
-																		...c,
-																		quantity_servings:
-																			c.quantity_servings > 0
-																				? 0
-																				: originalQuantity,
-																	}
-																: c,
-														),
-													};
-												});
-											}}
+											onPress={() =>
+												setWorkingData({
+													workingItem: toggleOrderItemComponent(
+														workingItem,
+														comp.id,
+														original?.servings_per_item ?? 1,
+													),
+												})
+											}
 											orderComponent={comp}
 											showRemoved={!isActive}
 										/>
@@ -499,9 +323,7 @@ export default function RuleSelectionModal({
 							placeholderTextColor="rgba(255,255,255,0.5)"
 							value={workingItem.comments || ""}
 							onChangeText={(t) =>
-								setWorkingItem((currentItem) =>
-									currentItem ? { ...currentItem, comments: t } : currentItem,
-								)
+								setWorkingData({ workingItem: { ...workingItem, comments: t } })
 							}
 							multiline
 						/>
@@ -560,10 +382,8 @@ export default function RuleSelectionModal({
 
 					<Incrementer
 						workingItem={workingItem}
-						setWorkingItem={(item) => setWorkingItem(item)}
-						onDelete={
-							editMode && editIndex != null ? handleDeleteFromCart : undefined
-						}
+						setWorkingItem={(item) => setWorkingData({ workingItem: item })}
+						onDelete={edit != null ? handleDeleteFromCart : undefined}
 					/>
 
 					<AnimatedButton
@@ -572,7 +392,7 @@ export default function RuleSelectionModal({
 						style={{ elevation: 10 }}>
 						<View className="flex-row items-center gap-2">
 							<Text className="text-white text-xl font-semibold">
-								{editMode ? "Update" : "Add to Cart"} $
+								{edit ? "Update" : "Add to Cart"} $
 								{((itemPrice - discountAmount) / 100).toFixed(2)}
 							</Text>
 							{discountAmount > 0 ? (
@@ -673,6 +493,4 @@ const styles = StyleSheet.create({
 		flexWrap: "wrap",
 		marginTop: 12,
 	},
-
-
 });

@@ -3,6 +3,7 @@ import { Text, View, FlatList } from "react-native";
 import { useCallback, useMemo } from "react";
 import { twMerge } from "tailwind-merge";
 import { CartStore, MenuStore, OrderItem } from "@zorgo/universal";
+import type { MenuItem } from "@zorgo/universal/interfaces";
 import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
 import {
 	openEditItemModal,
@@ -30,13 +31,10 @@ export default function Cart() {
 	);
 
 	const variantLookup = useMemo(() => {
-		const lookup = new Map<number, { baseItemId: number; variant: any }>();
-		for (const baseItem of items as any[]) {
+		const lookup = new Map<number, { menuItem: MenuItem }>();
+		for (const baseItem of items as MenuItem[]) {
 			for (const variant of baseItem?.variants ?? []) {
-				lookup.set(variant.item_id, {
-					baseItemId: baseItem.base_item_id,
-					variant,
-				});
+				lookup.set(variant.item_id, { menuItem: baseItem });
 			}
 		}
 		return lookup;
@@ -52,19 +50,13 @@ export default function Cart() {
 				}
 				onPress={() => {
 					const resolved = variantLookup.get(item.item_id);
-					if (resolved?.baseItemId && resolved.variant) {
-						openEditItemModal(
-							resolved.variant,
-							resolved.baseItemId,
-							item,
-							index,
-						);
+					if (resolved?.menuItem) {
+						openEditItemModal(resolved.menuItem, item, index);
 						return;
 					}
-					console.warn(
-						"[POS] Could not resolve variant/baseItemId for cart item",
-						{ item_id: item.item_id },
-					);
+					console.warn("[POS] Could not resolve menuItem for cart item", {
+						item_id: item.item_id,
+					});
 				}}
 			/>
 		),

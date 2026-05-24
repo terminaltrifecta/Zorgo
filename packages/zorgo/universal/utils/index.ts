@@ -21,6 +21,10 @@ export {
 	getOrCreateCustomerID as resolveCustomerId,
 	insertOrderItems,
 	createOrderItemFromVariant,
+	isOrderItemValid,
+	getRuleSelectionMessage,
+	toggleRuleSelection,
+	toggleOrderItemComponent,
 } from "./orderUtils";
 export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
 export { localDayOrderBounds } from "./ordersTimeRange";

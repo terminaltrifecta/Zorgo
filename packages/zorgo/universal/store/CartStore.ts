@@ -309,6 +309,11 @@ const useCartStore = create<CartState>()(
 						state.editingSourceOrder = normalizedOrder;
 						state.status = "editing";
 						state.selectedTip = undefined;
+						const promoId = Number(order.promo_code);
+						state.selectedPromotion = promoId
+							? PromotionStore.getState().activePromotions.find((p) => p.id === promoId)
+							: undefined;
+						state.promoOverrideActive = !!state.selectedPromotion;
 					}),
 
 				cancelEdit: (resetWorkingOrder: boolean = true) =>
@@ -316,6 +321,8 @@ const useCartStore = create<CartState>()(
 						state.status = "idle";
 						state.editingSourceOrder = null;
 						state.selectedTip = undefined;
+						state.selectedPromotion = undefined;
+						state.promoOverrideActive = false;
 						if (resetWorkingOrder) {
 							state.workingOrder = {
 								...state.workingOrder,
@@ -365,6 +372,8 @@ const useCartStore = create<CartState>()(
 						status: "idle",
 						editingSourceOrder: null,
 						selectedTip: undefined,
+						selectedPromotion: undefined,
+						promoOverrideActive: false,
 					})),
 
 				hasMeaningfulEditChanges: () => {

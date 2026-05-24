@@ -10,6 +10,9 @@ import {
 	Promotion,
 	ItemVariant,
 	MenuItem,
+	Rule,
+	RuleComponent,
+	RuleItem,
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
@@ -22,11 +25,10 @@ function isGuestCustomer(
 ): boolean {
 	if (!customer || !customer.phone) return true; // if no phone number, assume guest customer
 
-	return (customer.phone == String(RESERVED_GUEST_PHONE_NUMBER));
+	return customer.phone == String(RESERVED_GUEST_PHONE_NUMBER);
 }
 
 async function getGuestCustomerId(supabase: any): Promise<number> {
-
 	const { data, error } = await supabase
 		.from("customers")
 		.select("customer_id")
@@ -176,15 +178,15 @@ export async function insertOrderItems(
 			: Promise.resolve(),
 		selectedItems.length > 0
 			? supabase
-				.from("order_item_selected_items")
-				.insert(selectedItems)
-				.throwOnError()
+					.from("order_item_selected_items")
+					.insert(selectedItems)
+					.throwOnError()
 			: Promise.resolve(),
 		selectedComponents.length > 0
 			? supabase
-				.from("order_item_selected_components")
-				.insert(selectedComponents)
-				.throwOnError()
+					.from("order_item_selected_components")
+					.insert(selectedComponents)
+					.throwOnError()
 			: Promise.resolve(),
 	]);
 }
@@ -543,4 +545,120 @@ export function getRemovedComponents(orderItem: OrderItem): OrderComponent[] {
 	);
 
 	return removedComponents;
+}
+
+export function isOrderItemValid(
+	item: OrderItem,
+	variant: ItemVariant,
+): boolean {
+	return (variant.rules ?? []).every((rule) => {
+		if (rule.min_selection === 0) return true;
+		const count =
+			item.selections
+				?.find((s) => s.rule_id === rule.rule_id)
+				?.selections.reduce((acc, s) => acc + s.quantity, 0) ?? 0;
+		return count >= rule.min_selection;
+	});
+}
+
+export function getRuleSelectionMessage(rule: Rule): string {
+	const { max_selection: max, min_selection: min } = rule;
+	if (max != null && max !== Infinity) {
+		return min === max ? `Choose ${min}` : `Choose ${min} to ${max}`;
+	}
+	if (min > 0) return `Choose at least ${min}`;
+	return "Choose any";
+}
+
+export function toggleRuleSelection(
+	item: OrderItem,
+	rule: Rule,
+	option: RuleComponent | RuleItem,
+	type: "component" | "item",
+): OrderItem {
+	const id =
+		type === "component"
+			? (option as RuleComponent).component_id
+			: (option as RuleItem).item_id;
+
+	const currentSelections = item.selections ?? [];
+	const existingRuleSelection = currentSelections.find(
+		(s) => s.rule_id === rule.rule_id,
+	);
+	const isAlreadySelected = existingRuleSelection?.selections.some(
+		(sel) => sel.id === id && sel.type === type,
+	);
+
+	if (isAlreadySelected) {
+		return {
+			...item,
+			selections: currentSelections
+				.map((rs) =>
+					rs.rule_id === rule.rule_id
+						? {
+								...rs,
+								selections: rs.selections.filter(
+									(sel) => !(sel.id === id && sel.type === type),
+								),
+							}
+						: rs,
+				)
+				.filter((rs) => rs.selections.length > 0),
+		};
+	}
+
+	const currentCount =
+		existingRuleSelection?.selections.reduce((t, s) => t + s.quantity, 0) ?? 0;
+	if (rule.max_selection != null && currentCount >= rule.max_selection) {
+		return item;
+	}
+
+	const newSelection: Selection = {
+		id,
+		quantity: 1,
+		type,
+		upcharge: option.upcharge_price || 0,
+		name: option.name,
+	};
+
+	if (existingRuleSelection) {
+		return {
+			...item,
+			selections: currentSelections.map((rs) =>
+				rs.rule_id === rule.rule_id
+					? { ...rs, selections: [...rs.selections, newSelection] }
+					: rs,
+			),
+		};
+	}
+
+	return {
+		...item,
+		selections: [
+			...currentSelections,
+			{
+				rule_id: rule.rule_id!,
+				group_name: rule.group_name,
+				selections: [newSelection],
+			},
+		],
+	};
+}
+
+export function toggleOrderItemComponent(
+	item: OrderItem,
+	componentId: number,
+	originalQuantity: number,
+): OrderItem {
+	return {
+		...item,
+		components: item.components?.map((c) =>
+			c.id === componentId
+				? {
+						...c,
+						quantity_servings: c.quantity_servings > 0 ? 0 : originalQuantity,
+					}
+				: c,
+		),
+	};
 }
