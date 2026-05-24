@@ -20,11 +20,10 @@ function isGuestCustomer(
 ): boolean {
 	if (!customer || !customer.phone) return true; // if no phone number, assume guest customer
 
-	return (customer.phone == String(RESERVED_GUEST_PHONE_NUMBER));
+	return customer.phone == String(RESERVED_GUEST_PHONE_NUMBER);
 }
 
 async function getGuestCustomerId(supabase: any): Promise<number> {
-
 	const { data, error } = await supabase
 		.from("customers")
 		.select("customer_id")
@@ -71,16 +70,14 @@ export async function getOrCreateCustomerID(
 	}
 
 	if (customerId) {
-		const { error } = await supabase
+		supabase
 			.from("customers")
-			.update({
-				first_name: customer.first_name,
-				last_name: customer.last_name,
-				email: customer.email ?? null,
-				allow_marketing: customer.allow_marketing ?? false,
-			})
-			.eq("customer_id", customerId);
-		if (error) throw error;
+			.update({ allow_marketing: customer.allow_marketing ?? false })
+			.eq("customer_id", customerId)
+			.then(({ error }) => {
+				if (error)
+					console.error("[CUSTOMER] Failed to update allow_marketing:", error);
+			});
 		return customerId;
 	}
 
@@ -172,15 +169,15 @@ export async function insertOrderItems(
 			: Promise.resolve(),
 		selectedItems.length > 0
 			? supabase
-				.from("order_item_selected_items")
-				.insert(selectedItems)
-				.throwOnError()
+					.from("order_item_selected_items")
+					.insert(selectedItems)
+					.throwOnError()
 			: Promise.resolve(),
 		selectedComponents.length > 0
 			? supabase
-				.from("order_item_selected_components")
-				.insert(selectedComponents)
-				.throwOnError()
+					.from("order_item_selected_components")
+					.insert(selectedComponents)
+					.throwOnError()
 			: Promise.resolve(),
 	]);
 }
