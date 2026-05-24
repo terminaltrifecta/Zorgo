@@ -61,11 +61,12 @@ export async function getOrCreateCustomerID(
 	}
 
 	if (!customerId && phoneNumber) {
-		const { data: existingCustomer } = await supabase
+		const { data: existingCustomer, error: lookupError } = await supabase
 			.from("customers")
 			.select("customer_id")
 			.eq("phone_number", phoneNumber)
 			.maybeSingle();
+		console.log("[DEBUG-c3f1] phone lookup result:", { existingCustomer, lookupError, phoneNumber });
 		customerId = existingCustomer?.customer_id;
 	}
 
