@@ -45,3 +45,4 @@ yarn-error.log*
 /.cursor
 
 docs
+/apps/zorgo_backend/bruno_requests/environments

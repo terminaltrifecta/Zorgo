@@ -68,12 +68,12 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 				const envSiteUrl =
 					typeof process !== "undefined"
 						? process.env.NEXT_PUBLIC_SITE_URL ||
-							process.env.NEXT_PUBLIC_BASE_URL
+						process.env.NEXT_PUBLIC_BASE_URL
 						: undefined;
 				const windowOrigin =
 					typeof globalThis !== "undefined" &&
-					"location" in globalThis &&
-					globalThis.location?.origin
+						"location" in globalThis &&
+						globalThis.location?.origin
 						? globalThis.location.origin
 						: undefined;
 
