@@ -66,7 +66,7 @@ export async function getOrCreateCustomerID(
 			.select("customer_id")
 			.eq("phone_number", phoneNumber)
 			.maybeSingle();
-		console.log("[DEBUG-c3f1] phone lookup result:", { existingCustomer, lookupError, phoneNumber });
+		if (lookupError) throw lookupError;
 		customerId = existingCustomer?.customer_id;
 	}
 
@@ -77,7 +77,6 @@ export async function getOrCreateCustomerID(
 				first_name: customer.first_name,
 				last_name: customer.last_name,
 				email: customer.email ?? null,
-				phone_number: phoneNumber,
 				allow_marketing: customer.allow_marketing ?? false,
 			})
 			.eq("customer_id", customerId);
