@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { SessionStore } from "@zorgo/native/store";
+import SessionStore from "@zorgo/native/store/SessionStore";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { LocationStore } from "@zorgo/universal";
+import LocationStore from "@zorgo/universal/store/LocationStore";
 
 /**
  * Mobile auth bootstrap: same SessionStore OAuth as POS, without device activation.

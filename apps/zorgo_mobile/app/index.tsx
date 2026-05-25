@@ -29,8 +29,11 @@ import {
 import PageOne from "./pages/PageOne";
 import { useState } from "react";
 import AccountPage from "./pages/AccountPage";
-import { SessionStore } from "@zorgo/native/store";
+import SessionStore from "@zorgo/native/store/SessionStore";
 import { ActivityIndicator } from "react-native";
+import { theme } from "../constants/theme";
+
+const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
 
 const pages = [
     {
@@ -113,7 +116,9 @@ export default function HomeScreen() {
 
     const insets = useSafeAreaInsets();
     const signedIn = user != null;
-    const authLoading = authBootstrapStatus === "loading";
+    const authLoading =
+        authBootstrapStatus === "loading" ||
+        authBootstrapStatus === "idle";
 
     const handleSignIn = async () => {
         setSignInError(null);
@@ -135,42 +140,62 @@ export default function HomeScreen() {
 
     if (authLoading) {
         return (
-            <SafeAreaView className="flex-1 items-center justify-center bg-primaryBg">
-                <ActivityIndicator color="white" size="large" />
+            <SafeAreaView
+                className="flex-1 items-center justify-center bg-primaryBg"
+                style={screenStyle}
+            >
+                <ActivityIndicator color={theme.white} size="large" />
             </SafeAreaView>
         );
     }
 
     if (!signedIn) {
         return (
-            <SafeAreaView className="flex-1 items-center gap-10 bg-primaryBg">
+            <SafeAreaView
+                className="flex-1 items-center gap-10 bg-primaryBg"
+                style={screenStyle}
+            >
                 <View className="gap-4 flex-row items-center flex-1">
                     <Image
                         source={require("../assets/images/branding/zorgo-logo-white.png")}
                         style={{ width: 35, height: 35 }}
                     />
-                    <Text className="text-white text-4xl font-bold">Zorgo</Text>
+                    <Text
+                        className="text-white text-4xl font-bold"
+                        style={{ color: theme.white }}
+                    >
+                        Zorgo
+                    </Text>
                 </View>
                 <Pressable
                     className="bg-white rounded-full px-4 py-2 min-w-[220px] items-center"
                     onPress={() => void handleSignIn()}
                     disabled={signingIn}
-                    style={{ opacity: signingIn ? 0.7 : 1 }}
+                    style={{ opacity: signingIn ? 0.7 : 1, backgroundColor: theme.white }}
                 >
                     {signingIn ? (
-                        <ActivityIndicator color="#1a1a2e" />
+                        <ActivityIndicator color={theme.primaryBg} />
                     ) : (
-                        <Text className="text-primaryBg font-semibold text-lg">
+                        <Text
+                            className="text-primaryBg font-semibold text-lg"
+                            style={{ color: theme.primaryBg }}
+                        >
                             Sign in with Google
                         </Text>
                     )}
                 </Pressable>
                 {signInError ? (
-                    <Text className="text-red-400 text-center px-8">
+                    <Text
+                        className="text-red-400 text-center px-8"
+                        style={{ color: "#f87171" }}
+                    >
                         {signInError}
                     </Text>
                 ) : null}
-                <Text className="text-white text-md opacity-25 text-center">
+                <Text
+                    className="text-white text-md opacity-25 text-center"
+                    style={{ color: theme.white, opacity: 0.25 }}
+                >
                     Make an account at
                     {"\n"}zorgotech.com
                     {"\n"}
@@ -180,7 +205,7 @@ export default function HomeScreen() {
         );
     }
     return (
-        <View className="flex-1 bg-primaryBg">
+        <View className="flex-1 bg-primaryBg" style={screenStyle}>
             <SafeAreaView edges={["top", "left", "right"]} className="flex-1">
                 <View className="flex-1 p-8">
                     {pages[currentPage].component}
@@ -189,7 +214,10 @@ export default function HomeScreen() {
 
             <View
                 className="bg-darkerBg"
-                style={{ paddingBottom: insets.bottom }}
+                style={{
+                    paddingBottom: insets.bottom,
+                    backgroundColor: theme.darkerBg,
+                }}
             >
                 <Navbar
                     pages={pages}

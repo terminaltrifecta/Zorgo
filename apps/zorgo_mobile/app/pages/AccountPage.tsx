@@ -1,7 +1,7 @@
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { LogOut, UserCircle } from "lucide-react-native";
-import { SessionStore } from "@zorgo/native/store";
-import { LocationStore } from "@zorgo/universal";
+import SessionStore from "@zorgo/native/store/SessionStore";
+import LocationStore from "@zorgo/universal/store/LocationStore";
 import { useState } from "react";
 
 export default function AccountPage() {

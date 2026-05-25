@@ -6,9 +6,10 @@
       "@/*": ["./*"],
       "@zorgo": ["../../packages/zorgo/universal/index.ts"],
       "@zorgo/universal": ["../../packages/zorgo/universal/index.ts"],
+      "@zorgo/universal/store/LocationStore": ["../../packages/zorgo/universal/store/LocationStore.ts"],
       "@zorgo/universal/*": ["../../packages/zorgo/universal/*"],
       "@zorgo/native": ["../../packages/zorgo/native/index.ts"],
-      "@zorgo/native/store": ["../../packages/zorgo/native/store/index.ts"],
+      "@zorgo/native/store/SessionStore": ["../../packages/zorgo/native/store/SessionStore.ts"],
       "@zorgo/native/*": ["../../packages/zorgo/native/*"]
     }
   },
