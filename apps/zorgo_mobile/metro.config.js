@@ -35,8 +35,11 @@ config.resolver.blockList = [
   /react-test-renderer/,
 ];
 
+const zorgoPackageRoot = path.resolve(workspaceRoot, "packages/zorgo");
+
 config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules,
+  "@zorgo": zorgoPackageRoot,
   react: path.resolve(workspaceRoot, "node_modules/react"),
   "react-dom": path.resolve(workspaceRoot, "node_modules/react-dom"),
   "expo-router": path.resolve(workspaceRoot, "node_modules/expo-router"),
@@ -65,7 +68,10 @@ if (
   process.platform === "win32" &&
   process.env.ZORGO_METRO_FULL_WORKSPACE_WATCH !== "1"
 ) {
-  config.watchFolders = [path.join(workspaceRoot, "node_modules")];
+  config.watchFolders = [
+    path.join(workspaceRoot, "node_modules"),
+    zorgoPackageRoot,
+  ];
 }
 
 module.exports = withNativeWind(config, { input: "./global.css" });

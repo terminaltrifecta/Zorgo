@@ -3,9 +3,13 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@/*": [
-        "./*"
-      ]
+      "@/*": ["./*"],
+      "@zorgo": ["../../packages/zorgo/universal/index.ts"],
+      "@zorgo/universal": ["../../packages/zorgo/universal/index.ts"],
+      "@zorgo/universal/*": ["../../packages/zorgo/universal/*"],
+      "@zorgo/native": ["../../packages/zorgo/native/index.ts"],
+      "@zorgo/native/store": ["../../packages/zorgo/native/store/index.ts"],
+      "@zorgo/native/*": ["../../packages/zorgo/native/*"]
     }
   },
   "include": [

@@ -6,17 +6,19 @@ interface NavbarProps {
     pages: any[];
     currentPage: number;
     setCurrentPage: (page: number) => void;
+    onBackPress?: () => void;
 }
 
 export default function Navbar({
     pages,
     currentPage,
     setCurrentPage,
+    onBackPress,
 }: NavbarProps) {
     return (
         <View className="flex-row items-center justify-between p-4 px-6 bg-darkerBg border-faintWhite">
             {/* Left side of navbar */}
-            <Pressable>
+            <Pressable onPress={onBackPress}>
                 <ChevronLeft
                     color="white"
                     strokeWidth={2}
