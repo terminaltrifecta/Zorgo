@@ -3,6 +3,7 @@ import { API_BASE_URL } from "../../universal/constants";
 import type { AppSource } from "../../universal/interfaces";
 
 const DEVICE_SECRET_KEY = "zorgo.device_secret";
+const PENDING_DEVICE_SECRET_KEY = "zorgo.pending_device_secret";
 const DEVICE_ACTIVATION_KEY = "zorgo.device_activation";
 
 export type DeviceActivationStatus =
@@ -38,6 +39,28 @@ export async function deleteDeviceSecret(): Promise<void> {
 	await SecureStore.deleteItemAsync(DEVICE_SECRET_KEY);
 }
 
+export async function getPendingDeviceSecret(): Promise<string | null> {
+	return SecureStore.getItemAsync(PENDING_DEVICE_SECRET_KEY);
+}
+
+export async function setPendingDeviceSecret(secret: string): Promise<void> {
+	await SecureStore.setItemAsync(PENDING_DEVICE_SECRET_KEY, secret);
+}
+
+export async function clearPendingDeviceSecret(): Promise<void> {
+	await SecureStore.deleteItemAsync(PENDING_DEVICE_SECRET_KEY);
+}
+
+export async function promotePendingDeviceSecret(): Promise<void> {
+	const pendingSecret = await getPendingDeviceSecret();
+	if (!pendingSecret) {
+		return;
+	}
+
+	await setDeviceSecret(pendingSecret);
+	await clearPendingDeviceSecret();
+}
+
 export async function getStoredActivationState(): Promise<DeviceActivationState | null> {
 	const raw = await SecureStore.getItemAsync(DEVICE_ACTIVATION_KEY);
 	if (!raw) {
@@ -61,6 +84,8 @@ export async function setStoredActivationState(
 export async function clearStoredActivationState(): Promise<void> {
 	await SecureStore.deleteItemAsync(DEVICE_ACTIVATION_KEY);
 }
+
+
 
 export function generateDeviceSecret(): string {
 	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -231,6 +256,7 @@ export async function fetchDeviceCredentials(input: {
 	});
 
 	const body = await response.json();
+	console.log("fetchDeviceCredentials body", body);
 	if (!response.ok) {
 		throw new Error(body.error ?? "Failed to fetch device credentials");
 	}

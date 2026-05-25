@@ -12,7 +12,8 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, MenuStore, useModalStore, supabase, InventoryStore, type ForecastItem } from "@zorgo";
+import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
+import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
@@ -162,7 +163,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   const handleDelete = originalItem
     ? () =>
-        MenuManagementStore.getState().deleteBaseItem(originalItem.base_item_id)
+      MenuManagementStore.getState().deleteBaseItem(originalItem.base_item_id)
     : undefined;
 
   const handlePriceChange = (val: string) => {
@@ -299,6 +300,22 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
             />
           </div>
 
+          <div className="grid gap-2">
+            <div className="text-white/60">Item Description</div>
+            <textarea
+              placeholder="Describe this item for customers"
+              onChange={(e) =>
+                setWorkingData({
+                  ...workingItem,
+                  description: e.target.value,
+                })
+              }
+              value={workingItem.description || ""}
+              rows={3}
+              className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors resize-none"
+            />
+          </div>
+
           {/* Price Input (Single Variant) */}
           {showBasePriceInput && (
             <div className="grid gap-2">
@@ -344,6 +361,26 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
         {/* Image Upload Section */}
         {originalItem && (
           <ItemImageUpload baseItemId={originalItem.base_item_id} />
+        )}
+
+        {/* Base Components Section (single-variant items) */}
+        {originalItem && numVariants === 1 && (
+          <div className="grid gap-4">
+            <h2 className="font-bold text-xl">Base Components</h2>
+            <p className="text-white/60 text-sm">
+              Components included in this item by default.
+            </p>
+            <ComponentPicker
+              components={workingItem.variants[0]?.components ?? []}
+              onChange={(components) => {
+                const variant = workingItem.variants[0]!;
+                setWorkingData({
+                  ...workingItem,
+                  variants: [{ ...variant, components }],
+                });
+              }}
+            />
+          </div>
         )}
 
         {/* Variants Section */}
@@ -432,13 +469,13 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
             {(workingItem.rules?.length || 0) +
               (currentCategory.rules?.length || 0) ===
               0 && (
-              <div className="grid gap-2">
-                <p className="text-white/60">
-                  You currently don't have any modifications for this item or
-                  category.
-                </p>
-              </div>
-            )}
+                <div className="grid gap-2">
+                  <p className="text-white/60">
+                    You currently don't have any modifications for this item or
+                    category.
+                  </p>
+                </div>
+              )}
 
             {/* Item Rules */}
             {workingItem.rules && (
@@ -728,6 +765,7 @@ function createDefaultItem(categoryId?: number): MenuItem {
     name: "",
     franchise_id: 0,
     category_id: categoryId || 0,
+    description: null,
     per_person: null,
     variants: [
       {

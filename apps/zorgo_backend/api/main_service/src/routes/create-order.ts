@@ -3,12 +3,13 @@
 // orders, they will be visible after the charge is fulfilled (webhook endpoint)
 
 import express from "express";
-import { processOrderToDatabase } from "../../lib/utils";
-import { Order } from "@zorgo/universal";
+import { processNewOrder } from "../../lib/utils";
+import { Order, Charge } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { linkAnonToCustomer } from "../../lib/utils";
 
 const router = express.Router();
 
@@ -62,37 +63,37 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			const processedOrder = await processOrderToDatabase(order, supabase);
-
+			const processedOrder = await processNewOrder(order, supabase);
 			const customerId = String(processedOrder.customer.customer_id);
 			const orderId = processedOrder.order_id;
 
 			// updates customer record
-			await updateCustomerBehaviorTraits(
+			updateCustomerBehaviorTraits(
 				supabase,
 				order.location_id,
 				Number(processedOrder.customer.customer_id),
 				new Date(processedOrder.time_placed),
 				processedOrder.subtotal
-			);
+			).catch((err => {
+				console.error(`[UPDATE_CUSTOMER_BEHAVIOR_TRAITS] Error updating customer behavior traits: ${err.message}`);
+			}))
 
-			// handles diagnostic orders
-			const diagnosticDeviceId = Number(diagnosticContext?.device_id);
-			if (
-				diagnosticContext?.diagnostic_run_id &&
-				diagnosticContext?.diagnostic_command_id &&
-				Number.isFinite(diagnosticDeviceId) &&
-				diagnosticDeviceId > 0
-			) {
-				await supabase.from("diagnostic_orders").insert({
-					order_id: orderId,
-					diagnostic_run_id: diagnosticContext.diagnostic_run_id,
-					diagnostic_command_id: diagnosticContext.diagnostic_command_id,
-					device_id: diagnosticDeviceId,
-					order_tag: `diagnostic:${diagnosticContext.diagnostic_run_id}`,
-				});
+			// link anonymous ID to customer ID
+			// do not make this async because it will
+			// slow down customer payment
+			if (anonymous_id) {
+				linkAnonToCustomer({
+					client: supabase,
+					anonId: anonymous_id,
+					customerId: Number(customerId),
+					locationId: Number(order.location_id),
+				}).catch((err => {
+					console.error(`[LINK_ANON_TO_CUSTOMER] Error linking anonymous ID ${anonymous_id} to customer ID ${customerId}: ${err.message}`);
+				}))
 			}
-			
+
+
+
 			trackServerInteraction(
 				supabase,
 				"order_placed",
@@ -119,8 +120,18 @@ router.post("/", async (req: any, res: any) => {
 				});
 			}
 
+			const orderCharge: Charge = {
+				order_id: orderId,
+				total: processedOrder.total ?? 0,
+				subtotal: processedOrder.subtotal ?? 0,
+				tax: processedOrder.tax ?? 0,
+				service_fee: processedOrder.service_fee,
+				discount: processedOrder.discount,
+			};
+
 			res.json({
 				orderId: orderId,
+				charge: orderCharge,
 			});
 		} catch (err: any) {
 			console.error("Order creation error:", err.message);

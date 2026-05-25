@@ -1,65 +1,94 @@
-import { useState, useCallback, useEffect } from "react";
-import { View, Text, Switch } from "react-native";
-import { Printer } from "@zorgo/universal/interfaces";
-import { useSharedValue, withSpring, useAnimatedStyle } from "react-native-reanimated";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { View, Text, Switch, Pressable } from "react-native";
+import Animated, {
+    useSharedValue,
+    withSpring,
+    useAnimatedStyle,
+} from "react-native-reanimated";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { Printer as PrinterIcon, NavArrowUp, NavArrowDown, Plus } from "iconoir-react-native";
-import Animated from "react-native-reanimated";
-import usePrinterStore from "@zorgo/native/store/PrinterStore"; // adjust path
+import { Printer as PrinterIcon, NavArrowUp, NavArrowDown, Plus, Undo, Xmark, Check } from "iconoir-react-native";
+import usePrinterStore from "@zorgo/native/store/PrinterStore";
 import NumericSlider from "./NumericSlider";
+import { createDefaultPrinterInfo, Printer as PrinterDevice } from "@zorgo/native/store/PrinterUtils/Printer";
+import { PrinterInfo, PrinterInfoProperty } from "@zorgo/universal/interfaces";
+import { MenuStore } from "@zorgo/universal";
 
-type SettingConfig = {
-    key: string;
-    label: string;
-    type: 'boolean' | 'number' | 'readonly' | 'object';
-    value: any;
-    min?: number;
-    max?: number;
-    step?: number;
-    path: string[]; // path to nested property
+type PrinterInfoEntry = [keyof PrinterInfo, PrinterInfoProperty];
+
+const BASE_ROW_HEIGHT = 72;
+const NUMBER_ROW_HEIGHT = 120;
+const CATEGORY_CHECKBOX_ROW_HEIGHT = 68;
+const CATEGORY_LIST_GAP = 8;
+const CATEGORY_SECTION_STATIC_HEIGHT = 84;
+const DISCONNECT_ROW_HEIGHT = 72;
+
+// These fields are managed by the system, not the user — no reset button.
+const NON_RESETTABLE_KEYS = new Set<keyof PrinterInfo>([
+    "isConnnected", "interfaceType", "model", "status", "error",
+]);
+
+const SPRING_CONFIG = {
+    damping: 25,
+    stiffness: 350,
+    mass: 0.8,
 };
 
-export default function PrinterRow({ printer }: { printer: Printer }) {
+function getPropertyRowHeight(property: PrinterInfoProperty, numCategories: number): number {
+    if (property.type === "number") return NUMBER_ROW_HEIGHT;
+    if (property.type === "number_array") {
+        if (numCategories <= 0) return CATEGORY_SECTION_STATIC_HEIGHT + 26;
+        return (
+            CATEGORY_SECTION_STATIC_HEIGHT +
+            numCategories * CATEGORY_CHECKBOX_ROW_HEIGHT +
+            (numCategories - 1) * CATEGORY_LIST_GAP
+        );
+    }
+    return BASE_ROW_HEIGHT;
+}
+
+const printerInfoEntries = (info: PrinterInfo): PrinterInfoEntry[] => {
+    return Object.entries(info) as PrinterInfoEntry[];
+};
+
+function ResetButton({ onPress }: { onPress: () => void }) {
+    return (
+        <Pressable
+            onPress={onPress}
+            style={({ pressed }) => ({
+                opacity: pressed ? 0.5 : 1,
+                width: 26,
+                height: 26,
+                borderRadius: 6,
+                backgroundColor: "rgba(255,255,255,0.07)",
+                alignItems: "center",
+                justifyContent: "center",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.12)",
+            })}
+        >
+            <Undo width={13} height={13} color="rgba(255,255,255,0.45)" strokeWidth={2} />
+        </Pressable>
+    );
+}
+
+export default function PrinterRow({ printer }: { printer: PrinterDevice }) {
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const height = useSharedValue(0);
     const opacity = useSharedValue(0);
+    const updatePrinter = usePrinterStore((state) => state.updatePrinter);
+    const connectPrinter = usePrinterStore((state) => state.connectPrinter);
+    const disconnectPrinter = usePrinterStore((state) => state.disconnectPrinter);
+    const categories = MenuStore((state) => state.categories);
 
+    const entries = printerInfoEntries(printer.info);
+    const modelName = printer.info.model.value ? String(printer.info.model.value) : undefined;
+    const defaults = useMemo(() => createDefaultPrinterInfo(modelName), [modelName]);
+    function resetField(key: keyof PrinterInfo) { onValChange(key, defaults[key].value); }
 
-    // Define your settings configuration
-    const settings: SettingConfig[] = [
-        { key: 'provider', label: 'Provider', type: 'readonly', value: printer.provider, path: ['provider'] },
-        { key: 'interfaceType', label: 'Interface', type: 'readonly', value: printer.PrinterConfig.interfaceType, path: ['PrinterConfig', 'interfaceType'] },
-        { key: 'connected', label: 'Connected', type: 'readonly', value: printer.PrinterConfig.connected, path: ['PrinterConfig', 'connected'] },
-        { key: 'name', label: 'Name', type: 'readonly', value: printer.name, path: ['name'] },
-        { key: 'acceptsAutoPrint', label: 'Auto Print', type: 'boolean', value: printer.PrinterConfig.acceptsAutoPrint, path: ['PrinterConfig', 'acceptsAutoPrint'] },
-        { key: 'acceptsManualPrint', label: 'Manual Print', type: 'boolean', value: printer.PrinterConfig.acceptsManualPrint, path: ['PrinterConfig', 'acceptsManualPrint'] },
-        { key: 'kitchen', label: 'Kitchen Role', type: 'boolean', value: printer.PrinterConfig.roles.kitchen, path: ['PrinterConfig', 'roles', 'kitchen'] },
-        { key: 'register', label: 'Register Role', type: 'boolean', value: printer.PrinterConfig.roles.register, path: ['PrinterConfig', 'roles', 'register'] },
-        { key: 'dpi', label: 'DPI', type: 'number', value: printer.PrinterConfig.profile.dpi, min: 200, max: 600, step: 100, path: ['PrinterConfig', 'profile', 'dpi'] },
-        { key: 'verticleScale', label: 'Vertical Scale', type: 'number', value: printer.PrinterConfig.profile.verticleScale, min: 0.5, max: 2, step: 0.1, path: ['PrinterConfig', 'profile', 'verticleScale'] },
-    ];
-
-    const handleUpdate = useCallback(
-        (path: string[], value: unknown) => {
-            usePrinterStore.getState().updatePrinter(printer.id, (draft) => {
-                let cur: any = draft;
-                for (let i = 0; i < path.length - 1; i++) {
-                    cur = cur[path[i]!];
-                }
-                cur[path[path.length - 1]!] = value;
-            });
-        },
-        [printer.id],
-    );
-
-
-    const DROPDOWN_HEIGHT = settings.length * 64; // 64px per row
-
-    const SPRING_CONFIG = {
-        damping: 25,
-        stiffness: 350,
-        mass: 0.8,
-    };
+    const DROPDOWN_HEIGHT = entries.reduce(
+        (acc, [, property]) => acc + getPropertyRowHeight(property, categories.length),
+        0
+    ) + DISCONNECT_ROW_HEIGHT;
 
     useEffect(() => {
         if (dropdownOpen) {
@@ -69,98 +98,300 @@ export default function PrinterRow({ printer }: { printer: Printer }) {
             height.value = withSpring(0, SPRING_CONFIG);
             opacity.value = withSpring(0, SPRING_CONFIG);
         }
-    }, [dropdownOpen]);
+    }, [DROPDOWN_HEIGHT, dropdownOpen, height, opacity]);
 
     const animatedStyle = useAnimatedStyle(() => ({
         height: Math.max(0, height.value),
         opacity: opacity.value,
-        overflow: 'hidden',
+        overflow: "hidden",
+        flexDirection: "column",
     }));
 
-    const renderSettingControl = (setting: SettingConfig) => {
-        switch (setting.type) {
-            case 'boolean':
+    function onValChange(key: keyof PrinterInfo, value: PrinterInfoProperty["value"]) {
+        updatePrinter(printer.id, {
+            [key]: { value },
+        } as Partial<PrinterInfo>);
+    }
+
+    function toggleCategoryId(key: keyof PrinterInfo, categoryId: number) {
+        const current: number[] = (printer.info[key]?.value as number[]) ?? [];
+        const next = current.includes(categoryId)
+            ? current.filter((id) => id !== categoryId)
+            : [...current, categoryId];
+        onValChange(key, next);
+    }
+
+    function renderPropertyControl(key: keyof PrinterInfo, property: PrinterInfoProperty) {
+        switch (property.type) {
+            case "boolean":
                 return (
                     <Switch
-                        value={setting.value}
-                        onValueChange={(val) => handleUpdate(setting.path, val)}
+                        value={Boolean(property.value)}
+                        onValueChange={(nextValue) => onValChange(key, nextValue)}
+                        trackColor={{
+                            false: "rgba(255,255,255,0.18)",
+                            true: "rgba(196,181,253,0.55)",
+                        }}
+                        thumbColor={property.value ? "rgb(167,139,250)" : "rgb(229,229,229)"}
                     />
                 );
-            case 'number':
+            case "number":
+                if (
+                    typeof property.value !== "number" ||
+                    typeof property.min !== "number" ||
+                    typeof property.max !== "number" ||
+                    typeof property.step !== "number"
+                ) {
+                    return <Text className="text-white/60">Invalid config</Text>;
+                }
                 return (
                     <NumericSlider
-                        label={setting.label}
-                        unitSuffix={"inches "}
-                        value={setting.value}
-                        min={setting.min!}
-                        max={setting.max!}
-                        step={setting.step!}
-                        onCommit={() => handleUpdate(setting.path, setting.value)}
+                        label=""
+                        min={property.min}
+                        max={property.max}
+                        step={property.step}
+                        value={property.value}
+                        onCommit={(nextValue) => onValChange(key, nextValue)}
+                        unitSuffix=""
                     />
                 );
-            case 'readonly':
+            case "readonly":
                 return (
-                    <Text className="text-white/60 text-[18px] italic">
-                        {String(setting.value)}
+                    <Text className="text-white/60 text-lg" numberOfLines={1}>
+                        {property.value == null ? "—" : String(property.value)}
                     </Text>
                 );
+            case "number_array":
+            case "object":
             default:
                 return null;
         }
-    };
+    }
+
+    async function handleActionPress() {
+        if (printer.info.isConnnected.value) {
+            setDropdownOpen(!dropdownOpen);
+            return;
+        }
+        await connectPrinter(printer.id);
+    }
+
+    const isConnected = Boolean(printer.info.isConnnected.value);
 
     return (
         <View className="flex flex-col">
-            <View className="w-full flex flex-row h-16 border-b border-t border-white/10">
-                <View className="justify-center items-center" style={{ flex: 1 }}>
-                    <PrinterIcon
-                        width={40}
-                        height={40}
-                        color={printer.PrinterConfig.connected ? "green" : "red"}
-                    />
+            {/* Printer header row */}
+            <View className="w-full flex-row min-h-[72px] border-t-2 border-[rgba(255,255,255,0.1)] px-5 py-3">
+                <View className="justify-center items-center pr-4">
+                    <View className="h-12 w-12 rounded-full bg-white/10 items-center justify-center">
+                        <PrinterIcon
+                            width={28}
+                            height={28}
+                            strokeWidth={2}
+                            color={isConnected ? "rgb(52,211,153)" : "rgba(255,255,255,0.45)"}
+                        />
+                    </View>
                 </View>
-                <View className="justify-center" style={{ flex: 5 }}>
-                    <Text className="text-white text-[24px] font-semibold">
-                        {printer.name} - {printer.PrinterConfig.interfaceType}
+                <View className="justify-center flex-1">
+                    <Text className="text-white text-xl font-semibold">
+                        {printer.name}
+                    </Text>
+                    <Text className="text-white/50 text-base">
+                        {String(printer.info.interfaceType.value)}
                     </Text>
                 </View>
                 <AnimatedButton
-                    className="justify-center items-center"
-                    onPress={
-                        printer.PrinterConfig.connected ?
-                            () => setDropdownOpen(!dropdownOpen) :
-                            () => handleUpdate(['PrinterConfig', 'connected'], true)
-                    }
-                    style={{ flex: 1 }}
+                    className="justify-center items-center rounded-full"
+                    onPress={handleActionPress}
+                    innerStyle={{
+                        backgroundColor: isConnected
+                            ? "rgba(255,255,255,0.08)"
+                            : "rgba(196,181,253,0.15)",
+                        borderWidth: 2,
+                        borderColor: isConnected
+                            ? "rgba(255,255,255,0.16)"
+                            : "rgba(196,181,253,0.45)",
+                    }}
+                    style={{ width: 48, height: 48 }}
                 >
-                    {printer.PrinterConfig.connected ?
-                        dropdownOpen ? (
-                            <NavArrowUp width={32} height={32} color="white" />) :
-                            (<NavArrowDown width={32} height={32} color="white" />)
-                        : <Plus width={32} height={32} color="white" />
+                    {isConnected
+                        ? dropdownOpen
+                            ? <NavArrowUp width={24} height={24} color="white" />
+                            : <NavArrowDown width={24} height={24} color="white" />
+                        : <Plus width={24} height={24} color="rgb(196,181,253)" />
                     }
-
                 </AnimatedButton>
             </View>
 
-            <Animated.View style={animatedStyle} className="flex flex-col w-full bg-white/10">
-                {settings.map((setting, index) => (
-                    <View
-                        key={setting.key}
-                        className={`w-full flex flex-row h-16 items-center px-4 ${index % 2 === 0 ? 'bg-white/5' : 'bg-black/5'
-                            }`}
-                    >
-                        <View className="justify-center" style={{ flex: 2 }}>
-                            <Text className="text-white text-[18px] font-semibold">
-                                {setting.label}
-                            </Text>
-                        </View>
+            {/* Expandable settings panel */}
+            <Animated.View style={animatedStyle} className="flex flex-col w-full bg-darkerBg">
 
-                        <View className="justify-center items-end" style={{ flex: 2 }}>
-                            {renderSettingControl(setting)}
+                {entries.map(([key, value], index) => {
+                    const rowBg = index % 2 === 0 ? "bg-white/[0.03]" : "bg-transparent";
+                    const borderTop = "border-t border-[rgba(255,255,255,0.08)]";
+
+                    // Category ID multi-select checkboxes
+                    if (value.type === "number_array") {
+                        const selectedIds: number[] = (value.value as number[]) ?? [];
+                        const allAccepted = selectedIds.length === 0;
+
+                        return (
+
+                            <View
+                                key={key}
+                                style={{ minHeight: BASE_ROW_HEIGHT }}
+                                className={`w-full  px-5 ${borderTop} ${rowBg}`}
+                            >
+                                <Text className="text-white text-lg font-semibold py-4">
+                                    Enable one of the switches if you want the printer to only print from that category. If everything is off, all items will print.
+                                </Text>
+
+                                {categories.map((cat) => (
+                                    <View key={cat.category_id + index} className=" h-12 flex flex-row justify-between items-center">
+                                        <Text className="text-white text-lg font-semibold">{cat.name}</Text>
+
+                                        <Switch
+                                            value={selectedIds.includes(cat.category_id)}
+                                            onValueChange={() => toggleCategoryId(key, cat.category_id)}
+                                        />
+                                    </View>
+
+                                ))}
+                            </View>
+                        );
+                    }
+
+                    // Number slider — full-width column layout
+                    if (value.type === "number") {
+                        if (
+                            typeof value.value !== "number" ||
+                            typeof value.min !== "number" ||
+                            typeof value.max !== "number" ||
+                            typeof value.step !== "number"
+                        ) {
+                            return (
+                                <View
+                                    key={key}
+                                    style={{ minHeight: BASE_ROW_HEIGHT }}
+                                    className={`w-full flex-row items-center px-5 ${borderTop} ${rowBg}`}
+                                >
+                                    <Text className="text-white text-lg font-semibold flex-1 pr-4">
+                                        {value.name || key}
+                                    </Text>
+                                    <Text className="text-white/60">Invalid config</Text>
+                                </View>
+                            );
+                        }
+
+                        const canReset = !NON_RESETTABLE_KEYS.has(key);
+                        return (
+                            <View
+                                key={key}
+                                style={{ minHeight: NUMBER_ROW_HEIGHT }}
+                                className={`w-full px-5 py-4 ${borderTop} ${rowBg}`}
+                            >
+                                <View className="flex-row items-center justify-between mb-1">
+                                    <Text className="text-white text-lg font-semibold">
+                                        {value.name || key}
+                                    </Text>
+                                    {canReset && (
+                                        <ResetButton onPress={() => resetField(key)} />
+                                    )}
+                                </View>
+                                <NumericSlider
+                                    label=""
+                                    min={value.min}
+                                    max={value.max}
+                                    step={value.step}
+                                    value={value.value}
+                                    onCommit={(nextValue) => onValChange(key, nextValue)}
+                                    unitSuffix=""
+                                />
+                            </View>
+                        );
+                    }
+
+                    // Boolean — label area is tappable; Switch handles its own touch to avoid double-fire
+                    if (value.type === "boolean") {
+                        const canReset = !NON_RESETTABLE_KEYS.has(key);
+                        return (
+                            <View
+                                key={key}
+                                style={{ minHeight: BASE_ROW_HEIGHT }}
+                                className={`w-full flex-row items-center px-5 ${borderTop} ${rowBg}`}
+                            >
+                                <Pressable
+                                    onPress={() => onValChange(key, !value.value)}
+                                    className="justify-center flex-1 pr-4"
+                                >
+                                    <Text className="text-white text-lg font-semibold">
+                                        {value.name || key}
+                                    </Text>
+                                </Pressable>
+                                <View className="flex-row items-center gap-3">
+                                    {canReset && (
+                                        <ResetButton onPress={() => resetField(key)} />
+                                    )}
+                                    <Switch
+                                        value={Boolean(value.value)}
+                                        onValueChange={(nextValue) => onValChange(key, nextValue)}
+                                        trackColor={{
+                                            false: "rgba(255,255,255,0.18)",
+                                            true: "rgba(196,181,253,0.55)",
+                                        }}
+                                        thumbColor={value.value ? "rgb(167,139,250)" : "rgb(229,229,229)"}
+                                    />
+                                </View>
+                            </View>
+                        );
+                    }
+
+                    // Readonly / other
+                    return (
+                        <View
+                            key={key}
+                            style={{ minHeight: BASE_ROW_HEIGHT }}
+                            className={`w-full flex-row items-center px-5 ${borderTop} ${rowBg}`}
+                        >
+                            <View className="justify-center flex-1 pr-4">
+                                <Text className="text-white text-lg font-semibold">
+                                    {value.name || key}
+                                </Text>
+                            </View>
+                            <View className="justify-center items-end flex-1">
+                                {renderPropertyControl(key, value)}
+                            </View>
                         </View>
+                    );
+                })}
+
+                {/* Disconnect button */}
+                <Pressable
+                    onPress={() => void disconnectPrinter(printer.id)}
+                    style={({ pressed }) => ({
+                        opacity: pressed ? 0.65 : 1,
+                        minHeight: DISCONNECT_ROW_HEIGHT,
+                    })}
+                    className="w-full flex-row items-center px-5 py-3 border-t-2 border-[rgba(255,255,255,0.1)] gap-3"
+                >
+                    <View
+                        style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: 8,
+                            backgroundColor: "rgba(248,113,113,0.12)",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            borderWidth: 1,
+                            borderColor: "rgba(248,113,113,0.25)",
+                        }}
+                    >
+                        <Xmark width={18} height={18} color="rgb(248,113,113)" strokeWidth={2} />
                     </View>
-                ))}
+                    <Text className="text-red-400 text-lg font-semibold">
+                        Disconnect
+                    </Text>
+                </Pressable>
             </Animated.View>
         </View>
     );

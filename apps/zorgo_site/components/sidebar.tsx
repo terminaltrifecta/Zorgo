@@ -144,20 +144,63 @@ export default function Sidebar({ children }: SidebarProps) {
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
             >
-                {/* Logo */}
-                <div className="flex items-center justify-between px-3 pt-4 pb-6 flex-shrink-0">
-                    <Button
-                        onClick={() => router.push("/")}
-                        className="w-full justify-center flex"
-                    >
-                        <Image
-                            src="/branding/zurger-white.png"
-                            alt="Zorgo"
-                            width={128}
-                            height={128}
-                            className="aspect-square h-8 w-auto"
-                        />
-                    </Button>
+                {/* Menu Items */}
+                <div className="flex flex-col pt-4 gap-12">
+                    <div className="flex items-center justify-between px-3">
+                        <Button
+                            onClick={() => router.push("/")}
+                            className="w-full justify-center flex"
+                        >
+                            <Image
+                                src="/branding/zurger-white.png"
+                                alt="Zorgo"
+                                width={128}
+                                height={128}
+                                className="aspect-square h-8 w-auto"
+                            />
+                        </Button>
+                    </div>
+
+                    <div className="flex flex-col">
+                        {menuItems.map((item) => {
+                            const IconComponent = item.icon;
+                            const isActive =
+                                pathname === item.route ||
+                                pathname.startsWith(item.route + "/");
+
+                            return (
+                                <button
+                                    key={item.route}
+                                    onClick={() => setSelectedTab(item.route)}
+                                    className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${isActive
+                                        ? "bg-lighterBg"
+                                        : "hover:bg-lighterBg"
+                                        }`}
+                                >
+                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
+                                        <IconComponent
+                                            size={20}
+                                            aria-hidden="true"
+                                            className={
+                                                isActive ? "" : "opacity-50"
+                                            }
+                                        />
+                                    </div>
+
+                                    <span
+                                        className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${isExpanded
+                                            ? isActive
+                                                ? "opacity-100"
+                                                : "opacity-50"
+                                            : "opacity-0"
+                                            } `}
+                                    >
+                                        {item.title}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
 
                 {/* Menu Items */}
@@ -189,11 +232,10 @@ export default function Sidebar({ children }: SidebarProps) {
                             <button
                                 key={item.route}
                                 onClick={() => setSelectedTab(item.route)}
-                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white flex-shrink-0 ${
-                                    isActive
-                                        ? "bg-lighterBg"
-                                        : "hover:bg-lighterBg"
-                                }`}
+                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white flex-shrink-0 ${isActive
+                                    ? "bg-lighterBg"
+                                    : "hover:bg-lighterBg"
+                                    }`}
                             >
                                 <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
                                     <IconComponent
@@ -206,13 +248,12 @@ export default function Sidebar({ children }: SidebarProps) {
                                 </div>
 
                                 <span
-                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-                                        isExpanded
-                                            ? isActive
-                                                ? "opacity-100"
-                                                : "opacity-50"
-                                            : "opacity-0"
-                                    } `}
+                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${isExpanded
+                                        ? isActive
+                                            ? "opacity-100"
+                                            : "opacity-50"
+                                        : "opacity-0"
+                                        } `}
                                 >
                                     {item.title}
                                 </span>
@@ -252,9 +293,8 @@ export default function Sidebar({ children }: SidebarProps) {
                                     setSelectedTab(item.route);
                                     setMobileExpanded(false);
                                 }}
-                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${
-                                    isActive ? "bg-lighterBg" : ""
-                                }`}
+                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${isActive ? "bg-lighterBg" : ""
+                                    }`}
                             >
                                 <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
                                     <IconComponent
@@ -265,9 +305,8 @@ export default function Sidebar({ children }: SidebarProps) {
                                 </div>
 
                                 <span
-                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-                                        isActive ? "opacity-100" : "opacity-50"
-                                    } `}
+                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${isActive ? "opacity-100" : "opacity-50"
+                                        } `}
                                 >
                                     {item.title}
                                 </span>
@@ -286,7 +325,7 @@ export default function Sidebar({ children }: SidebarProps) {
             </div>
             {/* Mobile menu toggle button */}
             <button
-                className="fixed bottom-4 right-4 z-50 bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border border-faintWhite lg:hidden"
+                className="fixed bottom-4 right-4 z-[70] bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border border-faintWhite lg:hidden "
                 onClick={() => setMobileExpanded(!mobileExpanded)}
             >
                 {mobileExpanded ? (

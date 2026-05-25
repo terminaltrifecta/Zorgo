@@ -7,7 +7,6 @@ import {
     PrinterStore,
     OrderStore,
 } from "@zorgo/native/store";
-import { useGetOrderInQuestion } from "@zorgo/native/store/PrinterStore";
 import {
     LocationStore,
     MenuStore,
@@ -323,7 +322,6 @@ export default function DebugPage() {
     const logState = LogStore((s) => s);
     const promotionState = PromotionStore((s) => s);
 
-    const orderInQuestion = useGetOrderInQuestion();
     const orderExpectedChannelName =
         orderState.location_id != null ? `orders-changes-${orderState.location_id}` : null;
 
@@ -337,7 +335,6 @@ export default function DebugPage() {
                 title: "Derived",
                 rows: [
                     { name: "order.expectedChannelName", value: orderExpectedChannelName },
-                    { name: "printer.orderInQuestion", value: orderInQuestion },
                 ],
             },
             buildStoreSection("LocationStore", locationState),
@@ -358,7 +355,6 @@ export default function DebugPage() {
             logState,
             menuState,
             orderExpectedChannelName,
-            orderInQuestion,
             orderState,
             printerState,
             receiptState,

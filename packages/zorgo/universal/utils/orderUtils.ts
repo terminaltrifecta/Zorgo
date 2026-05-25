@@ -11,6 +11,177 @@ import {
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
+// ─── Shared order-processing helpers ───────────────────────────────────────
+
+const RESERVED_GUEST_PHONE_NUMBER = 0;
+
+function isGuestCustomer(
+	customer: Partial<Customer> | null | undefined,
+): boolean {
+	if (!customer || !customer.phone) return true; // if no phone number, assume guest customer
+
+	return customer.phone == String(RESERVED_GUEST_PHONE_NUMBER);
+}
+
+async function getGuestCustomerId(supabase: any): Promise<number> {
+	const { data, error } = await supabase
+		.from("customers")
+		.select("customer_id")
+		.eq("phone_number", RESERVED_GUEST_PHONE_NUMBER)
+		.order("customer_id", { ascending: true })
+		.limit(1)
+		.single();
+
+	if (error || !data?.customer_id) {
+		throw error ?? new Error("Reserved guest customer was not found.");
+	}
+	return data.customer_id;
+}
+
+/**
+ * Resolves or creates a customer record and returns their customer_id.
+ * Used by both new order creation and order modification.
+ */
+export async function getOrCreateCustomerID(
+	order: Order,
+	supabase: any,
+): Promise<number> {
+	const customer = order.customer;
+
+	let customerId = customer.customer_id;
+
+	const phoneNumber = Number.parseInt(
+		String(customer.phone).replace(/\D/g, ""),
+		10,
+	);
+
+	if (isGuestCustomer(customer)) {
+		return getGuestCustomerId(supabase);
+	}
+
+	if (!customerId && phoneNumber) {
+		const { data: existingCustomer, error: lookupError } = await supabase
+			.from("customers")
+			.select("customer_id")
+			.eq("phone_number", phoneNumber)
+			.maybeSingle();
+		if (lookupError) throw lookupError;
+		customerId = existingCustomer?.customer_id;
+	}
+
+	if (customerId) {
+		supabase
+			.from("customers")
+			.update({ allow_marketing: customer.allow_marketing ?? false })
+			.eq("customer_id", customerId)
+			.then(({ error }) => {
+				if (error)
+					console.error("[CUSTOMER] Failed to update allow_marketing:", error);
+			});
+		return customerId;
+	}
+
+	const { data, error } = await supabase
+		.from("customers")
+		.insert({
+			first_name: customer.first_name,
+			last_name: customer.last_name,
+			email: customer.email ?? null,
+			phone_number: phoneNumber,
+			allow_marketing: customer.allow_marketing ?? false,
+		})
+		.select("customer_id")
+		.single();
+	if (error) throw error;
+	return data.customer_id;
+}
+
+/**
+ * Inserts order items and their junction rows (components, selected items,
+ * selected components) for the given orderId.
+ */
+export async function insertOrderItems(
+	orderId: number,
+	items: OrderItem[],
+	supabase: any,
+): Promise<void> {
+	if (items.length === 0) return;
+
+	const { data: insertedItems, error: itemsError } = await supabase
+		.from("order_items")
+		.insert(
+			items.map((item) => ({
+				order_id: orderId,
+				item_id: item.item_id,
+				quantity: item.quantity,
+				price_at_order: item.price,
+				comments: item.comments || null,
+			})),
+		)
+		.select("order_item_id");
+
+	if (itemsError) throw itemsError;
+
+	const components: any[] = [];
+	const selectedItems: any[] = [];
+	const selectedComponents: any[] = [];
+
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i];
+		if (!item) continue;
+		const orderItemId = insertedItems[i].order_item_id;
+
+		for (const component of item.components ?? []) {
+			components.push({
+				order_item_id: orderItemId,
+				component_id: component.id,
+				quantity_servings: component.quantity_servings,
+				is_base: component.is_base,
+			});
+		}
+
+		for (const rule of item.selections ?? []) {
+			for (const selection of rule.selections ?? []) {
+				if (selection.type === "item") {
+					selectedItems.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id ?? 0,
+						item_id: selection.id,
+						quantity: selection.quantity,
+						upcharge_price: selection.upcharge,
+					});
+				} else if (selection.type === "component") {
+					selectedComponents.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id ?? 0,
+						component_id: selection.id,
+						quantity: selection.quantity,
+						upcharge_price: selection.upcharge,
+					});
+				}
+			}
+		}
+	}
+
+	await Promise.all([
+		components.length > 0
+			? supabase.from("order_item_components").insert(components).throwOnError()
+			: Promise.resolve(),
+		selectedItems.length > 0
+			? supabase
+					.from("order_item_selected_items")
+					.insert(selectedItems)
+					.throwOnError()
+			: Promise.resolve(),
+		selectedComponents.length > 0
+			? supabase
+					.from("order_item_selected_components")
+					.insert(selectedComponents)
+					.throwOnError()
+			: Promise.resolve(),
+	]);
+}
+
 /**
  * Sets applied_promo_id on items eligible for the given promotion.
  * Used by the personalization service and cart hydration (setCartFromURL)
@@ -30,7 +201,7 @@ export function applyPromoToCartItems(
 			(promo.discount_target_type === "item_variant" &&
 				promo.discount_target_ids?.includes(item.item_id)) ||
 			(promo.discount_target_type === "category" &&
-					promo.discount_target_ids?.includes(item.category_id));
+				promo.discount_target_ids?.includes(item.category_id));
 		return eligible ? { ...item, applied_promo_id: promo.id } : item;
 	});
 }
@@ -44,13 +215,13 @@ export function getOrderMethod(methodId: number): string {
 		case 3:
 			return "POS";
 		default:
-			return ""
+			return "";
 	}
 }
 
 export async function getOrder(
 	orderId: number,
-	supabaseOverride?: SupabaseClient
+	supabaseOverride?: SupabaseClient,
 ): Promise<Order | null> {
 	try {
 		// allow for a custom supabase client to be passed (one with a service role key)
@@ -61,9 +232,12 @@ export async function getOrder(
 			.from("orders")
 			.select("*")
 			.eq("order_id", orderId)
-			.single()
+			.single();
 
-		console.log("order data being fetched from orderUtils.ts", JSON.stringify(orderData));
+		console.log(
+			"order data being fetched from orderUtils.ts",
+			JSON.stringify(orderData),
+		);
 
 		if (orderError || !orderData) {
 			console.log(`[ORDER] Order ${orderId} not found`);
@@ -94,7 +268,7 @@ export async function getOrder(
 		const { data: orderItemsData, error: orderItemsError } = await supabase
 			.from("order_items")
 			.select(
-				"*, items(name, base_item_id, base_items(category_id, categories(name, is_catering)))"
+				"*, items(name, base_item_id, base_items(category_id, categories(name, is_catering)))",
 			)
 			.eq("order_id", orderId);
 
@@ -105,16 +279,14 @@ export async function getOrder(
 
 		// 4. Fetch all order item components, selected items, and selected components in parallel
 		const orderItemIds = (orderItemsData || []).map(
-			(item: any) => item.order_item_id
+			(item: any) => item.order_item_id,
 		);
 
 		const [componentsResult, selectedItemsResult, selectedComponentsResult] =
 			await Promise.all([
 				supabase
 					.from("order_item_components")
-					.select(
-						"*, components(id, name, component_type_id, serving_weight)"
-					)
+					.select("*, components(id, name, component_type_id, serving_weight)")
 					.in("order_item_id", orderItemIds),
 				supabase
 					.from("order_item_selected_items")
@@ -214,7 +386,7 @@ export async function getOrder(
 			}
 
 			const selections: RuleSelection[] = Array.from(
-				selectionsByRule.entries()
+				selectionsByRule.entries(),
 			).map(([rule_id, data]) => ({
 				rule_id,
 				group_name: data.group_name,
@@ -251,7 +423,9 @@ export async function getOrder(
 		const charges: Charge[] = (chargesData || []).map((charge: any) => ({
 			...charge,
 			created_at: charge.created_at ? new Date(charge.created_at) : undefined,
-			refunded_at: charge.refunded_at ? new Date(charge.refunded_at) : undefined,
+			refunded_at: charge.refunded_at
+				? new Date(charge.refunded_at)
+				: undefined,
 		}));
 
 		const order: Order = {
@@ -272,7 +446,9 @@ export async function getOrder(
 			discount: orderData.discount,
 			promo_code: orderData.promo_code,
 			revision: orderData.revision ?? 1,
-			updated_at: orderData.updated_at ? new Date(orderData.updated_at) : undefined,
+			updated_at: orderData.updated_at
+				? new Date(orderData.updated_at)
+				: undefined,
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);
@@ -283,7 +459,10 @@ export async function getOrder(
 	}
 }
 
-export async function getOrderCharges(orderId: number, supabaseOverride?: SupabaseClient): Promise<Charge[]> {
+export async function getOrderCharges(
+	orderId: number,
+	supabaseOverride?: SupabaseClient,
+): Promise<Charge[]> {
 	try {
 		const supabase = supabaseOverride || defaultSupabase;
 
@@ -304,8 +483,10 @@ export async function getOrderCharges(orderId: number, supabaseOverride?: Supaba
 	}
 }
 
-
-export async function getOrderRow(orderId: number, supabaseOverride?: SupabaseClient): Promise<Order> {
+export async function getOrderRow(
+	orderId: number,
+	supabaseOverride?: SupabaseClient,
+): Promise<Order> {
 	try {
 		const supabase = supabaseOverride || defaultSupabase;
 
@@ -327,3 +508,10 @@ export async function getOrderRow(orderId: number, supabaseOverride?: SupabaseCl
 	}
 }
 
+export function getRemovedComponents(orderItem: OrderItem): OrderComponent[] {
+	const removedComponents = (orderItem.components || []).filter(
+		(component: any) => component.quantity_servings === 0,
+	);
+
+	return removedComponents;
+}

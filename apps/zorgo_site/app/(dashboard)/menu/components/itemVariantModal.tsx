@@ -7,6 +7,7 @@ import type { ItemVariant } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
+import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/ModalBase";
@@ -168,11 +169,19 @@ export function ItemVariantModal({
           targetName={`${workingVariant.name || "this variant"} ${item.name}`.trim()}
         />
 
-        <RecipeEditor
-          itemId={originalVariant?.item_id}
-          itemName={`${workingVariant.name || ""} ${item.name}`.trim() || item.name}
-          franchiseId={item.franchise_id}
-        />
+        {/* Base Components Section */}
+        <div className="grid gap-4">
+          <h2 className="font-bold text-xl">Base Components</h2>
+          <p className="text-white/60 text-sm">
+            Components included in this variant by default.
+          </p>
+          <ComponentPicker
+            components={workingVariant.components ?? []}
+            onChange={(components) =>
+              setWorkingData({ ...workingVariant, components })
+            }
+          />
+        </div>
 
         {/* Rule Groups Section */}
         <div className="grid gap-4">
@@ -198,13 +207,13 @@ export function ItemVariantModal({
             (category?.rules?.length || 0) +
             (item.rules?.length || 0) ===
             0 && (
-            <div className="grid gap-2">
-              <p className="text-white/60">
-                You currently don't have any modifications for this item,
-                variant, or category.
-              </p>
-            </div>
-          )}
+              <div className="grid gap-2">
+                <p className="text-white/60">
+                  You currently don't have any modifications for this item,
+                  variant, or category.
+                </p>
+              </div>
+            )}
 
           {/* Variant Rules (Editable) */}
           {workingVariant.rules &&

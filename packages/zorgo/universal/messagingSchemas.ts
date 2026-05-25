@@ -94,7 +94,7 @@ export const CreateMarketerRunBodySchema = z
 		}
 	});
 
-	export type CreateMarketerRunRequest = z.input<
+export type CreateMarketerRunRequest = z.input<
 	typeof CreateMarketerRunBodySchema
 >;
 

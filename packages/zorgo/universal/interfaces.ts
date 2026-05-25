@@ -1,3 +1,5 @@
+import { OutboundMessage } from "./messagingSchemas";
+
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
 
@@ -231,7 +233,7 @@ export interface MenuItem {
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
-
+	description?: string | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 }
 
@@ -306,7 +308,7 @@ export interface OrderItem {
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
 
-	status?: "removed";
+	status?: "removed" | "modified"; // default case --> added
 
 	applied_promo_id?: number; // Tracks the menu-level promo applied to this line item
 	discount_amount?: number;  // The physical amount (in cents) taken off this specific item
@@ -331,6 +333,9 @@ export interface Selection {
 	upcharge: number; // Track individual upcharges
 	serving_price?: number;
 	name: string;
+
+	status?: "removed" | "modified" | "added";
+
 }
 
 export interface SelectedItem {
@@ -408,6 +413,7 @@ export interface Order {
 	tax?: number;
 	service_fee?: number;
 	discount?: number;
+	tip?: number;
 	meta?: OrderMeta;
 	revision?: number;
 	updated_at?: Date | string;
@@ -653,6 +659,7 @@ export interface RecommendationRequest {
 export interface RecommendationResult {
 	item: OrderItem;
 	base_item_id: number;
+	description?: string | null;
 	final_score?: number;
 	score?: number;
 	probability?: number;
@@ -798,26 +805,56 @@ export interface Printer {
 	PrinterConfig: PrinterInfo;
 }
 
+export interface PrinterInfoProperty {
+	name: string;
+	type: 'boolean' | 'number' | 'number_array' | 'readonly' | 'object';
+	value: any | null;
+	min?: number;
+	max?: number;
+	step?: number;
+}
+
+
 export interface PrinterInfo {
-	interfaceType: "LAN" | "BT" | "USB";
+	interfaceType: PrinterInfoProperty;
+	acceptsAutoPrint: PrinterInfoProperty;
+	acceptsManualPrint: PrinterInfoProperty;
+	acceptedCategoryIds: PrinterInfoProperty;
+	isRegisterPrinter: PrinterInfoProperty;
+	isKitchenPrinter: PrinterInfoProperty;
+	isConnnected: PrinterInfoProperty;
+	dpi: PrinterInfoProperty;
+	verticalScale: PrinterInfoProperty;
+	threshold: PrinterInfoProperty;
+	effectDiffussion: PrinterInfoProperty;
+	model: PrinterInfoProperty;
+	status: PrinterInfoProperty;
+	error: PrinterInfoProperty;
+}
 
-	acceptsAutoPrint: boolean;
-	acceptsManualPrint: boolean;
-	acceptedCategoryIds?: number[]; // if no category ids are provided, all categories are accepted
+// The subset of PrinterInfo that is user-configurable and safe to persist across sessions.
+// Excludes transient/readonly fields: isConnnected, status, error, interfaceType, model.
+export type PersistedPrinterConfig = Pick<PrinterInfo,
+	| "acceptsAutoPrint"
+	| "acceptsManualPrint"
+	| "isRegisterPrinter"
+	| "isKitchenPrinter"
+	| "dpi"
+	| "verticalScale"
+	| "threshold"
+	| "effectDiffussion"
+	| "acceptedCategoryIds"
+>;
 
-	isRegisterPrinter: boolean;
-	isKitchenPrinter: boolean;
-	isConnnected: boolean;
 
 
-	dpi: number;
-	verticalScale: number; // how much to vertically strech the receipt image
-	threshold: number
-	effectDiffussion: boolean | null; // null if epson
-	model: string
-
-	status: string;
-	error: string | null;
+export interface DrawerTransaction {
+	id: number;
+	sessionId: number;
+	amount: number; // always positive, cents
+	type: "deposit" | "withdrawal";
+	note?: string;
+	createdAt: string;
 }
 
 export interface PastSession {
@@ -872,40 +909,77 @@ export interface ReceiptStyle {
 	}
 }
 
+// output of processor. one job corresponds to one printer.
 export interface PrintJob {
 	id: string; // generated on object init
-	data: {
-		type: "order" | "drawer" | "action"
-		body: Order | DrawerReportData | Action
-	}
-	stuff: {
-		uri: string;
-		componentLayoutCompleted: boolean;
-		attempt: number;
-	}
-	receiptStyle: ReceiptStyle; // for styling receipt component
-	status: "pending" | "capturing" | "captured" | "printing" | "completed" | "failed";
+	data: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest;
+	attempt: number;
+	status: "pending" | "capturing" | "captured" | "printing" | "running" | "completed" | "failed";
 	error: string | null;
 	targetPrinterId: string;
+
+	// properties for a receipt being processed. does not apply to actions.
+	uri?: string;
+	receiptStyle?: ReceiptStyle;
+	componentLayoutCompleted?: boolean;
 }
 
-interface Action {
-	action_name: string;
-	parent_printer_vendor: "star" | "epson";
-	parent_printer_mode: "kitchen" | "register" | "any";
-}
 
-interface Payload {
-	data: {
-		type: "order" | "drawer" | "action";
-		body: Order | DrawerReportData | Action;
-	}
-	diff?: Order | DrawerReportData;
-	diffType?: "add" | "correct";
-}
-
-export interface PrintRequest {
-	payload: Payload;
+// input of processor. one request will generate one or more jobs.
+interface PrintRequest {
 	source: "auto" | "manual";
-	requestedStyle: "customer" | "kitchen" | "merchant";
+	requestedStyle?: "customer" | "kitchen" | "merchant";
+}
+
+
+export interface MessageResult {
+	customer_id: number | null;
+	first_name: string;
+	last_name: string;
+	email: string | null;
+	phone_number: string | null;
+	rendered_subject: OutboundMessage["rendered_subject"] | null;
+	rendered_text: OutboundMessage["rendered_text"] | null;
+	strategy_id: OutboundMessage["strategy_id"] | null;
+	sent_at: OutboundMessage["sent_at"] | null;
+	scheduled_for: OutboundMessage["scheduled_for"] | null;
+	recipient_address: OutboundMessage["recipient_address"] | null;
+	order_value: Order["total"] | null;
+	status: "ignored" | "clicked" | "ordered" | "abandoned_cart" | "error";
+}
+
+
+
+
+
+export interface PrintOrderRequest extends PrintRequest {
+	requestType: "PrintOrderRequest";
+	order: Order;
+	correction?: PrintOrderCorrectionRequest;
+}
+
+export interface PrintOrderCorrectionRequest {
+	correctedOrder: Order;
+	diffType: "add" | "correct"; // add emphasizes new items, correct crosses out all old items
+}
+
+export interface PrintDrawerReportRequest extends PrintRequest {
+	requestType: "PrintDrawerReportRequest";
+	drawerReport: DrawerReportData;
+	correction?: PrintDrawerCorrectionRequest;
+}
+
+export interface PrintDrawerCorrectionRequest {
+	correctedDrawerReport: DrawerReportData;
+	diffType: "correct"; // users can only correct old drawer reports; first iteration will be visible on corrected receipt
+
+}
+
+
+
+export interface PrinterActionRequest extends PrintRequest {
+	requestType: "PrinterActionRequest";
+	action_name: "open_register";
+	vendor: "star" | "epson";
+	requiredMode: "kitchen" | "register" | "any";
 }

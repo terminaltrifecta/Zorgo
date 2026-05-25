@@ -31,3 +31,4 @@ export { default as ModalBase } from "./Modal/ModalBase";
 // Input Components
 export { default as NumericInputPad } from "./NumericInputPad";
 export { default as NumpadKey } from "./NumpadKey";
+export { default as Button } from "./Button";

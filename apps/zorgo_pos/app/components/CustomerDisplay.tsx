@@ -27,7 +27,7 @@ import { CartStore, BrandingStore } from "@zorgo/universal/store";
 import { StripeStore } from "@zorgo/native/store";
 import {
 	calculateItemPrice,
-	calculateOrderTotal,
+	calculateOrderSubtotal,
 } from "@zorgo/universal/utils/priceUtils";
 import { FranchiseBranding, OrderItem } from "@zorgo/universal/interfaces";
 import { LocationStore } from "@zorgo/universal/store";
@@ -37,18 +37,14 @@ const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 // ─── Sub-views ────────────────────────────────────────────────────────────────
 
-const IdleView = React.memo(({
-	imageSource,
-}: {
-	imageSource?: any;
-}) => {
+const IdleView = React.memo(({ imageSource }: { imageSource?: any }) => {
 	const locationName = LocationStore((state) => state.selectedLocation?.name);
-	const franchise = LocationStore((state) => state.selectedLocation?.franchise_id);
+	const franchise = LocationStore(
+		(state) => state.selectedLocation?.franchise_id,
+	);
 	return (
 		<View className=" w-full h-full p-8 flex-1 flex-col bg-black">
-
 			<View className="flex-[1] items-center justify-center gap-6 ">
-
 				<Text className="text-8xl font-bold text-white text-center">
 					Welcome to {locationName}!
 				</Text>
@@ -60,21 +56,21 @@ const IdleView = React.memo(({
 				</Text>
 			</View>
 
-
 			<View className="flex-[1] items-center justify-center">
-
 				{franchise === 1 && imageSource && (
-					<Image source={imageSource} style={{ width: 360, height: 360, resizeMode: "contain" }} />
+					<Image
+						source={imageSource}
+						style={{ width: 360, height: 360, resizeMode: "contain" }}
+					/>
 				)}
 			</View>
 
-
 			<View className="flex-[1]">
 				<Text className="text-xl font-bold text-white text-center mt-auto">
-					Like what you see? Order online at amigosstreettacos.net for our latest offers!
+					Like what you see? Order online at amigosstreettacos.net for our
+					latest offers!
 				</Text>
 			</View>
-
 		</View>
 	);
 });
@@ -97,9 +93,7 @@ function OrderLineItem({
 		<View style={styles.lineItem}>
 			<View style={styles.lineItemMainRow}>
 				<View style={styles.lineItemLeft}>
-					<Text style={[styles.lineItemQty, { color }]}>
-						{item.quantity}x
-					</Text>
+					<Text style={[styles.lineItemQty, { color }]}>{item.quantity}x</Text>
 					<Text style={[styles.lineItemName, { color }]} numberOfLines={1}>
 						{item.name}
 					</Text>
@@ -112,8 +106,7 @@ function OrderLineItem({
 						rule.selections.map((selection, index) => (
 							<View
 								key={`${item.item_id}-${rule.rule_id}-${selection.id}-${index}`}
-								style={styles.modifierRow}
-							>
+								style={styles.modifierRow}>
 								<Text style={[styles.modifierText, { color }]}>
 									- {selection.quantity > 1 ? `${selection.quantity}x ` : ""}
 									{selection.name}
@@ -124,19 +117,17 @@ function OrderLineItem({
 									</Text>
 								)}
 							</View>
-						))
+						)),
 					)}
 					{removedDefaults.map((c) => (
 						<View
 							key={`${item.item_id}-removed-${c.id}`}
-							style={styles.modifierRow}
-						>
+							style={styles.modifierRow}>
 							<Text
 								style={[
 									styles.modifierText,
 									{ color, textDecorationLine: "line-through" },
-								]}
-							>
+								]}>
 								- No {c.name}
 							</Text>
 						</View>
@@ -144,7 +135,9 @@ function OrderLineItem({
 				</View>
 			) : null}
 			{item.comments ? (
-				<Text style={[styles.commentText, { color }]}>Comment: {item.comments}</Text>
+				<Text style={[styles.commentText, { color }]}>
+					Comment: {item.comments}
+				</Text>
 			) : null}
 		</View>
 	);
@@ -169,12 +162,9 @@ function OrderSummaryView({
 	return (
 		<View style={styles.summaryContainer}>
 			{/* Header */}
-			<View
-				style={[styles.summaryHeader, { backgroundColor: accentColor }]}
-			>
+			<View style={[styles.summaryHeader, { backgroundColor: accentColor }]}>
 				<Text
-					style={[styles.summaryHeaderText, { color: branding.primary_text }]}
-				>
+					style={[styles.summaryHeaderText, { color: branding.primary_text }]}>
 					Your Order
 				</Text>
 			</View>
@@ -182,8 +172,7 @@ function OrderSummaryView({
 			<ScrollView
 				style={styles.itemsList}
 				contentContainerStyle={styles.itemsListContent}
-				showsVerticalScrollIndicator={false}
-			>
+				showsVerticalScrollIndicator={false}>
 				{items.map((item, index) => (
 					<OrderLineItem
 						key={`${item.item_id}-${index}`}
@@ -204,9 +193,7 @@ function OrderSummaryView({
 				{tip > 0 && (
 					<TotalRow label="Tip" value={fmt(tip)} textColor={textColor} />
 				)}
-				<View
-					style={[styles.grandTotalRow, { borderTopColor: accentColor }]}
-				>
+				<View style={[styles.grandTotalRow, { borderTopColor: accentColor }]}>
 					<Text style={[styles.grandTotalLabel, { color: accentColor }]}>
 						Total
 					</Text>
@@ -236,44 +223,48 @@ function TotalRow({
 	);
 }
 
-const ProcessingView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
-	return (
-		<View style={styles.centeredFill}>
-			<ActivityIndicator
-				size="large"
-				color={branding.primary_color}
-				style={{ marginBottom: 24 }}
-			/>
-			<Text
-				style={[styles.statusHeading, { color: branding.background_text }]}
-			>
-				Processing payment…
-			</Text>
-			<Text
-				style={[styles.statusSubtext, { color: branding.background_text }]}
-			>
-				Please do not remove your card
-			</Text>
-		</View>
-	);
-});
+const ProcessingView = React.memo(
+	({ branding }: { branding: FranchiseBranding }) => {
+		return (
+			<View style={styles.centeredFill}>
+				<ActivityIndicator
+					size="large"
+					color={branding.primary_color}
+					style={{ marginBottom: 24 }}
+				/>
+				<Text
+					style={[styles.statusHeading, { color: branding.background_text }]}>
+					Processing payment…
+				</Text>
+				<Text
+					style={[styles.statusSubtext, { color: branding.background_text }]}>
+					Please do not remove your card
+				</Text>
+			</View>
+		);
+	},
+);
 
-const SwipeView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
-	return (
-		<View style={styles.centeredFill}>
-			<Image
-				source={require("../payment/assets/contactless.png")}
-				style={styles.contactlessImage}
-			/>
-			<Text style={[styles.statusHeading, { color: branding.background_text }]}>
-				Swipe, insert, or tap
-			</Text>
-			<Text style={[styles.statusSubtext, { color: branding.background_text }]}>
-				Use your card on the reader
-			</Text>
-		</View>
-	);
-});
+const SwipeView = React.memo(
+	({ branding }: { branding: FranchiseBranding }) => {
+		return (
+			<View style={styles.centeredFill}>
+				<Image
+					source={require("../payment/assets/contactless.png")}
+					style={styles.contactlessImage}
+				/>
+				<Text
+					style={[styles.statusHeading, { color: branding.background_text }]}>
+					Swipe, insert, or tap
+				</Text>
+				<Text
+					style={[styles.statusSubtext, { color: branding.background_text }]}>
+					Use your card on the reader
+				</Text>
+			</View>
+		);
+	},
+);
 
 function PaymentSummaryView({
 	branding,
@@ -298,8 +289,16 @@ function PaymentSummaryView({
 				Review your total
 			</Text>
 			<View style={styles.paymentBreakdownCard}>
-				<TotalRow label="Subtotal" value={fmt(subtotal)} textColor={branding.background_text} />
-				<TotalRow label="Tax" value={fmt(tax)} textColor={branding.background_text} />
+				<TotalRow
+					label="Subtotal"
+					value={fmt(subtotal)}
+					textColor={branding.background_text}
+				/>
+				<TotalRow
+					label="Tax"
+					value={fmt(tax)}
+					textColor={branding.background_text}
+				/>
 				<TotalRow
 					label="Service Fee"
 					value={fmt(serviceFee)}
@@ -313,13 +312,23 @@ function PaymentSummaryView({
 					/>
 				)}
 				{tip > 0 && (
-					<TotalRow label="Tip" value={fmt(tip)} textColor={branding.background_text} />
+					<TotalRow
+						label="Tip"
+						value={fmt(tip)}
+						textColor={branding.background_text}
+					/>
 				)}
-				<View style={[styles.grandTotalRow, { borderTopColor: branding.primary_color }]}>
-					<Text style={[styles.grandTotalLabel, { color: branding.primary_color }]}>
+				<View
+					style={[
+						styles.grandTotalRow,
+						{ borderTopColor: branding.primary_color },
+					]}>
+					<Text
+						style={[styles.grandTotalLabel, { color: branding.primary_color }]}>
 						Total
 					</Text>
-					<Text style={[styles.grandTotalValue, { color: branding.primary_color }]}>
+					<Text
+						style={[styles.grandTotalValue, { color: branding.primary_color }]}>
 						{fmt(total)}
 					</Text>
 				</View>
@@ -384,12 +393,22 @@ function PartialPaidView({
 				Partial payment received
 			</Text>
 			<View style={styles.partialCard}>
-				<TotalRow label="Paid" value={fmt(amountPaid)} textColor={branding.background_text} />
-				<View style={[styles.grandTotalRow, { borderTopColor: branding.primary_color }]}>
-					<Text style={[styles.grandTotalLabel, { color: branding.primary_color }]}>
+				<TotalRow
+					label="Paid"
+					value={fmt(amountPaid)}
+					textColor={branding.background_text}
+				/>
+				<View
+					style={[
+						styles.grandTotalRow,
+						{ borderTopColor: branding.primary_color },
+					]}>
+					<Text
+						style={[styles.grandTotalLabel, { color: branding.primary_color }]}>
 						Remaining
 					</Text>
-					<Text style={[styles.grandTotalValue, { color: branding.primary_color }]}>
+					<Text
+						style={[styles.grandTotalValue, { color: branding.primary_color }]}>
 						{fmt(remaining)}
 					</Text>
 				</View>
@@ -398,46 +417,48 @@ function PartialPaidView({
 	);
 }
 
-const ThankYouView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
-	return (
-		<View style={styles.centeredFill}>
-			<View
-				style={[styles.thankYouBadge, { backgroundColor: branding.primary_color }]}
-			>
+const ThankYouView = React.memo(
+	({ branding }: { branding: FranchiseBranding }) => {
+		return (
+			<View style={styles.centeredFill}>
+				<View
+					style={[
+						styles.thankYouBadge,
+						{ backgroundColor: branding.primary_color },
+					]}>
+					<Text
+						style={[styles.thankYouCheck, { color: branding.primary_text }]}>
+						✓
+					</Text>
+				</View>
 				<Text
-					style={[styles.thankYouCheck, { color: branding.primary_text }]}
-				>
-					✓
+					style={[styles.statusHeading, { color: branding.background_text }]}>
+					Thank you!
+				</Text>
+				<Text
+					style={[styles.statusSubtext, { color: branding.background_text }]}>
+					Your order has been placed
 				</Text>
 			</View>
-			<Text
-				style={[styles.statusHeading, { color: branding.background_text }]}
-			>
-				Thank you!
-			</Text>
-			<Text
-				style={[styles.statusSubtext, { color: branding.background_text }]}
-			>
-				Your order has been placed
-			</Text>
-		</View>
-	);
-});
+		);
+	},
+);
 
-const FailedView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
-	return (
-		<View style={styles.centeredFill}>
-			<Text style={[styles.statusHeading, { color: "#EF4444" }]}>
-				Payment failed
-			</Text>
-			<Text
-				style={[styles.statusSubtext, { color: branding.background_text }]}
-			>
-				Please try again or use a different method
-			</Text>
-		</View>
-	);
-});
+const FailedView = React.memo(
+	({ branding }: { branding: FranchiseBranding }) => {
+		return (
+			<View style={styles.centeredFill}>
+				<Text style={[styles.statusHeading, { color: "#EF4444" }]}>
+					Payment failed
+				</Text>
+				<Text
+					style={[styles.statusSubtext, { color: branding.background_text }]}>
+					Please try again or use a different method
+				</Text>
+			</View>
+		);
+	},
+);
 
 // ─── Root component ───────────────────────────────────────────────────────────
 
@@ -449,7 +470,9 @@ export default function CustomerDisplay() {
 
 	const items = CartStore((s) => s.workingOrder.items);
 	const subtotal = CartStore((s) =>
-		s.workingOrder.items.length > 0 ? calculateOrderTotal(s.workingOrder) : 0
+		s.workingOrder.items.length > 0
+			? calculateOrderSubtotal(s.workingOrder)
+			: 0,
 	);
 	const selectedTip = CartStore((s) => s.selectedTip);
 	const branding = BrandingStore((s) => s.branding);
@@ -487,15 +510,10 @@ export default function CustomerDisplay() {
 			<ExternalDisplay
 				screen={screenId}
 				fallbackInMainScreen={false}
-				pointerEvents="none"
-			>
+				pointerEvents="none">
 				<View
 					pointerEvents="none"
-					style={[
-						styles.root,
-						{ backgroundColor: branding.background_color },
-					]}
-				>
+					style={[styles.root, { backgroundColor: branding.background_color }]}>
 					{isFailed ? (
 						<FailedView branding={branding} />
 					) : isSucceeded ? (

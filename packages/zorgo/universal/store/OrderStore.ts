@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { RealtimeChannel } from "@supabase/supabase-js";
+import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
 	addMinutes,
@@ -17,15 +17,12 @@ import {
 	OrderComponent,
 	RuleSelection,
 	OrderMeta,
-	OrderModifyCommitResponse,
-	OrderModifyPaymentAction,
-	OrderModifyPreviewResponse,
+	Charge,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
-import { getAuthHeaders } from "../utils/misc";
 import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
@@ -34,9 +31,17 @@ import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
 
+async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
+	const { data: { session } } = await client.auth.getSession();
+	if (!session) throw new Error("No auth session");
+	return { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
+}
+
 // interface for the store
 interface OrderState {
 	logLevel: number;
+	supabaseClient: SupabaseClient;
+	setSupabaseClient: (client: SupabaseClient) => void;
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
@@ -63,11 +68,8 @@ interface OrderState {
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
-	previewPosOrderModification: (orderOverride?: Order) => Promise<OrderModifyPreviewResponse>;
-	commitPosOrderModification: (
-		confirmedPaymentImpact: OrderModifyPaymentAction,
-		orderOverride?: Order,
-	) => Promise<OrderModifyCommitResponse>;
+	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
+	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -223,11 +225,12 @@ const mapOrderRow = (orderRow: any): Order => {
 
 // fetch orders within a time range
 const fetchOrdersForRange = async (
+	client: SupabaseClient,
 	location_id: number,
 	startIso: string,
 	endIso: string,
 ) => {
-	const { data: orderRows, error } = await supabase
+	const { data: orderRows, error } = await client
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.eq("location_id", location_id)
@@ -240,9 +243,9 @@ const fetchOrdersForRange = async (
 	return orderRows.map(mapOrderRow);
 };
 
-const fetchOrdersByIds = async (order_ids: number[]) => {
+const fetchOrdersByIds = async (client: SupabaseClient, order_ids: number[]) => {
 	if (!order_ids.length) return [];
-	const { data: orderRows, error } = await supabase
+	const { data: orderRows, error } = await client
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.in("order_id", order_ids);
@@ -257,6 +260,8 @@ const useOrderStore = create<OrderState>()(
 			persist(
 				(set, get) => ({
 					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
+					supabaseClient: supabase,
+					setSupabaseClient: (client) => set({ supabaseClient: client }),
 
 				location_id: null,
 				channel: null,
@@ -335,7 +340,7 @@ const useOrderStore = create<OrderState>()(
 
 					buildOrderObjects: async (order_ids: number[]) => {
 						try {
-							return await fetchOrdersByIds(order_ids);
+							return await fetchOrdersByIds(get().supabaseClient, order_ids);
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error(error, "error getting orders");
@@ -358,7 +363,7 @@ const useOrderStore = create<OrderState>()(
 									endIso: endOfDay(now).toISOString(),
 								};
 						try {
-							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
+							const orders = await fetchOrdersForRange(get().supabaseClient, location_id, startIso, endIso);
 							// Drop results if another `start()` switched location while we were in flight.
 							if (
 								get().location_id != null &&
@@ -402,13 +407,14 @@ const useOrderStore = create<OrderState>()(
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
-								(supabase as any).removeChannel?.(prevChannel);
+								(get().supabaseClient as any).removeChannel?.(prevChannel);
 							} catch (error) {
 								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
 
-						const channel = supabase
+						const client = get().supabaseClient;
+						const channel = client
 							.channel(`orders-changes-${location_id}`)
 							.on(
 								"postgres_changes",
@@ -516,7 +522,7 @@ const useOrderStore = create<OrderState>()(
 						if (channel) {
 							try {
 								channel.unsubscribe();
-								(supabase as any).removeChannel?.(channel);
+								(get().supabaseClient as any).removeChannel?.(channel);
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
@@ -544,7 +550,7 @@ const useOrderStore = create<OrderState>()(
 					completeOrder: async (order_id: number) => {
 						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED);
 						try {
-							await supabase
+							await get().supabaseClient
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
@@ -582,7 +588,7 @@ const useOrderStore = create<OrderState>()(
 							},
 						));
 
-							const headers = await getAuthHeaders();
+							const headers = await authHeaders(get().supabaseClient);
 							const response = await fetch(`${API_BASE_URL}/create-order`, {
 								method: "POST",
 								headers,
@@ -602,8 +608,8 @@ const useOrderStore = create<OrderState>()(
 								throw new Error(err.error || `Server error: ${response.status}`);
 							}
 
-							const data = await response.json();
-							const orderId = data.orderId;
+							const data = await response.json() as { orderId: number; charge?: Charge };
+							const { orderId, charge } = data;
 							const activeDiagnosticContext =
 								LogStore.getState().activeDiagnosticContext;
 							if (activeDiagnosticContext) {
@@ -628,6 +634,11 @@ const useOrderStore = create<OrderState>()(
 							const now = new Date();
 							const newOrder: Order = {
 								order_id: orderId,
+								total: charge?.total,
+								subtotal: charge?.subtotal,
+								tax: charge?.tax,
+								service_fee: charge?.service_fee,
+								discount: charge?.discount,
 								customer: cartOrder.customer,
 								location_id: locationId,
 								method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID,
@@ -673,61 +684,19 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					previewPosOrderModification: async (orderOverride?: Order) => {
+					commitPosOrderModification: async (orderOverride?: Order) => {
 						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
-						const expectedRevision = cartOrder.revision;
 						if (!cartOrder.order_id) {
 							throw new Error("No source order selected for modification.");
 						}
-						if (expectedRevision == null) {
-							throw new Error("Missing order revision for modification.");
-						}
 
-						const headers = await getAuthHeaders();
-						const response = await fetch(
-							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify/preview`,
-							{
-								method: "POST",
-								headers,
-								body: JSON.stringify({
-									order: cartOrder,
-									expectedRevision,
-								}),
-							},
-						);
-
-						if (!response.ok) {
-							const err = await response.json();
-							throw new Error(err.error || `Server error: ${response.status}`);
-						}
-
-						return await response.json();
-					},
-
-					commitPosOrderModification: async (
-						confirmedPaymentImpact: OrderModifyPaymentAction,
-						orderOverride?: Order,
-					) => {
-						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
-						const expectedRevision = cartOrder.revision;
-						if (!cartOrder.order_id) {
-							throw new Error("No source order selected for modification.");
-						}
-						if (expectedRevision == null) {
-							throw new Error("Missing order revision for modification.");
-						}
-
-						const headers = await getAuthHeaders();
+						const headers = await authHeaders(get().supabaseClient);
 						const response = await fetch(
 							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
 							{
 								method: "POST",
 								headers,
-								body: JSON.stringify({
-									order: cartOrder,
-									expectedRevision,
-									confirmedPaymentImpact,
-								}),
+								body: JSON.stringify({ order: cartOrder }),
 							},
 						);
 
@@ -740,7 +709,33 @@ const useOrderStore = create<OrderState>()(
 							get().updateOrder(data.order);
 						}
 
-						return data as OrderModifyCommitResponse;
+						return data as { order: Order; diff: Order };
+					},
+
+					refundOrder: async (orderId: number, amount?: number) => {
+						const headers = await authHeaders(get().supabaseClient);
+						const body: Record<string, unknown> = { orderId };
+						if (typeof amount === "number") body.amount = amount;
+
+						const response = await fetch(`${API_BASE_URL}/refund`, {
+							method: "POST",
+							headers,
+							body: JSON.stringify(body),
+						});
+
+						const data = await response.json();
+						if (!response.ok) {
+							throw new Error(data.error || `Server error: ${response.status}`);
+						}
+
+						// Re-fetch the order so the store reflects updated charge/status data
+						const locationId = LocationStore.getState().selectedLocation?.location_id;
+						if (locationId != null) {
+							const refreshed = await get().buildOrderObjects([orderId]);
+							if (refreshed[0]) get().updateOrder(refreshed[0]);
+						}
+
+						return data as { message: string; refundedAmount?: number };
 					},
 
 					setDateRange: (start: Date, end: Date) => {

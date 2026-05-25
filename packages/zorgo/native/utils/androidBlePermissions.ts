@@ -1,6 +1,7 @@
 import {
 	Alert,
 	Linking,
+	Permission,
 	PermissionsAndroid,
 	Platform,
 } from "react-native";
@@ -70,13 +71,13 @@ export async function ensureAndroidBlePermissions(): Promise<boolean> {
 			const perms = permissionListForApi();
 
 			const checks = await Promise.all(
-				perms.map((p) => PermissionsAndroid.check(p)),
+				perms.map((p) => PermissionsAndroid.check(p as Permission)),
 			);
 			if (checks.every(Boolean)) {
 				return true;
 			}
 
-			const results = await PermissionsAndroid.requestMultiple(perms);
+			const results = await PermissionsAndroid.requestMultiple(perms as Permission[]);
 
 			const neverAskAgain = perms.some(
 				(p) =>

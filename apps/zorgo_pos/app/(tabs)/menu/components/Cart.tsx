@@ -9,7 +9,8 @@ import { ItemRow } from "./ItemRow";
 
 export default function Cart() {
 	const cartItems = CartStore((state) => state.workingOrder.items);
-	const editSession = CartStore((state) => state.editSession);
+	const editStatus = CartStore((state) => state.status);
+	const editingOrderId = CartStore((state) => state.workingOrder.order_id);
 	const items = MenuStore((state) => state.items);
 	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
@@ -76,13 +77,13 @@ export default function Cart() {
 	return (
 		<View className="h-full">
 			<View className="flex-1">
-				{editSession ? (
+				{editStatus === "editing" ? (
 					<View className="mb-6 rounded-2xl border-2 border-[rgba(255,255,255,0.16)] bg-[rgba(255,255,255,0.04)] p-4">
 						<Text className="text-xs font-semibold uppercase tracking-[1px] text-[rgba(255,255,255,0.55)]">
 							Modified Order
 						</Text>
 						<Text className="mt-1 text-2xl font-bold text-white">
-							Editing Order #{editSession.sourceOrderId}
+							Editing Order #{editingOrderId}
 						</Text>
 						<Text className="mt-2 text-base text-[rgba(255,255,255,0.7)]">
 							Changes here will update the existing order instead of creating a

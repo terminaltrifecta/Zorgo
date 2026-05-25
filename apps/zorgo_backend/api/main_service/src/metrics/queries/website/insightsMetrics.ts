@@ -221,7 +221,7 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 		visited AS (
 			SELECT COUNT(DISTINCT b.customer_id)::int AS n
 			FROM blasts b
-			JOIN interactions i ON i.customer_id::text = b.customer_id::text
+			JOIN interactions i ON i.customer_id = b.customer_id::text
 			WHERE i.event_name = 'page_view'
 			  AND i.franchise_id::text = $4
 			  AND i.timestamp > b.sent_at
@@ -254,7 +254,10 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 		["Blast recipients (in range)", row.recipients],
 		["Visited site after blast", row.visited_after],
 		["Follow-up rate (%)", Number(row.follow_up_pct)],
+
 	];
+
+	console.log("blast_to_site_followup", rows);
 
 	return {
 		metricId: "blast_to_site_followup",

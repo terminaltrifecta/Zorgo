@@ -35,11 +35,11 @@ interface SessionState {
 	sessionId: string;
 	logLevel: number;
 	authBootstrapStatus:
-		| "idle"
-		| "loading"
-		| "authenticated"
-		| "activation_required"
-		| "error";
+	| "idle"
+	| "loading"
+	| "authenticated"
+	| "activation_required"
+	| "error";
 	manualSignOutInFlight: boolean;
 
 	start: (device?: DeviceRecord) => Promise<void>;
@@ -142,6 +142,9 @@ export const useSessionStore = create<SessionState>()(
 			authenticateDevice: async (device) => {
 				const androidId = device.android_id;
 				const deviceSecret = await getDeviceSecret();
+
+				console.log("device secret", deviceSecret);
+				console.log("androidId", androidId);
 
 				if (!androidId || !deviceSecret) {
 					throw new Error("Missing device auth secret or androidId");
@@ -570,6 +573,7 @@ export const useSessionStore = create<SessionState>()(
 							break;
 						}
 						case "TOKEN_REFRESHED": {
+							const prevExpiry = get().user?.app_metadata?.expires_at ?? null;
 							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - new expiry: ${nextSession?.expires_at}`);
 							LogStore.getState().info(`[Session] Token refreshed, expires: ${nextSession?.expires_at}`);
 							trackPosTelemetry(
@@ -582,6 +586,12 @@ export const useSessionStore = create<SessionState>()(
 									? { user_id: nextSession.user.id }
 									: undefined,
 							);
+							LogStore.getState().track("auth_token_refresh_attempt", {
+								result: "success",
+								old_expires_at: typeof prevExpiry === "number" ? prevExpiry : null,
+								new_expires_at: nextSession?.expires_at ?? null,
+								latency_ms: 0,
+							});
 							set({
 								user: nextSession?.user ?? null,
 								authBootstrapStatus: nextSession?.user ? "authenticated" : get().authBootstrapStatus,
@@ -603,6 +613,18 @@ export const useSessionStore = create<SessionState>()(
 							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
 							LogStore.getState().warn("[Session] Signed out");
 							trackPosTelemetry("auth", "signed_out");
+
+							if (!get().manualSignOutInFlight) {
+								const lastUser = get().user;
+								LogStore.getState().track("auth_signed_out_unexpected", {
+									last_known_expires_at: null,
+									last_known_user_id: lastUser?.id ?? null,
+									has_refresh_token: false,
+									ms_since_last_refresh: null,
+								});
+								LogStore.getState().flushNow();
+							}
+
 							set({
 								user: null,
 								activeEmployee: null,

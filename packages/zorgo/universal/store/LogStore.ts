@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabase as universalSupabase } from "../utils/supabase";
+import { supabase } from "../utils/supabase";
 import type { DeviceRecord, LogEntry } from "../interfaces";
 import {
 	InteractionContent,
@@ -63,7 +62,6 @@ interface LogState {
 
 	connectivityStatus: ConnectivityStatus;
 	lastErrorSent: { message: string; timestamp: number } | null;
-	supabaseClient: SupabaseClient;
 	flushInterval: ReturnType<typeof setInterval> | null;
 	heartbeatInterval: ReturnType<typeof setInterval> | null;
 	healthCheckStates: Record<string, DerivedHealthCheckState>;
@@ -73,7 +71,6 @@ interface LogState {
 	activeDiagnosticContext: DiagnosticEventContext | null;
 	diagnosticOrderContexts: Record<number, DiagnosticEventContext>;
 
-	setSupabaseClient: (client: SupabaseClient) => void;
 	setMetadata: (metadata: InteractionMetadata) => void;
 	setSignature: (signature: InteractionSignature) => void;
 	setConnectivityStatus: (
@@ -94,6 +91,7 @@ interface LogState {
 	getLogSnapshot: () => LogEntry[];
 	track: <E extends string>(eventName: E, content: TrackContent<E>) => void;
 	pushInteractionQueue: () => Promise<void>;
+	flushNow: () => void;
 	applyDeviceHealthChecks: (
 		checks: DeviceHealthCheckEventContent[],
 	) => Promise<void>;
@@ -123,13 +121,10 @@ const push = (set: any, level: LogEntry["level"], message: string) =>
 		].slice(-MAX_BUFFER),
 	}));
 
-async function updateDevicesLastSeen(
-	supabaseClient: SupabaseClient,
-	deviceIds: string[],
-) {
+async function updateDevicesLastSeen(deviceIds: string[]) {
 	if (deviceIds.length === 0) return;
 
-	const { error } = await supabaseClient
+	const { error } = await supabase
 		.from("devices")
 		.update({ last_seen: new Date().toISOString() })
 		.in("device_id", deviceIds);
@@ -141,12 +136,11 @@ async function updateDevicesLastSeen(
 
 /** Persist a device_health row when overall status changes. */
 async function insertHealthTransition(
-	supabaseClient: SupabaseClient,
 	deviceId: string,
 	status: DeviceHealthStatus,
 	failureReason: string | null,
 ) {
-	const { error } = await supabaseClient.from("device_health").insert({
+	const { error } = await supabase.from("device_health").insert({
 		device_id: deviceId,
 		location_id: LocationStore.getState().selectedLocation?.location_id || null,
 		status,
@@ -159,11 +153,6 @@ async function insertHealthTransition(
 			error.message,
 		);
 	} else {
-		console.log("[LogStore] device_health transition inserted:", {
-			deviceId,
-			status,
-			failureReason,
-		});
 	}
 }
 
@@ -177,7 +166,6 @@ const useLogStore = create<LogState>()(
 			trackingQueue: [],
 			connectivityStatus: DEFAULT_CONNECTIVITY_STATUS,
 			lastErrorSent: null,
-			supabaseClient: universalSupabase,
 			flushInterval: null,
 			heartbeatInterval: null,
 			healthCheckStates: {},
@@ -186,8 +174,6 @@ const useLogStore = create<LogState>()(
 			lastInteractionFlushFailed: false,
 			activeDiagnosticContext: null,
 			diagnosticOrderContexts: {},
-
-			setSupabaseClient: (client) => set({ supabaseClient: client }),
 
 			setMetadata: (metadata: InteractionMetadata) =>
 				set({ interactionMetadata: metadata }),
@@ -330,15 +316,7 @@ const useLogStore = create<LogState>()(
 			applyDeviceHealthChecks: async (checks) => {
 				if (checks.length === 0) return;
 
-				console.log(
-					"[LogStore] applyDeviceHealthChecks:",
-					checks.map((check) => ({
-						checkKey: check.check_key,
-						status: check.status,
-						failureReason: check.failure_reason ?? null,
-						sourceLocation: check.source_location,
-					})),
-				);
+
 
 				for (const check of checks) {
 					get().track("device_health_check", check);
@@ -362,7 +340,6 @@ const useLogStore = create<LogState>()(
 					overallHealthStatus,
 					overallFailureReason,
 					interactionSignature,
-					supabaseClient,
 				} = get();
 
 				set({
@@ -370,10 +347,7 @@ const useLogStore = create<LogState>()(
 					overallFailureReason: nextOverall.failureReason,
 				});
 
-				console.log("[LogStore] Derived overall health from periodic checks:", {
-					status: nextOverall.status,
-					failureReason: nextOverall.failureReason,
-				});
+
 
 				if (
 					nextOverall.status === overallHealthStatus &&
@@ -384,7 +358,6 @@ const useLogStore = create<LogState>()(
 
 				if (!interactionSignature?.device_id) return;
 				await insertHealthTransition(
-					supabaseClient,
 					interactionSignature.device_id,
 					nextOverall.status,
 					nextOverall.failureReason,
@@ -392,14 +365,7 @@ const useLogStore = create<LogState>()(
 			},
 
 			trackHealthSignal: async (signal) => {
-				console.log("[LogStore] trackHealthSignal:", {
-					signalKey: signal.signal_key,
-					checkKey: signal.check_key,
-					status: signal.status ?? null,
-					failureReason: signal.failure_reason ?? null,
-					sourceLocation: signal.source_location,
-					details: signal.details ?? null,
-				});
+
 
 				get().track("device_sync_signal", signal);
 
@@ -424,7 +390,6 @@ const useLogStore = create<LogState>()(
 					overallHealthStatus,
 					overallFailureReason,
 					interactionSignature,
-					supabaseClient,
 				} = get();
 
 				set({
@@ -432,11 +397,7 @@ const useLogStore = create<LogState>()(
 					overallFailureReason: nextOverall.failureReason,
 				});
 
-				console.log("[LogStore] Derived overall health from sync signal:", {
-					signalKey: signal.signal_key,
-					status: nextOverall.status,
-					failureReason: nextOverall.failureReason,
-				});
+
 
 				if (
 					nextOverall.status === overallHealthStatus &&
@@ -447,7 +408,6 @@ const useLogStore = create<LogState>()(
 
 				if (!interactionSignature?.device_id) return;
 				await insertHealthTransition(
-					supabaseClient,
 					interactionSignature.device_id,
 					nextOverall.status,
 					nextOverall.failureReason,
@@ -455,17 +415,14 @@ const useLogStore = create<LogState>()(
 			},
 
 			pushInteractionQueue: async () => {
-				const { trackingQueue, supabaseClient } = get();
+				const { trackingQueue } = get();
 				if (trackingQueue.length === 0) return;
 
 				const batch = [...trackingQueue];
-				console.log("[LogStore] pushInteractionQueue flushing batch:", {
-					size: batch.length,
-					eventNames: batch.map((interaction) => interaction.event_name),
-				});
+
 				set({ trackingQueue: [] });
 
-				const { error: insertError } = await supabaseClient
+				const { error: insertError } = await supabase
 					.from("interactions")
 					.insert(batch);
 
@@ -506,11 +463,8 @@ const useLogStore = create<LogState>()(
 							.filter((deviceId): deviceId is string => Boolean(deviceId)),
 					),
 				);
-				await updateDevicesLastSeen(supabaseClient, deviceIds);
-				console.log("[LogStore] pushInteractionQueue insert succeeded:", {
-					size: batch.length,
-					deviceIds,
-				});
+				await updateDevicesLastSeen(deviceIds);
+
 
 				if (get().lastInteractionFlushFailed) {
 					set({ lastInteractionFlushFailed: false });
@@ -520,6 +474,10 @@ const useLogStore = create<LogState>()(
 						}),
 					);
 				}
+			},
+
+			flushNow: () => {
+				void get().pushInteractionQueue();
 			},
 
 			initialize: () => {
@@ -549,15 +507,10 @@ const useLogStore = create<LogState>()(
 				if (existingHb) clearInterval(existingHb);
 
 				const sendHeartbeat = async () => {
-					const { interactionSignature, supabaseClient } = get();
+					const { interactionSignature } = get();
 					if (!interactionSignature?.device_id) return;
 
-					console.log("[LogStore] Heartbeat tick:", {
-						deviceId: interactionSignature.device_id,
-						locationId:
-							LocationStore.getState().selectedLocation?.location_id ?? null,
-						timestamp: new Date().toISOString(),
-					});
+
 
 					const collected = await collectHealthChecks();
 					const snapshot = Array.isArray(collected)
@@ -569,17 +522,10 @@ const useLogStore = create<LogState>()(
 						get().setConnectivityStatus({});
 					}
 					await get().applyDeviceHealthChecks(snapshot.healthChecks);
-					await updateDevicesLastSeen(supabaseClient, [
-						interactionSignature.device_id,
-					]);
-					console.log("[LogStore] Heartbeat last_seen updated:", {
-						deviceId: interactionSignature.device_id,
-					});
+					await updateDevicesLastSeen([interactionSignature.device_id]);
+
 					await get().pushInteractionQueue();
-					console.log("[LogStore] Heartbeat cycle complete:", {
-						deviceId: interactionSignature.device_id,
-						checkCount: snapshot.healthChecks.length,
-					});
+
 				};
 
 				void sendHeartbeat();

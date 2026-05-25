@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator, Switch } from "react-native";
 import { startOfDay, isSameDay, addDays, subDays } from "date-fns";
 import { Plus, Minus } from "iconoir-react-native";
 
@@ -38,6 +38,8 @@ const CashManagementPage = () => {
     const recordDeposit = useCashStore((s) => s.recordDeposit);
     const recordWithdrawal = useCashStore((s) => s.recordWithdrawal);
     const setDefaultStartingCash = useCashStore((s) => s.setDefaultStartingCash);
+    const cashSessionsEnabled = useCashStore((s) => s.cashSessionsEnabled);
+    const setCashSessionsEnabled = useCashStore((s) => s.setCashSessionsEnabled);
     const fetchSessionsForDate = useCashStore((s) => s.fetchSessionsForDate);
 
     const today = startOfDay(new Date());
@@ -115,6 +117,24 @@ const CashManagementPage = () => {
     return (
         <View className="flex flex-col w-full gap-6">
             <Text className="text-white text-4xl font-bold">Cash Management</Text>
+
+            <View
+                className="flex-row items-center justify-between p-4 rounded-xl"
+                style={{ backgroundColor: "#2a2a34" }}
+            >
+                <View className="flex-1 mr-4">
+                    <Text className="text-white text-base font-semibold">Require Cash Session</Text>
+                    <Text className="text-white/40 text-sm mt-0.5">
+                        When disabled, payments proceed without an open drawer
+                    </Text>
+                </View>
+                <Switch
+                    value={cashSessionsEnabled}
+                    onValueChange={setCashSessionsEnabled}
+                    trackColor={{ false: "#3a3a44", true: primaryColor ?? "#4CAF50" }}
+                    thumbColor="white"
+                />
+            </View>
 
             <DayNavigation
                 viewingDate={viewingDate}
