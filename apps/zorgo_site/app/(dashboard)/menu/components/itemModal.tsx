@@ -20,6 +20,7 @@ import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
 import Image from "next/image";
+import InventoryStore, { type ForecastItem } from "@zorgo/universal/store/InventoryStore";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
