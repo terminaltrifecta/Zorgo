@@ -90,16 +90,16 @@ const PaymentStore = create<PaymentState>()(
 					method_id: 2, // website
 				};
 
-			const { franchiseId } = websiteCoreStore.getState().config;
-			const response = await fetch(`${API_BASE_URL}/create-order`, {
-				method: "POST",
-				headers: websiteCoreStore.getState().getAuthHeaders(),
-				body: JSON.stringify({
-					order: orderData,
-					anonymous_id: websiteCoreStore.getState().getAnonymousId(),
-					franchise_id: franchiseId ? String(franchiseId) : undefined,
-				}),
-			});
+				const { franchiseId } = websiteCoreStore.getState().config;
+				const response = await fetch(`${API_BASE_URL}/create-order`, {
+					method: "POST",
+					headers: websiteCoreStore.getState().getAuthHeaders(),
+					body: JSON.stringify({
+						order: orderData,
+						anonymous_id: websiteCoreStore.getState().getAnonymousId(),
+						franchise_id: franchiseId ? String(franchiseId) : undefined,
+					}),
+				});
 
 				if (!response.ok) {
 					const err = await response.json();

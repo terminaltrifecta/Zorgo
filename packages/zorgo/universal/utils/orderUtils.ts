@@ -65,26 +65,24 @@ export async function getOrCreateCustomerID(
 	}
 
 	if (!customerId && phoneNumber) {
-		const { data: existingCustomer } = await supabase
+		const { data: existingCustomer, error: lookupError } = await supabase
 			.from("customers")
 			.select("customer_id")
 			.eq("phone_number", phoneNumber)
 			.maybeSingle();
+		if (lookupError) throw lookupError;
 		customerId = existingCustomer?.customer_id;
 	}
 
 	if (customerId) {
-		const { error } = await supabase
+		supabase
 			.from("customers")
-			.update({
-				first_name: customer.first_name,
-				last_name: customer.last_name,
-				email: customer.email ?? null,
-				phone_number: phoneNumber,
-				allow_marketing: customer.allow_marketing ?? false,
-			})
-			.eq("customer_id", customerId);
-		if (error) throw error;
+			.update({ allow_marketing: customer.allow_marketing ?? false })
+			.eq("customer_id", customerId)
+			.then(({ error }) => {
+				if (error)
+					console.error("[CUSTOMER] Failed to update allow_marketing:", error);
+			});
 		return customerId;
 	}
 

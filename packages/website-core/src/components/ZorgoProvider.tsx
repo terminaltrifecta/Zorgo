@@ -100,8 +100,12 @@ export function ZorgoProvider({
   }, [franchiseId, selectedLocation]);
 
   const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
+
   useEffect(() => {
-    if (!selectedLocation || !userKey) return;
+    if (!selectedLocation || !userKey) {
+      return;
+    };
+
     RecommendationStore.getState().fetchRecommendations({
       userKey,
       locationId: selectedLocation.location_id,

@@ -192,6 +192,7 @@ MOCK_MENU_ITEMS = {
 async def process_menu_item_image(
     base_item_id: int,
     file: UploadFile = File(...),
+    version_id: Optional[str] = None,
 ):
     from fastapi.responses import JSONResponse
     import traceback
@@ -206,6 +207,7 @@ async def process_menu_item_image(
         bucket, path = process_and_store_item_image(
             raw_bytes,
             base_item_id=base_item_id,
+            version_id=version_id,
         )
 
         return JSONResponse(
@@ -231,11 +233,12 @@ async def read_root():
         "message": "ZORGO ML API - Simple Version",
         "status": "running",
         "endpoints": [
+            "POST /api/v1/image/process",
             "POST /recommendations",
             "POST /api/v2/phone/initialize-user",
-            "POST /api/v2/phone/tinder-swipe", 
+            "POST /api/v2/phone/tinder-swipe",
             "POST /api/v2/phone/get-recommended-items",
-            "GET /health"
+            "GET /health",
         ]
     }
 

@@ -121,6 +121,10 @@
 					"expo-font": "14.0.8"
 				}
 			}
+		},
+		"patchedDependencies": {
+			"react-native-star-io10@1.10.3": "patches/react-native-star-io10@1.10.3.patch",
+			"react-native-view-shot@4.0.3": "patches/react-native-view-shot@4.0.3.patch"
 		}
 	}
 }
