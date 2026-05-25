@@ -134,7 +134,7 @@ export default function PromoCatalogModal({
 					confirmText: "Apply",
 					onConfirm: () => {
 						onSelect(promo);
-						close();
+						goBack(); // pops CM → ConfirmationModal's own goBack() then pops PCM → lands on ICM
 					},
 				});
 				return;

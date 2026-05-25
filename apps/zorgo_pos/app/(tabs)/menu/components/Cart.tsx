@@ -1,10 +1,10 @@
 import "../../../../global.css";
 import { Text, View, FlatList } from "react-native";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { twMerge } from "tailwind-merge";
 import { CartStore, MenuStore, OrderItem } from "@zorgo/universal";
-import type { MenuItem } from "@zorgo/universal/interfaces";
 import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
+import { getMenuItemByVariantId } from "@zorgo/universal/utils/menuUtils";
 import {
 	openEditItemModal,
 	openPromoCatalogModal,
@@ -17,7 +17,6 @@ export default function Cart() {
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const editStatus = CartStore((state) => state.status);
 	const editingOrderId = CartStore((state) => state.workingOrder.order_id);
-	const items = MenuStore((state) => state.items);
 	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
 
@@ -30,37 +29,24 @@ export default function Cart() {
 		[selectedPromotion, cartItems, cartLocationId],
 	);
 
-	const variantLookup = useMemo(() => {
-		const lookup = new Map<number, { menuItem: MenuItem }>();
-		for (const baseItem of items as MenuItem[]) {
-			for (const variant of baseItem?.variants ?? []) {
-				lookup.set(variant.item_id, { menuItem: baseItem });
+	const renderItem = ({ item, index }: { item: OrderItem; index: number }) => (
+		<ItemRow
+			item={item}
+			onRemove={() => CartStore.getState().removeItem(index)}
+			onQuantityChange={(quantity) =>
+				CartStore.getState().updateItem({ ...item, quantity }, index)
 			}
-		}
-		return lookup;
-	}, [items]);
-
-	const renderItem = useCallback(
-		({ item, index }: { item: OrderItem; index: number }) => (
-			<ItemRow
-				item={item}
-				onRemove={() => CartStore.getState().removeItem(index)}
-				onQuantityChange={(quantity) =>
-					CartStore.getState().updateItem({ ...item, quantity }, index)
+			onPress={() => {
+				const resolved = getMenuItemByVariantId(MenuStore.getState().items, item.item_id);
+				if (resolved) {
+					openEditItemModal(resolved, item, index);
+					return;
 				}
-				onPress={() => {
-					const resolved = variantLookup.get(item.item_id);
-					if (resolved?.menuItem) {
-						openEditItemModal(resolved.menuItem, item, index);
-						return;
-					}
-					console.warn("[POS] Could not resolve menuItem for cart item", {
-						item_id: item.item_id,
-					});
-				}}
-			/>
-		),
-		[variantLookup],
+				console.warn("[POS] Could not resolve menuItem for cart item", {
+					item_id: item.item_id,
+				});
+			}}
+		/>
 	);
 
 	return (
@@ -129,7 +115,7 @@ function PromoIndicatorButton({
 
 	const handlePress = () => {
 		openPromoCatalogModal({
-			currentPromoId: undefined,
+			currentPromoId: CartStore.getState().selectedPromotion?.id,
 			hasActiveItemPromos: active && !CartStore.getState().selectedPromotion,
 			onSelect: (promo) => {
 				CartStore.getState().overrideOrderPromotion(promo);

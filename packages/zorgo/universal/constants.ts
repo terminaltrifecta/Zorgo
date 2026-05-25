@@ -61,7 +61,7 @@ export const ORDER_STORE_CONSTANTS = {
 
 	order_items
 	 (
-		order_item_id, item_id, quantity, price_at_order, order_id, comments, status,
+		order_item_id, item_id, quantity, price_at_order, order_id, comments, status, applied_promo_id, discount_amount,
 		items (
 			item_id, name, price,
 			base_items (

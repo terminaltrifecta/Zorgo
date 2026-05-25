@@ -662,3 +662,13 @@ export function toggleOrderItemComponent(
 		),
 	};
 }
+
+export function groupSelectionsByName(item: OrderItem): Record<string, string> {
+	if (!item.selections) return {};
+	return item.selections.reduce<Record<string, string>>((acc, ruleSelection) => {
+		acc[ruleSelection.group_name ?? ""] = ruleSelection.selections
+			.map((s) => s.name)
+			.join(', ');
+		return acc;
+	}, {});
+}
