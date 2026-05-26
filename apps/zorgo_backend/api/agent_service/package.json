@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.0",
     "@supabase/supabase-js": "^2.49.1",
     "@zorgo": "workspace:*",
     "cors": "^2.8.5",

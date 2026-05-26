@@ -7,6 +7,10 @@ import type {
 	InventoryTransaction,
 	InventoryReferenceType,
 	InventoryTransactionType,
+	ZorgoIngredient,
+	FranchiseIngredient,
+	ItemRecipeRow,
+	RecipeComponentChoice,
 } from "../interfaces";
 
 interface StockItem {
@@ -205,6 +209,29 @@ interface InventoryState {
 		itemId: number;
 		rows: { componentId: number; servingsPerItem: number }[];
 	}) => Promise<{ ok: boolean; saved?: number; error?: string }>;
+
+	fetchZorgoIngredients: () => Promise<ZorgoIngredient[]>;
+	fetchLocationIngredients: (params: {
+		franchiseId: number;
+		locationId: number;
+	}) => Promise<FranchiseIngredient[]>;
+	fetchTrackedComponentIds: (locationId: number) => Promise<Set<number>>;
+	fetchItemRecipe: (params: {
+		itemId: number;
+		franchiseId: number;
+	}) => Promise<{ rows: ItemRecipeRow[]; choices: RecipeComponentChoice[] }>;
+	addIngredientToLocation: (params: {
+		zorgoIngredientId: number;
+		ingredientName: string;
+		franchiseId: number;
+		locationId: number;
+	}) => Promise<{ ok: boolean; error?: string }>;
+	trackComponentAtLocation: (params: {
+		componentId: number;
+		componentName: string;
+		franchiseId: number;
+		locationId: number;
+	}) => Promise<{ ok: boolean; error?: string }>;
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
@@ -735,6 +762,186 @@ const useInventoryStore = create<InventoryState>()(
 					return { ok: true, saved: json.saved };
 				} catch (err: any) {
 					return { ok: false, error: err?.message ?? "Failed to save recipe" };
+				}
+			},
+
+			fetchZorgoIngredients: async () => {
+				const { data } = await supabase
+					.from("zorgo_ingredients")
+					.select("id, name")
+					.order("name", { ascending: true });
+				return (data ?? []) as ZorgoIngredient[];
+			},
+
+			fetchLocationIngredients: async ({ franchiseId, locationId }) => {
+				const { data: liRows } = await supabase
+					.from("location_ingredients")
+					.select("ingredient_id")
+					.eq("location_id", locationId);
+				const trackedIds = new Set((liRows ?? []).map((r: { ingredient_id: number }) => r.ingredient_id));
+
+				const { data } = await supabase
+					.from("ingredients")
+					.select("id, zorgo_ingredient_id, zorgo_ingredients(name)")
+					.eq("franchise_id", franchiseId)
+					.order("id", { ascending: true });
+
+				return (data ?? [])
+					.filter((row: any) => trackedIds.has(row.id))
+					.map((row: any) => ({
+						id: row.id,
+						name: row.zorgo_ingredients?.name ?? `Ingredient ${row.id}`,
+						zorgo_ingredient_id: row.zorgo_ingredient_id,
+					}));
+			},
+
+			fetchTrackedComponentIds: async (locationId) => {
+				const { data } = await supabase
+					.from("location_components")
+					.select("component_id")
+					.eq("location_id", locationId);
+				return new Set((data ?? []).map((r: { component_id: number }) => r.component_id));
+			},
+
+			fetchItemRecipe: async ({ itemId, franchiseId }) => {
+				const [recipeRes, componentsRes] = await Promise.all([
+					supabase
+						.from("item_components")
+						.select("component_id, servings_per_item, components(id, name)")
+						.eq("item_id", itemId),
+					supabase
+						.from("components")
+						.select("id, name, prep_ahead")
+						.eq("franchise_id", franchiseId)
+						.order("name"),
+				]);
+
+				const rows: ItemRecipeRow[] = (recipeRes.data ?? [])
+					.map((r: any) => ({
+						componentId: r.component_id,
+						componentName: r.components?.name ?? `#${r.component_id}`,
+						servingsPerItem: Number(r.servings_per_item) || 0,
+					}))
+					.sort((a: ItemRecipeRow, b: ItemRecipeRow) =>
+						a.componentName.localeCompare(b.componentName),
+					);
+
+				return {
+					rows,
+					choices: (componentsRes.data ?? []) as RecipeComponentChoice[],
+				};
+			},
+
+			addIngredientToLocation: async ({
+				zorgoIngredientId,
+				ingredientName,
+				franchiseId,
+				locationId,
+			}) => {
+				try {
+					let ingredientId: number | null = null;
+
+					const { data: existing } = await supabase
+						.from("ingredients")
+						.select("id")
+						.eq("franchise_id", franchiseId)
+						.eq("zorgo_ingredient_id", zorgoIngredientId)
+						.maybeSingle();
+
+					if (existing) {
+						ingredientId = existing.id;
+					} else {
+						const { data: created, error: createErr } = await supabase
+							.from("ingredients")
+							.insert({
+								franchise_id: franchiseId,
+								zorgo_ingredient_id: zorgoIngredientId,
+								is_processed: false,
+							})
+							.select("id")
+							.single();
+						if (createErr || !created) {
+							return { ok: false, error: createErr?.message ?? "Failed to create ingredient record." };
+						}
+						ingredientId = created.id;
+					}
+
+					const { data: existingLi } = await supabase
+						.from("location_ingredients")
+						.select("location_ingredient_id")
+						.eq("location_id", locationId)
+						.eq("ingredient_id", ingredientId)
+						.maybeSingle();
+
+					if (existingLi) {
+						return { ok: false, error: "This ingredient is already tracked at this location." };
+					}
+
+					const { data: createdLi, error: liErr } = await supabase
+						.from("location_ingredients")
+						.insert({
+							location_id: locationId,
+							ingredient_id: ingredientId,
+							current_quantity: 0,
+							low_threshold: 0,
+						})
+						.select("location_ingredient_id")
+						.single();
+
+					if (liErr || !createdLi) {
+						return { ok: false, error: "Failed to add ingredient to location." };
+					}
+
+					await get().notifyIngredientAdded({
+						locationIngredientId: createdLi.location_ingredient_id,
+						ingredientName,
+						locationId,
+						franchiseId,
+					});
+					get().bumpIngredientList();
+					await get().fetchStock(locationId);
+					await get().fetchForecast(locationId);
+					return { ok: true };
+				} catch (err: any) {
+					return { ok: false, error: err?.message ?? "Something went wrong." };
+				}
+			},
+
+			trackComponentAtLocation: async ({
+				componentId,
+				componentName,
+				franchiseId,
+				locationId,
+			}) => {
+				try {
+					const { data: created, error: createErr } = await supabase
+						.from("location_components")
+						.insert({
+							location_id: locationId,
+							component_id: componentId,
+							current_quantity_grams: 0,
+							low_threshold: 0,
+						})
+						.select("location_component_id")
+						.single();
+
+					if (createErr || !created) {
+						return { ok: false, error: createErr?.message ?? "Failed to add component to location." };
+					}
+
+					await get().notifyComponentAdded({
+						locationComponentId: created.location_component_id,
+						componentId,
+						componentName,
+						locationId,
+						franchiseId,
+					});
+					get().bumpComponentList();
+					await get().fetchStock(locationId);
+					await get().fetchForecast(locationId);
+					return { ok: true };
+				} catch (err: any) {
+					return { ok: false, error: err?.message ?? "Something went wrong." };
 				}
 			},
 		})),

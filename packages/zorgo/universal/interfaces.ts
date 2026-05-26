@@ -769,6 +769,29 @@ export interface ServingSizeTransaction {
 	created_at: string;
 }
 
+export interface ZorgoIngredient {
+	id: number;
+	name: string;
+}
+
+export interface FranchiseIngredient {
+	id: number;
+	name: string;
+	zorgo_ingredient_id: number;
+}
+
+export interface ItemRecipeRow {
+	componentId: number;
+	componentName: string;
+	servingsPerItem: number;
+}
+
+export interface RecipeComponentChoice {
+	id: number;
+	name: string;
+	prep_ahead: boolean;
+}
+
 // ===== DRAWER / PRINTER =====
 
 export interface DrawerTransaction {

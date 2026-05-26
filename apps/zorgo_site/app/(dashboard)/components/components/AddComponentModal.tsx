@@ -10,12 +10,12 @@ import {
 } from "@headlessui/react";
 import { ChevronDown } from "lucide-react";
 import {
-	supabase,
 	useModalStore,
 	LocationStore,
 	InventoryStore,
 	ComponentIngredientStore,
 } from "@zorgo";
+import { openComponentModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
 
 export function AddComponentModal() {
@@ -37,13 +37,9 @@ export function AddComponentModal() {
 
 	useEffect(() => {
 		if (!locationId) return;
-		(async () => {
-			const { data } = await supabase
-				.from("location_components")
-				.select("component_id")
-				.eq("location_id", locationId);
-			setTrackedIds(new Set((data ?? []).map((r: any) => r.component_id)));
-		})();
+		InventoryStore.getState()
+			.fetchTrackedComponentIds(locationId)
+			.then(setTrackedIds);
 	}, [locationId]);
 
 	const available = useMemo(
@@ -62,48 +58,26 @@ export function AddComponentModal() {
 		setSaving(true);
 		setError(null);
 
-		try {
-			const { data: created, error: createErr } = await supabase
-				.from("location_components")
-				.insert({
-					location_id: locationId,
-					component_id: selected.id,
-					current_quantity_grams: 0,
-					low_threshold: 0,
-				})
-				.select("location_component_id")
-				.single();
+		const result = await InventoryStore.getState().trackComponentAtLocation({
+			componentId: selected.id,
+			componentName: selected.name,
+			franchiseId: Number(franchiseId),
+			locationId,
+		});
 
-			if (createErr || !created) {
-				setError(createErr?.message ?? "Failed to add component to location.");
-				setSaving(false);
-				return;
-			}
-
-			const store = InventoryStore.getState();
-			await store.notifyComponentAdded({
-				locationComponentId: created.location_component_id,
-				componentId: selected.id,
-				componentName: selected.name,
-				locationId,
-				franchiseId: Number(franchiseId),
-			});
-			store.bumpComponentList();
-			await store.fetchStock(locationId);
-			await store.fetchForecast(locationId);
-			goBack();
-		} catch {
-			setError("Something went wrong.");
-		} finally {
-			setSaving(false);
+		setSaving(false);
+		if (!result.ok) {
+			setError(result.error ?? "Something went wrong.");
+			return;
 		}
+		goBack();
 	};
 
 	return (
 		<ModalBase
-			title="Add Component"
-			description="Pick a component to track at this location."
-			saveLabel={saving ? "Saving..." : "Add Component"}
+			title="Track Component at Location"
+			description="Choose an existing franchise component to start tracking its stock here. To define a new prep recipe, create the component first."
+			saveLabel={saving ? "Saving..." : "Start tracking"}
 			onSave={handleSave}
 			saveDisabled={!selected || saving}
 		>
@@ -152,10 +126,21 @@ export function AddComponentModal() {
 					</Combobox>
 				</div>
 
+				<button
+					type="button"
+					onClick={() => {
+						goBack();
+						openComponentModal();
+					}}
+					className="text-left text-sm text-neutral-600 underline underline-offset-2 hover:text-neutral-900"
+				>
+					Need a new component? Create one first →
+				</button>
+
 				{error && <p className="text-sm text-red-500">{error}</p>}
 
 				{!locationId && (
-					<p className="text-sm text-neutral-600">Select a location first to add a component.</p>
+					<p className="text-sm text-neutral-600">Select a location first to track a component.</p>
 				)}
 			</div>
 		</ModalBase>

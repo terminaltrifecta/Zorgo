@@ -89,7 +89,7 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 				<div className="flex items-center gap-1.5 shrink-0">
 					{forecast && lowConfidence && (
 						<span
-							className="h-1.5 w-1.5 rounded-full bg-amber-500"
+							className="h-2 w-2 rounded-full bg-amber-500 shrink-0"
 							title="Estimates are still learning — recent corrections will improve accuracy"
 							aria-label="Low confidence"
 						/>

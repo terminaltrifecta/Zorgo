@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { LocationStore } from "@zorgo";
 import {
@@ -13,15 +14,25 @@ import { ChevronDown, MapPin } from "lucide-react";
 
 interface Props {
     isExpanded: boolean;
+    shellOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
 }
 
 const EASE = [0.4, 0, 0.2, 1] as const;
 const DURATION = 0.2;
 
-export function LocationSelector({ isExpanded }: Props) {
+export function LocationSelector({ isExpanded, shellOpen, onOpenChange }: Props) {
+    const [selectOpen, setSelectOpen] = useState(false);
     const locations = LocationStore((s) => s.locations);
     const selected = LocationStore((s) => s.selectedLocation);
     const setSelectedLocation = LocationStore((s) => s.setSelectedLocation);
+
+    useEffect(() => {
+        if (shellOpen === false) {
+            setSelectOpen(false);
+            onOpenChange?.(false);
+        }
+    }, [shellOpen, onOpenChange]);
 
     const real = locations.filter((l) => l.location_id !== 0);
     const fallback = real[0];
@@ -35,6 +46,11 @@ export function LocationSelector({ isExpanded }: Props) {
     return (
         <div className="px-2">
             <Select
+                open={selectOpen}
+                onOpenChange={(open) => {
+                    setSelectOpen(open);
+                    onOpenChange?.(open);
+                }}
                 value={value}
                 onValueChange={(v) => {
                     const loc = real.find((l) => String(l.location_id) === v);
@@ -90,7 +106,11 @@ export function LocationSelector({ isExpanded }: Props) {
                         <ChevronDown className="h-4 w-4 text-white" />
                     </motion.span>
                 </SelectTrigger>
-                <SelectContent className="border-2 border-faintWhite bg-primaryBg text-white [&_svg]:text-white">
+                <SelectContent
+                    side="bottom"
+                    align="start"
+                    className="border-2 border-faintWhite bg-primaryBg text-white [&_svg]:text-white"
+                >
                     {real.map((loc) => (
                         <SelectItem
                             key={loc.location_id}
