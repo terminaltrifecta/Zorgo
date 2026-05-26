@@ -16,6 +16,7 @@ import StripeStore, {
 } from "@zorgo/native/store/StripeStore";
 import { SessionStore } from "@zorgo/native/store";
 import BackButton from "../../components/BackButton";
+import { openConfirmationModal } from "../../components/ModalMounter";
 
 interface PaymentCollectionProps {
 	orderId: number;
@@ -165,12 +166,18 @@ export default function PaymentCollection({
 			className="flex-1 bg-primaryBg p-[30px]"
 			style={{ backgroundColor: "#32323C" }}
 		>
-			<BackButton onPress={isCollecting ? () => {
-				console.log(`[PaymentCollection] BackButton pressed — BLOCKED (isCollecting=true)`);
-			} : () => {
-				console.log(`[PaymentCollection] BackButton pressed — calling onCancel`);
-				onCancel();
-			}} />
+		<BackButton onPress={() => {
+			openConfirmationModal({
+				header: "Cancel payment attempt?",
+				description: "The card has not been charged.",
+				confirm: {
+					handle: onCancel,
+					text: "Cancel payment",
+					closeAllOnPress: true,
+				},
+				reject: { handle: () => {}, text: "Keep waiting", closeAllOnPress: true },
+			});
+		}} />
 
 			<View className="flex-1 justify-center gap-16">
 				<Image

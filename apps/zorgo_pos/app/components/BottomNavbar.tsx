@@ -500,13 +500,13 @@ export default function BottomNavbar() {
 						active={onHome}
 						onNavigate={handlePageChange}
 					/>
-					<NavbarNavLink
+					{/* <NavbarNavLink
 						href="/inventory"
 						label="Prep"
 						icon={<Cutlery {...NAV_ICON} />}
 						active={onInventory}
 						onNavigate={handlePageChange}
-					/>
+					/> */}
 				</View>
 
 				<View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">

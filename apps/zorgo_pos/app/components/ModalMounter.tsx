@@ -1,5 +1,14 @@
-import { View, Pressable, StyleSheet } from "react-native";
-import { useModalStore } from "@zorgo/universal/store/ModalStore";
+import { View, Pressable, StyleSheet, type ViewStyle } from "react-native";
+import { useLayoutEffect } from "react";
+import Animated, {
+	useAnimatedStyle,
+	useSharedValue,
+	withTiming,
+} from "react-native-reanimated";
+import {
+	useModalStore,
+	type ModalInstance,
+} from "@zorgo/universal/store/ModalStore";
 import ItemCustomizationModal from "./modals/ItemCustomizationModal";
 import ConfirmationModal, {
 	ConfirmationModalProps,
@@ -24,13 +33,70 @@ import OrderFilterModal from "./modals/OrderFilterModal";
 import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
 import { Order } from "@zorgo";
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const DIALOG_ANIMATION_MS = 100;
+
+function AnimatedDialogBackdrop({ onPress }: { onPress: () => void }) {
+	const opacity = useSharedValue(0);
+
+	useLayoutEffect(() => {
+		opacity.value = 0;
+		opacity.value = withTiming(0.6, { duration: DIALOG_ANIMATION_MS });
+	}, [opacity]);
+
+	const animatedStyle = useAnimatedStyle(() => ({
+		opacity: opacity.value,
+	}));
+
+	return (
+		<AnimatedPressable
+			style={[StyleSheet.absoluteFill, { backgroundColor: "#000" }, animatedStyle]}
+			onPress={onPress}
+		/>
+	);
+}
+
+function AnimatedDialogCard({
+	cardStyle,
+	onPress,
+	children,
+}: {
+	cardStyle: ViewStyle;
+	onPress: (e: { stopPropagation: () => void }) => void;
+	children: React.ReactNode;
+}) {
+	const scale = useSharedValue(0.97);
+	const opacity = useSharedValue(25);
+
+	useLayoutEffect(() => {
+		scale.value = 0.97;
+		opacity.value = 25;
+		scale.value = withTiming(1, { duration: DIALOG_ANIMATION_MS });
+		opacity.value = withTiming(1, { duration: DIALOG_ANIMATION_MS });
+	}, [opacity, scale]);
+
+	const animatedStyle = useAnimatedStyle(() => ({
+		transform: [{ scale: scale.value }],
+		opacity: opacity.value,
+	}));
+
+	return (
+		<AnimatedPressable
+			className="bg-darkerBg rounded-2xl border-2 border-[rgba(255,255,255,0.25)] overflow-hidden"
+			style={[cardStyle, animatedStyle]}
+			onPress={onPress}
+		>
+			{children}
+		</AnimatedPressable>
+	);
+}
+
 interface ModalConfig {
 	title?: string;
 	Component: React.ComponentType<any>;
 	/** Controls dialog card sizing. "compact" auto-sizes to content (max 480px). "calendar" uses 50% width. Default fills 80%×80%. */
 	dialogSize?: "compact" | "calendar";
-	/** When true the backdrop tap calls goBack() instead of close(), preserving the modal below. */
-	backdropGoBack?: true;
 }
 
 const MODAL_CONFIG: Record<string, ModalConfig> = {
@@ -71,13 +137,50 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	ORDER_FILTER_CALENDAR: {
 		Component: OrderFilterCalendarContent,
 		dialogSize: "calendar",
-		backdropGoBack: true,
 	},
 	PROMO_CATALOG_MODAL: {
 		title: "Select Promotion",
 		Component: PromoCatalogModal,
 	},
 };
+
+function getDialogCardStyle(config: ModalConfig): ViewStyle {
+	if (config.dialogSize === "calendar") return styles.calendarDialogCard;
+	if (config.dialogSize === "compact") return styles.compactDialogCard;
+	return styles.dialogCard;
+}
+
+/** Renders a stack entry below the top dialog — content only, no backdrop. */
+function ModalUnderlay({ modal }: { modal: ModalInstance }) {
+	const config = MODAL_CONFIG[modal.type];
+	if (!config) return null;
+
+	const Component = config.Component;
+
+	if (modal.displayStyle === "dialog") {
+		return (
+			<View style={styles.dialogUnderlay} pointerEvents="none">
+				<View
+					className="bg-darkerBg rounded-2xl border-2 border-[rgba(255,255,255,0.25)] overflow-hidden"
+					style={getDialogCardStyle(config)}
+				>
+					<Component {...modal.props} />
+				</View>
+			</View>
+		);
+	}
+
+	return (
+		<View
+			style={styles.fullscreenUnderlay}
+			className="bg-primaryBg"
+			pointerEvents="none"
+		>
+			<BackButton onPress={() => {}} />
+			<Component {...modal.props} />
+		</View>
+	);
+}
 
 // ── Openers ───────────────────────────────────────────────────────────────────
 
@@ -230,35 +333,39 @@ export function ModalMounter() {
 	if (!isOpen || !currentModal || !Component || !config) return null;
 
 	if (currentModal.displayStyle === "dialog") {
-		const cardStyle =
-			config.dialogSize === "calendar"
-				? styles.calendarDialogCard
-				: config.dialogSize === "compact"
-					? styles.compactDialogCard
-					: styles.dialogCard;
+		const cardStyle = getDialogCardStyle(config);
 		const handleBackdropPress = () => {
 			currentModal.props?.onReject?.();
-			if (config.backdropGoBack) goBack();
-			else close();
+			goBack();
 		};
+		const underlays = stack.slice(0, -1);
 		return (
-			<View style={styles.dialogOverlay}>
-				<Pressable
-					style={StyleSheet.absoluteFill}
-					onPress={handleBackdropPress}
-				/>
-				<Pressable
-					className="bg-darkerBg rounded-2xl border-2 border-[rgba(255,255,255,0.25)] overflow-hidden"
-					style={cardStyle}
-					onPress={(e) => e.stopPropagation()}>
-					<Component {...currentModal.props} />
-				</Pressable>
+			<View style={styles.modalRoot}>
+				{underlays.map((modal, index) => (
+					<ModalUnderlay
+						key={`underlay-${modal.type}-${index}`}
+						modal={modal}
+					/>
+				))}
+				<View style={styles.dialogOverlay}>
+					<AnimatedDialogBackdrop
+						key={`backdrop-${currentModal.type}-${stack.length}`}
+						onPress={handleBackdropPress}
+					/>
+					<AnimatedDialogCard
+						key={`${currentModal.type}-${stack.length}`}
+						cardStyle={cardStyle}
+						onPress={(e) => e.stopPropagation()}
+					>
+						<Component {...currentModal.props} />
+					</AnimatedDialogCard>
+				</View>
 			</View>
 		);
 	}
 
 	return (
-		<View style={styles.fullscreen} className="bg-primaryBg">
+		<View style={styles.modalRoot} className="bg-primaryBg">
 			<BackButton onPress={close} />
 			<Component {...currentModal.props} />
 		</View>
@@ -266,7 +373,7 @@ export function ModalMounter() {
 }
 
 const styles = StyleSheet.create({
-	fullscreen: {
+	modalRoot: {
 		position: "absolute",
 		top: 0,
 		left: 0,
@@ -275,17 +382,18 @@ const styles = StyleSheet.create({
 		zIndex: 9999,
 		elevation: 999,
 	},
-	dialogOverlay: {
-		position: "absolute",
-		top: 0,
-		left: 0,
-		right: 0,
-		bottom: 0,
-		zIndex: 9999,
-		elevation: 999,
+	fullscreenUnderlay: {
+		...StyleSheet.absoluteFillObject,
+	},
+	dialogUnderlay: {
+		...StyleSheet.absoluteFillObject,
 		justifyContent: "center",
 		alignItems: "center",
-		backgroundColor: "rgba(0,0,0,0.6)",
+	},
+	dialogOverlay: {
+		...StyleSheet.absoluteFillObject,
+		justifyContent: "center",
+		alignItems: "center",
 	},
 	dialogCard: {
 		width: "80%",

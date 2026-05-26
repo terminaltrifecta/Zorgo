@@ -3,6 +3,7 @@ import React from "react";
 import { View, Text, Pressable, KeyboardAvoidingView, Platform } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import { twMerge } from "tailwind-merge";
 
 import { usePaymentFlow } from "../hooks/usePaymentFlow";
 import useCashStore from "@zorgo/native/store/CashStore";
@@ -14,42 +15,96 @@ import AmountPicker from "./_components/AmountPicker";
 import CollectingPayment from "./_components/CollectingPayment";
 import ChangeDue from "./_components/ChangeDue";
 import BackButton from "../components/BackButton";
-import { KeyboardAwareScreen } from "../components/EmployeeInputComponents";
 import SplitAmountPicker from "./_components/SplitAmountPicker";
 import { Button } from "@zorgo/native/components";
+import type { Order } from "@zorgo/universal";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
+function BreakdownRow({
+	label,
+	cents,
+	green = false,
+	violet = false,
+}: {
+	label: string;
+	cents: number;
+	green?: boolean;
+	violet?: boolean;
+}) {
+	return (
+		<View className="flex-row justify-between opacity-75">
+			<Text className="text-base font-bold text-white">{label}</Text>
+			<Text
+				className={twMerge(
+					"text-base font-bold text-white",
+					green && "text-emerald-400",
+					violet && "text-violet-400",
+				)}
+			>
+				{cents < 0 ? "−" : ""}${(Math.abs(cents) / 100).toFixed(2)}
+			</Text>
+		</View>
+	);
+}
+
 function PaymentMainLayout({
+	order,
 	amount,
+	amountPaid = 0,
+	tip = 0,
 	onBack,
 	children,
 }: {
+	order: Order | undefined;
 	amount: number;
+	amountPaid?: number;
+	tip?: number;
 	onBack: () => void;
 	children: React.ReactNode;
 }) {
+	const subtotal = order?.subtotal ?? 0;
+	const discount = order?.discount ?? 0;
+	const taxAndFees = (order?.tax ?? 0) + (order?.service_fee ?? 0);
+	const isPartial = amountPaid > 0;
+
 	return (
-		<View className="bg-primaryBg h-full pt-40">
+		<View className="flex-1 bg-primaryBg">
 			<BackButton onPress={onBack} />
-			<KeyboardAwareScreen
-				spaceHeight={98}
-				centerWhenKeyboardHidden={false}
-				keyboardPaddingBottom={32}
-				restingPaddingBottom={48}
-				applyKeyboardInset={false}
-			>
-				<View className="gap-2 flex-1 justify-end items-center px-2">
-					<Text className="text-[128px] font-semibold text-white text-center">
+			<View className="flex-row flex-1 pt-14">
+				<View className="flex-1 items-center justify-center px-8">
+					<View className="w-full max-w-[280px] gap-1.5">
+						<BreakdownRow label="Subtotal" cents={subtotal} />
+						{discount > 0 && (
+							<BreakdownRow label="Discount" cents={-discount} green />
+						)}
+						<BreakdownRow label="Tax & fees" cents={taxAndFees} />
+						{tip > 0 && (
+							<BreakdownRow label="Tip" cents={tip} violet />
+						)}
+						{isPartial && (
+							<BreakdownRow label="Amount paid" cents={-amountPaid} green />
+						)}
+					</View>
+					{isPartial && (
+						<Text className="text-white/35 text-[11px] uppercase tracking-widest mb-1">
+							Remaining balance
+						</Text>
+					)}
+					<Text className="text-[128px] font-semibold text-white text-center leading-none mt-6">
 						${(amount / 100).toFixed(2)}
 					</Text>
 				</View>
-				<View className="flex-row gap-4 p-4 items-start justify-center flex-1">
+
+				<KeyboardAvoidingView
+					behavior="padding"
+					className="flex-1 items-center justify-center px-6 gap-3 w-full"
+				>
 					{children}
-				</View>
-			</KeyboardAwareScreen>
+				</KeyboardAvoidingView>
+			</View>
 		</View>
 	);
 }
@@ -98,43 +153,46 @@ export default function Payment() {
 
 		case "pick_payment_type":
 			return (
-				<PaymentMainLayout amount={pf.flow.splitAmount} onBack={pf.cancel}>
+				<PaymentMainLayout
+					order={pf.order}
+					amount={pf.flow.splitAmount}
+					amountPaid={pf.amountPaidTowardOrder}
+					onBack={pf.cancel}
+				>
 					<PaymentOptionButtons
 						onCash={() => pf.confirmPaymentType("cash")}
 						onCard={() => pf.confirmPaymentType("card")}
 						onPayLater={pf.payLater}
-						onPrintBill={pf.printBill}
 					/>
 				</PaymentMainLayout>
 			);
 
-		case "tip":
+		case "tip": {
+			const chargeBase = pf.flow.splitAmount ?? pf.remaining;
 			return (
-				<KeyboardAvoidingView
-					behavior={Platform.OS === "ios" ? "padding" : "height"}
-					className="flex-1 p-8 bg-primaryBg"
+				<PaymentMainLayout
+					order={pf.order}
+					amount={chargeBase + pf.selectedTip}
+					amountPaid={pf.amountPaidTowardOrder}
+					tip={pf.selectedTip}
+					onBack={pf.cancel}
 				>
-					<BackButton onPress={pf.cancel} />
-					<View className="gap-2 flex-1 justify-end items-center px-2">
-						<Text className="text-[128px] font-semibold text-white text-center leading-none">
-							${(pf.subtotal / 100).toFixed(2)}
+					<View className="w-full gap-3">
+						<Text className="text-white/60 text-xl text-center">
+							Choose a tip amount.
 						</Text>
-					</View>
-					<View className="flex-1 w-full min-h-[200px]">
 						<TipSelection subtotal={pf.remaining} />
-					</View>
-					<View className="items-center">
 						<Button
 							type="action"
 							label="Continue"
 							onPress={() => void pf.confirmTip()}
 							loading={pf.tipLoading}
-							className="min-w-[280px]"
 							style={{ elevation: 10 }}
 						/>
 					</View>
-				</KeyboardAvoidingView>
+				</PaymentMainLayout>
 			);
+		}
 
 		case "cash_tender":
 			return (
@@ -168,13 +226,17 @@ export default function Payment() {
 
 		default: // "main"
 			return (
-				<PaymentMainLayout amount={pf.remaining} onBack={pf.cancel}>
+				<PaymentMainLayout
+					order={pf.order}
+					amount={pf.remaining}
+					amountPaid={pf.amountPaidTowardOrder}
+					onBack={pf.cancel}
+				>
 					<PaymentOptionButtons
 						onCash={pf.startCash}
 						onCard={pf.startCard}
 						onSplit={pf.startSplit}
 						onPayLater={pf.payLater}
-						onPrintBill={pf.printBill}
 					/>
 				</PaymentMainLayout>
 			);

@@ -4,6 +4,7 @@ import { StripeStore as useStripeStore } from "@zorgo/native/store";
 import { Reader } from "@stripe/stripe-terminal-react-native";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import { Restart, Xmark, CreditCard } from "iconoir-react-native";
+import { openConfirmationModal } from "../../../components/ModalMounter";
 
 const ReaderSettingsPage = () => {
 	const terminal = useTerminal();
@@ -54,12 +55,19 @@ const ReaderSettingsPage = () => {
 			</View>
 
 			{/* Connected reader */}
-			{connectedReader ? (
-				<ConnectedReaderHero
-					reader={connectedReader}
-					onDisconnect={() => disconnectReader(terminal)}
-					onReboot={() => rebootReader(terminal)}
-				/>
+		{connectedReader ? (
+			<ConnectedReaderHero
+				reader={connectedReader}
+				onDisconnect={() => {
+					openConfirmationModal({
+						header: "Disconnect reader?",
+						description: "This will disable card payments until reconnected.",
+						confirm: { handle: () => disconnectReader(terminal), text: "Disconnect", closeAllOnPress: true },
+						reject: { handle: () => {}, text: "Cancel", closeAllOnPress: true },
+					});
+				}}
+				onReboot={() => rebootReader(terminal)}
+			/>
 			) : (
 				<View className="w-full rounded-2xl p-6 flex-row items-center gap-4 bg-white/[2%] border-[1.5px] border-white/10 border-dashed">
 					<View className="w-12 h-12 rounded-xl items-center justify-center bg-white/5">

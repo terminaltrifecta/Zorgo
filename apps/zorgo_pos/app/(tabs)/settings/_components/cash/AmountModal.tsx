@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
     View,
     Text,
@@ -33,6 +33,13 @@ export function AmountModal({
     const [amountInput, setAmountInput] = useState("");
     const [note, setNote] = useState("");
     const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+
+    useEffect(() => {
+        if (!visible) {
+            setAmountInput("");
+            setNote("");
+        }
+    }, [visible]);
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const cents = parseDollarsToCents(amountInput);
