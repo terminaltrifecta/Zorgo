@@ -1,5 +1,5 @@
 import "../../../../global.css";
-import { Text, View, StyleSheet } from "react-native";
+import { Text, View, StyleSheet, LayoutChangeEvent } from "react-native";
 import { memo, useCallback, useEffect, useState } from "react";
 import { OrderItem } from "@zorgo/universal";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
@@ -14,8 +14,7 @@ import Animated, {
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import { groupSelectionsByName, getRemovedComponents } from "@zorgo/universal/utils/orderUtils";
 
-const LEFT_ACTION_WIDTH = 192;
-const RIGHT_ACTION_WIDTH = 96;
+const DEFAULT_ACTION_WIDTH = 160;
 
 const ICON = { width: 26, height: 26, color: "white", strokeWidth: 2.4 } as const;
 const SPRING = { damping: 20, stiffness: 300, mass: 0.8 };
@@ -45,6 +44,8 @@ export const ItemRow = memo(function ItemRow({
 
     const translateX = useSharedValue(0);
     const startX = useSharedValue(0);
+    const leftActionWidth = useSharedValue(DEFAULT_ACTION_WIDTH);
+    const rightActionWidth = useSharedValue(DEFAULT_ACTION_WIDTH);
     const rowScale = useSharedValue(1);
     const rowOpacity = useSharedValue(1);
 
@@ -82,6 +83,15 @@ export const ItemRow = memo(function ItemRow({
         handleRemove();
     }, [closeRow, handleRemove]);
 
+    const handleActionsLayout = useCallback(
+        (event: LayoutChangeEvent) => {
+            const halfWidth = event.nativeEvent.layout.width / 2;
+            leftActionWidth.value = halfWidth;
+            rightActionWidth.value = halfWidth;
+        },
+        [leftActionWidth, rightActionWidth],
+    );
+
     const panGesture = Gesture.Pan()
         .activeOffsetX([-8, 8])
         .failOffsetY([-20, 20])
@@ -92,9 +102,11 @@ export const ItemRow = memo(function ItemRow({
         .onUpdate((e) => {
             "worklet";
             const next = startX.value + e.translationX;
+            const leftWidth = leftActionWidth.value;
+            const rightWidth = rightActionWidth.value;
             translateX.value = Math.max(
-                -RIGHT_ACTION_WIDTH,
-                Math.min(LEFT_ACTION_WIDTH, next),
+                -rightWidth,
+                Math.min(leftWidth, next),
             );
         })
         .onEnd((e) => {
@@ -102,46 +114,48 @@ export const ItemRow = memo(function ItemRow({
             const pos = translateX.value;
             const vel = e.velocityX;
             const sx = startX.value;
+            const leftWidth = leftActionWidth.value;
+            const rightWidth = rightActionWidth.value;
 
-            const leftOpenStart = sx >= LEFT_ACTION_WIDTH * 0.5;
-            const rightOpenStart = sx <= -RIGHT_ACTION_WIDTH * 0.5;
+            const leftOpenStart = sx >= leftWidth * 0.5;
+            const rightOpenStart = sx <= -rightWidth * 0.5;
 
             if (leftOpenStart) {
-                if (vel > 150 || (pos >= 0 && pos < LEFT_ACTION_WIDTH * 0.45)) {
+                if (vel > 150 || (pos >= 0 && pos < leftWidth * 0.45)) {
                     translateX.value = withSpring(0, SPRING);
                 } else if (
-                    pos < -RIGHT_ACTION_WIDTH * 0.55 ||
+                    pos < -rightWidth * 0.55 ||
                     (pos < -12 && vel < -650)
                 ) {
-                    translateX.value = withSpring(-RIGHT_ACTION_WIDTH, SPRING);
+                    translateX.value = withSpring(-rightWidth, SPRING);
                 } else if (pos < 0) {
                     translateX.value = withSpring(0, SPRING);
                 } else {
-                    translateX.value = withSpring(LEFT_ACTION_WIDTH, SPRING);
+                    translateX.value = withSpring(leftWidth, SPRING);
                 }
                 return;
             }
 
             if (rightOpenStart) {
-                if (vel < -150 || (pos <= 0 && pos > -RIGHT_ACTION_WIDTH * 0.45)) {
+                if (vel < -150 || (pos <= 0 && pos > -rightWidth * 0.45)) {
                     translateX.value = withSpring(0, SPRING);
                 } else if (
-                    pos > LEFT_ACTION_WIDTH * 0.55 ||
+                    pos > leftWidth * 0.55 ||
                     (pos > 12 && vel > 650)
                 ) {
-                    translateX.value = withSpring(LEFT_ACTION_WIDTH, SPRING);
+                    translateX.value = withSpring(leftWidth, SPRING);
                 } else if (pos > 0) {
                     translateX.value = withSpring(0, SPRING);
                 } else {
-                    translateX.value = withSpring(-RIGHT_ACTION_WIDTH, SPRING);
+                    translateX.value = withSpring(-rightWidth, SPRING);
                 }
                 return;
             }
 
-            if (pos > LEFT_ACTION_WIDTH / 2 || vel > 500) {
-                translateX.value = withSpring(LEFT_ACTION_WIDTH, SPRING);
-            } else if (pos < -RIGHT_ACTION_WIDTH / 2 || vel < -500) {
-                translateX.value = withSpring(-RIGHT_ACTION_WIDTH, SPRING);
+            if (pos > leftWidth / 2 || vel > 500) {
+                translateX.value = withSpring(leftWidth, SPRING);
+            } else if (pos < -rightWidth / 2 || vel < -500) {
+                translateX.value = withSpring(-rightWidth, SPRING);
             } else {
                 translateX.value = withSpring(0, SPRING);
             }
@@ -185,37 +199,43 @@ export const ItemRow = memo(function ItemRow({
     return (
         <View className="mt-2 rounded-xl" style={styles.itemShadowWrap}>
             <View className="rounded-xl overflow-hidden">
-                <View className="flex-row items-stretch" style={styles.actionsLayer}>
-                    <View
-                        className="flex-row bg-[#44444E] border-2 border-[rgba(255,255,255,0.15)] rounded-xl overflow-hidden"
-                        style={styles.leftActions}
-                    >
-                        <AnimatedButton
-                            className="flex-1 items-center justify-center bg-lighterBg"
-                            onPress={handleDecrement}
+                <View className="flex-row items-stretch" style={styles.actionsLayer} onLayout={handleActionsLayout}>
+                    <View style={styles.actionGroup}>
+                        <View
+                            className="flex-row bg-[#44444E] border-2 border-[rgba(255,255,255,0.15)] rounded-xl overflow-hidden"
+                            style={styles.leftActions}
                         >
-                            <Minus {...ICON} />
-                        </AnimatedButton>
-                        <View className="w-px bg-[rgba(255,255,255,0.15)]" />
-                        <AnimatedButton
-                            className="flex-1 items-center justify-center bg-lighterBg"
-                            onPress={handleIncrement}
-                        >
-                            <Plus {...ICON} />
-                        </AnimatedButton>
+                            <AnimatedButton
+                                className="flex-1 items-center justify-center bg-lighterBg"
+                                style={styles.actionButtonOuter}
+                                innerStyle={styles.actionButtonInner}
+                                onPress={handleDecrement}
+                            >
+                                <Minus {...ICON} />
+                            </AnimatedButton>
+                            <View className="w-px bg-[rgba(255,255,255,0.15)]" />
+                            <AnimatedButton
+                                className="flex-1 items-center justify-center bg-lighterBg"
+                                style={styles.actionButtonOuter}
+                                innerStyle={styles.actionButtonInner}
+                                onPress={handleIncrement}
+                            >
+                                <Plus {...ICON} />
+                            </AnimatedButton>
+                        </View>
                     </View>
 
-                    <View className="flex-1" />
-
-                    <AnimatedButton
-                        className="items-center justify-center gap-1 bg-red-600 px-2 self-stretch border-2 border-[rgba(255,255,255,0.15)] rounded-xl overflow-hidden"
-                        style={styles.removeBtn}
-                        innerStyle={{ flex: 1 }}
-                        onPress={handleRemoveWithClose}
-                    >
-                        <Trash {...ICON} />
-                        <Text className="text-white text-[13px] font-semibold text-center">Remove</Text>
-                    </AnimatedButton>
+                    <View style={styles.actionGroup}>
+                        <AnimatedButton
+                            className="items-center justify-center gap-1 bg-red-600 px-2 border-2 border-[rgba(255,255,255,0.15)] rounded-xl overflow-hidden"
+                            style={styles.removeBtn}
+                            innerStyle={styles.actionButtonInner}
+                            onPress={handleRemoveWithClose}
+                        >
+                            <Trash {...ICON} />
+                            <Text className="text-white text-[13px] font-semibold text-center">Remove</Text>
+                        </AnimatedButton>
+                    </View>
                 </View>
 
                 <GestureDetector gesture={gesture}>
@@ -284,11 +304,24 @@ const styles = StyleSheet.create({
     },
     actionsLayer: {
         ...StyleSheet.absoluteFillObject,
+        flexDirection: "row",
+    },
+    actionGroup: {
+        flex: 1,
     },
     leftActions: {
-        width: LEFT_ACTION_WIDTH,
+        flex: 1,
+        alignSelf: "stretch",
+    },
+    actionButtonOuter: {
+        flex: 1,
+        alignSelf: "stretch",
+    },
+    actionButtonInner: {
+        flex: 1,
     },
     removeBtn: {
-        width: RIGHT_ACTION_WIDTH,
+        flex: 1,
+        alignSelf: "stretch",
     },
 });
