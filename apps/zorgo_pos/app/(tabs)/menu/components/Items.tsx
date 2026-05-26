@@ -4,6 +4,7 @@ import {
     View,
     ScrollView,
     StyleSheet,
+    Pressable,
 } from "react-native";
 
 import MenuItem from "../../../components/MenuItem";
@@ -35,6 +36,7 @@ const styles = StyleSheet.create({
 interface ItemsListProps {
     searchText: string;
     currentCategory: number;
+    onClearSearch?: () => void;
 }
 
 type MenuRow =
@@ -94,6 +96,7 @@ const MenuListRow = memo(function MenuListRow({
 export default function ItemsList({
     searchText,
     currentCategory,
+    onClearSearch,
 }: ItemsListProps) {
     const categories = MenuStore((state) => state.categories);
     const items = MenuStore((state) => state.items);
@@ -157,6 +160,21 @@ export default function ItemsList({
 
         return nextRows;
     }, [categories, currentCategory, deferredSearchText, itemsByCategory]);
+
+    if (rows.length === 0 && deferredSearchText) {
+        return (
+            <View className="flex-1 bg-primaryBg items-center justify-center gap-4">
+                <Text className="text-white/50 text-xl text-center">
+                    No items found for "{deferredSearchText}"
+                </Text>
+                <Pressable onPress={onClearSearch}>
+                    <Text className="text-white text-base font-semibold underline">
+                        Clear search
+                    </Text>
+                </Pressable>
+            </View>
+        );
+    }
 
     return (
         <View className="flex-1 bg-primaryBg">

@@ -93,3 +93,17 @@ The `docs/` directory is the intended home for feature-level documentation (it i
 ## Database
 
 We use Supabase PostgreSQL. Migrations live in `supabase/migrations/` but we apply them manually via the Supabase website. Row-level security (RLS) is enforced across most tables.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked manually in Linear (project: Zorgo). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Uses the five canonical label strings unchanged. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Multi-context layout — `CONTEXT-MAP.md` at the root points to per-area `CONTEXT.md` files under `docs/`. See `docs/agents/domain.md`.

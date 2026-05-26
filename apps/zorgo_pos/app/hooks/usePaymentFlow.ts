@@ -334,6 +334,7 @@ export function usePaymentFlow(orderId: number | undefined) {
 		remaining,
 		selectedTip,
 		tipLoading,
+		amountPaidTowardOrder,
 		startCard,
 		startCash,
 		startSplit,
@@ -347,5 +348,6 @@ export function usePaymentFlow(orderId: number | undefined) {
 		payLater,
 		printBill,
 		subtotal,
+		total: subtotal,
 	};
 }

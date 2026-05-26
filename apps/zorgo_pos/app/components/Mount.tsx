@@ -1,5 +1,6 @@
 import { Redirect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { View, ActivityIndicator } from "react-native";
 import {
   SessionStore,
   DeviceStore,
@@ -94,6 +95,11 @@ export function Mount() {
   // hidden print surfaces render the receipt, drawer report off screen
   return (
     <>
+      {authBootstrapStatus === "loading" && (
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, justifyContent: "center", alignItems: "center", backgroundColor: "#1a1a24", zIndex: 9998 }}>
+          <ActivityIndicator size="large" color="white" />
+        </View>
+      )}
       {authBootstrapStatus !== "loading" && !user && (
         <Redirect href="/settings" />
       )}

@@ -9,21 +9,17 @@ import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
 import {
-	Component,
 	Customer,
 	Order,
 	OrderItem,
-	OrderComponent,
-	RuleSelection,
-	Selection,
 	Promotion,
-	calculatePromoDiscount,
+	calculateOrderSubtotal,
 	getOrderCharges,
 } from "@zorgo/universal";
+import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
-import { ItemVariant } from "@zorgo/universal";
 import { Charge } from "@zorgo/universal/interfaces";
 import {
 	getOrderRow,
@@ -967,38 +963,20 @@ export async function calculateOrderTotal(
 	tax: number;
 }> {
 	const db = supabaseClient ?? supabase;
-	const subtotal = await calculateOrderSubtotal(order);
+	const subtotal = calculateOrderSubtotal({ order });
 
 	const currentDate = new Date();
-	let discount = 0;
+	let discountedSubtotal = subtotal;
 
 	// if they have attached promos, resolve them
 	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
 		const promotions = await getPromotionsFromOrder(order, db);
-
-		if (order.promo_code) {
-			const orderPromo = promotions.find(
-				(p) =>
-					p.promo_code === order.promo_code ||
-					String(p.id) === order.promo_code,
-			);
-			if (orderPromo)
-				discount = calculatePromoDiscount(orderPromo, order, currentDate);
-		} else {
-			// For item promos, call calculatePromoDiscount once per unique promo against the
-			// full order so order-level conditions (min_purchase_amount) are evaluated correctly.
-			const uniquePromoIds = [
-				...new Set(order.items.map((i) => i.applied_promo_id).filter(Boolean)),
-			];
-			for (const promoId of uniquePromoIds) {
-				const promo = promotions.find((p) => p.id === promoId);
-				if (promo)
-					discount += calculatePromoDiscount(promo, order, currentDate);
-			}
-		}
+		const orderPromo = promotions.find((p) => String(p.id) === order.promo_code);
+		const { discount } = resolveCartDiscount(order, orderPromo, currentDate);
+		discountedSubtotal = subtotal - discount;
 	}
 
-	const discountedSubtotal = subtotal - discount;
+	const discount = subtotal - discountedSubtotal;
 	const tax = Math.round(discountedSubtotal * taxRate);
 
 	const serviceFee =
@@ -1018,33 +996,6 @@ export async function calculateOrderTotal(
 	};
 }
 
-export async function calculateOrderSubtotal(order: Order): Promise<number> {
-	const subtotal = order.items.reduce((total, item) => {
-		// Calculate base item price
-		const basePrice = item.price;
-
-		// Add selection upcharges
-		const selectionsTotal =
-			item.selections?.reduce((ruleSum, ruleSelection) => {
-				return (
-					ruleSum +
-					ruleSelection.selections.reduce((selSum, selection) => {
-						return selSum + selection.upcharge;
-					}, 0)
-				);
-			}, 0) || 0;
-
-		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
-
-		console.log(
-			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
-		);
-
-		return total + itemTotal;
-	}, 0);
-
-	return Math.floor(subtotal);
-}
 
 
 /**
@@ -1125,7 +1076,7 @@ export async function calculateCharges(
 	supabaseClient?: SupabaseClient,
 ): Promise<Charge> {
 	// get the order's subtotal
-	const orderSubtotal = order.subtotal || (await calculateOrderSubtotal(order));
+	const orderSubtotal = order.subtotal || calculateOrderSubtotal({ order });
 
 	let subtotal = paymentAmount || orderSubtotal;
 

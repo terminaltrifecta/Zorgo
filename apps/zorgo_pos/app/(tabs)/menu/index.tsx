@@ -69,6 +69,7 @@ export default function Index() {
                         <Items
                             searchText={searchText}
                             currentCategory={currentCategory}
+                            onClearSearch={() => setSearchText("")}
                         />
                     </View>
                 </View>

@@ -8,13 +8,14 @@ import {
 } from "react-native";
 
 import { printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
-import { getOrderMethod, Order, CartStore, calculateOrderTotal, aggergateCharges } from "@zorgo";
+import { getOrderMethod, Order, CartStore, aggergateCharges } from "@zorgo";
+import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useModalStore from "@zorgo/universal/store/ModalStore";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
-import { isOrderCompleted, isOrderPaid } from "../../hooks/useOrderSections";
+import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
 import { format, addMinutes } from "date-fns";
 import {
     Printer,
@@ -25,8 +26,10 @@ import {
     EditPencil,
     Undo,
     NavArrowLeft,
+    Trash,
 } from "iconoir-react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { openConfirmationModal } from "../ModalMounter";
 
 // ── Shared sub-components ─────────────────────────────────────────────────────
 
@@ -82,7 +85,7 @@ function OrderDetailHeaderButton(props: {
 }
 
 function DetailedPriceBreakdown({ order }: { order: Order }) {
-    const subtotal = order.subtotal ?? calculateOrderTotal(order);
+    const subtotal = order.subtotal ?? calculateOrderSubtotal({ order });
     const discount = order.discount || 0;
     const tax = order.tax || 0;
     const serviceFee = order.service_fee || 0;
@@ -154,10 +157,17 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
 export function OrderInfoContent({ order }: { order: Order }) {
     const router = useRouter();
     const { close, openModal } = useModalStore();
+    const voidOrder = useOrderStore((state) => state.voidOrder);
 
     const completed = isOrderCompleted(order);
+    const cancelled = isOrderCancelled(order);
     const paid = isOrderPaid(order);
     const isActiveOrder = !completed;
+
+    const hasSettledCharges = (order.charges ?? []).some(
+        (c) => Number(c.charge_status) === 1,
+    );
+    const canVoid = !cancelled && !completed && !hasSettledCharges;
 
     const [headerRowHeight, setHeaderRowHeight] = useState(0);
     const contentHeight = headerRowHeight > 0 ? Math.round(headerRowHeight * 0.7) : undefined;
@@ -170,6 +180,24 @@ export function OrderInfoContent({ order }: { order: Order }) {
 
     const handleOpenRefund = () => {
         openModal({ type: "ORDER_REFUND", props: { order }, displayStyle: "dialog" });
+    };
+
+    const handleVoidOrder = () => {
+        openConfirmationModal({
+            header: "Void Order?",
+            subtitle: `Order #${order.order_id}`,
+            description: "This order will be marked as cancelled and removed from the active queue. This cannot be undone.",
+            confirm: {
+                handle: () => voidOrder(order.order_id).catch(() => {}),
+                text: "Void Order",
+                closeAllOnPress: true,
+            },
+            reject: {
+                handle: () => {},
+                text: "Never mind",
+                closeAllOnPress: false,
+            },
+        });
     };
 
     return (
@@ -191,18 +219,30 @@ export function OrderInfoContent({ order }: { order: Order }) {
                     height={contentHeight}
                 />
 
-                <OrderDetailHeaderButton
-                    onPress={handleModifyOrder}
-                    icon={<EditPencil width={24} height={24} strokeWidth={2.5} color="white" />}
-                    label="Modify Order"
-                    height={contentHeight}
-                />
+                {!cancelled && (
+                    <OrderDetailHeaderButton
+                        onPress={handleModifyOrder}
+                        icon={<EditPencil width={24} height={24} strokeWidth={2.5} color="white" />}
+                        label="Modify Order"
+                        height={contentHeight}
+                    />
+                )}
 
                 {paid && (
                     <OrderDetailHeaderButton
                         onPress={handleOpenRefund}
                         icon={<Undo width={24} height={24} strokeWidth={2.5} color="rgb(248,113,113)" />}
                         label="Issue Refund"
+                        height={contentHeight}
+                        destructive
+                    />
+                )}
+
+                {canVoid && (
+                    <OrderDetailHeaderButton
+                        onPress={handleVoidOrder}
+                        icon={<Trash width={24} height={24} strokeWidth={2.5} color="rgb(248,113,113)" />}
+                        label="Void Order"
                         height={contentHeight}
                         destructive
                     />

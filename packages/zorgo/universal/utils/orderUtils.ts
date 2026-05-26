@@ -8,6 +8,11 @@ import {
 	RuleSelection,
 	Charge,
 	Promotion,
+	ItemVariant,
+	MenuItem,
+	Rule,
+	RuleComponent,
+	RuleItem,
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
@@ -116,6 +121,8 @@ export async function insertOrderItems(
 				quantity: item.quantity,
 				price_at_order: item.price,
 				comments: item.comments || null,
+				applied_promo_id: item.applied_promo_id ?? null,
+				discount_amount: item.discount_amount ?? 0,
 			})),
 		)
 		.select("order_item_id");
@@ -405,6 +412,8 @@ export async function getOrder(
 				category_id: item.items?.base_items?.category_id,
 				category_name: item.items?.base_items?.categories?.name,
 				is_catering: item.items?.base_items?.categories?.is_catering || false,
+				applied_promo_id: item.applied_promo_id ?? undefined,
+				discount_amount: item.discount_amount ?? 0,
 				components: components || undefined,
 				selections: selections || undefined,
 			};
@@ -508,10 +517,156 @@ export async function getOrderRow(
 	}
 }
 
+export function createOrderItemFromVariant(
+	variant: ItemVariant,
+	parent: MenuItem,
+): OrderItem {
+	return {
+		item_id: variant.item_id,
+		base_item_id: parent.base_item_id,
+		category_id: parent.category_id,
+		name: variant.name,
+		quantity: 1,
+		price: variant.price,
+		components: (variant.components ?? []).map((c) => ({
+			...c,
+			quantity_servings: c.servings_per_item ?? 1,
+		})) as OrderComponent[],
+		selections: [],
+		comments: "",
+	};
+}
+
 export function getRemovedComponents(orderItem: OrderItem): OrderComponent[] {
 	const removedComponents = (orderItem.components || []).filter(
 		(component: any) => component.quantity_servings === 0,
 	);
 
 	return removedComponents;
+}
+
+export function isOrderItemValid(
+	item: OrderItem,
+	variant: ItemVariant,
+): boolean {
+	return (variant.rules ?? []).every((rule) => {
+		if (rule.min_selection === 0) return true;
+		const count =
+			item.selections
+				?.find((s) => s.rule_id === rule.rule_id)
+				?.selections.reduce((acc, s) => acc + s.quantity, 0) ?? 0;
+		return count >= rule.min_selection;
+	});
+}
+
+export function getRuleSelectionMessage(rule: Rule): string {
+	const { max_selection: max, min_selection: min } = rule;
+	if (max != null && max !== Infinity) {
+		return min === max ? `Choose ${min}` : `Choose ${min} to ${max}`;
+	}
+	if (min > 0) return `Choose at least ${min}`;
+	return "Choose any";
+}
+
+export function toggleRuleSelection(
+	item: OrderItem,
+	rule: Rule,
+	option: RuleComponent | RuleItem,
+	type: "component" | "item",
+): OrderItem {
+	const id =
+		type === "component"
+			? (option as RuleComponent).component_id
+			: (option as RuleItem).item_id;
+
+	const currentSelections = item.selections ?? [];
+	const existingRuleSelection = currentSelections.find(
+		(s) => s.rule_id === rule.rule_id,
+	);
+	const isAlreadySelected = existingRuleSelection?.selections.some(
+		(sel) => sel.id === id && sel.type === type,
+	);
+
+	if (isAlreadySelected) {
+		return {
+			...item,
+			selections: currentSelections
+				.map((rs) =>
+					rs.rule_id === rule.rule_id
+						? {
+								...rs,
+								selections: rs.selections.filter(
+									(sel) => !(sel.id === id && sel.type === type),
+								),
+							}
+						: rs,
+				)
+				.filter((rs) => rs.selections.length > 0),
+		};
+	}
+
+	const currentCount =
+		existingRuleSelection?.selections.reduce((t, s) => t + s.quantity, 0) ?? 0;
+	if (rule.max_selection != null && currentCount >= rule.max_selection) {
+		return item;
+	}
+
+	const newSelection: Selection = {
+		id,
+		quantity: 1,
+		type,
+		upcharge: option.upcharge_price || 0,
+		name: option.name,
+	};
+
+	if (existingRuleSelection) {
+		return {
+			...item,
+			selections: currentSelections.map((rs) =>
+				rs.rule_id === rule.rule_id
+					? { ...rs, selections: [...rs.selections, newSelection] }
+					: rs,
+			),
+		};
+	}
+
+	return {
+		...item,
+		selections: [
+			...currentSelections,
+			{
+				rule_id: rule.rule_id!,
+				group_name: rule.group_name,
+				selections: [newSelection],
+			},
+		],
+	};
+}
+
+export function toggleOrderItemComponent(
+	item: OrderItem,
+	componentId: number,
+	originalQuantity: number,
+): OrderItem {
+	return {
+		...item,
+		components: item.components?.map((c) =>
+			c.id === componentId
+				? {
+						...c,
+						quantity_servings: c.quantity_servings > 0 ? 0 : originalQuantity,
+					}
+				: c,
+		),
+	};
+}
+
+export function groupSelectionsByName(item: OrderItem): Record<string, string> {
+	if (!item.selections) return {};
+	return item.selections.reduce<Record<string, string>>((acc, ruleSelection) => {
+		acc[ruleSelection.group_name ?? ""] = ruleSelection.selections
+			.map((s) => s.name)
+			.join(', ');
+		return acc;
+	}, {});
 }

@@ -12,7 +12,7 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { Link } from "expo-router";
 import { Platform } from "react-native";
 
-import { format, isSameDay, isToday } from "date-fns";
+import { format, isToday } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
 	BrandingStore,
@@ -21,19 +21,16 @@ import {
 } from "@zorgo/universal";
 import { SessionStore } from "@zorgo/native/store";
 import { GoogleCircleSolid, MapPin } from "iconoir-react-native";
-import { useOrderSections } from "../hooks/useOrderSections";
-import { useOrdersView } from "../hooks/useOrdersView";
+import { useFilteredOrders, useOrderFilters } from "../hooks/useOrderFilters";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
 export default function Index() {
-	const { activeOrders, pastOrders } = useOrderSections();
-	const { view } = useOrdersView();
+	const displayOrders = useFilteredOrders();
+	const selectedDate = useOrderFilters((s) => s.selectedDate);
 	const fetchOrders = useOrderStore((state) => state.fetchOrders);
-	const startDate = useOrderStore((state) => state.startDate);
-	const endDate = useOrderStore((state) => state.endDate);
 	const sessionUser = SessionStore((state) => state.user);
 	const device = LocationStore((state) => state.device);
 	const supabaseClient = LocationStore((state) => state.supabaseClient);
@@ -46,20 +43,6 @@ export default function Index() {
 	const primaryText = BrandingStore((state) => state.branding?.primary_text);
 	const [loadingOrders, setLoadingOrders] = useState(false);
 	const [listHeight, setListHeight] = useState<number | undefined>();
-
-	// Single local day from the calendar; "today" uses the same bounds as any other day.
-	// When the store range is not exactly today (e.g. another calendar day), show all orders.
-	const isViewingToday =
-		startDate == null ||
-		(startDate != null &&
-			endDate != null &&
-			isSameDay(startDate, endDate) &&
-			isToday(startDate));
-	const displayOrders = isViewingToday
-		? view === "active"
-			? activeOrders
-			: pastOrders
-		: [...activeOrders, ...pastOrders];
 
 	const renderOrder = useCallback(
 		({ item }: { item: (typeof displayOrders)[number] }) => (
@@ -102,7 +85,7 @@ export default function Index() {
 			}
 
 			// Only auto-refresh if we currently have nothing shown.
-			if (activeOrders.length > 0 || pastOrders.length > 0) return;
+			if (displayOrders.length > 0) return;
 
 			void refreshOrdersForRange();
 		});
@@ -112,8 +95,7 @@ export default function Index() {
 		};
 	}, [
 		locationId,
-		activeOrders.length,
-		pastOrders.length,
+		displayOrders.length,
 		refreshOrdersForRange,
 		supabaseClient,
 	]);
@@ -178,23 +160,17 @@ export default function Index() {
 		);
 	}
 
-	// Calendar picks one local day (startOfDay..endOfDay). Default list window spans many days — no banner.
-	const viewingOtherCalendarDay =
-		startDate != null &&
-		endDate != null &&
-		isSameDay(startDate, endDate) &&
-		!isToday(startDate);
+	const viewingPastDay = selectedDate !== null && !isToday(selectedDate);
 
 	return (
 		<View className="flex-1 bg-primaryBg">
-			{viewingOtherCalendarDay && (
+			{viewingPastDay && (
 				<View className="bg-lighterBg border-b border-faintWhite px-4 py-2">
 					<Text className="text-white text-center text-lg font-medium">
-						Viewing orders from {format(startDate, "dd/MM/yyyy")}
+						Viewing orders from {format(selectedDate, "MM/dd/yyyy")}
 					</Text>
 				</View>
 			)}
-			{/* Loading screen */}
 
 			{loadingOrders && displayOrders.length === 0 ? (
 				<View className="flex-1 flex-row items-center justify-center gap-4">
@@ -221,17 +197,9 @@ export default function Index() {
 			)}
 			{displayOrders.length === 0 && !loadingOrders && (
 				<View className="flex-1 flex-row items-center justify-center gap-4">
-					<Text className="text-white text-2xl">
-						{isViewingToday
-							? view === "active"
-								? "No active orders."
-								: "No completed orders."
-							: "No orders."}
-					</Text>
+					<Text className="text-white text-2xl">No orders.</Text>
 				</View>
 			)}
-
-			{/* Bottom safe area: match the navbar background */}
 		</View>
 	);
 }

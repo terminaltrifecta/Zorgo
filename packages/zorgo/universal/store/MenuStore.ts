@@ -17,7 +17,12 @@ import useLocationStore from "./LocationStore";
 import PromotionStore from "./PromotionStore";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 import useLogStore from "./LogStore";
-import { filterBySchedule, fitPromosToMenu, getMenu, getMenuExclusions } from "../utils/menuUtils";
+import {
+	filterBySchedule,
+	fitPromosToMenu,
+	getMenu,
+	getMenuExclusions,
+} from "../utils/menuUtils";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
@@ -331,7 +336,7 @@ const MenuStore = create<MenuState>()(
 					);
 
 					const nowActive = filterBySchedule(
-						PromotionStore.getState().dbActivePromotions,
+						PromotionStore.getState().allPromotions,
 						platform,
 						locationId || undefined,
 						new Date(),
@@ -356,7 +361,7 @@ const MenuStore = create<MenuState>()(
 
 					if (!__zorgoPromoScheduleTicker) {
 						__zorgoPromoScheduleTicker = setInterval(() => {
-							const dbPromos = PromotionStore.getState().dbActivePromotions;
+							const dbPromos = PromotionStore.getState().allPromotions;
 							if (!dbPromos.length) return;
 							const tickPlatform = getCurrentMenuPlatform();
 							const tickLocationId =
@@ -513,7 +518,7 @@ const MenuStore = create<MenuState>()(
 									.eq("is_active", true)
 									.eq("franchise_id", franchiseId);
 								PromotionStore.setState({
-									dbActivePromotions: (data || []) as any[],
+									allPromotions: (data || []) as any[],
 								});
 								get().refreshLocalMenu();
 							},

@@ -69,7 +69,7 @@ export default function AmountPicker({
 						<AnimatedButton
 							key={amount}
 							onPress={() => { setSelected(amount); setCustomInput(""); }}
-							className={`flex-1 rounded-xl py-8 min-w-[100px] border-2 items-center justify-center ${
+							className={`flex-1 rounded-xl p-8 min-w-[100px] border-2 items-center justify-center ${
 								selected === amount && !customValid
 									? "bg-primary border-primary"
 									: "bg-lighterBg border-faintWhite"

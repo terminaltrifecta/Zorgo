@@ -70,6 +70,7 @@ interface OrderState {
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
+	voidOrder: (orderId: number) => Promise<void>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -174,6 +175,8 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 		category_id: categories?.category_id,
 		category_name: categories?.name,
 		is_catering: categories?.is_catering ?? false,
+		applied_promo_id: orderItemRow.applied_promo_id ?? undefined,
+		discount_amount: orderItemRow.discount_amount ?? 0,
 		components: removedComponents,
 		selections: [
 			...groupRuleSelections(
@@ -736,6 +739,34 @@ const useOrderStore = create<OrderState>()(
 						}
 
 						return data as { message: string; refundedAmount?: number };
+					},
+
+					voidOrder: async (orderId: number) => {
+						const previousStatus = get().orders.find(
+							(o) => o.order_id === orderId,
+						)?.order_status;
+
+						// Optimistic update
+						get().updateOrderStatus(orderId, 4);
+
+						try {
+							const headers = await authHeaders(get().supabaseClient);
+							const response = await fetch(
+								`${API_BASE_URL}/orders/${orderId}/void`,
+								{ method: "POST", headers },
+							);
+
+							if (!response.ok) {
+								const data = await response.json();
+								throw new Error(data.error || `Server error: ${response.status}`);
+							}
+						} catch (error) {
+							// Revert on failure
+							if (previousStatus != null) {
+								get().updateOrderStatus(orderId, previousStatus);
+							}
+							throw error;
+						}
 					},
 
 					setDateRange: (start: Date, end: Date) => {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, TouchableOpacity, ActivityIndicator, Switch } from "react-native";
+import { View, Text, TouchableOpacity, ActivityIndicator, Switch, Alert } from "react-native";
 import { startOfDay, isSameDay, addDays, subDays } from "date-fns";
 import { Plus, Minus } from "iconoir-react-native";
 
@@ -72,9 +72,11 @@ const CashManagementPage = () => {
         setActionLoading(true);
         try {
             await openSession(locationId, startingCashAmount);
+            setShowOpenModal(false);
+        } catch (e) {
+            Alert.alert("Error", e instanceof Error ? e.message : "Failed to open session.");
         } finally {
             setActionLoading(false);
-            setShowOpenModal(false);
         }
     };
 
@@ -83,9 +85,11 @@ const CashManagementPage = () => {
         try {
             setActualCash(actualCashAmount);
             await closeSession();
+            setShowCloseModal(false);
+        } catch (e) {
+            Alert.alert("Error", e instanceof Error ? e.message : "Failed to close session.");
         } finally {
             setActionLoading(false);
-            setShowCloseModal(false);
         }
     };
 
@@ -93,9 +97,11 @@ const CashManagementPage = () => {
         setActionLoading(true);
         try {
             await recordDeposit(amount, note || undefined);
+            setShowDepositModal(false);
+        } catch (e) {
+            Alert.alert("Error", e instanceof Error ? e.message : "Failed to record deposit.");
         } finally {
             setActionLoading(false);
-            setShowDepositModal(false);
         }
     };
 
@@ -103,9 +109,11 @@ const CashManagementPage = () => {
         setActionLoading(true);
         try {
             await recordWithdrawal(amount, note || undefined);
+            setShowWithdrawalModal(false);
+        } catch (e) {
+            Alert.alert("Error", e instanceof Error ? e.message : "Failed to record withdrawal.");
         } finally {
             setActionLoading(false);
-            setShowWithdrawalModal(false);
         }
     };
 

@@ -38,6 +38,8 @@ export function SessionSummaryCard({
     const handlePrint = async () => {
         if (!activeSessionId || startingCash === null) return;
         const state = useCashStore.getState();
+        const expectedCash = state.getExpectedCash();
+        const actualCash = state.actualCash ?? 0;
         setPrinting(true);
         try {
             printDrawerReport({
@@ -48,9 +50,9 @@ export function SessionSummaryCard({
                     startingCashAmount: startingCash,
                     openedAt: openedAt ?? "",
                     closedAt: new Date().toISOString(),
-                    expectedCashAmount: state.getExpectedCash(),
-                    actualCashAmount: 0,
-                    varianceAmount: 0,
+                    expectedCashAmount: expectedCash,
+                    actualCashAmount: actualCash,
+                    varianceAmount: expectedCash - actualCash,
                 },
                 transactions: state.drawerTransactions,
                 charges: state.activeCharges,
