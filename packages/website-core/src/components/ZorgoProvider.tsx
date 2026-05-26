@@ -100,8 +100,12 @@ export function ZorgoProvider({
   }, [franchiseId, selectedLocation]);
 
   const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
+
   useEffect(() => {
-    if (!selectedLocation || !userKey) return;
+    if (!selectedLocation || !userKey) {
+      return;
+    };
+
     RecommendationStore.getState().fetchRecommendations({
       userKey,
       locationId: selectedLocation.location_id,
@@ -122,10 +126,10 @@ export function ZorgoProvider({
         savingsAmount={
           pendingPromo
             ? calculatePromoDiscount(
-                pendingPromo,
-                CartStore.getState().workingOrder,
-                new Date(),
-              )
+              pendingPromo,
+              CartStore.getState().workingOrder,
+              new Date(),
+            )
             : 0
         }
         onApply={() => {

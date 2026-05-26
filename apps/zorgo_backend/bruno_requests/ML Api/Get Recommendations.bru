@@ -1,0 +1,102 @@
+meta {
+  name: Get Recommendations
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/recommendations
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Zorgo-Api-Key: {{zorgo_api_key}}
+}
+
+body:json {
+  {
+    "userKey": "{{user_key}}",
+    "locationId": {{location_id}},
+    "topK": {{top_k}},
+    "strategy": "top_items"
+  }
+}
+
+vars:pre-request {
+  user_key: customer:1798
+  top_k: 5
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  ## Get Recommendations
+
+  Calls the Node `/recommendations` endpoint as production websites do — API key auth,
+  user-key resolution (customer / phone / anon stitching), and item enrichment from Supabase.
+
+  ### Setup
+
+  Set `zorgo_api_key` in your environment (e.g. local.bru) to an active key from `api_keys`:
+
+  ```sql
+  SELECT key_value, franchise_id FROM api_keys WHERE is_active = true;
+  ```
+
+  Or copy `NEXT_PUBLIC_ZORGO_API_KEY` from a restaurant app `.env` for that franchise.
+
+  **`location_id` must belong to that franchise** (403 otherwise). Examples:
+
+  | API key franchise | `location_id` |
+  |-------------------|---------------|
+  | 1 (Amigos, etc.)  | 1–4           |
+  | 2 (Frontera)      | 5             |
+
+  ### user_key formats
+
+  | Format              | Example              | Notes                                              |
+  |---------------------|----------------------|----------------------------------------------------|
+  | `customer:{id}`     | `customer:42`        | Preferred — integer customer_id from `customers`   |
+  | `phone:{digits}`    | `phone:14155551234`  | Resolved to customer_id if a match exists          |
+  | `anon_{uuid}`       | `anon_abc123`        | Anonymous session; stitched to customer if ordered |
+
+  ### Fields
+
+  | Field      | Type   | Required | Notes                                   |
+  |------------|--------|----------|-----------------------------------------|
+  | userKey    | string | yes      | Any of the formats above                |
+  | locationId | int    | yes      | Must belong to the API key's franchise    |
+  | topK       | int    | no       | Number of results (1–25, default 5)     |
+  | strategy   | string | no       | Only `top_items` is supported           |
+
+  ### Response shape
+
+  ```json
+  {
+    "ok": true,
+    "locationId": 1,
+    "strategy": "top_items",
+    "recommendations": [
+      {
+        "item_id": 42,
+        "score": 0.91,
+        "probability": 0.88,
+        "final_score": 0.90,
+        "ingredient_score": 0.85,
+        "molecular_score": 0.79,
+        "item": { "item_id": 42, "name": "...", "price": 12.99, ... }
+      }
+    ],
+    "metadata": {
+      "requestedUserKey": "customer:42",
+      "effectiveUserKey": "customer:42",
+      "resolvedUserKey": "customer:42",
+      "resolutionSource": "customer"
+    }
+  }
+  ```
+}
