@@ -13,6 +13,7 @@ import { IdleTimer } from "./components/IdleTimer";
 import { vars } from "nativewind";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as WebBrowser from "expo-web-browser";
+import { DebugViewport } from "./components/CustomerDisplay/Viewport";
 
 export const unstable_settings = {
 	initialRouteName: "(tabs)",
@@ -41,23 +42,24 @@ export default function RootLayout() {
 	return (
 		<GestureHandlerRootView style={{ flex: 1 }}>
 			<View style={[theme, { flex: 1 }]}>
-			<StatusBar hidden={true} />
-			<StripeContext>
-				<AppStatusBar />
-				<Stack
-					screenOptions={{
-						headerShown: false,
-						animation: "none",
-						gestureEnabled: false,
-						navigationBarHidden: true,
-					}}
-				>
-					<Stack.Screen name="(tabs)" />
-				</Stack>
-				<Mount />
-				<ModalMounter />
-			</StripeContext>
-			{useSecondDisplay && <CustomerDisplay />}
+				<StatusBar hidden={true} />
+				<StripeContext>
+					<AppStatusBar />
+					<Stack
+						screenOptions={{
+							headerShown: false,
+							animation: "none",
+							gestureEnabled: false,
+							navigationBarHidden: true,
+						}}
+					>
+						<Stack.Screen name="(tabs)" />
+					</Stack>
+					<Mount />
+					<ModalMounter />
+					<DebugViewport />
+				</StripeContext>
+
 			</View>
 		</GestureHandlerRootView>
 	);
