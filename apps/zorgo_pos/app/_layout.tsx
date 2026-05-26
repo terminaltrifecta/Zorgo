@@ -51,19 +51,15 @@ export default function RootLayout() {
 							animation: "none",
 							gestureEnabled: false,
 							navigationBarHidden: true,
-						}}
-					>
+						}}>
 						<Stack.Screen name="(tabs)" />
 					</Stack>
 					<Mount />
 					<ModalMounter />
-					{!__DEV__ && (
-						<View className="pointer-events-none">
-							<CustomerDisplay />
-						</View>
-					)}
+					<View className="pointer-events-none">
+						<CustomerDisplay />
+					</View>
 				</StripeContext>
-
 			</View>
 		</GestureHandlerRootView>
 	);

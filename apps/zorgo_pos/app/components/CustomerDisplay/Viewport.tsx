@@ -384,8 +384,7 @@ const PaymentView = React.memo(function PaymentView() {
                     Amount Due
                 </Text>
                 <Text
-                    className="text-8xl font-bold text-center mt-4"
-                    style={{ color: primaryColor }}
+                    className="text-8xl font-bold text-center mt-4 text-white"
                 >
                     {formatPrice(total)}
                 </Text>

@@ -23,9 +23,12 @@ const RESERVED_GUEST_PHONE_NUMBER = 0;
 function isGuestCustomer(
 	customer: Partial<Customer> | null | undefined,
 ): boolean {
-	if (!customer || !customer.phone) return true; // if no phone number, assume guest customer
-
-	return customer.phone == String(RESERVED_GUEST_PHONE_NUMBER);
+	if (!customer) return true;
+	// Supabase returns the DB column as phone_number; the TS type uses phone.
+	// Handle both so runtime objects from DB queries are correctly classified.
+	const phone = customer.phone ?? (customer as any).phone_number;
+	if (!phone) return true;
+	return phone == String(RESERVED_GUEST_PHONE_NUMBER);
 }
 
 async function getGuestCustomerId(supabase: any): Promise<number> {
@@ -43,6 +46,17 @@ async function getGuestCustomerId(supabase: any): Promise<number> {
 	return data.customer_id;
 }
 
+function updateAllowMarketing(customerId:number, allowMarketing:boolean, supabase:any) {
+	supabase
+		.from("customers")
+		.update({ allow_marketing: allowMarketing })
+		.eq("customer_id", customerId)
+		.then(({ error }: { error: any }) => {
+			if (error)
+				console.error("[CUSTOMER] Failed to update allow_marketing:", error);
+		});
+}
+
 /**
  * Resolves or creates a customer record and returns their customer_id.
  * Used by both new order creation and order modification.
@@ -55,8 +69,16 @@ export async function getOrCreateCustomerID(
 
 	let customerId = customer.customer_id;
 
+	// Fast path: if we already have a customer_id, use it directly.
+	// This must run before isGuestCustomer() because Supabase-fetched customer
+	if (customerId && customer.allow_marketing === true) {
+		updateAllowMarketing(customerId, true, supabase);
+		return customerId;
+	}
+
+	const rawPhone = customer.phone ?? (customer as any).phone_number;
 	const phoneNumber = Number.parseInt(
-		String(customer.phone).replace(/\D/g, ""),
+		String(rawPhone ?? "").replace(/\D/g, ""),
 		10,
 	);
 
@@ -64,7 +86,7 @@ export async function getOrCreateCustomerID(
 		return getGuestCustomerId(supabase);
 	}
 
-	if (!customerId && phoneNumber) {
+	if (phoneNumber) {
 		const { data: existingCustomer, error: lookupError } = await supabase
 			.from("customers")
 			.select("customer_id")
@@ -74,15 +96,8 @@ export async function getOrCreateCustomerID(
 		customerId = existingCustomer?.customer_id;
 	}
 
-	if (customerId) {
-		supabase
-			.from("customers")
-			.update({ allow_marketing: customer.allow_marketing ?? false })
-			.eq("customer_id", customerId)
-			.then(({ error }) => {
-				if (error)
-					console.error("[CUSTOMER] Failed to update allow_marketing:", error);
-			});
+	if (customerId && customer.allow_marketing === true) {
+		updateAllowMarketing(customerId, true, supabase);
 		return customerId;
 	}
 
@@ -663,10 +678,13 @@ export function toggleOrderItemComponent(
 
 export function groupSelectionsByName(item: OrderItem): Record<string, string> {
 	if (!item.selections) return {};
-	return item.selections.reduce<Record<string, string>>((acc, ruleSelection) => {
-		acc[ruleSelection.group_name ?? ""] = ruleSelection.selections
-			.map((s) => s.name)
-			.join(', ');
-		return acc;
-	}, {});
+	return item.selections.reduce<Record<string, string>>(
+		(acc, ruleSelection) => {
+			acc[ruleSelection.group_name ?? ""] = ruleSelection.selections
+				.map((s) => s.name)
+				.join(", ");
+			return acc;
+		},
+		{},
+	);
 }
