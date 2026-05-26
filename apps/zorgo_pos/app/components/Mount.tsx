@@ -41,9 +41,7 @@ export function Mount() {
   const locationId = LocationStore(
     (state) => state.selectedLocation?.location_id,
   );
-  const activePromotionsReady = PromotionStore(
-    (state) => state.activePromotionsReady,
-  );
+
   const orders = useOrderStore((state) => state.orders);
 
 
@@ -97,9 +95,9 @@ export function Mount() {
   });
 
   useEffect(() => {
-    if (!franchiseId || !activePromotionsReady) return;
+    if (!franchiseId) return;
     void BrandingStore.getState().fetchFranchiseLogoUrl(franchiseId);
-  }, [franchiseId, activePromotionsReady]);
+  }, [franchiseId]);
 
 
   // hidden print surfaces render the receipt, drawer report off screen

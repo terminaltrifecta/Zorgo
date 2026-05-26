@@ -13,6 +13,7 @@ import { vars } from "nativewind";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as WebBrowser from "expo-web-browser";
 import { DebugViewport } from "./components/CustomerDisplay/Viewport";
+import CustomerDisplay from "./components/CustomerDisplay/Viewport";
 
 export const unstable_settings = {
 	initialRouteName: "(tabs)",
@@ -56,7 +57,7 @@ export default function RootLayout() {
 					</Stack>
 					<Mount />
 					<ModalMounter />
-					<DebugViewport />
+					(!___DEV___ && <CustomerDisplay />)
 				</StripeContext>
 
 			</View>
