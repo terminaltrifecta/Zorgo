@@ -7,7 +7,9 @@ import {
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
+  BrandingStore,
   LocationStore,
+  PromotionStore,
 } from "@zorgo/universal/store";
 import { Order, ReceiptStyle, testOrder } from "@zorgo";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
@@ -37,6 +39,9 @@ export function Mount() {
   const franchiseId = LocationStore((state) => state.franchiseId);
   const locationId = LocationStore(
     (state) => state.selectedLocation?.location_id,
+  );
+  const activePromotionsReady = PromotionStore(
+    (state) => state.activePromotionsReady,
   );
   const orders = useOrderStore((state) => state.orders);
 
@@ -89,6 +94,11 @@ export function Mount() {
     orders,
     timeInitialized,
   });
+
+  useEffect(() => {
+    if (!franchiseId || !activePromotionsReady) return;
+    void BrandingStore.getState().fetchFranchiseLogoUrl(franchiseId);
+  }, [franchiseId, activePromotionsReady]);
 
 
   // hidden print surfaces render the receipt, drawer report off screen
