@@ -57,7 +57,11 @@ export default function RootLayout() {
 					</Stack>
 					<Mount />
 					<ModalMounter />
-					(!___DEV___ && <CustomerDisplay />)
+					{!__DEV__ && (
+						<View className="pointer-events-none">
+							<CustomerDisplay />
+						</View>
+					)}
 				</StripeContext>
 
 			</View>
