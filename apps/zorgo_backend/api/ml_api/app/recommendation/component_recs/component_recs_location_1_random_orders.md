@@ -1,7 +1,7 @@
 # Component Recommendation Test - Location 1
 
 - Generated: 2026-05-02T21:19:39.448165Z
-- Location ID: 1
+- Location ID: 1 
 - Random seed: 20260426
 - Eligible customers: 408
 - Orders scanned at location: 946
