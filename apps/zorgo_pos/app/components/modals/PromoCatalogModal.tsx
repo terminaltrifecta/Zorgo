@@ -3,7 +3,10 @@ import { View, Text, ScrollView } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { CartStore, PromotionStore } from "@zorgo/universal";
 import { Promotion, OrderItem } from "@zorgo/universal/interfaces";
-import { classifyPromotion, calculatePromoDiscount } from "@zorgo/universal/utils/priceUtils";
+import {
+	classifyPromotion,
+	calculatePromoDiscount,
+} from "@zorgo/universal/utils/priceUtils";
 import { Check, Xmark } from "iconoir-react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openConfirmationModal } from "../ModalMounter";
@@ -36,23 +39,19 @@ function PromoRow({
 			className={`flex-row items-center gap-3 px-4 py-3 rounded-xl border-2 mb-2 ${
 				isSelected ? "bg-white border-white" : "border-faintWhite"
 			}`}
-			onPress={onPress}
-		>
+			onPress={onPress}>
 			<View className="flex-1 gap-0.5">
-				<Text className={`text-base font-semibold ${isSelected ? "text-black" : "text-white"}`}>
+				<Text
+					className={`text-base font-semibold ${isSelected ? "text-black" : "text-white"}`}>
 					{promo.name}
 				</Text>
-				<Text className={`text-sm ${isSelected ? "text-black/60" : "text-white/70"}`}>
+				<Text
+					className={`text-sm ${isSelected ? "text-black/60" : "text-white/70"}`}>
 					{formatDiscount(promo)}
 				</Text>
 			</View>
 			{isSelected && (
-				<Check
-					width={16}
-					height={16}
-					color="black"
-					strokeWidth={2.5}
-				/>
+				<Check width={16} height={16} color="black" strokeWidth={2.5} />
 			)}
 		</AnimatedButton>
 	);
@@ -105,8 +104,12 @@ export default function PromoCatalogModal({
 		[allPromotions, itemContext, workingItem, workingOrder, now],
 	);
 
-	const privatePromos = promotions.filter((p) => classifyPromotion(p) === "private");
-	const autoPromos = promotions.filter((p) => classifyPromotion(p) !== "private");
+	const privatePromos = promotions.filter(
+		(p) => classifyPromotion(p) === "private",
+	);
+	const autoPromos = promotions.filter(
+		(p) => classifyPromotion(p) !== "private",
+	);
 
 	const handleSelect = (promo: Promotion | null) => {
 		// Order context: warn if item promos are active
@@ -115,10 +118,18 @@ export default function PromoCatalogModal({
 				header: "Replace item promotions?",
 				description:
 					"Applying an order promotion will remove the individual item discounts currently applied.",
-				confirmText: "Apply",
-				onConfirm: () => {
-					onSelect(promo);
-					close();
+				confirm: {
+					handle: () => {
+						onSelect(promo);
+						close();
+					},
+					text: "Apply",
+				},
+				reject: {
+					handle: () => {
+						goBack();
+					},
+					text: "No thanks",
 				},
 			});
 			return;
@@ -131,10 +142,18 @@ export default function PromoCatalogModal({
 				openConfirmationModal({
 					header: "Replace order promotion?",
 					description: `Applying this item promotion will remove "${activeOrderPromo.name}" from the order.`,
-					confirmText: "Apply",
-					onConfirm: () => {
-						onSelect(promo);
-						goBack(); // pops CM → ConfirmationModal's own goBack() then pops PCM → lands on ICM
+					confirm: {
+						handle: () => {
+							onSelect(promo);
+							goBack();
+						},
+						text: "Apply",
+					},
+					reject: {
+						handle: () => {
+							goBack();
+						},
+						text: "No thanks",
 					},
 				});
 				return;
@@ -152,28 +171,38 @@ export default function PromoCatalogModal({
 			{/* Header */}
 			<View className="flex-row items-center justify-between mb-2">
 				<Text className="text-white text-lg font-bold">Select Promotion</Text>
-			<AnimatedButton onPress={goBack} className="p-2">
-				<Xmark color="rgba(255,255,255,0.7)" width={20} height={20} strokeWidth={2} />
-			</AnimatedButton>
+				<AnimatedButton onPress={goBack} className="p-2">
+					<Xmark
+						color="rgba(255,255,255,0.7)"
+						width={20}
+						height={20}
+						strokeWidth={2}
+					/>
+				</AnimatedButton>
 			</View>
 
 			<ScrollView showsVerticalScrollIndicator={false}>
-			{/* No promotion / clear */}
-			<AnimatedButton
-				className={`flex-row items-center gap-3 px-4 py-3 rounded-xl mb-3 mt-1 ${
-					noPromoSelected
-						? "bg-white/10 border-2 border-white/20"
-						: "border border-white/10"
-				}`}
-				onPress={() => handleSelect(null)}
-			>
-				<Text className={`text-sm font-medium flex-1 ${noPromoSelected ? "text-white/80" : "text-white/40"}`}>
-					No promotion
-				</Text>
-				{noPromoSelected && (
-					<Check width={14} height={14} color="rgba(255,255,255,0.6)" strokeWidth={2.5} />
-				)}
-			</AnimatedButton>
+				{/* No promotion / clear */}
+				<AnimatedButton
+					className={`flex-row items-center gap-3 px-4 py-3 rounded-xl mb-3 mt-1 ${
+						noPromoSelected
+							? "bg-white/10 border-2 border-white/20"
+							: "border border-white/10"
+					}`}
+					onPress={() => handleSelect(null)}>
+					<Text
+						className={`text-sm font-medium flex-1 ${noPromoSelected ? "text-white/80" : "text-white/40"}`}>
+						No promotion
+					</Text>
+					{noPromoSelected && (
+						<Check
+							width={14}
+							height={14}
+							color="rgba(255,255,255,0.6)"
+							strokeWidth={2.5}
+						/>
+					)}
+				</AnimatedButton>
 
 				{privatePromos.length > 0 ? (
 					<>
