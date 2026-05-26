@@ -14,7 +14,8 @@ export const AGENT_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com/agent"
 	: "https://railway.zorgotech.com/agent";
 
-export const API_BASE_URL = process.env.NODE_ENV === "production"
+export const API_BASE_URL = "https://ae70-69-14-167-18.ngrok-free.app"
+process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
 
@@ -42,6 +43,7 @@ export const ORDER_STORE_CONSTANTS = {
 	ORDER_STATUS: {
 		PREPARING: 1,
 		COMPLETED: 2,
+		CANCELLED: 4,
 		PAID: 6,
 		PARTIALLY_PAID: 7,
 	},
@@ -49,8 +51,7 @@ export const ORDER_STORE_CONSTANTS = {
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */
 	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `
-	order_id, customer_id, location_id, order_method, order_type_id,
-	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount, revision, updated_at,
+	*,
 
 	charges (
 		*

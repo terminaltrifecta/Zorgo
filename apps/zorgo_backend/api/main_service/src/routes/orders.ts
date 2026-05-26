@@ -379,4 +379,51 @@ router.options("/:orderId/modify", (_req, res) => {
 	res.status(200).end();
 });
 
+router.post("/:orderId/void", async (req: any, res: any) => {
+	setCors(res);
+	try {
+		if ((req as any).auth?.type !== "jwt") {
+			return res.status(403).json({ error: "POS authentication required" });
+		}
+
+		const orderId = parseOrderId(req.params.orderId);
+		if (!orderId) return res.status(400).json({ error: "Invalid orderId" });
+
+		const existingOrder = await getOrder(orderId, supabase);
+		if (!existingOrder) {
+			return res.status(404).json({ error: "Order not found" });
+		}
+		if (!(req as any).auth.locationIds.includes(existingOrder.location_id)) {
+			return res.status(403).json({ error: "Unauthorized to void this order" });
+		}
+		if (existingOrder.order_status === 4) {
+			return res.status(400).json({ error: "Order is already cancelled" });
+		}
+
+		const settledCharges = getSettledCharges(existingOrder);
+		if (settledCharges.length > 0) {
+			return res.status(400).json({
+				error: "Cannot void an order with settled payments. Issue a refund first.",
+			});
+		}
+
+		await supabase
+			.from("orders")
+			.update({ order_status: 4 })
+			.eq("order_id", orderId)
+			.throwOnError();
+
+		return res.status(200).json({ success: true });
+	} catch (error: any) {
+		return res.status(error.statusCode ?? 500).json({
+			error: error.message ?? "Failed to void order",
+		});
+	}
+});
+
+router.options("/:orderId/void", (_req, res) => {
+	setCors(res);
+	res.status(200).end();
+});
+
 export default router;

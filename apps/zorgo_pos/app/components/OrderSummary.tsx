@@ -15,7 +15,7 @@ import {
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import { format, addMinutes, isToday } from "date-fns";
-import { isOrderCompleted, isOrderPaid } from "../hooks/useOrderSections";
+import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../hooks/useOrderSections";
 import { twMerge } from "tailwind-merge";
 import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
@@ -161,15 +161,25 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 function OrderSummaryHeader({ order }: { order: Order }) {
 	const isHistorical = !isToday(new Date(order.time_placed));
 	const isPaid = order.order_status === 2 || order.order_status === 6;
-	const isUnpaid = !isPaid && !isHistorical;
+	const isCancelled = isOrderCancelled(order);
+	const isUnpaid = !isPaid && !isHistorical && !isCancelled;
 
 	return (
 		<Pressable onPress={() => openOrderInfoModal(order)}>
 			<View className="flex-row justify-between items-center ">
 				<View className="flex-1">
-					<Text className="text-lg md:text-2xl font-semibold text-white capitalize">
-						{order.customer.first_name + " " + order.customer.last_name}
-					</Text>
+					<View className="flex-row items-center gap-2">
+						<Text className="text-lg md:text-2xl font-semibold text-white capitalize">
+							{order.customer.first_name + " " + order.customer.last_name}
+						</Text>
+						{isCancelled && (
+							<View className="bg-red-500/20 border border-red-500/40 rounded-md px-1.5 py-0.5">
+								<Text className="text-xs md:text-sm font-bold text-red-400 uppercase tracking-wide">
+									Void
+								</Text>
+							</View>
+						)}
+					</View>
 
 					<Text className="text-white text-base md:text-xl opacity-75">
 						#{order.order_id} {order.type_id === 1 ? "Dine In" : "To Go"}
@@ -181,7 +191,7 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 						</Text>
 					)}
 
-					{(isPaid || isHistorical) && (
+					{(isPaid || isHistorical || isCancelled) && (
 						<Text className="text-white text-base md:text-xl opacity-75 text-wrap">
 							{isHistorical && isUnpaid ? "Placed " : "Ordered "}
 							{format(new Date(order.time_placed), "MM/d/yy h:mm a")}
@@ -247,11 +257,17 @@ const OrderSummary = ({
 	containerMaxHeight?: number;
 }) => {
 	const completed = isOrderCompleted(order);
+	const cancelled = isOrderCancelled(order);
 	const items = order?.items ?? [];
 
 	return (
 		<View
-			className="bg-darkerBg rounded-2xl overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink h-full w-full"
+			className={twMerge(
+				"bg-darkerBg rounded-2xl overflow-hidden border-2 grow-0 shrink h-full w-full",
+				cancelled
+					? "border-red-500/20 opacity-50"
+					: "border-[rgba(255,255,255,0.25)]",
+			)}
 			style={{
 				elevation: 10,
 				...(containerMaxHeight ? { maxHeight: containerMaxHeight } : {}),
@@ -281,7 +297,7 @@ const OrderSummary = ({
 			</View>
 
 			{/* footer */}
-			{!completed && <OrderFooter order={order} />}
+			{!completed && !cancelled && <OrderFooter order={order} />}
 		</View>
 	);
 };

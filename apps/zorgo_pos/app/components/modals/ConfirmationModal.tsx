@@ -10,10 +10,18 @@ export interface ConfirmationModalProps {
     badge?: string;
     /** "row" (default) = side-by-side equal buttons; "column" = stacked, confirm on top. */
     buttonLayout?: "row" | "column";
-    onConfirm?: () => void;
-    onReject?: () => void;
-    confirmText?: string;
-    rejectText?: string;
+    
+    confirm: {
+        handle: () => void;
+        text?: string;
+        closeAllOnPress?: boolean;
+    }
+
+    reject: {
+        handle: () => void;
+        text?: string;
+        closeAllOnPress?: boolean;
+    }
 }
 
 export default function ConfirmationModal({
@@ -22,21 +30,20 @@ export default function ConfirmationModal({
     description,
     badge,
     buttonLayout = "row",
-    onConfirm,
-    onReject,
-    confirmText = "Confirm",
-    rejectText = "Cancel",
+    confirm,
+    reject,
 }: ConfirmationModalProps) {
-    const { goBack } = useModalStore();
+    const goBack = useModalStore((state) => state.goBack);
+    const close = useModalStore((state) => state.close);
 
     const handleReject = () => {
-        onReject?.();
-        goBack();
+        reject.handle?.();
+        reject.closeAllOnPress ? close() : goBack();
     };
 
     const handleConfirm = () => {
-        onConfirm?.();
-        goBack();
+        confirm.handle?.();
+        confirm.closeAllOnPress ? close() : goBack();
     };
 
     const isRow = buttonLayout === "row";
@@ -70,7 +77,7 @@ export default function ConfirmationModal({
                                 className="rounded-xl border-2 border-faintWhite py-4 items-center"
                                 onPress={handleReject}
                             >
-                                <Text className="text-white/70 text-base font-semibold">{rejectText}</Text>
+                                <Text className="text-white/70 text-base font-semibold">{reject.text}</Text>
                             </AnimatedButton>
                         </View>
                         <View className="flex-1">
@@ -78,7 +85,7 @@ export default function ConfirmationModal({
                                 className="rounded-xl bg-primary py-4 items-center"
                                 onPress={handleConfirm}
                             >
-                                <Text className="text-primaryText text-base font-semibold">{confirmText}</Text>
+                                <Text className="text-primaryText text-base font-semibold">{confirm.text}</Text>
                             </AnimatedButton>
                         </View>
                     </>
@@ -88,13 +95,13 @@ export default function ConfirmationModal({
                             className="rounded-xl bg-primary py-4 items-center"
                             onPress={handleConfirm}
                         >
-                            <Text className="text-primaryText text-base font-semibold">{confirmText}</Text>
+                            <Text className="text-primaryText text-base font-semibold">{confirm.text}</Text>
                         </AnimatedButton>
                         <AnimatedButton
                             className="rounded-xl border-2 border-faintWhite py-3 items-center"
                             onPress={handleReject}
                         >
-                            <Text className="text-white/60 text-sm font-medium">{rejectText}</Text>
+                            <Text className="text-white/60 text-sm font-medium">{reject.text}</Text>
                         </AnimatedButton>
                     </>
                 )}

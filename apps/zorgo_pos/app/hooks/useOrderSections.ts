@@ -20,9 +20,12 @@ const byDateDesc = (a: Order, b: Order) =>
 /** COMPLETED (2): kitchen / POS finished; excluded from Active tab. */
 export const isOrderCompleted = (order: Order): boolean => order.order_status === 2;
 
+/** CANCELLED (4): voided by staff; shown in Past tab, visually distinguished. */
+export const isOrderCancelled = (order: Order): boolean => order.order_status === 4;
+
 /**
- * Returns orders split for the home Active/Past tabs: Active = not yet COMPLETED (2);
- * Past = COMPLETED only. Sorted by time_placed descending; respects the store date range.
+ * Returns orders split for the home Active/Past tabs: Active = not COMPLETED (2) or CANCELLED (4);
+ * Past = COMPLETED or CANCELLED. Sorted by time_placed descending; respects the store date range.
  */
 export function useOrderSections() {
     const orders = useGetOrders();
@@ -39,11 +42,11 @@ export function useOrderSections() {
                 : orders;
 
         const activeOrders = scoped
-            .filter((o) => !isOrderCompleted(o))
+            .filter((o) => !isOrderCompleted(o) && !isOrderCancelled(o))
             .sort(byDateDesc);
 
         const pastOrders = scoped
-            .filter((o) => isOrderCompleted(o))
+            .filter((o) => isOrderCompleted(o) || isOrderCancelled(o))
             .sort(byDateDesc);
 
         return { activeOrders, pastOrders };

@@ -167,15 +167,21 @@ export function openPromoChangeModal(promotion: Promotion) {
 		badge:
 			savingsCents > 0 ? `Save $${(savingsCents / 100).toFixed(2)}` : undefined,
 		buttonLayout: "column",
-		confirmText: "Apply promotion",
-		rejectText: "No thanks",
-		onConfirm: () => {
-			CartStore.getState().applyOrderPromotion(promotion);
+		confirm: {
+			handle: () => {
+				CartStore.getState().applyOrderPromotion(promotion);
+			},
+			text: "Apply promotion",
+			closeAllOnPress: false,
 		},
-		onReject: () => {
-			if (promotion.id != null) {
-				CartStore.getState().dismissPromo(promotion.id);
-			}
+		reject: {
+			handle: () => {
+				if (promotion.id != null) {
+					CartStore.getState().dismissPromo(promotion.id);
+				}
+			},
+			text: "No thanks",
+			closeAllOnPress: false,
 		},
 	});
 }
