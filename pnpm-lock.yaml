@@ -21,6 +21,14 @@ overrides:
 
 packageExtensionsChecksum: dad7ce4449c9da2c9b316560bfba1012
 
+patchedDependencies:
+  react-native-star-io10@1.10.3:
+    hash: sdioe72ny33e5qmp7tltkyletu
+    path: patches/react-native-star-io10@1.10.3.patch
+  react-native-view-shot@4.0.3:
+    hash: 5t2og6hh264fcdzxvbskahpmri
+    path: patches/react-native-view-shot@4.0.3.patch
+
 importers:
 
   .:
@@ -1041,7 +1049,7 @@ importers:
         version: 4.16.0(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-view-shot:
         specifier: ^4.0.3
-        version: 4.0.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+        version: 4.0.3(patch_hash=5t2og6hh264fcdzxvbskahpmri)(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-web:
         specifier: ~0.21.1
         version: 0.21.1(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -1222,10 +1230,10 @@ importers:
         version: 4.16.0(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-star-io10:
         specifier: ^1.10.3
-        version: 1.10.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+        version: 1.10.3(patch_hash=sdioe72ny33e5qmp7tltkyletu)(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-view-shot:
         specifier: ^4.0.3
-        version: 4.0.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+        version: 4.0.3(patch_hash=5t2og6hh264fcdzxvbskahpmri)(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-web:
         specifier: ~0.21.1
         version: 0.21.1(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -1662,7 +1670,7 @@ importers:
         version: 15.15.4(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-view-shot:
         specifier: '*'
-        version: 4.0.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+        version: 4.0.3(patch_hash=5t2og6hh264fcdzxvbskahpmri)(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       stripe-terminal-react-native:
         specifier: 0.0.1-security
         version: 0.0.1-security
@@ -23498,7 +23506,7 @@ snapshots:
       es-iterator-helpers: 1.3.1
       eslint: 8.57.1
       estraverse: 5.3.0
-      hasown: 2.0.3
+      hasown: 2.0.2
       jsx-ast-utils: 3.3.5
       minimatch: 3.1.5
       object.entries: 1.1.9
@@ -26933,7 +26941,7 @@ snapshots:
       react-native-is-edge-to-edge: 1.3.1(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       warn-once: 0.1.1
 
-  react-native-star-io10@1.10.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
+  react-native-star-io10@1.10.3(patch_hash=sdioe72ny33e5qmp7tltkyletu)(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
     dependencies:
       react: 19.1.0
       react-native: 0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0)
@@ -26946,7 +26954,7 @@ snapshots:
       react-native: 0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0)
       warn-once: 0.1.1
 
-  react-native-view-shot@4.0.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
+  react-native-view-shot@4.0.3(patch_hash=5t2og6hh264fcdzxvbskahpmri)(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.1.3(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0):
     dependencies:
       html2canvas: 1.4.1
       react: 19.1.0

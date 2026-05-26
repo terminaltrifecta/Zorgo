@@ -911,17 +911,17 @@ async function getPromotionsFromOrder(
 	const [promosByIdResult, promosByCodeResult] = await Promise.all([
 		promotionIds.length > 0
 			? supabaseClient
-					.from("promotions")
-					.select("*")
-					.in("id", promotionIds)
-					.eq("is_active", true)
+				.from("promotions")
+				.select("*")
+				.in("id", promotionIds)
+				.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 		promoCode
 			? supabaseClient
-					.from("promotions")
-					.select("*")
-					.eq("promo_code", promoCode)
-					.eq("is_active", true)
+				.from("promotions")
+				.select("*")
+				.eq("promo_code", promoCode)
+				.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 	]);
 
@@ -1417,4 +1417,34 @@ export function getMenuItemImagePublicUrl(
 	if (!imagePath) return null;
 	const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
 	return data?.publicUrl ?? null;
+}
+
+export async function linkAnonToCustomer({
+	client,
+	anonId,
+	customerId,
+	locationId
+}: {
+	client: SupabaseClient,
+	anonId: string,
+	customerId: number,
+	locationId: number,
+}) {
+	console.log(`[LINK_ANON_TO_CUSTOMER] Linking anon ${anonId} -> customer ${customerId}`);
+
+	const { error } = await client
+		.from("interactions")
+		.update({
+			customer_id: customerId,
+			location_id: locationId,
+		})
+		.eq("anonymous_id", anonId)
+		.or("customer_id.is.null,location_id.is.null");
+
+	if (error) {
+		console.error(`[LINK_ANON_TO_CUSTOMER] Error: ${error.message}`);
+		throw error;
+	}
+
+	console.log(`[LINK_ANON_TO_CUSTOMER] Done`);
 }

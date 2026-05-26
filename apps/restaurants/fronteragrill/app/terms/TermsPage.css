@@ -1,8 +1,21 @@
 /* TermsPage.css - Frontera Grill */
 
+/*
+  Frontera's shell is dark (bg-fronteraBlack) with cream body copy, and globals.css
+  paints every <p> and <h1>..<h6> with cream via direct selectors. Inherited color
+  from .terms-page-container loses to those direct selectors, which is what was
+  washing out the terms text. The container itself is promoted to the cream
+  surface (mirroring how Amigos's cream body lets its terms read as one clean
+  page), and every text node below sets an explicit dark color so the shell's
+  cream text rules can't bleed in.
+*/
+
 .terms-page-container {
+    background-color: #fff6eb;
     color: #140a02;
     line-height: 1.8;
+    padding-block: 56px;
+    padding-inline: clamp(16px, 5vw, 48px);
 }
 
 .terms-page-container,
@@ -11,18 +24,24 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
 }
 
+.terms-page-container p,
+.terms-page-container li,
+.terms-page-container b,
+.terms-page-container strong {
+    color: #140a02;
+}
+
 .terms-page-container h2,
 .terms-page-container h3,
 .terms-page-container h4 {
     font-family: var(--font-oswald), system-ui, sans-serif !important;
     text-transform: uppercase !important;
+    color: #140a02;
 }
 
 .terms-content-wrapper {
     max-width: 900px;
-    margin: 40px auto;
-    padding: 40px;
-    background-color: #fff6eb;
+    margin: 0 auto;
 }
 
 .terms-main-heading {
@@ -35,7 +54,7 @@
 .terms-last-updated {
     text-align: center;
     font-size: 0.85em;
-    color: #666;
+    color: #6b574a;
     margin-bottom: 40px;
 }
 
@@ -67,6 +86,7 @@
     margin-bottom: 12px;
     font-size: 0.95em;
     text-align: left;
+    color: #140a02;
 }
 
 .terms-list {
@@ -78,4 +98,5 @@
 .terms-list-item {
     margin-bottom: 6px;
     font-size: 0.95em;
+    color: #140a02;
 }
