@@ -298,10 +298,18 @@ const useOrderStore = create<OrderState>()(
 
 					addOrders: (orders: Order[]) =>
 						set((state) => {
+							// Evict rows that no longer belong (e.g. KDS bump -> KITCHEN_DONE).
+							const evictIds = new Set(
+								orders
+									.filter((o) => !keepForMode(state.mode, o))
+									.map((o) => o.order_id),
+							);
 							const filteredOrders = orders.filter((o) => keepForMode(state.mode, o));
-							const incomingIds = new Set(filteredOrders.map((o) => o.order_id));
+							const mergeIds = new Set(filteredOrders.map((o) => o.order_id));
 							state.orders = [
-								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
+								...state.orders.filter(
+									(o) => !evictIds.has(o.order_id) && !mergeIds.has(o.order_id),
+								),
 								...filteredOrders,
 							];
 						}),
@@ -576,20 +584,24 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					// KDS bump -> writes KITCHEN_DONE; rolls back to PREPARING on error.
+					// KDS bump -> writes KITCHEN_DONE; drops card immediately; rolls back on error.
 					kitchenComplete: async (order_id: number) => {
-						const prev = get().orders.find((o) => o.order_id === order_id)?.order_status
-							?? ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING;
-						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE);
+						const order = get().orders.find((o) => o.order_id === order_id);
+						if (!order) return;
+						const prev = order.order_status;
+						set((state) => {
+							state.orders = state.orders.filter((o) => o.order_id !== order_id);
+						});
 						try {
-							await get().supabaseClient
+							const { error } = await get().supabaseClient
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE })
 								.eq("order_id", order_id);
+							if (error) throw error;
 						} catch (error) {
 							console.error(error, "error kitchen-completing order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
-							get().updateOrderStatus(order_id, prev);
+							get().addOrders([{ ...order, order_status: prev }]);
 						}
 					},
 

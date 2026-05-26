@@ -61,13 +61,19 @@ export default function Settings() {
       const id = data.user?.user_metadata?.device_id;
       if (typeof id === 'number') setDeviceId(id);
     });
-    const saved = localStorage.getItem('twoRowLayout');
-    if (saved !== null) setTwoRowLayout(saved === 'true');
+    const savedLayout = localStorage.getItem('twoRowLayout');
+    if (savedLayout !== null) setTwoRowLayout(savedLayout === 'true');
+    const savedChime = localStorage.getItem('orderChime');
+    if (savedChime !== null) setOrderChime(savedChime !== 'false');
   }, []);
 
   useEffect(() => {
     localStorage.setItem('twoRowLayout', String(twoRowLayout));
   }, [twoRowLayout]);
+
+  useEffect(() => {
+    localStorage.setItem('orderChime', String(orderChime));
+  }, [orderChime]);
 
   return (
     <div className="h-screen flex bg-primaryBg text-white">

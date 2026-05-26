@@ -10,13 +10,14 @@ import Clock from '@/components/Clock';
 import Activation from '@/components/Activation';
 import useOrderStore from '@zorgo/universal/store/OrderStore';
 import { useKdsBoot } from '@/lib/useKdsBoot';
+import { useOrderChime } from '@/lib/useOrderChime';
 
 export default function Home() {
   const router = useRouter();
   const boot = useKdsBoot();
   const orders = useOrderStore((state) => state.orders);
   const kitchenComplete = useOrderStore((state) => state.kitchenComplete);
-  
+  useOrderChime(orders, boot.status === 'authenticated');
   const [showToast, setShowToast] = useState(false);
   const [twoRowLayout, setTwoRowLayout] = useState(false);
 
@@ -85,12 +86,13 @@ export default function Home() {
         {!twoRowLayout ? (
           // Single row layout (original)
           <div className="flex-1 overflow-x-auto px-6 pb-6">
-            <div className="flex gap-3 h-full items-start">
+            <div className="flex gap-3 h-full items-start py-2">
               <AnimatePresence mode="popLayout">
                 {orders.map((order) => (
                   <motion.div
                     key={order.order_id}
                     layout
+                    className="shrink-0"
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 8 }}
@@ -107,7 +109,7 @@ export default function Home() {
           <div className="flex-1 flex flex-col gap-3 px-6 pb-6 min-h-0">
             {/* Top row */}
             <div className="flex-1 overflow-x-auto min-h-0">
-              <div className="flex gap-3 h-full items-center">
+              <div className="flex gap-3 h-full items-center py-2">
                 <AnimatePresence mode="popLayout">
                   {orders.filter((_, idx) => idx % 2 === 0).map((order) => (
                     <motion.div
@@ -117,7 +119,7 @@ export default function Home() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 8 }}
                       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
-                      className="h-full"
+                      className="h-full shrink-0"
                     >
                       <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
                     </motion.div>
@@ -128,7 +130,7 @@ export default function Home() {
 
             {/* Bottom row */}
             <div className="flex-1 overflow-x-auto min-h-0">
-              <div className="flex gap-3 h-full items-center">
+              <div className="flex gap-3 h-full items-center py-2">
                 <AnimatePresence mode="popLayout">
                   {orders.filter((_, idx) => idx % 2 === 1).map((order) => (
                     <motion.div
@@ -138,7 +140,7 @@ export default function Home() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 8 }}
                       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
-                      className="h-full"
+                      className="h-full shrink-0"
                     >
                       <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
                     </motion.div>
