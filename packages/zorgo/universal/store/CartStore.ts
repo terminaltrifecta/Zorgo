@@ -6,8 +6,11 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
+	calculateApplicationFee,
+	calculateTax,
 	classifyPromotion,
 	getBestPromoDiscount,
+	resolveCartDiscount,
 } from "../utils/priceUtils";
 import { applyPromoToCartItems } from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
@@ -16,6 +19,7 @@ import LogStore from "./LogStore";
 import { API_BASE_URL } from "../constants";
 import PromotionStore from "./PromotionStore";
 import deepEqual from "fast-deep-equal";
+import { useMemo } from "react";
 
 function normalizeOrderType(typeId: number | null | undefined) {
 	return typeId === 2 ? 2 : 1;
@@ -110,28 +114,28 @@ const useCartStore = create<CartState>()(
 				editingSourceOrder: null,
 				promoOverrideActive: false,
 
-			addItem: (item: OrderItem, promoOverride?: Promotion | null) => {
-				let itemToAdd = item;
+				addItem: (item: OrderItem, promoOverride?: Promotion | null) => {
+					let itemToAdd = item;
 
-				if (promoOverride) {
-					set((state) => {
-						state.promoOverrideActive = true;
-						state.selectedPromotion = undefined;
-						state.workingOrder.promo_code = undefined;
-					});
+					if (promoOverride) {
+						set((state) => {
+							state.promoOverrideActive = true;
+							state.selectedPromotion = undefined;
+							state.workingOrder.promo_code = undefined;
+						});
 
-					const locationId = get().workingOrder.location_id;
-					const discount = calculatePromoDiscount(
-						promoOverride,
-						{ items: [item], location_id: locationId, method_id: 3 } as any,
-						new Date(),
-					);
-					itemToAdd = {
-						...item,
-						applied_promo_id: promoOverride.id,
-						discount_amount: discount > 0 ? discount : undefined,
-					};
-				}
+						const locationId = get().workingOrder.location_id;
+						const discount = calculatePromoDiscount(
+							promoOverride,
+							{ items: [item], location_id: locationId, method_id: 3 } as any,
+							new Date(),
+						);
+						itemToAdd = {
+							...item,
+							applied_promo_id: promoOverride.id,
+							discount_amount: discount > 0 ? discount : undefined,
+						};
+					}
 
 					set((state) => {
 						state.workingOrder.items.push(itemToAdd);
@@ -151,21 +155,21 @@ const useCartStore = create<CartState>()(
 					get().checkBestPromo();
 				},
 
-			updateItem: (
-				item: OrderItem,
-				index: number,
-				promoOverride?: Promotion | null,
-			) => {
-				let itemToSet = item;
-				if (promoOverride !== undefined) {
-					set((state) => {
-						state.promoOverrideActive = true;
+				updateItem: (
+					item: OrderItem,
+					index: number,
+					promoOverride?: Promotion | null,
+				) => {
+					let itemToSet = item;
+					if (promoOverride !== undefined) {
+						set((state) => {
+							state.promoOverrideActive = true;
+							if (promoOverride) {
+								state.selectedPromotion = undefined;
+								state.workingOrder.promo_code = undefined;
+							}
+						});
 						if (promoOverride) {
-							state.selectedPromotion = undefined;
-							state.workingOrder.promo_code = undefined;
-						}
-					});
-					if (promoOverride) {
 							const locationId = get().workingOrder.location_id;
 							const discount = calculatePromoDiscount(
 								promoOverride,
@@ -604,7 +608,6 @@ const useCartStore = create<CartState>()(
 			name: "cart",
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => ({
-				workingOrder: state.workingOrder,
 				editingSourceOrder: state.editingSourceOrder,
 			}),
 		},
@@ -615,4 +618,26 @@ export default useCartStore;
 
 export function setTip(number: number) {
 	useCartStore.getState().setTip(number);
+}
+
+
+
+export function useCartTotals() {
+	const workingOrder = useCartStore((s) => s.workingOrder);
+	const selectedPromotion = useCartStore((s) => s.selectedPromotion);
+	const selectedTip = useCartStore((s) => s.selectedTip ?? 0);
+
+	return useMemo(() => {
+		const subtotal = calculateOrderSubtotal({ order: workingOrder });
+		const { discount } = resolveCartDiscount(workingOrder, selectedPromotion);
+		const discountedSubtotal = subtotal - discount;
+		const tax = calculateTax(discountedSubtotal);
+		const serviceFee = calculateApplicationFee(
+			discountedSubtotal,
+			workingOrder.method_id,
+		);
+		const total = discountedSubtotal + tax + serviceFee + selectedTip;
+
+		return { subtotal, discount, tax, serviceFee, total };
+	}, [workingOrder, selectedPromotion, selectedTip]);
 }

@@ -7,7 +7,6 @@ import { BrandingStore } from "@zorgo/universal/store";
 import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { StatusBar } from "expo-status-bar";
 import { ModalMounter } from "./components/ModalMounter";
-import CustomerDisplay from "./components/CustomerDisplay";
 import AppStatusBar from "./components/StatusBar";
 import { IdleTimer } from "./components/IdleTimer";
 import { vars } from "nativewind";

@@ -1,15 +1,15 @@
 import { useExternalDisplay } from "react-native-external-display";
 import ExternalDisplay from "react-native-external-display";
-import { View, useWindowDimensions } from "react-native";
-import { Text } from "react-native";
-import { Image } from "react-native";
-import { useRef } from "react";
+import { View, useWindowDimensions, Text, FlatList } from "react-native";
 import React from "react";
-import { OrderStore, CartStore, LocationStore, BrandingStore } from "@zorgo/universal/store";
+import { CartStore, LocationStore, BrandingStore } from "@zorgo/universal/store";
 import { usePathname } from "expo-router";
 import Animated, { useSharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { OrderItem } from "@zorgo/universal/interfaces";
+import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
+import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
+import { useCartTotals } from "@zorgo/universal/store/CartStore";
 
 enum State {
     UNITIIALIZED,
@@ -19,6 +19,11 @@ enum State {
     PAYMENT_COLLECTING,
     PAYMENT_COMPLETE,
     PAYMENT_FAIL
+}
+
+function useDisplayBranding() {
+    const primaryColor = BrandingStore((s) => s.branding?.primary_color);
+    return { primaryColor: primaryColor ?? "#FFFFFF" };
 }
 
 // mounts the viewport into the external display
@@ -39,28 +44,17 @@ export default function CustomerDisplay() {
 
 // hook for accessing data
 function useCustomerDisplay() {
-    // data for the secondary display
     const order = CartStore((s) => s.workingOrder);
     const franchiseId = LocationStore((s) => s.selectedLocation?.franchise_id);
     const locationName = LocationStore((s) => s.selectedLocation?.name);
 
+    const { subtotal, discount, tax, serviceFee, total } = useCartTotals();
+
     //const logoSource = BrandingStore((s) => s.branding.logo); // add logo
     //const displayCtaText = BrandingStore((s) => s.branding.display_cta_text); // add this
 
-    const total = order.total;
-    const subtotal = order.subtotal ?? 0;
-    const tax = order.tax;
-    const serviceFee = order.service_fee;
-    const discount = order.discount;
-
-    // what the display should show
-
-
     let activePage: State = State.UNITIIALIZED;
-
     const currentPage = usePathname();
-
-    console.log("currentPage", currentPage);
 
     switch (currentPage) {
         case "/":
@@ -83,9 +77,6 @@ function useCustomerDisplay() {
             break;
     }
 
-
-
-
     return {
         state: activePage,
         order,
@@ -106,7 +97,7 @@ export function Viewport() {
     const { state } = useCustomerDisplay();
 
     return (
-        <View pointerEvents="none" className="">
+        <View pointerEvents="none" className="flex-1">
             <View className="w-full h-full p-8 bg-black">
                 {state === State.IDLE && <IdleView />}
                 {state === State.MENU && <MenuView />}
@@ -115,7 +106,6 @@ export function Viewport() {
                 {state === State.PAYMENT_FAIL && <CreateCustomerView />}
                 {state === State.UNITIIALIZED && <UninitializedView />}
             </View>
-
         </View>
     )
 }
@@ -129,13 +119,11 @@ export function DebugViewport() {
     const externalScreen = screens[screenKeys[0]];
     const { width: deviceWidth, height: deviceHeight } = useWindowDimensions();
 
-    // Prefer external display dimensions for accurate aspect ratio preview
     const displayWidth = externalScreen?.width ?? deviceWidth;
     const displayHeight = externalScreen?.height ?? deviceHeight;
     const aspectRatio = displayWidth / displayHeight;
     const debugHeight = DEBUG_WIDTH / aspectRatio;
 
-    // Track cumulative offset so each new drag starts from where it stopped
     const offsetX = useSharedValue(16);
     const offsetY = useSharedValue(16);
     const startX = useSharedValue(16);
@@ -158,8 +146,6 @@ export function DebugViewport() {
         ],
     }));
 
-    // Scale the full-res content down to fit DEBUG_WIDTH.
-    // RN scales from center, so compensate with translations to pin the top-left corner.
     const scale = DEBUG_WIDTH / displayWidth;
     const contentStyle = {
         width: displayWidth,
@@ -198,30 +184,67 @@ export function DebugViewport() {
 }
 
 
+// ==================== shared UI ====================
+
+function PriceSummaryRow({
+    label,
+    amount,
+    labelClassName = "text-2xl text-neutral-400",
+    amountClassName = "text-2xl text-white",
+    amountStyle,
+}: {
+    label: string;
+    amount: number;
+    labelClassName?: string;
+    amountClassName?: string;
+    amountStyle?: { color: string };
+}) {
+    return (
+        <View className="flex-row justify-between items-center">
+            <Text className={labelClassName}>{label}</Text>
+            <Text className={amountClassName} style={amountStyle}>
+                {formatPrice(amount)}
+            </Text>
+        </View>
+    );
+}
+
+function ItemRow({ item }: { item: OrderItem }) {
+    const lineTotal = calculateItemPrice(item);
+
+    return (
+        <View className="flex-row justify-between items-start py-3 border-b border-neutral-800">
+            <View className="flex-1 pr-4">
+                <Text className="text-3xl text-white">
+                    <Text className="text-neutral-400">{item.quantity}x </Text>
+                    {item.name}
+                </Text>
+            </View>
+            <Text className="text-3xl text-white">{formatPrice(lineTotal)}</Text>
+        </View>
+    );
+}
 
 
 // ==================== subviews ====================
+
 function UninitializedView() {
-    return (
-        <View className="flex-1 flex-col gap-8" />
-    )
+    return <View className="flex-1 bg-black" />;
 }
 
-const IdleView = React.memo(() => {
-    const { locationName, /* logoSource, displayCtaText */ } = useCustomerDisplay();
+const IdleView = React.memo(function IdleView() {
+    const { locationName /* logoSource, displayCtaText */ } = useCustomerDisplay();
 
     return (
-        <View className="flex-1 flex-col gap-8">
-
-            <View className="flex-[1] items-center justify-center gap-6 ">
-                <Text className="text-8xl font-bold text-white text-center">
-                    Welcome to {locationName}!
+        <View className="flex-1 flex-col">
+            <View className="flex-1 items-center justify-center gap-4">
+                <Text className="text-4xl text-neutral-400 text-center">Welcome to</Text>
+                <Text className="text-7xl font-bold text-white text-center">
+                    {locationName ?? "Our Restaurant"}
                 </Text>
             </View>
 
-
-
-            <View className="flex-[1] items-center justify-center">
+            <View className="flex-1 items-center justify-center">
                 {/* {logoSource && (
                     <Image
                         source={logoSource}
@@ -230,75 +253,141 @@ const IdleView = React.memo(() => {
                 )} */}
             </View>
 
-            <View className="flex-[1]">
-                <Text className="text-xl font-bold text-white text-center mt-auto">
+            <View className="flex-1 items-center justify-end pb-4">
+                <Text className="text-xl text-neutral-500 text-center">
                     {/* {displayCtaText} */}
                 </Text>
             </View>
         </View>
+    );
+});
 
-    )
-})
-
-function MenuView() {
-    const { order } = useCustomerDisplay();
+const MenuView = React.memo(function MenuView() {
+    const { order, subtotal, tax, serviceFee, discount, total } = useCustomerDisplay();
+    const { primaryColor } = useDisplayBranding();
     const hasItems = order.items.length > 0;
-    // show active cart
-
-
-    function ItemRow({ item }: { item: OrderItem }) {
-        return (
-            <View className="flex-row justify-between">
-                <Text className="text-4xl font-bold text-white">{item.quantity}x {item.name}</Text>
-
-            </View>
-        )
-    }
-
 
     return (
-        <View>
-            <Text className="text-8xl font-bold text-white">
-                Cart
+        <View className="flex-1 flex-row gap-8">
+            <View className="flex-[2]">
+                <Text className="text-5xl font-bold text-white mb-6">Cart</Text>
+                {!hasItems ? (
+                    <View className="flex-1 justify-center">
+                        <Text className="text-3xl text-neutral-500 text-center">
+                            Add items to start your order
+                        </Text>
+                    </View>
+                ) : (
+                    <FlatList
+                        data={order.items}
+                        keyExtractor={(item, index) =>
+                            String(item.order_item_id ?? `${item.item_id}-${index}`)
+                        }
+                        renderItem={({ item }) => <ItemRow item={item} />}
+                        showsVerticalScrollIndicator={false}
+                    />
+                )}
+            </View>
+
+            <View className="flex-1 justify-end gap-4 border-l border-neutral-800 pl-8">
+                <PriceSummaryRow label="Subtotal" amount={subtotal} />
+                <PriceSummaryRow label="Tax" amount={tax} />
+                {serviceFee > 0 && (
+                    <PriceSummaryRow label="Service fee" amount={serviceFee} />
+                )}
+                {discount > 0 && (
+                    <PriceSummaryRow
+                        label="Discount"
+                        amount={-discount}
+                        amountClassName="text-2xl text-green-400"
+                    />
+                )}
+                <View className="border-t border-neutral-700 pt-4 mt-2">
+                    <View className="flex-row justify-between items-center">
+                        <Text className="text-3xl font-bold text-white">Total</Text>
+                        <Text
+                            className="text-4xl font-bold"
+                            style={{ color: primaryColor }}
+                        >
+                            {formatPrice(total)}
+                        </Text>
+                    </View>
+                </View>
+            </View>
+        </View>
+    );
+});
+
+const PaymentView = React.memo(function PaymentView() {
+    const { total } = useCustomerDisplay();
+    const { primaryColor } = useDisplayBranding();
+
+    return (
+        <View className="flex-1 items-center justify-center gap-8">
+            <Text className="text-3xl text-neutral-400 text-center">
+                Please present your card
             </Text>
-            {!hasItems && (
-                <Text className="text-4xl font-bold text-white">
-                    No items in cart
-                </Text>
-            )}
-            {hasItems && order.items.map(item => {
-                return <ItemRow key={item.item_id} item={item} />
-            })}
-            <View className="flex flex-col gap-4 bg-red-500 w-full h-2">
+            <Text
+                className="text-8xl font-bold text-center"
+                style={{ color: primaryColor }}
+            >
+                {formatPrice(total)}
+            </Text>
+            <Text className="text-xl text-neutral-500 text-center">
+                Tap · Insert · Swipe
+            </Text>
+        </View>
+    );
+});
 
+const ReceiptView = React.memo(function ReceiptView() {
+    const { total, order } = useCustomerDisplay();
+    const { primaryColor } = useDisplayBranding();
+    const firstName = order.customer?.first_name?.trim();
+
+    return (
+        <View className="flex-1 items-center justify-center gap-6">
+            <Text
+                className="text-8xl font-bold"
+                style={{ color: primaryColor }}
+            >
+                ✓
+            </Text>
+            <Text className="text-6xl font-bold text-white text-center">
+                Thank you!
+            </Text>
+            {firstName ? (
+                <Text className="text-3xl text-neutral-300 text-center">
+                    Thanks, {firstName}!
+                </Text>
+            ) : null}
+            <View className="flex-row items-center gap-4 mt-4">
+                <Text className="text-2xl text-neutral-400">Order total</Text>
+                <Text className="text-3xl font-semibold text-white">
+                    {formatPrice(total)}
+                </Text>
             </View>
         </View>
+    );
+});
 
-    )
-}
+const CreateCustomerView = React.memo(function CreateCustomerView() {
+    const { total } = useCustomerDisplay();
 
-function PaymentView() {
-    // show payment form
     return (
-        <View className="flex-1 flex-col gap-8">
-            <Text>Payment</Text>
+        <View className="flex-1 items-center justify-center gap-6 px-12">
+            <Text className="text-5xl font-bold text-white text-center">
+                Payment Unsuccessful
+            </Text>
+            <Text className="text-2xl text-neutral-400 text-center leading-10">
+                Please try a different payment method or ask your cashier for help.
+            </Text>
+            <View className="flex-row items-center gap-4 mt-6">
+                <Text className="text-2xl text-neutral-400">Total due</Text>
+                <Text className="text-3xl font-semibold text-white">
+                    {formatPrice(total)}
+                </Text>
+            </View>
         </View>
-    )
-}
-
-function ReceiptView() {
-    // show receipt
-    return (
-        <View className="flex-1 flex-col gap-8">
-            <Text>Receipt View</Text>
-        </View>
-    )
-}
-
-function CreateCustomerView() {
-    return (
-        <View className="flex-1 flex-col gap-8">
-            <Text>Create Customer</Text>
-        </View>
-    )
-}
+    );
+});

@@ -21,7 +21,6 @@ import { initClientsWithNoDeps } from "../hooks/usePosRuntimeBootstrap";
 import ReceiptDebug from "./ReceiptDebug";
 import useStartPrinters from "../hooks/useStartPrinters";
 import { openNewOrderModal } from "./ModalMounter";
-import { useCustomerDisplayStore } from "../../store/CustomerDisplayStore";
 
 
 export function Mount() {
