@@ -15,7 +15,7 @@ import {
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import { format, addMinutes, isToday } from "date-fns";
-import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../hooks/useOrderSections";
+import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../hooks/useOrderFilters";
 import { twMerge } from "tailwind-merge";
 import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";

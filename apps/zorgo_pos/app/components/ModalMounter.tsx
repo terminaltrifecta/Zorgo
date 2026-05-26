@@ -20,13 +20,17 @@ import {
 } from "@zorgo/universal";
 import BackButton from "./BackButton";
 import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
+import OrderFilterModal from "./modals/OrderFilterModal";
+import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
 import { Order } from "@zorgo";
 
 interface ModalConfig {
 	title?: string;
 	Component: React.ComponentType<any>;
-	/** When true the dialog card auto-sizes to content instead of filling 80% of the screen. */
-	compact?: true;
+	/** Controls dialog card sizing. "compact" auto-sizes to content (max 480px). "calendar" uses 50% width. Default fills 80%×80%. */
+	dialogSize?: "compact" | "calendar";
+	/** When true the backdrop tap calls goBack() instead of close(), preserving the modal below. */
+	backdropGoBack?: true;
 }
 
 const MODAL_CONFIG: Record<string, ModalConfig> = {
@@ -58,7 +62,16 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	},
 	CONFIRMATION_MODAL: {
 		Component: ConfirmationModal,
-		compact: true,
+		dialogSize: "compact",
+	},
+	ORDER_FILTER: {
+		Component: OrderFilterModal,
+		dialogSize: "compact",
+	},
+	ORDER_FILTER_CALENDAR: {
+		Component: OrderFilterCalendarContent,
+		dialogSize: "calendar",
+		backdropGoBack: true,
 	},
 	PROMO_CATALOG_MODAL: {
 		title: "Select Promotion",
@@ -186,6 +199,14 @@ export function openPromoChangeModal(promotion: Promotion) {
 	});
 }
 
+export function openOrderFilterModal() {
+	useModalStore.getState().openModal({
+		type: "ORDER_FILTER",
+		props: {},
+		displayStyle: "dialog",
+	});
+}
+
 export function openOrderInfoModal(order: Order) {
 	useModalStore.getState().openModal({
 		type: "ORDER_INFO",
@@ -199,6 +220,7 @@ export function openOrderInfoModal(order: Order) {
 export function ModalMounter() {
 	const stack = useModalStore((state) => state.stack);
 	const close = useModalStore((state) => state.close);
+	const goBack = useModalStore((state) => state.goBack);
 
 	const isOpen = stack.length > 0;
 	const currentModal = stack[stack.length - 1];
@@ -208,12 +230,16 @@ export function ModalMounter() {
 	if (!isOpen || !currentModal || !Component || !config) return null;
 
 	if (currentModal.displayStyle === "dialog") {
-		const cardStyle = config.compact
-			? styles.compactDialogCard
-			: styles.dialogCard;
+		const cardStyle =
+			config.dialogSize === "calendar"
+				? styles.calendarDialogCard
+				: config.dialogSize === "compact"
+					? styles.compactDialogCard
+					: styles.dialogCard;
 		const handleBackdropPress = () => {
 			currentModal.props?.onReject?.();
-			close();
+			if (config.backdropGoBack) goBack();
+			else close();
 		};
 		return (
 			<View style={styles.dialogOverlay}>
@@ -268,5 +294,8 @@ const styles = StyleSheet.create({
 	compactDialogCard: {
 		width: "80%",
 		maxWidth: 480,
+	},
+	calendarDialogCard: {
+		width: "50%",
 	},
 });

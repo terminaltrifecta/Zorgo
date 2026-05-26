@@ -12,12 +12,10 @@ import {
 } from "react-native";
 import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { isSameDay, isToday } from "date-fns";
 import { twMerge } from "tailwind-merge";
-import { Plus, Calendar, Home, Wrench } from "iconoir-react-native";
+import { Plus, Calendar, Home, Wrench, Filter } from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
-import CalendarModal from "./CalendarModal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { CartStore, useLocationStore } from "@zorgo/universal";
 import {
@@ -26,8 +24,8 @@ import {
 } from "@zorgo/universal/utils/priceUtils";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
-import { useOrdersView } from "../hooks/useOrdersView";
-import { openPhoneInputModal } from "./ModalMounter";
+import { useIsDefaultFilters, useOrderFilters } from "../hooks/useOrderFilters";
+import { openPhoneInputModal, openOrderFilterModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { SessionStore } from "@zorgo/native/store";
 import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
@@ -409,47 +407,24 @@ const MenuPageButtons = () => {
 };
 
 const OrderPageButtons = () => {
-	const [showCalendarModal, setShowCalendarModal] = useState(false);
-	const handlePressCalendar = useCallback(() => {
-		setShowCalendarModal((open) => !open);
-	}, []);
-
-	const startDate = useOrderStore((state) => state.startDate);
-	const endDate = useOrderStore((state) => state.endDate);
-	const isViewingToday =
-		startDate == null ||
-		(startDate != null &&
-			endDate != null &&
-			isSameDay(startDate, endDate) &&
-			isToday(startDate));
-
-	const { view, setView } = useOrdersView();
+	const isDefault = useIsDefaultFilters();
+	const reset = useOrderFilters((s) => s.reset);
 
 	return (
-		<>
-			<CalendarModal
-				visible={showCalendarModal}
-				onClose={() => setShowCalendarModal(false)}
-			/>
-
-			<View className="flex-1 flex-row items-center justify-end gap-4 min-w-0 flex-shrink">
+		<View className="flex-row items-center justify-end gap-3">
+			{!isDefault && (
 				<BottomNavButton
-					className={twMerge(
-						"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[50px]",
-					)}
-					onPress={handlePressCalendar}>
-					<Calendar {...NAV_ICON} />
+					className="h-14 px-4 rounded-xl items-center justify-center border-2 border-faintWhite"
+					onPress={reset}>
+					<Text className="text-white text-lg font-semibold">Reset</Text>
 				</BottomNavButton>
-
-				{isViewingToday && (
-					<TabSelect
-						selected={view === "active" ? 1 : 2}
-						values={["Active", "Past"]}
-						funcs={[() => setView("active"), () => setView("past")]}
-					/>
-				)}
-			</View>
-		</>
+			)}
+			<BottomNavButton
+				className="gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[50px]"
+				onPress={openOrderFilterModal}>
+				<Filter {...NAV_ICON} />
+			</BottomNavButton>
+		</View>
 	);
 };
 

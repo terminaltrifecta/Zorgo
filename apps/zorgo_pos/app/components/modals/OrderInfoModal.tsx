@@ -15,7 +15,7 @@ import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useModalStore from "@zorgo/universal/store/ModalStore";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
-import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderSections";
+import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
 import { format, addMinutes } from "date-fns";
 import {
     Printer,
