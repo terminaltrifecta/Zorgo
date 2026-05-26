@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { LocationStore } from "@zorgo";
 import {
     Select,
@@ -9,7 +10,7 @@ import {
     SelectTrigger,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Building2 } from "lucide-react";
+import { Building2, ChevronDown } from "lucide-react";
 
 interface FranchiseSelectorProps {
     isExpanded: boolean;
@@ -17,6 +18,9 @@ interface FranchiseSelectorProps {
     shellOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
 }
+
+const EASE = [0.4, 0, 0.2, 1] as const;
+const DURATION = 0.2;
 
 export function FranchiseSelector({
     isExpanded,
@@ -31,6 +35,7 @@ export function FranchiseSelector({
             onOpenChange?.(false);
         }
     }, [shellOpen, onOpenChange]);
+
     const franchises = LocationStore((state) => state.franchises);
     const franchiseId = LocationStore((state) => state.franchiseId);
     const setFranchiseId = LocationStore((state) => state.setFranchiseId);
@@ -52,7 +57,7 @@ export function FranchiseSelector({
             : "All Franchises";
 
     return (
-        <div className="mt-auto border-t border-faintWhite px-3 pb-4 pt-4">
+        <div className="px-2">
             <Select
                 open={selectOpen}
                 onOpenChange={(open) => {
@@ -89,36 +94,52 @@ export function FranchiseSelector({
             >
                 <SelectTrigger
                     className={cn(
-                        "h-auto min-h-9 w-full rounded-lg border border-faintWhite bg-transparent px-3 py-2.5 text-sm font-medium text-white shadow-none transition-colors",
-                        "hover:bg-lighterBg data-[state=open]:bg-transparent data-[state=open]:hover:bg-transparent",
+                        "flex h-9 w-full items-center overflow-hidden rounded-lg border border-faintWhite bg-transparent text-sm font-medium text-white shadow-none",
+                        "transition-[padding,background-color] duration-200",
+                        "hover:bg-lighterBg data-[state=open]:bg-transparent",
                         "focus:ring-0 focus:ring-offset-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-faintWhite",
-                        "data-[placeholder]:text-white/50",
-                        "[&_svg]:text-white [&_svg]:opacity-50",
-                        !isExpanded &&
-                            "justify-center px-0 py-3 [&>*:last-child]:hidden",
+                        "[&>svg:last-child]:hidden",
+                        isExpanded ? "px-2.5" : "justify-center px-0",
                     )}
                     aria-label={isExpanded ? undefined : "Select franchise"}
                 >
-                    {isExpanded ? (
-                        <div className="flex min-w-0 flex-1 items-center">
-                            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg">
-                                <Building2
-                                    className="h-5 w-5 text-white opacity-50"
-                                    aria-hidden
-                                />
-                            </div>
-                            <span className="ml-3 truncate text-white/90">
-                                {displayText}
-                            </span>
-                        </div>
-                    ) : (
-                        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg">
-                            <Building2
-                                className="h-5 w-5 text-white opacity-50"
-                                aria-hidden
-                            />
-                        </div>
-                    )}
+                    <Building2
+                        className="h-5 w-5 flex-shrink-0 text-white opacity-60"
+                        aria-hidden
+                    />
+                    <motion.span
+                        initial={false}
+                        animate={{
+                            maxWidth: isExpanded ? 200 : 0,
+                            opacity: isExpanded ? 1 : 0,
+                            marginLeft: isExpanded ? 8 : 0,
+                        }}
+                        transition={{
+                            duration: DURATION,
+                            ease: EASE,
+                            opacity: {
+                                duration: 0.15,
+                                delay: isExpanded ? 0.075 : 0,
+                                ease: EASE,
+                            },
+                        }}
+                        className="min-w-0 flex-1 truncate text-left text-white/90"
+                    >
+                        {displayText}
+                    </motion.span>
+                    <motion.span
+                        initial={false}
+                        animate={{
+                            maxWidth: isExpanded ? 16 : 0,
+                            opacity: isExpanded ? 0.6 : 0,
+                            marginLeft: isExpanded ? 4 : 0,
+                        }}
+                        transition={{ duration: DURATION, ease: EASE }}
+                        className="flex flex-shrink-0 items-center overflow-hidden"
+                        aria-hidden
+                    >
+                        <ChevronDown className="h-4 w-4 text-white" />
+                    </motion.span>
                 </SelectTrigger>
                 <SelectContent className="border-2 border-faintWhite bg-primaryBg text-white [&_svg]:text-white">
                     <SelectItem

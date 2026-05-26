@@ -31,10 +31,10 @@ router.post("/zorgo-events", async (req, res) => {
 	const { eventName, franchiseId, locationId, payload } = parseResult.data;
 
 	try {
-		await emitZorgoEvent(eventName, { 
-			franchiseId: Number(franchiseId), 
-			locationId: locationId != null ? Number(locationId) : undefined, 
-			payload: payload ?? {} 
+		await emitZorgoEvent(eventName, {
+			franchiseId: Number(franchiseId),
+			locationId: locationId != null ? Number(locationId) : undefined,
+			payload: payload ?? {},
 		});
 		res.json({ success: true, eventName, franchiseId, locationId });
 	} catch (err: any) {

@@ -13,7 +13,7 @@ import {
 import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { twMerge } from "tailwind-merge";
-import { Plus, Calendar, Home, Wrench, Filter } from "iconoir-react-native";
+import { Plus, Calendar, Home, Wrench, Filter, Cutlery } from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -27,7 +27,6 @@ import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useIsDefaultFilters, useOrderFilters } from "../hooks/useOrderFilters";
 import { openPhoneInputModal, openOrderFilterModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { SessionStore } from "@zorgo/native/store";
 import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
@@ -473,6 +472,7 @@ export default function BottomNavbar() {
 
 	const onMenu = activePage === "/menu";
 	const onHome = activePage === "/";
+	const onInventory = activePage === "/inventory";
 
 	return (
 		<SafeAreaView edges={["bottom"]} className="bg-darkerBg">
@@ -498,6 +498,13 @@ export default function BottomNavbar() {
 						label="Home"
 						icon={<Home {...NAV_ICON} />}
 						active={onHome}
+						onNavigate={handlePageChange}
+					/>
+					<NavbarNavLink
+						href="/inventory"
+						label="Prep"
+						icon={<Cutlery {...NAV_ICON} />}
+						active={onInventory}
 						onNavigate={handlePageChange}
 					/>
 				</View>

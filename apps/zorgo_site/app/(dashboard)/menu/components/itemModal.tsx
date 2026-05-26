@@ -12,7 +12,7 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
+import { API_BASE_URL, MenuStore, useModalStore, supabase, InventoryStore, type ForecastItem } from "@zorgo";
 import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
@@ -350,6 +350,13 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
+        {originalItem && <BottleneckBadge itemId={originalItem.base_item_id} />}
+
+        <VisibilityPolicyEditor
+          baseItemId={originalItem?.base_item_id}
+          categoryId={originalItem?.category_id}
+          targetName={workingItem.name || "this item"}
+        />
 
         {/* Image Upload Section */}
         {originalItem && (
@@ -698,6 +705,55 @@ function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
         >
           {statusLabel[status]}
         </p>
+      )}
+    </div>
+  );
+}
+
+function BottleneckBadge({ itemId }: { itemId: number }) {
+  const allComponents = MenuStore((s) => s.components);
+  const forecast = InventoryStore((s) => s.forecast);
+
+  const bottleneck = useMemo(() => {
+    const itemComps = (allComponents || []).filter((c) => c.item_id === itemId);
+    if (itemComps.length === 0) return null;
+
+    const forecastByName = new Map<string, ForecastItem>();
+    for (const f of forecast) forecastByName.set(f.name.toLowerCase(), f);
+
+    let worst: ForecastItem | null = null;
+    for (const comp of itemComps) {
+      const f = forecastByName.get(comp.name.toLowerCase());
+      if (!f) continue;
+      if (!worst || (f.hoursUntilEmpty !== null && (worst.hoursUntilEmpty === null || f.hoursUntilEmpty < worst.hoursUntilEmpty))) {
+        worst = f;
+      }
+    }
+    return worst;
+  }, [allComponents, forecast, itemId]);
+
+  if (!bottleneck) return null;
+
+  const formatH = (h: number | null) => {
+    if (h === null) return "—";
+    if (h === 0) return "Out now";
+    if (h < 24) return `${h.toFixed(1)}h left`;
+    return `${(h / 24).toFixed(1)}d left`;
+  };
+
+  const colorClass = bottleneck.status === "red"
+    ? "border-red-200 bg-red-50 text-red-700"
+    : bottleneck.status === "yellow"
+      ? "border-amber-200 bg-amber-50 text-amber-700"
+      : "border-emerald-200 bg-emerald-50 text-emerald-700";
+
+  return (
+    <div className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${colorClass}`}>
+      <span className="font-medium">
+        {bottleneck.status === "green" ? "Stock OK" : `${bottleneck.name} — ${formatH(bottleneck.hoursUntilEmpty)}`}
+      </span>
+      {bottleneck.status !== "green" && (
+        <span className="inline-flex h-2 w-2 rounded-full bg-current" />
       )}
     </div>
   );

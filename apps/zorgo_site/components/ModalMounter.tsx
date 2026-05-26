@@ -16,6 +16,9 @@ import { PromotionModal } from "@/app/(dashboard)/promotions/components/Promotio
 import { BlastModal } from "@/app/(dashboard)/promotions/components/BlastModal";
 import { PromoMessageModal } from "@/app/(dashboard)/promotions/components/PromoMessageModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { AddComponentModal } from "@/app/(dashboard)/components/components/AddComponentModal";
+import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
+import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
 import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
@@ -51,6 +54,9 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     BLAST_MODAL: BlastModal,
     PROMO_MESSAGE_MODAL: PromoMessageModal,
     COMPONENT_MODAL: ComponentModal,
+    ADD_COMPONENT_MODAL: AddComponentModal,
+    INGREDIENT_MODAL: IngredientModal,
+    ADD_INGREDIENT_MODAL: AddIngredientModal,
     LOCATION_MODAL: LocationModal,
     CONFIRMATION_MODAL: ConfirmationModal,
     ORDER_PREVIEW_MODAL: OrderPreviewModal,
@@ -117,11 +123,31 @@ export function openPromoMessageModal(message: MessageResult) {
 }
 
 export function openComponentModal(component?: Component) {
-    console.log("opening component modal with component:", component);
     useModalStore.getState().openModal({
         type: "COMPONENT_MODAL",
         props: { component },
     });
+}
+
+export function openIngredientModal(ingredientId: number, name: string) {
+	useModalStore.getState().openModal({
+		type: "INGREDIENT_MODAL",
+		props: { ingredientId, name },
+	});
+}
+
+export function openAddIngredientModal() {
+	useModalStore.getState().openModal({
+		type: "ADD_INGREDIENT_MODAL",
+		props: {},
+	});
+}
+
+export function openAddComponentModal() {
+	useModalStore.getState().openModal({
+		type: "ADD_COMPONENT_MODAL",
+		props: {},
+	});
 }
 
 export function openLocationModal(locationId: number) {
@@ -200,7 +226,7 @@ export function ModalMounter() {
                                 "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
                                 isDevMetricModal
                                     ? "bg-backgroundBlack text-white border border-white/15"
-                                    : "bg-primaryBg text-white border-2 border-faintWhite",
+                                    : "bg-card text-card-foreground",
                             )}
                         >
                             {Component && currentModal && (

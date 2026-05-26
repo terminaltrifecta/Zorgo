@@ -7,6 +7,9 @@ export const ZorgoEventNameSchema = z.enum([
 	"order.placed",
 	"order.completed",
 	"agent.test",
+	"inventory.ingredient_added",
+	"inventory.component_added",
+	"inventory.stock_changed",
 ]);
 export type ZorgoEventName = z.infer<typeof ZorgoEventNameSchema>;
 
@@ -35,6 +38,31 @@ export const ZORGO_EVENT_REGISTRY = {
 			"Manual or automated test event for agent_service skill wiring (dev/staging)",
 		payloadSchema: z.object({
 			note: z.string().optional(),
+		}),
+	},
+	"inventory.ingredient_added": {
+		description:
+			"Fired when a new location_ingredient is created, prompts unit setup",
+		payloadSchema: z.object({
+			location_ingredient_id: z.number(),
+			ingredient_name: z.string(),
+			location_id: z.number(),
+		}),
+	},
+	"inventory.component_added": {
+		description:
+			"Fired when a non-prepped location_component is created, prompts packaging unit setup",
+		payloadSchema: z.object({
+			location_component_id: z.number(),
+			component_name: z.string(),
+			location_id: z.number(),
+		}),
+	},
+	"inventory.stock_changed": {
+		description:
+			"Fired whenever stock changes at a location (order deduction, manual correction, restock)",
+		payloadSchema: z.object({
+			location_id: z.number(),
 		}),
 	},
 } as const satisfies Record<

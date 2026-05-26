@@ -17,6 +17,7 @@ import supabase from "@/lib/supabase";
 import DashboardFilters from "../components/DashboardFilters";
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
+import { InventoryInternalsSection } from "./components/InventoryInternalsSection";
 import {
 	devMutedClass,
 	devSectionClass,
@@ -372,6 +373,13 @@ export default function DeveloperDashboardPage() {
                         franchiseId={franchiseId}
                         locationId={locationId}
                     />
+                </section>
+
+                <section className={devSectionClass}>
+                    <h2 className="mb-4 text-lg font-semibold tracking-tight text-white">
+                        Inventory Internals
+                    </h2>
+                    <InventoryInternalsSection locationId={locationId} />
                 </section>
             </main>
         </div>

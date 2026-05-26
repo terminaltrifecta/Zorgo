@@ -311,6 +311,7 @@ export async function processNewOrder(
 		await insertOrderItems(orderId, order.items, supabase);
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
 
+		// Inventory deduction happens on order completion (payment confirmed), not here.
 		return {
 			...order,
 			order_id: orderId,

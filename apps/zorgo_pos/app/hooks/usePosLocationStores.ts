@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { CashStore, OrderStore } from "@zorgo/native/store";
-import { CartStore, LocationStore } from "@zorgo/universal/store";
+import { CartStore, InventoryStore, LocationStore } from "@zorgo/universal/store";
 
 type LocationId =
   | NonNullable<
@@ -14,6 +14,8 @@ export function usePosLocationStores(locationId: LocationId) {
       OrderStore.getState().start(locationId);
       CartStore.getState().setLocationId(locationId);
       CashStore.getState().initialize(locationId);
+      InventoryStore.getState().fetchStock(locationId);
+      InventoryStore.getState().fetchForecast(locationId);
     } else {
       CartStore.getState().resetOrder();
       CashStore.getState()._reset();

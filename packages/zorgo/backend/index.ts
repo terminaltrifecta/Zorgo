@@ -40,3 +40,11 @@ export {
 
 export { getRecommendations, processRecommendations } from "./recommendation";
 export { resolveRecommendationIdentity } from "./recommendationIdentity";
+
+export {
+	estimateUnitGrams,
+	estimateUnitOptions,
+	estimateServingsPerItem,
+	type UnitEstimate,
+	type ServingsEstimate,
+} from "./inventory/unitEstimator";
