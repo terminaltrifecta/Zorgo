@@ -16,7 +16,7 @@ export default function Navbar({
     onBackPress,
 }: NavbarProps) {
     return (
-        <View className="flex-row items-center justify-between p-4 px-6 bg-darkerBg border-faintWhite">
+        <View className="flex-row items-center justify-between p-4 px-6 bg-primaryBg border-faintWhite border-t-[1px]">
             {/* Left side of navbar */}
             <Pressable onPress={onBackPress}>
                 <ChevronLeft

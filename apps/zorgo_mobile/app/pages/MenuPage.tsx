@@ -93,7 +93,7 @@ export default function MenuPage() {
             ) : (
                 <ScrollView
                     className="flex-1"
-                    contentContainerClassName="gap-10 pb-4"
+                    contentContainerClassName="gap-16 pb-4"
                     showsVerticalScrollIndicator={false}
                 >
                     <Pressable className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6">
@@ -123,7 +123,7 @@ export default function MenuPage() {
                                     </Text>
                                 </View>
                             ) : (
-                                <View className="gap-3">
+                                <View className="gap-4">
                                     {group.items.map((item) => (
                                         <View
                                             key={item.base_item_id}
