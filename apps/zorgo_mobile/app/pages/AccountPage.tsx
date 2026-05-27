@@ -1,5 +1,5 @@
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import { LogOut, UserCircle } from "lucide-react-native";
+import { LogOut, UserCircle, Check } from "lucide-react-native";
 import SessionStore from "@zorgo/native/store/SessionStore";
 import LocationStore from "@zorgo/universal/store/LocationStore";
 import { useState } from "react";
@@ -8,10 +8,11 @@ export default function AccountPage() {
     const user = SessionStore((state) => state.user);
     const signOut = SessionStore((state) => state.signOut);
     const franchises = LocationStore((state) => state.franchises);
+    const selectedFranchiseId = LocationStore((state) => state.franchiseId);
+    const setFranchiseId = LocationStore((state) => state.setFranchiseId);
     const [signingOut, setSigningOut] = useState(false);
 
-    const displayName =
-        franchises[0]?.name ?? user?.email ?? "Signed in";
+    const displayName = user?.email ?? "Signed in";
 
     const handleSignOut = async () => {
         setSigningOut(true);
@@ -22,14 +23,13 @@ export default function AccountPage() {
         }
     };
 
-    return (
-        <View className="gap-6">
-            <Text className="text-white text-4xl font-bold">
-                Account Settings
-            </Text>
-            <View className="gap-2">
-                <Text className="text-white opacity-50 text-xl">Account</Text>
-                <View className="bg-lighterBg rounded-xl p-4 gap-4">
+    // each section of the page
+    const sections = [
+        {
+            // signing out
+            name: "Account",
+            content: (
+                <>
                     <View className="flex-row items-center gap-2">
                         <UserCircle
                             color="white"
@@ -41,14 +41,9 @@ export default function AccountPage() {
                             <Text className="text-white text-xl">
                                 {displayName}
                             </Text>
-                            {user?.email && franchises[0]?.name ? (
-                                <Text className="text-white opacity-50 text-base">
-                                    {user.email}
-                                </Text>
-                            ) : null}
                         </View>
                     </View>
-                    <View className="h-[1px] bg-[rgba(255,255,255,0.1)] w-full" />
+
                     <Pressable
                         className="gap-2 flex-row items-center"
                         onPress={() => void handleSignOut()}
@@ -69,8 +64,61 @@ export default function AccountPage() {
                             Log Out
                         </Text>
                     </Pressable>
+                </>
+            ),
+        },
+
+        // selecting a franchise
+        {
+            name: "Franchise",
+            content: (
+                <>
+                    {franchises.map((franchise, index) => {
+                        const isSelected =
+                            selectedFranchiseId === franchise.franchise_id;
+
+                        return (
+                            <>
+                                <Pressable
+                                    onPress={() =>
+                                        setFranchiseId(franchise.franchise_id)
+                                    }
+                                    style={{ opacity: isSelected ? 1 : 0.5 }}
+                                    key={franchise.franchise_id}
+                                    className="flex-row items-center gap-2 mb-2"
+                                >
+                                    <Text className="text-white text-xl">
+                                        {franchise.name}
+                                    </Text>
+                                    {isSelected && (
+                                        <Check
+                                            color="white"
+                                            strokeWidth={2}
+                                            width={25}
+                                            height={25}
+                                        />
+                                    )}
+                                </Pressable>
+                            </>
+                        );
+                    })}
+                </>
+            ),
+        },
+    ];
+
+    return (
+        <View className="gap-10">
+            {sections.map((section) => (
+                <View className="gap-2" key={section.name}>
+                    <Text className="text-white opacity-50 text-xl">
+                        {section.name}
+                    </Text>
+                    <View className="bg-lighterBg rounded-xl p-4 px-6 gap-4">
+                        {section.content}
+                    </View>
                 </View>
-            </View>
+            ))}
         </View>
     );
 }
