@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useCart } from "../../hooks/useCart";
 
