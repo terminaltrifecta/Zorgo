@@ -46,15 +46,17 @@ async function getGuestCustomerId(supabase: any): Promise<number> {
 	return data.customer_id;
 }
 
-function updateAllowMarketing(customerId:number, allowMarketing:boolean, supabase:any) {
-	supabase
+function updateAllowMarketing(customer:Customer, supabase:any) {
+	
+	if (!customer.allow_marketing) return;
+	
+	const { error } = supabase
 		.from("customers")
-		.update({ allow_marketing: allowMarketing })
-		.eq("customer_id", customerId)
-		.then(({ error }: { error: any }) => {
-			if (error)
-				console.error("[CUSTOMER] Failed to update allow_marketing:", error);
-		});
+		.update({ allow_marketing: customer.allow_marketing })
+		.eq("customer_id", customer.customer_id)
+		.single();
+
+	if (error) throw error;
 }
 
 /**
@@ -71,8 +73,8 @@ export async function getOrCreateCustomerID(
 
 	// Fast path: if we already have a customer_id, use it directly.
 	// This must run before isGuestCustomer() because Supabase-fetched customer
-	if (customerId && customer.allow_marketing === true) {
-		updateAllowMarketing(customerId, true, supabase);
+	if (customerId) {
+		updateAllowMarketing(customer, supabase);
 		return customerId;
 	}
 
@@ -96,8 +98,8 @@ export async function getOrCreateCustomerID(
 		customerId = existingCustomer?.customer_id;
 	}
 
-	if (customerId && customer.allow_marketing === true) {
-		updateAllowMarketing(customerId, true, supabase);
+	if (customerId) {
+		updateAllowMarketing(customer, supabase);
 		return customerId;
 	}
 

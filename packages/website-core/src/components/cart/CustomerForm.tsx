@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useCart } from "../../hooks/useCart";
 
@@ -47,23 +47,16 @@ export interface CustomerFormProps {
 export function CustomerForm({ onValidationChange }: CustomerFormProps) {
 	const t = useCheckoutToneStyles();
 	const { customer, setCustomer } = useCart();
-	const [firstName, setFirstName] = useState("");
-	const [lastName, setLastName] = useState("");
-	const [email, setEmail] = useState("");
-	const [phone, setPhone] = useState("");
+	const [firstName, setFirstName] = useState(customer.first_name ?? "");
+	const [lastName, setLastName] = useState(customer.last_name ?? "");
+	const [email, setEmail] = useState(customer.email ?? "");
+	const [phone, setPhone] = useState(customer.phone ? formatPhoneNumber(customer.phone) : "");
 	const [fieldErrors, setFieldErrors] = useState({
 		firstName: false,
 		lastName: false,
 		email: false,
 		phone: false,
 	});
-
-	useEffect(() => {
-		if (customer.first_name) setFirstName(customer.first_name);
-		if (customer.last_name) setLastName(customer.last_name);
-		if (customer.email) setEmail(customer.email);
-		if (customer.phone) setPhone(formatPhoneNumber(customer.phone));
-	}, []);
 
 	const validationErrors = useMemo(() => {
 		const errs: string[] = [];
