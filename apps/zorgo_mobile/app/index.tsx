@@ -28,7 +28,7 @@ import {
 
 import PageOne from "./pages/PageOne";
 import { useEffect, useState } from "react";
-import AccountPage from "./pages/AccountPage";
+
 import SessionStore from "@zorgo/native/store/SessionStore";
 import { ActivityIndicator } from "react-native";
 import { theme } from "../constants/theme";
@@ -38,6 +38,10 @@ import {
     FranchiseStatusSchema,
 } from "@zorgo/universal/schemas";
 import PermissionPage from "./pages/PermissionPage";
+
+// page imports
+import AccountPage from "./pages/AccountPage";
+import MenuPage from "./pages/MenuPage";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
 
@@ -52,7 +56,7 @@ const pages = [
     {
         name: "Menu",
         icon: <ChefHat color="white" strokeWidth={2} width={30} height={30} />,
-        component: <PageOne />,
+        component: <MenuPage />,
     },
 
     {
@@ -302,10 +306,7 @@ export default function HomeScreen() {
     // Any non-healthy account state is routed to a single access-denied screen.
     if (franchiseStatus !== "healthy") {
         return (
-            <SafeAreaView
-                className="flex-1 bg-primaryBg"
-                style={screenStyle}
-            >
+            <SafeAreaView className="flex-1 bg-primaryBg" style={screenStyle}>
                 <PermissionPage />
             </SafeAreaView>
         );
@@ -315,7 +316,7 @@ export default function HomeScreen() {
     return (
         <View className="flex-1 bg-primaryBg" style={screenStyle}>
             <SafeAreaView edges={["top", "left", "right"]} className="flex-1">
-                <View className="flex-1 p-8">
+                <View className="flex-1 p-8 pb-0">
                     {/* Render currently selected tab content. */}
                     {pages[currentPage].component}
                 </View>

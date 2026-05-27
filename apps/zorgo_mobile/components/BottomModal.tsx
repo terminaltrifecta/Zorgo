@@ -65,7 +65,7 @@ export default function BottomModal({
             <Pressable className="absolute inset-0" onPress={onClose}>
                 <Animated.View
                     style={backdropStyle}
-                    className="absolute inset-0 bg-black/[75]"
+                    className="absolute inset-0 bg-primaryBg/[50%]"
                 />
             </Pressable>
 
