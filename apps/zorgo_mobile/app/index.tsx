@@ -27,14 +27,21 @@ import {
 } from "lucide-react-native";
 
 import PageOne from "./pages/PageOne";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AccountPage from "./pages/AccountPage";
 import SessionStore from "@zorgo/native/store/SessionStore";
 import { ActivityIndicator } from "react-native";
 import { theme } from "../constants/theme";
+import { supabase } from "@zorgo/native/utils/supabase";
+import {
+    FranchiseStatus,
+    FranchiseStatusSchema,
+} from "@zorgo/universal/schemas";
+import PermissionPage from "./pages/PermissionPage";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
 
+// Central tab/page configuration used by both Navbar and BottomModal.
 const pages = [
     {
         name: "Overview",
@@ -103,11 +110,13 @@ const pages = [
 ];
 
 export default function HomeScreen() {
+    // Local UI state for tab selection, modal visibility, and sign-in UX.
     const [currentPage, setCurrentPage] = useState(0);
     const [modalVisible, setModalVisible] = useState(false);
     const [signingIn, setSigningIn] = useState(false);
     const [signInError, setSignInError] = useState<string | null>(null);
 
+    // Auth state comes from the shared native SessionStore.
     const user = SessionStore((state) => state.user);
     const authBootstrapStatus = SessionStore(
         (state) => state.authBootstrapStatus,
@@ -117,9 +126,77 @@ export default function HomeScreen() {
     const insets = useSafeAreaInsets();
     const signedIn = user != null;
     const authLoading =
-        authBootstrapStatus === "loading" ||
-        authBootstrapStatus === "idle";
+        authBootstrapStatus === "loading" || authBootstrapStatus === "idle";
+    // Mirrors site access states; non-healthy users are sent to PermissionPage.
+    const [franchiseStatus, setFranchiseStatus] =
+        useState<FranchiseStatus>("guest");
+    const [statusLoading, setStatusLoading] = useState(false);
 
+    useEffect(() => {
+        // Reset status when user signs out so we don't show stale access data.
+        if (!user?.id) {
+            setFranchiseStatus("guest");
+            setStatusLoading(false);
+            return;
+        }
+
+        let cancelled = false;
+
+        const resolveFranchiseStatus = async () => {
+            setStatusLoading(true);
+            try {
+                // Fast-path: any matching permission row means the account is healthy.
+                const { data: perms, error: permErr } = await supabase
+                    .from("permissions")
+                    .select("id")
+                    .eq("user_id", user.id)
+                    .limit(1);
+
+                if (!permErr && perms && perms.length > 0) {
+                    if (!cancelled) {
+                        setFranchiseStatus("healthy");
+                    }
+                    return;
+                }
+
+                // Otherwise map requests.status to one of the franchise status values.
+                const { data: req, error: reqErr } = await supabase
+                    .from("requests")
+                    .select("status")
+                    .eq("user_id", user.id)
+                    .maybeSingle();
+
+                if (reqErr || !req) {
+                    if (!cancelled) {
+                        setFranchiseStatus("guest");
+                    }
+                    return;
+                }
+
+                const status = FranchiseStatusSchema.parse(req.status);
+                if (!cancelled) {
+                    setFranchiseStatus(status);
+                }
+            } catch {
+                // Default to guest on unexpected errors to keep behavior safe.
+                if (!cancelled) {
+                    setFranchiseStatus("guest");
+                }
+            } finally {
+                if (!cancelled) {
+                    setStatusLoading(false);
+                }
+            }
+        };
+
+        void resolveFranchiseStatus();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.id]);
+
+    // Kicks off OAuth sign-in and surfaces non-cancel errors to the user.
     const handleSignIn = async () => {
         setSignInError(null);
         setSigningIn(true);
@@ -138,6 +215,7 @@ export default function HomeScreen() {
         }
     };
 
+    // Block UI while auth bootstrap runs (session restore, initial auth listener updates).
     if (authLoading) {
         return (
             <SafeAreaView
@@ -149,6 +227,7 @@ export default function HomeScreen() {
         );
     }
 
+    // Unauthenticated users see the sign-in screen.
     if (!signedIn) {
         return (
             <SafeAreaView
@@ -171,7 +250,10 @@ export default function HomeScreen() {
                     className="bg-white rounded-full px-4 py-2 min-w-[220px] items-center"
                     onPress={() => void handleSignIn()}
                     disabled={signingIn}
-                    style={{ opacity: signingIn ? 0.7 : 1, backgroundColor: theme.white }}
+                    style={{
+                        opacity: signingIn ? 0.7 : 1,
+                        backgroundColor: theme.white,
+                    }}
                 >
                     {signingIn ? (
                         <ActivityIndicator color={theme.primaryBg} />
@@ -204,14 +286,42 @@ export default function HomeScreen() {
             </SafeAreaView>
         );
     }
+
+    // Signed-in users wait briefly while we resolve access state.
+    if (statusLoading) {
+        return (
+            <SafeAreaView
+                className="flex-1 items-center justify-center bg-primaryBg"
+                style={screenStyle}
+            >
+                <ActivityIndicator color={theme.white} size="large" />
+            </SafeAreaView>
+        );
+    }
+
+    // Any non-healthy account state is routed to a single access-denied screen.
+    if (franchiseStatus !== "healthy") {
+        return (
+            <SafeAreaView
+                className="flex-1 bg-primaryBg"
+                style={screenStyle}
+            >
+                <PermissionPage />
+            </SafeAreaView>
+        );
+    }
+
+    // Main authenticated app shell.
     return (
         <View className="flex-1 bg-primaryBg" style={screenStyle}>
             <SafeAreaView edges={["top", "left", "right"]} className="flex-1">
                 <View className="flex-1 p-8">
+                    {/* Render currently selected tab content. */}
                     {pages[currentPage].component}
                 </View>
             </SafeAreaView>
 
+            {/* Bottom navigation stays above device safe-area inset. */}
             <View
                 className="bg-darkerBg"
                 style={{
@@ -227,6 +337,7 @@ export default function HomeScreen() {
                 />
             </View>
 
+            {/* Secondary page picker modal opened via Navbar back/menu action. */}
             <BottomModal
                 pages={pages}
                 currentPage={currentPage}
