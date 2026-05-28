@@ -42,6 +42,7 @@ import PermissionPage from "./pages/PermissionPage";
 // page imports
 import AccountPage from "./pages/AccountPage";
 import MenuPage from "./pages/MenuPage";
+import { MenuModalMounter } from "@/components/menu/MenuModalMounter";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
 
@@ -346,6 +347,8 @@ export default function HomeScreen() {
                 visible={modalVisible}
                 onClose={() => setModalVisible(false)}
             />
+
+            <MenuModalMounter />
         </View>
     );
 }

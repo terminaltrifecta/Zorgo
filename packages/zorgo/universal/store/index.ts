@@ -6,6 +6,9 @@ export * from "./CartStore";
 export { default as MenuStore } from "./MenuStore";
 export * from "./MenuStore";
 
+export { default as MenuManagementStore } from "./MenuManagementStore";
+export * from "./MenuManagementStore";
+
 // Order Management
 export { default as OrderStore } from "./OrderStore";
 export * from "./OrderStore";

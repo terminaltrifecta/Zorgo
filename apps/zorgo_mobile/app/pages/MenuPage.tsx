@@ -7,10 +7,15 @@ import {
     Pressable,
 } from "react-native";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Plus } from "lucide-react-native";
+import { Search, Plus, Pencil } from "lucide-react-native";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import LocationStore from "@zorgo/universal/store/LocationStore";
 import { theme } from "../../constants/theme";
+import ComponentIngredientStore from "@zorgo/universal/store/ComponentIngredientStore";
+import {
+    openCategoryModal,
+    openItemModal,
+} from "../../components/menu/menuModalHelpers";
 
 export default function MenuPage() {
     const [searchQuery, setSearchQuery] = useState("");
@@ -34,6 +39,7 @@ export default function MenuPage() {
             if (cancelled) return;
             MenuStore.getState().menuChangeListener();
             MenuStore.getState().promotionsChangeListener();
+            ComponentIngredientStore.getState().start();
             setMenuLoading(false);
         };
 
@@ -96,7 +102,10 @@ export default function MenuPage() {
                     contentContainerClassName="gap-16 pb-4"
                     showsVerticalScrollIndicator={false}
                 >
-                    <Pressable className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6">
+                    <Pressable
+                        className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6"
+                        onPress={() => openCategoryModal()}
+                    >
                         <Plus
                             color="rgba(0,0,0,1)"
                             strokeWidth={3}
@@ -112,9 +121,44 @@ export default function MenuPage() {
                             key={group.category.category_id}
                             className="gap-4"
                         >
-                            <Text className="text-white text-2xl font-semibold">
-                                {group.category.name}
-                            </Text>
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-white text-2xl font-semibold">
+                                    {group.category.name}
+                                </Text>
+                                <View className="flex-row items-center gap-2">
+                                    <Pressable
+                                        className="bg-lighterBg rounded-full p-3"
+                                        onPress={() =>
+                                            openItemModal(
+                                                undefined,
+                                                group.category.category_id,
+                                            )
+                                        }
+                                    >
+                                        <Plus
+                                            color="white"
+                                            strokeWidth={2}
+                                            width={20}
+                                            height={20}
+                                        />
+                                    </Pressable>
+                                    <Pressable
+                                        className="bg-lighterBg rounded-full p-3"
+                                        onPress={() =>
+                                            openCategoryModal(
+                                                group.category.category_id,
+                                            )
+                                        }
+                                    >
+                                        <Pencil
+                                            color="white"
+                                            strokeWidth={2}
+                                            width={20}
+                                            height={20}
+                                        />
+                                    </Pressable>
+                                </View>
+                            </View>
 
                             {group.items.length === 0 ? (
                                 <View className="rounded-xl border border-faintWhite bg-darkerBg/60 p-5">
@@ -125,9 +169,15 @@ export default function MenuPage() {
                             ) : (
                                 <View className="gap-4">
                                     {group.items.map((item) => (
-                                        <View
+                                        <Pressable
                                             key={item.base_item_id}
                                             className="bg-lighterBg rounded-2xl p-4 px-6 gap-1"
+                                            onPress={() =>
+                                                openItemModal(
+                                                    item.base_item_id,
+                                                    group.category.category_id,
+                                                )
+                                            }
                                         >
                                             <Text className="text-white text-xl font-medium capitalize">
                                                 {item.name}
@@ -138,7 +188,7 @@ export default function MenuPage() {
                                                     ? ""
                                                     : "s"}
                                             </Text>
-                                        </View>
+                                        </Pressable>
                                     ))}
                                 </View>
                             )}
