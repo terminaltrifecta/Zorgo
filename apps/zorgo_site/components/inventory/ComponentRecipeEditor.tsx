@@ -16,6 +16,11 @@ import { Input as ShadInput } from "@/components/ui/input";
 type RecipeRow = { ingredientId: number; name: string; gramsPerServing: number };
 type IngredientChoice = { id: number; name: string };
 
+const FIELD =
+	"rounded-xl bg-lighterBg border-2 border-transparent text-white placeholder:text-white/40 focus:border-faintWhite";
+const ROW = "rounded-xl border border-faintWhite bg-lighterBg/60 p-3";
+const PRIMARY_BTN = "bg-white text-primaryBg hover:opacity-90";
+
 interface Props {
 	componentId: number;
 	componentName: string;
@@ -144,25 +149,22 @@ export function ComponentRecipeEditor({ componentId, componentName, franchiseId 
 	};
 
 	if (loading) {
-		return <p className="text-sm text-neutral-600">Loading recipe…</p>;
+		return <p className="text-sm text-white/60">Loading recipe…</p>;
 	}
 
 	return (
 		<div className="grid gap-3">
 			<div className="flex items-center justify-between gap-3">
-				<p className="text-sm text-neutral-600">
+				<p className="text-sm text-white/60">
 					Link catalog ingredients and grams per serving for deductions.
 				</p>
 				{availableChoices.length > 0 ? (
-					<Select
-						value=""
-						onValueChange={(v) => handleAdd(parseInt(v, 10))}
-					>
-						<SelectTrigger className="h-9 w-auto gap-1 text-sm">
+					<Select value="" onValueChange={(v) => handleAdd(parseInt(v, 10))}>
+						<SelectTrigger className="h-9 w-auto gap-1 text-sm border-faintWhite bg-lighterBg text-white">
 							<PlusIcon className="h-4 w-4" />
 							Add ingredient
 						</SelectTrigger>
-						<SelectContent>
+						<SelectContent className="bg-primaryBg border-faintWhite text-white">
 							{availableChoices.map((c) => (
 								<SelectItem key={c.id} value={String(c.id)}>
 									{c.name}
@@ -171,20 +173,17 @@ export function ComponentRecipeEditor({ componentId, componentName, franchiseId 
 						</SelectContent>
 					</Select>
 				) : (
-					<p className="text-xs text-neutral-500">Link ingredients on the Ingredients page first.</p>
+					<p className="text-xs text-white/40">Link ingredients on the Ingredients page first.</p>
 				)}
 			</div>
 
 			{rows.length === 0 ? (
-				<p className="text-sm text-neutral-500">No ingredients linked yet.</p>
+				<p className="text-sm text-white/40">No ingredients linked yet.</p>
 			) : (
 				<div className="grid gap-2">
 					{rows.map((row) => (
-						<div
-							key={row.ingredientId}
-							className="flex items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50/50 p-3"
-						>
-							<span className="flex-1 text-sm font-medium text-neutral-900 truncate">
+						<div key={row.ingredientId} className={`flex items-center gap-3 ${ROW}`}>
+							<span className="flex-1 text-sm font-medium text-white truncate">
 								{row.name}
 							</span>
 							<div className="flex items-center gap-2 shrink-0">
@@ -194,14 +193,14 @@ export function ComponentRecipeEditor({ componentId, componentName, franchiseId 
 									step="1"
 									value={row.gramsPerServing || ""}
 									onChange={(e) => handleGramsChange(row.ingredientId, e.target.value)}
-									className="h-9 w-24 text-center"
+									className={`h-9 w-24 text-center ${FIELD}`}
 									placeholder="g"
 								/>
-								<span className="text-xs text-neutral-500">g/serving</span>
+								<span className="text-xs text-white/50">g/serving</span>
 							</div>
 							<Button
 								onClick={() => handleRemove(row.ingredientId)}
-								className="rounded-md p-2 text-neutral-400 hover:text-red-600 hover:bg-red-50"
+								className="rounded-md p-2 text-white/40 hover:text-red-400 hover:bg-red-950/40"
 							>
 								<Trash2 className="h-4 w-4" />
 							</Button>
@@ -210,13 +209,13 @@ export function ComponentRecipeEditor({ componentId, componentName, franchiseId 
 				</div>
 			)}
 
-			{error && <p className="text-sm text-red-600">{error}</p>}
+			{error && <p className="text-sm text-red-400">{error}</p>}
 
 			{isModified && (
 				<Button
 					onClick={handleSave}
 					disabled={saving}
-					className="self-start rounded-lg bg-neutral-900 px-4 py-2 text-sm text-white hover:bg-neutral-800 disabled:opacity-50"
+					className={`self-start rounded-xl px-4 py-2 text-sm disabled:opacity-50 ${PRIMARY_BTN}`}
 				>
 					{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save recipe"}
 				</Button>

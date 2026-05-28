@@ -45,13 +45,7 @@ interface PromoMessageModalProps {
     message: MessageResult;
 }
 
-/** Inventory modals use a light shell to match their form fields. */
-const LIGHT_MODAL_TYPES = new Set([
-    "COMPONENT_MODAL",
-    "ADD_COMPONENT_MODAL",
-    "INGREDIENT_MODAL",
-    "ADD_INGREDIENT_MODAL",
-]);
+const LIGHT_MODAL_TYPES = new Set<string>([]);
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     ITEM_MODAL: ItemModal,

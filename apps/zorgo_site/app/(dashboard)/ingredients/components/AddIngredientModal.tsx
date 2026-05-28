@@ -13,6 +13,14 @@ import { useModalStore, LocationStore, InventoryStore, fetchZorgoIngredients, fe
 import type { ZorgoIngredient } from "@zorgo/universal/interfaces";
 import ModalBase from "@/components/ModalBase";
 
+const FIELD =
+	"w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors";
+const COMBO_OPTIONS =
+	"w-[var(--input-width)] border-2 border-faintWhite bg-primaryBg shadow-xl rounded-xl max-h-60 z-[9999] [--anchor-gap:8px] text-white";
+const COMBO_OPTION =
+	"cursor-default items-center rounded-xl px-4 py-3 select-none text-white data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70";
+const LABEL = "text-white/60";
+
 export function AddIngredientModal() {
 	const goBack = useModalStore((state) => state.goBack);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
@@ -84,11 +92,10 @@ export function AddIngredientModal() {
 			saveLabel={saving ? "Saving..." : "Link ingredient"}
 			onSave={handleSave}
 			saveDisabled={!selectedIngredient || saving}
-			variant="light"
 		>
 			<div className="flex flex-col gap-6">
 				<div className="grid gap-2">
-					<label className="text-neutral-800 font-medium">Catalog ingredient</label>
+					<div className={LABEL}>Catalog ingredient</div>
 					<Combobox
 						as="div"
 						className="relative"
@@ -97,30 +104,23 @@ export function AddIngredientModal() {
 						onClose={() => setQuery("")}
 					>
 						<ComboboxInput
-							className="w-full rounded-lg border border-neutral-300 bg-white p-4 text-neutral-900 placeholder:text-neutral-500 outline-none data-[focus]:border-neutral-400 data-[focus]:ring-2 data-[focus]:ring-neutral-200"
+							className={FIELD}
 							aria-label="Ingredient"
 							displayValue={(z: ZorgoIngredient | null) => z?.name ?? ""}
 							onChange={(e) => setQuery(e.target.value)}
 							placeholder="Search catalog (e.g. chicken, rice, cheese)..."
 						/>
-						<ComboboxButton className="group absolute inset-y-0 right-3 flex items-center text-neutral-600">
+						<ComboboxButton className="group absolute inset-y-0 right-3 flex items-center text-white/60">
 							<ChevronDown className="h-5 w-5" />
 						</ComboboxButton>
-						<ComboboxOptions
-							anchor="bottom start"
-							className="w-[var(--input-width)] border border-neutral-200 bg-white text-neutral-900 shadow-xl rounded-lg max-h-60 z-[9999] [--anchor-gap:8px]"
-						>
+						<ComboboxOptions anchor="bottom start" className={COMBO_OPTIONS}>
 							{filtered.length === 0 && query !== "" ? (
-								<div className="relative cursor-default select-none p-4 text-neutral-500">
+								<div className="relative cursor-default select-none p-4 text-white/50">
 									Nothing found in the catalog. Prep recipes like proteins or sauces should be created as Components instead.
 								</div>
 							) : (
 								filtered.map((z) => (
-									<ComboboxOption
-										key={z.id}
-										value={z}
-										className="cursor-default items-center rounded-md px-4 py-3 select-none text-neutral-900 data-[selected]:bg-rose-50 data-[focus]:bg-neutral-100"
-									>
+									<ComboboxOption key={z.id} value={z} className={COMBO_OPTION}>
 										{z.name}
 									</ComboboxOption>
 								))
@@ -129,10 +129,10 @@ export function AddIngredientModal() {
 					</Combobox>
 				</div>
 
-				{error && <p className="text-sm text-red-500">{error}</p>}
+				{error && <p className="text-sm text-red-400">{error}</p>}
 
 				{!locationId && (
-					<p className="text-sm text-neutral-600">Select a location first to link an ingredient.</p>
+					<p className="text-sm text-white/60">Select a location first to link an ingredient.</p>
 				)}
 			</div>
 		</ModalBase>

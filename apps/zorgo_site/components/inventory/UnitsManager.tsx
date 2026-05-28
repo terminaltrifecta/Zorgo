@@ -14,7 +14,11 @@ interface Props {
 	itemName?: string;
 }
 
-const FIELD = "bg-white text-neutral-900 border-neutral-300 placeholder:text-neutral-500";
+const FIELD =
+	"rounded-xl bg-lighterBg border-2 border-transparent text-white placeholder:text-white/40 focus:border-faintWhite";
+const OUTLINE_BTN =
+	"!border-faintWhite !bg-lighterBg !text-white hover:!bg-lighterBg/80 hover:!text-white h-7 px-2 text-xs";
+const PRIMARY_BTN = "bg-white text-primaryBg hover:opacity-90";
 
 export function UnitsManager({ target, locationId, itemName }: Props) {
 	const [units, setUnits] = useState<UnitOption[]>([]);
@@ -80,46 +84,50 @@ export function UnitsManager({ target, locationId, itemName }: Props) {
 	if (loading) return null;
 
 	return (
-		<div className="flex flex-col gap-2 rounded-lg border border-neutral-200 bg-white p-3">
+		<div className="flex flex-col gap-2 rounded-xl border border-faintWhite bg-lighterBg/60 p-3">
 			<div className="flex items-center justify-between">
-				<p className="text-sm font-medium text-neutral-900">Units</p>
+				<p className="text-sm font-medium text-white">Units</p>
 				{!adding && (
-					<Button size="sm" variant="outline" className="h-7 px-2 text-xs gap-1" onClick={() => setAdding(true)}>
+					<Button size="sm" variant="outline" className={`gap-1 ${OUTLINE_BTN}`} onClick={() => setAdding(true)}>
 						<Plus className="h-3 w-3" /> Add
 					</Button>
 				)}
 			</div>
 
 			{units.length === 0 && !adding ? (
-				<p className="text-xs text-neutral-600">No units yet.</p>
+				<p className="text-xs text-white/50">No units yet.</p>
 			) : (
-				<div className="flex flex-col divide-y divide-neutral-100">
+				<div className="flex flex-col divide-y divide-faintWhite">
 					{units.map((u) => (
 						<div key={u.id} className="flex items-center justify-between py-1.5 gap-2">
 							<div className="flex items-center gap-2 min-w-0">
-								<span className="text-sm text-neutral-900 truncate">{u.name}</span>
-								<span className="text-xs text-neutral-500 tabular-nums">{u.grams_per_unit}g</span>
+								<span className="text-sm text-white truncate">{u.name}</span>
+								<span className="text-xs text-white/50 tabular-nums">{u.grams_per_unit}g</span>
 								{u.source === "ai_suggested" && (
-									<span className="inline-flex items-center gap-0.5 text-[10px] text-violet-700 bg-violet-100 rounded px-1 py-0.5">
+									<span className="inline-flex items-center gap-0.5 text-[10px] text-violet-300 bg-violet-950/50 border border-violet-500/30 rounded px-1 py-0.5">
 										<Sparkles className="h-2.5 w-2.5" /> AI
 									</span>
 								)}
 							</div>
 							<div className="flex items-center gap-1">
 								{u.is_default ? (
-									<span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-100 rounded px-1.5 py-0.5">
+									<span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 rounded px-1.5 py-0.5">
 										<Check className="h-3 w-3" /> default
 									</span>
 								) : (
 									<>
-										<Button size="sm" variant="ghost" className="h-7 px-2 text-xs"
+										<Button
+											size="sm"
+											variant="ghost"
+											className="h-7 px-2 text-xs text-white/70 hover:text-white hover:bg-lighterBg"
 											disabled={busyId === u.id}
-											onClick={() => handleSetDefault(u.id)}>
+											onClick={() => handleSetDefault(u.id)}
+										>
 											Set default
 										</Button>
 										<button
 											type="button"
-											className="text-neutral-400 hover:text-red-600 disabled:opacity-50 p-1"
+											className="text-white/40 hover:text-red-400 disabled:opacity-50 p-1"
 											disabled={busyId === u.id}
 											onClick={() => handleDelete(u.id)}
 											aria-label="Delete unit"
@@ -135,7 +143,7 @@ export function UnitsManager({ target, locationId, itemName }: Props) {
 			)}
 
 			{adding && (
-				<div className="flex flex-col gap-2 pt-2 border-t border-neutral-100">
+				<div className="flex flex-col gap-2 pt-2 border-t border-faintWhite">
 					{itemName && (
 						<AIGuessUnit
 							itemName={itemName}
@@ -151,13 +159,13 @@ export function UnitsManager({ target, locationId, itemName }: Props) {
 					<Input className={FIELD} placeholder='Unit name (e.g. "case", "head")' value={name} onChange={(e) => setName(e.target.value)} />
 					<Input className={FIELD} type="number" min={1} step="any" placeholder="Grams per unit" value={grams} onChange={(e) => setGrams(e.target.value)} />
 					<div className="flex gap-2">
-						<Button size="sm" className="flex-1 bg-neutral-900 text-white hover:bg-neutral-800" onClick={handleAdd}>Save</Button>
-						<Button size="sm" variant="outline" className="flex-1" onClick={resetAdd}>Cancel</Button>
+						<Button size="sm" className={`flex-1 ${PRIMARY_BTN}`} onClick={handleAdd}>Save</Button>
+						<Button size="sm" variant="outline" className={`flex-1 ${OUTLINE_BTN}`} onClick={resetAdd}>Cancel</Button>
 					</div>
 				</div>
 			)}
 
-			{error && <p className="text-xs text-red-600">{error}</p>}
+			{error && <p className="text-xs text-red-400">{error}</p>}
 		</div>
 	);
 }
