@@ -74,7 +74,7 @@ export async function getOrCreateCustomerID(
 			.from("customers")
 			.update({ allow_marketing: customer.allow_marketing ?? false })
 			.eq("customer_id", customerId)
-			.then(({ error }) => {
+			.then(({ error }: { error: import("@supabase/supabase-js").PostgrestError | null }) => {
 				if (error)
 					console.error("[CUSTOMER] Failed to update allow_marketing:", error);
 			});

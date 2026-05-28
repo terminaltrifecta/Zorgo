@@ -120,6 +120,7 @@ interface InventoryState {
 	loadComponents: () => Promise<void>;
 	addComponent: (component: Component) => Promise<Component | null>;
 	updateComponent: (component: Component) => Promise<Component | null>;
+	deleteComponent: (componentId: number) => Promise<boolean>;
 }
 
 const useInventoryStore = create<InventoryState>()(
