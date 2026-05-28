@@ -66,6 +66,7 @@ export function AddIngredientModal() {
 			saveLabel={saving ? "Saving..." : "Link ingredient"}
 			onSave={handleSave}
 			saveDisabled={!selectedIngredient || saving}
+			variant="light"
 		>
 			<div className="flex flex-col gap-6">
 				<div className="grid gap-2">

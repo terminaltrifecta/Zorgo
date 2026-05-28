@@ -78,6 +78,7 @@ export function AddComponentModal() {
 			saveLabel={saving ? "Saving..." : "Start tracking"}
 			onSave={handleSave}
 			saveDisabled={!selected || saving}
+			variant="light"
 		>
 			<div className="flex flex-col gap-6">
 				<div className="grid gap-2">

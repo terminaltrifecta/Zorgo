@@ -168,6 +168,7 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 			saveLabel="Close"
 			onSave={goBack}
 			onDelete={locationIngredientId ? handleDelete : undefined}
+			variant="light"
 		>
 			<div className="flex flex-col gap-6 overflow-y-auto no-scrollbar flex-1">
 				{realLocations.length > 1 ? (

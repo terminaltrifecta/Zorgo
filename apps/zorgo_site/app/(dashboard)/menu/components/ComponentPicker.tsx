@@ -12,6 +12,7 @@ import {
 import { Loader2, PlusIcon, Search, X } from "lucide-react";
 import type { Component } from "@zorgo";
 import { InventoryStore } from "@zorgo";
+import { ServingsHelpInfo } from "@/components/inventory/ServingsHelpInfo";
 
 /* -------------------------------------------------------------------------- */
 /*                                   Types                                    */
@@ -165,6 +166,9 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
         <p className="text-white/40 text-sm">No components added yet.</p>
       ) : (
         <div className="grid gap-2">
+          <div className="flex items-center justify-end gap-2 pr-12">
+            <ServingsHelpInfo variant="dark" />
+          </div>
           {components.map((component) => (
             <div
               key={component.id}
@@ -174,7 +178,6 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
                 {component.name}
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-white/50 text-sm">Servings</span>
                 <Input
                   type="number"
                   min="0"

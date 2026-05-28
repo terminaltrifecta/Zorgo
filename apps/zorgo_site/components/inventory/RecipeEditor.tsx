@@ -6,6 +6,7 @@ import { Loader2, Trash2 } from "lucide-react";
 import { fetchItemRecipe, saveItemRecipe } from "@zorgo";
 import type { ItemRecipeRow, RecipeComponentChoice } from "@zorgo/universal/interfaces";
 import { AIGuessServings } from "./AIGuessServings";
+import { ServingsHelpInfo } from "./ServingsHelpInfo";
 
 interface Props {
 	itemId: number | undefined;
@@ -127,12 +128,14 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 	return (
 		<div className="grid gap-4">
 			<div className="grid gap-2">
-				<h2 className="font-bold text-xl">Inventory recipe</h2>
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<h2 className="font-bold text-xl">Inventory recipe</h2>
+					<ServingsHelpInfo variant="dark" iconOnly />
+				</div>
 				<p className="text-sm text-white/60">
-					How much of each prep component one {itemName || "item"} uses. Start at{" "}
-					<strong className="font-semibold text-white/80">1</strong> (one full component
-					serving per item). The system refines these overnight from real depletion data
-					after you correct stock counts.
+					How much of each prep component one {itemName || "item"} uses. Enter your
+					portion count per component below — start at{" "}
+					<strong className="font-semibold text-white/80">1</strong> if unsure.
 				</p>
 			</div>
 
@@ -158,7 +161,7 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 									<div className="flex-1 min-w-0 pt-1">
 										<p className="text-sm font-medium text-white truncate">{r.componentName}</p>
 										<p className="text-[11px] text-white/50">
-											component servings per {itemName || "item"}
+											portions per {itemName || "item"}
 										</p>
 									</div>
 									<input

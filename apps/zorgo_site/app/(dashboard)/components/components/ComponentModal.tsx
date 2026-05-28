@@ -130,6 +130,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 			onSave={handleSave}
 			saveDisabled={!isValid}
 			onDelete={!isNew && selectedLocation ? handleDelete : undefined}
+			variant="light"
 		>
 			<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto no-scrollbar">
 				<div className="grid gap-2">
