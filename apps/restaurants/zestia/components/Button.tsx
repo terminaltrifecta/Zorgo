@@ -11,10 +11,10 @@ export default function Button({ text, url, size = 'default', variant = 'primary
     };
 
     const variants = {
-        primary: 'bg-[#D91418] text-white border-[#D91418] hover:bg-[#A30F12] hover:border-[#A30F12] drop-shadow-xl',
-        outline: 'bg-transparent text-[#D91418] border-[#D91418] hover:bg-[#D91418] hover:text-white',
+        primary: 'bg-zestiaRed-500 text-white border-zestiaRed-500 hover:bg-zestiaRed-600 hover:border-zestiaRed-600 drop-shadow-xl',
+        outline: 'bg-transparent text-zestiaRed-500 border-zestiaRed-500 hover:bg-zestiaRed-500 hover:text-white',
         // white outline — used in red-background sections
-        ghost: 'bg-transparent text-white border-white hover:bg-white hover:text-[#D91418]',
+        ghost: 'bg-transparent text-white border-white hover:bg-white hover:text-zestiaRed-500',
     };
 
     const classes = `${base} ${sizes[size]} ${variants[variant]}`;
