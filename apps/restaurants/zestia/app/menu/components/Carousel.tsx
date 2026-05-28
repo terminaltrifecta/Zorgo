@@ -2,8 +2,8 @@
 import { useRef } from "react"
 import { useRouter } from "next/navigation"
 import ItemCard from "./ItemCard"
-import { menuItemNameToSlug } from "@zorgo"
-import type { MenuItem } from "@zorgo-website-core"
+import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs"
+import { MenuItem } from "@zorgo-website-core/src"
 
 export type CarouselItem = Pick<MenuItem, "name"> & {
     ingredients: string;

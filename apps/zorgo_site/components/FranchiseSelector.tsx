@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { LocationStore } from "@zorgo";
 import {
     Select,
@@ -7,13 +9,33 @@ import {
     SelectItem,
     SelectTrigger,
 } from "@/components/ui/select";
-import { Building2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Building2, ChevronDown } from "lucide-react";
 
 interface FranchiseSelectorProps {
     isExpanded: boolean;
+    /** When false (e.g. mobile drawer closed), force the menu closed so portaled content does not linger. Omit on desktop. */
+    shellOpen?: boolean;
+    onOpenChange?: (open: boolean) => void;
 }
 
-export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
+const EASE = [0.4, 0, 0.2, 1] as const;
+const DURATION = 0.2;
+
+export function FranchiseSelector({
+    isExpanded,
+    shellOpen,
+    onOpenChange,
+}: FranchiseSelectorProps) {
+    const [selectOpen, setSelectOpen] = useState(false);
+
+    useEffect(() => {
+        if (shellOpen === false) {
+            setSelectOpen(false);
+            onOpenChange?.(false);
+        }
+    }, [shellOpen, onOpenChange]);
+
     const franchises = LocationStore((state) => state.franchises);
     const franchiseId = LocationStore((state) => state.franchiseId);
     const setFranchiseId = LocationStore((state) => state.setFranchiseId);
@@ -35,8 +57,13 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
             : "All Franchises";
 
     return (
-        <div className="mt-auto px-3 pb-4 border-t border-gray-100 pt-4">
+        <div className="px-2">
             <Select
+                open={selectOpen}
+                onOpenChange={(open) => {
+                    setSelectOpen(open);
+                    onOpenChange?.(open);
+                }}
                 value={selectValue}
                 onValueChange={async (value) => {
                     if (value === "all") {
@@ -66,23 +93,66 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
                 }}
             >
                 <SelectTrigger
-                    className={`w-full h-9 transition-all ${
-                        isExpanded
-                            ? "opacity-100"
-                            : "opacity-0 pointer-events-none"
-                    }`}
+                    className={cn(
+                        "flex h-9 w-full items-center overflow-hidden rounded-lg border border-faintWhite bg-transparent text-sm font-medium text-white shadow-none",
+                        "transition-[padding,background-color] duration-200",
+                        "hover:bg-lighterBg data-[state=open]:bg-transparent",
+                        "focus:ring-0 focus:ring-offset-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-faintWhite",
+                        "[&>svg:last-child]:hidden",
+                        isExpanded ? "px-2.5" : "justify-center px-0",
+                    )}
+                    aria-label={isExpanded ? undefined : "Select franchise"}
                 >
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                        <Building2 className="h-4 w-4 text-gray-500 flex-shrink-0" />
-                        <span className="text-sm truncate">{displayText}</span>
-                    </div>
+                    <Building2
+                        className="h-5 w-5 flex-shrink-0 text-white opacity-60"
+                        aria-hidden
+                    />
+                    <motion.span
+                        initial={false}
+                        animate={{
+                            maxWidth: isExpanded ? 200 : 0,
+                            opacity: isExpanded ? 1 : 0,
+                            marginLeft: isExpanded ? 8 : 0,
+                        }}
+                        transition={{
+                            duration: DURATION,
+                            ease: EASE,
+                            opacity: {
+                                duration: 0.15,
+                                delay: isExpanded ? 0.075 : 0,
+                                ease: EASE,
+                            },
+                        }}
+                        className="min-w-0 flex-1 truncate text-left text-white/90"
+                    >
+                        {displayText}
+                    </motion.span>
+                    <motion.span
+                        initial={false}
+                        animate={{
+                            maxWidth: isExpanded ? 16 : 0,
+                            opacity: isExpanded ? 0.6 : 0,
+                            marginLeft: isExpanded ? 4 : 0,
+                        }}
+                        transition={{ duration: DURATION, ease: EASE }}
+                        className="flex flex-shrink-0 items-center overflow-hidden"
+                        aria-hidden
+                    >
+                        <ChevronDown className="h-4 w-4 text-white" />
+                    </motion.span>
                 </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="all">All Franchises</SelectItem>
+                <SelectContent className="border-2 border-faintWhite bg-primaryBg text-white [&_svg]:text-white">
+                    <SelectItem
+                        value="all"
+                        className="cursor-pointer rounded-md py-2.5 text-white focus:bg-lighterBg focus:text-white data-[highlighted]:bg-lighterBg data-[highlighted]:text-white"
+                    >
+                        All Franchises
+                    </SelectItem>
                     {franchises.map((franchise) => (
                         <SelectItem
                             key={franchise.franchise_id}
                             value={franchise.franchise_id.toString()}
+                            className="cursor-pointer rounded-md py-2.5 text-white focus:bg-lighterBg focus:text-white data-[highlighted]:bg-lighterBg data-[highlighted]:text-white"
                         >
                             {franchise.name}
                         </SelectItem>

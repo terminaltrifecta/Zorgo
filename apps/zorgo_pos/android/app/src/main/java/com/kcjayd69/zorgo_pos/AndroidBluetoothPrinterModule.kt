@@ -174,6 +174,7 @@ class AndroidBluetoothPrinterModule(private val reactContext: ReactApplicationCo
     promise.resolve(result)
   }
 
+  @SuppressLint("MissingPermission")
   private fun toArray(devices: List<BluetoothDevice>): WritableArray {
     val arr = Arguments.createArray()
     devices.forEach { d ->

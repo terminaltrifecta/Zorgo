@@ -16,7 +16,7 @@ export function RecommendationPanel({ urlResolver }: RecommendationPanelProps) {
 
 	return (
 		<section aria-label="Recommended items">
-			<div className="flex pb-4 hide-scrollbar grid grid-cols-5 gap-4">
+			<div className="flex flex-col md:flex-row pb-4 hide-scrollbar gap-4 justify-center mx-auto">
 				{recommendations.map((rec, i) => (
 					<div key={`${rec.base_item_id}-${i}`} className="">
 						<RecommendationCard

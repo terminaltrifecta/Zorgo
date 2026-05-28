@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { SupabaseClient, RealtimeChannel } from "@supabase/supabase-js";
-import { supabase as universalSupabase } from "../utils/supabase";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { supabase } from "../utils/supabase";
 import type {
 	AlertPage,
 	AlertResponsePath,
@@ -36,10 +36,7 @@ interface AgentAlertState {
 	loading: boolean;
 	error: string | null;
 	channel: RealtimeChannel | null;
-	supabaseClient: SupabaseClient;
 	filters: AlertFilters | null;
-
-	setSupabaseClient: (client: SupabaseClient) => void;
 
 	fetchAlerts: (
 		franchiseId: number,
@@ -85,24 +82,20 @@ function alertMatchesFilters(alert: AgentAlert, filters: AlertFilters): boolean 
 const useAgentAlertStore = create<AgentAlertState>()(
 	devtools(
 		(set, get) => ({
-			alerts: [],
-			loading: false,
-			error: null,
-			channel: null,
-			supabaseClient: universalSupabase,
-			filters: null,
+		alerts: [],
+		loading: false,
+		error: null,
+		channel: null,
+		filters: null,
 
-			setSupabaseClient: (client) => set({ supabaseClient: client }),
-
-			fetchAlerts: async (franchiseId, locationId, channel) => {
+		fetchAlerts: async (franchiseId, locationId, channel) => {
 				set({
 					loading: true,
 					error: null,
 					filters: { franchiseId, locationId, channel },
 				});
 
-				let query = get()
-					.supabaseClient.from("agent_alerts")
+				let query = supabase.from("agent_alerts")
 					.select("*")
 					.eq("franchise_id", franchiseId)
 					.in("status", ["pending", "seen"])
@@ -131,14 +124,13 @@ const useAgentAlertStore = create<AgentAlertState>()(
 			subscribe: (franchiseId, locationId, channel) => {
 				const existing = get().channel;
 				if (existing) {
-					get().supabaseClient.removeChannel(existing);
+					supabase.removeChannel(existing);
 				}
 
 				const filters: AlertFilters = { franchiseId, locationId, channel };
 				set({ filters });
 
-				const ch = get()
-					.supabaseClient.channel(`agent-alerts:${franchiseId}`)
+				const ch = supabase.channel(`agent-alerts:${franchiseId}`)
 					.on("broadcast", { event: "new-alert" }, (payload) => {
 						const alert = payload.payload as AgentAlert;
 						const currentFilters = get().filters;
@@ -159,7 +151,7 @@ const useAgentAlertStore = create<AgentAlertState>()(
 			unsubscribe: () => {
 				const ch = get().channel;
 				if (ch) {
-					get().supabaseClient.removeChannel(ch);
+					supabase.removeChannel(ch);
 					set({ channel: null, filters: null });
 				}
 			},
@@ -213,8 +205,8 @@ const useAgentAlertStore = create<AgentAlertState>()(
 			},
 
 			markSeen: async (alertId) => {
-				const { error } = await get()
-					.supabaseClient.from("agent_alerts")
+				const { error } = await supabase
+					.from("agent_alerts")
 					.update({ status: "seen" })
 					.eq("id", alertId)
 					.eq("status", "pending");

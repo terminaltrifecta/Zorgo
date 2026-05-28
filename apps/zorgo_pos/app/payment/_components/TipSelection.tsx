@@ -1,89 +1,181 @@
-import { useState } from "react";
-import { View, Text, Pressable } from "react-native";
-import { twMerge } from "tailwind-merge";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { View, Pressable, TextInput, Text, type ViewStyle } from "react-native";
 import useCartStore from "@zorgo/universal/store/CartStore";
-import { openCustomAmountModal } from "../../components/ModalMounter";
+import { twMerge } from "tailwind-merge";
 
 interface TipSelectionProps {
-    subtotal: number; // in cents
+	subtotal: number;
 }
 
+type PresetKey = "10" | "15" | "20";
+
 export default function TipSelection({ subtotal }: TipSelectionProps) {
-    const [tipPercent, setTipPercent] = useState(0); // Default to no tip
-    const setTip = useCartStore((state) => state.setTip);
+	const setTip = useCartStore((state) => state.setTip);
+	const inputRef = useRef<TextInput>(null);
 
-    // Convert subtotal from cents to dollars for display
-    const subtotalDollars = subtotal / 100;
+	const [presetKey, setPresetKey] = useState<PresetKey | null>(null);
+	const [customInput, setCustomInput] = useState("");
+	const [customFocused, setCustomFocused] = useState(false);
 
-    const handleCustomTip = (tipAmount: number) => {
-        const tipAmountCents = Math.round(tipAmount * 100);
-        const percent = tipAmount / subtotalDollars;
-        setTipPercent(percent);
-        setTip(tipAmountCents);
-    };
+	const applyTipCents = useCallback(
+		(cents: number) => {
+			setTip(Math.max(0, Math.round(cents)));
+		},
+		[setTip],
+	);
 
-    const confirmTip = (percent: number, tipAmountCents?: number) => {
-        setTipPercent(percent);
-        // Calculate tip amount in cents if not provided
-        const tipCents = tipAmountCents ?? Math.round(subtotal * percent);
-        setTip(tipCents);
-    };
+	const tipForPercent = (pct: number) =>
+		Math.round((subtotal * pct) / 100);
 
-    const tipOptions = [
-        { percent: 0.2, label: "20%" },
-        { percent: 0.15, label: "15%" },
-        { percent: 0.1, label: "10%" },
-    ];
+	useEffect(() => {
+		if (presetKey == null) return;
+		const pct = presetKey === "10" ? 10 : presetKey === "15" ? 15 : 20;
+		applyTipCents(tipForPercent(pct));
+	}, [subtotal, presetKey, applyTipCents]);
 
-    return (
-        <>
-            <Text className="text-white text-center text-2xl opacity-75">
-                Choose an amount to tip.
-            </Text>
-            <View className="flex-row justify-center gap-3 w-3/4 mx-auto">
-                {tipOptions.map((option) => (
-                    <Pressable
-                        key={option.percent}
-                        onPress={() => confirmTip(option.percent)}
-                        className={twMerge(
-                            "flex-1 bg-primaryBg rounded-xl py-8 border-2 border-faintWhite items-center justify-center",
-                            tipPercent === option.percent && "bg-lighterBg",
-                        )}
-                        style={{ elevation: 10 }}
-                    >
-                        <Text className="text-3xl font-semibold text-white">
-                            {option.label}
-                        </Text>
-                        <Text className="text-2xl text-white opacity-50">
-                            ${(subtotalDollars * option.percent).toFixed(2)}
-                        </Text>
-                    </Pressable>
-                ))}
+	const handlePresetPress = (key: PresetKey) => {
+		if (presetKey === key) {
+			setPresetKey(null);
+			applyTipCents(0);
+		} else {
+			setPresetKey(key);
+			setCustomInput("");
+			const pct = key === "10" ? 10 : key === "15" ? 15 : 20;
+			applyTipCents(tipForPercent(pct));
+		}
+	};
 
-                <Pressable
-                    onPress={() =>
-                        openCustomAmountModal(
-                            handleCustomTip,
-                            "Enter tip amount...",
-                        )
-                    }
-                    className={twMerge(
-                        "flex-1 bg-primaryBg rounded-xl py-8 border-2 border-faintWhite items-center justify-center",
-                        ![0.2, 0.15, 0.1, 0].includes(tipPercent) &&
-                            "bg-lighterBg",
-                    )}
-                    style={{ elevation: 10 }}
-                >
-                    <Text className="text-3xl font-semibold text-white">
-                        Custom
-                    </Text>
-                    {![0.2, 0.15, 0.1, 0].includes(tipPercent) && (
-                        <Text className="text-2xl text-white opacity-50">
-                            ${(subtotalDollars * tipPercent).toFixed(2)}
-                        </Text>
-                    )}
-                </Pressable>
-            </View>
-        </>
-    );
+	const handleCustomChange = (raw: string) => {
+		const val = raw.startsWith("$") ? raw.slice(1) : raw;
+		const sanitized = val
+			.replace(/[^0-9.]/g, "")
+			.replace(/(\..*?)\..*/g, "$1")
+			.replace(/(\.\d{2})\d+/g, "$1");
+		setCustomInput(sanitized);
+		setPresetKey(null);
+		if (sanitized === "" || sanitized === ".") {
+			applyTipCents(0);
+			return;
+		}
+		const n = parseFloat(sanitized);
+		if (!Number.isNaN(n)) {
+			applyTipCents(Math.round(n * 100));
+		}
+	};
+
+	const handleCustomBlur = () => {
+		setCustomFocused(false);
+		const n = parseFloat(customInput);
+		if (!customInput || Number.isNaN(n) || n === 0) {
+			setCustomInput("");
+			applyTipCents(0);
+		} else {
+			setCustomInput(n.toFixed(2));
+		}
+	};
+
+	const presets: { key: PresetKey; pct: number }[] = [
+		{ key: "10", pct: 10 },
+		{ key: "15", pct: 15 },
+		{ key: "20", pct: 20 },
+	];
+
+	const isCustomSelected = presetKey === null && customInput !== "";
+	const displayValue = customInput ? `$${customInput}` : "";
+
+	return (
+		<View className="w-full gap-3">
+			<View className="flex-row gap-3 w-full">
+				{presets.slice(0, 2).map(({ key, pct }) => {
+					const cents = tipForPercent(pct);
+					return (
+						<TipBtn
+							key={key}
+							amount={`$${(cents / 100).toFixed(2)}`}
+							pct={pct}
+							selected={presetKey === key}
+							onPress={() => handlePresetPress(key)}
+						/>
+					);
+				})}
+			</View>
+
+			<View className="flex-row gap-3 w-full">
+				{presets.slice(2).map(({ key, pct }) => {
+					const cents = tipForPercent(pct);
+					return (
+						<TipBtn
+							key={key}
+							amount={`$${(cents / 100).toFixed(2)}`}
+							pct={pct}
+							selected={presetKey === key}
+							onPress={() => handlePresetPress(key)}
+						/>
+					);
+				})}
+
+				<Pressable
+					className={twMerge(
+						"rounded-xl py-5 border-2 items-center justify-center active:opacity-70",
+						isCustomSelected
+							? "bg-primary border-primary"
+							: "bg-lighterBg border-faintWhite",
+					)}
+					style={CELL_STYLE}
+					onPress={() => inputRef.current?.focus()}
+				>
+					<TextInput
+						ref={inputRef}
+						className="text-white text-base font-semibold text-center w-full"
+						style={{ padding: 0, paddingHorizontal: 8, minWidth: 0 }}
+						keyboardType="decimal-pad"
+						placeholder={customFocused ? "0.00" : "Custom"}
+						placeholderTextColor="rgba(255,255,255,0.45)"
+						value={displayValue}
+						onChangeText={handleCustomChange}
+						onFocus={() => {
+							setCustomFocused(true);
+							setPresetKey(null);
+						}}
+						onBlur={handleCustomBlur}
+					/>
+				</Pressable>
+			</View>
+		</View>
+	);
+}
+
+const CELL_STYLE: ViewStyle = {
+	flex: 1,
+	flexBasis: 0,
+	minWidth: 0,
+	elevation: 10,
+};
+
+function TipBtn({
+	amount,
+	pct,
+	selected,
+	onPress,
+}: {
+	amount: string;
+	pct: number;
+	selected: boolean;
+	onPress: () => void;
+}) {
+	return (
+		<Pressable
+			className={twMerge(
+				"rounded-xl py-5 border-2 items-center justify-center active:opacity-70",
+				selected ? "bg-primary border-primary" : "bg-lighterBg border-faintWhite",
+			)}
+			onPress={onPress}
+			style={CELL_STYLE}
+		>
+			<Text className="text-base font-semibold text-white" numberOfLines={1}>
+				{amount}
+				<Text className="text-white/60 font-normal"> · {pct}%</Text>
+			</Text>
+		</Pressable>
+	);
 }

@@ -49,6 +49,7 @@ import {
 	getBlastToSiteFollowup,
 	getItemPageToOrderRate,
 } from "./queries/website/insightsMetrics";
+import { getPromoMessages } from "./queries/personal_marketer/messageQueue";
 
 export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	// System / Device
@@ -91,4 +92,5 @@ export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	peak_traffic_hours: getPeakTrafficHours,
 	blast_to_site_followup: getBlastToSiteFollowup,
 	item_page_to_order_rate: getItemPageToOrderRate,
+	promo_messages: getPromoMessages,
 };

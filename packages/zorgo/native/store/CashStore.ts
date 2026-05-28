@@ -4,35 +4,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { startOfDay, endOfDay } from "date-fns";
 import { supabase } from "../utils/supabase";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
-import type { Charge } from "../../universal/interfaces";
+import type { Charge, DrawerTransaction, PastSession, PastSessionDetails } from "../../universal/interfaces";
 
 const PAST_SESSIONS_PAGE_SIZE = 10;
 
-interface DrawerTransaction {
-    id: number;
-    sessionId: number;
-    amount: number; // always positive, cents
-    type: "deposit" | "withdrawal";
-    note?: string;
-    createdAt: string;
-}
-
-export interface PastSession {
-    id: number;
-    locationId: number;
-    status: "closed";
-    startingCashAmount: number;
-    openedAt: string;
-    closedAt: string;
-    expectedCashAmount: number;
-    actualCashAmount: number;
-    varianceAmount: number;
-}
-
-export interface PastSessionDetails {
-    transactions: DrawerTransaction[];
-    charges: Charge[];
-}
 
 interface CashStoreState {
     // --- Session identity ---
@@ -58,6 +33,7 @@ interface CashStoreState {
 
     // --- Persisted settings ---
     defaultStartingCash: number;
+    cashSessionsEnabled: boolean;
 
     // --- Computed getters ---
     getDepositTotal: () => number;
@@ -82,6 +58,7 @@ interface CashStoreState {
     fetchSessionsForDate: (date: Date) => Promise<PastSession[]>;
     fetchSessionDetails: (sessionId: number) => Promise<PastSessionDetails>;
     setDefaultStartingCash: (amount: number) => void;
+    setCashSessionsEnabled: (enabled: boolean) => void;
     _reset: () => void;
 }
 
@@ -104,6 +81,7 @@ const useCashStore = create<CashStoreState>()(
         (set, get) => ({
             ...TRANSIENT_DEFAULT,
             defaultStartingCash: 0,
+            cashSessionsEnabled: true,
 
             // --- Computed getters ---
 
@@ -476,6 +454,8 @@ const useCashStore = create<CashStoreState>()(
 
             setDefaultStartingCash: (amount: number) => set({ defaultStartingCash: amount }),
 
+            setCashSessionsEnabled: (enabled: boolean) => set({ cashSessionsEnabled: enabled }),
+
             _reset: () => set(TRANSIENT_DEFAULT),
         }),
         {
@@ -483,6 +463,7 @@ const useCashStore = create<CashStoreState>()(
             storage: createJSONStorage(() => AsyncStorage),
             partialize: (state) => ({
                 defaultStartingCash: state.defaultStartingCash,
+                cashSessionsEnabled: state.cashSessionsEnabled,
             }),
         }
     )

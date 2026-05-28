@@ -7,10 +7,15 @@ import Color from "color";
 
 const logLevel = 2; // 1 for information, 2 for warnings, 3 for errors
 
+const BRANDING_ASSETS_BUCKET = "branding-assets";
+const LOGO_SIGNED_URL_TTL_SEC = 60 * 60;
+
 interface BrandingState {
 	branding: FranchiseBranding;
+	logoUrl: string | null;
 
 	initialize: () => Promise<void>;
+	fetchFranchiseLogoUrl: (franchiseId: number) => Promise<string | null>;
 }
 
 const useBrandingStore = create<BrandingState>()(
@@ -26,6 +31,33 @@ const useBrandingStore = create<BrandingState>()(
 				primary_text: "#000000",
 				accent_text: "#000000",
 			},
+			logoUrl: null,
+
+			fetchFranchiseLogoUrl: async (
+				franchiseId: number,
+			): Promise<string | null> => {
+				const paths = [
+					`franchises/${franchiseId}/logo.png`,
+					`franchises/${franchiseId}/logo.jpg`,
+				];
+
+				for (const path of paths) {
+					const { data, error } = await supabase.storage
+						.from(BRANDING_ASSETS_BUCKET)
+						.createSignedUrl(path, LOGO_SIGNED_URL_TTL_SEC);
+
+					if (!error && data?.signedUrl) {
+						set({ logoUrl: data.signedUrl });
+						console.log("logoUrl", data.signedUrl);
+						return data.signedUrl;
+					}
+					console.log("error", error);
+				}
+
+				set({ logoUrl: null });
+				return null;
+			},
+
 			initialize: async () => {
 				const franchiseId = useLocationStore.getState().franchiseId;
 
@@ -60,15 +92,21 @@ const useBrandingStore = create<BrandingState>()(
 				const accent_text = Color(data.accent_color).isLight() ? "#000000" : "#FFFFFF";
 				const background_text = Color(data.background_color).isLight() ? "#000000" : "#FFFFFF";
 
-				set({ branding: {
-					...data,
-					primary_text: primary_text,
-					accent_text: accent_text,
-					background_text: background_text,
-				} });
+				set({
+					branding: {
+						...data,
+						primary_text: primary_text,
+						accent_text: accent_text,
+						background_text: background_text,
+					}
+				});
 			},
 		})),
-		{ name: "branding", storage: createJSONStorage(() => getStorage()) }
+		{
+			name: "branding",
+			storage: createJSONStorage(() => getStorage()),
+			partialize: (state) => ({ branding: state.branding }),
+		},
 	)
 );
 

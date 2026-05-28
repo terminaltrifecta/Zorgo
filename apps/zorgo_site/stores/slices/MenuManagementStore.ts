@@ -7,6 +7,12 @@ import {
   supabase,
   RuleComponent,
   RuleItem,
+  VisibilityConditionDocument,
+  VisibilityEffect,
+  VisibilityConditionGroup,
+  VisibilityConditionGroupAssignment,
+  Platforms,
+  validateVisibilityConditionDocument,
 } from "@zorgo";
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
@@ -19,7 +25,7 @@ interface MenuManagementState {
     functionName: string,
     callback: (data: any) => void,
     error?: PostgrestError | null,
-    data?: any
+    data?: any,
   ) => void;
   // all async functions
 
@@ -43,15 +49,15 @@ interface MenuManagementState {
   // creates on behalf of a base item
   createItemVariant: (
     itemVariant: ItemVariant,
-    baseItemId: number
+    baseItemId: number,
   ) => Promise<void>;
   updateItemVariant: (
     itemVariant: ItemVariant,
-    baseItemId: number
+    baseItemId: number,
   ) => Promise<void>;
   deleteItemVariant: (
     itemVariantId: number,
-    baseItemId: number
+    baseItemId: number,
   ) => Promise<void>;
 
   // rules
@@ -65,6 +71,50 @@ interface MenuManagementState {
   createComponent: (component: Component) => Promise<void>;
   updateComponent: (component: Component) => Promise<void>;
   deleteComponent: (componentId: number) => Promise<void>;
+
+  // item_components (recipe: which components are in a variant)
+  syncItemComponents: (itemId: number, components: Component[]) => Promise<void>;
+
+  listVisibilityConditionGroups: (
+    franchiseId?: number,
+  ) => Promise<VisibilityConditionGroup[]>;
+  createVisibilityConditionGroup: (input: {
+    name: string;
+    platform: Platforms;
+    condition?: VisibilityConditionDocument;
+  }) => Promise<VisibilityConditionGroup | null>;
+  updateVisibilityConditionGroup: (
+    groupId: number,
+    patch: Partial<
+      Pick<
+        VisibilityConditionGroup,
+        "name" | "platform" | "condition" | "display_label"
+      >
+    >,
+  ) => Promise<VisibilityConditionGroup | null>;
+  deleteVisibilityConditionGroup: (groupId: number) => Promise<void>;
+  listVisibilityAssignments: (input: {
+    item_id?: number;
+    base_item_id?: number;
+    category_id?: number;
+  }) => Promise<VisibilityConditionGroupAssignment[]>;
+  attachVisibilityConditionGroup: (
+    visibility_condition_group_id: number,
+    effect?: VisibilityEffect,
+    item_id?: number,
+    base_item_id?: number,
+    category_id?: number,
+  ) => Promise<VisibilityConditionGroupAssignment | null>;
+  updateVisibilityAssignment: (
+    assignmentId: number,
+    patch: Pick<VisibilityConditionGroupAssignment, "effect">,
+  ) => Promise<VisibilityConditionGroupAssignment | null>;
+  detachVisibilityConditionGroup: (assignmentId: number) => Promise<void>;
+  clearVisibilityAssignments: (
+    item_id?: number,
+    base_item_id?: number,
+    category_id?: number,
+  ) => Promise<void>;
 }
 
 // Create the management store with management-specific functions only
@@ -88,7 +138,9 @@ const MenuManagementStore = create<MenuManagementState>()(
       const franchiseIdForInsert = locationFranchiseId ?? menuFranchiseId;
 
       if (!franchiseIdForInsert) {
-        console.error("[MENU MANAGEMENT] createCategory blocked: no franchiseId selected");
+        console.error(
+          "[MENU MANAGEMENT] createCategory blocked: no franchiseId selected",
+        );
         return;
       }
 
@@ -108,7 +160,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           MenuStore.getState().addCategory(data as Category);
         },
         error,
-        data
+        data,
       );
     },
 
@@ -132,7 +184,7 @@ const MenuManagementStore = create<MenuManagementState>()(
             });
         },
         error,
-        data
+        data,
       );
     },
 
@@ -154,18 +206,20 @@ const MenuManagementStore = create<MenuManagementState>()(
             });
         },
         error,
-        data
+        data,
       );
     },
 
     createBaseItem: async (baseItem: Omit<MenuItem, "base_item_id">) => {
       const franchiseIdForInsert =
-        LocationStore.getState().franchiseId ?? MenuStore.getState().franchiseId;
+        LocationStore.getState().franchiseId ??
+        MenuStore.getState().franchiseId;
       const { data: baseItemData, error: baseItemError } = await supabase
         .from("base_items")
         .insert({
           name: baseItem.name,
           franchise_id: franchiseIdForInsert,
+          description: baseItem.description ?? null,
           category_id: baseItem.category_id,
           per_person: baseItem.per_person ?? null,
         })
@@ -189,7 +243,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           }
         },
         baseItemError,
-        baseItemData
+        baseItemData,
       );
     },
 
@@ -200,6 +254,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           name: baseItem.name,
           category_id: baseItem.category_id,
           per_person: baseItem.per_person ?? null,
+          description: baseItem.description ?? null,
         })
         .eq("base_item_id", baseItem.base_item_id)
         .select();
@@ -208,18 +263,19 @@ const MenuManagementStore = create<MenuManagementState>()(
         () => {
           const ms = MenuStore.getState();
           const existing = ms.items.find(
-            (i) => i.base_item_id === baseItem.base_item_id
+            (i) => i.base_item_id === baseItem.base_item_id,
           );
 
           // Preserve existing variants (and their freshly created entries) while
           // updating only base-item level fields from the modal's working copy.
           const merged: MenuItem = existing
             ? {
-                ...existing,
-                name: baseItem.name,
-                category_id: baseItem.category_id,
-                per_person: baseItem.per_person ?? null,
-              }
+              ...existing,
+              name: baseItem.name,
+              category_id: baseItem.category_id,
+              per_person: baseItem.per_person ?? null,
+              description: baseItem.description ?? null,
+            }
             : baseItem;
 
           ms.updateItem(merged);
@@ -231,7 +287,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           });
         },
         error,
-        data
+        data,
       );
     },
 
@@ -253,7 +309,7 @@ const MenuManagementStore = create<MenuManagementState>()(
             });
         },
         error,
-        data
+        data,
       );
     },
 
@@ -264,16 +320,21 @@ const MenuManagementStore = create<MenuManagementState>()(
           name: itemVariant.name,
           price: itemVariant.price,
           base_item_id: baseItemId,
-        }) // gotta add support for components soon
+        })
         .select()
         .single();
+
+      if (!error && data && itemVariant.components && itemVariant.components.length > 0) {
+        await get().syncItemComponents(data.item_id, itemVariant.components);
+      }
+
       get().wasCallSuccessful(
         "createItemVariant",
         () => {
           if (data) {
             const newVariant: ItemVariant = {
               ...data,
-              components: [],
+              components: itemVariant.components || [],
               rules: [],
             };
 
@@ -282,7 +343,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           }
         },
         error,
-        data
+        data,
       );
     },
 
@@ -296,6 +357,11 @@ const MenuManagementStore = create<MenuManagementState>()(
         .eq("item_id", itemVariant.item_id)
         .select()
         .single();
+
+      if (!error && data) {
+        await get().syncItemComponents(itemVariant.item_id, itemVariant.components || []);
+      }
+
       get().wasCallSuccessful(
         "updateItemVariant",
         () => {
@@ -306,14 +372,14 @@ const MenuManagementStore = create<MenuManagementState>()(
 
             const updatedVariant: ItemVariant = {
               ...data,
-              components: existingVariant?.components || [],
+              components: itemVariant.components || [],
               rules: existingVariant?.rules || [],
             };
             MenuStore.getState().updateVariant(updatedVariant, baseItemId);
           }
         },
         error,
-        data
+        data,
       );
     },
 
@@ -329,7 +395,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           ms.deleteVariant(itemVariantId, baseItemId);
         },
         error,
-        data
+        data,
       );
     },
 
@@ -360,7 +426,7 @@ const MenuManagementStore = create<MenuManagementState>()(
             rule_id: data.rule_id,
             component_id: component.component_id,
             upcharge_price: component.upcharge_price,
-          })
+          }),
         );
 
         const ruleItems = rule.items?.map((item: RuleItem) => ({
@@ -382,7 +448,7 @@ const MenuManagementStore = create<MenuManagementState>()(
         if (ruleComponentsError || ruleItemsError) {
           console.error(
             "Failed to insert rule components or items: ",
-            ruleComponentsError || ruleItemsError
+            ruleComponentsError || ruleItemsError,
           );
           get().deleteRule(data.rule_id);
         }
@@ -401,11 +467,11 @@ const MenuManagementStore = create<MenuManagementState>()(
           // Also update embedded rule arrays so UI that reads from items/categories sees it immediately
           if (newRule.base_item_id != null) {
             const base = ms.items.find(
-              (i) => i.base_item_id === newRule.base_item_id
+              (i) => i.base_item_id === newRule.base_item_id,
             );
             if (base) {
               const existing = (base.rules || []).some(
-                (r) => r.rule_id === newRule.rule_id
+                (r) => r.rule_id === newRule.rule_id,
               );
               if (!existing) {
                 ms.updateItem({
@@ -417,13 +483,13 @@ const MenuManagementStore = create<MenuManagementState>()(
           } else if (newRule.item_id != null) {
             // Variant-level rule: find base item containing this variant
             const base = ms.items.find((i) =>
-              i.variants?.some((v) => v.item_id === newRule.item_id)
+              i.variants?.some((v) => v.item_id === newRule.item_id),
             );
             if (base) {
               const updatedVariants = base.variants.map((v) => {
                 if (v.item_id !== newRule.item_id) return v;
                 const existing = (v.rules || []).some(
-                  (r) => r.rule_id === newRule.rule_id
+                  (r) => r.rule_id === newRule.rule_id,
                 );
                 return existing
                   ? v
@@ -433,11 +499,11 @@ const MenuManagementStore = create<MenuManagementState>()(
             }
           } else if (newRule.category_id != null) {
             const cat = ms.categories.find(
-              (c) => c.category_id === newRule.category_id
+              (c) => c.category_id === newRule.category_id,
             );
             if (cat) {
               const existing = (cat.rules || []).some(
-                (r) => r.rule_id === newRule.rule_id
+                (r) => r.rule_id === newRule.rule_id,
               );
               if (!existing) {
                 ms.updateCategory({
@@ -449,7 +515,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           }
         },
         error,
-        data
+        data,
       );
     },
 
@@ -509,7 +575,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           get()._syncLocalRule(rule, "upsert");
         },
         error,
-        data
+        data,
       );
     },
 
@@ -530,7 +596,7 @@ const MenuManagementStore = create<MenuManagementState>()(
 
       if (updatedRule.base_item_id != null) {
         const base = ms.items.find(
-          (i) => i.base_item_id === updatedRule.base_item_id
+          (i) => i.base_item_id === updatedRule.base_item_id,
         );
         if (base) {
           const current = base.rules || [];
@@ -544,7 +610,7 @@ const MenuManagementStore = create<MenuManagementState>()(
         }
       } else if (updatedRule.item_id != null) {
         const base = ms.items.find((i) =>
-          i.variants?.some((v) => v.item_id === updatedRule.item_id)
+          i.variants?.some((v) => v.item_id === updatedRule.item_id),
         );
         if (base) {
           const updatedVariants = base.variants.map((v) => {
@@ -562,7 +628,7 @@ const MenuManagementStore = create<MenuManagementState>()(
         }
       } else if (updatedRule.category_id != null) {
         const cat = ms.categories.find(
-          (c) => c.category_id === updatedRule.category_id
+          (c) => c.category_id === updatedRule.category_id,
         );
         if (cat) {
           const current = cat.rules || [];
@@ -582,7 +648,7 @@ const MenuManagementStore = create<MenuManagementState>()(
 
     deleteRule: async (ruleId: number) => {
       const currentRule = MenuStore.getState().rules.find(
-        (r) => r.rule_id === ruleId
+        (r) => r.rule_id === ruleId,
       );
 
       await supabase.from("rule_components").delete().eq("rule_id", ruleId);
@@ -604,7 +670,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           console.error("Failed to delete rule: ", error);
         },
         error,
-        data
+        data,
       );
     },
 
@@ -619,7 +685,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           MenuStore.getState().addComponent(component);
         },
         error,
-        data
+        data,
       );
     },
 
@@ -635,7 +701,7 @@ const MenuManagementStore = create<MenuManagementState>()(
           MenuStore.getState().updateComponent(component);
         },
         error,
-        data
+        data,
       );
     },
 
@@ -650,10 +716,348 @@ const MenuManagementStore = create<MenuManagementState>()(
           MenuStore.getState().deleteComponent(componentId);
         },
         error,
-        data
+        data,
       );
     },
-  }))
+
+    syncItemComponents: async (itemId: number, components: Component[]) => {
+      await supabase.from("item_components").delete().eq("item_id", itemId);
+
+      if (components.length > 0) {
+        const rows = components.map((c) => ({
+          item_id: itemId,
+          component_id: c.id,
+          servings_per_item: c.servings_per_item ?? 1,
+        }));
+        const { error } = await supabase.from("item_components").insert(rows);
+        if (error) {
+          console.error("[MENU MANAGEMENT] Failed to sync item_components:", error);
+          return;
+        }
+      }
+
+      // Reflect the updated components in local state
+      const ms = MenuStore.getState();
+      const base = ms.items.find((i) =>
+        i.variants?.some((v) => v.item_id === itemId),
+      );
+      if (base) {
+        const updatedVariants = base.variants.map((v) =>
+          v.item_id === itemId ? { ...v, components } : v,
+        );
+        ms.updateItem({ ...base, variants: updatedVariants });
+      }
+    },
+
+    listVisibilityConditionGroups: async (passedFranchiseId) => {
+      const franchiseId =
+        passedFranchiseId ??
+        LocationStore.getState().franchiseId ??
+        MenuStore.getState().franchiseId;
+
+      if (!franchiseId) {
+        console.error(
+          "[MENU MANAGEMENT] listVisibilityConditionGroups blocked: no franchiseId selected",
+        );
+        return [];
+      }
+
+      const { data, error } = await supabase
+        .from("visibility_condition_groups")
+        .select("*")
+        .eq("franchise_id", franchiseId)
+        .order("name", { ascending: true });
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to list visibility condition groups",
+          error,
+        );
+        return [];
+      }
+
+      return (data as VisibilityConditionGroup[] | null) ?? [];
+    },
+
+    createVisibilityConditionGroup: async ({ name, platform, condition }) => {
+      const franchiseId =
+        LocationStore.getState().franchiseId ??
+        MenuStore.getState().franchiseId;
+
+      if (!franchiseId) {
+        console.error(
+          "[MENU MANAGEMENT] createVisibilityConditionGroup blocked: no franchiseId selected",
+        );
+        return null;
+      }
+
+      if (condition) {
+        validateVisibilityConditionDocument(condition);
+      }
+
+      const { data, error } = await supabase
+        .from("visibility_condition_groups")
+        .insert({
+          franchise_id: franchiseId,
+          name,
+          platform,
+          condition,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to create visibility condition group",
+          error,
+        );
+        return null;
+      }
+
+      return data as VisibilityConditionGroup;
+    },
+
+    updateVisibilityConditionGroup: async (groupId, patch) => {
+      if (patch.condition) {
+        validateVisibilityConditionDocument(patch.condition);
+      }
+
+      const { data, error } = await supabase
+        .from("visibility_condition_groups")
+        .update(patch)
+        .eq("id", groupId)
+        .select()
+        .single();
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to update visibility condition group",
+          error,
+        );
+        return null;
+      }
+
+      return data as VisibilityConditionGroup;
+    },
+
+    deleteVisibilityConditionGroup: async (groupId) => {
+      const { error } = await supabase
+        .from("visibility_condition_groups")
+        .delete()
+        .eq("id", groupId);
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to delete visibility condition group",
+          error,
+        );
+      }
+    },
+
+    listVisibilityAssignments: async ({
+      item_id,
+      base_item_id,
+      category_id,
+    }) => {
+      if (item_id == null && base_item_id == null && category_id == null) {
+        console.error(
+          "[MENU MANAGEMENT] listVisibilityAssignments blocked: missing target id",
+        );
+        return [];
+      }
+
+      let query = supabase.from("visibility_condition_group_assignments")
+        .select(`
+          *,
+          visibility_condition_groups (*)
+        `);
+
+      query =
+        item_id != null
+          ? query.eq("item_id", item_id)
+          : query.is("item_id", null);
+
+      query =
+        base_item_id != null
+          ? query.eq("base_item_id", base_item_id)
+          : query.is("base_item_id", null);
+
+      query =
+        category_id != null
+          ? query.eq("category_id", category_id)
+          : query.is("category_id", null);
+
+      const { data, error } = await query.order("id", { ascending: true });
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to list visibility assignments",
+          error,
+        );
+        return [];
+      }
+
+      return (data as VisibilityConditionGroupAssignment[] | null) ?? [];
+    },
+
+    attachVisibilityConditionGroup: async (
+      visibility_condition_group_id,
+      effect = "exclude",
+      item_id,
+      base_item_id,
+      category_id,
+    ) => {
+      if (item_id == null && base_item_id == null && category_id == null) {
+        console.error(
+          "[MENU MANAGEMENT] attachVisibilityConditionGroup blocked: missing target id",
+        );
+        return null;
+      }
+
+      let existingQuery = supabase
+        .from("visibility_condition_group_assignments")
+        .select(
+          `
+          *,
+          visibility_condition_groups (*)
+        `,
+        )
+        .eq("visibility_condition_group_id", visibility_condition_group_id);
+
+      existingQuery =
+        item_id != null
+          ? existingQuery.eq("item_id", item_id)
+          : existingQuery.is("item_id", null);
+
+      existingQuery =
+        base_item_id != null
+          ? existingQuery.eq("base_item_id", base_item_id)
+          : existingQuery.is("base_item_id", null);
+
+      existingQuery =
+        category_id != null
+          ? existingQuery.eq("category_id", category_id)
+          : existingQuery.is("category_id", null);
+
+      const { data: existingRows, error: existingError } = await existingQuery
+        .order("id", { ascending: true })
+        .limit(1);
+
+      if (existingError) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to look up existing visibility assignment",
+          existingError,
+        );
+        return null;
+      }
+
+      if (existingRows && existingRows.length > 0) {
+        return existingRows[0] as VisibilityConditionGroupAssignment;
+      }
+
+      const { data, error } = await supabase
+        .from("visibility_condition_group_assignments")
+        .insert({
+          visibility_condition_group_id,
+          effect,
+          item_id: item_id ?? null,
+          base_item_id: base_item_id ?? null,
+          category_id: category_id ?? null,
+        })
+        .select(
+          `
+          *,
+          visibility_condition_groups (*)
+        `,
+        )
+        .single();
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to attach visibility condition group",
+          error,
+        );
+        return null;
+      }
+
+      return data as VisibilityConditionGroupAssignment;
+    },
+
+    updateVisibilityAssignment: async (assignmentId, patch) => {
+      const { data, error } = await supabase
+        .from("visibility_condition_group_assignments")
+        .update(patch)
+        .eq("id", assignmentId)
+        .select(
+          `
+          *,
+          visibility_condition_groups (*)
+        `,
+        )
+        .single();
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to update visibility assignment",
+          error,
+        );
+        return null;
+      }
+
+      return data as VisibilityConditionGroupAssignment;
+    },
+
+    detachVisibilityConditionGroup: async (assignmentId) => {
+      const { error } = await supabase
+        .from("visibility_condition_group_assignments")
+        .delete()
+        .eq("id", assignmentId);
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to detach visibility condition group",
+          error,
+        );
+      }
+    },
+
+    clearVisibilityAssignments: async (item_id, base_item_id, category_id) => {
+      if (item_id == null && base_item_id == null && category_id == null) {
+        console.error(
+          "[MENU MANAGEMENT] clearVisibilityAssignments blocked: missing target id",
+        );
+        return;
+      }
+
+      let query = supabase
+        .from("visibility_condition_group_assignments")
+        .delete();
+
+      query =
+        item_id != null
+          ? query.eq("item_id", item_id)
+          : query.is("item_id", null);
+
+      query =
+        base_item_id != null
+          ? query.eq("base_item_id", base_item_id)
+          : query.is("base_item_id", null);
+
+      query =
+        category_id != null
+          ? query.eq("category_id", category_id)
+          : query.is("category_id", null);
+
+      const { error } = await query;
+
+      if (error) {
+        console.error(
+          "[MENU MANAGEMENT] Failed to clear visibility assignments",
+          error,
+        );
+      }
+    },
+  })),
 );
 
 // exports specific to jf
@@ -673,15 +1077,15 @@ export const useDeleteBaseItem = (baseItemId: number) =>
 
 export const useCreateItemVariant = (
   itemVariant: ItemVariant,
-  baseItemId: number
+  baseItemId: number,
 ) => MenuManagementStore.getState().createItemVariant(itemVariant, baseItemId);
 export const useUpdateItemVariant = (
   itemVariant: ItemVariant,
-  baseItemId: number
+  baseItemId: number,
 ) => MenuManagementStore.getState().updateItemVariant(itemVariant, baseItemId);
 export const useDeleteItemVariant = (
   itemVariantId: number,
-  baseItemId: number
+  baseItemId: number,
 ) =>
   MenuManagementStore.getState().deleteItemVariant(itemVariantId, baseItemId);
 

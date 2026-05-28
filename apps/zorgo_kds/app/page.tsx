@@ -7,7 +7,7 @@ import OrderCard from '@/components/OrderCard';
 import ItemsSidebar from '@/components/ItemsSidebar';
 import Clock from '@/components/Clock';
 import { mockOrders } from '@/lib/mockOrders';
-import useOrderStore from '@zorgo/native/store/OrderStore';
+import useOrderStore from '@zorgo/universal/store/OrderStore';
 
 export default function Home() {
   const router = useRouter();
@@ -55,7 +55,7 @@ export default function Home() {
   }, [twoRowLayout]);
 
   const handleRemoveOrder = (orderId: number) => {
-    useCompleteOrder(orderId);
+    void completeOrder(orderId);
 
     // play the little check mark sound
     const audio = new Audio('/static/Material design check mark with modern UI confirmation.wav');

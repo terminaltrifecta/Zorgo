@@ -1,27 +1,60 @@
-import express from "express";
+import * as express from "express";
+import { z } from "zod";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
+import { ShortenedUrlMetadataSchema } from "@zorgo/universal";
 
 const router = express.Router();
+
+const ParamsSchema = z.object({
+	slug: z.string().min(6).max(32),
+});
+
+const HeadersSchema = z.object({
+	referrer: z.string().optional(),
+});
+
+/**
+ * Subset of `shortened_urls` we read for slug resolution + the joined
+ * `outbound_messages` row (so we can grab `strategy_id` and
+ * `strategy_variant_id` without duplicating them onto the URL metadata).
+ */
+const SlugRowSchema = z.object({
+	cart_data: z.unknown().nullable(),
+	promotion_id: z.number().int().nullable(),
+	is_active: z.boolean().nullable(),
+	expires_at: z.string(),
+	metadata: z.unknown().nullable(),
+	run_id: z.string().uuid().nullable(),
+	outbound_message_id: z.string().uuid().nullable(),
+	outbound_messages: z
+		.object({
+			strategy_id: z.string().nullable(),
+			strategy_variant_id: z.string().nullable(),
+		})
+		.nullable(),
+});
 
 /**
  * GET /s/:slug
  *
  * Resolves a shortened URL slug and returns the pre-serialized cart data.
- * Protected by authMiddleware (requires X-Zorgo-Api-Key or JWT).
+ * Public by design: the unguessable slug is the bearer token for SMS links.
  */
 router.get("/:slug", async (req, res) => {
 	try {
-		const { slug } = req.params;
-
-		if (!slug || slug.length < 6) {
-			res.status(400).json({ ok: false, error: "Invalid slug" });
-			return;
-		}
+		const { slug } = ParamsSchema.parse(req.params);
+		const { referrer: rawReferrer } = HeadersSchema.parse({
+			referrer:
+				(req.headers.referer as string | undefined) ??
+				(req.headers.referrer as string | undefined),
+		});
 
 		const { data, error } = await supabase
 			.from("shortened_urls")
-			.select("cart_data, promotion_id, is_active, expires_at, metadata")
+			.select(
+				"cart_data, promotion_id, is_active, expires_at, metadata, run_id, outbound_message_id, outbound_messages(strategy_id, strategy_variant_id)",
+			)
 			.eq("slug", slug)
 			.eq("is_active", true)
 			.single();
@@ -31,27 +64,53 @@ router.get("/:slug", async (req, res) => {
 			return;
 		}
 
-		if (new Date(data.expires_at) < new Date()) {
+		const row = SlugRowSchema.parse(data);
+
+		if (new Date(row.expires_at) < new Date()) {
 			res.status(410).json({ ok: false, error: "Link expired" });
 			return;
 		}
 
-		const slugMeta = data.metadata as Record<string, unknown> | null;
+		const metadata = ShortenedUrlMetadataSchema.parse(row.metadata ?? {});
+		const strategyId = row.outbound_messages?.strategy_id ?? undefined;
+		const strategyVariantId =
+			row.outbound_messages?.strategy_variant_id ?? undefined;
+
+		const eventBase = {
+			slug,
+			run_id: row.run_id ?? undefined,
+			outbound_message_id: row.outbound_message_id ?? undefined,
+			strategy_id: strategyId,
+			strategy_variant_id: strategyVariantId,
+		};
+		const tags = {
+			franchise_id: undefined as string | undefined,
+		};
+
 		trackServerInteraction(
 			supabase,
 			"short_url_click",
 			"website",
-			{ slug, referrer: req.headers.referer || req.headers.referrer || undefined },
-			{
-				franchise_id: slugMeta?.franchise_id ? String(slugMeta.franchise_id) : undefined,
-				location_id: slugMeta?.location_id as string | number | undefined,
-			},
+			{ ...eventBase, referrer: rawReferrer, dry_run: metadata.dryRun },
+			tags,
 		);
+
+		// Mirror as a dedicated marketer-attribution event when this click
+		// can be traced back to an outbound marketer message.
+		if (row.run_id || row.outbound_message_id) {
+			trackServerInteraction(
+				supabase,
+				"marketing_message_clicked",
+				"marketer",
+				eventBase,
+				tags,
+			);
+		}
 
 		res.json({
 			ok: true,
-			cart_data: data.cart_data,
-			promotion_id: data.promotion_id,
+			cart_data: row.cart_data,
+			promotion_id: row.promotion_id,
 		});
 	} catch (err: any) {
 		console.error("[RESOLVE_SLUG] Error:", err);

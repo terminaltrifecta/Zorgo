@@ -12,8 +12,10 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
+import { API_BASE_URL, MenuStore, useModalStore, supabase, InventoryStore, type ForecastItem } from "@zorgo";
+import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
+import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
@@ -38,7 +40,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   // Subscribe to workingData from store
   const workingItem = useModalStore(
-    (state) => state.stack[state.stack.length - 1]?.workingData
+    (state) => state.stack[state.stack.length - 1]?.workingData,
   ) as MenuItem | undefined;
 
   const [query, setQuery] = useState("");
@@ -48,7 +50,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   const cateringCategory = useMemo(
     () => categories.find((c) => c.name?.trim().toLowerCase() === "catering"),
-    [categories]
+    [categories],
   );
 
   const allowedCategories = useMemo(() => {
@@ -57,7 +59,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     }
     // Prevent normal menu items from being moved into the reserved Catering category.
     return categories.filter(
-      (c) => c.name?.trim().toLowerCase() !== "catering"
+      (c) => c.name?.trim().toLowerCase() !== "catering",
     );
   }, [categories, isCateringMode, cateringCategory]);
 
@@ -75,7 +77,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     setWorkingData(
       isCateringMode && cateringCategory
         ? { ...fresh, category_id: cateringCategory.category_id }
-        : fresh
+        : fresh,
     );
   }, [
     workingItem,
@@ -98,7 +100,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   // Derived values
   const filteredCategories = allowedCategories.filter((c) =>
-    c.name.toLowerCase().includes(query.toLowerCase())
+    c.name.toLowerCase().includes(query.toLowerCase()),
   );
 
   const numVariants = workingItem?.variants.length;
@@ -112,7 +114,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
   const currentCategory = useMemo(() => {
     return (
       allowedCategories.find(
-        (c) => c.category_id === workingItem?.category_id
+        (c) => c.category_id === workingItem?.category_id,
       ) ||
       allowedCategories.find((c) => c.category_id === categoryId) ||
       ({ name: "Select a Category", rules: [] } as unknown as Category)
@@ -161,7 +163,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
   const handleDelete = originalItem
     ? () =>
-        MenuManagementStore.getState().deleteBaseItem(originalItem.base_item_id)
+      MenuManagementStore.getState().deleteBaseItem(originalItem.base_item_id)
     : undefined;
 
   const handlePriceChange = (val: string) => {
@@ -215,7 +217,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                     aria-label="Category"
                     displayValue={(category_id: number) =>
                       allowedCategories.find(
-                        (c) => c.category_id === category_id
+                        (c) => c.category_id === category_id,
                       )?.name || "No category found"
                     }
                     onChange={(event) => setQuery(event.target.value)}
@@ -298,6 +300,22 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
             />
           </div>
 
+          <div className="grid gap-2">
+            <div className="text-white/60">Item Description</div>
+            <textarea
+              placeholder="Describe this item for customers"
+              onChange={(e) =>
+                setWorkingData({
+                  ...workingItem,
+                  description: e.target.value,
+                })
+              }
+              value={workingItem.description || ""}
+              rows={3}
+              className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors resize-none"
+            />
+          </div>
+
           {/* Price Input (Single Variant) */}
           {showBasePriceInput && (
             <div className="grid gap-2">
@@ -332,11 +350,37 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
+        {originalItem && <BottleneckBadge itemId={originalItem.base_item_id} />}
+
+        <VisibilityPolicyEditor
+          baseItemId={originalItem?.base_item_id}
+          categoryId={originalItem?.category_id}
+          targetName={workingItem.name || "this item"}
+        />
+
         {/* Image Upload Section */}
         {originalItem && (
-          <ItemImageUpload
-            baseItemId={originalItem.base_item_id}
-          />
+          <ItemImageUpload baseItemId={originalItem.base_item_id} />
+        )}
+
+        {/* Base Components Section (single-variant items) */}
+        {originalItem && numVariants === 1 && (
+          <div className="grid gap-4">
+            <h2 className="font-bold text-xl">Base Components</h2>
+            <p className="text-white/60 text-sm">
+              Components included in this item by default.
+            </p>
+            <ComponentPicker
+              components={workingItem.variants[0]?.components ?? []}
+              onChange={(components) => {
+                const variant = workingItem.variants[0]!;
+                setWorkingData({
+                  ...workingItem,
+                  variants: [{ ...variant, components }],
+                });
+              }}
+            />
+          </div>
         )}
 
         {/* Variants Section */}
@@ -349,7 +393,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                   openItemVariantModal(
                     workingItem.base_item_id,
                     undefined,
-                    currentCategory.category_id
+                    currentCategory.category_id,
                   )
                 }
                 className="p-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
@@ -375,7 +419,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                       openItemVariantModal(
                         workingItem.base_item_id,
                         variant.item_id,
-                        currentCategory.category_id
+                        currentCategory.category_id,
                       )
                     }
                   >
@@ -425,13 +469,13 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
             {(workingItem.rules?.length || 0) +
               (currentCategory.rules?.length || 0) ===
               0 && (
-              <div className="grid gap-2">
-                <p className="text-white/60">
-                  You currently don't have any modifications for this item or
-                  category.
-                </p>
-              </div>
-            )}
+                <div className="grid gap-2">
+                  <p className="text-white/60">
+                    You currently don't have any modifications for this item or
+                    category.
+                  </p>
+                </div>
+              )}
 
             {/* Item Rules */}
             {workingItem.rules && (
@@ -493,14 +537,10 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
 type UploadStatus = "idle" | "uploading" | "processing" | "done" | "error";
 
-function ItemImageUpload({
-  baseItemId,
-}: {
-  baseItemId: number;
-}) {
-
+function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
   const imagePath = MenuStore(
-    (state) => state.items.find((i) => i.base_item_id === baseItemId)?.image_path
+    (state) =>
+      state.items.find((i) => i.base_item_id === baseItemId)?.image_path,
   );
 
   const [status, setStatus] = useState<UploadStatus>("idle");
@@ -514,7 +554,7 @@ function ItemImageUpload({
       setSignedUrl(null);
       return;
     }
-    
+
     let cancelled = false;
     supabase.storage
       .from("product-images")
@@ -527,7 +567,9 @@ function ItemImageUpload({
         }
         setSignedUrl(data.signedUrl);
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [imagePath]);
 
   const displayUrl = previewUrl || signedUrl;
@@ -564,7 +606,7 @@ function ItemImageUpload({
         setError(err.message || "Upload failed");
       }
     },
-    [baseItemId, previewUrl]
+    [baseItemId, previewUrl],
   );
 
   const handleDrop = useCallback(
@@ -573,7 +615,7 @@ function ItemImageUpload({
       const file = e.dataTransfer.files[0];
       if (file && file.type.startsWith("image/")) handleFileSelect(file);
     },
-    [handleFileSelect]
+    [handleFileSelect],
   );
 
   const handleInputChange = useCallback(
@@ -581,7 +623,7 @@ function ItemImageUpload({
       const file = e.target.files?.[0];
       if (file) handleFileSelect(file);
     },
-    [handleFileSelect]
+    [handleFileSelect],
   );
 
   useEffect(() => {
@@ -635,9 +677,7 @@ function ItemImageUpload({
         ) : (
           <div className="flex flex-col items-center gap-2 text-white/50">
             <ImagePlus size={40} />
-            <span className="text-sm">
-              Click or drag an image here
-            </span>
+            <span className="text-sm">Click or drag an image here</span>
           </div>
         )}
 
@@ -670,12 +710,62 @@ function ItemImageUpload({
   );
 }
 
+function BottleneckBadge({ itemId }: { itemId: number }) {
+  const allComponents = MenuStore((s) => s.components);
+  const forecast = InventoryStore((s) => s.forecast);
+
+  const bottleneck = useMemo(() => {
+    const itemComps = (allComponents || []).filter((c) => c.item_id === itemId);
+    if (itemComps.length === 0) return null;
+
+    const forecastByName = new Map<string, ForecastItem>();
+    for (const f of forecast) forecastByName.set(f.name.toLowerCase(), f);
+
+    let worst: ForecastItem | null = null;
+    for (const comp of itemComps) {
+      const f = forecastByName.get(comp.name.toLowerCase());
+      if (!f) continue;
+      if (!worst || (f.hoursUntilEmpty !== null && (worst.hoursUntilEmpty === null || f.hoursUntilEmpty < worst.hoursUntilEmpty))) {
+        worst = f;
+      }
+    }
+    return worst;
+  }, [allComponents, forecast, itemId]);
+
+  if (!bottleneck) return null;
+
+  const formatH = (h: number | null) => {
+    if (h === null) return "—";
+    if (h === 0) return "Out now";
+    if (h < 24) return `${h.toFixed(1)}h left`;
+    return `${(h / 24).toFixed(1)}d left`;
+  };
+
+  const colorClass = bottleneck.status === "red"
+    ? "border-red-200 bg-red-50 text-red-700"
+    : bottleneck.status === "yellow"
+      ? "border-amber-200 bg-amber-50 text-amber-700"
+      : "border-emerald-200 bg-emerald-50 text-emerald-700";
+
+  return (
+    <div className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${colorClass}`}>
+      <span className="font-medium">
+        {bottleneck.status === "green" ? "Stock OK" : `${bottleneck.name} — ${formatH(bottleneck.hoursUntilEmpty)}`}
+      </span>
+      {bottleneck.status !== "green" && (
+        <span className="inline-flex h-2 w-2 rounded-full bg-current" />
+      )}
+    </div>
+  );
+}
+
 function createDefaultItem(categoryId?: number): MenuItem {
   return {
     base_item_id: 0,
     name: "",
     franchise_id: 0,
     category_id: categoryId || 0,
+    description: null,
     per_person: null,
     variants: [
       {

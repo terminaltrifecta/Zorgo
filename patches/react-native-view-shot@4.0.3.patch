@@ -1,0 +1,15 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index 169c3c91b571acae7cfac051654bb1dfb4cde242..bc4de0e5a134be8467730543cea6266a3774648e 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -37,6 +37,10 @@ android {
+     buildConfig true
+   }
+ 
++  lint {
++    disable 'UnsafeOptInUsageError'
++  }
++
+   sourceSets.main {
+     java {
+       if (!isNewArchitectureEnabled()) {

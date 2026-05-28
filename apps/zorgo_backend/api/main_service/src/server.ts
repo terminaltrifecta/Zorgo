@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { createProxyMiddleware } from "http-proxy-middleware";
-import { startBoss } from "./messaging/queue/boss";
+import { startBoss } from "@zorgo/backend/messaging";
 
 // Load environment variables FIRST
 console.log(
@@ -27,18 +27,23 @@ import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
-import sendSmsRoute from "./routes/send-sms";
 import resolveSlugRoute from "./routes/resolve-slug";
 import twilioOptOutRoute from "./routes/twilio-opt-out";
-import messageBlastsRoute from "./routes/message-blasts";
-import testBlastRoute from "./routes/test-blast";
+import marketingRoute from "./routes/marketing";
+import testRunRoute from "./routes/test-message-run";
 import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
 import contactRoute from "./routes/contact";
+import inventoryRoute from "./routes/inventory";
 import itemImageRoute from "./routes/item-image";
+import deviceAuthRoute from "./routes/device-auth";
+import diagnosticsRoute from "./routes/diagnostics";
+import ordersRoute from "./routes/orders";
+import posPaymentFailuresRoute from "./routes/pos-payment-failures";
 import { healthRouter } from "./health";
+import { devMiddleware } from "./middleware/dev";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -98,13 +103,17 @@ app.get("/", (req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
-			"/message-blasts",
+			"/marketing",
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/refund",
+			"/orders/*",
 			"/recommendations",
 			"/contact",
 			"/item-image",
+			"/device-auth/*",
+			"/diagnostics/*",
+			"/pos-payment-failures",
 		],
 	});
 });
@@ -116,21 +125,27 @@ app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
 app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
-app.use("/message-blasts", authMiddleware, messageBlastsRoute);
-app.use("/s", authMiddleware, resolveSlugRoute);
+app.use("/marketing", authMiddleware, marketingRoute);
 app.use("/refund", authMiddleware, refundRoute);
+app.use("/inventory", authMiddleware, inventoryRoute);
+app.use("/orders", authMiddleware, ordersRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
+app.use("/pos-payment-failures", authMiddleware, posPaymentFailuresRoute);
+app.use("/diagnostics", diagnosticsRoute);
+
+// dev only routes
+app.use("/dev/test-message-run", devMiddleware, testRunRoute);
+app.use("/dev/send-test-sms", devMiddleware, sendTestSmsRoute);
 
 // Public API Routes
-app.use("/dev/test-blast", testBlastRoute);
-app.use("/dev/send-test-sms", sendTestSmsRoute);
-app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
-app.use("/send-sms", sendSmsRoute);
+app.use("/s", resolveSlugRoute);
+app.use("/test-service", testServiceRoute);
 app.use("/contact", contactRoute)
-// app.use("/credentials", credentials)
+app.use("/device-auth", deviceAuthRoute);
+
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({
@@ -147,18 +162,21 @@ app.use((req, res) => {
 			"/cash-charge",
 			"/print-receipt",
 			"/send-receipt",
-			"/send-sms",
 			"/test-service",
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
-			"/message-blasts",
+			"/marketing",
 			"/twilio/opt-out",
 			"/s/:slug",
-			"/credentials",
+			"/orders/*",
 			"/recommendations",
 			"/contact",
+			"/inventory",
 			"/item-image",
+			"/device-auth/*",
+			"/diagnostics/*",
+			"/pos-payment-failures",
 		],
 	});
 });

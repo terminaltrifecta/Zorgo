@@ -1,5 +1,12 @@
 {
   "name": "@config/typescript-config",
   "version": "0.0.0",
-  "private": true
+  "files": [
+    "*.json"
+  ],
+  "publishConfig": {
+    "name": "@terminaltrifecta/typescript-config",
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  }
 }

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "prepare": "exit 0",
+    "prebuild": "node ./scripts/cleanup-shadowed-next.mjs",
     "dev": "next dev -p 3002",
     "build": "next build",
     "build:worker": "next build",

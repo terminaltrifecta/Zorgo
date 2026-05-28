@@ -7,7 +7,6 @@ import {
     PrinterStore,
     OrderStore,
 } from "@zorgo/native/store";
-import { useGetOrderInQuestion } from "@zorgo/native/store/PrinterStore";
 import {
     LocationStore,
     MenuStore,
@@ -15,6 +14,7 @@ import {
     ReceiptStore,
     BrandingStore,
     LogStore,
+    PromotionStore,
 } from "@zorgo/universal/store";
 
 const mono = Platform.select({
@@ -320,8 +320,8 @@ export default function DebugPage() {
     const brandingState = BrandingStore((s) => s);
     const printerState = PrinterStore((s) => s);
     const logState = LogStore((s) => s);
+    const promotionState = PromotionStore((s) => s);
 
-    const orderInQuestion = useGetOrderInQuestion();
     const orderExpectedChannelName =
         orderState.location_id != null ? `orders-changes-${orderState.location_id}` : null;
 
@@ -335,7 +335,6 @@ export default function DebugPage() {
                 title: "Derived",
                 rows: [
                     { name: "order.expectedChannelName", value: orderExpectedChannelName },
-                    { name: "printer.orderInQuestion", value: orderInQuestion },
                 ],
             },
             buildStoreSection("LocationStore", locationState),
@@ -345,6 +344,7 @@ export default function DebugPage() {
             buildStoreSection("PrinterStore", printerState),
             buildStoreSection("ReceiptStore", receiptState),
             buildStoreSection("SessionStore", sessionState),
+            buildStoreSection("PromotionStore", promotionState),
         ],
         [
             brandingState,
@@ -355,11 +355,11 @@ export default function DebugPage() {
             logState,
             menuState,
             orderExpectedChannelName,
-            orderInQuestion,
             orderState,
             printerState,
             receiptState,
             sessionState,
+            promotionState,
         ],
     );
 

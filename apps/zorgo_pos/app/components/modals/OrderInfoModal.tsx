@@ -2,40 +2,36 @@ import { useState } from "react";
 import {
     View,
     Text,
-    TextInput,
     Pressable,
-    TouchableOpacity,
-    Modal,
+    TextInput,
+    ActivityIndicator,
 } from "react-native";
-import { useModalStore } from "@zorgo/universal/store/ModalStore";
 
-import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
-import {
-    BrandingStore,
-    calculateOrderTotal,
-    getOrderMethod,
-    Order,
-    OrderItem,
-} from "@zorgo";
+import { printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
+import { getOrderMethod, Order, CartStore, aggergateCharges } from "@zorgo";
+import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
+import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import useModalStore from "@zorgo/universal/store/ModalStore";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
+import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
 import { format, addMinutes } from "date-fns";
-import { isOrderPaid } from "../../hooks/useOrderSections";
 import {
-    CreditCard,
-    Check,
-    MoreHoriz,
     Printer,
-    MoreVert,
     User,
-    Phone,
     SmartphoneDevice,
     Cutlery,
     Clock,
+    EditPencil,
+    Undo,
+    NavArrowLeft,
+    Trash,
 } from "iconoir-react-native";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { openConfirmationModal } from "../ModalMounter";
 
-const POS_METHOD_ID = 3;
+// ── Shared sub-components ─────────────────────────────────────────────────────
 
 interface OrderDetailProps {
     label: string;
@@ -43,176 +39,427 @@ interface OrderDetailProps {
     value: string;
     noBorder?: boolean;
 }
-const OrderDetail = (props: OrderDetailProps) => {
+
+function OrderDetail(props: OrderDetailProps) {
     return (
         <View
             className={twMerge(
-                "flex-row items-center justify-between border-b-2 border-faintWhite py-4",
+                "flex-row items-start justify-between border-b-2 border-[rgba(255,255,255,0.1)] gap-2 py-2 md:py-4",
                 props.noBorder && "border-b-0",
-            )}
-        >
-            <View className="flex-row items-center gap-2">
+            )}>
+            <View className="flex-row items-center gap-3 opacity-75">
                 {props.icon}
-                <Text className="text-white text-xl">{props.label}</Text>
+                <Text className="text-base md:text-xl font-bold text-white">{props.label}</Text>
             </View>
 
-            <Text className="text-white text-xl opacity-50">{props.value}</Text>
+            <Text className="text-base md:text-xl font-bold text-white text-wrap overflow-hidden flex-1">{props.value}</Text>
         </View>
     );
-};
-
-interface OrderInfoModalProps {
-    order: Order;
-    open: boolean;
-    setOpen: (open: boolean) => void;
 }
 
-export default function OrderInfoModal(props: OrderInfoModalProps) {
-    const router = useRouter();
-    const branding = BrandingStore((state) => state.branding);
-
-    const isActiveOrder = props.order.order_status !== 2;
-    const isPastOrder = props.order.order_status === 2;
-
-    const completeOrder = useOrderStore((state) => state.completeOrder);
-
-    // Be defensive: persisted/partial orders may not have these arrays yet.
-    const items = props.order?.items ?? [];
-
-    // Determine if this is an unpaid POS order
-    const isPosOrder = props.order.method_id === POS_METHOD_ID;
-    const isUnpaid = props.order.order_status === 1;
-
-    const charges = props.order?.charges ?? [];
-
-    const total = charges.reduce((sum, c) => sum + (c.total || 0), 0);
-
-    const handlePayOrder = () => {
-        router.push(`/payment?orderId=${props.order.order_id}` as Href);
-    };
-
-    // UI stuff
-    const icons = {
-        person: <User width={24} height={24} strokeWidth={2.5} color="white" />,
-        phone: <Phone width={24} height={24} strokeWidth={2.5} color="white" />,
-        device: (
-            <SmartphoneDevice
-                width={24}
-                height={24}
-                strokeWidth={3}
-                color="white"
-            />
-        ),
-        cultery: (
-            <Cutlery width={24} height={24} strokeWidth={2} color="white" />
-        ),
-        clock: <Clock width={24} height={24} strokeWidth={2.5} color="white" />,
-    };
-
-    const page = (
-        <>
-            {/* Order details */}
-            <View className="bg-primaryBg rounded-xl px-6">
-                <OrderDetail
-                    label={isActiveOrder ? "Due Time" : "Ordered Time"}
-                    icon={icons.clock}
-                    value={
-                        (isActiveOrder
-                            ? format(
-                                addMinutes(props.order.time_placed, 20),
-                                "h:mm a",
-                            )
-                            : format(
-                                props.order.time_placed,
-                                "MM/d/yy h:mm a",
-                            )) +
-                        " (" +
-                        (isActiveOrder ? "Active" : "Past") +
-                        ")"
-                    }
-                />
-
-                <OrderDetail
-                    label="Customer"
-                    icon={icons.person}
-                    value={
-                        props.order.customer?.first_name +
-                        " " +
-                        props.order.customer?.last_name +
-                        " - " +
-                        props.order.customer?.phone?.replace(
-                            /(\d{3})(\d{3})(\d{4})/,
-                            "($1) $2-$3",
-                        )
-                    }
-                />
-
-                <OrderDetail
-                    label="Order Method"
-                    icon={icons.device}
-                    value={getOrderMethod(props.order.method_id)}
-                />
-
-                <OrderDetail
-                    label="Dining Destination"
-                    icon={icons.cultery}
-                    value={props.order.type_id === 1 ? "Dine In" : "To Go"}
-                    noBorder={true}
-                />
-            </View>
-
-            {/* Buttons */}
-
-        </>
+function OrderDetailHeaderButton(props: {
+    onPress: () => void;
+    icon: React.ReactNode;
+    label: string;
+    height?: number;
+    destructive?: boolean;
+}) {
+    return (
+        <AnimatedButton
+            className={twMerge(
+                "rounded-xl px-3 md:px-4 flex-row items-center border-2",
+                props.destructive ? "bg-red-500/15 border-red-500/35" : "bg-white/10 border-white/15",
+            )}
+            innerStyle={props.height ? { height: props.height } : undefined}
+            onPress={props.onPress}>
+            <View className="mr-2">{props.icon}</View>
+            <Text
+                className={twMerge(
+                    "text-base md:text-xl font-bold",
+                    props.destructive ? "text-red-400" : "text-white",
+                )}>
+                {props.label}
+            </Text>
+        </AnimatedButton>
     );
+}
+
+function DetailedPriceBreakdown({ order }: { order: Order }) {
+    const subtotal = order.subtotal ?? calculateOrderSubtotal({ order });
+    const discount = order.discount || 0;
+    const tax = order.tax || 0;
+    const serviceFee = order.service_fee || 0;
+    const aggregated = aggergateCharges(order.charges ?? []);
+    const tips = aggregated.tip || 0;
+    const total = order.total || 0;
+    const amountPaid = aggregated.total;
+    const remaining = total - amountPaid;
 
     return (
-        <Modal
-            visible={props.open}
-            transparent={true}
-            animationType="none"
-            onRequestClose={() => props.setOpen(false)}
-        >
-            <TouchableOpacity
-                className="flex-1 bg-[rgba(0,0,0,0.3)] justify-center items-center"
-                activeOpacity={1}
-                onPress={() => props.setOpen(false)}
-            >
-                <View
-                    className="bg-primaryBg rounded-2xl border-2 border-faintBlack w-1/2 overflow-hidden"
-                    style={{ elevation: 4 }}
-                >
-                    <View className="bg-lighterBg p-6 px-8">
-                        <Text className="text-2xl font-bold text-white">
-                            Order #{props.order.order_id}
-                        </Text>
-                        {/* buttons */}
-                        <View className="flex-row gap-2 justify-end">
-                            <TouchableOpacity
-                                className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
-                                onPress={() =>
-                                    addToPrintQueue(props.order, true)
-                                }
-                                style={{ elevation: 2 }}
-                            >
-                                <Printer
-                                    width={24}
-                                    height={24}
-                                    strokeWidth={2}
-                                    color="white"
-                                />
-                                <Text className="text-white text-xl font-semibold">
-                                    Print
-                                </Text>
-                            </TouchableOpacity>
+        <View className="gap-2 md:gap-3">
+            <View className="flex-row justify-between opacity-75">
+                <Text className="text-base md:text-xl font-bold text-white">Subtotal</Text>
+                <Text className="text-base md:text-xl font-bold text-white">{formatPrice(subtotal)}</Text>
+            </View>
 
+            {discount > 0 && (
+                <View className="flex-row justify-between">
+                    <Text className="text-base md:text-xl font-bold text-white opacity-75">Discount</Text>
+                    <Text className="text-base md:text-xl font-bold text-red-400">
+                        -{formatPrice(discount)}
+                    </Text>
+                </View>
+            )}
 
+            {serviceFee > 0 && (
+                <View className="flex-row justify-between opacity-75">
+                    <Text className="text-base md:text-xl font-bold text-white">Service Fee</Text>
+                    <Text className="text-base md:text-xl font-bold text-white">{formatPrice(serviceFee)}</Text>
+                </View>
+            )}
 
+            <View className="flex-row justify-between opacity-75">
+                <Text className="text-base md:text-xl font-bold text-white">Tax</Text>
+                <Text className="text-base md:text-xl font-bold text-white">{formatPrice(tax)}</Text>
+            </View>
+
+            {tips > 0 && (
+                <View className="flex-row justify-between opacity-75">
+                    <Text className="text-base md:text-xl font-bold text-white">Tip</Text>
+                    <Text className="text-base md:text-xl font-bold text-white">{formatPrice(tips)}</Text>
+                </View>
+            )}
+
+            <View className="flex-row justify-between mt-1 pt-2 md:mt-2 md:pt-4 border-t-2 border-[rgba(255,255,255,0.1)]">
+                <Text className="text-lg md:text-2xl font-bold text-white">Total</Text>
+                <Text className="text-lg md:text-2xl font-bold text-white">{formatPrice(total)}</Text>
+            </View>
+
+            {amountPaid > 0 && (
+                <View className="flex-row justify-between opacity-75 mt-1 md:mt-2">
+                    <Text className="text-base md:text-xl font-bold text-white">Amount Paid</Text>
+                    <Text className="text-base md:text-xl font-bold text-white">{formatPrice(amountPaid)}</Text>
+                </View>
+            )}
+
+            {amountPaid > 0 && remaining > 0 && (
+                <View className="flex-row justify-between mt-1 pt-2 md:mt-2 md:pt-4 border-t-2 border-[rgba(255,255,255,0.1)]">
+                    <Text className="text-lg md:text-2xl font-bold text-white">Remaining</Text>
+                    <Text className="text-lg md:text-2xl font-bold text-white">{formatPrice(remaining)}</Text>
+                </View>
+            )}
+        </View>
+    );
+}
+
+// ── OrderInfoContent ──────────────────────────────────────────────────────────
+
+export function OrderInfoContent({ order }: { order: Order }) {
+    const router = useRouter();
+    const { close, openModal } = useModalStore();
+    const voidOrder = useOrderStore((state) => state.voidOrder);
+
+    const completed = isOrderCompleted(order);
+    const cancelled = isOrderCancelled(order);
+    const paid = isOrderPaid(order);
+    const isActiveOrder = !completed;
+
+    const hasSettledCharges = (order.charges ?? []).some(
+        (c) => Number(c.charge_status) === 1,
+    );
+    const canVoid = !cancelled && !completed && !hasSettledCharges;
+
+    const [headerRowHeight, setHeaderRowHeight] = useState(0);
+    const contentHeight = headerRowHeight > 0 ? Math.round(headerRowHeight * 0.7) : undefined;
+
+    const handleModifyOrder = () => {
+        CartStore.getState().startEdit(order);
+        close();
+        router.push("/menu" as Href);
+    };
+
+    const handleOpenRefund = () => {
+        openModal({ type: "ORDER_REFUND", props: { order }, displayStyle: "dialog" });
+    };
+
+    const handleVoidOrder = () => {
+        openConfirmationModal({
+            header: "Void Order?",
+            subtitle: `Order #${order.order_id}`,
+            description: "This order will be marked as cancelled and removed from the active queue. This cannot be undone.",
+            confirm: {
+                handle: () => voidOrder(order.order_id).catch(() => {}),
+                text: "Void Order",
+                closeAllOnPress: true,
+            },
+            reject: {
+                handle: () => {},
+                text: "Never mind",
+                closeAllOnPress: false,
+            },
+        });
+    };
+
+    return (
+        <View className="flex flex-col w-full h-full">
+            {/* Header */}
+            <View
+                className="bg-lighterBg px-4 md:px-8 flex flex-row items-center gap-4 h-1/6"
+                onLayout={(e) => setHeaderRowHeight(e.nativeEvent.layout.height)}>
+                <View style={{ flex: 1, height: contentHeight, justifyContent: "center" }}>
+                    <Text className="text-xl md:text-3xl font-bold text-white">
+                        Order #{order.order_id}
+                    </Text>
+                </View>
+
+                <OrderDetailHeaderButton
+                    onPress={() => printCustomerReceipt(order)}
+                    icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
+                    label="Print"
+                    height={contentHeight}
+                />
+
+                {!cancelled && (
+                    <OrderDetailHeaderButton
+                        onPress={handleModifyOrder}
+                        icon={<EditPencil width={24} height={24} strokeWidth={2.5} color="white" />}
+                        label="Modify Order"
+                        height={contentHeight}
+                    />
+                )}
+
+                {paid && (
+                    <OrderDetailHeaderButton
+                        onPress={handleOpenRefund}
+                        icon={<Undo width={24} height={24} strokeWidth={2.5} color="rgb(248,113,113)" />}
+                        label="Issue Refund"
+                        height={contentHeight}
+                        destructive
+                    />
+                )}
+
+                {canVoid && (
+                    <OrderDetailHeaderButton
+                        onPress={handleVoidOrder}
+                        icon={<Trash width={24} height={24} strokeWidth={2.5} color="rgb(248,113,113)" />}
+                        label="Void Order"
+                        height={contentHeight}
+                        destructive
+                    />
+                )}
+            </View>
+
+            {/* Body */}
+            <View className="p-4 md:p-8 flex-row gap-4 md:gap-8" style={{ flex: 4 }}>
+                {/* Left: Order Details */}
+                <View className="flex-1 bg-lighterBg rounded-xl p-3 md:p-6 border-2 border-[rgba(255,255,255,0.05)]">
+                    <Text className="text-lg md:text-2xl font-bold text-white mb-2 md:mb-4">Order Info</Text>
+                    <OrderDetail
+                        label={isActiveOrder ? "Due Time" : "Ordered Time"}
+                        icon={<Clock width={24} height={24} strokeWidth={2.5} color="white" />}
+                        value={
+                            (isActiveOrder
+                                ? format(addMinutes(order.time_placed, 20), "h:mm a")
+                                : format(order.time_placed, "MM/d/yy h:mm a")) +
+                            " (" +
+                            (isActiveOrder ? "Active" : "Past") +
+                            ")"
+                        }
+                    />
+                    <OrderDetail
+                        label="Customer"
+                        icon={<User width={24} height={24} strokeWidth={2.5} color="white" />}
+                        value={
+                            order.customer?.first_name +
+                            " " +
+                            order.customer?.last_name +
+                            (order.customer?.phone
+                                ? " - " +
+                                order.customer?.phone?.replace(
+                                    /(\d{3})(\d{3})(\d{4})/,
+                                    "($1) $2-$3",
+                                )
+                                : "")
+                        }
+                    />
+                    <OrderDetail
+                        label="Order Method"
+                        icon={<SmartphoneDevice width={24} height={24} strokeWidth={3} color="white" />}
+                        value={getOrderMethod(order.method_id)}
+                    />
+                    <OrderDetail
+                        label="Dining Destination"
+                        icon={<Cutlery width={24} height={24} strokeWidth={2} color="white" />}
+                        value={order.type_id === 1 ? "Dine In" : "To Go"}
+                        noBorder
+                    />
+                </View>
+
+                {/* Right: Price Breakdown */}
+                <View className="flex-1 bg-lighterBg rounded-xl p-3 md:p-6 border-2 border-[rgba(255,255,255,0.05)]">
+                    <Text className="text-lg md:text-2xl font-bold text-white mb-2 md:mb-4">Price Breakdown</Text>
+                    <DetailedPriceBreakdown order={order} />
+                </View>
+            </View>
+        </View>
+    );
+}
+
+// ── RefundContent ─────────────────────────────────────────────────────────────
+
+export function RefundContent({ order }: { order: Order }) {
+    const refundOrder = useOrderStore((state) => state.refundOrder);
+    const { goBack } = useModalStore();
+    const maxRefundable = order.total || 0;
+
+    const [customAmount, setCustomAmount] = useState("");
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+    const executeRefund = async (amount?: number) => {
+        setError(null);
+        setLoading(true);
+        try {
+            const result = await refundOrder(order.order_id, amount);
+            setSuccessMessage(result.message);
+        } catch (e: any) {
+            setError(e.message ?? "Refund failed. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleCustomRefund = () => {
+        const dollars = parseFloat(customAmount);
+        if (isNaN(dollars) || dollars <= 0) {
+            setError("Enter a valid amount.");
+            return;
+        }
+        const cents = Math.round(dollars * 100);
+        if (cents > maxRefundable) {
+            setError(`Amount cannot exceed ${formatPrice(maxRefundable)}.`);
+            return;
+        }
+        executeRefund(cents);
+    };
+
+    const customDollars = parseFloat(customAmount);
+    const customCents = !isNaN(customDollars) && customDollars > 0
+        ? Math.round(customDollars * 100)
+        : null;
+
+    if (successMessage) {
+        return (
+            <View className="flex-1 items-center justify-center gap-4 md:gap-6 p-4 md:p-8">
+                <View className="bg-green-500/20 border-2 border-green-500/40 rounded-2xl p-4 md:p-8 items-center gap-2 md:gap-4 w-full max-w-md">
+                    <Text className="text-xl md:text-3xl font-bold text-green-400">Refund Issued</Text>
+                    <Text className="text-base md:text-xl text-white opacity-75 text-center">
+                        {successMessage}
+                    </Text>
+                </View>
+                <Pressable onPress={goBack} className="flex-row items-center gap-2 opacity-75">
+                    <NavArrowLeft width={20} height={20} strokeWidth={2.5} color="white" />
+                    <Text className="text-base md:text-xl font-bold text-white">Back to Order</Text>
+                </Pressable>
+            </View>
+        );
+    }
+
+    return (
+        <View className="flex-1 flex-col">
+            {/* Header */}
+            <View className="bg-lighterBg px-4 md:px-8 flex-row items-center gap-3 h-1/6">
+                <Pressable onPress={goBack} className="opacity-75 mr-1">
+                    <NavArrowLeft width={24} height={24} strokeWidth={2.5} color="white" />
+                </Pressable>
+                <Text className="text-xl md:text-3xl font-bold text-white">Issue Refund</Text>
+                <Text className="text-base md:text-xl text-white opacity-50">— Order #{order.order_id}</Text>
+            </View>
+
+            {/* Body */}
+            <View className="flex-1 p-4 md:p-8 gap-4 md:gap-6">
+                <View className="flex-row gap-4 md:gap-6 flex-1">
+                    {/* Full refund */}
+                    <View className="flex-1 bg-lighterBg rounded-xl p-3 md:p-6 border-2 border-[rgba(255,255,255,0.05)] gap-2 md:gap-4 justify-between">
+                        <View className="gap-1 md:gap-2">
+                            <Text className="text-base md:text-xl font-bold text-white">Full Refund</Text>
+                            <Text className="text-sm md:text-lg text-white opacity-60">
+                                Return the full charged amount to the original payment method.
+                            </Text>
+                            <Text className="text-lg md:text-2xl font-bold text-white mt-1 md:mt-2">
+                                {formatPrice(maxRefundable)}
+                            </Text>
+                        </View>
+                        <View style={loading ? { opacity: 0.5 } : undefined}>
+                            <AnimatedButton
+                                className="rounded-xl bg-red-500/15 border-2 border-red-500/35 py-3.5 items-center"
+                                onPress={loading ? undefined : () => executeRefund()}>
+                                {loading ? (
+                                    <ActivityIndicator color="rgb(248,113,113)" />
+                                ) : (
+                                    <Text className="text-base md:text-xl font-bold text-red-400">
+                                        Refund {formatPrice(maxRefundable)}
+                                    </Text>
+                                )}
+                            </AnimatedButton>
                         </View>
                     </View>
-                    <View className="p-4 gap-4">{page}</View>
+
+                    {/* Custom refund */}
+                    <View className="flex-1 bg-lighterBg rounded-xl p-3 md:p-6 border-2 border-[rgba(255,255,255,0.05)] gap-2 md:gap-4 justify-between">
+                        <View className="gap-1 md:gap-2">
+                            <Text className="text-base md:text-xl font-bold text-white">Custom Amount</Text>
+                            <Text className="text-sm md:text-lg text-white opacity-60">
+                                Refund a specific amount, up to {formatPrice(maxRefundable)}.
+                            </Text>
+                        </View>
+                        <View className="gap-2 md:gap-3">
+                            <View className="flex-row items-center bg-[rgba(255,255,255,0.07)] rounded-xl border-2 border-[rgba(255,255,255,0.12)] px-4 py-3 gap-2">
+                                <Text className="text-lg md:text-2xl font-bold text-white opacity-50">$</Text>
+                                <TextInput
+                                    className="flex-1 text-lg md:text-2xl font-bold text-white"
+                                    placeholder="0.00"
+                                    placeholderTextColor="rgba(255,255,255,0.3)"
+                                    keyboardType="decimal-pad"
+                                    value={customAmount}
+                                    onChangeText={(t) => {
+                                        setError(null);
+                                        setCustomAmount(t);
+                                    }}
+                                    editable={!loading}
+                                />
+                            </View>
+                            <View style={loading || !customCents ? { opacity: 0.5 } : undefined}>
+                                <AnimatedButton
+                                    className={twMerge(
+                                        "rounded-xl border-2 py-3.5 items-center",
+                                        customCents ? "bg-red-500/15 border-red-500/35" : "bg-white/5 border-white/10",
+                                    )}
+                                    onPress={loading || !customCents ? undefined : handleCustomRefund}>
+                                    {loading ? (
+                                        <ActivityIndicator color="rgb(248,113,113)" />
+                                    ) : (
+                                        <Text
+                                            className={twMerge(
+                                                "text-base md:text-xl font-bold",
+                                                customCents ? "text-red-400" : "text-white opacity-30",
+                                            )}>
+                                            {customCents ? `Refund ${formatPrice(customCents)}` : "Refund Amount"}
+                                        </Text>
+                                    )}
+                                </AnimatedButton>
+                            </View>
+                        </View>
+                    </View>
                 </View>
-            </TouchableOpacity>
-        </Modal>
+
+                {error && (
+                    <View className="bg-red-500/15 border border-red-500/30 rounded-xl px-4 py-3">
+                        <Text className="text-lg font-semibold text-red-400">{error}</Text>
+                    </View>
+                )}
+            </View>
+        </View>
     );
 }

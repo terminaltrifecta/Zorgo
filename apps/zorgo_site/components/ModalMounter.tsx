@@ -1,6 +1,6 @@
 "use client";
 
-import { Rule, useModalStore, ComponentType, Component, Order } from "@zorgo";
+import { Rule, useModalStore, ComponentType, Component, Order, MessageResult } from "@zorgo";
 import {
     Dialog,
     DialogPanel,
@@ -13,7 +13,12 @@ import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantM
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
+import { BlastModal } from "@/app/(dashboard)/promotions/components/BlastModal";
+import { PromoMessageModal } from "@/app/(dashboard)/promotions/components/PromoMessageModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { AddComponentModal } from "@/app/(dashboard)/components/components/AddComponentModal";
+import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
+import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
 import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
@@ -36,13 +41,22 @@ interface RuleModalProps {
     rule?: Rule;
 }
 
+interface PromoMessageModalProps {
+    message: MessageResult;
+}
+
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     ITEM_MODAL: ItemModal,
     ITEM_VARIANT_MODAL: ItemVariantModal,
     RULE_MODAL: RuleModal,
     CATEGORY_MODAL: CategoryModal,
     PROMOTION_MODAL: PromotionModal,
+    BLAST_MODAL: BlastModal,
+    PROMO_MESSAGE_MODAL: PromoMessageModal,
     COMPONENT_MODAL: ComponentModal,
+    ADD_COMPONENT_MODAL: AddComponentModal,
+    INGREDIENT_MODAL: IngredientModal,
+    ADD_INGREDIENT_MODAL: AddIngredientModal,
     LOCATION_MODAL: LocationModal,
     CONFIRMATION_MODAL: ConfirmationModal,
     ORDER_PREVIEW_MODAL: OrderPreviewModal,
@@ -94,12 +108,46 @@ export function openPromotionModal(promotionId?: number) {
     });
 }
 
+export function openBlastModal() {
+    useModalStore.getState().openModal({
+        type: "BLAST_MODAL",
+        props: {},
+    });
+}
+
+export function openPromoMessageModal(message: MessageResult) {
+    useModalStore.getState().openModal({
+        type: "PROMO_MESSAGE_MODAL",
+        props: { message } as PromoMessageModalProps,
+    });
+}
+
 export function openComponentModal(component?: Component) {
-    console.log("opening component modal with component:", component);
     useModalStore.getState().openModal({
         type: "COMPONENT_MODAL",
         props: { component },
     });
+}
+
+export function openIngredientModal(ingredientId: number, name: string) {
+	useModalStore.getState().openModal({
+		type: "INGREDIENT_MODAL",
+		props: { ingredientId, name },
+	});
+}
+
+export function openAddIngredientModal() {
+	useModalStore.getState().openModal({
+		type: "ADD_INGREDIENT_MODAL",
+		props: {},
+	});
+}
+
+export function openAddComponentModal() {
+	useModalStore.getState().openModal({
+		type: "ADD_COMPONENT_MODAL",
+		props: {},
+	});
 }
 
 export function openLocationModal(locationId: number) {
@@ -178,7 +226,7 @@ export function ModalMounter() {
                                 "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
                                 isDevMetricModal
                                     ? "bg-backgroundBlack text-white border border-white/15"
-                                    : "bg-primaryBg text-white border-2 border-faintWhite",
+                                    : "bg-card text-card-foreground",
                             )}
                         >
                             {Component && currentModal && (

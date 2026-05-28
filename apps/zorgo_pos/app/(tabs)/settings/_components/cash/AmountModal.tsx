@@ -1,6 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
-    Modal,
     View,
     Text,
     TextInput,
@@ -12,6 +11,7 @@ import {
 import { Xmark } from "iconoir-react-native";
 import { filterNumericInput, parseDollarsToCents } from "./cashHelpers";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
+import BackdropModal from "../../../../components/BackdropModal";
 
 export function AmountModal({
     visible,
@@ -33,6 +33,13 @@ export function AmountModal({
     const [amountInput, setAmountInput] = useState("");
     const [note, setNote] = useState("");
     const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+
+    useEffect(() => {
+        if (!visible) {
+            setAmountInput("");
+            setNote("");
+        }
+    }, [visible]);
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const cents = parseDollarsToCents(amountInput);
@@ -46,11 +53,10 @@ export function AmountModal({
     }
 
     return (
-        <Modal visible={visible} transparent animationType="fade">
+        <BackdropModal visible={visible} onClose={onClose}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
-                className="flex-1 justify-center items-center"
-                style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
+                className="justify-center items-center"
             >
                 <View className="w-96 rounded-2xl p-6 gap-4" style={{ backgroundColor: "#2a2a34" }}>
                     <View className="flex-row justify-between items-center">
@@ -114,6 +120,6 @@ export function AmountModal({
                     </TouchableOpacity>
                 </View>
             </KeyboardAvoidingView>
-        </Modal>
+        </BackdropModal>
     );
 }

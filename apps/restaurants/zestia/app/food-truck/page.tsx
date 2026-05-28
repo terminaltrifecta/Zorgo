@@ -1,68 +1,70 @@
 import Title from "@/components/layout/Title";
-import Mission from "@/components/Mission";
-import CategoryCarousel from "../menu/components/Carousel";
-import { packages } from "../../lib/foodTruck"
-import FoodTruckGrid from "./components/FoodTruckGrid"
-import { foodTruckItems } from "@/lib/foodTruck";
-import Form from "@/components/Form";
+import Image from "next/image";
+import FoodTruckQuoteForm from "./components/FoodTruckQuoteForm";
+import GoogleMapsScript from "./components/GoogleMapsScript";
 
 export default function FoodTruck() {
 
     return (
-        <div className="w-full h-full">
+        <>
             <Title title={"Food Truck"}
                 image={"/images/realLifeTruck.png"}
             />
+            <GoogleMapsScript />
+            <div className="w-full h-full space-y-8 p-6">
 
 
-            <div className="w-full h-[50vh]">
+                <div className="w-[90vw] mx-auto space-y-4">
+                    <p className="text-xs font-semibold uppercase tracking-widest text-stone-400">
+                        By default, our truck includes
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
+                            <p className="font-bold text-stone-800">Gyros</p>
+                            <p className="text-sm text-stone-500 leading-relaxed">
+                                Hand-cut meat wrapped in hand-pressed golden pita, topped with vegetables and house-made YCG.
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
+                            <p className="font-bold text-stone-800">Bowls</p>
+                            <p className="text-sm text-stone-500 leading-relaxed">
+                                Served on a golden bed of seasoned rice pilaf. Same great flavors without the mess.
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
+                            <p className="font-bold text-stone-800">French Fries</p>
+                            <p className="text-sm text-stone-500 leading-relaxed">
+                                Crispy, golden, and crunchy. No Greek meal is complete without them.
+                            </p>
+                        </div>
+                    </div>
+                </div>
 
-                <Mission
-                    eyebrow=""
-                    heading="Voted the best food truck in Metro Detroit"
-                    body={`Why was Zestia voted the best food truck in Metro Detroit? With the same commitment to quality and freshness as our brick-and-mortar locations, our food truck is your convenient solution for satisfying cravings on the move.`}
-                    imageSrc="/images/promoGyro.png"
-                    imageAlt="Order healthy catering in Metro Detroit"
-                    backgroundColor="bg-zestia-red-500"
-                    buttons={[
-                    ]}
-                />
+                <FoodTruckQuoteForm />
+
+                <div className="w-[90vw] mx-auto overflow-hidden rounded-lg bg-zestia-red-500 flex flex-col md:flex-row">
 
 
-            </div>
+                    <div className="flex flex-1 flex-col justify-center p-4 md:p-6">
 
-            <div className="text-zestia-red-500  w-full flex justify-center leading-tight font-extrabold text-[4vh] md:text-[10vh] text-center py-24 ">
-                <div className="w-[60vw] ">
-                    Private party rental packages
+                        <h1 className="text-2xl font-bold text-white">
+                            Why was Zestia voted the best food truck in Metro Detroit?
+                        </h1>
+
+                        <p className="mt-3 text-lg text-white">
+                            {`Offering the same deliciousness you love as our
+                            three restaurants, there's no contest when it comes to
+                            us versus the other guys. Hand-cut gyro, hand-pressed pitas and
+                            house-made Greek sauces on the go? What's not to love?
+                            `}
+                        </p>
+                    </div>
 
                 </div>
 
-            </div>
-
-
-
-            < FoodTruckGrid
-                items={packages}
-            />
-
-            <div className=" whitespace-pre-line py-20 pb-48 w-full p-16 text-[2vh] leading-tight md:leading-normal h-[10vh] text-zestia-gray-500 text-center">
-                {`Food truck fee: $350 for 3 hours. +$150/hour after 3 hours\nAdd drinks for $2/person\nPlease note: a $1700 minimum booking is required for food truck rental.`}
 
             </div>
 
-            <div className="w-full">
-                <CategoryCarousel
-                    category="Available Items"
-                    itemList={foodTruckItems}
-                    basePath="/menu"
-                />
-            </div>
-
-            < Form category="Food Truck" title={"Ready to book our food truck?"} subtitle="Give us some details! We'll get back to you as soon as possible." allowAttachments={false} />
-
-
-        </div>
-
+        </>
     )
 }
-// < Form title="Book our food truck" subtitle={"Send a message about your event and we'll get back to you as soon as possible"} />

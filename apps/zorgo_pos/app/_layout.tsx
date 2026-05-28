@@ -2,36 +2,28 @@ import { Stack } from "expo-router";
 import "../global.css";
 import { Mount } from "./components/Mount";
 import { useMemo } from "react";
-import {
-	BrandingStore,
-	CartStore,
-	LocationStore,
-	MenuStore,
-} from "@zorgo/universal/store";
-import { OrderStore, SessionStore } from "@zorgo/native/store";
-import { supabase } from "@zorgo/native/utils";
+import { View } from "react-native";
+import { BrandingStore } from "@zorgo/universal/store";
 import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { StatusBar } from "expo-status-bar";
 import { ModalMounter } from "./components/ModalMounter";
-import CustomerDisplay from "./components/CustomerDisplay";
 import AppStatusBar from "./components/StatusBar";
+import { IdleTimer } from "./components/IdleTimer";
 import { vars } from "nativewind";
-import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import * as WebBrowser from "expo-web-browser";
+import { DebugViewport } from "./components/CustomerDisplay/Viewport";
+import CustomerDisplay from "./components/CustomerDisplay/Viewport";
 
 export const unstable_settings = {
 	initialRouteName: "(tabs)",
 };
-
-import * as WebBrowser from "expo-web-browser";
-import Color from "color";
 
 WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
 	const branding = BrandingStore((state) => state.branding);
 	const useSecondDisplay = true;
-
 
 	// update css variable based on branding
 	const theme = useMemo(
@@ -47,20 +39,28 @@ export default function RootLayout() {
 		[branding],
 	);
 
-
-
 	return (
-		<GestureHandlerRootView style={[theme, { flex: 1 }]}>
-			<StatusBar hidden={true} />
-			<StripeContext>
-				<AppStatusBar />
-				<Stack screenOptions={{ headerShown: false, animation: "none", gestureEnabled: false, navigationBarHidden: true }}>
-					<Stack.Screen name="(tabs)" />
-				</Stack>
-				<Mount />
-			</StripeContext>
-			<ModalMounter />
-			{useSecondDisplay && <CustomerDisplay />}
+		<GestureHandlerRootView style={{ flex: 1 }}>
+			<View style={[theme, { flex: 1 }]}>
+				<StatusBar hidden={true} />
+				<StripeContext>
+					<AppStatusBar />
+					<Stack
+						screenOptions={{
+							headerShown: false,
+							animation: "none",
+							gestureEnabled: false,
+							navigationBarHidden: true,
+						}}>
+						<Stack.Screen name="(tabs)" />
+					</Stack>
+					<Mount />
+					<ModalMounter />
+					<View className="pointer-events-none">
+						<CustomerDisplay />
+					</View>
+				</StripeContext>
+			</View>
 		</GestureHandlerRootView>
 	);
 }

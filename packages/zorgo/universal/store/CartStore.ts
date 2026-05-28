@@ -3,12 +3,28 @@ import { Order, OrderItem, Customer, Promotion } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { immer } from "zustand/middleware/immer";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
-import { calculateOrderTotal } from "../utils/priceUtils";
+import {
+	calculateOrderSubtotal,
+	calculatePromoDiscount,
+	calculateApplicationFee,
+	calculateTax,
+	classifyPromotion,
+	getBestPromoDiscount,
+	resolveCartDiscount,
+} from "../utils/priceUtils";
+import { applyPromoToCartItems } from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
 import LogStore from "./LogStore";
 import { API_BASE_URL } from "../constants";
 import { ORDER_TYPE_DELIVERY } from "../utils/cateringCartUtils";
+import PromotionStore from "./PromotionStore";
+import deepEqual from "fast-deep-equal";
+import { useMemo } from "react";
+
+function normalizeOrderType(typeId: number | null | undefined) {
+	return typeId === 2 ? 2 : 1;
+}
 
 interface CartState {
 	workingOrder: Order;
@@ -16,10 +32,16 @@ interface CartState {
 	selectedPromotion?: Promotion;
 	/** Computed delivery fee in cents (base + surcharge). Updated client-side when delivery address is resolved. */
 	deliveryFeeCents: number;
+	status: "idle" | "editing";
+	editingSourceOrder: Order | null;
 
-	addItem: (item: OrderItem) => void;
+	addItem: (item: OrderItem, promoOverride?: Promotion | null) => void;
 	removeItem: (index: number) => void;
-	updateItem: (item: OrderItem, index: number) => void;
+	updateItem: (
+		item: OrderItem,
+		index: number,
+		promoOverride?: Promotion | null,
+	) => void;
 
 	setCustomer: (customer: Customer) => void;
 	getCustomer: (phone: string) => Promise<Customer | null>;
@@ -45,8 +67,12 @@ interface CartState {
 
 	// for misc order updates
 	setOrder: (order: Order) => void;
+	startEdit: (order: Order) => void;
+	cancelEdit: (resetWorkingOrder?: boolean) => void;
+	finishEdit: () => void;
+	hasMeaningfulEditChanges: () => boolean;
 
-	// promo support
+	// promo support (DEPRECATED)
 	setPromoCode: (code: string | undefined) => void;
 
 	setTip: (tip: number) => void;
@@ -58,17 +84,34 @@ interface CartState {
 
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
+
+	// to handle promotion modal logic (resets on per cart basis, so must be stored in cartstore)
+	dismissedPromoIds?: number[];
+	dismissPromo: (promoId: number) => void;
+	checkBestPromo: () => void; // triggers a customizable action
+
+	// handles the best promo change notification
+	onBestPromoChange?: (promotion: Promotion) => void; // customizable action to trigger when the best promo changes
+	setOnBestPromoChange: (callback: (promotion: Promotion) => void) => void;
+
+	wipeItemPromos: () => void;
+	applyOrderPromotion: (promo: Promotion) => void;
+	removeOrderPromotion: () => void;
+
+	// manual promotion override — disables auto-check for the remainder of the session
+	promoOverrideActive: boolean;
+	overrideOrderPromotion: (promo: Promotion | null) => void;
 }
 
 const useCartStore = create<CartState>()(
 	persist(
 		devtools(
 			immer((set, get) => ({
-			deliveryFeeCents: 0,
+				deliveryFeeCents: 0,
 
-			workingOrder: {
-				time_placed: new Date(),
-				time_requested: 20,
+				workingOrder: {
+					time_placed: new Date(),
+					time_requested: 20,
 					customer: {
 						first_name: "",
 						last_name: "",
@@ -86,28 +129,90 @@ const useCartStore = create<CartState>()(
 					promo_code: undefined,
 					charges: [],
 				},
+				status: "idle" as const,
+				editingSourceOrder: null,
+				promoOverrideActive: false,
 
+				addItem: (item: OrderItem, promoOverride?: Promotion | null) => {
+					let itemToAdd = item;
 
-				addItem: (item: OrderItem) =>
+					if (promoOverride) {
+						set((state) => {
+							state.promoOverrideActive = true;
+							state.selectedPromotion = undefined;
+							state.workingOrder.promo_code = undefined;
+						});
+
+						const locationId = get().workingOrder.location_id;
+						const discount = calculatePromoDiscount(
+							promoOverride,
+							{ items: [item], location_id: locationId, method_id: 3 } as any,
+							new Date(),
+						);
+						itemToAdd = {
+							...item,
+							applied_promo_id: promoOverride.id,
+							discount_amount: discount > 0 ? discount : undefined,
+						};
+					}
+
 					set((state) => {
-						state.workingOrder.items.push(item);
-					}),
+						state.workingOrder.items.push(itemToAdd);
+					});
+					get().checkBestPromo();
+				},
 
 				setTip: (tip: number) =>
 					set((state) => {
 						state.selectedTip = tip;
 					}),
 
-				removeItem: (index: number) =>
+				removeItem: (index: number) => {
 					set((state) => {
 						state.workingOrder.items.splice(index, 1);
-					}),
+					});
+					get().checkBestPromo();
+				},
 
-				updateItem: (item: OrderItem, index: number) =>
+				updateItem: (
+					item: OrderItem,
+					index: number,
+					promoOverride?: Promotion | null,
+				) => {
+					let itemToSet = item;
+					if (promoOverride !== undefined) {
+						set((state) => {
+							state.promoOverrideActive = true;
+							if (promoOverride) {
+								state.selectedPromotion = undefined;
+								state.workingOrder.promo_code = undefined;
+							}
+						});
+						if (promoOverride) {
+							const locationId = get().workingOrder.location_id;
+							const discount = calculatePromoDiscount(
+								promoOverride,
+								{ items: [item], location_id: locationId, method_id: 3 } as any,
+								new Date(),
+							);
+							itemToSet = {
+								...item,
+								applied_promo_id: promoOverride.id,
+								discount_amount: discount > 0 ? discount : undefined,
+							};
+						} else {
+							itemToSet = {
+								...item,
+								applied_promo_id: undefined,
+								discount_amount: undefined,
+							};
+						}
+					}
 					set((state) => {
-						// set the item at the index to the provided item
-						state.workingOrder.items[index] = item;
-					}),
+						state.workingOrder.items[index] = itemToSet;
+					});
+					get().checkBestPromo();
+				},
 
 				setCustomer: (customer: Customer) =>
 					set((state) => {
@@ -124,7 +229,9 @@ const useCartStore = create<CartState>()(
 						.single();
 					if (error) {
 						console.log("Error fetching customer:", error);
-						LogStore.getState().error("[Cart] Customer lookup failed: " + error.message);
+						LogStore.getState().error(
+							"[Cart] Customer lookup failed: " + error.message,
+						);
 						return null;
 					}
 
@@ -136,9 +243,9 @@ const useCartStore = create<CartState>()(
 						customer_id: 0,
 						first_name: "Customer",
 						last_name: "Customer",
-						phone: "0"
-					}
-					return anon
+						phone: "0",
+					};
+					return anon;
 				},
 
 				// used to create a new customer
@@ -161,7 +268,6 @@ const useCartStore = create<CartState>()(
 						console.log("customer created", data);
 						return data as Customer;
 					}
-					return data as Customer;
 				},
 
 				// used to maintain this
@@ -173,7 +279,7 @@ const useCartStore = create<CartState>()(
 				// used to set the order type
 				setOrderType: (type_id: number) =>
 					set((state) => {
-						state.workingOrder.type_id = type_id;
+						state.workingOrder.type_id = normalizeOrderType(type_id);
 					}),
 
 				applyCateringPreflight: (input) =>
@@ -196,56 +302,146 @@ const useCartStore = create<CartState>()(
 					}),
 
 				setDeliveryFee: (feeCents: number) =>
-				set((state) => {
-					state.deliveryFeeCents = feeCents;
-				}),
+					set((state) => {
+						state.deliveryFeeCents = feeCents;
+					}),
 
 				setPromoCode: (code: string | undefined) =>
-				set((state) => {
-					state.workingOrder.promo_code = code;
-				}),
+					set((state) => {
+						state.workingOrder.promo_code = code;
+					}),
 
-			// upon order completion, resets the order
-			resetOrder: () =>
-				set((state) => ({
-					workingOrder: {
-						...state.workingOrder,
-						location_id:
-							LocationStore.getState().selectedLocation?.location_id ?? 0,
-						customer: {
-							first_name: "",
-							last_name: "",
-							phone: "",
-							email: "",
-							allow_marketing: false,
+				// upon order completion, resets the order
+				resetOrder: () =>
+					set((state) => ({
+						workingOrder: {
+							...state.workingOrder,
+							location_id:
+								LocationStore.getState().selectedLocation?.location_id ?? 0,
+							customer: {
+								first_name: "",
+								last_name: "",
+								phone: "",
+								email: "",
+								allow_marketing: false,
+							},
+							items: [],
+							promo_code: undefined,
+							type_id: 1,
+							time_requested: 20,
+							delivery_address: undefined,
 						},
-						items: [],
-						promo_code: undefined,
-						type_id: 1,
-						time_requested: 20,
-						delivery_address: undefined,
-					},
-					selectedTip: undefined,
-					deliveryFeeCents: 0,
-				})),
+						selectedTip: undefined,
+						deliveryFeeCents: 0,
+					})),
+				// upon order completion, resets the order
+
 
 				setOrder: (order: Order) =>
 					set((state) => {
-						state.workingOrder = order;
+						state.workingOrder = {
+							...order,
+							type_id: normalizeOrderType(order.type_id),
+						};
 					}),
 
-				getOrderTotal: () => {
-					return calculateOrderTotal(get().workingOrder);
+				startEdit: (order: Order) =>
+					set((state) => {
+						const normalizedOrder: Order = {
+							...order,
+							type_id: normalizeOrderType(order.type_id),
+							charges: order.charges ?? [],
+						};
+						state.workingOrder = normalizedOrder;
+						state.editingSourceOrder = normalizedOrder;
+						state.status = "editing";
+						state.selectedTip = undefined;
+						const promoId = Number(order.promo_code);
+						state.selectedPromotion = promoId
+							? PromotionStore.getState().activePromotions.find((p) => p.id === promoId)
+							: undefined;
+						state.promoOverrideActive = !!state.selectedPromotion;
+					}),
+
+				cancelEdit: (resetWorkingOrder: boolean = true) =>
+					set((state) => {
+						state.status = "idle";
+						state.editingSourceOrder = null;
+						state.selectedTip = undefined;
+						state.selectedPromotion = undefined;
+						state.promoOverrideActive = false;
+						if (resetWorkingOrder) {
+							state.workingOrder = {
+								...state.workingOrder,
+								location_id:
+									LocationStore.getState().selectedLocation?.location_id ?? 0,
+								type_id: 1,
+								customer: {
+									first_name: "",
+									last_name: "",
+									phone: "",
+									email: "",
+									allow_marketing: false,
+								},
+								order_status: 1,
+								order_id: 0,
+								items: [],
+								promo_code: undefined,
+								charges: [],
+								revision: undefined,
+								updated_at: undefined,
+							};
+						}
+					}),
+
+				finishEdit: () =>
+					set((state) => ({
+						workingOrder: {
+							...state.workingOrder,
+							location_id:
+								LocationStore.getState().selectedLocation?.location_id ?? 0,
+							type_id: 1,
+							customer: {
+								first_name: "",
+								last_name: "",
+								phone: "",
+								email: "",
+								allow_marketing: false,
+							},
+							order_status: 1,
+							order_id: 0,
+							items: [],
+							promo_code: undefined,
+							charges: [],
+							revision: undefined,
+							updated_at: undefined,
+						},
+						status: "idle",
+						editingSourceOrder: null,
+						selectedTip: undefined,
+						selectedPromotion: undefined,
+						promoOverrideActive: false,
+					})),
+
+				hasMeaningfulEditChanges: () => {
+					const { status, editingSourceOrder, workingOrder } = get();
+					if (status !== "editing" || !editingSourceOrder) return false;
+					return !deepEqual(editingSourceOrder.items, workingOrder.items);
 				},
 
-				setCartFromURL: async (slug: string, apiKey?: string): Promise<boolean> => {
+				getOrderTotal: () => {
+					return calculateOrderSubtotal({ order: get().workingOrder });
+				},
+
+				setCartFromURL: async (
+					slug: string,
+					apiKey?: string,
+				): Promise<boolean> => {
 					try {
 						const headers: Record<string, string> = {
 							"Content-Type": "application/json",
+							...(apiKey ? { "X-Zorgo-Api-Key": apiKey } : {}),
 						};
-						if (apiKey) {
-							headers["X-Zorgo-Api-Key"] = apiKey;
-						}
 
 						const res = await fetch(`${API_BASE_URL}/s/${slug}`, { headers });
 						if (!res.ok) return false;
@@ -257,19 +453,196 @@ const useCartStore = create<CartState>()(
 							state.workingOrder = {
 								...state.workingOrder,
 								...cart_data,
+								type_id: normalizeOrderType(cart_data.type_id),
 								order_id: 0, // reset -- this will be a new order
 								order_status: 1, // preparing
 							};
 							// Ignore order's time_requested from DB; use sensible default for link flow
 							state.workingOrder.time_requested = 20;
-							if (promotion_id) {
+
+							if (!promotion_id) return;
+
+							// cart_data generated by the updated personalization service already
+							// embeds the promo (promo_code or applied_promo_id on items).
+							// Only fall through for legacy short URLs that don't carry it.
+							const alreadyHasPromo =
+								cart_data?.promo_code ||
+								cart_data?.items?.some((i: any) => i.applied_promo_id);
+
+							if (alreadyHasPromo) return;
+
+							const promo = PromotionStore.getState().activePromotions.find(
+								(p) => p.id === promotion_id,
+							);
+
+							if (!promo) {
+								// Promotions not yet loaded — fall back so the backend still applies it
 								state.workingOrder.promo_code = String(promotion_id);
+								return;
 							}
+
+							if (promo.promo_code) {
+								state.workingOrder.promo_code = promo.promo_code;
+								return;
+							}
+
+							state.workingOrder.items = applyPromoToCartItems(
+								state.workingOrder.items,
+								promo,
+							);
 						});
+						get().checkBestPromo();
 						return true;
 					} catch (err) {
 						console.error("[CartStore] setCartFromURL failed:", err);
 						return false;
+					}
+				},
+
+				dismissPromo: (promoId: number) => {
+					// if a user is suggested a promotion change but DON'T accept it,
+					// we should not show them the same promotion again.
+					set((state) => {
+						state.dismissedPromoIds = [
+							...(state.dismissedPromoIds || []),
+							promoId,
+						];
+					});
+				},
+
+				checkBestPromo: () => {
+					if (get().promoOverrideActive) return;
+					const { workingOrder } = get();
+					if (!workingOrder.location_id || !workingOrder.method_id) return;
+
+					const activePromotions = PromotionStore.getState().activePromotions;
+					const now = new Date();
+
+					const currentPromo = get().selectedPromotion;
+
+					if (currentPromo && classifyPromotion(currentPromo) === "private") {
+						return;
+					}
+
+					const currentDiscount = currentPromo
+						? calculatePromoDiscount(currentPromo, workingOrder, now)
+						: 0;
+
+					// Auto-remove order promo that no longer qualifies; item promos will be restored by removeOrderPromotion
+					if (currentPromo && currentDiscount === 0) {
+						get().removeOrderPromotion();
+						return;
+					}
+
+					const best = getBestPromoDiscount(
+						workingOrder,
+						activePromotions,
+						now,
+					);
+
+					if (currentPromo) {
+						// Already have an order promo — only notify when a strictly better order promo is available
+						if (
+							best.orderPromo &&
+							best.orderPromo.id !== currentPromo.id &&
+							best.discount > currentDiscount &&
+							!get().dismissedPromoIds?.includes(best.orderPromo.id!)
+						) {
+							get().onBestPromoChange?.(best.orderPromo);
+						}
+						return;
+					}
+
+					// No order promo selected — silently apply item promos that now qualify
+					if (best.itemDiscounts?.length) {
+						set((state) => {
+							for (const item of state.workingOrder.items) {
+								item.display_price = undefined;
+								item.applied_promo_id = undefined;
+								item.discount_amount = undefined;
+							}
+							for (const d of best.itemDiscounts!) {
+								const item = state.workingOrder.items[d.itemIndex];
+								if (item) {
+									item.applied_promo_id = d.promotionId;
+									item.discount_amount = d.discount;
+									item.display_price =
+										item.price - Math.round(d.discount / item.quantity);
+								}
+							}
+						});
+					} else {
+						get().wipeItemPromos();
+					}
+
+					if (best.discount === 0 || !best.orderPromo) return;
+
+					// An order promo is the best option — compare against total item discounts
+					const totalItemDiscount = get().workingOrder.items.reduce(
+						(sum, item) => sum + (item.discount_amount ?? 0),
+						0,
+					);
+
+					if (totalItemDiscount === 0) {
+						// No item discounts present — silently auto-apply the order promo
+						get().applyOrderPromotion(best.orderPromo);
+					} else if (
+						best.discount > totalItemDiscount &&
+						!get().dismissedPromoIds?.includes(best.orderPromo.id!)
+					) {
+						// Order promo beats current item discounts — suggest switching via modal
+						get().onBestPromoChange?.(best.orderPromo);
+					}
+				},
+
+				setOnBestPromoChange: (callback: (promotion: Promotion) => void) => {
+					// The function here can be reused for different platforms, but it should always be a function that interacts with
+					// the modal store.
+					set((state) => {
+						state.onBestPromoChange = callback;
+						return state;
+					});
+				},
+
+				wipeItemPromos: () => {
+					set((state) => {
+						state.workingOrder.items = state.workingOrder.items.map((item) => ({
+							...item,
+							display_price: undefined,
+							applied_promo_id: undefined,
+							discount_amount: undefined,
+						}));
+					});
+				},
+
+				applyOrderPromotion: (promo: Promotion) => {
+					set((state) => {
+						state.selectedPromotion = promo;
+						state.workingOrder.promo_code = String(promo.id);
+					});
+					get().wipeItemPromos();
+				},
+
+				removeOrderPromotion: () => {
+					set((state) => {
+						state.selectedPromotion = undefined;
+						state.workingOrder.promo_code = undefined;
+					});
+					get().checkBestPromo();
+				},
+
+				overrideOrderPromotion: (promo: Promotion | null) => {
+					set((state) => {
+						state.promoOverrideActive = true;
+					});
+					if (promo) {
+						get().applyOrderPromotion(promo);
+					} else {
+						set((state) => {
+							state.selectedPromotion = undefined;
+							state.workingOrder.promo_code = undefined;
+						});
+						get().wipeItemPromos();
 					}
 				},
 			})),
@@ -277,7 +650,9 @@ const useCartStore = create<CartState>()(
 		{
 			name: "cart",
 			storage: createJSONStorage(() => getStorage()),
-			partialize: (state) => ({ workingOrder: state.workingOrder }),
+			partialize: (state) => ({
+				editingSourceOrder: state.editingSourceOrder,
+			}),
 		},
 	),
 );
@@ -286,4 +661,26 @@ export default useCartStore;
 
 export function setTip(number: number) {
 	useCartStore.getState().setTip(number);
+}
+
+
+
+export function useCartTotals() {
+	const workingOrder = useCartStore((s) => s.workingOrder);
+	const selectedPromotion = useCartStore((s) => s.selectedPromotion);
+	const selectedTip = useCartStore((s) => s.selectedTip ?? 0);
+
+	return useMemo(() => {
+		const subtotal = calculateOrderSubtotal({ order: workingOrder });
+		const { discount } = resolveCartDiscount(workingOrder, selectedPromotion);
+		const discountedSubtotal = subtotal - discount;
+		const tax = calculateTax(discountedSubtotal);
+		const serviceFee = calculateApplicationFee(
+			discountedSubtotal,
+			workingOrder.method_id,
+		);
+		const total = discountedSubtotal + tax + serviceFee + selectedTip;
+
+		return { subtotal, discount, tax, serviceFee, total };
+	}, [workingOrder, selectedPromotion, selectedTip]);
 }

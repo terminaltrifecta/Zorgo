@@ -5,8 +5,22 @@ import DeviceInfo from "react-native-device-info";
 import { supabase } from "../utils/supabase";
 import type { DeviceRecord, AppSource } from "../../universal/interfaces";
 import LogStore from "../../universal/store/LogStore";
-import LocationStore from "../../universal/store/LocationStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
+import {
+	clearStoredActivationState,
+	createActivationRequest,
+	clearPendingDeviceSecret,
+	deleteDeviceSecret,
+	generateDeviceSecret,
+	getActivationStatus,
+	getDeviceSecret,
+	getStoredActivationState,
+	promotePendingDeviceSecret,
+	setPendingDeviceSecret,
+	setStoredActivationState,
+	sha256Hex,
+	type DeviceActivationState,
+} from "../utils/deviceAuth";
 
 interface DeviceState {
 	device: DeviceRecord | null;
@@ -15,10 +29,13 @@ interface DeviceState {
 	appVersion: string;
 	status: "idle" | "loading" | "verified" | "unverified" | "error";
 	error: string | null;
+	activation: DeviceActivationState | null;
 
 	initialize: (appSource: AppSource) => Promise<void>;
 	verifyDevice: () => Promise<boolean>;
-	registerDevice: (locationId: number) => Promise<void>;
+	startActivation: (forceNew?: boolean) => Promise<DeviceActivationState | null>;
+	refreshActivationStatus: () => Promise<DeviceActivationState | null>;
+	clearActivation: (dropSecret?: boolean) => Promise<void>;
 }
 
 
@@ -40,11 +57,10 @@ const useDeviceStore = create<DeviceState>()(
 			appVersion: DeviceInfo.getVersion(),
 			status: "idle",
 			error: null,
+			activation: null,
 
 			initialize: async (appSource) => {
 				set({ status: "loading", appSource, error: null });
-
-				console.log("[devicestore.ts] app source: ", appSource)
 
 				try {
 					const androidId = await DeviceInfo.getAndroidId();
@@ -56,28 +72,20 @@ const useDeviceStore = create<DeviceState>()(
 					LogStore.getState().info("[Device] Android ID: " + androidId);
 					set({ androidId });
 
+					const storedActivation = await getStoredActivationState();
+					if (storedActivation) {
+						set({ activation: storedActivation });
+					}
+
 					const verified = await get().verifyDevice();
 
 					if (!verified) {
-						const lastLocationId =
-							LocationStore.getState().selectedLocation?.location_id ?? null;
-
 						console.warn("[DeviceStore] Device not registered:", androidId);
 						LogStore.getState().warn("[Device] Not registered: " + androidId);
 						trackPosTelemetry("device", "unregistered", undefined, {
 							android_id: androidId,
-							has_last_location: lastLocationId != null,
 						});
-
-						if (lastLocationId == null) {
-							const message =
-								"Device not registered and no persisted selected location is available";
-							set({ status: "unverified", error: message });
-							LogStore.getState().warn("[Device] " + message);
-							return;
-						}
-
-						await get().registerDevice(lastLocationId);
+						set({ status: "unverified", device: null });
 					}
 				} catch (err) {
 					const message = err instanceof Error ? err.message : "Unknown error";
@@ -113,103 +121,75 @@ const useDeviceStore = create<DeviceState>()(
 					return false;
 				}
 
-				set({ device: data, status: "verified" });
+				await clearStoredActivationState();
+				set({ device: data, status: "verified", error: null });
 				console.log("[DeviceStore] Verified:", data.device_id);
 				LogStore.getState().info("[Device] Verified: " + data.device_id);
 				trackPosTelemetry("device", "verified", undefined, {
 					device_id: data.device_id,
 				});
+				set({ activation: null });
 				return true;
 			},
 
-			registerDevice: async (locationId: number) => {
-				const { androidId, appSource, status } = get();
-				if (!androidId || !appSource || status === "verified") return;
-
-				set({ status: "loading", error: null });
-
-				const { data: existingDevice, error: existingDeviceError } = await supabase
-					.from("devices")
-					.select("*")
-					.eq("android_id", androidId)
-					.maybeSingle();
-
-				if (existingDeviceError) {
-					console.error(
-						"[DeviceStore] Existing device lookup failed:",
-						existingDeviceError.message,
-					);
-					LogStore.getState().error(
-						"[Device] Existing device lookup failed: " +
-							existingDeviceError.message,
-					);
-					set({ status: "error", error: existingDeviceError.message });
-					return;
+			startActivation: async (forceNew = false) => {
+				const { androidId, appSource, activation } = get();
+				if (!androidId || !appSource) {
+					throw new Error("Device activation requires androidId and appSource");
 				}
 
-				if (existingDevice) {
-					set({ device: existingDevice, status: "verified", error: null });
-					LogStore.getState().info(
-						"[Device] Existing registration found: " + existingDevice.device_id,
-					);
-					trackPosTelemetry("device", "existing_registration_found", undefined, {
-						device_id: existingDevice.device_id,
-						location_id: existingDevice.location_id,
-					});
-					return;
+				if (!forceNew && activation?.status === "pending") {
+					return activation;
 				}
 
-				const { data: typeData } = await supabase
-					.from("device_types")
-					.select("device_type_id")
-					.ilike("device_type_name", appSource)
-					.maybeSingle();
-
-				if (!typeData) {
-					console.error("[DeviceStore] No matching device_type for:", appSource);
-					set({
-						status: "error",
-						error: `No matching device_type for ${appSource}`,
-					});
-					return;
+				const savedDeviceSecret = await getDeviceSecret();
+				let activationSecret = savedDeviceSecret;
+				if (!activationSecret || forceNew) {
+					activationSecret = generateDeviceSecret();
+					await setPendingDeviceSecret(activationSecret);
 				}
 
-				const { data: insertedDevice, error } = await supabase
-					.from("devices")
-					.insert({
-						android_id: androidId,
-						device_type: typeData.device_type_id,
-						location_id: locationId,
-						active: true,
-						device_name: null,
-					})
-					.select("*")
-					.single();
-
-				if (error) {
-					console.error("[DeviceStore] Auto-registration failed:", error.message);
-					LogStore.getState().error("[Device] Auto-registration failed: " + error.message);
-					trackPosTelemetry("device", "auto_register_failed", error.message, {
-							location_id: locationId,
-						});
-					set({ status: "error", error: error.message });
-					return;
-				}
-
-				LogStore.getState().info("[Device] Auto-registered at location " + locationId);
-				trackPosTelemetry("device", "auto_registered", undefined, {
-					location_id: locationId,
+				const deviceSecretHash = await sha256Hex(activationSecret);
+				const deviceName = DeviceInfo.getModel();
+				const nextActivation = await createActivationRequest({
+					androidId,
+					appSource,
+					deviceName,
+					deviceSecretHash,
 				});
 
-				if (insertedDevice) {
-					set({ device: insertedDevice, status: "verified", error: null });
-					LogStore.getState().info(
-						"[Device] Registration verified: " + insertedDevice.device_id,
-					);
-					return;
+				await setStoredActivationState(nextActivation);
+				set({ activation: nextActivation, status: "unverified", error: null });
+				return nextActivation;
+			},
+
+			refreshActivationStatus: async () => {
+				const activation = get().activation;
+				if (!activation?.requestId) {
+					return null;
 				}
 
-				await get().verifyDevice();
+				const nextStatus = await getActivationStatus(activation.requestId);
+				const nextActivation = { ...activation, status: nextStatus };
+
+				await setStoredActivationState(nextActivation);
+				set({ activation: nextActivation });
+
+				if (nextStatus === "approved" || nextStatus === "claimed") {
+					await promotePendingDeviceSecret();
+					await get().verifyDevice();
+				}
+
+				return nextActivation;
+			},
+
+			clearActivation: async (dropSecret = false) => {
+				await clearStoredActivationState();
+				if (dropSecret) {
+					await deleteDeviceSecret();
+				}
+				await clearPendingDeviceSecret();
+				set({ activation: null });
 			},
 		}),
 		{
@@ -219,6 +199,7 @@ const useDeviceStore = create<DeviceState>()(
 				device: state.device,
 				androidId: state.androidId,
 				appSource: state.appSource,
+				activation: state.activation,
 			}),
 		},
 	),

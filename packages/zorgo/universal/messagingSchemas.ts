@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { OrderSchema } from "./schemas";
 
 // ================================================================
 // Messaging / Personal Marketer Schemas
@@ -9,19 +8,37 @@ import { OrderSchema } from "./schemas";
 // Enums
 // ----------------------------------------------------------------
 
-export const TargetGroupSchema = z.enum([
-	"Regulars",
-	"BigBuyers",
-	"OneHitWonders",
-	"All"
+export const MarketingChannelSchema = z.enum(["sms", "email"]);
+
+export const MarketingConsentStatusSchema = z.enum([
+	"subscribed",
+	"unsubscribed",
 ]);
 
-export type TargetGroup = z.infer<typeof TargetGroupSchema>;
+export const MarketingConsentSchema = z
+	.object({
+		id: z.uuid().optional(),
+		franchise_id: z.number().int(),
+		customer_id: z.number().int(),
+		channel: MarketingChannelSchema,
+		status: MarketingConsentStatusSchema,
+		consent_source: z.string().min(1),
+		consented_at: z.string().nullable().optional(),
+		revoked_at: z.string().nullable().optional(),
+		created_at: z.string().optional(),
+		updated_at: z.string().optional(),
+		metadata: z.record(z.string(), z.unknown()).optional(),
+	})
+	.strict();
 
-export const MessageBlastTypeSchema = z.enum(["manual", "auto"]);
-export type MessageBlastType = z.infer<typeof MessageBlastTypeSchema>;
+// ----------------------------------------------------------------
+// personal_marketer_runs
+// ----------------------------------------------------------------
 
-export const MessageBlastStatusSchema = z.enum([
+export const MarketerRunSourceSchema = z.enum(["agent", "manual", "blast"]);
+export type MarketerRunSource = z.infer<typeof MarketerRunSourceSchema>;
+
+export const MarketerRunStatusSchema = z.enum([
 	"created",
 	"queued",
 	"fanout_running",
@@ -30,70 +47,120 @@ export const MessageBlastStatusSchema = z.enum([
 	"failed",
 	"cancelled",
 ]);
-export type MessageBlastStatus = z.infer<typeof MessageBlastStatusSchema>;
+export type MarketerRunStatus = z.infer<typeof MarketerRunStatusSchema>;
 
-export const SentMessageStatusSchema = z.enum([
+export const PersonalMarketerRunSchema = z
+	.object({
+		id: z.uuid().optional(),
+		franchise_id: z.number().int(),
+		source: MarketerRunSourceSchema,
+		status: MarketerRunStatusSchema,
+		requested_strategy_id: z.string().nullable().optional(),
+		requested_override: z
+			.record(z.string(), z.unknown())
+			.nullable()
+			.optional(),
+		promotion_id: z.number().int().nullable().optional(),
+		dry_run: z.boolean(),
+		requested_by_user_id: z.string().nullable().optional(),
+		summary: z.record(z.string(), z.unknown()).nullable().optional(),
+		metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+		created_at: z.string().optional(),
+		updated_at: z.string().optional(),
+	})
+	.strict();
+export type PersonalMarketerRun = z.infer<typeof PersonalMarketerRunSchema>;
+
+/**
+ * Payload for the /marketing/create-run endpoint and its internal caller.
+*/
+export const CreateMarketerRunBodySchema = z
+	.object({
+		franchiseId: z.number().int(),
+		source: MarketerRunSourceSchema.default("manual"),
+		strategyId: z.string().min(1).nullable().default(null),
+		override: z.record(z.string(), z.unknown()).nullable().default(null),
+		promotionId: z.number().int().nullable().default(null),
+		dryRun: z.boolean().default(true),
+	})
+	.strict()
+	.superRefine((data, ctx) => {
+		if (data.source === "blast" && !data.promotionId) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "promotionId is required for blast runs",
+				path: ["promotionId"],
+			});
+		}
+	});
+
+export type CreateMarketerRunRequest = z.input<
+	typeof CreateMarketerRunBodySchema
+>;
+
+export type CreateMarketerRunRequestParsed = z.output<
+	typeof CreateMarketerRunBodySchema
+>;
+
+// ----------------------------------------------------------------
+// outbound_messages
+// ----------------------------------------------------------------
+
+export const OutboundMessageChannelSchema = z.enum(["sms", "email"]);
+export type OutboundMessageChannel = z.infer<
+	typeof OutboundMessageChannelSchema
+>;
+
+export const OutboundMessageStatusSchema = z.enum([
 	"created",
+	"scheduled",
 	"dry_run",
+	"sent",
 	"skipped_opted_out",
 	"skipped_cooldown",
-	"simulated_sent",
 	"failed",
 	"cancelled",
 ]);
-export type SentMessageStatus = z.infer<typeof SentMessageStatusSchema>;
+export type OutboundMessageStatus = z.infer<
+	typeof OutboundMessageStatusSchema
+>;
 
-// ----------------------------------------------------------------
-// message_blasts
-// ----------------------------------------------------------------
-
-export const MessageBlastSchema = z
+export const OutboundMessageSchema = z
 	.object({
 		id: z.string().uuid().optional(),
+		run_id: z.string().uuid(),
 		franchise_id: z.number().int(),
-		type: MessageBlastTypeSchema,
-		status: MessageBlastStatusSchema,
-		target_group: TargetGroupSchema,
-		promotion_id: z.number().int().nullable().optional(),
+		customer_id: z.number().int(),
+		channel: OutboundMessageChannelSchema,
+		status: OutboundMessageStatusSchema,
+		strategy_id: z.string(),
+		strategy_variant_id: z.string().nullable().optional(),
+		used_fallback: z.boolean().nullable().optional(),
+		scheduled_for: z.string().nullable().optional(),
+		sent_at: z.string().nullable().optional(),
+		recipient_address: z.string().nullable().optional(),
+		provider_message_id: z.string().nullable().optional(),
+		shortened_url_id: z.string().uuid().nullable().optional(),
+		rendered_text: z.string().nullable().optional(),
+		rendered_subject: z.string().nullable().optional(),
+		recommendation_metadata: z
+			.record(z.string(), z.unknown())
+			.nullable()
+			.optional(),
+		error_message: z.string().nullable().optional(),
 		metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 		created_at: z.string().optional(),
+		updated_at: z.string().optional(),
 	})
 	.strict();
-
-export type MessageBlast = z.infer<typeof MessageBlastSchema>;
-
-// ----------------------------------------------------------------
-// shortened_urls
-// ----------------------------------------------------------------
-
-export const ShortUrlDestinationSchema = z.discriminatedUnion("kind", [
-	z
-		.object({
-			kind: z.literal("cart"),
-			cartData: OrderSchema.nullable().optional(),
-		})
-		.strict(),
-	z
-		.object({
-			kind: z.literal("order"),
-			orderId: z.number().int(),
-		})
-		.strict(),
-	z
-		.object({
-			kind: z.literal("generic"),
-			franchiseId: z.number().int(),
-			promotionId: z.number().int().optional(),
-		})
-		.strict(),
-]);
-export type ShortUrlDestination = z.infer<typeof ShortUrlDestinationSchema>;
+export type OutboundMessage = z.infer<typeof OutboundMessageSchema>;
 
 export const ShortenedUrlMetadataSchema = z
 	.object({
-		destination: ShortUrlDestinationSchema.optional(),
 		createdBy: z.enum(["sms_worker", "manual", "other"]).default("sms_worker"),
 		dryRun: z.boolean().default(true),
+		runId: z.string().uuid().optional(),
+		outboundMessageId: z.string().uuid().optional(),
 	})
 	.strict()
 	.default({ createdBy: "sms_worker", dryRun: true });
@@ -104,7 +171,8 @@ export const ShortenedUrlSchema = z
 	.object({
 		id: z.string().uuid().optional(),
 		slug: z.string().min(6).max(32),
-		blast_id: z.string().uuid(),
+		run_id: z.string().uuid().nullable().optional(),
+		outbound_message_id: z.string().uuid().nullable().optional(),
 		order_id: z.number().int().nullable().optional(),
 		cart_data: z.object({}).passthrough().nullable().optional(),
 		promotion_id: z.number().int().nullable().optional(),
@@ -116,25 +184,3 @@ export const ShortenedUrlSchema = z
 	.strict();
 
 export type ShortenedUrl = z.infer<typeof ShortenedUrlSchema>;
-
-// ----------------------------------------------------------------
-// sent_messages_log
-// ----------------------------------------------------------------
-
-export const SentMessageLogSchema = z
-	.object({
-		id: z.uuid().optional(),
-		created_at: z.string().optional(),
-		customer_id: z.number().int(),
-		franchise_id: z.number().int(),
-		shortened_url_id: z.uuid().nullable().optional(),
-		status: SentMessageStatusSchema,
-		provider_message_id: z.string().nullable().optional(),
-		sent_at: z.string(),
-		blast_id: z.string().uuid().nullable().optional(),
-		message: z.string().nullable(),
-		phone_number: z.string().nullable().optional(),
-	})
-	.strict();
-
-export type SentMessageLog = z.infer<typeof SentMessageLogSchema>;

@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import clsx, { type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { useMenu } from "../../hooks/useMenu";
 import type {
@@ -15,15 +13,16 @@ import type {
 	RuleItem,
 } from "@zorgo/universal/interfaces";
 import {
-	MenuStore,
 	WebsiteCoreStore,
 	SESSION_DATA_KEYS,
 	useModalStore,
 } from "@zorgo/universal/store";
-import { getItemPageStyles, type ItemPageStyles } from "./itemPageStyles";
+import { getItemPageStyles } from "./itemPageStyles";
+import { twMerge } from "tailwind-merge";
 
-function cn(...inputs: ClassValue[]) {
-	return twMerge(clsx(inputs));
+interface Popup {
+	id: number;
+	message: string;
 }
 
 type CustomizationIntent = {
@@ -50,208 +49,62 @@ function getInitialCustomizationIntent(): CustomizationIntent {
 	};
 }
 
-function BackChevronIcon({ className }: { className?: string }) {
-	return (
-		<svg
-			className={className}
-			fill="none"
-			stroke="currentColor"
-			viewBox="0 0 24 24">
-			<path
-				strokeLinecap="round"
-				strokeLinejoin="round"
-				strokeWidth={2}
-				d="M15 19l-7-7 7-7"
-			/>
-		</svg>
-	);
-}
-
-type BackToMenuButtonProps = {
-	variant: "overlay" | "inline";
-	onClick: () => void;
-	s: ItemPageStyles;
-	className?: string;
-};
-
-function BackToMenuButton({ variant, onClick, s, className }: BackToMenuButtonProps) {
-	if (variant === "overlay") {
-		return (
-			<button
-				type="button"
-				onClick={onClick}
-				className={cn(s.imgBackBtn, className)}
-				aria-label="Back to menu">
-				<BackChevronIcon className={s.imgBackSvg} />
-			</button>
-		);
-	}
-
-	return (
-		<button type="button" onClick={onClick} className={cn(s.backRow, className)}>
-			<div className={s.backIconWrap}>
-				<BackChevronIcon className={s.backSvgSmall} />
-			</div>
-			Back to Menu
-		</button>
-	);
-}
-
-type ItemDetailsProps = {
-	name: string;
-	priceFormatted: string | null;
-	s: ItemPageStyles;
-	className?: string;
-};
-
-function ItemDetails({ name, priceFormatted, s, className }: ItemDetailsProps) {
-	return (
-		<div className={cn(s.titleBlock, className)}>
-			<h1 className={s.h1}>{name}</h1>
-			{priceFormatted != null && <p className={s.price}>{priceFormatted}</p>}
-		</div>
-	);
-}
-
-type InstructionBoxProps = {
-	label: string;
-	placeholder: string;
-	value: string;
-	onChange: (value: string) => void;
-	s: ItemPageStyles;
-	className?: string;
-};
-
-function InstructionBox({
-	label,
-	placeholder,
-	value,
-	onChange,
-	s,
-	className,
-}: InstructionBoxProps) {
-	return (
-		<div
-			className={cn(
-				"grid grid-cols-1 items-start gap-8 pb-12 pt-4 md:grid-cols-2",
-				className,
-			)}>
-			<div className="space-y-4 text-left">
-				<label className={s.labelInst}>{label}</label>
-				<textarea
-					placeholder={placeholder}
-					value={value}
-					onChange={(e) => onChange(e.target.value)}
-					className={s.textarea}
-				/>
-			</div>
-		</div>
-	);
-}
-
-type AddToCartButtonProps = {
-	disabled: boolean;
-	onClick: () => void;
-	children: React.ReactNode;
-	s: ItemPageStyles;
-	className?: string;
-};
-
-function AddToCartButton({
-	disabled,
-	onClick,
-	children,
-	s,
-	className,
-}: AddToCartButtonProps) {
-	return (
-		<button
-			type="button"
-			disabled={disabled}
-			onClick={onClick}
-			className={cn(disabled ? s.addOff : s.addOn, className)}>
-			{children}
-		</button>
-	);
-}
-
-type QuantityIncreaserProps = {
-	value: number;
-	decrease: () => void;
-	increase: () => void;
-	isDark?: boolean;
-	className?: string;
-};
-
-function QuantityIncreaser({
+function NumberInput({
 	value,
 	decrease,
 	increase,
 	isDark = false,
-	className,
-}: QuantityIncreaserProps) {
+}: {
+	value: number;
+	decrease: () => void;
+	increase: () => void;
+	isDark?: boolean;
+}) {
 	const s = getItemPageStyles(isDark);
 	return (
-		<div className={cn("flex w-1/4 items-center justify-center", className)}>
-			<div
-				className={`flex h-full w-full max-w-xs items-center overflow-hidden rounded-full ${s.numWrap}`}>
-				<button
-					type="button"
-					onClick={decrease}
-					className={`h-full flex-1 ${s.numBtn}`}>
-					−
-				</button>
-				<span className={`h-full ${s.numVal}`}>{value}</span>
-				<button
-					type="button"
-					onClick={increase}
-					className={`h-full flex-1 ${s.numBtn}`}>
-					+
-				</button>
-			</div>
+		<div
+			className={`flex h-full w-full max-w-xs items-center overflow-hidden rounded-full ${s.numWrap}`}>
+			<button
+				type="button"
+				onClick={decrease}
+				className={`h-full flex-1 ${s.numBtn}`}>
+				−
+			</button>
+			<span className={`h-full ${s.numVal}`}>{value}</span>
+			<button
+				type="button"
+				onClick={increase}
+				className={`h-full flex-1 ${s.numBtn}`}>
+				+
+			</button>
 		</div>
 	);
 }
 
 export type ItemCustomizationTone = "light" | "dark";
 
-export type ItemCustomizationViewClassNames = {
-	root?: string;
-	main?: string;
-	backButton?: string;
-	itemDetails?: string;
-	instructionBox?: string;
-	addToCartButton?: string;
-	quantityIncreaser?: string;
-};
-
-export interface ItemCustomizationViewProps {
+interface ItemCustomizationViewProps {
 	item?: MenuItem | null | undefined;
 	itemId?: string | number;
 	/** Dark diner styling (portable hex + CSS variables). Default keeps the original light UI. */
 	tone?: ItemCustomizationTone;
-	/** When this returns `false`, add-to-cart is aborted (no navigation). */
-	beforeAddToCart?: (orderItem: OrderItem) => boolean | void;
+	onAddToCart?: (orderItem: OrderItem) => void;
 	onBack?: () => void;
 	NumberInput?: React.ComponentType<{
 		value: number;
 		decrease: () => void;
 		increase: () => void;
 	}>;
-	/** Optional class overrides merged with defaults (Tailwind-friendly). */
-	classNames?: ItemCustomizationViewClassNames;
 }
 
 export function ItemCustomizationView({
 	item,
 	itemId,
 	tone = "light",
-	classNames,
-	beforeAddToCart,
-	onBack,
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
-	const { items } = useMenu();
+	const { items, getItemImageUrl } = useMenu();
+	const [popups, setPopups] = useState<Popup[]>([]);
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
 		null,
 	);
@@ -259,20 +112,11 @@ export function ItemCustomizationView({
 	const isDark = tone === "dark";
 	const s = getItemPageStyles(isDark);
 
-	const [intent] = useState<CustomizationIntent>(getInitialCustomizationIntent);
-
 	const resolvedItem =
 		item ||
-		(itemId
-			? items.find((i) => i.base_item_id === Number(itemId)) ??
-				MenuStore.getState().items.find((i) => i.base_item_id === Number(itemId)) ??
-				null
-			: null) ||
-		(intent.item
-			? MenuStore.getState().items.find((m) =>
-					m.variants.some((v) => v.item_id === intent.item!.item_id),
-				) ?? null
-			: null);
+		(itemId ? items.find((i) => i.base_item_id === Number(itemId)) : null);
+
+	const [intent] = useState<CustomizationIntent>(getInitialCustomizationIntent);
 
 	useEffect(() => {
 		if (!resolvedItem) return;
@@ -291,7 +135,7 @@ export function ItemCustomizationView({
 		if (first) {
 			setSelectedVariant(first);
 		}
-	}, [resolvedItem, intent.item]);
+	}, [resolvedItem]);
 
 	useEffect(() => {
 		if (!resolvedItem) return;
@@ -315,13 +159,13 @@ export function ItemCustomizationView({
 		getRuleValidationMessage,
 		handleSubmit: hookHandleSubmit,
 		currentPrice,
+		discountedCurrentPrice,
 		isEditMode,
 	} = useItemCustomization({
 		variant: selectedVariant,
+		menuItem: resolvedItem,
 		item: intent.item,
 		cartIndex: intent.cartIndex,
-		beforeAddToCart,
-		menuItem: resolvedItem ?? undefined,
 	});
 
 	const triggerHapticFeedback = () => {
@@ -330,11 +174,15 @@ export function ItemCustomizationView({
 		}
 	};
 
-	const handleBack = () => {
-		if (onBack) {
-			onBack();
-			return;
+	const handleAddToCart = () => {
+		const result = hookHandleSubmit();
+		if (result) {
+			triggerHapticFeedback();
 		}
+		handleBack();
+	};
+
+	const handleBack = () => {
 		if (typeof document !== "undefined") {
 			document.documentElement.style.scrollBehavior = "auto";
 			document.body.style.scrollBehavior = "auto";
@@ -343,14 +191,6 @@ export function ItemCustomizationView({
 			router.back();
 		} else {
 			router.push("/menu");
-		}
-	};
-
-	const handleAddToCart = () => {
-		const result = hookHandleSubmit();
-		if (result) {
-			triggerHapticFeedback();
-			handleBack();
 		}
 	};
 
@@ -388,22 +228,10 @@ export function ItemCustomizationView({
 		);
 	}
 
-	const imageUrl =
-		MenuStore.getState().getItemImageUrl(resolvedItem.image_path) ?? "";
-
-	const priceFormatted =
-		selectedVariant != null
-			? `$${(currentPrice / 100).toFixed(2)}`
-			: null;
-
-	const addButtonLabel = areAllRulesValid()
-		? isEditMode
-			? `Update Item — $${(currentPrice / 100).toFixed(2)}`
-			: `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
-		: "Complete Selection";
+	const imageUrl = getItemImageUrl(resolvedItem.image_path);
 
 	return (
-		<div className={cn(s.page, classNames?.root)}>
+		<div className={s.page}>
 			{imageUrl && (
 				<div className={s.photoBg}>
 					<img
@@ -411,31 +239,70 @@ export function ItemCustomizationView({
 						alt={resolvedItem.name}
 						className="h-full w-full object-cover"
 					/>
-					<BackToMenuButton
-						variant="overlay"
+					<button
+						type="button"
 						onClick={handleBack}
-						s={s}
-						className={classNames?.backButton}
-					/>
+						className={s.imgBackBtn}>
+						<svg
+							className={s.imgBackSvg}
+							fill="none"
+							stroke="currentColor"
+							viewBox="0 0 24 24">
+							<path
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								strokeWidth={2}
+								d="M15 19l-7-7 7-7"
+							/>
+						</svg>
+					</button>
 				</div>
 			)}
 
-			<div className={cn(s.main, "flex flex-col", classNames?.main)}>
+			<div className={s.main}>
 				{!imageUrl && (
-					<BackToMenuButton
-						variant="inline"
+					<button
+						type="button"
 						onClick={handleBack}
-						s={s}
-						className={classNames?.backButton}
-					/>
+						className={s.backRow}>
+						<div className={s.backIconWrap}>
+							<svg
+								className={s.backSvgSmall}
+								fill="none"
+								stroke="currentColor"
+								viewBox="0 0 24 24">
+								<path
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={2}
+									d="M15 19l-7-7 7-7"
+								/>
+							</svg>
+						</div>
+						Back to Menu
+					</button>
 				)}
 
-				<ItemDetails
-					name={resolvedItem.name}
-					priceFormatted={priceFormatted}
-					s={s}
-					className={classNames?.itemDetails}
-				/>
+				<div className={s.titleBlock}>
+					<h1 className={s.h1}>{resolvedItem.name}</h1>
+					{resolvedItem.description && (
+						<h2>
+							{resolvedItem.description}
+						</h2>
+					)}
+					{selectedVariant && (
+						<p className={`${s.price} flex items-baseline gap-1.5`}>
+							{discountedCurrentPrice !== undefined ? (
+								<>
+									<span>${(discountedCurrentPrice / 100).toFixed(2)}</span>
+									<span className="line-through opacity-50 text-sm">${(currentPrice / 100).toFixed(2)}</span>
+								</>
+							) : (
+								`$${(currentPrice / 100).toFixed(2)}`
+							)}
+						</p>
+					)}
+				</div>
 
 				<div className="space-y-8 text-left">
 					{resolvedItem.variants && resolvedItem.variants.length > 1 && (
@@ -459,12 +326,17 @@ export function ItemCustomizationView({
 											<span className="font-bold text-sm md:text-base capitalize leading-tight mb-1">
 												{variant.name}
 											</span>
-											<span
+											<div
 												className={
 													isSelected ? s.gridSubOn : s.gridSubOff
 												}>
-												${(variant.price / 100).toFixed(2)}
-											</span>
+
+												{variant.display_price && (
+													<span>${(variant.display_price / 100).toFixed(2)}</span>
+												)}
+
+												<span className={twMerge("text-sm pl-2", variant.display_price && variant.display_price < variant.price && "line-through opacity-50")}>${(variant.price / 100).toFixed(2)}</span>
+											</div>
 										</button>
 									);
 								})}
@@ -476,7 +348,7 @@ export function ItemCustomizationView({
 						<>
 							{(selectedVariant.rules || []).map((rule: Rule) => {
 								const ruleSelection = workingItem?.selections?.find(
-									(sel) => sel.rule_id === rule.rule_id,
+									(s) => s.rule_id === rule.rule_id,
 								);
 								const selectedCount =
 									ruleSelection?.selections.reduce(
@@ -548,8 +420,7 @@ export function ItemCustomizationView({
 											{rule.items?.map((ruleItem: RuleItem) => {
 												const isSelected = ruleSelection?.selections.some(
 													(sel) =>
-														sel.id === ruleItem.item_id &&
-														sel.type === "item",
+														sel.id === ruleItem.item_id && sel.type === "item",
 												);
 
 												return (
@@ -589,8 +460,7 @@ export function ItemCustomizationView({
 									<h3 className={s.ingH3}>Included Ingredients</h3>
 									<div className="flex flex-wrap gap-3">
 										{workingItem.components.map((component, index) => {
-											const defaultQuantity =
-												component.servings_per_item ?? 1;
+											const defaultQuantity = component.servings_per_item ?? 1;
 											const currentQuantity =
 												component.quantity_servings ?? defaultQuantity;
 											const isSelected = currentQuantity > 0;
@@ -614,16 +484,26 @@ export function ItemCustomizationView({
 								</div>
 							)}
 
-							<InstructionBox
-								label="Special Instructions"
-								placeholder="e.g. Extra napkins, no cutlery, etc."
-								value={workingItem.comments || ""}
-								onChange={(comments) =>
-									setWorkingItem({ ...workingItem, comments })
-								}
-								s={s}
-								className={classNames?.instructionBox}
-							/>
+
+
+							<div className="grid grid-cols-1 items-start gap-8 pb-12 pt-4 md:grid-cols-2">
+								<div className="space-y-4 text-left">
+									<label className={s.labelInst}>
+										Special Instructions
+									</label>
+									<textarea
+										placeholder="e.g. Extra napkins, no cutlery, etc."
+										value={workingItem.comments || ""}
+										onChange={(e) =>
+											setWorkingItem({
+												...workingItem,
+												comments: e.target.value,
+											})
+										}
+										className={s.textarea}
+									/>
+								</div>
+							</div>
 						</>
 					)}
 				</div>
@@ -632,36 +512,63 @@ export function ItemCustomizationView({
 			{selectedVariant && (
 				<div className={s.sticky}>
 					<div className="mx-auto flex max-w-4xl gap-4">
-						<AddToCartButton
+						<button
+							type="button"
 							disabled={!areAllRulesValid()}
 							onClick={handleAddToCart}
-							s={s}
-							className={classNames?.addToCartButton}>
-							{addButtonLabel}
-						</AddToCartButton>
+							className={
+								areAllRulesValid() ? s.addOn : s.addOff
+							}>
+							{areAllRulesValid()
+								? isEditMode
+									? `Update Item — $${((discountedCurrentPrice ?? currentPrice) / 100).toFixed(2)}`
+									: `Add to Cart — $${((discountedCurrentPrice ?? currentPrice) / 100).toFixed(2)}`
+								: "Complete Selection"}
+						</button>
 						{workingItem && (
-							<QuantityIncreaser
-								value={workingItem.quantity}
-								increase={() =>
-									setWorkingItem({
-										...workingItem,
-										quantity: workingItem.quantity + 1,
-									})
-								}
-								decrease={() =>
-									workingItem.quantity > 1 &&
-									setWorkingItem({
-										...workingItem,
-										quantity: workingItem.quantity - 1,
-									})
-								}
-								isDark={isDark}
-								className={classNames?.quantityIncreaser}
-							/>
+							<div className="flex w-1/4 items-center justify-center">
+								<NumberInput
+									isDark={isDark}
+									value={workingItem.quantity}
+									increase={() =>
+										setWorkingItem({
+											...workingItem,
+											quantity: workingItem.quantity + 1,
+										})
+									}
+									decrease={() =>
+										workingItem.quantity > 1 &&
+										setWorkingItem({
+											...workingItem,
+											quantity: workingItem.quantity - 1,
+										})
+									}
+								/>
+							</div>
 						)}
 					</div>
 				</div>
 			)}
+
+			<div className="fixed bottom-28 left-1/2 z-[60] w-full max-w-[320px] -translate-x-1/2 space-y-3 px-4">
+				{popups.map((popup) => (
+					<div key={popup.id} className={s.popRow}>
+						<div className={s.popIcon}>
+							<svg
+								className="h-4 w-4 text-white"
+								fill="currentColor"
+								viewBox="0 0 20 20">
+								<path
+									fillRule="evenodd"
+									d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+									clipRule="evenodd"
+								/>
+							</svg>
+						</div>
+						<span className={s.popMsg}>{popup.message}</span>
+					</div>
+				))}
+			</div>
 		</div>
 	);
 }

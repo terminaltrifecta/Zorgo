@@ -5,9 +5,9 @@
 	"main": "lib/index.ts",
 	"scripts": {
 		"build": "tsc -p tsconfig.json",
-		"build:main": "cd api/main_service && npm run build",
-		"dev:main": "cd api/main_service && npm run dev",
-		"start:main": "cd api/main_service && npm start",
+		"build:main": "pnpm --dir api/main_service run build",
+		"dev:main": "pnpm --dir api/main_service run dev",
+		"start:main": "pnpm --dir api/main_service start",
 		"test": "echo \"Error: no test specified\" && exit 1"
 	},
 	"keywords": [
@@ -36,7 +36,7 @@
 		"@types/express": "^5.0.2",
 		"@types/node": "^22.15.21",
 		"@types/react": "~19.1.17",
-		"nodemon": "^3.1.10",
+		"nodemon": "^3.1.14",
 		"ts-node": "^10.9.2",
 		"typescript": "^5.8.3"
 	}

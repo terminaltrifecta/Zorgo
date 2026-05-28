@@ -10,11 +10,13 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import StripeStore, {
+	useGetLastPaymentFailure,
 	useGetPaymentStatus,
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
 import { SessionStore } from "@zorgo/native/store";
 import BackButton from "../../components/BackButton";
+import { openConfirmationModal } from "../../components/ModalMounter";
 
 interface PaymentCollectionProps {
 	orderId: number;
@@ -37,6 +39,7 @@ export default function PaymentCollection({
 }: PaymentCollectionProps) {
 	const router = useRouter();
 	const terminal = useTerminal();
+	const lastPaymentFailure = useGetLastPaymentFailure();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
 	const [isFocused, setIsFocused] = useState(false);
@@ -82,11 +85,13 @@ export default function PaymentCollection({
 			paymentStatus === "requiresAction"
 		) {
 			console.log(`[PaymentCollection] navEffect — status=${paymentStatus}, navigating to /payment/failure`);
-			router.replace("/payment/failure");
+			router.replace(
+				orderId ? `/payment/failure?orderId=${orderId}` : "/payment/failure",
+			);
 		} else {
 			console.log(`[PaymentCollection] navEffect — status=${paymentStatus}, no navigation action`);
 		}
-	}, [paymentStatus, isCollecting, onComplete]);
+	}, [paymentStatus, isCollecting, onComplete, orderId, router, lastPaymentFailure]);
 
 	// Reset payment status when entering the payment page to clear any stale state
 	useFocusEffect(
@@ -101,6 +106,7 @@ export default function PaymentCollection({
 			if (!storeState.isCollecting) {
 				console.log(`[PaymentCollection] useFocusEffect — clearing paymentStatus (was: ${storeState.paymentStatus})`);
 				setPaymentStatus(null);
+				storeState.clearPaymentFailure();
 			} else {
 				console.log(`[PaymentCollection] useFocusEffect — NOT clearing paymentStatus, isCollecting=true`);
 			}
@@ -160,12 +166,18 @@ export default function PaymentCollection({
 			className="flex-1 bg-primaryBg p-[30px]"
 			style={{ backgroundColor: "#32323C" }}
 		>
-			<BackButton onPress={isCollecting ? () => {
-				console.log(`[PaymentCollection] BackButton pressed — BLOCKED (isCollecting=true)`);
-			} : () => {
-				console.log(`[PaymentCollection] BackButton pressed — calling onCancel`);
-				onCancel();
-			}} />
+		<BackButton onPress={() => {
+			openConfirmationModal({
+				header: "Cancel payment attempt?",
+				description: "The card has not been charged.",
+				confirm: {
+					handle: onCancel,
+					text: "Cancel payment",
+					closeAllOnPress: true,
+				},
+				reject: { handle: () => {}, text: "Keep waiting", closeAllOnPress: true },
+			});
+		}} />
 
 			<View className="flex-1 justify-center gap-16">
 				<Image

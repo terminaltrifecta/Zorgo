@@ -1,15 +1,15 @@
 {
 	"name": "zorgo_pos",
 	"main": "expo-router/entry",
-	"version": "3.3.2",
+	"version": "5.0.0",
 	"scripts": {
-		"start": "expo start",
+		"start": "node ../../node_modules/expo/bin/cli start",
 		"build": "cd android && ./gradlew bundleRelease",
 		"reset-project": "node ./scripts/reset-project.js",
-		"android": "expo run:android",
-		"ios": "expo run:ios",
-		"web": "expo start --web",
-		"lint": "expo lint"
+		"android": "node ../../node_modules/expo/bin/cli run:android",
+		"ios": "node ../../node_modules/expo/bin/cli run:ios",
+		"web": "node ../../node_modules/expo/bin/cli start --web",
+		"lint": "node ../../node_modules/expo/bin/cli lint"
 	},
 	"dependencies": {
 		"@expo-google-fonts/poppins": "^0.4.0",
@@ -49,13 +49,14 @@
 		"react-dom": "19.1.0",
 		"react-native": "0.81.5",
 		"react-native-device-info": "^14.1.1",
+		"react-native-esc-pos-printer": "^4.5.0",
 		"react-native-external-display": "^0.6.6",
 		"react-native-flexbox-grid": "^0.3.2",
 		"react-native-gesture-handler": "~2.28.0",
 		"react-native-reanimated": "4.1.2",
 		"react-native-safe-area-context": "5.6.1",
 		"react-native-screens": "~4.16.0",
-		"react-native-star-io10": "^1.10.0",
+		"react-native-star-io10": "^1.10.3",
 		"react-native-view-shot": "^4.0.3",
 		"react-native-web": "~0.21.1",
 		"react-native-webview": "13.15.0",

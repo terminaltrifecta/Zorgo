@@ -1,478 +1,244 @@
-// payment/index.ts for the pos
-
 import "../../global.css";
-import { Alert, View, Text, TouchableOpacity, StyleSheet } from "react-native";
-
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import React from "react";
+import { View, Text, Pressable, KeyboardAvoidingView, Platform } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { Platform } from "react-native";
+import { twMerge } from "tailwind-merge";
 
-import useCartStore from "@zorgo/universal/store/CartStore";
-import useOrderStore from "@zorgo/universal/store/OrderStore";
-import type { Order } from "@zorgo/universal";
-import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
-import StripeStore from "@zorgo/native/store/StripeStore";
-import { PrinterStore } from "@zorgo/native/store";
-import { API_BASE_URL } from "@zorgo/universal/constants";
-import useSessionStore from "@zorgo/native/store/SessionStore";
+import { usePaymentFlow } from "../hooks/usePaymentFlow";
 import useCashStore from "@zorgo/native/store/CashStore";
-import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
-import Complete from "./_components/Complete";
-import CashPayment from "./_components/CashPayment";
-import CollectingPayment from "./_components/CollectingPayment";
 import NoOrder from "./_components/NoOrder";
 import Loading from "./_components/Loading";
-import AwaitingAction from "./_components/AwaitingAction";
-import { Charge } from "@zorgo/universal";
+import TipSelection from "./_components/TipSelection";
+import PaymentOptionButtons from "./_components/PaymentOptionButtons";
+import AmountPicker from "./_components/AmountPicker";
+import CollectingPayment from "./_components/CollectingPayment";
+import ChangeDue from "./_components/ChangeDue";
+import BackButton from "../components/BackButton";
+import SplitAmountPicker from "./_components/SplitAmountPicker";
+import { Button } from "@zorgo/native/components";
+import type { Order } from "@zorgo/universal";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
-type PaymentState =
-	| "awaiting_action"
-	| "choose_amount"
-	| "collecting_payment"
-	| "cash_payment"
-	| "complete"
-	| "no_order"
-
-type PaymentMethodChoice = "cash" | "card";
-
-
-function parseOrderIdParam(
-	raw: string | string[] | undefined,
-): number | undefined {
-	if (raw == null) return undefined;
-	const s = Array.isArray(raw) ? raw[0] : raw;
-	if (s === undefined || s === "") return undefined;
-	const n = parseInt(String(s), 10);
-	return Number.isFinite(n) && n > 0 ? n : undefined;
+function BreakdownRow({
+	label,
+	cents,
+	green = false,
+	violet = false,
+}: {
+	label: string;
+	cents: number;
+	green?: boolean;
+	violet?: boolean;
+}) {
+	return (
+		<View className="flex-row justify-between opacity-75">
+			<Text className="text-base font-bold text-white">{label}</Text>
+			<Text
+				className={twMerge(
+					"text-base font-bold text-white",
+					green && "text-emerald-400",
+					violet && "text-violet-400",
+				)}
+			>
+				{cents < 0 ? "−" : ""}${(Math.abs(cents) / 100).toFixed(2)}
+			</Text>
+		</View>
+	);
 }
 
+function PaymentMainLayout({
+	order,
+	amount,
+	amountPaid = 0,
+	tip = 0,
+	onBack,
+	children,
+}: {
+	order: Order | undefined;
+	amount: number;
+	amountPaid?: number;
+	tip?: number;
+	onBack: () => void;
+	children: React.ReactNode;
+}) {
+	const subtotal = order?.subtotal ?? 0;
+	const discount = order?.discount ?? 0;
+	const taxAndFees = (order?.tax ?? 0) + (order?.service_fee ?? 0);
+	const isPartial = amountPaid > 0;
+
+	return (
+		<View className="flex-1 bg-primaryBg">
+			<BackButton onPress={onBack} />
+			<View className="flex-row flex-1 pt-14">
+				<View className="flex-1 items-center justify-center px-8">
+					<View className="w-full max-w-[280px] gap-1.5">
+						<BreakdownRow label="Subtotal" cents={subtotal} />
+						{discount > 0 && (
+							<BreakdownRow label="Discount" cents={-discount} green />
+						)}
+						<BreakdownRow label="Tax & fees" cents={taxAndFees} />
+						{tip > 0 && (
+							<BreakdownRow label="Tip" cents={tip} violet />
+						)}
+						{isPartial && (
+							<BreakdownRow label="Amount paid" cents={-amountPaid} green />
+						)}
+					</View>
+					{isPartial && (
+						<Text className="text-white/35 text-[11px] uppercase tracking-widest mb-1">
+							Remaining balance
+						</Text>
+					)}
+					<Text className="text-[128px] font-semibold text-white text-center leading-none mt-6">
+						${(amount / 100).toFixed(2)}
+					</Text>
+				</View>
+
+				<KeyboardAvoidingView
+					behavior="padding"
+					className="flex-1 items-center justify-center px-6 gap-3 w-full"
+				>
+					{children}
+				</KeyboardAvoidingView>
+			</View>
+		</View>
+	);
+}
+
+function DrawerNotOpen() {
+	const router = useRouter();
+	return (
+		<View className="flex-1 items-center justify-center bg-darkerBg p-8">
+			<Text className="text-white text-[26px] font-bold mb-3 text-center">Drawer Not Open</Text>
+			<Text className="text-white/50 text-base text-center mb-8 leading-6">
+				Open and count the cash drawer before processing any transactions.
+			</Text>
+			<Pressable
+				className="bg-lighterBg border-2 border-faintWhite rounded-xl px-6 py-3 active:opacity-70"
+				onPress={() => router.replace("/settings")}
+			>
+				<Text className="text-white text-base font-semibold">
+					Go to Settings → Cash Management
+				</Text>
+			</Pressable>
+		</View>
+	);
+}
 
 export default function Payment() {
-	const router = useRouter();
-	const params = useLocalSearchParams<{
-		orderId?: string | string[];
-	}>();
+	const { orderId } = useLocalSearchParams<{ orderId?: string }>();
+	const id = Number(orderId);
+	const pf = usePaymentFlow(id);
 
-	/*
-to anyone looking through this, there are a lot of
-frontend math that are not actually used except for fallbacks
-if the internet goes out. they will be removed once i know pos ordering is stable
-	*/
+	const cashSessionsEnabled = useCashStore((s) => s.cashSessionsEnabled);
 
-	const orderId = parseOrderIdParam(params.orderId);
+	if (!id) return <NoOrder />;
+	if (!pf.orderReady) return <Loading />;
+	if (!pf.order) return <NoOrder />;
+	if (cashSessionsEnabled && !pf.activeSessionId) return <DrawerNotOpen />;
 
-	const activeSessionId = useCashStore((state) => state.activeSessionId);
+	switch (pf.flow.step) {
+		case "split_amount":
+			return (
+				<SplitAmountPicker
+					remaining={pf.remaining}
+					onConfirm={pf.confirmSplitAmount}
+					onBack={pf.cancel}
+				/>
+			);
 
-	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
-	const [cashPaid, setCashPaid] = useState<number | null>(null);
-	const [chargedTotal, setChargedTotal] = useState(0);
-	const [cardClientSecret, setCardClientSecret] = useState<string | null>(null);
-	const [cardIntentLoading, setCardIntentLoading] = useState(false);
-	const [selectedPaymentMethod, setSelectedPaymentMethod] =
-		useState<PaymentMethodChoice | null>(null);
-
-	const orders = useOrderStore((state) => state.orders);
-	const orderFromStore = orderId
-		? orders.find((o) => o.order_id === orderId)
-		: undefined;
-
-	const [fetchedOrder, setFetchedOrder] = useState<Order | undefined>();
-	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
-
-	const [stillOwed, setStillOwed] = useState(0);
-	const pendingCardRemainingBalanceRef = useRef<number | null>(null);
-	const [cardCollectionDisplayCents, setCardCollectionDisplayCents] = useState<
-		number | null
-	>(null);
-
-	useEffect(() => {
-		if (!orderId) {
-			setFetchedOrder(undefined);
-			setOrderHydrateDone(false);
-			return;
-		}
-		let cancelled = false;
-		setOrderHydrateDone(false);
-		setFetchedOrder(undefined);
-		useOrderStore
-			.getState()
-			.buildOrderObjects([orderId])
-			.then((rows) => {
-				if (!cancelled) {
-					setFetchedOrder(rows[0]);
-				}
-			})
-			.catch(() => {
-				if (!cancelled) {
-					setFetchedOrder(undefined);
-				}
-			})
-			.finally(() => {
-				if (!cancelled) {
-					setOrderHydrateDone(true);
-				}
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [orderId]);
-
-	const order = fetchedOrder ?? orderFromStore;
-
-	const fullOrderSubtotal = useMemo(() => {
-		if (!order) return 0;
-		const computed = calculateOrderTotal(order);
-		const db = order.subtotal;
-		if (db != null && db > 0) return db;
-		return computed || db || 0;
-	}, [order]);
-
-	// Amount already paid toward the order (excluding tip), mirroring backend paymentUtils.
-	const amountPaidTowardOrder = useMemo(
-		() =>
-			(order?.charges ?? [])
-				.filter((c) => c.charge_status === 1)
-				.reduce((sum, c) => sum + ((c.total ?? 0) - (c.tip ?? 0)), 0),
-		[order],
-	);
-
-	const taxRate = 0.06;
-	const fallbackOrderTax = typeof order?.tax === "number"
-		? order.tax
-		: Math.round(fullOrderSubtotal * taxRate);
-	const fallbackOrderServiceFee = order?.service_fee ?? 0;
-	const fallbackOrderDiscount = order?.discount ?? 0;
-	const fallbackOrderTotal = Math.max(
-		0,
-		fullOrderSubtotal + fallbackOrderTax + fallbackOrderServiceFee - fallbackOrderDiscount,
-	);
-	const fullOrderBalance = typeof order?.total === "number"
-		? order.total
-		: fallbackOrderTotal;
-	const totalWithTax = Math.max(0, fullOrderBalance - amountPaidTowardOrder);
-	const totalWithTip = totalWithTax + selectedTip;
-
-
-	const displayTotal = stillOwed > 0 ? stillOwed : totalWithTax;
-
-	const displayTotalWithTip = displayTotal + selectedTip;
-
-	const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
-	const setPaymentSummary = useCustomerDisplayStore((state) => state.setPaymentSummary);
-	const setCashDue = useCustomerDisplayStore((state) => state.setCashDue);
-	const setCashChange = useCustomerDisplayStore((state) => state.setCashChange);
-	const setPartialPaid = useCustomerDisplayStore((state) => state.setPartialPaid);
-	const resetCustomerDisplay = useCustomerDisplayStore((state) => state.reset);
-
-	useEffect(() => {
-		if (!orderHydrateDone || !order) return;
-
-		if (pageState === "cash_payment" && cashPaid !== null) {
-			setCashChange(cashPaid, chargedTotal);
-			return;
-		}
-
-		if (pageState === "choose_amount" && selectedPaymentMethod === "cash") {
-			setCashDue(displayTotal);
-			return;
-		}
-
-		if (stillOwed > 0 && pageState === "awaiting_action") {
-			setPartialPaid(Math.max(0, fullOrderBalance - stillOwed), stillOwed);
-			return;
-		}
-
-		setPaymentSummary({
-			subtotal: fullOrderSubtotal,
-			tax: fallbackOrderTax,
-			serviceFee: fallbackOrderServiceFee,
-			discount: fallbackOrderDiscount,
-			tip: selectedTip,
-			total: fullOrderBalance,
-		});
-	}, [
-		orderHydrateDone,
-		order,
-		pageState,
-		cashPaid,
-		chargedTotal,
-		selectedPaymentMethod,
-		displayTotal,
-		stillOwed,
-		fullOrderBalance,
-		fullOrderSubtotal,
-		fallbackOrderTax,
-		fallbackOrderServiceFee,
-		fallbackOrderDiscount,
-		selectedTip,
-		setCashChange,
-		setCashDue,
-		setPartialPaid,
-		setPaymentSummary,
-	]);
-
-	useEffect(() => {
-		return () => {
-			resetCustomerDisplay();
-		};
-	}, [resetCustomerDisplay]);
-
-
-	// ── Handlers ─────────────────────────────────────────────────────────────
-	const handleCancel = useCallback(() => {
-		setCardClientSecret(null);
-		pendingCardRemainingBalanceRef.current = null;
-		setCardCollectionDisplayCents(null);
-		setSelectedPaymentMethod(null);
-		setPageState("awaiting_action"); // was: routing to "tip_selection" (ghost state)
-	}, []);
-
-	const handleCashAmountPicker = useCallback(() => {
-		setSelectedPaymentMethod("cash");
-		setPageState("choose_amount");
-	}, []);
-
-	const handleCardAmountPicker = useCallback(() => {
-		setSelectedPaymentMethod("card");
-		setPageState("choose_amount");
-	}, []);
-
-	const handleCardPaymentWithAmount = useCallback(
-		async (amountPaid: number) => {
-			if (!orderId) {
-				setPageState("no_order");
-				return;
-			}
-			setCardIntentLoading(true);
-			setCardClientSecret(null);
-			pendingCardRemainingBalanceRef.current = null;
-			try {
-				const effectiveRemaining = stillOwed > 0 ? stillOwed : totalWithTax;
-				const chargeAmount = Math.min(amountPaid, effectiveRemaining);
-
-				const { clientSecret, remainingBalance, chargeTotal } =
-					await StripeStore.getState().getOrderPaymentIntent(
-						orderId,
-						selectedTip,
-						chargeAmount,
-					);
-				if (!clientSecret) {
-					throw new Error("No payment intent returned from server.");
-				}
-				pendingCardRemainingBalanceRef.current =
-					typeof remainingBalance === "number" ? remainingBalance : 0;
-				const fallbackPiCents = chargeAmount + selectedTip;
-				setCardCollectionDisplayCents(chargeTotal ?? fallbackPiCents);
-				setCardClientSecret(clientSecret);
-				setPageState("collecting_payment");
-			} catch (err) {
-				const message =
-					err instanceof Error ? err.message : "Could not start card payment.";
-				Alert.alert("Card payment", message);
-				setCardClientSecret(null);
-				pendingCardRemainingBalanceRef.current = null;
-				setCardCollectionDisplayCents(null);
-			} finally {
-				setCardIntentLoading(false);
-			}
-		},
-		[orderId, selectedTip, stillOwed, totalWithTax],
-	);
-
-	const refreshOrderFromServer = useCallback(async () => {
-		if (!orderId) return;
-		try {
-			const rows = await useOrderStore.getState().buildOrderObjects([orderId]);
-			setFetchedOrder(rows[0]);
-		} catch {
-			// Keep existing local order if refresh fails.
-		}
-	}, [orderId]);
-
-	const handleSuccessfulCardCollection = useCallback(() => {
-		const rem = pendingCardRemainingBalanceRef.current;
-		pendingCardRemainingBalanceRef.current = null;
-		setCardCollectionDisplayCents(null);
-		if (rem !== null && rem > 0) {
-			setStillOwed(rem);
-			setPageState("awaiting_action");
-			void refreshOrderFromServer();
-		} else {
-			setPageState("complete");
-			void refreshOrderFromServer();
-		}
-	}, [refreshOrderFromServer]);
-
-	const handlePayLater = useCallback(() => {
-		useCartStore.getState().resetOrder();
-		router.replace("/menu");
-	}, [router]);
-
-
-	const handleCashPayment = async (amountPaid: number) => {
-		const amountOwed = displayTotal;
-		try {
-			const headers = await useSessionStore.getState().getAuthHeaders();
-			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
-					orderId,
-					amount: amountPaid, // send post-tax directly, backend caps at remaining
-					sessionId: useCashStore.getState().activeSessionId,
-				}),
-			});
-			const data = await res.json();
-			if (!res.ok) throw new Error("Failed to charge cash");
-
-			setCashPaid(amountPaid);
-			setChargedTotal(amountOwed);
-			PrinterStore.getState().openRegister();
-			useCashStore.getState().appendCharge(data.charge as Charge);
-
-			const remaining = data.remainingBalance ?? 0;
-			setStillOwed(remaining);
-
-			setPageState(remaining > 0 ? "awaiting_action" : "cash_payment");
-		} catch (error) {
-			console.error("Failed to charge cash:", error);
-		}
-	};
-
-	const handleAmountSelected = useCallback(
-		(amountPaid: number) => {
-			if (selectedPaymentMethod === "cash") {
-				void handleCashPayment(amountPaid);
-				return;
-			}
-			if (selectedPaymentMethod === "card") {
-				void handleCardPaymentWithAmount(amountPaid);
-				return;
-			}
-			Alert.alert("Payment method", "Please choose cash or card.");
-			setPageState("awaiting_action");
-		},
-		[handleCardPaymentWithAmount, handleCashPayment, selectedPaymentMethod],
-	);
-
-
-
-
-
-	if (!orderId) {
-		return <NoOrder />
-	}
-
-	if (!orderHydrateDone) {
-		return <Loading />
-	}
-
-	if (!order) {
-		return <NoOrder />
-	}
-
-	// Transactions are not permitted until the drawer has been opened and the
-	// register counted for the day. CashStore.initialize fetches any existing
-	// open session from the DB, so this check is reliable once hydration is done.
-	if (!activeSessionId) {
-		return (
-			<View style={drawerStyles.container}>
-				<Text style={drawerStyles.title}>Drawer Not Open</Text>
-				<Text style={drawerStyles.subtitle}>
-					Open and count the cash drawer before processing any transactions.
-				</Text>
-				<TouchableOpacity
-					style={drawerStyles.button}
-					onPress={() => router.replace("/settings")}
+		case "pick_payment_type":
+			return (
+				<PaymentMainLayout
+					order={pf.order}
+					amount={pf.flow.splitAmount}
+					amountPaid={pf.amountPaidTowardOrder}
+					onBack={pf.cancel}
 				>
-					<Text style={drawerStyles.buttonText}>
-						Go to Settings → Cash Management
-					</Text>
-				</TouchableOpacity>
-			</View>
-		);
-	}
+					<PaymentOptionButtons
+						onCash={() => pf.confirmPaymentType("cash")}
+						onCard={() => pf.confirmPaymentType("card")}
+						onPayLater={pf.payLater}
+					/>
+				</PaymentMainLayout>
+			);
 
-	switch (pageState) {
-		case "collecting_payment":
-			return <CollectingPayment
-				cardClientSecret={cardClientSecret}
-				orderId={orderId}
-				totalWithTip={
-					cardCollectionDisplayCents ?? displayTotalWithTip
-				}
-				selectedTip={selectedTip}
-				handleCancel={handleCancel}
-				setCardClientSecret={setCardClientSecret}
-				setPageState={setPageState}
-				onSuccessfulPayment={handleSuccessfulCardCollection}
-			/>
-		case "cash_payment":
-			return <CashPayment
-				cashPaid={cashPaid}
-				totalWithTax={chargedTotal}
-				setPageState={setPageState}
-			/>
-		case "complete":
-			return <Complete
-				currentOrder={order}
-			/>;
-		default:
-			return <AwaitingAction
-				handleCancel={handleCancel}
-				totalWithTax={displayTotal}
-				handleCashAmountPicker={handleCashAmountPicker}
-				handleCardAmountPicker={handleCardAmountPicker}
-				handleAmountSelected={handleAmountSelected}
-				selectedPaymentMethod={selectedPaymentMethod}
-				cardIntentLoading={cardIntentLoading}
-				handlePayLater={handlePayLater}
-				pageState={pageState}
-				stillOwed={stillOwed}
-			/>
+		case "tip": {
+			const chargeBase = pf.flow.splitAmount ?? pf.remaining;
+			return (
+				<PaymentMainLayout
+					order={pf.order}
+					amount={chargeBase + pf.selectedTip}
+					amountPaid={pf.amountPaidTowardOrder}
+					tip={pf.selectedTip}
+					onBack={pf.cancel}
+				>
+					<View className="w-full gap-3">
+						<Text className="text-white/60 text-xl text-center">
+							Choose a tip amount.
+						</Text>
+						<TipSelection subtotal={pf.remaining} />
+						<Button
+							type="action"
+							label="Continue"
+							onPress={() => void pf.confirmTip()}
+							loading={pf.tipLoading}
+							style={{ elevation: 10 }}
+						/>
+					</View>
+				</PaymentMainLayout>
+			);
+		}
 
+		case "cash_tender":
+			return (
+				<AmountPicker
+					total={pf.flow.splitAmount ?? pf.remaining}
+					onConfirm={pf.confirmCashTender}
+					onBack={pf.cancel}
+				/>
+			);
 
+		case "collecting":
+			return (
+				<CollectingPayment
+					cardClientSecret={pf.flow.clientSecret}
+					orderId={id}
+					totalWithTip={pf.flow.displayAmount}
+					tipCents={pf.flow.tipCents}
+					onCancel={pf.cancel}
+					onSuccess={pf.onCardSuccess}
+				/>
+			);
+
+		case "change_due":
+			return (
+				<ChangeDue
+					cashGiven={pf.flow.cashGiven}
+					chargedAmount={pf.flow.chargedAmount}
+					onDone={pf.onChangeDueDone}
+				/>
+			);
+
+		default: // "main"
+			return (
+				<PaymentMainLayout
+					order={pf.order}
+					amount={pf.remaining}
+					amountPaid={pf.amountPaidTowardOrder}
+					onBack={pf.cancel}
+				>
+					<PaymentOptionButtons
+						onCash={pf.startCash}
+						onCard={pf.startCard}
+						onSplit={pf.startSplit}
+						onPayLater={pf.payLater}
+					/>
+				</PaymentMainLayout>
+			);
 	}
 }
-
-const drawerStyles = StyleSheet.create({
-	container: {
-		flex: 1,
-		alignItems: "center",
-		justifyContent: "center",
-		backgroundColor: "#0a0a0a",
-		padding: 32,
-	},
-	title: {
-		color: "#ffffff",
-		fontSize: 26,
-		fontWeight: "700",
-		marginBottom: 12,
-		textAlign: "center",
-	},
-	subtitle: {
-		color: "#888888",
-		fontSize: 16,
-		textAlign: "center",
-		marginBottom: 32,
-		lineHeight: 24,
-	},
-	button: {
-		backgroundColor: "#1c1c1e",
-		borderWidth: 1,
-		borderColor: "#3a3a3c",
-		borderRadius: 10,
-		paddingHorizontal: 24,
-		paddingVertical: 14,
-	},
-	buttonText: {
-		color: "#ffffff",
-		fontSize: 15,
-		fontWeight: "600",
-	},
-});

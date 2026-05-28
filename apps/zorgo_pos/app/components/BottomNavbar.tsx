@@ -2,443 +2,535 @@ import "../../global.css";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-    Text,
-    View,
-    Pressable,
-    ActivityIndicator,
-    type ViewStyle,
+	Text,
+	View,
+	Pressable,
+	ActivityIndicator,
+	Modal,
+	Alert,
+	type ViewStyle,
 } from "react-native";
 import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { isSameDay, isToday } from "date-fns";
 import { twMerge } from "tailwind-merge";
-import { Plus, Calendar, Home, Wrench } from "iconoir-react-native";
+import { Plus, Calendar, Home, Wrench, Filter, Cutlery } from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
-import CalendarModal from "./CalendarModal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import { CartStore, useLocationStore } from "@zorgo/universal";
 import {
-    BrandingStore,
-    calculateOrderTotal,
-    CartStore,
-    useLocationStore,
-    getPromoDiscount,
-} from "@zorgo/universal";
+	calculateOrderSubtotal,
+	resolveCartDiscount,
+} from "@zorgo/universal/utils/priceUtils";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
-import { useOrdersView } from "../hooks/useOrdersView";
-import { openPhoneInputModal } from "./ModalMounter";
+import { useIsDefaultFilters, useOrderFilters } from "../hooks/useOrderFilters";
+import { openPhoneInputModal, openOrderFilterModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import PrinterStore from "@zorgo/native/store/PrinterStore";
+import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
+import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
-
-// --- layout / style tokens (Tailwind class strings) ---
-
-const MENU_ORDER_PILL_CLASS =
-    "flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl";
-
-const TOOLBAR_PRIMARY_BTN_BASE =
-    "gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0";
+import ConfirmActionModal from "./modals/ConfirmActionModal";
 
 const NAV_ICON = {
-    color: "white" as const,
-    strokeWidth: 2 as const,
-    width: 24,
-    height: 24,
+	color: "white" as const,
+	strokeWidth: 2 as const,
+	width: 24,
+	height: 24,
 };
 
 // --- shared building blocks ---
 
 type BottomNavButtonProps = {
-    children: ReactNode;
-    className?: string;
-    outerStyle?: ViewStyle;
-    onPress?: () => void;
-    disabled?: boolean;
-    /** `pressable` preserves RN Pressable behavior (loading / disabled) for parity with existing UI. */
-    variant?: "animated" | "pressable";
+	children: ReactNode;
+	className?: string;
+	outerStyle?: ViewStyle;
+	onPress?: () => void;
+	disabled?: boolean;
+	/** `pressable` preserves RN Pressable behavior (loading / disabled) for parity with existing UI. */
+	variant?: "animated" | "pressable";
 };
 
 function BottomNavButton({
-    children,
-    className,
-    outerStyle,
-    onPress,
-    disabled,
-    variant = "animated",
+	children,
+	className,
+	outerStyle,
+	onPress,
+	disabled,
+	variant = "animated",
 }: BottomNavButtonProps) {
-    if (variant === "pressable") {
-        return (
-            <Pressable
-                className={className}
-                onPress={onPress}
-                disabled={disabled}
-                style={outerStyle}
-            >
-                {children}
-            </Pressable>
-        );
-    }
+	if (variant === "pressable") {
+		return (
+			<Pressable
+				className={className}
+				onPress={onPress}
+				disabled={disabled}
+				style={outerStyle}>
+				{children}
+			</Pressable>
+		);
+	}
 
-    const node = (
-        <AnimatedButton
-            className={className}
-            style={outerStyle}
-            onPress={disabled ? undefined : onPress}
-        >
-            {children}
-        </AnimatedButton>
-    );
-    if (disabled) {
-        return <View pointerEvents="none">{node}</View>;
-    }
-    return node;
+	const node = (
+		<AnimatedButton
+			className={className}
+			style={outerStyle}
+			onPress={disabled ? undefined : onPress}>
+			{children}
+		</AnimatedButton>
+	);
+	if (disabled) {
+		return <View pointerEvents="none">{node}</View>;
+	}
+	return node;
 }
 
 const TabSelect = ({
-    selected,
-    values,
-    funcs,
+	selected,
+	values,
+	funcs,
 }: {
-    selected: number;
-    values: string[];
-    funcs: (() => void)[];
+	selected: number;
+	values: string[];
+	funcs: (() => void)[];
 }) => {
-    return (
-        <View
-            className="flex-row items-center justify-center bg-darkerBg rounded-xl border-2 border-faintWhite overflow-hidden"
-            style={{ elevation: 5 }}
-        >
-            {values.map((value, index) => (
-                <Pressable
-                    key={value}
-                    onPress={() => funcs[index]?.()}
-                    className={twMerge(
-                        "px-5 py-3 rounded-lg items-center justify-center",
-                        selected === index + 1 && "bg-lighterBg",
-                    )}
-                >
-                    <Text
-                        className={twMerge(
-                            "text-white text-xl font-semibold opacity-50",
-                            selected === index + 1 && "opacity-100",
-                        )}
-                    >
-                        {value}
-                    </Text>
-                </Pressable>
-            ))}
-        </View>
-    );
+	return (
+		<View
+			className="flex-row items-center justify-center bg-darkerBg rounded-xl border-2 border-faintWhite overflow-hidden"
+			style={{ elevation: 5 }}>
+			{values.map((value, index) => (
+				<AnimatedButton
+					key={value}
+					onPress={() => funcs[index]?.()}
+					toggled={selected === index + 1}
+					className={twMerge(
+						"px-5 py-3 rounded-lg items-center justify-center",
+						selected === index + 1 && "bg-primary",
+					)}>
+					<Text
+						className={twMerge(
+							"text-white text-xl font-semibold opacity-50",
+							selected === index + 1 && "opacity-100",
+						)}>
+						{value}
+					</Text>
+				</AnimatedButton>
+			))}
+		</View>
+	);
 };
 
 function NavbarNavLink({
-    href,
-    label,
-    icon,
-    active,
-    onNavigate,
+	href,
+	label,
+	icon,
+	active,
+	onNavigate,
 }: {
-    href: string;
-    label: string;
-    icon: ReactNode;
-    active: boolean;
-    onNavigate: (page: string) => void;
+	href: string;
+	label: string;
+	icon: ReactNode;
+	active: boolean;
+	onNavigate: (page: string) => void;
 }) {
-    return (
-        <Pressable
-            className="flex-row items-center gap-2"
-            onPress={() => onNavigate(href)}
-        >
-            {icon}
-            <Text
-                className={twMerge(
-                    "text-[rgba(255,255,255,0.5)] text-2xl",
-                    active && "text-white",
-                )}
-            >
-                {label}
-            </Text>
-        </Pressable>
-    );
+	return (
+		<Pressable
+			className="flex-row items-center gap-2"
+			onPress={() => onNavigate(href)}>
+			{icon}
+			<Text
+				className={twMerge(
+					"text-[rgba(255,255,255,0.5)] text-2xl",
+					active && "text-white",
+				)}>
+				{label}
+			</Text>
+		</Pressable>
+	);
 }
 
 // --- page-specific toolbars ---
 
+function getEmployeeDisplayLabel(employee: Employee): string {
+	const display = employee.display_name?.trim();
+	if (display) {
+		return display;
+	}
+	const name = `${employee.first_name} ${employee.last_name}`.trim();
+	return name || "Employee";
+}
+
 const MenuPageButtons = () => {
-    const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
-    const [waitingForDrawerSession, setWaitingForDrawerSession] =
-        useState(false);
-    const { handleAddOrderAndPay, isCreateOrder } = usePosOrderActions();
-    const primaryColor = BrandingStore(
-        (state) => state.branding?.primary_color,
-    );
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
-    const cart = CartStore((state) => state.workingOrder);
-    const customer = CartStore((state) => state.workingOrder.customer);
-    const hasCustomer = !!(customer?.first_name || customer?.customer_id);
-    const orderTypeId = CartStore((state) => state.workingOrder.type_id);
-    const subtotal = calculateOrderTotal(cart);
-    const cartPromoKey = useMemo(
-        () =>
-            JSON.stringify({
-                loc: cart.location_id,
-                code: cart.promo_code ?? null,
-                items: cart.items.map((i) => ({
-                    id: i.item_id,
-                    q: i.quantity,
-                    p: i.price,
-                })),
-            }),
-        [cart.items, cart.location_id, cart.promo_code],
-    );
+	const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
+	const [waitingForDrawerSession, setWaitingForDrawerSession] = useState(false);
+	const {
+		handleAddOrderAndPay,
+		isCreateOrder,
+		saveModifiedOrder,
+		refundOvercharge,
+		isSavingModification,
+	} = usePosOrderActions();
+	const workingOrder = CartStore((s) => s.workingOrder);
+	const customer = workingOrder.customer;
+	const editStatus = CartStore((state) => state.status);
+	const selectedPromotion = CartStore((state) => state.selectedPromotion);
+	const hasMeaningfulEditChanges = CartStore((state) =>
+		state.hasMeaningfulEditChanges(),
+	);
+	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
+	const orderTypeId = workingOrder.type_id ?? 1;
 
-    const [continuePreTaxCents, setContinuePreTaxCents] = useState(subtotal);
+	const subtotal = useMemo(
+		() => calculateOrderSubtotal({ order: workingOrder }),
+		[workingOrder],
+	);
 
-    useEffect(() => {
-        if (cart.items.length === 0 || !cart.location_id) {
-            setContinuePreTaxCents(0);
-            return;
-        }
-        setContinuePreTaxCents(subtotal);
-    }, [cartPromoKey, subtotal]);
+	const { discount } = useMemo(
+		() =>
+			resolveCartDiscount(
+				{
+					items: workingOrder.items,
+					location_id: workingOrder.location_id,
+					method_id: workingOrder.method_id,
+				} as any,
+				selectedPromotion,
+			),
+		[
+			selectedPromotion,
+			workingOrder.items,
+			workingOrder.location_id,
+			workingOrder.method_id,
+		],
+	);
 
-    const activeSessionId = useCashStore((state) => state.activeSessionId);
-    const openSession = useCashStore((state) => state.openSession);
-    const defaultStartingCash = useCashStore((state) => state.defaultStartingCash);
-    const locationId = useLocationStore(
-        (state) => state.selectedLocation?.location_id,
-    );
+	const discountedSubtotal = subtotal - discount;
+	const discounted = discount > 0;
 
-    const disabled = cart.items.length === 0 || isCreateOrder;
+	useEffect(() => {
+		if (CartStore.getState().workingOrder.type_id == null) {
+			CartStore.getState().setOrderType(1);
+		}
+	}, []);
 
-    const openDrawer = PrinterStore.getState().openRegister;
+	const activeSessionId = useCashStore((state) => state.activeSessionId);
+	const cashSessionsEnabled = useCashStore(
+		(state) => state.cashSessionsEnabled,
+	);
+	const openSession = useCashStore((state) => state.openSession);
+	const defaultStartingCash = useCashStore(
+		(state) => state.defaultStartingCash,
+	);
+	const selectedLocationId = useLocationStore(
+		(state) => state.selectedLocation?.location_id,
+	);
 
-    const handleOpenDrawerSession = useCallback(
-        async (startingCash: number) => {
-            if (!locationId) {
-                return;
-            }
+	const checkoutDisabled =
+		editStatus === "editing"
+			? workingOrder.items.length === 0 ||
+				isSavingModification ||
+				!hasMeaningfulEditChanges
+			: workingOrder.items.length === 0 || isCreateOrder;
 
-            setIsOpeningDrawer(true);
-            try {
-                await openSession(locationId, startingCash);
-                const openedSessionId = useCashStore.getState().activeSessionId;
-                if (!openedSessionId) {
-                    return;
-                }
+	const handleOpenDrawerSession = useCallback(
+		async (startingCash: number) => {
+			if (!selectedLocationId) {
+				return;
+			}
 
-                if (waitingForDrawerSession) {
-                    setWaitingForDrawerSession(false);
-                    await handleAddOrderAndPay();
-                }
-            } finally {
-                setIsOpeningDrawer(false);
-            }
-        },
-        [waitingForDrawerSession, handleAddOrderAndPay, locationId, openSession],
-    );
+			setIsOpeningDrawer(true);
+			try {
+				await openSession(selectedLocationId, startingCash);
+				const openedSessionId = useCashStore.getState().activeSessionId;
+				if (!openedSessionId) {
+					return;
+				}
 
-    const handleContinue = useCallback(() => {
-        if (!hasCustomer) {
-            openPhoneInputModal((c) => {
-                CartStore.getState().setCustomer(c);
-                if (!activeSessionId) {
-                    setWaitingForDrawerSession(true);
-                    return;
-                }
-                void handleAddOrderAndPay();
-            });
-            return;
-        }
-        if (!activeSessionId) {
-            setWaitingForDrawerSession(true);
-            return;
-        }
-        void handleAddOrderAndPay();
-    }, [hasCustomer, activeSessionId, handleAddOrderAndPay]);
+				if (waitingForDrawerSession) {
+					setWaitingForDrawerSession(false);
+					await handleAddOrderAndPay();
+				}
+			} finally {
+				setIsOpeningDrawer(false);
+			}
+		},
+		[
+			waitingForDrawerSession,
+			handleAddOrderAndPay,
+			openSession,
+			selectedLocationId,
+		],
+	);
 
+	const handleContinue = useCallback(() => {
+		if (editStatus === "editing") {
+			const run = async () => {
+				try {
+					const cartOrder = CartStore.getState().workingOrder;
+					const previousTotal = useOrderStore
+						.getState()
+						.orders.find((o) => o.order_id === cartOrder.order_id)?.total;
 
+					const result = await saveModifiedOrder();
+					CartStore.getState().finishEdit();
 
-    return (
-        <>
-            <OpenDrawerModal
-                visible={waitingForDrawerSession && !activeSessionId}
-                defaultAmount={defaultStartingCash}
-                onConfirm={handleOpenDrawerSession}
-                onClose={() => setWaitingForDrawerSession(false)}
-                loading={isOpeningDrawer}
-                requireAction
-            />
+					if (result.diff.items.length > 0) {
+						autoPrintOrder(result.order);
+					}
 
-            <View className="flex-row items-center gap-4 flex-1 justify-end">
-                <BottomNavButton
-                    className={twMerge(
-                        MENU_ORDER_PILL_CLASS,
-                        disabled && "opacity-20",
-                    )}
-                    onPress={openDrawer}
-                >
-                    <Text
-                        className="text-xl font-semibold text-white"
-                    >
-                        Open Drawer
-                    </Text>
-                </BottomNavButton>
+					if (
+						previousTotal !== undefined &&
+						result.order.total !== undefined &&
+						result.order.total < previousTotal
+					) {
+						const refundAmount = (
+							(previousTotal - result.order.total) /
+							100
+						).toFixed(2);
+						Alert.alert(
+							"Refund available",
+							`This order was overpaid by $${refundAmount}. Issue a refund?`,
+							[
+								{ text: "Not now", style: "cancel" },
+								{
+									text: "Refund",
+									onPress: () => {
+										void refundOvercharge(result.order.order_id);
+									},
+								},
+							],
+						);
+					}
 
-                <TabSelect
-                    selected={3 - orderTypeId}
-                    values={["To Go", "Dine In"]}
-                    funcs={[2, 1].map(
-                        (id) => () => CartStore.getState().setOrderType(id),
-                    )}
-                />
-                <BottomNavButton
-                    variant="pressable"
-                    className={twMerge(
-                        MENU_ORDER_PILL_CLASS,
-                        disabled && "opacity-20",
-                    )}
-                    onPress={handleContinue}
-                    disabled={disabled}
-                    outerStyle={{
-                        elevation: 5,
-                        backgroundColor: primaryColor ?? "#6366f1",
-                    }}
-                >
-                    {isCreateOrder ? (
-                        <ActivityIndicator color={primaryText} />
-                    ) : (
-                        <>
-                            <Text
-                                className="text-xl font-semibold"
-                                style={{ color: primaryText }}
-                            >
-                                Continue
-                            </Text>
-                            <Text
-                                className="text-xl font-semibold ml-2.5"
-                                style={{ color: primaryText }}
-                            >
-                                ${(continuePreTaxCents / 100).toFixed(2)}
-                            </Text>
-                        </>
-                    )}
-                </BottomNavButton>
-            </View>
-        </>
-    );
+					router.navigate("/" as any);
+				} catch (error: any) {
+					Alert.alert(
+						"Unable to save order",
+						error?.message ?? "Please try again.",
+					);
+				}
+			};
+
+			void run();
+			return;
+		}
+
+		if (cashSessionsEnabled && !activeSessionId) {
+			setWaitingForDrawerSession(true);
+			return;
+		}
+		if (!hasCustomer) {
+			openPhoneInputModal((c) => {
+				CartStore.getState().setCustomer(c);
+				void handleAddOrderAndPay();
+			});
+			return;
+		}
+		void handleAddOrderAndPay();
+	}, [
+		editStatus,
+		hasCustomer,
+		activeSessionId,
+		handleAddOrderAndPay,
+		saveModifiedOrder,
+		refundOvercharge,
+	]);
+
+	return (
+		<>
+			<OpenDrawerModal
+				visible={waitingForDrawerSession && !activeSessionId}
+				defaultAmount={defaultStartingCash}
+				onConfirm={handleOpenDrawerSession}
+				onClose={() => setWaitingForDrawerSession(false)}
+				loading={isOpeningDrawer}
+				requireAction
+			/>
+
+			<View className="flex-row items-center gap-4 flex-1 justify-end">
+				<BottomNavButton
+					className={twMerge(
+						"flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
+						isOpeningDrawer && "opacity-50",
+					)}
+					onPress={() => openRegister()}>
+					<Text className="text-xl font-semibold text-white">Open Drawer</Text>
+				</BottomNavButton>
+
+				<TabSelect
+					selected={orderTypeId === 2 ? 1 : 2}
+					values={["To Go", "Dine In"]}
+					funcs={[2, 1].map(
+						(id) => () => CartStore.getState().setOrderType(id),
+					)}
+				/>
+				<BottomNavButton
+					className={twMerge(
+						"flex-row border-2 border-faintWhite justify-center items-center gap-4 p-3 px-5 rounded-xl bg-primary",
+						checkoutDisabled && "opacity-20",
+					)}
+					onPress={handleContinue}
+					disabled={checkoutDisabled}>
+					<>
+						<Text className="text-xl font-semibold text-primaryText">
+							{editStatus === "editing" ? "Save Changes" : "Continue"}
+						</Text>
+						<View className="flex-col items-end ml-2.5">
+							<Text
+								className={twMerge(
+									"text-primaryText",
+									discounted ? "line-through opacity-60 text-sm" : "font-semibold text-base",
+								)}>
+								${(subtotal / 100).toFixed(2)}
+							</Text>
+							{discounted && (
+								<Text className="text-xl font-semibold text-primaryText">
+									${(discountedSubtotal / 100).toFixed(2)}
+								</Text>
+							)}
+						</View>
+					</>
+				</BottomNavButton>
+			</View>
+			<Modal
+				transparent
+				animationType="none"
+				visible={isCreateOrder || isSavingModification}>
+				<View
+					className="flex-1 items-center justify-center"
+					style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+					<ActivityIndicator size="large" color="white" />
+				</View>
+			</Modal>
+		</>
+	);
 };
 
-// calendar should be here.. i couldnt get it to work
 const OrderPageButtons = () => {
-    const [showCalendarModal, setShowCalendarModal] = useState(false);
-    const handlePressCalendar = useCallback(() => {
-        setShowCalendarModal((open) => !open);
-    }, []);
+	const isDefault = useIsDefaultFilters();
+	const reset = useOrderFilters((s) => s.reset);
 
-    const startDate = useOrderStore((state) => state.startDate);
-    const endDate = useOrderStore((state) => state.endDate);
-    const isViewingToday =
-        startDate == null ||
-        (startDate != null &&
-            endDate != null &&
-            isSameDay(startDate, endDate) &&
-            isToday(startDate));
-
-    const { view, setView } = useOrdersView();
-
-    return (
-        <>
-            <CalendarModal
-                visible={showCalendarModal}
-                onClose={() => setShowCalendarModal(false)}
-            />
-
-            <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0 flex-shrink">
-                <BottomNavButton
-                    className={twMerge(TOOLBAR_PRIMARY_BTN_BASE, "w-[50px]")}
-                    onPress={handlePressCalendar}
-                >
-                    <Calendar {...NAV_ICON} />
-                </BottomNavButton>
-
-                {isViewingToday && (
-                    <TabSelect
-                        selected={view === "active" ? 1 : 2}
-                        values={["Active", "Past"]}
-                        funcs={[
-                            () => setView("active"),
-                            () => setView("past"),
-                        ]}
-                    />
-                )}
-            </View>
-        </>
-    );
+	return (
+		<View className="flex-row items-center justify-end gap-3">
+			{!isDefault && (
+				<BottomNavButton
+					className="h-14 px-4 rounded-xl items-center justify-center border-2 border-faintWhite"
+					onPress={reset}>
+					<Text className="text-white text-lg font-semibold">Reset</Text>
+				</BottomNavButton>
+			)}
+			<BottomNavButton
+				className="gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[50px]"
+				onPress={openOrderFilterModal}>
+				<Filter {...NAV_ICON} />
+			</BottomNavButton>
+		</View>
+	);
 };
 
 // default buttons regardless of state
 export default function BottomNavbar() {
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+	const [discardEditOpen, setDiscardEditOpen] = useState(false);
+	const [pendingPage, setPendingPage] = useState<string | null>(null);
+	const activePage = usePathname();
+	const editStatus = CartStore((state) => state.status);
+	const hasMeaningfulEditChanges = CartStore((state) =>
+		state.hasMeaningfulEditChanges(),
+	);
 
-    const activePage = usePathname();
+	const handlePageChange = useCallback(
+		(page: string) => {
+			if (
+				activePage === "/menu" &&
+				editStatus === "editing" &&
+				hasMeaningfulEditChanges &&
+				page !== "/menu"
+			) {
+				setPendingPage(page);
+				setDiscardEditOpen(true);
+				return;
+			}
+			if (
+				activePage === "/menu" &&
+				editStatus === "editing" &&
+				page !== "/menu"
+			) {
+				CartStore.getState().cancelEdit(true);
+			}
+			router.navigate(page as any);
+		},
+		[activePage, editStatus, hasMeaningfulEditChanges],
+	);
 
-    const handlePageChange = useCallback((page: string) => {
-        router.navigate(page as any);
-    }, []);
+	const handleDiscardEditAndNavigate = useCallback(() => {
+		CartStore.getState().cancelEdit(true);
+		setDiscardEditOpen(false);
+		if (pendingPage) {
+			router.navigate(pendingPage as any);
+			setPendingPage(null);
+		}
+	}, [pendingPage]);
 
-    const onMenu = activePage === "/menu";
-    const onHome = activePage === "/";
+	const onMenu = activePage === "/menu";
+	const onHome = activePage === "/";
+	const onInventory = activePage === "/inventory";
 
-    return (
-        <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
-            <View className="px-4 py-4 h-[15vh] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
-                <View className="flex-row items-center gap-8 ml-4 shrink-0">
-                    <AgentAlerts />
-                    <NavbarNavLink
-                        href="/settings"
-                        label="Settings"
-                        icon={<Wrench {...NAV_ICON} />}
-                        active={activePage === "/settings"}
-                        onNavigate={handlePageChange}
-                    />
-                    <NavbarNavLink
-                        href="/"
-                        label="Home"
-                        icon={<Home {...NAV_ICON} />}
-                        active={onHome}
-                        onNavigate={handlePageChange}
-                    />
-                </View>
+	return (
+		<SafeAreaView edges={["bottom"]} className="bg-darkerBg">
+			<ConfirmActionModal
+				open={discardEditOpen}
+				setOpen={setDiscardEditOpen}
+				title="Discard changes to this modified order?"
+				onConfirm={handleDiscardEditAndNavigate}
+			/>
 
-                <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
-                    {onMenu && <MenuPageButtons />}
-                    {onHome && (
-                        <>
-                            <OrderPageButtons />
-                            <BottomNavButton
-                                className={twMerge(
-                                    TOOLBAR_PRIMARY_BTN_BASE,
-                                    "w-[150px]",
-                                )}
-                                onPress={() => {
-                                    CartStore.getState().resetOrder();
-                                    handlePageChange("/menu");
-                                }}
-                            >
-                                <Plus {...NAV_ICON} strokeWidth={3} />
-                                <Text
-                                    className="font-bold text-center text-xl text-white"
+			<View className="px-4 flex-row gap-4 p-3 md:py-6 bg-darkerBg border-t border-faintWhite">
+				<View className="flex-row items-center gap-8 ml-4 shrink-0">
+					<AgentAlerts />
+					<NavbarNavLink
+						href="/settings"
+						label="Settings"
+						icon={<Wrench {...NAV_ICON} />}
+						active={activePage === "/settings"}
+						onNavigate={handlePageChange}
+					/>
+					<NavbarNavLink
+						href="/"
+						label="Home"
+						icon={<Home {...NAV_ICON} />}
+						active={onHome}
+						onNavigate={handlePageChange}
+					/>
+					{/* <NavbarNavLink
+						href="/inventory"
+						label="Prep"
+						icon={<Cutlery {...NAV_ICON} />}
+						active={onInventory}
+						onNavigate={handlePageChange}
+					/> */}
+				</View>
 
-                                >
-                                    New Order
-                                </Text>
-                            </BottomNavButton>
-                        </>
-                    )}
-                </View>
-            </View>
-        </SafeAreaView>
-    );
+				<View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
+					{onMenu && <MenuPageButtons />}
+					{onHome && (
+						<>
+							<OrderPageButtons />
+							<BottomNavButton
+								className={twMerge(
+									"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[150px]",
+								)}
+								onPress={() => {
+									CartStore.getState().resetOrder();
+									handlePageChange("/menu");
+								}}>
+								<Plus {...NAV_ICON} strokeWidth={3} />
+								<Text className="font-bold text-center text-xl text-white">
+									New Order
+								</Text>
+							</BottomNavButton>
+						</>
+					)}
+				</View>
+			</View>
+		</SafeAreaView>
+	);
 }

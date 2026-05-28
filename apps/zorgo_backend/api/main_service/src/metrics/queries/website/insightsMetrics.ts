@@ -200,20 +200,20 @@ export const getPeakTrafficHours: MetricHandler = async (params, pool) => {
 };
 
 /**
- * Customers who received an SMS blast in-range and later had a website page_view
+ * Customers who received an SMS marketer message in-range and later had a website page_view
  * (requires customer_id on interactions — typically logged-in users).
  */
 export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 	const fid = Number(params.franchiseId);
 	const query = `
 		WITH blasts AS (
-			SELECT DISTINCT sml.customer_id, sml.sent_at
-			FROM sent_messages_log sml
-			WHERE sml.franchise_id = $1::int
-			  AND sml.status = 'sent'
-			  AND sml.customer_id IS NOT NULL
-			  AND sml.sent_at >= $2::timestamptz
-			  AND sml.sent_at <= $3::timestamptz
+			SELECT DISTINCT om.customer_id, om.sent_at
+			FROM outbound_messages om
+			WHERE om.franchise_id = $1::int
+			  AND om.status = 'sent'
+			  AND om.customer_id IS NOT NULL
+			  AND om.sent_at >= $2::timestamptz
+			  AND om.sent_at <= $3::timestamptz
 		),
 		recipients AS (
 			SELECT COUNT(DISTINCT customer_id)::int AS n FROM blasts
@@ -221,7 +221,7 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 		visited AS (
 			SELECT COUNT(DISTINCT b.customer_id)::int AS n
 			FROM blasts b
-			JOIN interactions i ON i.customer_id = b.customer_id
+			JOIN interactions i ON i.customer_id::text = b.customer_id::text
 			WHERE i.event_name = 'page_view'
 			  AND i.franchise_id::text = $4
 			  AND i.timestamp > b.sent_at
@@ -254,7 +254,10 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 		["Blast recipients (in range)", row.recipients],
 		["Visited site after blast", row.visited_after],
 		["Follow-up rate (%)", Number(row.follow_up_pct)],
+
 	];
+
+	console.log("blast_to_site_followup", rows);
 
 	return {
 		metricId: "blast_to_site_followup",

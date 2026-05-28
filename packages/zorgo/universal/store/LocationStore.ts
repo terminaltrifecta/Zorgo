@@ -1,11 +1,7 @@
 import { create } from "zustand";
 import { User, SupabaseClient } from "@supabase/supabase-js";
 import { supabase, supabase as universalSupabase } from "../utils/supabase";
-import { DeviceRecord, Franchise, Location, LocationClosure } from "../interfaces";
-import {
-	fetchLocationClosuresForLocations,
-	isLocationOrderingBlockedAt,
-} from "../utils/locationOrderingAvailability";
+import { DeviceRecord, Franchise, Location } from "../interfaces";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
@@ -23,6 +19,7 @@ interface LocationState {
 	franchiseId?: number;
 
 	fetchLocations: () => Promise<Location[]>;
+	refreshAccessContext: () => Promise<Location[]>;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
 	initialize: ({
@@ -61,13 +58,6 @@ interface LocationState {
 	) => Promise<void>;
 	syncSelectedLocation: () => Promise<void>;
 
-	/** Rows from `location_closures` for current franchise locations (refetched with locations). */
-	locationClosures: LocationClosure[];
-	/** Selected location can accept standard orders at the current instant (weekly hours, force_close, closures). */
-	isOpen: boolean;
-	fetchLocationClosures: () => Promise<void>;
-	recomputeIsOpen: () => void;
-
 	getFranchises: () => Promise<void>;
 	getFranchiseFromApiKey: (apiKey: string) => Promise<void>; // used for websites
 
@@ -91,34 +81,16 @@ export const useLocationStore = create<LocationState>()(
 
 			forceClose: null,
 			locations: [],
-			locationClosures: [],
-			isOpen: false,
 			supabaseClient: universalSupabase,
-
-			fetchLocationClosures: async () => {
-				const locs = get().locations;
-				const ids = locs.map((l) => l.location_id);
-				const rows = await fetchLocationClosuresForLocations(get().supabaseClient, ids);
-				set({ locationClosures: rows });
-				get().recomputeIsOpen();
-			},
-
-			recomputeIsOpen: () => {
-				const sel = get().selectedLocation;
-				const closures = get().locationClosures;
-				if (!sel || sel.location_id === 0) {
-					set({ isOpen: false });
-					return;
-				}
-				const blocked = isLocationOrderingBlockedAt(new Date(), sel, closures, {
-					kind: "orders",
-					blockIfInPast: false,
-				});
-				set({ isOpen: !blocked });
-			},
 
 			setSupabaseClient: (client: SupabaseClient) => {
 				set({ supabaseClient: client });
+			},
+
+			refreshAccessContext: async () => {
+				const locations = await get().fetchLocations();
+				await get().syncSelectedLocation();
+				return locations;
 			},
 
 			initialize: async ({
@@ -148,8 +120,7 @@ export const useLocationStore = create<LocationState>()(
 					await get().getFranchiseFromApiKey(apiKey);
 				}
 
-				await get().fetchLocations();
-				await get().syncSelectedLocation();
+				await get().refreshAccessContext();
 			},
 
 			fetchLocations: async () => {
@@ -159,68 +130,86 @@ export const useLocationStore = create<LocationState>()(
 				const franchiseId = get().franchiseId;
 				const user = get().user;
 
-				try {
-					// device takes priority (hardware path)
-					if (device && process.env.NODE_ENV !== 'development') {
-						if (logLevel <= 1) {
-							console.log(
-								"[LocationStore.fetchLocations] resolving by device",
-								device.device_id,
-							);
-						}
+				// first prefer the authenticated user's permissions, including device-auth users
+				if (user) {
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by current user:",
+							user.email,
+						);
 
-						const loc = await get().getLocationsById();
+					try {
+						const locations = await get().getLocationsByUser();
+						await get().getFranchises();
+						const currentSelectedLocation = get().selectedLocation;
+						const preferredLocation =
+							locations.find(
+								(location) =>
+									location.location_id === currentSelectedLocation?.location_id,
+							) ??
+							locations.find(
+								(location) =>
+									location.location_id === device?.location_id,
+							) ??
+							locations[0] ??
+							null;
 						set({
-							locations: [loc],
-							selectedLocation: loc,
-							franchiseId: loc.franchise_id,
+							locations,
+							selectedLocation: preferredLocation,
+							franchiseId: preferredLocation?.franchise_id,
 						});
-						trackPosTelemetry("location", "resolved_by_device", undefined, {
-							location_id: loc.location_id,
-							franchise_id: loc.franchise_id,
-						});
-						return [loc];
-					}
-
-					// then logged in (Ztech)
-					if (user) {
-						if (logLevel <= 1)
-							console.log(
-								"[LocationStore.fetchLocations] resolving locations by current user:",
-								user.email,
-							);
-
-						try {
-							const locations = await get().getLocationsByUser();
-							await get().getFranchises();
-							set({ locations });
-							return locations;
-						} catch (err) {
-							console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
-							set({ locations: [] });
-							return [];
-						}
-					}
-
-					// then franchiseId for websites
-					if (franchiseId) {
-						if (logLevel <= 1)
-							console.log(
-								"[LocationStore.fetchLocations] resolving locations by franchise id:",
-								franchiseId,
-							);
-
-						const locations = await get().getLocationsByFranchise(franchiseId);
-						set({ locations });
 						return locations;
+					} catch (err) {
+						console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
+						set({
+							locations: [],
+							selectedLocation: null,
+							franchiseId: undefined,
+							franchises: [],
+						});
+						return [];
+					}
+				}
+
+				// then fall back to the device's assigned home location
+				else if (device) {
+					if (logLevel <= 1) {
+						console.log(
+							"[LocationStore.fetchLocations] falling back to device home location",
+							device.device_id,
+						);
 					}
 
-					console.warn("[LocationStore.fetchLocations] no context available, skipping");
-					set({ locations: [] });
-					return [];
-				} finally {
-					await get().fetchLocationClosures();
+					const loc = await get().getLocationsById();
+					set({
+						locations: [loc],
+						selectedLocation: loc,
+						franchiseId: loc.franchise_id,
+					});
+					trackPosTelemetry("location", "resolved_by_device", undefined, {
+						location_id: loc.location_id,
+						franchise_id: loc.franchise_id,
+					});
+					return [loc];
 				}
+
+				// then franchiseId for websites
+				else if (franchiseId) {
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by franchise id:",
+							franchiseId,
+						);
+
+					const locations = await get().getLocationsByFranchise(franchiseId);
+					set({ locations });
+					return locations;
+				}
+
+
+				console.warn("[LocationStore.fetchLocations] no context available, skipping");
+				set({ locations: [] });
+				return [];
 			},
 
 			syncSelectedLocation: async () => {
@@ -237,7 +226,6 @@ export const useLocationStore = create<LocationState>()(
 						set({ selectedLocation: freshLocation });
 					}
 				}
-				get().recomputeIsOpen();
 			},
 
 			// requires locationId
@@ -269,6 +257,7 @@ export const useLocationStore = create<LocationState>()(
 			getLocationsByUser: async () => {
 				const client = get().supabaseClient;
 				const userId = get().user?.id;
+				const deviceLocationId = get().device?.location_id;
 
 				if (!userId) return [];
 
@@ -279,7 +268,13 @@ export const useLocationStore = create<LocationState>()(
 					.eq("user_id", userId);
 
 				if (permError) throw permError;
-				if (!permissions || permissions.length === 0) return [];
+				if (!permissions || permissions.length === 0) {
+					if (deviceLocationId) {
+						const location = await get().getLocationsById();
+						return location ? [location] : [];
+					}
+					return [];
+				}
 
 				// 2. Sort permissions into franchise ids and location ids
 				const franchiseIds = permissions
@@ -333,6 +328,12 @@ export const useLocationStore = create<LocationState>()(
 						);
 				}
 
+				if (!location) {
+					throw new Error(
+						locationIdError?.message ?? "Device home location not found",
+					);
+				}
+
 				set({ locations: [location] });
 				return location;
 			},
@@ -364,7 +365,6 @@ export const useLocationStore = create<LocationState>()(
 						);
 					}
 					set({ franchiseId: franchiseId, selectedLocation: null });
-					get().recomputeIsOpen();
 				} else {
 					set({ franchiseId: franchiseId });
 				}
@@ -381,7 +381,6 @@ export const useLocationStore = create<LocationState>()(
 					trackPosTelemetry("location", "selected_virtual_all", undefined, {
 						franchise_id: location.franchise_id,
 					});
-					get().recomputeIsOpen();
 					return;
 				}
 
@@ -412,7 +411,6 @@ export const useLocationStore = create<LocationState>()(
 					location_id: freshLocation.location_id,
 					franchise_id: freshLocation.franchise_id,
 				});
-				get().recomputeIsOpen();
 			},
 			// Update a location's details
 			updateLocation: async (
@@ -451,7 +449,6 @@ export const useLocationStore = create<LocationState>()(
 					set({ selectedLocation: { ...selectedLocation, ...data } });
 				}
 
-				get().recomputeIsOpen();
 				return data;
 			},
 
@@ -517,7 +514,6 @@ export const useLocationStore = create<LocationState>()(
 
 				// 4. Update local state
 				set({ locations: [...get().locations, newLocation] });
-				await get().fetchLocationClosures();
 				return newLocation;
 			},
 
@@ -571,7 +567,6 @@ export const useLocationStore = create<LocationState>()(
 					set({ selectedLocation: null });
 				}
 
-				await get().fetchLocationClosures();
 			},
 
 			grantPermission: async (
@@ -650,6 +645,12 @@ export const useLocationStore = create<LocationState>()(
 					if (!permissions || error) {
 						get().logLevel <= 3 &&
 							console.error("Error fetching permissions:", error);
+						set({ franchises: [], franchiseId: undefined });
+						return;
+					}
+
+					if (permissions.length === 0) {
+						set({ franchises: [], franchiseId: undefined });
 						return;
 					}
 
@@ -661,15 +662,13 @@ export const useLocationStore = create<LocationState>()(
 					}
 
 					// get information about the franchises
+					const franchiseIds = Array.from(
+						new Set(permissions.map((p) => p.franchise_id)),
+					);
 					const { data: franchises, error: franchiseError } = await client
 						.from("franchises")
 						.select("*")
-						.in(
-							"franchise_id",
-							permissions // grabs all franchises user has full access to
-								?.filter((p) => p.location_id === null)
-								.map((p) => p.franchise_id) || [],
-						);
+						.in("franchise_id", franchiseIds);
 
 					if (franchiseError || !franchises) {
 						console.error("Error fetching franchises:", franchiseError);
@@ -691,7 +690,7 @@ export const useLocationStore = create<LocationState>()(
 					}
 				} catch (err) {
 					console.error("Error fetching franchiseId:", err);
-					set({ franchiseId: undefined });
+					set({ franchiseId: undefined, franchises: [] });
 				}
 
 			},

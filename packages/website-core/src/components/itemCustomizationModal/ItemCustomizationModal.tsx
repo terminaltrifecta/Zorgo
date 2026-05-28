@@ -139,8 +139,10 @@ export function ItemCustomizationModal({
 		getRuleValidationMessage,
 		handleSubmit: hookHandleSubmit,
 		currentPrice,
+		discountedCurrentPrice,
 	} = useItemCustomization({
 		variant: isOpen && selectedVariant !== null ? selectedVariant : null,
+		menuItem: item,
 		onSubmit: onAddToCart,
 		menuItem: isOpen ? item : undefined,
 	});
@@ -228,8 +230,15 @@ export function ItemCustomizationModal({
 							<div className="text-lg font-black text-gray-800">
 								{workingItem.name}
 							</div>
-							<div className="text-sm text-gray-500">
-								${(currentPrice / 100).toFixed(2)}
+							<div className="text-sm text-gray-500 flex items-baseline gap-1.5">
+								{discountedCurrentPrice !== undefined ? (
+									<>
+										<span>${(discountedCurrentPrice / 100).toFixed(2)}</span>
+										<span className="line-through opacity-50">${(currentPrice / 100).toFixed(2)}</span>
+									</>
+								) : (
+									`$${(currentPrice / 100).toFixed(2)}`
+								)}
 							</div>
 						</div>
 

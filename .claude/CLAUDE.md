@@ -2,59 +2,108 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Architecture Overview
+## What Zorgo Is
+Zorgo is an agentic restaurant tech ecosystem.
 
-**Zorgo** is the first agentic restaurant pos ecosystem. It is built as a Turborepo monorepo with these core applications:
+**Mission Statement**: to make the operations of restaurant franchises of all sizes *much easier* and *much better* via an interconnected, agentic tech ecosystem.
 
-- **`zorgo_app`** - Staff POS interface (React Native + Expo, Redux)
-- **`zorgo_kiosk`** - Customer self-service kiosk (React Native + Expo, Redux)
-- **`zorgo_site`** - Business dashboard & website (Next.js 15, Zustand)
-- **`zorgo_backend`** - All backend functions
+This involves keeping a *reliable* product suite that is brilliantly intuitive to use but packs a *massive punch* in terms of the benefits it brings.
 
-### Technology Stack
+### Current Status
 
-- **Frontend**: React Native 0.76.9 + Expo ~52.0, Next.js 15.3.2, TypeScript
-- **Styling**: Tailwind for most things; Iconoir for icons; Headless ui for compatible components on web; BrandingStore for styling whenever on a user-specific platform
-- **State**: Redux Toolkit (mobile), Zustand (web)
-- **Backend**: Supabase (PostgreSQL + Auth), Stripe payments, express.js backend. Workers, pg-boss queues on supabase, and monolith for quick calls
-- **Package Manager**: pnpm with Turborepo
+- Website core: 2 franchises/4 locations (we manage their websites currently, but in the long term we will publisize website-core for restaurants to manage their own)
+- Kiosk: 1 franchise/1 location (currently inactive. problems with auth and reader connection + we were preoccupied with pos launch)
+- POS: 1 franchise/1 location (active, but used in tandem with existing provider due to Zorgo POS suboptimal UX)
 
-### Database Architecture
-- **Supabase PostgreSQL** 
+### Ongoing Initiatives
 
-## Design Context
+- Improve POS + Kiosk UX so that we can sell more products
+- Constantly improve code reusability and organization so updating logic in one place improves it for another app; this increases development speeds.
+- Improve reliability: whenever completing a task in a certain sector, any opportunities to improve reusiability, organization, or reliability should be taken advantage of. We want to reduce the amount of "garbage code."
 
-### Users
-Restaurant owners, franchise operators, and managers who need to run their business efficiently. They range from hands-on single-location owners to multi-unit franchise operators overseeing several restaurants. Their context is high-pressure — restaurants move fast, margins are thin, and they need tools that stay out of the way. On the customer side, kiosk users are in-store guests ordering food, so touch-friendliness and speed are paramount.
+## Branding
 
-### Brand Personality
-**Confident, Modern, Playful** — with an undercurrent of elegance. Zorgo knows what it's doing and isn't afraid to show personality, but never at the expense of clarity. Think of it as the friend who's both sharp and fun to be around. The "Zirple" purple identity is central — distinctive, memorable, and ownable.
+- We are a **blank-slate platform** — every device-facing surface (POS, kiosk, ordering site) takes on the look and feel of the restaurant running it. `BrandingStore` (`packages/zorgo/universal/store/BrandingStore.ts`) pull franchise-specific branding info that we embed into tailwind/nativewind to style apps.
+- Zorgo's own surfaces (the dashboard, marketing site, onboarding) use a dark, neutral aesthetic — not a product color.
 
-### Aesthetic Direction
-**Sleek and dark** — inspired by Linear, Vercel, and Raycast. Deep backgrounds with the Zirple purple as the signature accent. High contrast, generous whitespace, and deliberate use of color to draw attention where it matters. The dashboard should feel like a premium cockpit — powerful but never overwhelming.
+The design principles we value are:
+1. **Speed** — Every interaction should feel instant.
+2. **Clarity** — Visual hierarchy should always be considered so that the software is intuitive to use.
+3. **Constiency** — Across a product, consistent appearance is pivotal to customer satisfaction.
+4. **Delight in the details** — Micro-interactions, smooth transitions, and thoughtful empty states make the difference between software people tolerate and software they love.
 
-- **Dynamic theming**: Colors are franchise-driven, not hardcoded. Each restaurant configures `primary_color`, `accent_color`, and `background_color` in the `franchise_branding` table. `BrandingStore` (`packages/zorgo/universal/store/BrandingStore.ts`) fetches these at runtime and auto-derives text colors (light/dark) using the `color` library. Zirple purple (#6636BF, #9943E9) is Zorgo's own default — the product itself is a white-label platform that adopts each restaurant's brand.
-- **Zorgo-branded surfaces** (dashboard, marketing site, onboarding): Zirple purple palette with OKLCH-based semantic tokens for neutrals, success, error, and warning states
-- **Restaurant-facing surfaces** (kiosk, POS, ordering sites): Fully themed by franchise branding — never assume purple
-- **Typography**: Libre Baskerville (serif display), Open Sans (body), Outfit (mono/UI) on web; Inter for design tokens
-- **Radius**: 0.75rem default — rounded but not bubbly
-- **Components**: Shadcn (new-york style) + Radix primitives + Lucide icons
-- **Motion**: Framer Motion and GSAP — purposeful animation, never decorative
-- **Theming layers**: OKLCH CSS variables with dark mode on Zorgo surfaces; DB-driven franchise theming on restaurant surfaces
+## Monorepo Structure
 
-**References**: Linear (density + clarity), Vercel (dark polish), Raycast (speed + delight)
+Turborepo monorepo managed with pnpm. See root `package.json` for all dev/build/deploy commands.
 
-**Anti-references**: Cheap/generic template sites, cluttered enterprise dashboards, childish over-designed UIs. Zorgo should never look forgettable, overwhelming, or unserious.
+### Apps
 
-### Design Principles
+| Path | What it is |
+|---|---|
+| `apps/zorgo_pos` | staff-facing POS system |
+| `apps/zorgo_kiosk` | customer-facing kiosk |
+| `apps/zorgo_site` | zorgo control center |
+| `apps/zorgo_kds` | KDS; currently unused artifact; will be revitalized soon |
+| `apps/zorgo_backend/api/main_service` | the central monolithic api suite |
+| `apps/zorgo_backend/api/agent_service` | zorgo's suite of intelligence. handles asynchronous restaurant operations. we want to expand usage of it whenever possible |
+| `apps/zorgo_backend/api/background_workers` | where workers live |
+| `apps/zorgo_backend/api/ml_api` | Python/FastAPI ML service |
+| `apps/restaurants/` | Per-restaurant ordering websites (amigosstreettacos, fronteragrill, zestia) |
 
-1. **Speed is respect** — Every interaction should feel instant. If it takes time, show progress elegantly. Restaurant operators don't have time to wait.
-2. **Clarity over decoration** — Information hierarchy is everything. Use color, weight, and space to guide the eye — not ornament. Every element earns its place.
-3. **Delight in the details** — Micro-interactions, smooth transitions, and thoughtful empty states make the difference between software people tolerate and software they love.
-4. **Touch-first, responsive always** — The kiosk is a touchscreen, the POS is a tablet, the dashboard is a laptop. Every surface should feel native to its device.
-5. **Theme-native, Zirple at heart** — Zorgo's own surfaces use Zirple purple boldly. But the platform is white-label: restaurant-facing apps (kiosk, POS, ordering sites) must honor the franchise's configured colors via `BrandingStore`. Never hardcode Zirple where franchise theming applies.
+### Shared Package (`@zorgo`)
 
-### Accessibility
-- Basic best practices as a baseline — semantic HTML, sufficient color contrast, keyboard navigation
-- Touch-friendly hit targets (minimum 44px) across kiosk and POS interfaces
-- Reduced motion support via `prefers-reduced-motion` where animations are used
+`packages/zorgo` is the central shared library imported as `@zorgo` in every app. Three entry points:
+
+- `@zorgo` → `universal/` — general zorgo typescript helpers
+- `@zorgo/backend/*` → backend-only
+- `@zorgo/native/*` → React Native-only
+
+`universal/interfaces.ts` is the single source of truth for all primary types (`Franchise`, `Location`, `Employee`, `FranchiseBranding`, `Platforms` enum, etc.). Less types = better, so always try to reuse types when possible
+
+## How to Write Organized Code
+
+### Stores
+
+Stores live in either the universal or native shared packages. Stores should be **dumb**.
+
+*What should live in a store*:
+- Fetching data
+- Keeping the data accurate (listeners / functions that change stored data)
+
+*What should NOT live in a store*:
+- Filtering/sorting data
+- Thin wrappers (i.e., "function getCart() {return cartStore.getState().cart}")
+
+### Utils
+
+Utils live in `packages/zorgo/universal/utils/` or in an app's local `utils/` folder. Keep them **deterministic and pure** where possible — given the same inputs, return the same output with no side effects. This makes them easy to test and reason about.
+
+- Always check for an existing utilities instead of making a new one each time
+- If you must make a utility (or set of them), check if they can sensibly fit into an existing category or if a new one is necessary.
+- Do not export utilities that are only used within another utility file.
+
+### ORGANIZATION SUGGESTIOSN
+- We are always looking for better ways to do something. If you see that we are not following a best practice or not using a tool that could make our work way easier, suggest this. 
+- Be skeptical! We are constantly trying to clean this codebase up from reckless programming, so if you find artifacts that should be imrpoved sometime, ALWAYS suggest that the user makes note of it. If it has a small scope, suggest taking care of it while you're there.
+
+## Documentation
+
+The `docs/` directory is the intended home for feature-level documentation (it is currently incomplete). Going forward, each significant feature should be documented there. When exploring an unfamiliar feature area, check `docs/` first — then fall back to reading the code.
+
+## Database
+
+We use Supabase PostgreSQL. Migrations live in `supabase/migrations/` but we apply them manually via the Supabase website. Row-level security (RLS) is enforced across most tables.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked manually in Linear (project: Zorgo). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Uses the five canonical label strings unchanged. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Multi-context layout — `CONTEXT-MAP.md` at the root points to per-area `CONTEXT.md` files under `docs/`. See `docs/agents/domain.md`.

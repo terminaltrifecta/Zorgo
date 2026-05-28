@@ -4,7 +4,6 @@ import {
     Text,
     TextInput,
     Pressable,
-    TouchableOpacity,
     Modal,
 } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
@@ -27,9 +26,8 @@ export default function ConfirmActionModal(props: ConfirmActionModalProps) {
             animationType="none"
             onRequestClose={() => props.setOpen(false)}
         >
-            <TouchableOpacity
+            <Pressable
                 className="flex-1 bg-[rgba(0,0,0,0.3)] justify-center items-center"
-                activeOpacity={1}
                 onPress={() => props.setOpen(false)}
             >
                 <View
@@ -62,7 +60,7 @@ export default function ConfirmActionModal(props: ConfirmActionModalProps) {
                         </Pressable>
                     </View>
                 </View>
-            </TouchableOpacity>
+            </Pressable>
         </Modal>
     );
 }

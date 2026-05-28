@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DiagnosticContextSchema } from "./diagnosticSchemas";
 
 // ── Enums & literal types ─────────────────────────────────────────────────────
 
@@ -68,6 +69,11 @@ export const DeviceHealthSignalEventContentSchema = z.object({
 	status: DeviceHealthStatusSchema.nullable().optional(),
 	failure_reason: z.string().nullable().optional(),
 	details: z.record(z.string(), z.any()).optional(),
+	diagnostic_run_id: DiagnosticContextSchema.shape.diagnostic_run_id.optional(),
+	diagnostic_command_id:
+		DiagnosticContextSchema.shape.diagnostic_command_id.optional(),
+	device_id: DiagnosticContextSchema.shape.device_id.optional(),
+	command_type: DiagnosticContextSchema.shape.command_type.optional(),
 });
 export type DeviceHealthSignalEventContent = z.infer<typeof DeviceHealthSignalEventContentSchema>;
 
@@ -79,6 +85,10 @@ export interface BuildHealthSignalOptions {
 	status?: DeviceHealthStatus | null;
 	/** Override the catalog's default result value (e.g. printer_last_print_recorded). */
 	resultOverride?: HealthSignalResult;
+	diagnosticRunId?: string;
+	diagnosticCommandId?: string;
+	deviceId?: string | number;
+	commandType?: import("./diagnosticSchemas").DiagnosticCommandType;
 }
 
 /** Build a device_health_check event from a catalog entry + runtime boolean. */
@@ -114,6 +124,10 @@ export function buildSignal(
 		status: opts.status ?? def.nextCheckStatus ?? null,
 		failure_reason: opts.failureReason ?? null,
 		details: opts.details,
+		diagnostic_run_id: opts.diagnosticRunId,
+		diagnostic_command_id: opts.diagnosticCommandId,
+		device_id: opts.deviceId,
+		command_type: opts.commandType,
 	};
 }
 

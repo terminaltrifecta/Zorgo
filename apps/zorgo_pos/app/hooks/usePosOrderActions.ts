@@ -1,16 +1,22 @@
 import { useCallback, useState } from "react";
 import { Href, router } from "expo-router";
-import { CartStore } from "@zorgo/universal";
+import { CartStore, API_BASE_URL } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
+import type { Order } from "@zorgo/universal";
+import { getAuthHeaders } from "@zorgo/universal/utils/misc";
 import { openPhoneInputModal } from "../components/ModalMounter";
 
 export function usePosOrderActions() {
-    const cart = CartStore((state) => state.workingOrder);
+    const itemCount = CartStore((state) => state.workingOrder.items.length);
     const createPosOrder = useOrderStore((state) => state.createPosOrder);
+    const commitPosOrderModification = useOrderStore(
+        (state) => state.commitPosOrderModification,
+    );
     const closeModal = useModalStore((state) => state.close);
 
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+    const [isSavingModification, setIsSavingModification] = useState(false);
 
     const proceedToAddOrder = useCallback(async () => {
         setIsCreatingOrder(true);
@@ -38,7 +44,7 @@ export function usePosOrderActions() {
     }, [createPosOrder]);
 
     const handleAddOrder = useCallback(async () => {
-        if (cart.items.length === 0) return;
+        if (itemCount === 0) return;
 
         const currentCustomer = CartStore.getState().workingOrder.customer;
         if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
@@ -57,10 +63,10 @@ export function usePosOrderActions() {
         }
 
         proceedToAddOrder();
-    }, [cart.items.length, closeModal, proceedToAddOrder]);
+    }, [itemCount, closeModal, proceedToAddOrder]);
 
     const handleAddOrderAndPay = useCallback(async () => {
-        if (cart.items.length === 0) {
+        if (itemCount === 0) {
             console.warn(
                 "[zorgo_pos] no items in cart... cannot proceed to payment",
             );
@@ -84,13 +90,40 @@ export function usePosOrderActions() {
         }
 
         proceedToPayment();
-    }, [cart.items.length, closeModal, proceedToPayment]);
+    }, [itemCount, closeModal, proceedToPayment]);
+
+    const saveModifiedOrder = useCallback(
+        async (): Promise<{ order: Order; diff: Order }> => {
+            setIsSavingModification(true);
+            try {
+                return await commitPosOrderModification();
+            } finally {
+                setIsSavingModification(false);
+            }
+        },
+        [commitPosOrderModification],
+    );
+
+    const refundOvercharge = useCallback(async (orderId: number): Promise<void> => {
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_BASE_URL}/refund`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ orderId, type: "overcharge" }),
+        });
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.error || `Server error: ${response.status}`);
+        }
+    }, []);
 
     return {
         isCreatingOrder,
-        // Alias so call sites can use either name.
+        isSavingModification,
         isCreateOrder: isCreatingOrder,
         handleAddOrder,
         handleAddOrderAndPay,
+        saveModifiedOrder,
+        refundOvercharge,
     };
 }

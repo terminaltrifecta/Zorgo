@@ -1,6 +1,10 @@
 import express from "express";
+import {
+	cancelQueuedMessages,
+	getFranchiseIdsForTwilioPhoneNumber,
+	unsubscribeCustomerFromSms,
+} from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
-import { cancelQueuedMessages } from "../messaging/queue/boss";
 
 const router = express.Router();
 
@@ -17,6 +21,7 @@ router.post("/", async (req, res) => {
 	try {
 		const from = String(req.body?.From ?? "");
 		const body = String(req.body?.Body ?? "");
+		const to = String(req.body?.To ?? "");
 
 		if (!from) {
 			res.status(400).send("Missing From");
@@ -30,7 +35,7 @@ router.post("/", async (req, res) => {
 
 		const { data: customer, error } = await supabase
 			.from("customers")
-			.select("customer_id, allow_marketing")
+			.select("customer_id")
 			.eq("phone_number", from.replace(/^\+/, ""))
 			.maybeSingle();
 
@@ -45,10 +50,45 @@ router.post("/", async (req, res) => {
 			return;
 		}
 
-		await supabase
-			.from("customers")
-			.update({ allow_marketing: false })
-			.eq("customer_id", customer.customer_id);
+		const franchiseIdsFromNumber = to
+			? await getFranchiseIdsForTwilioPhoneNumber({
+					toPhoneNumber: to,
+					supabaseClient: supabase,
+				})
+			: [];
+
+		let franchiseIds = franchiseIdsFromNumber;
+		if (franchiseIds.length === 0) {
+			const { data: existingConsents, error: consentLookupError } = await supabase
+				.from("marketing_consent")
+				.select("franchise_id")
+				.eq("customer_id", customer.customer_id)
+				.eq("channel", "sms");
+
+			if (consentLookupError) {
+				console.error(
+					"[TWILIO][OPTOUT] Consent lookup error:",
+					consentLookupError,
+				);
+				res.status(200).send("OK");
+				return;
+			}
+
+			franchiseIds = [
+				...new Set(
+					(existingConsents ?? []).map((row) => Number(row.franchise_id)),
+				),
+			];
+		}
+
+		for (const franchiseId of franchiseIds) {
+			await unsubscribeCustomerFromSms({
+				franchiseId,
+				customerId: customer.customer_id,
+				consentSource: "twilio_stop",
+				supabaseClient: supabase,
+			});
+		}
 
 		const cancelled = await cancelQueuedMessages(customer.customer_id);
 

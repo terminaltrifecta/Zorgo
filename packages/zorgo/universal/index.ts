@@ -35,6 +35,7 @@ export * from "./schemas";
 export * from "./interactionEvents";
 export * from "./deviceHealth";
 export * from "./posHealthChecks";
+export * from "./diagnosticSchemas";
 
 // =================================================================
 // Messaging schemas (Personal Marketer / SMS blasts)

@@ -143,7 +143,7 @@ export default function Navbar() {
                 </Link>
 
                 {/* Nav buttons */}
-                <div className="bg-primaryBg rounded-full p-2 border border-faintWhite flex w-fit gap-4">
+                <div className="bg-primaryBg rounded-full p-2 border-2 border-faintWhite flex w-fit gap-4">
                     <ProductDropdown />
                     {/*
                     <PageLink display="Pricing" pathname="/pricing" />

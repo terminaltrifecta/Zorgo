@@ -1,13 +1,12 @@
 import { View, TextInput, FlatList, Text, Pressable } from "react-native";
 import { Search } from "iconoir-react-native";
-import MenuStore from "@zorgo/universal/store/MenuStore";
 import { twMerge } from "tailwind-merge";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 interface SearchBarProps {
     searchText: string;
     setSearchText: (text: string) => void;
-    categories: string[];
+    categories: { label: string; key: string }[];
     setCurrentCategory: (category: number) => void;
     currentCategory: number;
 }
@@ -37,10 +36,11 @@ export default function SearchBar({
             </View>
             <FlatList
                 data={categories}
+                keyExtractor={(item) => item.key}
                 horizontal={true}
                 renderItem={({ item, index }) => (
                     <Pressable
-                        onPress={() => setCurrentCategory(index)}
+                        onPress={() => { setCurrentCategory(index); setSearchText(""); }}
                         className={twMerge(
                             "shrink-0 mr-2",
                             currentCategory === index ? "" : "opacity-50",
@@ -51,7 +51,7 @@ export default function SearchBar({
                             numberOfLines={1}
                             ellipsizeMode="tail"
                         >
-                            {item}
+                            {item.label}
                         </Text>
                         {currentCategory === index && (
                             <View

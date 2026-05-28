@@ -235,7 +235,7 @@ export default function DashboardPage() {
                 </header>
 
                 <main className="flex-1 flex flex-col gap-6">
-                    <div className="sticky top-0 z-10 bg-backgroundBlack py-2 -mx-4 px-4 md:static md:py-0 md:mx-0 md:px-0">
+                    <div className="sticky top-0 z-10 bg-backgroundBlack py-2 md:static md:py-0">
                         <DashboardFilters
                             variant="developer"
                             initialStartDate={startDate}

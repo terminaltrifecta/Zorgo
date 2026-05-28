@@ -1,8 +1,22 @@
 import type { NextConfig } from 'next'
-import { getBaseMenuSlugRecordsByApiKey, menuItemNameToSlug } from '../../../packages/zorgo/universal/utils/menuSlugs'
+import { items as menuItems } from './lib/menu'
+import { menuItemNameToSlug } from '@zorgo/universal/utils/menuSlugs'
 
 const nextConfig: NextConfig = {
+    outputFileTracingRoot: process.cwd(),
+    async redirects() {
+        // Redirect flat WordPress-era menu item URLs (e.g. /greek-salad) to /menu/greek-salad
+        const menuRedirects = (Object.values(menuItems) as Array<{ name: string }[]>)
+            .flat()
+            .filter((item) => item.name)
+            .map((item) => ({
+                source: `/${menuItemNameToSlug(item.name)}`,
+                destination: `/menu/${menuItemNameToSlug(item.name)}`,
+                permanent: true,
+            }))
 
+        return menuRedirects
+    },
     transpilePackages: [
         "@zorgo",
         "@zorgo-website-core",

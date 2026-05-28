@@ -1,4 +1,8 @@
-import { createMessageBlastJob, getBoss } from "@zorgo/backend";
+import {
+	createPersonalMarketerRun,
+	getBoss,
+	type CreateMarketerRunRequest,
+} from "@zorgo/backend/messaging";
 import type {
 	SkillTriggerConfig,
 	SkillTriggerContext,
@@ -6,7 +10,7 @@ import type {
 } from "../../engine/types";
 
 export const triggerConfig: SkillTriggerConfig = {
-	cron: "0 13 * * *",
+	cron: "30 16 * * *",
 };
 
 export async function onTrigger(
@@ -14,63 +18,42 @@ export async function onTrigger(
 ): Promise<SkillTriggerOutput[]> {
 	const { supabase, franchiseId } = context;
 
-	const { data, error } = await supabase
-		.from("franchise_marketing")
-		.select("franchise_id, personal_marketer_group")
-		.eq("franchise_id", franchiseId)
-		.eq("personal_marketer", true)
-		.maybeSingle();
+	const dryRun = (process.env.MESSAGING_DRY_RUN ?? "true") === "true";
 
-	if (error) {
-		console.error(
-			`[PERSONAL_MARKETER] Failed to check opt-in for franchise ${franchiseId}:`,
-			error,
-		);
-		return [
-			{
-				severity: "critical",
-				skillData: { error: error.message },
-			},
-		];
-	}
-
-	if (!data) return [];
-
-	const targetGroup = data.personal_marketer_group;
-
-	const dryRun = (process.env.MESSAGING_DRY_RUN || "true") === "true";
+	const request: CreateMarketerRunRequest = {
+		franchiseId,
+		source: "agent",
+		override: null,
+		promotionId: null,
+		dryRun,
+	};
 
 	try {
-		const { blast } = await createMessageBlastJob(
+		const { run } = await createPersonalMarketerRun(
 			{ supabase, getBoss },
-			franchiseId,
-			{
-				type: "auto",
-				targetGroup,
-				dryRun,
-			},
+			request,
 		);
 
 		console.log(
-			`[PERSONAL_MARKETER] Created auto blast ${blast.id} for franchise ${franchiseId}`,
+			`[PERSONAL_MARKETER] Created agent run ${run.id} for franchise ${franchiseId}`,
 		);
 
 		return [
 			{
 				severity: "info",
-				skillData: { targetGroup, blastId: blast.id },
+				skillData: { runId: run.id, dryRun },
 			},
 		];
 	} catch (err: unknown) {
 		const message = err instanceof Error ? err.message : String(err);
 		console.error(
-			`[PERSONAL_MARKETER] Failed to create auto blast for franchise ${franchiseId}:`,
+			`[PERSONAL_MARKETER] Failed to create agent run for franchise ${franchiseId}:`,
 			message,
 		);
 		return [
 			{
 				severity: "critical",
-				skillData: { targetGroup, error: message },
+				skillData: { error: message },
 			},
 		];
 	}

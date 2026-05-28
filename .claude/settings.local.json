@@ -28,7 +28,9 @@
       "Bash(pnpm expo start:*)",
       "Bash(NODE_ENV=development pnpm --filter zorgo_kiosk dlx expo-doctor)",
       "Bash(pnpm list:*)",
-      "Bash(pnpm exec opennextjs-cloudflare:*)"
+      "Bash(pnpm exec opennextjs-cloudflare:*)",
+      "Bash(npx tsc *)",
+      "Bash(pnpm tsc *)"
     ],
     "deny": []
   }

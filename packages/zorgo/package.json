@@ -1,21 +1,40 @@
 {
 	"name": "@zorgo",
-	"version": "1.0.0",
-	"private": true,
+	"version": "1.0.1",
 	"main": "./universal/index.ts",
 	"types": "./universal/index.ts",
 	"sideEffects": false,
+	"files": [
+		"dist"
+	],
 	"scripts": {
-		"build": "echo \"No build step. Consumers transpile TS sources.\"",
+		"build": "tsup",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist"
+	},
+	"publishConfig": {
+		"name": "@terminaltrifecta/zorgo",
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted",
+		"exports": {
+			".": {
+				"import": "./dist/universal/index.mjs",
+				"require": "./dist/universal/index.js",
+				"types": "./dist/universal/index.d.ts"
+			},
+			"./universal": {
+				"import": "./dist/universal/index.mjs",
+				"require": "./dist/universal/index.js",
+				"types": "./dist/universal/index.d.ts"
+			}
+		}
 	},
 	"dependencies": {
 		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
 		"@types/uuid": "^11.0.0",
 		"date-fns": "^4.1.0",
-		"date-fns-tz": "^3.2.0",
+		"immer": "^10.0.0",
 		"pg": "^8.16.3",
 		"pg-boss": "^12.11.1",
 		"diff": "^8.0.2",
@@ -34,10 +53,14 @@
 		"react": "*",
 		"react-native": "*",
 		"react-native-device-info": "*",
+		"react-native-esc-pos-printer": "*",
 		"react-native-view-shot": "*"
 	},
 	"peerDependenciesMeta": {
 		"react-native-device-info": {
+			"optional": true
+		},
+		"react-native-esc-pos-printer": {
 			"optional": true
 		},
 		"react-native-star-io10": {
@@ -61,6 +84,7 @@
 		"@types/pg": "^8.15.6",
 		"@types/react": "^18.x.x",
 		"@types/react-native": "^0.x.x",
+		"tsup": "^8.0.0",
 		"typescript": "^5.3.3"
 	},
 	"exports": {
@@ -74,15 +98,35 @@
 			"import": "./universal/index.ts",
 			"require": "./universal/index.ts"
 		},
+		"./universal/*": {
+			"types": "./universal/*.ts",
+			"import": "./universal/*.ts",
+			"require": "./universal/*.ts"
+		},
 		"./native": {
 			"types": "./native/index.ts",
 			"import": "./native/index.ts",
 			"require": "./native/index.ts"
 		},
+		"./native/*": {
+			"types": "./native/*.ts",
+			"import": "./native/*.ts",
+			"require": "./native/*.ts"
+		},
 		"./backend": {
 			"types": "./backend/index.ts",
 			"import": "./backend/index.ts",
 			"require": "./backend/index.ts"
+		},
+		"./backend/*": {
+			"types": "./backend/*.ts",
+			"import": "./backend/*.ts",
+			"require": "./backend/*.ts"
+		},
+		"./backend/messaging": {
+			"types": "./backend/messaging/index.ts",
+			"import": "./backend/messaging/index.ts",
+			"require": "./backend/messaging/index.ts"
 		},
 		"./native/utils/androidBlePermissions": {
 			"types": "./native/utils/androidBlePermissions.ts",
@@ -90,14 +134,17 @@
 			"require": "./native/utils/androidBlePermissions.ts"
 		},
 		"./store/OrderStore": {
-			"import": "./native/store/OrderStore.ts",
-			"require": "./native/store/OrderStore.ts"
+			"types": "./universal/store/OrderStore.ts",
+			"import": "./universal/store/OrderStore.ts",
+			"require": "./universal/store/OrderStore.ts"
 		},
 		"./store/CartStore": {
+			"types": "./universal/store/CartStore.ts",
 			"import": "./universal/store/CartStore.ts",
 			"require": "./universal/store/CartStore.ts"
 		},
 		"./store/StripeStore": {
+			"types": "./native/store/StripeStore.ts",
 			"import": "./native/store/StripeStore.ts",
 			"require": "./native/store/StripeStore.ts"
 		},

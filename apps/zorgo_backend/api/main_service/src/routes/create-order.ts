@@ -1,15 +1,15 @@
 // this endpoint is called to create a "temporary" order in the database before an order is charged.
-// for pos orders, they will be visible after this endpoint is hit, whereas for kiosk & website 
+// for pos orders, they will be visible after this endpoint is hit, whereas for kiosk & website
 // orders, they will be visible after the charge is fulfilled (webhook endpoint)
 
 import express from "express";
-import {
-    processOrderToDatabase,
-} from "../../lib/utils";
-import { Order } from "@zorgo/universal";
+import { processNewOrder } from "../../lib/utils";
+import { Order, Charge } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
+import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { linkAnonToCustomer } from "../../lib/utils";
 
 const router = express.Router();
 
@@ -35,7 +35,17 @@ router.post("/", async (req: any, res: any) => {
 			order,
 			anonymous_id,
 			franchise_id,
-		}: { order: Order; anonymous_id?: string; franchise_id?: string } = req.body;
+			diagnosticContext,
+		}: {
+			order: Order;
+			anonymous_id?: string;
+			franchise_id?: string;
+			diagnosticContext?: {
+				diagnostic_run_id?: string;
+				diagnostic_command_id?: string;
+				device_id?: string | number;
+			};
+		} = req.body;
 
 		if (!order) {
 			res.status(400).json({ error: "Missing order in request body" });
@@ -53,11 +63,37 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			const processedOrder = await processOrderToDatabase(order, supabase);
-
+			const processedOrder = await processNewOrder(order, supabase);
 			const customerId = String(processedOrder.customer.customer_id);
 			const orderId = processedOrder.order_id;
-			
+
+			// updates customer record
+			updateCustomerBehaviorTraits(
+				supabase,
+				order.location_id,
+				Number(processedOrder.customer.customer_id),
+				new Date(processedOrder.time_placed),
+				processedOrder.subtotal
+			).catch((err => {
+				console.error(`[UPDATE_CUSTOMER_BEHAVIOR_TRAITS] Error updating customer behavior traits: ${err.message}`);
+			}))
+
+			// link anonymous ID to customer ID
+			// do not make this async because it will
+			// slow down customer payment
+			if (anonymous_id) {
+				linkAnonToCustomer({
+					client: supabase,
+					anonId: anonymous_id,
+					customerId: Number(customerId),
+					locationId: Number(order.location_id),
+				}).catch((err => {
+					console.error(`[LINK_ANON_TO_CUSTOMER] Error linking anonymous ID ${anonymous_id} to customer ID ${customerId}: ${err.message}`);
+				}))
+			}
+
+
+
 			trackServerInteraction(
 				supabase,
 				"order_placed",
@@ -84,8 +120,18 @@ router.post("/", async (req: any, res: any) => {
 				});
 			}
 
+			const orderCharge: Charge = {
+				order_id: orderId,
+				total: processedOrder.total ?? 0,
+				subtotal: processedOrder.subtotal ?? 0,
+				tax: processedOrder.tax ?? 0,
+				service_fee: processedOrder.service_fee,
+				discount: processedOrder.discount,
+			};
+
 			res.json({
 				orderId: orderId,
+				charge: orderCharge,
 			});
 		} catch (err: any) {
 			console.error("Order creation error:", err.message);

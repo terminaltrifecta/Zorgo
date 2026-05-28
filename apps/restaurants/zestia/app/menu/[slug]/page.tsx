@@ -1,4 +1,7 @@
 "use client";
+import { items } from "@/lib/menu"
+import type { Metadata } from "next"
+import { getDominantColor } from "@/app/utils/getDomColor"
 
 import { useMenu, type MenuItem } from "@zorgo-website-core";
 import { menuItemNameToSlug } from "@zorgo";

@@ -123,6 +123,8 @@ export function Menu({
 			if (defaultVariant && item.variants && item.variants.length === 1) {
 				onAddToCart({
 					item_id: defaultVariant.item_id,
+					base_item_id: item.base_item_id,
+					category_id: item.category_id,
 					name: defaultVariant.name,
 					quantity: 1,
 					price: defaultVariant.price,

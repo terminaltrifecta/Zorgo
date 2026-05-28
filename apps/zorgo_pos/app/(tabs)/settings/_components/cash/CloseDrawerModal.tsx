@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-    Modal,
     View,
     Text,
     TextInput,
@@ -13,6 +12,7 @@ import { Xmark, ArrowRight } from "iconoir-react-native";
 import { filterNumericInput, parseDollarsToCents, formatCents } from "./cashHelpers";
 import { SummaryRow } from "./SummaryRow";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
+import BackdropModal from "../../../../components/BackdropModal";
 
 type CloseStep = "count" | "confirm";
 
@@ -45,11 +45,10 @@ export function CloseDrawerModal({
     }
 
     return (
-        <Modal visible={visible} transparent animationType="fade">
+        <BackdropModal visible={visible} onClose={handleClose}>
             <KeyboardAvoidingView
                 behavior={Platform.OS === "ios" ? "padding" : "height"}
-                className="flex-1 justify-center items-center"
-                style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
+                className="justify-center items-center"
             >
                 <View className="w-96 rounded-2xl p-6 gap-4" style={{ backgroundColor: "#2a2a34" }}>
                     <View className="flex-row justify-between items-center">
@@ -150,6 +149,6 @@ export function CloseDrawerModal({
                     )}
                 </View>
             </KeyboardAvoidingView>
-        </Modal>
+        </BackdropModal>
     );
 }

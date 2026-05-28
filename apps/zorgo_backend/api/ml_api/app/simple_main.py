@@ -5,7 +5,6 @@ from pydantic import BaseModel, Field
 from typing import List, Optional, Dict
 import logging
 import os
-import sys
 from io import BytesIO
 from pathlib import Path
 from datetime import datetime, timezone
@@ -26,19 +25,7 @@ _RECOMMENDATION_ARTIFACTS_32 = None
 _RECOMMENDATION_CHECKPOINT_PATH: Path | None = None
 
 
-def _repo_root() -> Path | None:
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "pnpm-workspace.yaml").is_file():
-            return parent
-    return None
-
-
 def _recommendation_modules():
-    repo_root = _repo_root()
-    if repo_root and str(repo_root) not in sys.path:
-        sys.path.insert(0, str(repo_root))
-
     try:
         import torch  # noqa: F401
     except ModuleNotFoundError as exc:
@@ -47,16 +34,13 @@ def _recommendation_modules():
             "Install apps/zorgo_backend/api/ml_api/requirements.txt into the ml_api virtualenv."
         ) from exc
 
-    try:
-        from apps.zorgo_backend.lib.food_recommendation_service.userspace_embedding_32_dimensions.recommend_saved_model_32 import (
-            load_saved_model_artifacts_32,
-            recommend_top_items_32,
-        )
-        from apps.zorgo_backend.lib.food_recommendation_service.userspace_embedding_32_dimensions.run_saved_model_32 import (
-            DEFAULT_CHECKPOINT_PATH,
-        )
-    except Exception as exc:
-        raise RuntimeError(f"Failed to load the 32D recommendation modules: {exc}") from exc
+    from app.recommendation.userspace_embedding_32_dimensions.recommend_saved_model_32 import (
+        load_saved_model_artifacts_32,
+        recommend_top_items_32,
+    )
+    from app.recommendation.userspace_embedding_32_dimensions.run_saved_model_32 import (
+        DEFAULT_CHECKPOINT_PATH,
+    )
 
     return load_saved_model_artifacts_32, recommend_top_items_32, Path(DEFAULT_CHECKPOINT_PATH)
 
@@ -208,6 +192,7 @@ MOCK_MENU_ITEMS = {
 async def process_menu_item_image(
     base_item_id: int,
     file: UploadFile = File(...),
+    version_id: Optional[str] = None,
 ):
     from fastapi.responses import JSONResponse
     import traceback
@@ -222,6 +207,7 @@ async def process_menu_item_image(
         bucket, path = process_and_store_item_image(
             raw_bytes,
             base_item_id=base_item_id,
+            version_id=version_id,
         )
 
         return JSONResponse(
@@ -247,11 +233,12 @@ async def read_root():
         "message": "ZORGO ML API - Simple Version",
         "status": "running",
         "endpoints": [
+            "POST /api/v1/image/process",
             "POST /recommendations",
             "POST /api/v2/phone/initialize-user",
-            "POST /api/v2/phone/tinder-swipe", 
+            "POST /api/v2/phone/tinder-swipe",
             "POST /api/v2/phone/get-recommended-items",
-            "GET /health"
+            "GET /health",
         ]
     }
 

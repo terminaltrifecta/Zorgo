@@ -1,8 +1,13 @@
 import express from "express";
-import { getBoss } from "../messaging/queue/boss";
-import { Queues } from "../messaging/queues";
-import { JOB_SINGLETON_SECONDS } from "../messaging/config";
+import {
+	getBoss,
+	MessagingQueues as Queues,
+	JOB_SINGLETON_SECONDS,
+	getSubscribedCustomerIds,
+	type OutboundSmsJob,
+} from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
+import { getLocationAffinity } from "@zorgo/backend/messaging/services/personalization";
 
 const TEST_CUSTOMER_IDS = [85, 93] as const; // Casey & Gio for live Twilio verification
 
@@ -14,49 +19,40 @@ const router = express.Router();
  * Dev-only: enqueues live (non–dry-run) SMS for two test customers only,
  * with startAfter: now so messages send immediately regardless of send window.
  * Use this to verify Twilio and the order link in one go.
- *
- * Requires: background_workers process (pnpm backend:dev:workers from repo root), Twilio config for franchise.
  */
 router.post("/", async (req, res) => {
-	if (process.env.NODE_ENV !== "development") {
-		res.status(403).json({
-			error: "This endpoint is only available in development mode",
-		});
-		return;
-	}
-
 	try {
 		const franchiseId = Number(req.query.franchiseId) || 1;
+		const strategyId = String(req.query.strategyId ?? "routineRescuer");
 
-		// 1. Create a test blast row (needed for create_sms_log / short URL)
-		const { data: blast, error: blastError } = await supabase
-			.from("message_blasts")
+		// 1. Create a one-off run so test sends share the new model.
+		const { data: run, error: runError } = await supabase
+			.from("personal_marketer_runs")
 			.insert([
 				{
 					franchise_id: franchiseId,
-					type: "manual",
-					status: "created",
-					target_group: "Regulars",
-					promotion_id: null,
+					source: "manual",
+					status: "fanout_running",
+					requested_strategy_id: strategyId,
 					dry_run: false,
 				},
 			])
 			.select("*")
 			.single();
 
-		if (blastError || !blast) {
+		if (runError || !run) {
 			res.status(500).json({
 				ok: false,
-				error: "Failed to create test blast",
-				details: blastError?.message,
+				error: "Failed to create test run",
+				details: runError?.message,
 			});
 			return;
 		}
 
-		// 2. Fetch test customers (phone_number, allow_marketing)
+		// 2. Fetch test customers with phone numbers, then filter through sms consent
 		const { data: customers, error: custError } = await supabase
 			.from("customers")
-			.select("customer_id, phone_number, allow_marketing")
+			.select("customer_id, phone_number, first_name")
 			.in("customer_id", [...TEST_CUSTOMER_IDS])
 			.not("phone_number", "is", null);
 
@@ -69,43 +65,59 @@ router.post("/", async (req, res) => {
 			return;
 		}
 
+
 		const now = new Date();
 		const boss = await getBoss();
-		let enqueued = 0;
+		const subscribedIds = await getSubscribedCustomerIds({
+			franchiseId,
+			channel: "sms",
+			customerIds: customers.map((customer) => Number(customer.customer_id)),
+			supabaseClient: supabase,
+		});
 
+		let enqueued = 0;
 		for (const c of customers) {
-			if (c.allow_marketing === false) {
-				continue;
-			}
-			const phoneNumber = String(c.phone_number);
-			await boss.send(
-				Queues.INDIVIDUAL_SMS,
-				{
-					blastId: blast.id,
-					franchiseId,
-					customerId: c.customer_id,
-					phoneNumber,
-					promotionId: null,
-					sendAfterISO: now.toISOString(),
-					dryRun: false,
-				},
-				{
-					startAfter: now,
-					singletonKey: `${blast.id}:${c.customer_id}`,
-					singletonSeconds: JOB_SINGLETON_SECONDS,
-				},
+			if (!subscribedIds.has(Number(c.customer_id))) continue;
+
+			// calculate their fave location
+			const locationId = await getLocationAffinity(
+				Number(c.customer_id),
+				franchiseId,
 			);
+
+			const job: OutboundSmsJob = {
+				runId: run.id,
+				franchiseId,
+				customerId: Number(c.customer_id),
+				phoneNumber: String(c.phone_number),
+				firstName:
+					typeof c.first_name === "string" && c.first_name.trim()
+						? c.first_name.trim()
+						: null,
+				locationId,
+				strategyId,
+				promotionId: null,
+				sendAfterTime: now.toISOString(),
+				dryRun: false,
+				channel: "sms",
+			};
+
+			await boss.send(Queues.OUTBOUND_SMS, job, {
+				startAfter: now,
+				singletonKey: `${run.id}:${c.customer_id}`,
+				singletonSeconds: JOB_SINGLETON_SECONDS,
+			});
 			enqueued++;
 		}
 
 		res.status(201).json({
 			ok: true,
-			blastId: blast.id,
+			runId: run.id,
 			enqueued,
 			message:
 				enqueued > 0
 					? "SMS jobs enqueued for now. Workers will send shortly; check Twilio and click the link."
-					: "No jobs enqueued (both customers have allow_marketing=false?).",
+					: "No jobs enqueued (test customers are not subscribed to SMS marketing).",
 		});
 	} catch (err: any) {
 		console.error("[DEV_SEND_TEST_SMS] Error:", err);

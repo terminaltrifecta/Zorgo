@@ -5,7 +5,8 @@ import { devtools } from "zustand/middleware";
 export interface ModalInstance {
 	type: string; // specific to the app
 	props: any;
-	workingData?: any; // per-modal cached state	
+	workingData?: any; // per-modal cached state
+	displayStyle?: "fullscreen" | "dialog";
 }
 
 interface ModalState {
@@ -19,8 +20,8 @@ interface ModalState {
 	close: () => void;
 
 	// Working data (called by modal components)
-	setWorkingData: (data: any) => void;
-	getWorkingData: () => any;
+	setWorkingData: (data: any, index?: number) => void;
+	getWorkingData: (index?: number) => any;
 }
 
 export const useModalStore = create<ModalState>()(
@@ -35,14 +36,18 @@ export const useModalStore = create<ModalState>()(
 			goBack: () => {
 				const stack = get().stack;
 				if (stack.length > 1) {
+					const dismissedModal = stack[stack.length - 1];
 					const newStack = stack.slice(0, -1);
 
-					// Always invalidate the modal we're going back to so it re-initializes
-					// from the latest source of truth (DB refresh) on mount.
-					newStack[newStack.length - 1] = {
-						...newStack[newStack.length - 1],
-						workingData: null,
-					} as ModalInstance;
+					// Only invalidate the parent's workingData when navigating back from a
+					// fullscreen modal (e.g. leaving an editing flow). Dismissing a dialog
+					// (a sub-modal overlay) should preserve the parent's in-progress state.
+					if (dismissedModal.displayStyle !== "dialog") {
+						newStack[newStack.length - 1] = {
+							...newStack[newStack.length - 1],
+							workingData: null,
+						} as ModalInstance;
+					}
 					set({ stack: newStack });
 				} else {
 					set({ stack: [] });
@@ -51,7 +56,7 @@ export const useModalStore = create<ModalState>()(
 
 			close: () => set({ stack: [] }),
 
-			setWorkingData: (data: any) => {
+			setWorkingData: (data: any, index: number = 0) => {
 
 				// log working data diff from old:
 				if (get().logLevel <= 1 && get().stack.length > 1) {
@@ -59,22 +64,23 @@ export const useModalStore = create<ModalState>()(
 					const diff = diffJson(oldData, data);
 					console.log("[MODAL STORE] working data diff from old:", diff);
 				}
-				
+
 				const stack = get().stack;
-				if (stack.length === 0) return;
+				const targetIndex = stack.length - 1 - index;
+				if (targetIndex < 0) return;
 
 				const newStack = [...stack];
-				newStack[newStack.length - 1] = {
-					...newStack[newStack.length - 1],
+				newStack[targetIndex] = {
+					...newStack[targetIndex],
 					workingData: data,
 				} as ModalInstance;
 				set({ stack: newStack });
 			},
 
-			getWorkingData: () => {
+			getWorkingData: (index: number = 0) => {
 				const stack = get().stack;
 				if (stack.length === 0) return undefined;
-				return stack[stack.length - 1]?.workingData;
+				return stack[stack.length - 1 - index]?.workingData;
 			},
 		}),
 		{ name: "ModalStore" }

@@ -1,4 +1,6 @@
 "use client";
+import { cateringInfo, CateringInfo } from "@/lib/catering"
+import type { Metadata } from "next"
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {

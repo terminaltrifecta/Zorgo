@@ -27,12 +27,15 @@ import {
 	type DeviceHealthCheckEventContent,
 	type DeviceHealthSignalEventContent,
 } from "../../universal/deviceHealth";
+import type { HeartbeatCollectionResult } from "../../universal/store/LogStore";
 import {
 	POS_CHECKS,
 	POS_SIGNALS,
 	type PosCheckKey,
 	type PosSignalKey,
 } from "../../universal/posHealthChecks";
+import NetInfo from "@react-native-community/netinfo";
+import { supabase } from "../../universal/utils/supabase";
 import DeviceStore from "../store/DeviceStore";
 import PrinterStore from "../store/PrinterStore";
 import SessionStore from "../store/SessionStore";
@@ -40,6 +43,7 @@ import StripeStore from "../store/StripeStore";
 import LocationStore from "../../universal/store/LocationStore";
 import MenuStore from "../../universal/store/MenuStore";
 import OrderStore from "../../universal/store/OrderStore";
+import { API_BASE_URL } from "../../universal/constants";
 
 /** Build a POS-specific signal event. Used by PrinterStore. */
 export function buildPosSignal(
@@ -52,8 +56,10 @@ export function buildPosSignal(
 /**
  * Collect all periodic health checks for the POS device.
  * Called by LogStore.startHeartbeat() every HEARTBEAT_INTERVAL_MS.
+ *
+ * @param sessionValid - pre-fetched live session validity (from collectPosHeartbeatSnapshot)
  */
-export function collectPosHealthChecks(): DeviceHealthCheckEventContent[] {
+export function collectPosHealthChecks(sessionValid: boolean): DeviceHealthCheckEventContent[] {
 	const check = (key: PosCheckKey, ok: boolean, failureReason: string) =>
 		buildHealthCheckEvent(key, POS_CHECKS[key], ok, failureReason);
 
@@ -65,8 +71,8 @@ export function collectPosHealthChecks(): DeviceHealthCheckEventContent[] {
 		),
 		check(
 			"session_authenticated",
-			Boolean(SessionStore.getState().user),
-			"Not authenticated",
+			sessionValid,
+			sessionValid ? "Not authenticated" : "Session absent or access token expired",
 		),
 		check(
 			"location_selected",
@@ -99,4 +105,56 @@ export function collectPosHealthChecks(): DeviceHealthCheckEventContent[] {
 			"No printer connected",
 		),
 	];
+}
+
+async function probeUrl(url: string): Promise<boolean> {
+	try {
+		const response = await fetch(url, {
+			method: "GET",
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
+}
+
+export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollectionResult> {
+	const [netState, sessionResult] = await Promise.all([
+		NetInfo.fetch(),
+		supabase.auth.getSession(),
+	]);
+
+	const wifi = Boolean(netState.isConnected);
+	const bluetooth =
+		Boolean(StripeStore.getState().connectedReader) ||
+		PrinterStore.getState().connectedPrinterIds.length > 0;
+	const internet = wifi
+		? await probeUrl("https://connectivitycheck.gstatic.com/generate_204")
+		: false;
+	const api = wifi ? await probeUrl(`${API_BASE_URL}/health`) : false;
+
+	const liveSession = sessionResult.data?.session ?? null;
+	const nowSecs = Math.floor(Date.now() / 1000);
+	const sessionValid =
+		liveSession != null &&
+		(liveSession.expires_at == null || liveSession.expires_at > nowSecs);
+
+	return {
+		healthChecks: collectPosHealthChecks(sessionValid),
+		connectivityStatus: {
+			wifi,
+			internet,
+			bluetooth,
+			api,
+		},
+		diagnosticContext: {
+			reader_connected: Boolean(StripeStore.getState().connectedReader),
+			printer_count: PrinterStore.getState().connectedPrinterIds.length,
+			location_id: LocationStore.getState().selectedLocation?.location_id ?? null,
+			order_listener_active: Boolean(OrderStore.getState().channel),
+			session_authenticated: sessionValid,
+			session_expires_at: liveSession?.expires_at ?? null,
+			device_verified: DeviceStore.getState().status === "verified",
+		},
+	};
 }

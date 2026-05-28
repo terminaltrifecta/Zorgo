@@ -17,7 +17,7 @@ const faqs = [
     {
         id: 3,
         question: "Does Zestia have healthy options? Keto, gluten-free, vegan, halal?",
-        answer: "Healthy eating is built into the Zestia menu. Our power grain bowls made with brown rice, lentils, and quinoa are high in protein and fiber. Dishes like the Cabbage Patch Bowl and Greek Ranch Chicken Bowl are genuinely health-conscious meals. We offer gluten-free and keto-friendly pita options, a vegetarian and vegan lineup including the Edgy Veggie gyro and falafel protein. If you're searching for healthy wraps near you in Metro Detroit, this is it. Quick and easy, full Greek street food, all built around fresh, wholesome ingredients.",
+        answer: "Healthy eating is built into the Zestia menu. Our power grain bowls made with brown rice, lentils, and quinoa are high in protein and fiber. Dishes like the Cabbage Patch Bowl and Greek Ranch Chicken Bowl are genuinely health-conscious meals. We offer gluten-free pita options, a vegetarian and vegan lineup including the Edgy Veggie gyro and falafel protein. If you're searching for healthy wraps near you in Metro Detroit, this is it. Quick and easy, full Greek street food, all built around fresh, wholesome ingredients.",
     },
     {
         id: 4,
@@ -32,7 +32,7 @@ const faqs = [
     {
         id: 6,
         question: "Does Zestia cater in Metro Detroit?",
-        answer: "Yes, Zestia catering is available across Metro Detroit for office lunches, birthday parties, graduations, and events of all sizes. Packages start with your choice of proteins and sauces, fresh pita, rice pilaf, and Greek salad, and scale up to include hummus, pita chips, and handcrafted spinach pies. Everything is available for convenient pick-up, and we accommodate keto, vegan, vegetarian, and gluten-free requirements. For larger events, we also have a food truck available for private rental. Visit our catering page to see all options.",
+        answer: "Yes, Zestia catering is available across Metro Detroit for office lunches, birthday parties, graduations, and events of all sizes. Packages start with your choice of proteins and sauces, fresh pita, rice pilaf, and Greek salad, and scale up to include hummus, pita chips, and handcrafted spinach pies. Everything is available for convenient pick-up, and we accommodate vegan, vegetarian, and gluten-free requirements. For larger events, we also have a food truck available for private rental. Visit our catering page to see all options.",
     },
     {
         id: 7,
