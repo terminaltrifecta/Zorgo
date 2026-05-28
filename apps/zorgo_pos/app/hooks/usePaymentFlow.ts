@@ -9,7 +9,6 @@ import useSessionStore from "@zorgo/native/store/SessionStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import { openRegister, printCustomerBill } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
-import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
 import {
 	calculateOrderTotal,
 } from "@zorgo/universal/utils/priceUtils";
@@ -103,35 +102,20 @@ export function usePaymentFlow(orderId: number | undefined) {
 			? stillOwed
 			: Math.max(0, (order?.total ?? 0) - amountPaidTowardOrder);
 
-	// Customer display side-effects
-	const setPaymentSummary = useCustomerDisplayStore((s) => s.setPaymentSummary);
-	const setCashDue = useCustomerDisplayStore((s) => s.setCashDue);
-	const setCashChange = useCustomerDisplayStore((s) => s.setCashChange);
-	const setPartialPaid = useCustomerDisplayStore((s) => s.setPartialPaid);
-	const resetCustomerDisplay = useCustomerDisplayStore((s) => s.reset);
+
 
 	useEffect(() => {
 		if (!orderReady || !order) return;
 		if (flow.step === "change_due") {
-			setCashChange(flow.cashGiven, flow.chargedAmount);
 			return;
 		}
 		if (flow.step === "cash_tender") {
-			setCashDue(remaining);
 			return;
 		}
 		if (flow.step === "main" && stillOwed > 0) {
-			setPartialPaid(Math.max(0, (order.total ?? 0) - stillOwed), stillOwed);
 			return;
 		}
-		setPaymentSummary({
-			subtotal: order.subtotal ?? 0,
-			tax: order.tax ?? 0,
-			serviceFee: order.service_fee ?? 0,
-			discount: order.discount ?? 0,
-			tip: selectedTip,
-			total: order.total ?? 0,
-		});
+
 	}, [
 		orderReady,
 		order,
@@ -139,13 +123,7 @@ export function usePaymentFlow(orderId: number | undefined) {
 		remaining,
 		stillOwed,
 		selectedTip,
-		setCashChange,
-		setCashDue,
-		setPartialPaid,
-		setPaymentSummary,
 	]);
-
-	useEffect(() => () => resetCustomerDisplay(), [resetCustomerDisplay]);
 
 	// ── Internal helpers ─────────────────────────────────────────────────────
 
@@ -334,6 +312,7 @@ export function usePaymentFlow(orderId: number | undefined) {
 		remaining,
 		selectedTip,
 		tipLoading,
+		amountPaidTowardOrder,
 		startCard,
 		startCash,
 		startSplit,
@@ -347,5 +326,6 @@ export function usePaymentFlow(orderId: number | undefined) {
 		payLater,
 		printBill,
 		subtotal,
+		total: subtotal,
 	};
 }

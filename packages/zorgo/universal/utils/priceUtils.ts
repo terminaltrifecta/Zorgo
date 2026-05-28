@@ -30,52 +30,51 @@ export function calculateDisplayTotalBeforeTip(
 	return discountedSubtotalCents + websiteMarkupCents + taxCents;
 }
 
-export function calculateOrderSubtotal(
-	order: (Partial<Order> & { items: OrderItem[] }) | Order,
-) {
-	const subtotal = order.items
+export function calculateItemPrice(
+	item: OrderItem,
+	useDisplay: boolean = false,
+): number {
+	const basePrice = useDisplay ? item.display_price || 0 : item.price || 0;
+
+	const selectionsTotal =
+		item.selections?.reduce((ruleSum, ruleSelection) => {
+			return (
+				ruleSum +
+				ruleSelection.selections.reduce((selSum, selection) => {
+					return selSum + selection.upcharge;
+				}, 0)
+			);
+		}, 0) || 0;
+
+	const itemTotal = (basePrice + selectionsTotal) * item.quantity;
+
+	return itemTotal;
+}
+
+/**
+ * Calculates the subtotal of an order, excluding *tax, service fee, tip, and discounts*.
+ * @param order - The order to calculate the subtotal for
+ * @returns Subtotal in cents
+ */
+export function calculateOrderSubtotal({
+	order,
+}: {
+	order: Partial<Order> & { items: OrderItem[] };
+}) {
+	return order.items
 		.filter((item) => item.status !== "removed")
-		.reduce((total, item) => {
-			const basePrice = item.price;
-
-			const selectionsTotal =
-				item.selections?.reduce((ruleSum, ruleSelection) => {
-					return (
-						ruleSum +
-						ruleSelection.selections.reduce((selSum, selection) => {
-							return selSum + selection.upcharge;
-						}, 0)
-					);
-				}, 0) || 0;
-
-			const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
-
-			return total + itemTotal;
-		}, 0);
-
-	return Math.floor(subtotal) as number;
+		.reduce((total, item) => total + calculateItemPrice(item), 0);
 }
 
 export function calculateOrderTotal(
 	order: Order,
 	selectedTip?: number,
-	promotions?: Promotion[],
 ): number {
-	let total = 0;
-
-	const subtotal = calculateDiscountedOrderSubtotal(order);
-
+	const subtotal = calculateOrderSubtotal({ order });
 	const tax = calculateTax(subtotal);
-
 	const serviceFee = calculateApplicationFee(subtotal, order.method_id);
-
-	// if tip wasn't provided, infer it
 	const tip = selectedTip ?? calculateTip(order);
-
-	total = subtotal + tax + serviceFee + tip;
-
-	return total;
-
+	return subtotal + tax + serviceFee + tip;
 }
 
 export function calculateTip(order: Order): number {
@@ -93,37 +92,6 @@ export function calculateApplicationFee(
 		default:
 			return Math.floor(0.04 * amount);
 	}
-}
-
-export function calculateDiscountedOrderSubtotal(
-	order: (Partial<Order> & { items: OrderItem[] }) | Order,
-	orderDiscountCents = 0,
-): number {
-	const subtotal = calculateOrderSubtotal(order);
-	const itemDiscountCents = order.items.reduce(
-		(sum, item) => sum + (item.discount_amount ?? 0),
-		0,
-	);
-
-	return Math.max(0, subtotal - itemDiscountCents - orderDiscountCents);
-}
-
-export function calculateItemPrice(item: OrderItem): number {
-	const basePrice = item.price || 0;
-
-	const selectionsTotal =
-		item.selections?.reduce((ruleSum, ruleSelection) => {
-			return (
-				ruleSum +
-				ruleSelection.selections.reduce((selSum, selection) => {
-					return selSum + selection.upcharge;
-				}, 0)
-			);
-		}, 0) || 0;
-
-	const itemTotal = (basePrice + selectionsTotal) * item.quantity;
-
-	return itemTotal;
 }
 
 /** Completed / captured charges only (matches POS order summary and payment math). */
@@ -228,7 +196,7 @@ export function calculatePromoDiscount(
 	}
 
 	// 2. Validate Order-Level Minimums
-	const cartSubtotal = calculateOrderSubtotal(order);
+	const cartSubtotal = calculateOrderSubtotal({ order });
 	if (promo.min_purchase_amount && cartSubtotal < promo.min_purchase_amount)
 		return 0;
 
@@ -373,6 +341,39 @@ export function getBestPromoDiscount(
 	}
 
 	return { discount: totalItemDiscount, itemDiscounts: bestItemDiscounts };
+}
+
+/**
+ * Resolves the display name and discount amount for the active cart promotion.
+ * Handles both order-level promos (selectedPromotion) and item-level promos (discount_amount on items).
+ */
+export function resolveCartDiscount(
+	order: Partial<Order> & { items: OrderItem[] },
+	selectedPromotion: Promotion | undefined,
+	currentDate: Date = new Date(),
+): { name?: string; discount: number } {
+	if (selectedPromotion) {
+		try {
+			const discount = calculatePromoDiscount(
+				selectedPromotion,
+				order,
+				currentDate,
+			);
+			return { name: selectedPromotion.name, discount };
+		} catch {
+			return { name: selectedPromotion.name, discount: 0 };
+		}
+	}
+
+	const itemDiscount = order.items.reduce(
+		(sum, item) => sum + (item.discount_amount ?? 0),
+		0,
+	);
+	if (itemDiscount > 0) {
+		return { name: "Item discounts", discount: itemDiscount };
+	}
+
+	return { discount: 0 };
 }
 
 export function filterPromotionByStatus(promos: Promotion[], status: string) {

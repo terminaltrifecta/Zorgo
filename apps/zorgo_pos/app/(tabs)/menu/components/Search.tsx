@@ -40,7 +40,7 @@ export default function SearchBar({
                 horizontal={true}
                 renderItem={({ item, index }) => (
                     <Pressable
-                        onPress={() => setCurrentCategory(index)}
+                        onPress={() => { setCurrentCategory(index); setSearchText(""); }}
                         className={twMerge(
                             "shrink-0 mr-2",
                             currentCategory === index ? "" : "opacity-50",

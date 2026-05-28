@@ -4,6 +4,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import { SessionStore } from "@zorgo/native/store";
 import StripeStore from "@zorgo/native/store/StripeStore";
+import { openConfirmationModal } from "../components/ModalMounter";
+
+const STRIPE_ERROR_MESSAGES: Record<string, string> = {
+	card_declined: "Card declined — ask for another payment method.",
+	insufficient_funds: "Card declined — insufficient funds.",
+	do_not_honor: "Card declined — ask for another card.",
+	expired_card: "Card expired — ask for a different card.",
+	incorrect_cvc: "Incorrect CVC — check the security code and try again.",
+	processing_error: "Payment processing error — please try again.",
+};
+
+function getErrorMessage(code?: string | null, declineCode?: string | null): string {
+	const key = declineCode ?? code;
+	if (key && STRIPE_ERROR_MESSAGES[key]) return STRIPE_ERROR_MESSAGES[key];
+	return "Uh-oh, we ran into an unknown error!";
+}
 
 export default function Failure() {
 	const router = useRouter();
@@ -21,11 +37,20 @@ export default function Failure() {
 		}
 	};
 
-	const handleCancel = () => {
+	const doCancel = () => {
 		clearPaymentFailure();
 		useCartStore.getState().resetOrder();
 		SessionStore.getState().resetSession();
 		router.replace("/");
+	};
+
+	const handleCancel = () => {
+		openConfirmationModal({
+			header: "Void order?",
+			description: "This will void the entire order. Continue?",
+			confirm: { handle: doCancel, text: "Void order", closeAllOnPress: true },
+			reject: { handle: () => {}, text: "Go back", closeAllOnPress: true },
+		});
 	};
 
 	return (
@@ -43,18 +68,8 @@ export default function Failure() {
 				</View>
 
 				<Text className="text-white text-3xl font-bold text-center">
-					{paymentFailure?.message || "Something went wrong with your payment."}
+					{getErrorMessage(paymentFailure?.code, paymentFailure?.declineCode)}
 				</Text>
-				{paymentFailure?.code ? (
-					<Text className="text-white text-xl text-center opacity-80">
-						Code: {paymentFailure.code}
-					</Text>
-				) : null}
-				{paymentFailure?.declineCode ? (
-					<Text className="text-white text-lg text-center opacity-70">
-						Decline: {paymentFailure.declineCode}
-					</Text>
-				) : null}
 
 				<View className="w-3/4 gap-2 flex flex-row">
 					<Pressable

@@ -90,7 +90,7 @@ export async function getPersonalizedContent(params: {
 		if (promo && lastOrder) {
 			const fullOrder = await getOrder(lastOrder.order_id, supabase);
 			if (fullOrder) {
-				const subtotalCents = calculateOrderSubtotal(fullOrder);
+				const subtotalCents = calculateOrderSubtotal({ order: fullOrder });
 
 				const discountCents = calculatePromoDiscount(
 					promo,

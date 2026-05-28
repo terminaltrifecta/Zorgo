@@ -140,63 +140,20 @@ export default function Sidebar({ children }: SidebarProps) {
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
             >
-                {/* Menu Items */}
-                <div className="flex flex-col pt-4 gap-12">
-                    <div className="flex items-center justify-between px-3">
-                        <Button
-                            onClick={() => router.push("/")}
-                            className="w-full justify-center flex"
-                        >
-                            <Image
-                                src="/branding/zurger-white.png"
-                                alt="Zorgo"
-                                width={128}
-                                height={128}
-                                className="aspect-square h-8 w-auto"
-                            />
-                        </Button>
-                    </div>
-
-                    <div className="flex flex-col">
-                        {menuItems.map((item) => {
-                            const IconComponent = item.icon;
-                            const isActive =
-                                pathname === item.route ||
-                                pathname.startsWith(item.route + "/");
-
-                            return (
-                                <button
-                                    key={item.route}
-                                    onClick={() => setSelectedTab(item.route)}
-                                    className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${isActive
-                                        ? "bg-lighterBg"
-                                        : "hover:bg-lighterBg"
-                                        }`}
-                                >
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
-                                        <IconComponent
-                                            size={20}
-                                            aria-hidden="true"
-                                            className={
-                                                isActive ? "" : "opacity-50"
-                                            }
-                                        />
-                                    </div>
-
-                                    <span
-                                        className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${isExpanded
-                                            ? isActive
-                                                ? "opacity-100"
-                                                : "opacity-50"
-                                            : "opacity-0"
-                                            } `}
-                                    >
-                                        {item.title}
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                {/* Logo */}
+                <div className="flex items-center justify-between px-3 pt-4 pb-6 flex-shrink-0">
+                    <Button
+                        onClick={() => router.push("/")}
+                        className="w-full justify-center flex"
+                    >
+                        <Image
+                            src="/branding/zurger-white.png"
+                            alt="Zorgo"
+                            width={128}
+                            height={128}
+                            className="aspect-square h-8 w-auto"
+                        />
+                    </Button>
                 </div>
 
                 {/* Menu Items */}

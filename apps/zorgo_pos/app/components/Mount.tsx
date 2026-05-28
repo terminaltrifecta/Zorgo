@@ -1,5 +1,6 @@
 import { Redirect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { View, ActivityIndicator } from "react-native";
 import {
   SessionStore,
   DeviceStore,
@@ -7,7 +8,9 @@ import {
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
+  BrandingStore,
   LocationStore,
+  PromotionStore,
 } from "@zorgo/universal/store";
 import { Order, ReceiptStyle, testOrder } from "@zorgo";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
@@ -38,6 +41,7 @@ export function Mount() {
   const locationId = LocationStore(
     (state) => state.selectedLocation?.location_id,
   );
+
   const orders = useOrderStore((state) => state.orders);
 
 
@@ -90,10 +94,20 @@ export function Mount() {
     timeInitialized,
   });
 
+  useEffect(() => {
+    if (!franchiseId) return;
+    void BrandingStore.getState().fetchFranchiseLogoUrl(franchiseId);
+  }, [franchiseId]);
+
 
   // hidden print surfaces render the receipt, drawer report off screen
   return (
     <>
+      {authBootstrapStatus === "loading" && (
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, justifyContent: "center", alignItems: "center", backgroundColor: "#1a1a24", zIndex: 9998 }}>
+          <ActivityIndicator size="large" color="white" />
+        </View>
+      )}
       {authBootstrapStatus !== "loading" && !user && (
         <Redirect href="/settings" />
       )}

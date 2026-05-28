@@ -1,9 +1,7 @@
 import { supabase } from "../../utils/supabase";
-import { Platforms } from "../../interfaces";
-import { PersonalMarketerRun, OutboundMessage } from "../../messagingSchemas";
-import { MetricRequest, Promotion } from "../../interfaces";
+import { Platforms, Promotion } from "../../interfaces";
+import { PersonalMarketerRun } from "../../messagingSchemas";
 import { filterBySchedule } from "../../utils/menuUtils";
-import { MetricRequestParams, useMetric } from "../TelemetryStore";
 
 export async function getPromotions(franchiseId: number): Promise<Promotion[]> {
 

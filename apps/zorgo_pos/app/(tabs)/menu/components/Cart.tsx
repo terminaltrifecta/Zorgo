@@ -1,77 +1,52 @@
 import "../../../../global.css";
 import { Text, View, FlatList } from "react-native";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
+import { twMerge } from "tailwind-merge";
 import { CartStore, MenuStore, OrderItem } from "@zorgo/universal";
-import { calculatePromoDiscount } from "@zorgo/universal/utils/priceUtils";
-import { openEditItemModal } from "../../../components/ModalMounter";
-import { Cart as CartIcon } from "iconoir-react-native";
+import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
+import { getMenuItemByVariantId } from "@zorgo/universal/utils/menuUtils";
+import {
+	openEditItemModal,
+	openPromoCatalogModal,
+} from "../../../components/ModalMounter";
+import { Cart as CartIcon, NavArrowRight } from "iconoir-react-native";
 import { ItemRow } from "./ItemRow";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export default function Cart() {
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const editStatus = CartStore((state) => state.status);
 	const editingOrderId = CartStore((state) => state.workingOrder.order_id);
-	const items = MenuStore((state) => state.items);
 	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
 
-	const totalItemDiscount = useMemo(() =>
-		cartItems.reduce((sum, item) => sum + (item.discount_amount ?? 0), 0),
-	[cartItems]);
-
-	const promoDiscount = useMemo(() => {
-		if (!selectedPromotion || !cartItems.length || !cartLocationId) return 0;
-		try {
-			return calculatePromoDiscount(
-				selectedPromotion,
+	const promoDisplay = useMemo(
+		() =>
+			resolveCartDiscount(
 				{ items: cartItems, location_id: cartLocationId, method_id: 3 } as any,
-				new Date(),
-			);
-		} catch {
-			return 0;
-		}
-	}, [selectedPromotion, cartItems, cartLocationId]);
+				selectedPromotion,
+			),
+		[selectedPromotion, cartItems, cartLocationId],
+	);
 
-	const variantLookup = useMemo(() => {
-		const lookup = new Map<number, { baseItemId: number; variant: any }>();
-		for (const baseItem of items as any[]) {
-			for (const variant of baseItem?.variants ?? []) {
-				lookup.set(variant.item_id, {
-					baseItemId: baseItem.base_item_id,
-					variant,
-				});
+	const renderItem = ({ item, index }: { item: OrderItem; index: number }) => (
+		<ItemRow
+			item={item}
+			onRemove={() => CartStore.getState().removeItem(index)}
+			onQuantityChange={(quantity) =>
+				CartStore.getState().updateItem({ ...item, quantity }, index)
 			}
-		}
-		return lookup;
-	}, [items]);
-
-	const renderItem = useCallback(
-		({ item, index }: { item: OrderItem; index: number }) => (
-			<ItemRow
-				item={item}
-				onRemove={() => CartStore.getState().removeItem(index)}
-				onQuantityChange={(quantity) =>
-					CartStore.getState().updateItem({ ...item, quantity }, index)
+			onPress={() => {
+				const resolved = getMenuItemByVariantId(MenuStore.getState().items, item.item_id);
+				if (resolved) {
+					openEditItemModal(resolved, item, index);
+					return;
 				}
-				onPress={() => {
-					const resolved = variantLookup.get(item.item_id);
-					if (resolved?.baseItemId && resolved.variant) {
-						openEditItemModal(
-							resolved.variant,
-							resolved.baseItemId,
-							item,
-							index,
-						);
-						return;
-					}
-					console.warn(
-						"[POS] Could not resolve variant/baseItemId for cart item",
-						{ item_id: item.item_id },
-					);
-				}}
-			/>
-		),
-		[variantLookup],
+				console.warn("[POS] Could not resolve menuItem for cart item", {
+					item_id: item.item_id,
+				});
+			}}
+		/>
 	);
 
 	return (
@@ -115,25 +90,67 @@ export default function Cart() {
 				)}
 			</View>
 
-			{/* render at the bottom of the cart view */}
-			{totalItemDiscount > 0 && (
-				<View className="flex-row justify-between items-center mt-2 pt-3 border-t border-faintWhite">
-					<Text className="text-white/70 text-sm font-medium">Item discounts:</Text>
-					<Text className="text-primaryText text-sm font-semibold">
-						−${(totalItemDiscount / 100).toFixed(2)}
-					</Text>
-				</View>
-			)}
-			{promoDiscount > 0 && selectedPromotion ? (
-				<View className="flex-row justify-between items-center mt-2 pt-3 border-t border-faintWhite">
-					<Text className="text-white/70 text-sm font-medium">
-						Promotion discount:
-					</Text>
-					<Text className="text-primaryText text-sm font-semibold">
-						−${(promoDiscount / 100).toFixed(2)}
-					</Text>
+			{/* Promo + discount group */}
+			{cartItems.length > 0 ? (
+				<View className="mt-2 pt-3 border-t border-faintWhite">
+					<PromoIndicatorButton
+						name={promoDisplay.name}
+						discount={promoDisplay.discount}
+					/>
 				</View>
 			) : null}
 		</View>
+	);
+}
+
+function PromoIndicatorButton({
+	name,
+	discount,
+}: {
+	name?: string;
+	discount: number;
+}) {
+	const active = !!name;
+	const hasDiscount = discount > 0;
+
+	const handlePress = () => {
+		openPromoCatalogModal({
+			currentPromoId: CartStore.getState().selectedPromotion?.id,
+			hasActiveItemPromos: active && !CartStore.getState().selectedPromotion,
+			onSelect: (promo) => {
+				CartStore.getState().overrideOrderPromotion(promo);
+			},
+		});
+	};
+
+	return (
+		<AnimatedButton
+			className="flex-row items-center justify-between px-1 py-0.5"
+			onPress={handlePress}>
+			<Text
+				className={twMerge(
+					"text-sm font-semibold text-white",
+					!active && "text-xs uppercase tracking-widest text-white/30",
+				)}>
+				{active ? name : "Promotion"}
+			</Text>
+			<View className="flex-row items-center gap-1">
+				<Text
+					className={twMerge(
+						"text-sm",
+						hasDiscount ? "font-semibold text-primary" : "text-white/25",
+					)}>
+					{hasDiscount ? `−$${(discount / 100).toFixed(2)}` : "Add"}
+				</Text>
+				{!active && (
+					<NavArrowRight
+						width={11}
+						height={11}
+						color="rgba(255,255,255,0.2)"
+						strokeWidth={2}
+					/>
+				)}
+			</View>
+		</AnimatedButton>
 	);
 }

@@ -752,7 +752,7 @@ importers:
   apps/zorgo_backend/api/main_service:
     dependencies:
       '@google/generative-ai':
-        specifier: ^0.24.0
+        specifier: ^0.24.1
         version: 0.24.1
       '@react-email/components':
         specifier: 0.0.33

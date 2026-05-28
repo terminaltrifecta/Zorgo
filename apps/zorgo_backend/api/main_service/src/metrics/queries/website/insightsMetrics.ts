@@ -221,7 +221,7 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 		visited AS (
 			SELECT COUNT(DISTINCT b.customer_id)::int AS n
 			FROM blasts b
-			JOIN interactions i ON i.customer_id = b.customer_id::text
+			JOIN interactions i ON i.customer_id::text = b.customer_id::text
 			WHERE i.event_name = 'page_view'
 			  AND i.franchise_id::text = $4
 			  AND i.timestamp > b.sent_at

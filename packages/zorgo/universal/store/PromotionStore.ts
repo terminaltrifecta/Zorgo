@@ -29,8 +29,8 @@ import {
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
 	promotions: Promotion[];
-	/** All is_active=true promos from DB — unfiltered by schedule. Source of truth for the ticker. */
-	dbActivePromotions: Promotion[];
+	/** ALL is_active=true promos from DB — unfiltered by schedule. Source of truth for the ticker. */
+	allPromotions: Promotion[];
 	/** Schedule-filtered active promos for the current time window. Used by CartStore and UI. */
 	activePromotions: Promotion[];
 	logLevel: number;
@@ -67,7 +67,10 @@ export interface PromotionState {
 	// messaging metrics actions
 	getRecentRuns: (limit?: number) => Promise<PersonalMarketerRun[]>;
 
-	createBlastRun: (franchiseId: number, promotionId: number) => Promise<PersonalMarketerRun>;
+	createBlastRun: (
+		franchiseId: number,
+		promotionId: number,
+	) => Promise<PersonalMarketerRun>;
 }
 
 const PromotionStore = create<PromotionState>()(
@@ -75,7 +78,7 @@ const PromotionStore = create<PromotionState>()(
 		immer((set, get) => ({
 			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 			promotions: [],
-			dbActivePromotions: [],
+			allPromotions: [],
 			activePromotions: [],
 
 			// personal marketer state
@@ -96,11 +99,14 @@ const PromotionStore = create<PromotionState>()(
 				locationId?: number,
 				platform: Platforms = Platforms.Website,
 			): Promise<Promotion[]> => {
-
-				const { active, all } = await getActivePromotions(franchiseId, platform, locationId);
+				const { active, all } = await getActivePromotions(
+					franchiseId,
+					platform,
+					locationId,
+				);
 
 				set(
-					{ dbActivePromotions: all, activePromotions: active },
+					{ allPromotions: all, activePromotions: active },
 					false,
 					"getActivePromotions",
 				);
@@ -133,10 +139,11 @@ const PromotionStore = create<PromotionState>()(
 			},
 
 			deletePromotion: async (promotionId: number) => {
-
 				await deletePromotion(promotionId);
 				set((state) => {
-					state.promotions = state.promotions.filter((p) => p.id !== promotionId);
+					state.promotions = state.promotions.filter(
+						(p) => p.id !== promotionId,
+					);
 				});
 			},
 
@@ -153,7 +160,11 @@ const PromotionStore = create<PromotionState>()(
 				}
 
 				const enabled = await fetchMarketerSettings(franchiseId);
-				set({ personalMarketerEnabled: enabled }, false, "getPersonalMarketerSettings");
+				set(
+					{ personalMarketerEnabled: enabled },
+					false,
+					"getPersonalMarketerSettings",
+				);
 			},
 
 			setPersonalMarketerEnabled: async (enabled: boolean) => {
@@ -167,9 +178,11 @@ const PromotionStore = create<PromotionState>()(
 
 				await setPersonalMarketerEnabled(franchiseId, enabled);
 
-				set({ personalMarketerEnabled: enabled }, false, "setPersonalMarketerEnabled");
-
-
+				set(
+					{ personalMarketerEnabled: enabled },
+					false,
+					"setPersonalMarketerEnabled",
+				);
 			},
 
 			// ----------------------------------------------------------------
@@ -190,7 +203,6 @@ const PromotionStore = create<PromotionState>()(
 				set({ recentRuns: runs }, false, "getRecentRuns");
 				return runs as PersonalMarketerRun[];
 			},
-
 
 			createBlastRun: async (
 				franchiseId: number,
