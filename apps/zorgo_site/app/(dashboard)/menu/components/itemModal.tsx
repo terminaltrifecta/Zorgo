@@ -12,7 +12,7 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
+import { API_BASE_URL, LocationStore, MenuStore, useModalStore, supabase } from "@zorgo";
 import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
@@ -21,7 +21,7 @@ import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
 import Image from "next/image";
 import InventoryStore from "@zorgo/universal/store/InventoryStore";
-import type { ForecastItem } from "@zorgo";
+import type { Component, ForecastItem } from "@zorgo";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -90,6 +90,11 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     cateringCategory,
     setWorkingData,
   ]);
+
+  useEffect(() => {
+    const locationId = LocationStore.getState().selectedLocation?.location_id;
+    if (locationId) InventoryStore.getState().fetchForecast(locationId);
+  }, []);
 
   useEffect(() => {
     if (!isCateringMode || !workingItem || !cateringCategory) return;
@@ -352,7 +357,11 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
-        {originalItem && <BottleneckBadge itemId={originalItem.base_item_id} />}
+        {originalItem && (
+          <BottleneckBadge
+            components={workingItem.variants.flatMap((v) => v.components ?? [])}
+          />
+        )}
 
         <VisibilityPolicyEditor
           baseItemId={originalItem?.base_item_id}
@@ -712,19 +721,21 @@ function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
   );
 }
 
-function BottleneckBadge({ itemId }: { itemId: number }) {
-  const allComponents = MenuStore((s) => s.components);
+function BottleneckBadge({ components }: { components: Component[] }) {
   const forecast = InventoryStore((s) => s.forecast);
 
   const bottleneck = useMemo(() => {
-    const itemComps = (allComponents || []).filter((c) => c.item_id === itemId);
-    if (itemComps.length === 0) return null;
+    if (components.length === 0) return null;
 
     const forecastByName = new Map<string, ForecastItem>();
-    for (const f of forecast) forecastByName.set(f.name.toLowerCase(), f);
+    for (const f of forecast) {
+      if (f.referenceType === "component") {
+        forecastByName.set(f.name.toLowerCase(), f);
+      }
+    }
 
     let worst: ForecastItem | null = null;
-    for (const comp of itemComps) {
+    for (const comp of components) {
       const f = forecastByName.get(comp.name.toLowerCase());
       if (!f) continue;
       if (!worst || (f.hoursUntilEmpty !== null && (worst.hoursUntilEmpty === null || f.hoursUntilEmpty < worst.hoursUntilEmpty))) {
@@ -732,7 +743,7 @@ function BottleneckBadge({ itemId }: { itemId: number }) {
       }
     }
     return worst;
-  }, [allComponents, forecast, itemId]);
+  }, [components, forecast]);
 
   if (!bottleneck) return null;
 

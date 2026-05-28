@@ -19,6 +19,7 @@ import { AIGuessUnit } from "@/components/inventory/AIGuessUnit";
 import { LowThresholdRow } from "@/components/inventory/LowThresholdRow";
 import { Button } from "@/components/ui/button";
 import { formatQuantity, formatHours } from "@/components/inventory/utils";
+import { ComponentRecipeEditor } from "@/components/inventory/ComponentRecipeEditor";
 import { Input as ShadInput } from "@/components/ui/input";
 import {
 	Select,
@@ -37,6 +38,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 	const addComponent = InventoryStore((state) => state.addComponent);
 	const updateComponent = InventoryStore((state) => state.updateComponent);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
+	const franchiseId = LocationStore((s) => s.franchiseId);
 
     const workingComponent = useModalStore(
         (state) => state.stack[state.stack.length - 1]?.workingData,
@@ -74,18 +76,33 @@ export function ComponentModal({ component }: { component?: Component }) {
 		);
 	}, [workingComponent]);
 
-	const handleSave = () => {
+	const [saving, setSaving] = useState(false);
+
+	const handleSave = async () => {
 		if (!workingComponent) {
 			goBack();
 			return;
 		}
 		if (!isValid) return;
-		if (isNew) {
-			addComponent(workingComponent);
-		} else if (isModified) {
-			updateComponent(workingComponent);
+		setSaving(true);
+		try {
+			if (isNew) {
+				const created = await addComponent(workingComponent);
+				if (!created) {
+					window.alert("Failed to create component.");
+					return;
+				}
+			} else if (isModified) {
+				const updated = await updateComponent(workingComponent);
+				if (!updated) {
+					window.alert("Failed to update component.");
+					return;
+				}
+			}
+			goBack();
+		} finally {
+			setSaving(false);
 		}
-		goBack();
 	};
 
 	const handleDelete = async () => {
@@ -126,9 +143,9 @@ export function ComponentModal({ component }: { component?: Component }) {
 		<ModalBase
 			title={isNew ? "New Component" : "Edit Component"}
 			description="Configure the component details."
-			saveLabel={isModified || isNew ? "Save" : "Close"}
+			saveLabel={saving ? "Saving…" : isModified || isNew ? "Save" : "Close"}
 			onSave={handleSave}
-			saveDisabled={!isValid}
+			saveDisabled={!isValid || saving}
 			onDelete={!isNew && selectedLocation ? handleDelete : undefined}
 			variant="light"
 		>
@@ -189,6 +206,50 @@ export function ComponentModal({ component }: { component?: Component }) {
 						</ComboboxOptions>
 					</Combobox>
 				</div>
+
+				<div className="flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50/50 p-4">
+					<div>
+						<p className="font-medium text-neutral-900">Prep ahead</p>
+						<p className="text-sm text-neutral-600">
+							{workingComponent.prep_ahead !== false
+								? "Batch prep — track stock on this component."
+								: "Fresh prep — capacity comes from ingredients."}
+						</p>
+					</div>
+					<button
+						type="button"
+						role="switch"
+						aria-checked={workingComponent.prep_ahead !== false}
+						onClick={() =>
+							setWorkingData({
+								...workingComponent,
+								prep_ahead: workingComponent.prep_ahead === false,
+							})
+						}
+						className={[
+							"relative h-6 w-11 shrink-0 rounded-full transition-colors",
+							workingComponent.prep_ahead !== false ? "bg-neutral-900" : "bg-neutral-300",
+						].join(" ")}
+					>
+						<span
+							className={[
+								"absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform",
+								workingComponent.prep_ahead !== false ? "translate-x-5" : "",
+							].join(" ")}
+						/>
+					</button>
+				</div>
+
+				{!isNew && franchiseId && (
+					<div className="grid gap-2">
+						<label className="text-neutral-800 font-medium">Ingredient recipe</label>
+						<ComponentRecipeEditor
+							componentId={workingComponent.id}
+							componentName={workingComponent.name}
+							franchiseId={Number(franchiseId)}
+						/>
+					</div>
+				)}
 
 				{!isNew && (
 					<ComponentStockSection

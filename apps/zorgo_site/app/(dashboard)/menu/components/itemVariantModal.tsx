@@ -11,7 +11,6 @@ import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPick
 import { openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/ModalBase";
-import { RecipeEditor } from "@/components/inventory/RecipeEditor";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */

@@ -9,7 +9,7 @@ import {
 	ComboboxOptions,
 } from "@headlessui/react";
 import { ChevronDown } from "lucide-react";
-import { useModalStore, LocationStore, InventoryStore, fetchZorgoIngredients } from "@zorgo";
+import { useModalStore, LocationStore, InventoryStore, fetchZorgoIngredients, fetchLocationIngredients } from "@zorgo";
 import type { ZorgoIngredient } from "@zorgo/universal/interfaces";
 import ModalBase from "@/components/ModalBase";
 
@@ -24,6 +24,7 @@ export function AddIngredientModal() {
 
 	const [zorgoIngredients, setZorgoIngredients] = useState<ZorgoIngredient[]>([]);
 	const [selectedIngredient, setSelectedIngredient] = useState<ZorgoIngredient | null>(null);
+	const [linkedZorgoIds, setLinkedZorgoIds] = useState<Set<number>>(new Set());
 	const [query, setQuery] = useState("");
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -32,12 +33,29 @@ export function AddIngredientModal() {
 		fetchZorgoIngredients().then(setZorgoIngredients);
 	}, []);
 
+	useEffect(() => {
+		if (!franchiseId || !locationId) {
+			setLinkedZorgoIds(new Set());
+			return;
+		}
+		let cancelled = false;
+		fetchLocationIngredients({ franchiseId: Number(franchiseId), locationId }).then((rows) => {
+			if (!cancelled) {
+				setLinkedZorgoIds(new Set(rows.map((r) => r.zorgo_ingredient_id)));
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [franchiseId, locationId]);
+
 	const filtered = useMemo(() => {
-		if (!query) return zorgoIngredients;
-		return zorgoIngredients.filter((z) =>
+		const available = zorgoIngredients.filter((z) => !linkedZorgoIds.has(z.id));
+		if (!query) return available;
+		return available.filter((z) =>
 			z.name.toLowerCase().includes(query.toLowerCase()),
 		);
-	}, [zorgoIngredients, query]);
+	}, [zorgoIngredients, linkedZorgoIds, query]);
 
 	const handleSave = async () => {
 		if (!selectedIngredient || !locationId || !franchiseId) return;

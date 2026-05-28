@@ -50,6 +50,7 @@ interface InventoryState {
 	componentListVersion: number;
 	components: Component[];
 	componentTypes: ComponentType[];
+	componentsLoaded: boolean;
 	logLevel: number;
 
 	invalidateIngredientList: () => void;
@@ -135,6 +136,7 @@ const useInventoryStore = create<InventoryState>()(
 			componentListVersion: 0,
 			components: [],
 			componentTypes: [],
+			componentsLoaded: false,
 			logLevel: 3, // 1 = info, 2 = warnings, 3 = errors
 
 			// Increment a version counter to make ingredient/component list pages refetch.
@@ -260,6 +262,7 @@ const useInventoryStore = create<InventoryState>()(
 
 			loadComponents: async () => {
 				const franchiseId = useLocationStore.getState().franchiseId!;
+				set((s) => { s.componentsLoaded = false; }, false, "loadComponents/start");
 				const { components, componentTypes } = await loadFranchiseComponents(franchiseId);
 				if (get().logLevel <= 1) {
 					console.log("[INVENTORY STORE] loaded", components.length, "components,", componentTypes.length, "types");
@@ -267,6 +270,7 @@ const useInventoryStore = create<InventoryState>()(
 				set((s) => {
 					s.components = components;
 					s.componentTypes = componentTypes;
+					s.componentsLoaded = true;
 				}, false, "loadComponents");
 			},
 

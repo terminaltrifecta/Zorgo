@@ -91,11 +91,10 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
 
   const handleServings = (id: number, value: string) => {
     const num = parseFloat(value);
+    if (isNaN(num) || num <= 0) return;
     onChange(
       components.map((c) =>
-        c.id === id
-          ? { ...c, servings_per_item: isNaN(num) ? c.servings_per_item : num }
-          : c,
+        c.id === id ? { ...c, servings_per_item: num } : c,
       ),
     );
   };
@@ -180,7 +179,7 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
               <div className="flex items-center gap-2 shrink-0">
                 <Input
                   type="number"
-                  min="0"
+                  min="0.1"
                   step="0.5"
                   value={component.servings_per_item ?? 1}
                   onChange={(e) => handleServings(component.id, e.target.value)}

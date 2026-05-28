@@ -16,6 +16,7 @@ import { StockCard } from "@/components/inventory/StockCard";
 export default function Page() {
 	const components = InventoryStore((state) => state.components);
 	const componentTypes = InventoryStore((state) => state.componentTypes);
+	const componentsLoaded = InventoryStore((state) => state.componentsLoaded);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const forecast = InventoryStore((s) => s.forecast);
 	const analytics = InventoryStore((s) => s.analytics);
@@ -63,7 +64,7 @@ export default function Page() {
 		return map;
 	}, [forecast]);
 
-	if (!components || !componentTypes) {
+	if (!componentsLoaded || !componentTypes) {
 		return <div className="p-8 text-white/60">Loading...</div>;
 	}
 
