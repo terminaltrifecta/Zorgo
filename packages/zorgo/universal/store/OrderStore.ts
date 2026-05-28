@@ -23,6 +23,7 @@ import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
+import useTableStore from "./TableStore";
 import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
@@ -220,8 +221,28 @@ const mapOrderRow = (orderRow: any): Order => {
 		charges,
 		revision: orderRow.revision ?? 1,
 		updated_at: orderRow.updated_at ?? undefined,
+		table_number: orderRow.table_number ?? undefined,
 	};
 };
+
+/**
+ * Sets all occuppied tables to be in use and all available tables to be available as the statuses change.
+ * @param orders 
+ */
+function syncTableAvailability(orders: Order[]) {
+	const inUse = new Set(
+		orders
+			.filter(
+				(o) =>
+					o.table_number != null &&
+					o.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED &&
+					o.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED,
+			)
+			.map((o) => o.table_number!),
+	);
+	const { tables, updateTable } = useTableStore.getState();
+	tables.forEach((t) => updateTable({ ...t, available: !inUse.has(t.table_number) }));
+}
 
 
 // sort orders: preparing first, then by scheduled status, then by ready time, then by order_id
@@ -277,7 +298,7 @@ const useOrderStore = create<OrderState>()(
 					orderListenerSubscribeStatus: null,
 					orderListenerSubscribeStatusAt: null,
 
-					addOrders: (orders: Order[]) =>
+					addOrders: (orders: Order[]) => {
 						set((state) => {
 							// only allow pos orders of any type OR paid/completed orders of !pos types
 							const filteredOrders = orders.filter(
@@ -288,7 +309,9 @@ const useOrderStore = create<OrderState>()(
 								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
 								...filteredOrders,
 							];
-						}),
+						});
+						syncTableAvailability(get().orders);
+					},
 
 					updateOrder: (order: Order) =>
 						set((state) => {
@@ -384,6 +407,7 @@ const useOrderStore = create<OrderState>()(
 											o.order_status === 2,
 									);
 								});
+								syncTableAvailability(get().orders);
 						} catch (error) {
 							console.error(error, "error fetching orders");
 							LogStore.getState().error(`[Orders] Fetch failed`);

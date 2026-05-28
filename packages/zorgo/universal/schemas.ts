@@ -247,3 +247,20 @@ export type Interaction = z.infer<typeof InteractionSchema>;
 // =================================================================
 export * from "./metricSchemas";
 export * from "./diagnosticSchemas";
+
+// ===== TABLE LAYOUT ===== 
+
+export const TableSchema = z.object({
+	location_id: z.number(),
+	table_number: z.number(),
+	label: z.string().optional(),
+	capacity: z.number(),
+	shape: z.enum(["rect", "round"]),
+	reservable: z.boolean(),
+	x: z.number(),
+	y: z.number(),
+	w: z.number(),
+	h: z.number(),
+});
+
+export type Table = z.infer<typeof TableSchema> & { available?: boolean };

@@ -417,6 +417,7 @@ export interface Order {
 	meta?: OrderMeta;
 	revision?: number;
 	updated_at?: Date | string;
+	table_number?: number;
 }
 
 export interface Charge {
