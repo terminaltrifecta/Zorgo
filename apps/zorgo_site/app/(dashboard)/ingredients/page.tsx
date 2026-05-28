@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LocationStore, InventoryStore } from "@zorgo";
+import { LocationStore, InventoryStore, fetchLocationIngredients } from "@zorgo";
 import type { FranchiseIngredient } from "@zorgo/universal/interfaces";
 import { openIngredientModal, openAddIngredientModal } from "@/components/ModalMounter";
 import { Plus } from "lucide-react";
@@ -26,7 +26,7 @@ export default function IngredientsPage() {
 		let cancelled = false;
 		(async () => {
 			setLoading(true);
-			const rows = await InventoryStore.getState().fetchLocationIngredients({
+			const rows = await fetchLocationIngredients({
 				franchiseId,
 				locationId: selectedLocation.location_id,
 			});

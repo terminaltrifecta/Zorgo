@@ -94,7 +94,7 @@ function formatDate(dateStr: string) {
 
 export function InventoryInternalsSection({ locationId }: InventoryInternalsSectionProps) {
 	const analytics = InventoryStore((s) => s.analytics);
-	const analyticsLoading = InventoryStore((s) => s.analyticsLoading);
+	const analyticsLoading = InventoryStore((s) => s.loading);
 	const forecast = InventoryStore((s) => s.forecast);
 	const selectedLocation = useGetSelectedLocation();
 	const franchiseId = selectedLocation?.franchise_id ?? null;

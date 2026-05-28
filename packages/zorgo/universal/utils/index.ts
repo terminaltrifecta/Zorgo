@@ -40,6 +40,17 @@ export {
 	type MenuSlugParam,
 } from "./menuSlugs";
 
+export {
+	estimateUnit,
+	estimateServings,
+	listUnits,
+	saveItemRecipe,
+	fetchItemRecipe,
+	fetchZorgoIngredients,
+	fetchLocationIngredients,
+	fetchTrackedComponentIds,
+} from "./inventoryUtils";
+
 export { default as testOrder } from "./testOrder.json";
 export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 export {

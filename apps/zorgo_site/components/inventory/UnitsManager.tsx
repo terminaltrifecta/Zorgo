@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { InventoryStore } from "@zorgo";
-import type { UnitOption } from "@zorgo/universal/store/InventoryStore";
+import { InventoryStore, listUnits } from "@zorgo";
+import type { UnitOption } from "@zorgo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Check, Plus, Sparkles, Trash2 } from "lucide-react";
@@ -26,8 +26,7 @@ export function UnitsManager({ target, locationId, itemName }: Props) {
 	const [error, setError] = useState<string | null>(null);
 
 	const refresh = useCallback(async () => {
-		const store = InventoryStore.getState();
-		const res = await store.listUnits(
+		const res = await listUnits(
 			target.kind === "ingredient"
 				? { locationIngredientId: target.parentId }
 				: { locationComponentId: target.parentId },

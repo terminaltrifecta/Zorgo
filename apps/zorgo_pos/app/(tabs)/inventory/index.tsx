@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { twMerge } from "tailwind-merge";
 
 import { InventoryStore, useLocationStore } from "@zorgo/universal";
-import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
+import type { ForecastItem } from "@zorgo/universal";
 import { CorrectionSheet } from "./components/CorrectionSheet";
 
 const STATUS = {
@@ -19,8 +19,7 @@ export default function InventoryScreen() {
 
 	const forecast = InventoryStore((s) => s.forecast);
 	const stock = InventoryStore((s) => s.stock);
-	const forecastLoading = InventoryStore((s) => s.forecastLoading);
-	const stockLoading = InventoryStore((s) => s.stockLoading);
+	const loading = InventoryStore((s) => s.loading);
 	const locationId = useLocationStore((s) => s.selectedLocation?.location_id);
 	const franchiseId = useLocationStore((s) => s.franchiseId);
 
@@ -43,7 +42,7 @@ export default function InventoryScreen() {
 			}));
 	}, [forecast, stock]);
 
-	const isLoading = (forecastLoading || stockLoading) && items.length === 0;
+	const isLoading = loading && items.length === 0;
 
 	const renderItem = useCallback(({ item }: { item: ForecastItem }) => {
 		const s = STATUS[item.status] ?? STATUS.green;

@@ -13,7 +13,7 @@ import {
 	useModalStore,
 	LocationStore,
 	InventoryStore,
-	ComponentIngredientStore,
+	fetchTrackedComponentIds,
 } from "@zorgo";
 import { openComponentModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
@@ -22,7 +22,7 @@ export function AddComponentModal() {
 	const goBack = useModalStore((state) => state.goBack);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const franchiseId = LocationStore((s) => s.franchiseId);
-	const components = ComponentIngredientStore((s) => s.components);
+	const components = InventoryStore((s) => s.components);
 
 	const locationId =
 		selectedLocation?.location_id && selectedLocation.location_id !== 0
@@ -37,9 +37,7 @@ export function AddComponentModal() {
 
 	useEffect(() => {
 		if (!locationId) return;
-		InventoryStore.getState()
-			.fetchTrackedComponentIds(locationId)
-			.then(setTrackedIds);
+		fetchTrackedComponentIds(locationId).then(setTrackedIds);
 	}, [locationId]);
 
 	const available = useMemo(

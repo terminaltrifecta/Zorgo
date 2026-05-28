@@ -11,7 +11,7 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ArrowUp, RotateCcw, MapPin } from "lucide-react";
 import type { Component } from "@zorgo";
-import { ComponentIngredientStore, useModalStore, InventoryStore, LocationStore, supabase, type ForecastItem } from "@zorgo";
+import { useModalStore, InventoryStore, LocationStore, supabase, type ForecastItem } from "@zorgo";
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { UnitsManager } from "@/components/inventory/UnitsManager";
@@ -34,15 +34,15 @@ const COMPONENT_PRIMARY_BTN = "bg-neutral-900 text-white hover:bg-neutral-800";
 export function ComponentModal({ component }: { component?: Component }) {
 	const goBack = useModalStore((state) => state.goBack);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
-	const addComponent = ComponentIngredientStore((state) => state.addComponent);
-	const updateComponent = ComponentIngredientStore((state) => state.updateComponent);
+	const addComponent = InventoryStore((state) => state.addComponent);
+	const updateComponent = InventoryStore((state) => state.updateComponent);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 
     const workingComponent = useModalStore(
         (state) => state.stack[state.stack.length - 1]?.workingData,
     ) as Component | undefined;
 
-	const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
+	const componentTypes = InventoryStore((state) => state.componentTypes);
 	const [query, setQuery] = useState("");
 	const isNew = !component;
 
@@ -108,8 +108,9 @@ export function ComponentModal({ component }: { component?: Component }) {
 		);
 		if (!confirmed) return;
 
-		const result = await InventoryStore.getState().deleteLocationComponent({
-			locationComponentId: liRow.location_component_id,
+		const result = await InventoryStore.getState().deleteLocationItem({
+			kind: "component",
+			id: liRow.location_component_id,
 			locationId: selectedLocation.location_id,
 		});
 		if (!result.ok) {
@@ -212,7 +213,7 @@ function ComponentStockSection({
 	const locations = LocationStore((s) => s.locations);
 	const franchiseId = LocationStore((s) => s.franchiseId);
 	const forecast = InventoryStore((s) => s.forecast);
-	const forecastLoading = InventoryStore((s) => s.forecastLoading);
+	const forecastLoading = InventoryStore((s) => s.loading);
 
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const realLocations = useMemo(() => locations.filter((l) => l.location_id !== 0), [locations]);
@@ -401,7 +402,7 @@ function ComponentStockSection({
 	const handleComponentUnitSetup = async () => {
 		if (!unitName.trim() || !unitGrams || locationComponentId == null) return;
 		setSavingUnit(true);
-		const ok = await InventoryStore.getState().setupComponentUnit({
+		const ok = await InventoryStore.getState().setupDisplayUnit({
 			locationComponentId,
 			unitName: unitName.trim(),
 			gramsPerUnit: parseFloat(unitGrams),

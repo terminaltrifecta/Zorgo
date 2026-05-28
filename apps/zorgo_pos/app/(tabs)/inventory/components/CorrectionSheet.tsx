@@ -14,7 +14,7 @@ import { Xmark } from "iconoir-react-native";
 import { twMerge } from "tailwind-merge";
 
 import { InventoryStore } from "@zorgo/universal";
-import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
+import type { ForecastItem } from "@zorgo/universal";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 type Mode = "menu" | "restock" | "correct" | "out";

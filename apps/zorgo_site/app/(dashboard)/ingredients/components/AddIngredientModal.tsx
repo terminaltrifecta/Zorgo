@@ -9,7 +9,7 @@ import {
 	ComboboxOptions,
 } from "@headlessui/react";
 import { ChevronDown } from "lucide-react";
-import { useModalStore, LocationStore, InventoryStore } from "@zorgo";
+import { useModalStore, LocationStore, InventoryStore, fetchZorgoIngredients } from "@zorgo";
 import type { ZorgoIngredient } from "@zorgo/universal/interfaces";
 import ModalBase from "@/components/ModalBase";
 
@@ -29,7 +29,7 @@ export function AddIngredientModal() {
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		InventoryStore.getState().fetchZorgoIngredients().then(setZorgoIngredients);
+		fetchZorgoIngredients().then(setZorgoIngredients);
 	}, []);
 
 	const filtered = useMemo(() => {

@@ -43,7 +43,7 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 	const locations = LocationStore((s) => s.locations);
 	const franchiseId = LocationStore((s) => s.franchiseId);
 	const forecast = InventoryStore((s) => s.forecast);
-	const forecastLoading = InventoryStore((s) => s.forecastLoading);
+	const forecastLoading = InventoryStore((s) => s.loading);
 	const transactions = InventoryStore((s) => s.transactions);
 
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
@@ -149,8 +149,9 @@ export function IngredientModal({ ingredientId, name }: { ingredientId?: number;
 			`Delete "${name ?? "this ingredient"}" from this location? This removes its stock, units, and history. This cannot be undone.`,
 		);
 		if (!confirmed) return;
-		const result = await InventoryStore.getState().deleteLocationIngredient({
-			locationIngredientId,
+		const result = await InventoryStore.getState().deleteLocationItem({
+			kind: "ingredient",
+			id: locationIngredientId,
 			locationId,
 		});
 		if (!result.ok) {
@@ -309,7 +310,7 @@ function CorrectionForm({ item, locationId, franchiseId }: { item: ForecastItem;
 	const handleUnitSetup = useCallback(async () => {
 		if (!unitName.trim() || !unitGrams) return;
 		setSavingUnit(true);
-		const ok = await InventoryStore.getState().setupUnit({
+		const ok = await InventoryStore.getState().setupDisplayUnit({
 			locationIngredientId: item.referenceId, unitName: unitName.trim(),
 			gramsPerUnit: parseFloat(unitGrams), locationId,
 		});

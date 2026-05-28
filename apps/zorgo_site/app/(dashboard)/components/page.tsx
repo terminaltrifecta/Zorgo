@@ -6,16 +6,16 @@ import {
 	openComponentModal,
 } from "@/components/ModalMounter";
 import {
-	ComponentIngredientStore,
 	InventoryStore,
 	LocationStore,
+	fetchTrackedComponentIds,
 } from "@zorgo/universal";
 import { Plus } from "lucide-react";
 import { StockCard } from "@/components/inventory/StockCard";
 
 export default function Page() {
-	const components = ComponentIngredientStore((state) => state.components);
-	const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
+	const components = InventoryStore((state) => state.components);
+	const componentTypes = InventoryStore((state) => state.componentTypes);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const forecast = InventoryStore((s) => s.forecast);
 	const analytics = InventoryStore((s) => s.analytics);
@@ -30,9 +30,7 @@ export default function Page() {
 		}
 		let cancelled = false;
 		(async () => {
-			const ids = await InventoryStore.getState().fetchTrackedComponentIds(
-				selectedLocation.location_id,
-			);
+			const ids = await fetchTrackedComponentIds(selectedLocation.location_id);
 			if (!cancelled) setTrackedIds(ids);
 		})();
 		return () => {

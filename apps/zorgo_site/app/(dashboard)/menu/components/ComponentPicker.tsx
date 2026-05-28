@@ -11,7 +11,7 @@ import {
 } from "@headlessui/react";
 import { Loader2, PlusIcon, Search, X } from "lucide-react";
 import type { Component } from "@zorgo";
-import { ComponentIngredientStore, LocationStore, supabase } from "@zorgo";
+import { InventoryStore } from "@zorgo";
 
 /* -------------------------------------------------------------------------- */
 /*                                   Types                                    */
@@ -34,8 +34,8 @@ interface ComponentPickerProps {
 }
 
 export function ComponentPicker({ components, onChange }: ComponentPickerProps) {
-  const allComponents = ComponentIngredientStore((state) => state.components);
-  const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
+  const allComponents = InventoryStore((state) => state.components);
+  const componentTypes = InventoryStore((state) => state.componentTypes);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -60,29 +60,18 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
     if (isCreateOption(option)) {
       setCreating(true);
       try {
-        const franchiseId = LocationStore.getState().franchiseId;
-        const defaultTypeId = componentTypes[0]?.id ?? null;
+        // addComponent inserts the row and adds it to the shared catalog,
+        // so it shows up in future searches automatically.
+        const newComponent = await InventoryStore.getState().addComponent({
+          id: 0,
+          name: option.name,
+          component_type_id: componentTypes[0]?.id ?? 0,
+        });
 
-        const { data, error } = await supabase
-          .from("components")
-          .insert({
-            name: option.name,
-            franchise_id: franchiseId,
-            component_type_id: defaultTypeId,
-          })
-          .select()
-          .single();
-
-        if (error || !data) {
-          console.error("[ComponentPicker] Failed to create component:", error);
+        if (!newComponent) {
+          console.error("[ComponentPicker] Failed to create component");
           return;
         }
-
-        const newComponent = data as Component;
-
-        // Push to the global component library so it shows up in future searches
-        const existing = ComponentIngredientStore.getState().components;
-        ComponentIngredientStore.setState({ components: [...existing, newComponent] });
 
         onChange([...components, { ...newComponent, servings_per_item: 1 }]);
       } finally {

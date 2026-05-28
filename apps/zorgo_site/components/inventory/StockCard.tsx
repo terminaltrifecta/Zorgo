@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { LocationStore, InventoryStore } from "@zorgo";
-import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
+import type { ForecastItem } from "@zorgo";
 import { Plus } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { formatHours, formatQuantity } from "./utils";

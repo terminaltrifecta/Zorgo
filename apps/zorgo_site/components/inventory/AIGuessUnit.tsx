@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { InventoryStore } from "@zorgo";
+import { estimateUnit } from "@zorgo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Sparkles } from "lucide-react";
@@ -38,7 +38,7 @@ export function AIGuessUnit({
 		setBusy(true);
 		setError(null);
 		setCandidates([]);
-		const res = await InventoryStore.getState().estimateUnit({
+		const res = await estimateUnit({
 			name: itemName.trim(),
 			packaging: packaging.trim(),
 		});

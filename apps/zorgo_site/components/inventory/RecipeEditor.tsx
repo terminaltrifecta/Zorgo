@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@headlessui/react";
 import { Loader2, Trash2 } from "lucide-react";
-import { InventoryStore } from "@zorgo";
+import { fetchItemRecipe, saveItemRecipe } from "@zorgo";
 import type { ItemRecipeRow, RecipeComponentChoice } from "@zorgo/universal/interfaces";
 import { AIGuessServings } from "./AIGuessServings";
 
@@ -37,7 +37,7 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 		(async () => {
 			setLoading(true);
 			const { rows: loadedRows, choices: loadedChoices } =
-				await InventoryStore.getState().fetchItemRecipe({ itemId, franchiseId });
+				await fetchItemRecipe({ itemId, franchiseId });
 			if (cancelled) return;
 			setRows(loadedRows);
 			setOriginalRows(loadedRows);
@@ -99,7 +99,7 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 		}
 		setSaving(true);
 		setError(null);
-		const result = await InventoryStore.getState().saveItemRecipe({
+		const result = await saveItemRecipe({
 			itemId,
 			rows: rows.map((r) => ({
 				componentId: r.componentId,

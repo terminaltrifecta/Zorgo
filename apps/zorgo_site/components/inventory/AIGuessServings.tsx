@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
-import { InventoryStore } from "@zorgo";
+import { estimateServings } from "@zorgo";
 
 interface Candidate {
 	servingsPerItem: number;
@@ -31,7 +31,7 @@ export function AIGuessServings({
 		if (!itemName.trim() || !componentId || busy) return;
 		setBusy(true);
 		setError(null);
-		const res = await InventoryStore.getState().estimateServings({
+		const res = await estimateServings({
 			itemName: itemName.trim(),
 			componentId,
 		});

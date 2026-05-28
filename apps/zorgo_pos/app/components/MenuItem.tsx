@@ -4,7 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { InventoryStore, MenuStore } from "@zorgo/universal";
-import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
+import type { ForecastItem } from "@zorgo/universal";
 import { openVariantSelectionModal } from "./ModalMounter";
 import { VariantPriceLabel } from "./VariantPriceLabel";
 
