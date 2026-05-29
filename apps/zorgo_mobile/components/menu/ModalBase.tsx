@@ -31,7 +31,7 @@ export default function ModalBase({
     return (
         <View className="flex-1">
             <View
-                className="bg-primaryBg border-b-2 border-black/20"
+                className="bg-darkerBg border-b-[3px] border-black/20"
                 style={{ paddingTop: insets.top, elevation: 10, zIndex: 1000 }}
             >
                 <View className="flex-row items-center gap-4 py-6 px-6">

@@ -103,16 +103,16 @@ export default function MenuPage() {
                     showsVerticalScrollIndicator={false}
                 >
                     <Pressable
-                        className="self-start flex-row items-center gap-2 bg-lightestBg rounded-full p-3 px-4 pr-6 border-faintWhite"
+                        className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6 border-faintWhite"
                         onPress={() => openCategoryModal()}
                     >
                         <Plus
-                            color="white"
+                            color="black"
                             strokeWidth={2}
                             width={25}
                             height={25}
                         />
-                        <Text className="text-white text-xl font-medium">
+                        <Text className="text-primaryBg text-xl font-semibold">
                             New Category
                         </Text>
                     </Pressable>

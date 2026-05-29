@@ -326,10 +326,10 @@ export default function HomeScreen() {
 
             {/* Bottom navigation stays above device safe-area inset. */}
             <View
-                className="bg-primaryBg"
+                className="bg-darkerBg"
                 style={{
                     paddingBottom: insets.bottom,
-                    backgroundColor: theme.primaryBg,
+                    backgroundColor: theme.darkerBg,
                 }}
             >
                 <Navbar
