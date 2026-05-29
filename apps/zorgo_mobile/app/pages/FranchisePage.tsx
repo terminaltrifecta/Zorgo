@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+    View,
+    Text,
+    TextInput,
+    ScrollView,
+    Pressable,
+    ActivityIndicator,
+} from "react-native";
+import LocationStore from "@zorgo/universal/store/LocationStore";
+import FranchiseDesignStore from "@zorgo/universal/store/FranchiseDesignStore";
+import { getLocationDisplayName } from "@zorgo/universal/interfaces";
+import type { Location } from "@zorgo/universal/interfaces";
+import { theme } from "../../constants/theme";
+import { ColorPicker } from "@/components/ui/ColorPicker";
+import { Check, MapPin, Pencil, Plus, Power } from "lucide-react-native";
+import {
+    openLocationModal,
+    openNewLocationModal,
+} from "@/components/menu/MenuModalMounter";
+
+export default function FranchisePage() {
+    const franchiseId = LocationStore((state) => state.franchiseId);
+    const franchise = LocationStore(
+        (state) =>
+            state.franchises.find(
+                (f) => f.franchise_id === state.franchiseId,
+            ) ?? null,
+    );
+    const getFranchises = LocationStore((state) => state.getFranchises);
+    const getLocationsByFranchise = LocationStore(
+        (state) => state.getLocationsByFranchise,
+    );
+    const updateFranchise = LocationStore((state) => state.updateFranchise);
+
+    const fetchDesignForFranchise = FranchiseDesignStore(
+        (state) => state.fetchDesignForFranchise,
+    );
+    const updateDesign = FranchiseDesignStore((state) => state.updateDesign);
+    const getDesign = FranchiseDesignStore((state) => state.getDesign);
+
+    const [franchiseName, setFranchiseName] = useState("");
+    const [primaryColor, setPrimaryColor] = useState("#6636BF");
+    const [accentColor, setAccentColor] = useState("#9943E9");
+    const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
+    const [hasChanges, setHasChanges] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [designLoading, setDesignLoading] = useState(false);
+    const [locations, setLocations] = useState<Location[]>([]);
+    const [locationsLoading, setLocationsLoading] = useState(false);
+
+    const refreshLocations = useCallback(async () => {
+        if (!franchiseId) return;
+        setLocationsLoading(true);
+        try {
+            const franchiseLocations =
+                await getLocationsByFranchise(franchiseId);
+            setLocations(franchiseLocations ?? []);
+        } catch (error) {
+            console.error("Error loading locations:", error);
+        } finally {
+            setLocationsLoading(false);
+        }
+    }, [franchiseId, getLocationsByFranchise]);
+
+    useEffect(() => {
+        if (!franchiseId) return;
+
+        let cancelled = false;
+        setDesignLoading(true);
+        setLocationsLoading(true);
+
+        Promise.all([
+            getFranchises(),
+            fetchDesignForFranchise(franchiseId),
+            getLocationsByFranchise(franchiseId),
+        ])
+            .then(([, , franchiseLocations]) => {
+                if (!cancelled) setLocations(franchiseLocations ?? []);
+            })
+            .catch(console.error)
+            .finally(() => {
+                if (!cancelled) {
+                    setDesignLoading(false);
+                    setLocationsLoading(false);
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        franchiseId,
+        getFranchises,
+        fetchDesignForFranchise,
+        getLocationsByFranchise,
+    ]);
+
+    useEffect(() => {
+        if (!franchise) return;
+        setFranchiseName(franchise.name || "");
+        const design = getDesign(franchiseId || 0);
+        if (design) {
+            setPrimaryColor(design.primary_color);
+            setAccentColor(design.accent_color);
+            setBackgroundColor(design.background_color);
+        }
+        setHasChanges(false);
+    }, [franchise, franchiseId, getDesign]);
+
+    useEffect(() => {
+        if (!franchise) return;
+        const design = getDesign(franchiseId || 0);
+        const nameChanged = franchiseName !== (franchise.name || "");
+        const colorsChanged = design
+            ? primaryColor !== design.primary_color ||
+              accentColor !== design.accent_color ||
+              backgroundColor !== design.background_color
+            : primaryColor !== "#6636BF" ||
+              accentColor !== "#9943E9" ||
+              backgroundColor !== "#FFFFFF";
+
+        setHasChanges(nameChanged || colorsChanged);
+    }, [
+        franchise,
+        franchiseName,
+        primaryColor,
+        accentColor,
+        backgroundColor,
+        franchiseId,
+        getDesign,
+    ]);
+
+    const handleSave = async () => {
+        if (!hasChanges || !franchiseId) return;
+        setSaving(true);
+        try {
+            if (franchiseName !== (franchise?.name || "")) {
+                await updateFranchise(franchiseId, { name: franchiseName });
+            }
+
+            await updateDesign(franchiseId, {
+                primary_color: primaryColor,
+                accent_color: accentColor,
+                background_color: backgroundColor,
+            });
+
+            await getFranchises();
+            await fetchDesignForFranchise(franchiseId);
+        } catch (error) {
+            console.error("Error saving franchise branding:", error);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    if (!franchiseId) {
+        return (
+            <Text className="text-white/60 text-lg">
+                Select a franchise on the Account tab to manage branding.
+            </Text>
+        );
+    }
+
+    if (!franchise) {
+        return (
+            <View className="flex-1 items-center justify-center">
+                <ActivityIndicator color={theme.white} size="large" />
+            </View>
+        );
+    }
+
+    return (
+        <ScrollView
+            className="flex-1"
+            contentContainerClassName="gap-16 pb-4"
+            showsVerticalScrollIndicator={false}
+        >
+            {/* Branding details */}
+            <View className="gap-6">
+                <Text className="text-2xl font-semibold tracking-tight text-white">
+                    Branding Details
+                </Text>
+
+                <View className="gap-2">
+                    <Text className="text-xl font-medium text-white/60">
+                        Franchise Name
+                    </Text>
+                    <TextInput
+                        value={franchiseName}
+                        onChangeText={setFranchiseName}
+                        placeholder="Enter franchise name"
+                        placeholderTextColor="rgba(255,255,255,0.4)"
+                        className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white text-lg"
+                    />
+                </View>
+
+                {designLoading ? (
+                    <Text className="text-white/60 text-sm">
+                        Loading design...
+                    </Text>
+                ) : (
+                    <ColorPicker
+                        label="Brand Color"
+                        value={primaryColor}
+                        onChange={setPrimaryColor}
+                    />
+                )}
+
+                {hasChanges ? (
+                    <Pressable
+                        className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6 border-faintWhite"
+                        onPress={() => void handleSave()}
+                        disabled={saving}
+                        style={{ opacity: saving ? 0.7 : 1 }}
+                    >
+                        <Check
+                            color="black"
+                            strokeWidth={2}
+                            width={25}
+                            height={25}
+                        />
+                        <Text className="text-primaryBg text-xl font-semibold">
+                            {saving ? "Saving..." : "Save Changes"}
+                        </Text>
+                    </Pressable>
+                ) : null}
+            </View>
+
+            {/* Locations */}
+            <View className="gap-6">
+                <View className="gap-1">
+                    <Text className="text-2xl font-semibold tracking-tight text-white">
+                        Locations
+                    </Text>
+                    <Text className="text-white/60 text-base">
+                        Manage your restaurant locations and their settings.
+                    </Text>
+                </View>
+
+                <Pressable
+                    className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6 border-faintWhite"
+                    onPress={() =>
+                        franchiseId &&
+                        openNewLocationModal(
+                            franchiseId,
+                            () => void refreshLocations(),
+                        )
+                    }
+                >
+                    <Plus
+                        color="black"
+                        strokeWidth={2}
+                        width={25}
+                        height={25}
+                    />
+                    <Text className="text-primaryBg text-xl font-semibold">
+                        Add Location
+                    </Text>
+                </Pressable>
+
+                {locationsLoading ? (
+                    <ActivityIndicator color={theme.white} size="small" />
+                ) : !locations || locations.length === 0 ? (
+                    <View className="rounded-xl border border-faintWhite bg-darkerBg/60 p-5 gap-4">
+                        <View className="flex-row items-center gap-3">
+                            <MapPin
+                                size={20}
+                                color="rgba(255,255,255,0.5)"
+                                strokeWidth={2}
+                            />
+                            <Text className="font-semibold text-white/70 text-lg">
+                                No locations found.
+                            </Text>
+                        </View>
+                        <Text className="text-white/60">
+                            Create your first location to start configuring
+                            hours and status.
+                        </Text>
+                        <Pressable
+                            className="self-start flex-row items-center gap-2 bg-white rounded-full px-5 py-3"
+                            onPress={() =>
+                                franchiseId &&
+                                openNewLocationModal(
+                                    franchiseId,
+                                    () => void refreshLocations(),
+                                )
+                            }
+                        >
+                            <Plus
+                                color="black"
+                                strokeWidth={2}
+                                width={20}
+                                height={20}
+                            />
+                            <Text className="text-primaryBg font-semibold text-base">
+                                Add Your First Location
+                            </Text>
+                        </Pressable>
+                    </View>
+                ) : (
+                    <View className="gap-4">
+                        {locations.map((location) => {
+                            if (!location?.location_id) return null;
+                            return (
+                                <LocationCard
+                                    key={location.location_id}
+                                    location={location}
+                                    onPress={() =>
+                                        openLocationModal(
+                                            location,
+                                            () => void refreshLocations(),
+                                        )
+                                    }
+                                />
+                            );
+                        })}
+                    </View>
+                )}
+            </View>
+        </ScrollView>
+    );
+}
+
+function LocationCard({
+    location,
+    onPress,
+}: {
+    location: Location;
+    onPress: () => void;
+}) {
+    const isClosed = Boolean(location.force_close);
+
+    return (
+        <Pressable
+            onPress={onPress}
+            className="bg-lighterBg rounded-2xl p-6 flex-row items-center justify-between gap-4"
+        >
+            <View className="flex-row items-center gap-4 flex-1">
+                <MapPin size={25} color="white" strokeWidth={2} />
+                <View className="flex-1">
+                    <Text className="text-white text-xl font-medium">
+                        {getLocationDisplayName(location)}
+                    </Text>
+                    {location.address ? (
+                        <Text className="text-white text-lg font-medium opacity-50">
+                            {location.address}
+                        </Text>
+                    ) : null}
+                </View>
+            </View>
+
+            <View
+                className={[
+                    "flex-row items-center gap-2 rounded-xl p-2",
+                    isClosed ? "bg-red-500" : "bg-emerald-500",
+                ].join(" ")}
+            >
+                <Power size={20} color="white" strokeWidth={2.5} />
+            </View>
+        </Pressable>
+    );
+}

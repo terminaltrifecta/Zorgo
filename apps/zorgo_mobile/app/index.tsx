@@ -44,6 +44,7 @@ import AccountPage from "./pages/AccountPage";
 import MenuPage from "./pages/MenuPage";
 import PromotionsPage from "./pages/PromotionsPage";
 import ComponentsPage from "./pages/ComponentsPage";
+import FranchisePage from "./pages/FranchisePage";
 import { MenuModalMounter } from "@/components/menu/MenuModalMounter";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
@@ -85,7 +86,7 @@ const pages = [
         icon: (
             <Building2 color="white" strokeWidth={2} width={30} height={30} />
         ),
-        component: <PageOne />,
+        component: <FranchisePage />,
     },
 
     {
