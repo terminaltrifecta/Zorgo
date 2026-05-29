@@ -43,6 +43,7 @@ import PermissionPage from "./pages/PermissionPage";
 import AccountPage from "./pages/AccountPage";
 import MenuPage from "./pages/MenuPage";
 import PromotionsPage from "./pages/PromotionsPage";
+import ComponentsPage from "./pages/ComponentsPage";
 import { MenuModalMounter } from "@/components/menu/MenuModalMounter";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
@@ -67,16 +68,16 @@ const pages = [
         component: <PromotionsPage />,
     },
 
-    {
+    /*{
         name: "Skills",
         icon: <Bot color="white" strokeWidth={2} width={30} height={30} />,
         component: <PageOne />,
-    },
+    },*/
 
     {
         name: "Components",
         icon: <Package color="white" strokeWidth={2} width={30} height={30} />,
-        component: <PageOne />,
+        component: <ComponentsPage />,
     },
 
     {
@@ -100,11 +101,11 @@ const pages = [
         component: <PageOne />,
     },
 
-    {
+    /*{
         name: "Receipts",
         icon: <Receipt color="white" strokeWidth={2} width={30} height={30} />,
         component: <PageOne />,
-    },
+    },*/
 
     {
         name: "Account",

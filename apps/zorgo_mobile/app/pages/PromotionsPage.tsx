@@ -105,60 +105,61 @@ export default function PromotionsPage() {
                         return (
                             <Pressable
                                 key={promotion.id ?? promotion.name}
-                                className="bg-lighterBg rounded-2xl gap-1 p-4 px-6"
-                                onPress={() =>
-                                    openPromotionModal(promotion.id)
-                                }
+                                className="overflow-hidden bg-lighterBg rounded-2xl"
+                                onPress={() => openPromotionModal(promotion.id)}
                             >
-                                {/* name and discount */}
-                                <View className="flex-row justify-between gap-4">
-                                    <Text
-                                        className="text-white text-xl font-medium flex-1"
-                                        numberOfLines={2}
-                                    >
-                                        {promotion.name}
-                                    </Text>
+                                {/* header */}
+                                <View className="p-4 px-6 gap-2 bg-lighterBg border-b border-faintWhite">
+                                    {/* name and discount */}
+                                    <View className="flex-row justify-between gap-4">
+                                        <Text
+                                            className="text-white text-xl font-medium flex-1"
+                                            numberOfLines={2}
+                                        >
+                                            {promotion.name}
+                                        </Text>
 
-                                    <Text className="text-white text-lg opacity-75 font-semibold">
-                                        {renderDiscount(promotion)}
-                                    </Text>
+                                        <Text className="text-white text-lg opacity-75 font-semibold">
+                                            {renderDiscount(promotion)}
+                                        </Text>
+                                    </View>
+                                    {/* active/inactive and automatic/code */}
+                                    <View className="flex-row items-center gap-2">
+                                        <Text className="text-white text-lg font-medium bg-lightestBg rounded-full px-3 py-1">
+                                            {promotion.is_active
+                                                ? "Active"
+                                                : "Inactive"}
+                                        </Text>
+                                        <Text className="text-white text-lg font-medium bg-lightestBg rounded-full px-3 py-1">
+                                            {promotion.promo_code
+                                                ? `Code: ${promotion.promo_code}`
+                                                : "Automatic"}
+                                        </Text>
+                                    </View>
                                 </View>
-                                {/* active/inactive and automatic/code */}
-                                <View className="flex-row items-center gap-2 my-2">
-                                    <Text className="text-white text-lg font-medium bg-lightestBg rounded-full px-3 py-1">
-                                        {promotion.is_active
-                                            ? "Active"
-                                            : "Inactive"}
-                                    </Text>
-                                    <Text className="text-white text-lg font-medium bg-lightestBg rounded-full px-3 py-1">
-                                        {promotion.promo_code
-                                            ? `Code: ${promotion.promo_code}`
-                                            : "Automatic"}
-                                    </Text>
+                                {/* details */}
+                                <View className="p-4 px-6 gap-1">
+                                    {(promotion.start_date ||
+                                        promotion.end_date) && (
+                                        <Text className="text-white text-lg opacity-60">
+                                            {renderDateRange(
+                                                promotion.start_date,
+                                                promotion.end_date,
+                                            )}
+                                        </Text>
+                                    )}
+                                    {promotion.schedule_details_json?.days
+                                        ?.length ? (
+                                        <Text className="text-white text-lg opacity-60">
+                                            On {renderDays(promotion)}
+                                        </Text>
+                                    ) : null}
+                                    {timeRange ? (
+                                        <Text className="text-white text-lg opacity-60">
+                                            {timeRange}
+                                        </Text>
+                                    ) : null}
                                 </View>
-                                <View className="h-[2px] bg-white/10 my-2" />
-                                {/* below header */}
-
-                                {(promotion.start_date ||
-                                    promotion.end_date) && (
-                                    <Text className="text-white text-lg opacity-60">
-                                        {renderDateRange(
-                                            promotion.start_date,
-                                            promotion.end_date,
-                                        )}
-                                    </Text>
-                                )}
-                                {promotion.schedule_details_json?.days
-                                    ?.length ? (
-                                    <Text className="text-white text-lg opacity-60">
-                                        On {renderDays(promotion)}
-                                    </Text>
-                                ) : null}
-                                {timeRange ? (
-                                    <Text className="text-white text-lg opacity-60">
-                                        {timeRange}
-                                    </Text>
-                                ) : null}
                             </Pressable>
                         );
                     })}
