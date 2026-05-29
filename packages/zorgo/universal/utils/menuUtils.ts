@@ -629,19 +629,27 @@ function buildMenu(
 		components,
 	};
 
-	menu.items = baseItems.map((baseItem) => ({
-		...baseItem,
-		variants: items
-			.filter((item) => item.base_item_id === baseItem.base_item_id)
-			.map((item) => ({
-				...item,
-				components: components.filter(
-					(component) => component.item_id === item.item_id,
-				),
-				rules: rules.filter((rule) => rule.item_id === item.item_id),
-			})),
-		rules: rules.filter((rule) => rule.base_item_id === baseItem.base_item_id),
-	}));
+	menu.items = baseItems.map((baseItem) => {
+		const categoryRules = rules.filter((rule) => rule.category_id === baseItem.category_id);
+		const baseItemRules = rules.filter((rule) => rule.base_item_id === baseItem.base_item_id);
+		return {
+			...baseItem,
+			variants: items
+				.filter((item) => item.base_item_id === baseItem.base_item_id)
+				.map((item) => ({
+					...item,
+					components: components.filter(
+						(component) => component.item_id === item.item_id,
+					),
+					rules: [
+						...categoryRules,
+						...baseItemRules,
+						...rules.filter((rule) => rule.item_id === item.item_id),
+					],
+				})),
+			rules: baseItemRules,
+		};
+	});
 
 	menu.categories = categories.map((category) => ({
 		...category,

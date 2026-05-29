@@ -477,38 +477,33 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
             </div>
 
             {/* Empty State */}
-            {(workingItem.rules?.length || 0) +
-              (currentCategory.rules?.length || 0) ===
-              0 && (
-                <div className="grid gap-2">
-                  <p className="text-white/60">
-                    You currently don't have any modifications for this item or
-                    category.
-                  </p>
-                </div>
-              )}
+            {(numVariants === 1
+              ? (workingItem.variants[0]?.rules?.length || 0)
+              : (workingItem.rules?.length || 0) + (currentCategory.rules?.length || 0)
+            ) === 0 && (
+              <div className="grid gap-2">
+                <p className="text-white/60">
+                  You currently don't have any modifications for this item or
+                  category.
+                </p>
+              </div>
+            )}
 
-            {/* Item Rules */}
-            {workingItem.rules && (
+            {/* Single-variant: render the merged set from the variant (category + base + variant rules) */}
+            {numVariants === 1 && workingItem.variants[0]?.rules && (
               <div className="grid gap-4">
-                {workingItem.rules.map((rule) => (
+                {workingItem.variants[0].rules.map((rule) => (
                   <RuleButton
                     key={rule.rule_id}
                     rule={rule}
-                    parentType={
-                      workingItem.per_person !== null
-                        ? workingItem.per_person === true
-                          ? "catering_tray"
-                          : "catering_individual"
-                        : "item"
-                    }
-                    parentName={workingItem.name}
-                    parentId={workingItem.base_item_id}
+                    parentType={rule.category_id != null ? "category" : "item"}
+                    parentName={rule.category_id != null ? currentCategory.name : workingItem.name}
+                    parentId={rule.category_id ?? rule.base_item_id ?? rule.item_id!}
                     onClick={(r) =>
                       openRuleModal({
-                        modificationType: "item",
-                        parentName: workingItem.name,
-                        parentId: workingItem.base_item_id,
+                        modificationType: r.category_id != null ? "category" : r.base_item_id != null ? "item" : "variant",
+                        parentName: r.category_id != null ? currentCategory.name : workingItem.name,
+                        parentId: r.category_id ?? r.base_item_id ?? workingItem.variants[0]!.item_id,
                         rule: r,
                       })
                     }
@@ -517,27 +512,58 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
               </div>
             )}
 
-            {/* Category Rules */}
-            {currentCategory.rules && (
-              <div className="grid gap-4">
-                {currentCategory.rules.map((rule) => (
-                  <RuleButton
-                    key={rule.rule_id}
-                    rule={rule}
-                    parentType="category"
-                    parentName={currentCategory.name}
-                    parentId={currentCategory.category_id}
-                    onClick={(r) =>
-                      openRuleModal({
-                        modificationType: "item",
-                        parentName: workingItem.name,
-                        parentId: workingItem.base_item_id,
-                        rule: r,
-                      })
-                    }
-                  />
-                ))}
-              </div>
+            {/* Multi-variant: base item and category rules (each variant's own rules live in the variant modal) */}
+            {numVariants !== 1 && (
+              <>
+                {workingItem.rules && (
+                  <div className="grid gap-4">
+                    {workingItem.rules.map((rule) => (
+                      <RuleButton
+                        key={rule.rule_id}
+                        rule={rule}
+                        parentType={
+                          workingItem.per_person !== null
+                            ? workingItem.per_person === true
+                              ? "catering_tray"
+                              : "catering_individual"
+                            : "item"
+                        }
+                        parentName={workingItem.name}
+                        parentId={workingItem.base_item_id}
+                        onClick={(r) =>
+                          openRuleModal({
+                            modificationType: "item",
+                            parentName: workingItem.name,
+                            parentId: workingItem.base_item_id,
+                            rule: r,
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+                {currentCategory.rules && (
+                  <div className="grid gap-4">
+                    {currentCategory.rules.map((rule) => (
+                      <RuleButton
+                        key={rule.rule_id}
+                        rule={rule}
+                        parentType="category"
+                        parentName={currentCategory.name}
+                        parentId={currentCategory.category_id}
+                        onClick={(r) =>
+                          openRuleModal({
+                            modificationType: "category",
+                            parentName: currentCategory.name,
+                            parentId: currentCategory.category_id,
+                            rule: r,
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}

@@ -19,112 +19,98 @@ import { VariantPriceLabel } from "../VariantPriceLabel";
  */
 
 interface VariantModalWorkingData {
-    baseItemId: number;
-    selectedVariant: ItemVariant | null;
+	baseItemId: number;
+	selectedVariant: ItemVariant | null;
 }
 
 interface VariantModalProps {
-    baseItemId: number;
+	baseItemId: number;
 }
 
 export default function VariantModal({ baseItemId }: VariantModalProps) {
-    const { getWorkingData, setWorkingData, openModal } = useModalStore();
+	const { getWorkingData, setWorkingData, openModal } = useModalStore();
 
-    // Restore prior selection (if user navigates away and comes back)
-    const savedData = getWorkingData() as VariantModalWorkingData | undefined;
+	// Restore prior selection (if user navigates away and comes back)
+	const savedData = getWorkingData() as VariantModalWorkingData | undefined;
 
-    const variants = useGetMenu()
-        .filter((item) => item.base_item_id === baseItemId)
-        .flatMap((item) => item.variants);
+	const variants = useGetMenu()
+		.filter((item) => item.base_item_id === baseItemId)
+		.flatMap((item) => item.variants);
 
-    const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
-        savedData?.baseItemId === baseItemId ? savedData.selectedVariant : null
-    );
+	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
+		savedData?.baseItemId === baseItemId ? savedData.selectedVariant : null,
+	);
 
-    useEffect(() => {
-        setWorkingData({
-            baseItemId,
-            selectedVariant,
-        } satisfies VariantModalWorkingData);
-    }, [baseItemId, selectedVariant, setWorkingData]);
+	useEffect(() => {
+		setWorkingData({
+			baseItemId,
+			selectedVariant,
+		} satisfies VariantModalWorkingData);
+	}, [baseItemId, selectedVariant, setWorkingData]);
 
-    useEffect(() => {
-        // Proceed to rule selection if there exists only one variant.
-        if (variants.length === 1) {
-            openModal({
-                type: "RULE_SELECTION_MODAL",
-                props: { baseItemId, variant: variants[0] },
-            });
-        }
-    }, [baseItemId, openModal, variants]);
+	const handleVariantSelect = (variant: ItemVariant) => {
+		setSelectedVariant(variant);
+		openModal({
+			type: "ITEM_CUSTOMIZATION_MODAL",
+			props: {
+				baseItemId,
+				variant,
+			},
+		});
+	};
 
-    const handleVariantSelect = (variant: ItemVariant) => {
-        setSelectedVariant(variant);
-        openModal({
-            type: "RULE_SELECTION_MODAL",
-            props: {
-                baseItemId,
-                variant,
-            },
-        });
-    };
-
-    return (
-        <View style={styles.variantContainer}>
-            {variants.map((variant) => (
-                <AnimatedButton
-                    key={variant.item_id}
-                    style={[
-                        styles.variantInner,
-                        selectedVariant?.item_id === variant.item_id && styles.variantSelected,
-                    ]}
-                    onPress={() => handleVariantSelect(variant)}
-                >
-                    <Text style={styles.contentText}>{variant.name}</Text>
-                    <VariantPriceLabel
-                        priceCents={variant.price}
-                        displayPriceCents={variant.display_price}
-                        tone="lightBg"
-                        size="lg"
-                    />
-                </AnimatedButton>
-            ))}
-        </View>
-    );
+	return (
+		<View style={styles.variantContainer}>
+			{variants.map((variant) => (
+				<AnimatedButton
+					style={styles.variantInner}
+					innerStyle={selectedVariant?.item_id === variant.item_id ? styles.variantSelected : undefined}
+					key={variant.item_id}
+					onPress={() => handleVariantSelect(variant)}>
+					<Text style={styles.contentText}>{variant.name}</Text>
+					<VariantPriceLabel
+						priceCents={variant.price}
+						displayPriceCents={variant.display_price}
+						tone="lightBg"
+						size="lg"
+					/>
+				</AnimatedButton>
+			))}
+		</View>
+	);
 }
 
 const shadow = {
-    shadowColor: "rgb(0, 0, 0)",
-    elevation: 10,
-}
+	shadowColor: "rgb(0, 0, 0)",
+	elevation: 10,
+};
 
 const styles = StyleSheet.create({
-    variantContainer: {
-        marginTop: "5%",
-        flex: 1,
-        flexDirection: "column",
-        gap: 24,
-        height: "40%",
-        alignContent: "center",
-    },
-    variantInner: {
-        flex: 1,
-        backgroundColor: "white",
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 12,
-        ...shadow,
-    },
-    // Visual indicator for the selected variant (e.g., border or different background)
-    variantSelected: {
-        borderWidth: 4,
-        borderColor: "rgb(34, 197, 94)", // Green border for selected item
-        backgroundColor: "rgb(59, 130, 246)", // Slightly different shade when selected
-    },
-    contentText: {
-        fontSize: 24,
-        fontWeight: 700,
-        color: "rgb(0, 0, 0)",
-    },
-})
-
+	variantContainer: {
+		marginTop: "5%",
+		flex: 1,
+		flexDirection: "column",
+		gap: 24,
+		height: "40%",
+		alignContent: "center",
+	},
+	variantInner: {
+		flex: 1,
+		backgroundColor: "white",
+		alignItems: "center",
+		justifyContent: "center",
+		borderRadius: 12,
+		...shadow,
+	},
+	// Visual indicator for the selected variant (e.g., border or different background)
+	variantSelected: {
+		borderWidth: 4,
+		borderColor: "rgb(34, 197, 94)", // Green border for selected item
+		backgroundColor: "rgb(59, 130, 246)", // Slightly different shade when selected
+	},
+	contentText: {
+		fontSize: 24,
+		fontWeight: 700,
+		color: "rgb(0, 0, 0)",
+	},
+});

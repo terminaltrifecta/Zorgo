@@ -37,16 +37,19 @@ export const useModalStore = create<ModalState>()(
 				const stack = get().stack;
 				if (stack.length > 1) {
 					const dismissedModal = stack[stack.length - 1];
+					if (!dismissedModal) return;
+
 					const newStack = stack.slice(0, -1);
+					const parentModal = newStack[newStack.length - 1];
 
 					// Only invalidate the parent's workingData when navigating back from a
 					// fullscreen modal (e.g. leaving an editing flow). Dismissing a dialog
 					// (a sub-modal overlay) should preserve the parent's in-progress state.
-					if (dismissedModal.displayStyle !== "dialog") {
+					if (dismissedModal.displayStyle !== "dialog" && parentModal) {
 						newStack[newStack.length - 1] = {
-							...newStack[newStack.length - 1],
+							...parentModal,
 							workingData: null,
-						} as ModalInstance;
+						};
 					}
 					set({ stack: newStack });
 				} else {

@@ -1,14 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 
 const NumberInput = ({ value, decrease, increase }: any) => {
-  const [localValue, setLocalValue] = useState(value);
-
-  useEffect(() => {
-    setLocalValue(value);
-  }, [value]);
-
   return (
-    <div className="flex items-center border-2 border-[#e2d3c0] rounded-full w-full h-16"> {/* Adjust height here */}
+    <div className="flex items-center border-2 border-[#e2d3c0] rounded-full w-full h-16 overflow-hidden"> {/* Adjust height here */}
       <button
         className="bg-white text-red-500 hover:text-black px-4 py-2 rounded-l-full h-full w-full"
         id="decrement"
