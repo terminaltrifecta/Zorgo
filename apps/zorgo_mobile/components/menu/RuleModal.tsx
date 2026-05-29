@@ -9,7 +9,7 @@ import type {
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
-import { Trash, X } from "lucide-react-native";
+import { X } from "lucide-react-native";
 import ModalBase from "./ModalBase";
 import SelectionSearch from "./SelectionSearch";
 
@@ -169,19 +169,13 @@ export function RuleModal({
         <ModalBase
             title="Customize Modification"
             description="Customize the details of a modification."
-            saveLabel={isModified ? "Save and Exit" : "Exit"}
+            isModified={isModified}
             onSave={handleSave}
+            onDelete={!isNew ? handleDelete : undefined}
+            deleteLabel="Delete Modification"
         >
             <View className="gap-8">
-                <View className="flex-row items-center justify-between">
-                    <Text className="text-white text-xl font-bold">Basic Info</Text>
-                    <Pressable
-                        className="rounded-xl bg-red-500 p-3"
-                        onPress={handleDelete}
-                    >
-                        <Trash color="white" size={18} />
-                    </Pressable>
-                </View>
+                <Text className="text-white text-xl font-bold">Basic Info</Text>
 
                 <View className="flex-row gap-4">
                     <View className="flex-1 gap-2">

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { Category } from "@zorgo/universal/interfaces";
 import MenuStore from "@zorgo/universal/store/MenuStore";
@@ -41,6 +41,16 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
         }
     }, [workingCategory, originalCategory, setWorkingData]);
 
+    const isModified = useMemo(() => {
+        if (!workingCategory) return false;
+        if (!originalCategory) {
+            return workingCategory.name.trim().length > 0;
+        }
+        return (
+            JSON.stringify(workingCategory) !== JSON.stringify(originalCategory)
+        );
+    }, [workingCategory, originalCategory]);
+
     if (!workingCategory) return null;
 
     const isValid = workingCategory.name.length > 0;
@@ -75,10 +85,11 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
         <ModalBase
             title="Customize Category"
             description="Customize the details of this category."
-            saveLabel="Save and Exit"
+            isModified={isModified}
             onSave={handleSave}
             saveDisabled={!isValid}
             onDelete={handleDelete}
+            deleteLabel="Delete Category"
         >
             <View className="gap-8">
                 <Text className="text-white text-xl font-bold">Category Info</Text>

@@ -1,77 +1,96 @@
 import { ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { CornerDownLeft, Trash } from "lucide-react-native";
+import { ChevronLeft, Trash } from "lucide-react-native";
 
 interface ModalBaseProps {
     title: string;
     description: string;
-    saveLabel: string;
+    isModified?: boolean;
     onSave: () => void;
     saveDisabled?: boolean;
     onDelete?: () => void;
+    deleteLabel?: string;
     children: ReactNode;
 }
 
 export default function ModalBase({
     title,
     description,
-    saveLabel,
+    isModified = false,
     onSave,
     saveDisabled,
     onDelete,
+    deleteLabel = "Delete",
     children,
 }: ModalBaseProps) {
-    const stack = useModalStore((state) => state.stack);
     const goBack = useModalStore((state) => state.goBack);
+    const insets = useSafeAreaInsets();
 
     return (
         <View className="flex-1">
-            <View className="flex-row items-start justify-between gap-4 pb-4">
-                <View className="flex-1 gap-2 pr-12">
-                    <Text className="text-white text-3xl font-bold">{title}</Text>
-                    <Text className="text-white/60 text-base">{description}</Text>
-                </View>
-
-                {onDelete ? (
+            <View
+                className="bg-primaryBg border-b-2 border-black/20"
+                style={{ paddingTop: insets.top, elevation: 10, zIndex: 1000 }}
+            >
+                <View className="flex-row items-center gap-4 py-6 px-6">
                     <Pressable
-                        className="absolute right-0 top-0 rounded-xl bg-red-500 p-4"
-                        onPress={onDelete}
+                        onPress={goBack}
+                        hitSlop={12}
+                        className="shrink-0"
                     >
-                        <Trash color="white" size={18} />
+                        <ChevronLeft color="white" size={25} strokeWidth={2} />
                     </Pressable>
-                ) : null}
+
+                    <View className="flex-1 gap-1 min-w-0">
+                        <Text className="text-white text-2xl font-bold">
+                            {title}
+                        </Text>
+                        <Text className="text-white/60 text-lg">
+                            {description}
+                        </Text>
+                    </View>
+
+                    {isModified ? (
+                        <Pressable
+                            onPress={onSave}
+                            disabled={saveDisabled}
+                            className={`rounded-xl bg-white px-4 py-2 shrink-0 ${saveDisabled ? "opacity-50" : ""}`}
+                        >
+                            <Text className="text-primaryBg font-semibold text-base">
+                                Save
+                            </Text>
+                        </Pressable>
+                    ) : null}
+                </View>
             </View>
 
             <ScrollView
-                className="flex-1"
-                contentContainerClassName="gap-8 pb-6"
+                className="flex-1 px-6 bg-primaryBg"
+                contentContainerClassName="gap-8 pt-6 pb-8"
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
             >
                 {children}
-            </ScrollView>
 
-            <View className="flex-row gap-4 border-t border-white/10 pt-4 mt-2">
-                {stack.length > 1 ? (
-                    <Pressable
-                        onPress={goBack}
-                        className="flex-row items-center justify-center gap-2 rounded-xl bg-lightestBg/60 px-4 py-3"
-                    >
-                        <Text className="text-white/80 font-medium">Return</Text>
-                        <CornerDownLeft color="rgba(255,255,255,0.8)" size={20} />
-                    </Pressable>
+                {onDelete ? (
+                    <View className="gap-3 pt-6 border-t border-white/10">
+                        <Text className="text-white/50 text-sm font-medium uppercase tracking-wide">
+                            Danger zone
+                        </Text>
+                        <Pressable
+                            onPress={onDelete}
+                            className="rounded-xl border-2 border-faintWhite bg-[#FF4343] py-4 items-center justify-center flex-row gap-2"
+                        >
+                            <Trash color="white" size={20} strokeWidth={2.5} />
+                            <Text className="text-white text-lg font-semibold">
+                                {deleteLabel}
+                            </Text>
+                        </Pressable>
+                    </View>
                 ) : null}
-                <Pressable
-                    onPress={onSave}
-                    disabled={saveDisabled}
-                    className={`flex-1 items-center rounded-xl bg-lightestBg py-3 ${saveDisabled ? "opacity-50" : ""}`}
-                >
-                    <Text className="text-white font-semibold text-lg">
-                        {saveLabel}
-                    </Text>
-                </Pressable>
-            </View>
+            </ScrollView>
         </View>
     );
 }

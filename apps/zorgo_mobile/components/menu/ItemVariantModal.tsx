@@ -4,7 +4,7 @@ import type { ItemVariant } from "@zorgo/universal/interfaces";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
-import { Plus, Trash } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import ModalBase from "./ModalBase";
 import { RuleButton } from "./RuleButton";
 import { openRuleModal } from "./menuModalHelpers";
@@ -99,19 +99,13 @@ export function ItemVariantModal({
         <ModalBase
             title="Customize Variant"
             description="Customize the variant and its modification groups."
-            saveLabel={isModified ? "Save and Exit" : "Exit"}
+            isModified={isModified}
             onSave={handleSave}
+            onDelete={originalVariant ? handleDelete : undefined}
+            deleteLabel="Delete Variant"
         >
             <View className="gap-8">
-                <View className="flex-row items-center justify-between">
-                    <Text className="text-white text-xl font-bold">Basic Info</Text>
-                    <Pressable
-                        className="rounded-xl bg-red-500 p-3"
-                        onPress={handleDelete}
-                    >
-                        <Trash color="white" size={18} />
-                    </Pressable>
-                </View>
+                <Text className="text-white text-xl font-bold">Basic Info</Text>
 
                 <View className="gap-2">
                     <Text className="text-white/60">Parent Item</Text>

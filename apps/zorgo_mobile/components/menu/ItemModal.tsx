@@ -1,6 +1,10 @@
 import { useEffect, useMemo } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import type { Category, ItemVariant, MenuItem } from "@zorgo/universal/interfaces";
+import type {
+    Category,
+    ItemVariant,
+    MenuItem,
+} from "@zorgo/universal/interfaces";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
@@ -8,10 +12,7 @@ import { Plus } from "lucide-react-native";
 import ModalBase from "./ModalBase";
 import CategoryPicker from "./CategoryPicker";
 import { RuleButton } from "./RuleButton";
-import {
-    openItemVariantModal,
-    openRuleModal,
-} from "./menuModalHelpers";
+import { openItemVariantModal, openRuleModal } from "./menuModalHelpers";
 
 interface ItemModalProps {
     itemId?: number;
@@ -106,10 +107,6 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
     if (!workingItem) return null;
 
     const handleSave = () => {
-        if (!isModified) {
-            goBack();
-            return;
-        }
         if (originalItem) {
             MenuManagementStore.getState().updateBaseItem(workingItem);
         } else {
@@ -144,9 +141,10 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
         <ModalBase
             title={originalItem ? "Customize Your Item" : "Create New Item"}
             description="Customize your item, variants, and modifications."
-            saveLabel={isModified ? "Save and Exit" : "Exit"}
+            isModified={isModified}
             onSave={handleSave}
             onDelete={handleDelete}
+            deleteLabel="Delete Item"
         >
             <View className="gap-8">
                 <Text className="text-white text-xl font-bold">Item Info</Text>
@@ -177,9 +175,9 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                         <Text className="text-white/60">Base Price ($)</Text>
                         <TextInput
                             className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
-                            placeholder={(workingItem.variants[0]!.price / 100).toFixed(
-                                2,
-                            )}
+                            placeholder={(
+                                workingItem.variants[0]!.price / 100
+                            ).toFixed(2)}
                             placeholderTextColor="rgba(255,255,255,0.4)"
                             defaultValue={(
                                 workingItem.variants[0]!.price / 100
@@ -212,8 +210,8 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 
                         {numVariants === 1 ? (
                             <Text className="text-white/60">
-                                You currently only have one variant. Add variants
-                                for new sizes or types.
+                                You currently only have one variant. Add
+                                variants for new sizes or types.
                             </Text>
                         ) : null}
 
@@ -221,7 +219,7 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                             ? workingItem.variants.map((variant) => (
                                   <Pressable
                                       key={variant.item_id}
-                                      className="rounded-2xl bg-lighterBg p-4 flex-row justify-between items-center"
+                                      className="rounded-2xl bg-lighterBg p-4 gap-1"
                                       onPress={() =>
                                           openItemVariantModal(
                                               workingItem.base_item_id,
@@ -230,17 +228,11 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                                           )
                                       }
                                   >
-                                      <View>
-                                          <Text className="text-white font-bold text-lg">
-                                              {variant.name}
-                                          </Text>
-                                          <Text className="text-white/60">
-                                              $
-                                              {(variant.price / 100).toFixed(2)}
-                                          </Text>
-                                      </View>
-                                      <Text className="text-white/50">
-                                          {variant.name} {workingItem.name}
+                                      <Text className="text-white font-bold text-lg">
+                                          {variant.name}
+                                      </Text>
+                                      <Text className="text-white/60 text-lg">
+                                          ${(variant.price / 100).toFixed(2)}
                                       </Text>
                                   </Pressable>
                               ))

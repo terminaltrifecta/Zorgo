@@ -42,6 +42,7 @@ import PermissionPage from "./pages/PermissionPage";
 // page imports
 import AccountPage from "./pages/AccountPage";
 import MenuPage from "./pages/MenuPage";
+import PromotionsPage from "./pages/PromotionsPage";
 import { MenuModalMounter } from "@/components/menu/MenuModalMounter";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
@@ -63,7 +64,7 @@ const pages = [
     {
         name: "Promotions",
         icon: <Star color="white" strokeWidth={2} width={30} height={30} />,
-        component: <PageOne />,
+        component: <PromotionsPage />,
     },
 
     {

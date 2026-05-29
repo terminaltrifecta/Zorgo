@@ -1,7 +1,14 @@
-import { Pressable, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Dimensions, Pressable, View } from "react-native";
+import Animated, {
+    runOnJS,
+    useAnimatedStyle,
+    useSharedValue,
+    withTiming,
+} from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { X } from "lucide-react-native";
+import type { ModalInstance } from "@zorgo/universal/store/ModalStore";
 import { CategoryModal } from "./CategoryModal";
 import { ItemModal } from "./ItemModal";
 import { ItemVariantModal } from "./ItemVariantModal";
@@ -14,6 +21,8 @@ export {
     openRuleModal,
 } from "./menuModalHelpers";
 
+const { height: SCREEN_HEIGHT } = Dimensions.get("window");
+
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     CATEGORY_MODAL: CategoryModal,
     ITEM_MODAL: ItemModal,
@@ -25,29 +34,90 @@ const MENU_MODAL_TYPES = new Set(Object.keys(MODAL_COMPONENTS));
 
 export function MenuModalMounter() {
     const stack = useModalStore((state) => state.stack);
-    const close = useModalStore((state) => state.close);
+    const goBack = useModalStore((state) => state.goBack);
 
     const menuStack = stack.filter((modal) => MENU_MODAL_TYPES.has(modal.type));
     const currentModal = menuStack[menuStack.length - 1];
-    const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
+    const isOpen = menuStack.length > 0;
 
-    if (!currentModal || !Component) return null;
+    const [presentedModal, setPresentedModal] = useState<ModalInstance | null>(
+        null,
+    );
+
+    const translateY = useSharedValue(SCREEN_HEIGHT);
+    const backdropOpacity = useSharedValue(0);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        if (currentModal) {
+            setPresentedModal(currentModal);
+        }
+    }, [currentModal]);
+
+    useEffect(() => {
+        if (isOpen) {
+            setMounted(true);
+            translateY.value = withTiming(0, { duration: 280 });
+            backdropOpacity.value = withTiming(1, { duration: 280 });
+        } else if (mounted) {
+            translateY.value = withTiming(
+                SCREEN_HEIGHT,
+                { duration: 240 },
+                (finished) => {
+                    if (finished) {
+                        runOnJS(setMounted)(false);
+                        runOnJS(setPresentedModal)(null);
+                    }
+                },
+            );
+            backdropOpacity.value = withTiming(0, { duration: 240 });
+        }
+    }, [isOpen, mounted, translateY, backdropOpacity]);
+
+    const sheetStyle = useAnimatedStyle(() => ({
+        transform: [{ translateY: translateY.value }],
+    }));
+
+    const backdropStyle = useAnimatedStyle(() => ({
+        opacity: backdropOpacity.value,
+    }));
+
+    const dismiss = () => {
+        if (isOpen) goBack();
+    };
+
+    const modalToRender = currentModal ?? presentedModal;
+    const Component = modalToRender
+        ? MODAL_COMPONENTS[modalToRender.type]
+        : null;
+
+    if (!mounted || !modalToRender || !Component) {
+        return null;
+    }
 
     return (
-        <View className="absolute inset-0 z-[100] bg-primaryBg">
-            <SafeAreaView className="flex-1" edges={["top", "left", "right", "bottom"]}>
-                <View className="flex-1 p-6">
-                    <Pressable
-                        className="self-end mb-4 rounded-full bg-lighterBg p-3"
-                        onPress={close}
-                    >
-                        <X color="white" size={22} />
-                    </Pressable>
-                    <View className="flex-1">
-                        <Component {...currentModal.props} />
-                    </View>
-                </View>
-            </SafeAreaView>
+        <View className="absolute inset-0 z-[100]" pointerEvents="box-none">
+            <Pressable className="absolute inset-0" onPress={dismiss}>
+                <Animated.View
+                    style={backdropStyle}
+                    className="absolute inset-0 bg-primaryBg/50"
+                />
+            </Pressable>
+
+            <Animated.View
+                style={[{ height: SCREEN_HEIGHT }, sheetStyle]}
+                className="absolute bottom-0 left-0 right-0 bg-primaryBg rounded-t-2xl overflow-hidden"
+            >
+                <SafeAreaView
+                    className="flex-1"
+                    edges={["left", "right", "bottom"]}
+                >
+                    <Component
+                        key={`${modalToRender.type}-${menuStack.length}`}
+                        {...modalToRender.props}
+                    />
+                </SafeAreaView>
+            </Animated.View>
         </View>
     );
 }

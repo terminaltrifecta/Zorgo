@@ -103,16 +103,16 @@ export default function MenuPage() {
                     showsVerticalScrollIndicator={false}
                 >
                     <Pressable
-                        className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6"
+                        className="self-start flex-row items-center gap-2 bg-lightestBg rounded-full p-3 px-4 pr-6 border-faintWhite"
                         onPress={() => openCategoryModal()}
                     >
                         <Plus
-                            color="rgba(0,0,0,1)"
-                            strokeWidth={3}
+                            color="white"
+                            strokeWidth={2}
                             width={25}
                             height={25}
                         />
-                        <Text className="text-primaryBg text-xl font-semibold">
+                        <Text className="text-white text-xl font-medium">
                             New Category
                         </Text>
                     </Pressable>
@@ -127,7 +127,7 @@ export default function MenuPage() {
                                 </Text>
                                 <View className="flex-row items-center gap-2">
                                     <Pressable
-                                        className="bg-lighterBg rounded-full p-3"
+                                        className="bg-lightestBg rounded-full p-3"
                                         onPress={() =>
                                             openItemModal(
                                                 undefined,
@@ -143,7 +143,7 @@ export default function MenuPage() {
                                         />
                                     </Pressable>
                                     <Pressable
-                                        className="bg-lighterBg rounded-full p-3"
+                                        className="bg-lightestBg rounded-full p-3"
                                         onPress={() =>
                                             openCategoryModal(
                                                 group.category.category_id,
