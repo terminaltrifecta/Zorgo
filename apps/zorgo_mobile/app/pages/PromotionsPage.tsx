@@ -10,7 +10,9 @@ import { Plus, Star } from "lucide-react-native";
 import { theme } from "../../constants/theme";
 import LocationStore from "@zorgo/universal/store/LocationStore";
 import PromotionStore from "@zorgo/universal/store/PromotionStore";
+import MenuStore from "@zorgo/universal/store/MenuStore";
 import type { Promotion } from "@zorgo/universal/interfaces";
+import { openPromotionModal } from "@/components/menu/MenuModalMounter";
 
 export default function PromotionsPage() {
     const [promotionsLoading, setPromotionsLoading] = useState(false);
@@ -27,6 +29,8 @@ export default function PromotionsPage() {
         const loadPromotions = async () => {
             setPromotionsLoading(true);
             try {
+                MenuStore.getState().setFranchiseId(franchiseId);
+                await MenuStore.getState().refreshLocalMenu();
                 await PromotionStore.getState().getPromotions(franchiseId);
             } finally {
                 if (!cancelled) setPromotionsLoading(false);
@@ -50,8 +54,11 @@ export default function PromotionsPage() {
     );
 
     return (
-        <View className="flex-1 gap-4">
-            <Pressable className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6 border-faintWhite">
+        <View className="flex-1 gap-8">
+            <Pressable
+                className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6 border-faintWhite"
+                onPress={() => openPromotionModal()}
+            >
                 <Plus color="black" strokeWidth={2} width={25} height={25} />
                 <Text className="text-primaryBg text-xl font-semibold">
                     New Promotion
@@ -71,7 +78,7 @@ export default function PromotionsPage() {
             ) : (
                 <ScrollView
                     className="flex-1"
-                    contentContainerClassName="gap-4 pb-4"
+                    contentContainerClassName="gap-8 pb-4"
                     showsVerticalScrollIndicator={false}
                 >
                     {franchiseId && sortedPromotions.length === 0 ? (
@@ -99,6 +106,9 @@ export default function PromotionsPage() {
                             <Pressable
                                 key={promotion.id ?? promotion.name}
                                 className="bg-lighterBg rounded-2xl gap-1 p-4 px-6"
+                                onPress={() =>
+                                    openPromotionModal(promotion.id)
+                                }
                             >
                                 {/* name and discount */}
                                 <View className="flex-row justify-between gap-4">

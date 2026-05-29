@@ -13,6 +13,7 @@ import { CategoryModal } from "./CategoryModal";
 import { ItemModal } from "./ItemModal";
 import { ItemVariantModal } from "./ItemVariantModal";
 import { RuleModal } from "./RuleModal";
+import { PromotionModal } from "../promotions/PromotionModal";
 
 export {
     openCategoryModal,
@@ -21,6 +22,8 @@ export {
     openRuleModal,
 } from "./menuModalHelpers";
 
+export { openPromotionModal } from "../promotions/promotionModalHelpers";
+
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
@@ -28,15 +31,16 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     ITEM_MODAL: ItemModal,
     ITEM_VARIANT_MODAL: ItemVariantModal,
     RULE_MODAL: RuleModal,
+    PROMOTION_MODAL: PromotionModal,
 };
 
-const MENU_MODAL_TYPES = new Set(Object.keys(MODAL_COMPONENTS));
+const APP_MODAL_TYPES = new Set(Object.keys(MODAL_COMPONENTS));
 
 export function MenuModalMounter() {
     const stack = useModalStore((state) => state.stack);
     const goBack = useModalStore((state) => state.goBack);
 
-    const menuStack = stack.filter((modal) => MENU_MODAL_TYPES.has(modal.type));
+    const menuStack = stack.filter((modal) => APP_MODAL_TYPES.has(modal.type));
     const currentModal = menuStack[menuStack.length - 1];
     const isOpen = menuStack.length > 0;
 
