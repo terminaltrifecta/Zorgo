@@ -11,7 +11,6 @@ import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPick
 import { openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/ModalBase";
-import { RecipeEditor } from "@/components/inventory/RecipeEditor";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -183,12 +182,6 @@ export function ItemVariantModal({
           />
         </div>
 
-        <RecipeEditor
-          itemId={originalVariant?.item_id}
-          itemName={`${workingVariant.name || ""} ${item.name}`.trim() || item.name}
-          franchiseId={item.franchise_id}
-        />
-
         {/* Rule Groups Section */}
         <div className="grid gap-4">
           <div className="flex justify-between items-center">
@@ -213,13 +206,13 @@ export function ItemVariantModal({
             (category?.rules?.length || 0) +
             (item.rules?.length || 0) ===
             0 && (
-            <div className="grid gap-2">
-              <p className="text-white/60">
-                You currently don't have any modifications for this item,
-                variant, or category.
-              </p>
-            </div>
-          )}
+              <div className="grid gap-2">
+                <p className="text-white/60">
+                  You currently don't have any modifications for this item,
+                  variant, or category.
+                </p>
+              </div>
+            )}
 
           {/* Variant Rules (Editable) */}
           {workingVariant.rules &&

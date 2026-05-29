@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { LocationStore, InventoryStore } from "@zorgo";
-import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
+import type { ForecastItem } from "@zorgo";
 import { Plus } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { formatHours, formatQuantity } from "./utils";
@@ -25,12 +25,15 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 	const unit = forecast?.displayUnit ?? null;
 	const gpu = forecast?.gramsPerUnit ?? null;
 
+	const [error, setError] = useState<string | null>(null);
+
 	const restockOne = async (e: React.MouseEvent) => {
 		e.stopPropagation();
 		if (!selected || !forecast || !gpu) return;
 		setBusy(true);
+		setError(null);
 		try {
-			await submit({
+			const result = await submit({
 				locationId: selected.location_id,
 				franchiseId: selected.franchise_id,
 				referenceType: forecast.referenceType,
@@ -41,6 +44,10 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 				displayUnit: unit ?? undefined,
 				quantityUnits: 1,
 			});
+			if (!result) {
+				setError("Restock failed");
+				return;
+			}
 			await InventoryStore.getState().fetchForecast(selected.location_id);
 		} finally {
 			setBusy(false);
@@ -89,7 +96,7 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 				<div className="flex items-center gap-1.5 shrink-0">
 					{forecast && lowConfidence && (
 						<span
-							className="h-1.5 w-1.5 rounded-full bg-amber-500"
+							className="h-2 w-2 rounded-full bg-amber-500 shrink-0"
 							title="Estimates are still learning — recent corrections will improve accuracy"
 							aria-label="Low confidence"
 						/>
@@ -114,15 +121,18 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 			)}
 
 			{forecast && gpu && (
-				<button
-					type="button"
-					onClick={restockOne}
-					disabled={busy}
-					className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-medium text-neutral-900 hover:bg-neutral-100 disabled:opacity-50 transition"
-				>
-					<Plus className="h-3 w-3" />
-					Restock 1 {unit ?? "unit"}
-				</button>
+				<div className="mt-auto flex flex-col gap-1">
+					<button
+						type="button"
+						onClick={restockOne}
+						disabled={busy}
+						className="inline-flex items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-medium text-neutral-900 hover:bg-neutral-100 disabled:opacity-50 transition"
+					>
+						<Plus className="h-3 w-3" />
+						Restock 1 {unit ?? "unit"}
+					</button>
+					{error && <p className="text-[10px] text-red-600">{error}</p>}
+				</div>
 			)}
 		</div>
 	);

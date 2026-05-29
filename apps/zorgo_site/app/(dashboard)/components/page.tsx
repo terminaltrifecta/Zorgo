@@ -1,20 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { openAddComponentModal, openComponentModal } from "@/components/ModalMounter";
-import { Button } from "@/components/ui/button";
 import {
-	ComponentIngredientStore,
+	openAddComponentModal,
+	openComponentModal,
+} from "@/components/ModalMounter";
+import {
 	InventoryStore,
 	LocationStore,
-	supabase,
+	fetchTrackedComponentIds,
 } from "@zorgo/universal";
 import { Plus } from "lucide-react";
 import { StockCard } from "@/components/inventory/StockCard";
 
 export default function Page() {
-	const components = ComponentIngredientStore((state) => state.components);
-	const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
+	const components = InventoryStore((state) => state.components);
+	const componentTypes = InventoryStore((state) => state.componentTypes);
+	const componentsLoaded = InventoryStore((state) => state.componentsLoaded);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const forecast = InventoryStore((s) => s.forecast);
 	const analytics = InventoryStore((s) => s.analytics);
@@ -27,13 +29,14 @@ export default function Page() {
 			setTrackedIds(new Set());
 			return;
 		}
+		let cancelled = false;
 		(async () => {
-			const { data } = await supabase
-				.from("location_components")
-				.select("component_id")
-				.eq("location_id", selectedLocation.location_id);
-			setTrackedIds(new Set((data ?? []).map((r: any) => r.component_id)));
+			const ids = await fetchTrackedComponentIds(selectedLocation.location_id);
+			if (!cancelled) setTrackedIds(ids);
 		})();
+		return () => {
+			cancelled = true;
+		};
 	}, [selectedLocation?.location_id, componentListVersion]);
 
 	useEffect(() => {
@@ -54,14 +57,16 @@ export default function Page() {
 	}, [analytics]);
 
 	const forecastByName = useMemo(() => {
-		const map = new Map<string, ReturnType<typeof Object>>();
+		const map = new Map<string, (typeof forecast)[number]>();
 		for (const f of forecast) {
-			if (f.referenceType === "component") map.set(f.name, f as any);
+			if (f.referenceType === "component") map.set(f.name, f);
 		}
 		return map;
 	}, [forecast]);
 
-	if (!components || !componentTypes) return <div>Loading...</div>;
+	if (!componentsLoaded || !componentTypes) {
+		return <div className="p-8 text-white/60">Loading...</div>;
+	}
 
 	const groupedComponents = componentTypes
 		.map((componentType) => ({
@@ -75,33 +80,49 @@ export default function Page() {
 	return (
 		<div className="mx-auto w-full h-full min-h-screen p-8 flex flex-col gap-8">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
-				<div className="text-4xl font-black">Manage Components</div>
-				<Button
-					onClick={() => openAddComponentModal()}
-					className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition"
-				>
-					<div className="text-lg">Add Component</div>
-					<Plus strokeWidth={3} />
-				</Button>
+				<div>
+					<div className="text-4xl font-black text-white">Manage Components</div>
+					<p className="mt-2 text-sm text-white/60 max-w-xl">
+						Define prep recipes here, then track stock at{" "}
+						{selectedLocation?.name ?? "your location"}.
+					</p>
+				</div>
+				<div className="flex flex-wrap gap-2 self-start">
+					<button
+						type="button"
+						onClick={() => openComponentModal()}
+						className="inline-flex items-center gap-2 rounded-xl border border-faintWhite px-4 py-3 text-sm font-semibold text-white hover:bg-lighterBg transition"
+					>
+						Create component
+					</button>
+					<button
+						type="button"
+						onClick={() => openAddComponentModal()}
+						className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-primaryBg hover:bg-faintWhite transition"
+					>
+						Track at location
+						<Plus className="h-4 w-4" strokeWidth={3} />
+					</button>
+				</div>
 			</div>
 
 			{isEmpty ? (
-				<div className="py-12 text-center text-muted-foreground">
-					No components yet. Click &quot;Add Component&quot; to create one.
+				<div className="py-12 text-center text-white/60">
+					No components yet. Create a component first, then track it at your location.
 				</div>
 			) : (
 				groupedComponents.map((group) => (
 					<div className="flex flex-col gap-4 w-full" key={group.componentType.id}>
-						<div className="text-2xl font-bold">{group.componentType.type_name}</div>
+						<div className="text-2xl font-bold text-white">{group.componentType.type_name}</div>
 						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
 							{group.components.map((component) => {
 								const isFreshPrep = component.prep_ahead === false;
 								const isTracked = trackedIds.has(component.id);
 								const f = isTracked && !isFreshPrep
-									? (forecastByName.get(component.name) as any)
+									? forecastByName.get(component.name)
 									: undefined;
 								const hint = selectedLocation
-									? `Not stocked at ${selectedLocation.name}`
+									? `Not tracked at ${selectedLocation.name}`
 									: "Select a location to view stock";
 								return (
 									<StockCard

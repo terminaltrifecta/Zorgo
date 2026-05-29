@@ -3,22 +3,17 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
-    BarChart3,
     Receipt,
     Building2,
-    Calendar,
     Package,
     ChefHat,
     HomeIcon,
     Star,
     LeafyGreen,
-    Carrot,
-    Cake,
     Bot,
+    TabletSmartphone,
     MenuIcon,
     XIcon,
-    UtensilsCrossed,
-    TabletSmartphone,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -71,11 +66,6 @@ export const menuItems = [
         route: "/franchise",
     },
     {
-        title: "Catering",
-        icon: UtensilsCrossed,
-        route: "/catering",
-    },
-    {
         title: "Devices",
         icon: TabletSmartphone,
         route: "/devices",
@@ -93,6 +83,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const [isMobile, setIsMobile] = useState(false);
     const [mobileExpanded, setMobileExpanded] = useState(false);
     const [franchiseSelectOpen, setFranchiseSelectOpen] = useState(false);
+    const [locationSelectOpen, setLocationSelectOpen] = useState(false);
     const [isRouteLoading, setIsRouteLoading] = useState(false);
     const router = useRouter();
     const pathname = usePathname();
@@ -132,7 +123,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const isExpanded =
         isPinned ||
         (isHovered && !isMobile) ||
-        (!isMobile && franchiseSelectOpen);
+        (!isMobile && (franchiseSelectOpen || locationSelectOpen));
     const activeItem = menuItems.find((item) =>
         pathname ? pathname.startsWith(item.route) : false,
     );
@@ -226,7 +217,11 @@ export default function Sidebar({ children }: SidebarProps) {
 
                 {/* Location + Franchise selectors - bottom of sidebar */}
                 <div className="flex flex-col gap-1.5 border-t border-faintWhite pt-3 pb-3 flex-shrink-0">
-                    <LocationSelector isExpanded={isExpanded} />
+                    {/* <LocationSelector
+                        isExpanded={isExpanded}
+                        shellOpen={mobileExpanded}
+                        onOpenChange={setLocationSelectOpen}
+                    /> */}
                     <FranchiseSelector
                         isExpanded={isExpanded}
                         onOpenChange={setFranchiseSelectOpen}
@@ -277,7 +272,11 @@ export default function Sidebar({ children }: SidebarProps) {
                     })}
                 </div>
                 <div className="flex flex-col gap-2 border-t border-faintWhite pt-3 pb-6">
-                    <LocationSelector isExpanded={true} />
+                    <LocationSelector
+                        isExpanded={true}
+                        shellOpen={mobileExpanded}
+                        onOpenChange={setLocationSelectOpen}
+                    />
                     <FranchiseSelector
                         isExpanded={true}
                         shellOpen={mobileExpanded}

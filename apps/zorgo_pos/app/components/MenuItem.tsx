@@ -5,7 +5,7 @@ import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openItemCustomizationModal } from "./ModalMounter";
 import { InventoryStore, MenuStore } from "@zorgo/universal";
-import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
+import type { ForecastItem } from "@zorgo/universal";
 import { VariantPriceLabel } from "./VariantPriceLabel";
 
 /** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */

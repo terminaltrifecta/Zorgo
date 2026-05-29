@@ -99,7 +99,14 @@ export async function getOrCreateCustomerID(
 	}
 
 	if (customerId) {
-		updateAllowMarketing(customer, supabase);
+		supabase
+			.from("customers")
+			.update({ allow_marketing: customer.allow_marketing ?? false })
+			.eq("customer_id", customerId)
+			.then(({ error }: { error: import("@supabase/supabase-js").PostgrestError | null }) => {
+				if (error)
+					console.error("[CUSTOMER] Failed to update allow_marketing:", error);
+			});
 		return customerId;
 	}
 

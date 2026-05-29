@@ -1,17 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LocationStore, InventoryStore, supabase } from "@zorgo";
+import { LocationStore, InventoryStore, fetchLocationIngredients } from "@zorgo";
+import type { FranchiseIngredient } from "@zorgo/universal/interfaces";
 import { openIngredientModal, openAddIngredientModal } from "@/components/ModalMounter";
-import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { StockCard } from "@/components/inventory/StockCard";
-
-interface FranchiseIngredient {
-	id: number;
-	name: string;
-	zorgo_ingredient_id: number;
-}
 
 export default function IngredientsPage() {
 	const franchiseId = LocationStore((s) => s.franchiseId);
@@ -29,33 +23,21 @@ export default function IngredientsPage() {
 			setLoading(false);
 			return;
 		}
+		let cancelled = false;
 		(async () => {
 			setLoading(true);
-			const { data: liRows } = await supabase
-				.from("location_ingredients")
-				.select("ingredient_id")
-				.eq("location_id", selectedLocation.location_id);
-			const trackedIds = new Set((liRows ?? []).map((r: any) => r.ingredient_id));
-
-			const { data } = await supabase
-				.from("ingredients")
-				.select("id, zorgo_ingredient_id, zorgo_ingredients(name)")
-				.eq("franchise_id", franchiseId)
-				.order("id", { ascending: true });
-
-			if (data) {
-				setIngredients(
-					data
-						.filter((row: any) => trackedIds.has(row.id))
-						.map((row: any) => ({
-							id: row.id,
-							name: row.zorgo_ingredients?.name ?? `Ingredient ${row.id}`,
-							zorgo_ingredient_id: row.zorgo_ingredient_id,
-						})),
-				);
+			const rows = await fetchLocationIngredients({
+				franchiseId,
+				locationId: selectedLocation.location_id,
+			});
+			if (!cancelled) {
+				setIngredients(rows);
+				setLoading(false);
 			}
-			setLoading(false);
 		})();
+		return () => {
+			cancelled = true;
+		};
 	}, [franchiseId, selectedLocation?.location_id, ingredientListVersion]);
 
 	useEffect(() => {
@@ -83,25 +65,32 @@ export default function IngredientsPage() {
 		return set;
 	}, [analytics]);
 
-	if (loading) return <div className="p-8">Loading...</div>;
+	if (loading) return <div className="p-8 text-white/60">Loading...</div>;
 
 	return (
 		<div className="mx-auto w-full h-full min-h-screen p-8 flex flex-col gap-8">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
-				<div className="text-4xl font-black">Manage Ingredients</div>
-				<Button
+				<div>
+					<div className="text-4xl font-black text-white">Manage Ingredients</div>
+					<p className="mt-2 text-sm text-white/60 max-w-xl">
+						Link ingredients from the Zorgo catalog to track stock at{" "}
+						{selectedLocation?.name ?? "your location"}.
+					</p>
+				</div>
+				<button
+					type="button"
 					onClick={() => openAddIngredientModal()}
-					className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition"
+					className="inline-flex items-center gap-2 self-start rounded-xl bg-white px-4 py-3 text-sm font-semibold text-primaryBg hover:bg-faintWhite transition"
 				>
-					<div className="text-lg">Add Ingredient</div>
-					<Plus strokeWidth={3} />
-				</Button>
+					Link ingredient
+					<Plus className="h-4 w-4" strokeWidth={3} />
+				</button>
 			</div>
 
 			{ingredients.length === 0 ? (
-				<div className="py-12 text-center text-muted-foreground">
+				<div className="py-12 text-center text-white/60">
 					{selectedLocation
-						? `No ingredients tracked at ${selectedLocation.name} yet. Click "Add Ingredient" to get started.`
+						? `No ingredients tracked at ${selectedLocation.name} yet. Use "Link ingredient" to pick from the catalog.`
 						: "Select a location to manage ingredients."}
 				</div>
 			) : (
