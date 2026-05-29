@@ -40,6 +40,7 @@ import {
 import PermissionPage from "./pages/PermissionPage";
 
 // page imports
+import OverviewPage from "./pages/OverviewPage";
 import AccountPage from "./pages/AccountPage";
 import MenuPage from "./pages/MenuPage";
 import PromotionsPage from "./pages/PromotionsPage";
@@ -54,7 +55,7 @@ const pages = [
     {
         name: "Overview",
         icon: <HomeIcon color="white" strokeWidth={2} width={30} height={30} />,
-        component: <PageOne />,
+        component: <OverviewPage />,
     },
 
     {

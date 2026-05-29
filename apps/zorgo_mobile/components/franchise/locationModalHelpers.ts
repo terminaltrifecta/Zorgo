@@ -13,6 +13,8 @@ export const LOCATION_DAYS = [
 
 export type LocationDay = (typeof LOCATION_DAYS)[number];
 
+type LocationDayTimeKey = `${LocationDay}_open` | `${LocationDay}_close`;
+
 export function normalizeTimeForInput(
     timeValue: string | null | undefined,
 ): string {
@@ -91,17 +93,15 @@ export function normalizeLocationTimesForDatabase(
 ): Partial<Location> {
     const normalized = { ...location };
     for (const day of LOCATION_DAYS) {
-        const openKey = `${day}_open` as keyof Location;
-        const closeKey = `${day}_close` as keyof Location;
+        const openKey = `${day}_open` as LocationDayTimeKey;
+        const closeKey = `${day}_close` as LocationDayTimeKey;
         if (normalized[openKey]) {
-            normalized[openKey] = normalizeTimeForDatabase(
-                normalized[openKey] as string,
-            ) as Location[typeof openKey];
+            normalized[openKey] =
+                normalizeTimeForDatabase(normalized[openKey]) ?? undefined;
         }
         if (normalized[closeKey]) {
-            normalized[closeKey] = normalizeTimeForDatabase(
-                normalized[closeKey] as string,
-            ) as Location[typeof closeKey];
+            normalized[closeKey] =
+                normalizeTimeForDatabase(normalized[closeKey]) ?? undefined;
         }
     }
     return normalized;
