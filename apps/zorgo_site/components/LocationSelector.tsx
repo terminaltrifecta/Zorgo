@@ -24,6 +24,7 @@ const DURATION = 0.2;
 export function LocationSelector({ isExpanded, shellOpen, onOpenChange }: Props) {
     const [selectOpen, setSelectOpen] = useState(false);
     const locations = LocationStore((s) => s.locations);
+    const franchiseId = LocationStore((s) => s.franchiseId);
     const selected = LocationStore((s) => s.selectedLocation);
     const setSelectedLocation = LocationStore((s) => s.setSelectedLocation);
 
@@ -34,14 +35,23 @@ export function LocationSelector({ isExpanded, shellOpen, onOpenChange }: Props)
         }
     }, [shellOpen, onOpenChange]);
 
-    const real = locations.filter((l) => l.location_id !== 0);
+    const filteredLocations =
+        franchiseId != null
+            ? locations.filter((loc) => loc.franchise_id === franchiseId)
+            : locations;
+    const real = filteredLocations.filter((l) => l.location_id !== 0);
     const fallback = real[0];
     if (!fallback) return null;
 
-    const value = selected
-        ? String(selected.location_id)
+    const validatedSelected =
+        selected?.location_id &&
+        (franchiseId == null || selected.franchise_id === franchiseId)
+            ? selected
+            : null;
+    const value = validatedSelected
+        ? String(validatedSelected.location_id)
         : String(fallback.location_id);
-    const label = selected?.name ?? fallback.name ?? "Location";
+    const label = validatedSelected?.name ?? fallback.name ?? "Location";
 
     return (
         <div className="px-2">
