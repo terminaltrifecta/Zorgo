@@ -190,12 +190,13 @@ export function OrderInfoContent({ order }: { order: Order }) {
             confirm: {
                 handle: () => voidOrder(order.order_id).catch(() => {}),
                 text: "Void Order",
-                closeAllOnPress: true,
+                variant: "destructive",
+                dismissMode: "close",
             },
             reject: {
                 handle: () => {},
                 text: "Never mind",
-                closeAllOnPress: false,
+                dismissMode: "back",
             },
         });
     };

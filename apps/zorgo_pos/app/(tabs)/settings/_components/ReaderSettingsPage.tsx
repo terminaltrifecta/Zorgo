@@ -62,8 +62,8 @@ const ReaderSettingsPage = () => {
 					openConfirmationModal({
 						header: "Disconnect reader?",
 						description: "This will disable card payments until reconnected.",
-						confirm: { handle: () => disconnectReader(terminal), text: "Disconnect", closeAllOnPress: true },
-						reject: { handle: () => {}, text: "Cancel", closeAllOnPress: true },
+						confirm: { handle: () => disconnectReader(terminal), text: "Disconnect", variant: "destructive", dismissMode: "close" },
+						reject: { handle: () => {}, text: "Cancel", dismissMode: "close" },
 					});
 				}}
 				onReboot={() => rebootReader(terminal)}

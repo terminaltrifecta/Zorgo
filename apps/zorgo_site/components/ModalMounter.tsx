@@ -25,14 +25,8 @@ import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/componen
 import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthDetailModal";
 import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
+import { ConfirmationModalProps } from "@zorgo/universal/types/props";
 import { cn } from "@/lib/utils";
-
-interface ConfirmationModalProps {
-    title: string;
-    description: string;
-    confirmLabel: string;
-    onConfirm: () => void | Promise<void>;
-}
 
 interface RuleModalProps {
     modificationType?: "item" | "variant" | "category";

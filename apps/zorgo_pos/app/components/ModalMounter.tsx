@@ -280,7 +280,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 		header: "Better offer available",
 		subtitle: promotion.name,
 		description: current ? `Replaces: ${current.name}` : undefined,
-		badge:
+		callout:
 			savingsCents > 0 ? `Save $${(savingsCents / 100).toFixed(2)}` : undefined,
 		buttonLayout: "column",
 		confirm: {
@@ -288,7 +288,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 				CartStore.getState().applyOrderPromotion(promotion);
 			},
 			text: "Apply promotion",
-			closeAllOnPress: false,
+			dismissMode: "back",
 		},
 		reject: {
 			handle: () => {
@@ -297,7 +297,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 				}
 			},
 			text: "No thanks",
-			closeAllOnPress: false,
+			dismissMode: "back",
 		},
 	});
 }

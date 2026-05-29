@@ -30,7 +30,8 @@
       "Bash(pnpm list:*)",
       "Bash(pnpm exec opennextjs-cloudflare:*)",
       "Bash(npx tsc *)",
-      "Bash(pnpm tsc *)"
+      "Bash(pnpm tsc *)",
+      "WebSearch"
     ],
     "deny": []
   }
