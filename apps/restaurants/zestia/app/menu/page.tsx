@@ -6,6 +6,7 @@ import { Category, Location, MenuItem } from "@zorgo/universal/interfaces"
 import LocationSelectionPopup from "@/components/LocationSelectionPopup";
 import ItemCard from "./components/ItemCard";
 import { useRouter } from "next/navigation";
+import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs";
 const MENU_FALLBACK_IMAGE = "/images/menu.png";
 
 
@@ -69,7 +70,7 @@ function Menu({ categories, items }: { categories: Category[], items: MenuItem[]
                                             img={item.image_path || MENU_FALLBACK_IMAGE}
                                             ingredients={item.description || ""}
                                             onClick={() => {
-                                                router.push(`/menu/${item.base_item_id}`);
+                                                router.push(`/menu/${menuItemNameToSlug(item.name)}`);
                                             }}
                                             className="w-full h-full"
                                         />

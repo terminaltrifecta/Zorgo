@@ -622,6 +622,43 @@ function buildMenu(
 	components: Component[],
 	rules: Rule[],
 ): Menu {
+	const mergeRulesByPriority = (...ruleGroups: Rule[][]): Rule[] => {
+		const merged: Rule[] = [];
+		const seenRuleIds = new Set<number>();
+
+		for (const ruleGroup of ruleGroups) {
+			for (const rule of ruleGroup) {
+				const ruleId = rule.rule_id;
+				if (ruleId != null) {
+					if (seenRuleIds.has(ruleId)) continue;
+					seenRuleIds.add(ruleId);
+				}
+				merged.push(rule);
+			}
+		}
+
+		return merged;
+	};
+
+	const categoryRulesById = new Map<number, Rule[]>(
+		categories.map((category) => [
+			category.category_id,
+			rules.filter((rule) => rule.category_id === category.category_id),
+		]),
+	);
+	const baseItemRulesById = new Map<number, Rule[]>(
+		baseItems.map((baseItem) => [
+			baseItem.base_item_id,
+			rules.filter((rule) => rule.base_item_id === baseItem.base_item_id),
+		]),
+	);
+	const itemRulesById = new Map<number, Rule[]>(
+		items.map((item) => [
+			item.item_id,
+			rules.filter((rule) => rule.item_id === item.item_id),
+		]),
+	);
+
 	const menu: Menu = {
 		items: [],
 		categories: [],
@@ -631,6 +668,10 @@ function buildMenu(
 
 	menu.items = baseItems.map((baseItem) => ({
 		...baseItem,
+		rules: mergeRulesByPriority(
+			baseItemRulesById.get(baseItem.base_item_id) ?? [],
+			categoryRulesById.get(baseItem.category_id) ?? [],
+		),
 		variants: items
 			.filter((item) => item.base_item_id === baseItem.base_item_id)
 			.map((item) => ({
@@ -638,9 +679,12 @@ function buildMenu(
 				components: components.filter(
 					(component) => component.item_id === item.item_id,
 				),
-				rules: rules.filter((rule) => rule.item_id === item.item_id),
+				rules: mergeRulesByPriority(
+					itemRulesById.get(item.item_id) ?? [],
+					baseItemRulesById.get(baseItem.base_item_id) ?? [],
+					categoryRulesById.get(baseItem.category_id) ?? [],
+				),
 			})),
-		rules: rules.filter((rule) => rule.base_item_id === baseItem.base_item_id),
 	}));
 
 	menu.categories = categories.map((category) => ({
