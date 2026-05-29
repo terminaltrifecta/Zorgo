@@ -3,20 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@headlessui/react";
 import { Loader2, Trash2 } from "lucide-react";
-import { InventoryStore, supabase } from "@zorgo";
+import { fetchItemRecipe, saveItemRecipe } from "@zorgo";
+import type { ItemRecipeRow, RecipeComponentChoice } from "@zorgo/universal/interfaces";
 import { AIGuessServings } from "./AIGuessServings";
-
-interface RecipeRow {
-	componentId: number;
-	componentName: string;
-	servingsPerItem: number;
-}
-
-interface ComponentChoice {
-	id: number;
-	name: string;
-	prep_ahead: boolean;
-}
+import { ServingsHelpInfo } from "./ServingsHelpInfo";
 
 interface Props {
 	itemId: number | undefined;
@@ -28,9 +18,9 @@ const FIELD =
 	"w-full rounded-xl bg-lighterBg border-2 border-transparent p-3 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors";
 
 export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
-	const [rows, setRows] = useState<RecipeRow[]>([]);
-	const [originalRows, setOriginalRows] = useState<RecipeRow[]>([]);
-	const [choices, setChoices] = useState<ComponentChoice[]>([]);
+	const [rows, setRows] = useState<ItemRecipeRow[]>([]);
+	const [originalRows, setOriginalRows] = useState<ItemRecipeRow[]>([]);
+	const [choices, setChoices] = useState<RecipeComponentChoice[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -47,27 +37,12 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 		let cancelled = false;
 		(async () => {
 			setLoading(true);
-			const [recipeRes, componentsRes] = await Promise.all([
-				supabase
-					.from("item_components")
-					.select("component_id, servings_per_item, components(id, name)")
-					.eq("item_id", itemId),
-				supabase
-					.from("components")
-					.select("id, name, prep_ahead")
-					.eq("franchise_id", franchiseId)
-					.order("name"),
-			]);
+			const { rows: loadedRows, choices: loadedChoices } =
+				await fetchItemRecipe({ itemId, franchiseId });
 			if (cancelled) return;
-
-			const built: RecipeRow[] = (recipeRes.data ?? []).map((r: any) => ({
-				componentId: r.component_id,
-				componentName: r.components?.name ?? `#${r.component_id}`,
-				servingsPerItem: Number(r.servings_per_item) || 0,
-			})).sort((a: RecipeRow, b: RecipeRow) => a.componentName.localeCompare(b.componentName));
-			setRows(built);
-			setOriginalRows(built);
-			setChoices((componentsRes.data ?? []) as ComponentChoice[]);
+			setRows(loadedRows);
+			setOriginalRows(loadedRows);
+			setChoices(loadedChoices);
 			setLoading(false);
 		})();
 		return () => {
@@ -120,12 +95,12 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 		if (!itemId) return;
 		const invalid = rows.find((r) => !(r.servingsPerItem > 0));
 		if (invalid) {
-			setError(`${invalid.componentName} needs a positive servings value.`);
+			setError(`${invalid.componentName} needs a positive amount.`);
 			return;
 		}
 		setSaving(true);
 		setError(null);
-		const result = await InventoryStore.getState().saveItemRecipe({
+		const result = await saveItemRecipe({
 			itemId,
 			rows: rows.map((r) => ({
 				componentId: r.componentId,
@@ -152,11 +127,15 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 
 	return (
 		<div className="grid gap-4">
-			<div className="flex items-baseline justify-between gap-3 flex-wrap">
-				<h2 className="font-bold text-xl">Recipe</h2>
-				<p className="text-xs text-white/50 max-w-md text-right">
-					Components consumed by one {itemName || "item"}. Default is 1 serving each;
-					nudging will refine these from real depletion data.
+			<div className="grid gap-2">
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+					<h2 className="font-bold text-xl">Inventory recipe</h2>
+					<ServingsHelpInfo variant="dark" iconOnly />
+				</div>
+				<p className="text-sm text-white/60">
+					How much of each prep component one {itemName || "item"} uses. Enter your
+					portion count per component below — start at{" "}
+					<strong className="font-semibold text-white/80">1</strong> if unsure.
 				</p>
 			</div>
 
@@ -167,7 +146,11 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 			) : (
 				<>
 					{rows.length === 0 ? (
-						<p className="text-sm text-white/60">No components yet — add one below.</p>
+						<p className="text-sm text-white/60">
+							No components linked yet. Add a component below — orders won&apos;t deduct
+							inventory until this recipe is saved and the component is tracked at your
+							location.
+						</p>
 					) : (
 						<div className="grid gap-2">
 							{rows.map((r) => (
@@ -177,7 +160,9 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 								>
 									<div className="flex-1 min-w-0 pt-1">
 										<p className="text-sm font-medium text-white truncate">{r.componentName}</p>
-										<p className="text-[11px] text-white/50">servings per {itemName || "item"}</p>
+										<p className="text-[11px] text-white/50">
+											portions per {itemName || "item"}
+										</p>
 									</div>
 									<input
 										type="number"
@@ -185,6 +170,7 @@ export function RecipeEditor({ itemId, itemName, franchiseId }: Props) {
 										step="any"
 										value={r.servingsPerItem}
 										onChange={(e) => handleServingsChange(r.componentId, e.target.value)}
+										aria-label={`${r.componentName} servings per item`}
 										className="w-20 rounded-lg bg-darkerBg border border-faintWhite/40 p-2 text-white text-right tabular-nums text-sm outline-none focus:border-faintWhite"
 									/>
 									<AIGuessServings

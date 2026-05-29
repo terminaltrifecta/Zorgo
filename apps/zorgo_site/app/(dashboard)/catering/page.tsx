@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { AuthStore, ComponentIngredientStore, LocationStore, MenuStore } from "@zorgo";
+import { AuthStore, InventoryStore, LocationStore, MenuStore } from "@zorgo";
 import { Button } from "@headlessui/react";
 import { Plus } from "lucide-react";
 import { openItemModal } from "@/components/ModalMounter";
@@ -25,7 +25,7 @@ export default function MenuPage() {
     // Ensure MenuStore uses the authenticated franchise (MenuStore is persisted and may rehydrate stale ids)
     MenuStore.getState().setFranchiseId(franchiseId);
     MenuStore.getState().start();
-    ComponentIngredientStore.getState().start();
+    InventoryStore.getState().loadComponents();
   }, [franchiseId]);
 
   const cateringCategory = useMemo(

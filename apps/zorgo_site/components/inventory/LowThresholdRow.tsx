@@ -14,8 +14,9 @@ interface Props {
 	gramsPerUnit: number | null;
 }
 
-const FIELD = "bg-white text-neutral-900 border-neutral-300 placeholder:text-neutral-500 h-9";
-const SAVE_BTN = "bg-neutral-900 text-white hover:bg-neutral-800 h-9 px-4";
+const FIELD =
+	"rounded-xl bg-lighterBg border-2 border-transparent text-white placeholder:text-white/40 focus:border-faintWhite h-9";
+const SAVE_BTN = "bg-white text-primaryBg hover:opacity-90 h-9 px-4";
 
 export function LowThresholdRow({ locationId, referenceType, referenceId, displayUnit, gramsPerUnit }: Props) {
 	const [grams, setGrams] = useState<number | null>(null);
@@ -79,8 +80,8 @@ export function LowThresholdRow({ locationId, referenceType, referenceId, displa
 	return (
 		<div className="flex flex-col gap-2">
 			<div className="flex items-center justify-between">
-				<p className="text-sm font-medium text-neutral-900">Custom low threshold</p>
-				<p className="text-xs text-neutral-500">{grams && grams > 0 ? "Custom" : "Auto"}</p>
+				<p className="text-sm font-medium text-white">Custom low threshold</p>
+				<p className="text-xs text-white/50">{grams && grams > 0 ? "Custom" : "Auto"}</p>
 			</div>
 			<div className="flex gap-2">
 				<div className="relative flex-1">
@@ -93,7 +94,7 @@ export function LowThresholdRow({ locationId, referenceType, referenceId, displa
 						min={0}
 						step="any"
 					/>
-					<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-neutral-500">
+					<span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-white/50">
 						{unit}
 					</span>
 				</div>
@@ -102,8 +103,8 @@ export function LowThresholdRow({ locationId, referenceType, referenceId, displa
 				</Button>
 			</div>
 			{error
-				? <p className="text-xs text-red-500">{error}</p>
-				: <p className="text-xs text-neutral-500">Empty means we calculate from your restock history.</p>}
+				? <p className="text-xs text-red-400">{error}</p>
+				: <p className="text-xs text-white/50">Empty means we calculate from your restock history.</p>}
 		</div>
 	);
 }

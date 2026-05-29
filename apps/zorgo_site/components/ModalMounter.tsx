@@ -45,6 +45,8 @@ interface PromoMessageModalProps {
     message: MessageResult;
 }
 
+const LIGHT_MODAL_TYPES = new Set<string>([]);
+
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     ITEM_MODAL: ItemModal,
     ITEM_VARIANT_MODAL: ItemVariantModal,
@@ -189,6 +191,8 @@ export function ModalMounter() {
         currentModal?.type === "DEVICE_HEALTH_DETAIL_MODAL" ||
         currentModal?.type === "DEVICE_HEALTH_BUCKET_MODAL" ||
         currentModal?.type === "SYSTEM_ERROR_MODAL";
+    const isLightModal =
+        currentModal?.type != null && LIGHT_MODAL_TYPES.has(currentModal.type);
 
     if (!isOpen) return null;
 
@@ -226,7 +230,9 @@ export function ModalMounter() {
                                 "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
                                 isDevMetricModal
                                     ? "bg-backgroundBlack text-white border border-white/15"
-                                    : "bg-card text-card-foreground",
+                                    : isLightModal
+                                      ? "bg-card text-card-foreground"
+                                      : "bg-primaryBg text-white border-2 border-faintWhite",
                             )}
                         >
                             {Component && currentModal && (

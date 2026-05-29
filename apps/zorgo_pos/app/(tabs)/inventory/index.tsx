@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { twMerge } from "tailwind-merge";
 
 import { InventoryStore, useLocationStore } from "@zorgo/universal";
-import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
+import type { ForecastItem } from "@zorgo/universal";
 import { CorrectionSheet } from "./components/CorrectionSheet";
 
 const STATUS = {
@@ -14,36 +14,40 @@ const STATUS = {
 	green: { bg: "bg-emerald-500/20", text: "text-emerald-400", label: "OK" },
 } as const;
 
+const STATUS_ORDER: Record<ForecastItem["status"], number> = { red: 0, yellow: 1, green: 2 };
+
 export default function InventoryScreen() {
 	const [selectedItem, setSelectedItem] = useState<ForecastItem | null>(null);
 
 	const forecast = InventoryStore((s) => s.forecast);
 	const stock = InventoryStore((s) => s.stock);
-	const forecastLoading = InventoryStore((s) => s.forecastLoading);
-	const stockLoading = InventoryStore((s) => s.stockLoading);
+	const loading = InventoryStore((s) => s.loading);
 	const locationId = useLocationStore((s) => s.selectedLocation?.location_id);
 	const franchiseId = useLocationStore((s) => s.franchiseId);
 
 	const items = useMemo(() => {
 		const fromForecast = forecast.filter((f) => f.referenceType === "component");
-		if (fromForecast.length > 0) return fromForecast;
-		return stock
-			.filter((s) => s.referenceType === "component")
-			.map((s): ForecastItem => ({
-				referenceId: s.referenceId,
-				referenceType: "component",
-				name: s.name,
-				currentStock: s.currentQuantity,
-				displayUnit: s.displayUnit ?? null,
-				gramsPerUnit: null,
-				hoursUntilEmpty: null,
-				comfortableLevel: null,
-				restockCount: 0,
-				status: s.currentQuantity <= s.lowThreshold ? "red" : "green",
-			}));
+		const base =
+			fromForecast.length > 0
+				? fromForecast
+				: stock
+						.filter((s) => s.referenceType === "component")
+						.map((s): ForecastItem => ({
+							referenceId: s.referenceId,
+							referenceType: "component",
+							name: s.name,
+							currentStock: s.currentQuantity,
+							displayUnit: s.displayUnit ?? null,
+							gramsPerUnit: null,
+							hoursUntilEmpty: null,
+							comfortableLevel: null,
+							restockCount: 0,
+							status: s.currentQuantity <= s.lowThreshold ? "red" : "green",
+						}));
+		return [...base].sort((a, b) => (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3));
 	}, [forecast, stock]);
 
-	const isLoading = (forecastLoading || stockLoading) && items.length === 0;
+	const isLoading = loading && items.length === 0;
 
 	const renderItem = useCallback(({ item }: { item: ForecastItem }) => {
 		const s = STATUS[item.status] ?? STATUS.green;
@@ -87,6 +91,10 @@ export default function InventoryScreen() {
 					renderItem={renderItem}
 					contentContainerStyle={{ paddingTop: 4 }}
 					className="flex-1"
+					initialNumToRender={12}
+					maxToRenderPerBatch={10}
+					windowSize={11}
+					removeClippedSubviews
 				/>
 			)}
 

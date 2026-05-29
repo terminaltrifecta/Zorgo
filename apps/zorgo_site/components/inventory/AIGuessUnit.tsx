@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { InventoryStore } from "@zorgo";
+import { estimateUnit } from "@zorgo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Sparkles } from "lucide-react";
@@ -19,7 +19,8 @@ interface Props {
 	className?: string;
 }
 
-const FIELD = "bg-white text-neutral-900 border-neutral-300 placeholder:text-neutral-500";
+const FIELD =
+	"rounded-xl bg-lighterBg border-2 border-transparent text-white placeholder:text-white/40 focus:border-faintWhite";
 
 export function AIGuessUnit({
 	itemName,
@@ -38,7 +39,7 @@ export function AIGuessUnit({
 		setBusy(true);
 		setError(null);
 		setCandidates([]);
-		const res = await InventoryStore.getState().estimateUnit({
+		const res = await estimateUnit({
 			name: itemName.trim(),
 			packaging: packaging.trim(),
 		});
@@ -54,9 +55,9 @@ export function AIGuessUnit({
 
 	return (
 		<div
-			className={`flex flex-col gap-1.5 rounded-md bg-violet-50 border border-violet-100 p-2 ${className ?? ""}`}
+			className={`flex flex-col gap-1.5 rounded-xl border border-violet-500/30 bg-violet-950/30 p-2 ${className ?? ""}`}
 		>
-			<label className="text-[11px] font-medium text-violet-900 flex items-center gap-1">
+			<label className="text-[11px] font-medium text-violet-200 flex items-center gap-1">
 				<Sparkles className="h-3 w-3" /> Guess with AI
 			</label>
 			<div className="flex gap-1.5">
@@ -76,7 +77,7 @@ export function AIGuessUnit({
 				<Button
 					size="sm"
 					type="button"
-					className="h-8 px-2 bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-60"
+					className="h-8 px-2 bg-violet-600 text-white hover:bg-violet-500 disabled:opacity-60"
 					disabled={busy || !packaging.trim()}
 					onClick={handleGuess}
 				>
@@ -96,7 +97,7 @@ export function AIGuessUnit({
 								className={`text-[11px] rounded-full px-2 py-0.5 border transition-colors ${
 									active
 										? "bg-violet-600 text-white border-violet-600"
-										: "bg-white text-violet-800 border-violet-300 hover:bg-violet-100"
+										: "bg-lighterBg text-violet-200 border-violet-500/40 hover:bg-violet-950/50"
 								}`}
 							>
 								{c.unitName} · {c.gramsPerUnit}g
@@ -105,7 +106,7 @@ export function AIGuessUnit({
 					})}
 				</div>
 			)}
-			{error && <p className="text-[11px] text-red-600">{error}</p>}
+			{error && <p className="text-[11px] text-red-400">{error}</p>}
 		</div>
 	);
 }

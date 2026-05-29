@@ -11,7 +11,8 @@ import {
 } from "@headlessui/react";
 import { Loader2, PlusIcon, Search, X } from "lucide-react";
 import type { Component } from "@zorgo";
-import { ComponentIngredientStore, LocationStore, supabase } from "@zorgo";
+import { InventoryStore } from "@zorgo";
+import { ServingsHelpInfo } from "@/components/inventory/ServingsHelpInfo";
 
 /* -------------------------------------------------------------------------- */
 /*                                   Types                                    */
@@ -34,8 +35,8 @@ interface ComponentPickerProps {
 }
 
 export function ComponentPicker({ components, onChange }: ComponentPickerProps) {
-  const allComponents = ComponentIngredientStore((state) => state.components);
-  const componentTypes = ComponentIngredientStore((state) => state.componentTypes);
+  const allComponents = InventoryStore((state) => state.components);
+  const componentTypes = InventoryStore((state) => state.componentTypes);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
 
@@ -60,29 +61,18 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
     if (isCreateOption(option)) {
       setCreating(true);
       try {
-        const franchiseId = LocationStore.getState().franchiseId;
-        const defaultTypeId = componentTypes[0]?.id ?? null;
+        // addComponent inserts the row and adds it to the shared catalog,
+        // so it shows up in future searches automatically.
+        const newComponent = await InventoryStore.getState().addComponent({
+          id: 0,
+          name: option.name,
+          component_type_id: componentTypes[0]?.id ?? 0,
+        });
 
-        const { data, error } = await supabase
-          .from("components")
-          .insert({
-            name: option.name,
-            franchise_id: franchiseId,
-            component_type_id: defaultTypeId,
-          })
-          .select()
-          .single();
-
-        if (error || !data) {
-          console.error("[ComponentPicker] Failed to create component:", error);
+        if (!newComponent) {
+          console.error("[ComponentPicker] Failed to create component");
           return;
         }
-
-        const newComponent = data as Component;
-
-        // Push to the global component library so it shows up in future searches
-        const existing = ComponentIngredientStore.getState().components;
-        ComponentIngredientStore.setState({ components: [...existing, newComponent] });
 
         onChange([...components, { ...newComponent, servings_per_item: 1 }]);
       } finally {
@@ -101,11 +91,10 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
 
   const handleServings = (id: number, value: string) => {
     const num = parseFloat(value);
+    if (isNaN(num) || num <= 0) return;
     onChange(
       components.map((c) =>
-        c.id === id
-          ? { ...c, servings_per_item: isNaN(num) ? c.servings_per_item : num }
-          : c,
+        c.id === id ? { ...c, servings_per_item: num } : c,
       ),
     );
   };
@@ -176,6 +165,9 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
         <p className="text-white/40 text-sm">No components added yet.</p>
       ) : (
         <div className="grid gap-2">
+          <div className="flex items-center justify-end gap-2 pr-12">
+            <ServingsHelpInfo variant="dark" />
+          </div>
           {components.map((component) => (
             <div
               key={component.id}
@@ -185,10 +177,9 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
                 {component.name}
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <span className="text-white/50 text-sm">Servings</span>
                 <Input
                   type="number"
-                  min="0"
+                  min="0.1"
                   step="0.5"
                   value={component.servings_per_item ?? 1}
                   onChange={(e) => handleServings(component.id, e.target.value)}

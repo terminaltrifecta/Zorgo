@@ -3,22 +3,17 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
-    BarChart3,
     Receipt,
     Building2,
-    Calendar,
     Package,
     ChefHat,
     HomeIcon,
     Star,
     LeafyGreen,
-    Carrot,
-    Cake,
     Bot,
     TabletSmartphone,
     MenuIcon,
     XIcon,
-    UtensilsCrossed,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -88,6 +83,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const [isMobile, setIsMobile] = useState(false);
     const [mobileExpanded, setMobileExpanded] = useState(false);
     const [franchiseSelectOpen, setFranchiseSelectOpen] = useState(false);
+    const [locationSelectOpen, setLocationSelectOpen] = useState(false);
     const [isRouteLoading, setIsRouteLoading] = useState(false);
     const router = useRouter();
     const pathname = usePathname();
@@ -127,7 +123,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const isExpanded =
         isPinned ||
         (isHovered && !isMobile) ||
-        (!isMobile && franchiseSelectOpen);
+        (!isMobile && (franchiseSelectOpen || locationSelectOpen));
     const activeItem = menuItems.find((item) =>
         pathname ? pathname.startsWith(item.route) : false,
     );
@@ -189,11 +185,10 @@ export default function Sidebar({ children }: SidebarProps) {
                             <button
                                 key={item.route}
                                 onClick={() => setSelectedTab(item.route)}
-                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white flex-shrink-0 ${
-                                    isActive
-                                        ? "bg-lighterBg"
-                                        : "hover:bg-lighterBg"
-                                }`}
+                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white flex-shrink-0 ${isActive
+                                    ? "bg-lighterBg"
+                                    : "hover:bg-lighterBg"
+                                    }`}
                             >
                                 <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
                                     <IconComponent
@@ -206,13 +201,12 @@ export default function Sidebar({ children }: SidebarProps) {
                                 </div>
 
                                 <span
-                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-                                        isExpanded
-                                            ? isActive
-                                                ? "opacity-100"
-                                                : "opacity-50"
-                                            : "opacity-0"
-                                    } `}
+                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${isExpanded
+                                        ? isActive
+                                            ? "opacity-100"
+                                            : "opacity-50"
+                                        : "opacity-0"
+                                        } `}
                                 >
                                     {item.title}
                                 </span>
@@ -223,7 +217,11 @@ export default function Sidebar({ children }: SidebarProps) {
 
                 {/* Location + Franchise selectors - bottom of sidebar */}
                 <div className="flex flex-col gap-1.5 border-t border-faintWhite pt-3 pb-3 flex-shrink-0">
-                    <LocationSelector isExpanded={isExpanded} />
+                    <LocationSelector
+                        isExpanded={isExpanded}
+                        shellOpen={mobileExpanded}
+                        onOpenChange={setLocationSelectOpen}
+                    />
                     <FranchiseSelector
                         isExpanded={isExpanded}
                         onOpenChange={setFranchiseSelectOpen}
@@ -274,7 +272,11 @@ export default function Sidebar({ children }: SidebarProps) {
                     })}
                 </div>
                 <div className="flex flex-col gap-2 border-t border-faintWhite pt-3 pb-6">
-                    <LocationSelector isExpanded={true} />
+                    <LocationSelector
+                        isExpanded={true}
+                        shellOpen={mobileExpanded}
+                        onOpenChange={setLocationSelectOpen}
+                    />
                     <FranchiseSelector
                         isExpanded={true}
                         shellOpen={mobileExpanded}
