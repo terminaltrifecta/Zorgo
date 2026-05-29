@@ -31,6 +31,7 @@ export default function MenuItemPage({
     const router = useRouter();
     const { items } = useMenu();
     const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(null);
+    const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
     const item = items.find((i: MenuItem) => menuItemNameToSlug(i.name) === slug) ?? null;
 
@@ -52,6 +53,25 @@ export default function MenuItemPage({
             return latestMatch ?? item.variants[0] ?? null;
         });
     }, [item]);
+
+    useEffect(() => {
+        const viewport = window.visualViewport;
+        if (!viewport) return;
+
+        const updateKeyboardState = () => {
+            const keyboardHeight = window.innerHeight - viewport.height - viewport.offsetTop;
+            setIsKeyboardOpen(keyboardHeight > 120);
+        };
+
+        updateKeyboardState();
+        viewport.addEventListener("resize", updateKeyboardState);
+        viewport.addEventListener("scroll", updateKeyboardState);
+
+        return () => {
+            viewport.removeEventListener("resize", updateKeyboardState);
+            viewport.removeEventListener("scroll", updateKeyboardState);
+        };
+    }, []);
 
     const {
         workingItem,
@@ -76,7 +96,7 @@ export default function MenuItemPage({
     const imageUrl = resolveImage(item.image_path);
 
     return (
-        <div className=" bg-white relative">
+        <div className={`relative min-h-[100dvh] bg-white ${isKeyboardOpen ? "pb-6" : "pb-[calc(5rem+env(safe-area-inset-bottom))]"}`}>
             <div className="relative w-full h-[400px] bg-gray-100 rounded-2xl overflow-hidden select-none">
                 <Image src={imageUrl} alt={item.name} fill className="object-cover" />
 
@@ -255,7 +275,7 @@ export default function MenuItemPage({
                                 value={workingItem.comments || ""}
                                 onChange={(e) => setWorkingItem({ ...workingItem, comments: e.target.value })}
                                 rows={3}
-                                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-zestia-red-400"
+                                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-base md:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-zestia-red-400"
                             />
                         </Section>
                     </>
@@ -263,7 +283,7 @@ export default function MenuItemPage({
             </div>
 
             {/* Sticky footer */}
-            {selectedVariant && workingItem && (
+            {selectedVariant && workingItem && !isKeyboardOpen && (
                 <Footer
                     workingItem={workingItem}
                     setWorkingItem={setWorkingItem}
@@ -299,8 +319,16 @@ function Footer({
     const router = useRouter();
 
     return (
-        <div className="fixed bottom-0 left-0 right-0 bg-black/40 backdrop-blur-sm h-20 shadow-lg px-4 py-3 z-50">
-            <div className="mx-auto flex items-center gap-3 h-full">
+        <div className="fixed bottom-0 left-0 right-0 h-[calc(5rem+env(safe-area-inset-bottom))] z-50">
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-black/40 backdrop-blur-sm shadow-lg"
+            />
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[env(safe-area-inset-bottom)] bg-black/40"
+            />
+            <div className="relative mx-auto flex items-center gap-3 h-20 px-4 py-3">
                 {/* Quantity */}
                 <QuantityStepper workingItem={workingItem} setWorkingItem={setWorkingItem} />
                 {/* Add to cart */}

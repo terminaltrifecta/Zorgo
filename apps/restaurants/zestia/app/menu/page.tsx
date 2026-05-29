@@ -52,7 +52,7 @@ function Menu({ categories, items }: { categories: Category[], items: MenuItem[]
 
                 return (
                     <div key={category.category_id}>
-                        <div className="text-zestia-red-500 font-extrabold text-[4vh] leading-tight p-12">
+                        <div className="text-zestia-red-500 font-extrabold text-[4vh] leading-tight p-4">
                             {category.name}
                         </div>
                         <div
@@ -68,11 +68,9 @@ function Menu({ categories, items }: { categories: Category[], items: MenuItem[]
                                         <ItemCard
                                             name={item.name}
                                             img={item.image_path || MENU_FALLBACK_IMAGE}
-                                            ingredients={item.description || ""}
                                             onClick={() => {
                                                 router.push(`/menu/${menuItemNameToSlug(item.name)}`);
                                             }}
-                                            className="w-full h-full"
                                         />
                                     </div>
                                 ))

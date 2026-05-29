@@ -1,13 +1,13 @@
 import Image from "next/image"
 
-export default function ItemCard({ name, img, ingredients, onClick, className = "" }) {
+export default function ItemCard({ name, img, onClick }) {
     return (
         <div
             onClick={onClick}
             className={`
-            w-full h-full flex flex-col overflow-clip bg-white border rounded-2xl shadow-xl drop-shadow-lg
-            active:scale-95 active:shadow-md transition-all duration-150 cursor-pointer
-            ${className}
+            w-full h-full flex flex-col overflow-clip bg-white border rounded-2xl shadow-lg
+            active:scale-[0.98] active:translate-y-0.5 active:shadow-none
+            transition-[transform,box-shadow] duration-200 ease-out cursor-pointer
           `}
         >
             {/* image */}

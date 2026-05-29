@@ -1,11 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { LocationSelector, useCart } from '@zorgo-website-core'
 import Button from '../Button'
-
+import LocationSelectionPopup from '../LocationSelectionPopup'
+import { Location } from '@zorgo/universal/interfaces'
+import { useLocation } from '@zorgo-website-core'
+import { MapPin, Cart } from "iconoir-react";
+import { useRouter } from 'next/navigation';
 /*
     { label: 'Food Truck', href: '/food-truck/' },
     { label: 'Delivery', href: '/delivery/' },
@@ -28,7 +32,28 @@ const mobileNavItemClass = `block w-full px-[5%] py-5 ${navItemClass}`
 
 export default function Header() {
     const [menuOpen, setMenuOpen] = useState(false)
+    const [locationOpen, setLocationOpen] = useState(false)
+    const [isCartCountAnimating, setIsCartCountAnimating] = useState(false)
     const { itemCount } = useCart()
+    const { locations, setSelectedLocation } = useLocation(false)
+    const previousItemCountRef = useRef(itemCount)
+    const router = useRouter();
+
+    useEffect(() => {
+        if (previousItemCountRef.current !== itemCount && itemCount > 0) {
+            setIsCartCountAnimating(true)
+            const timeoutId = window.setTimeout(() => {
+                setIsCartCountAnimating(false)
+            }, 180)
+            previousItemCountRef.current = itemCount
+            return () => window.clearTimeout(timeoutId)
+        }
+
+        previousItemCountRef.current = itemCount
+    }, [itemCount])
+
+
+
     const navLinks = [
         ...baseNavLinks,
         { label: itemCount > 0 ? `Cart (${itemCount})` : 'Cart', href: '/cart/' },
@@ -86,9 +111,37 @@ export default function Header() {
                     />
                 </div>
 
-                {/* Mobile hamburger */}
-                <div className="flex items-center gap-2 md:hidden">
-                    <LocationSelector className="shrink-0" />
+                {/* Mobile nav buttons */}
+                <div className="flex items-center gap-2 md:hidden ">
+
+
+                    <button onClick={() => setLocationOpen(true)}>
+                        <MapPin className="text-zestia-red-500" width={32} height={32} strokeWidth={2} />
+                    </button>
+
+
+                    <button
+                        onClick={() => router.push('/cart')}
+                        className="relative"
+                        aria-label={itemCount > 0 ? `Cart with ${itemCount} items` : 'Cart'}
+                    >
+                        <Cart className="text-zestia-red-500" width={32} height={32} strokeWidth={2} />
+                        {itemCount > 0 && (
+                            <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zestia-red-500 text-white text-[10px] leading-[18px] text-center font-semibold transform-gpu transition-transform duration-200 ease-out ${isCartCountAnimating ? 'scale-125' : 'scale-100'}`}>
+                                {itemCount > 99 ? '99+' : itemCount}
+                            </span>
+                        )}
+                    </button>
+
+                    {locationOpen && (
+                        <LocationSelectionPopup
+                            locations={locations}
+                            onSelect={(location: Location) => {
+                                setSelectedLocation(location);
+                                setLocationOpen(false);
+                            }} />
+                    )}
+
                     <button
                         className="text-zestia-red-500 p-2"
                         aria-label="Menu Toggle"
