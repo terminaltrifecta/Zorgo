@@ -1,0 +1,27 @@
+meta {
+  name: 05 Amigos St Clair Shores Customer 218
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{base_url}}/simultaneous-suggestions-and-component-edits
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Zorgo-Api-Key: {{zorgo_api_key}}
+}
+
+body:json {
+  {
+    "customerId": 218,
+    "locationId": 3,
+    "topK": 5,
+    "componentTopK": 3,
+    "currentModificationsByItem": {},
+    "seed": 1005
+  }
+}

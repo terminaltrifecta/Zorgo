@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Any, List, Optional, Dict
+import json
 import logging
 import os
 from io import BytesIO
@@ -267,6 +268,15 @@ class ComponentRecommendationRequest(BaseModel):
     top_k: int = Field(3, ge=1, le=3)
     model: str = Field("32d", description="Component recommender version: 32d or 128d")
 
+
+class SimultaneousSuggestionsRequest(BaseModel):
+    customer_id: str | int = Field(..., description="Customer id or resolved user key")
+    location_id: int = Field(..., gt=0, description="Location ID used for menu-rule scoping")
+    top_k: int = Field(5, ge=1, le=5)
+    component_top_k: int = Field(3, ge=1, le=3)
+    current_modifications_by_item: Any = Field(default_factory=dict)
+    seed: Optional[int] = None
+
 # Mock data for testing
 MOCK_USERS = {}
 MOCK_RECOMMENDATIONS = {
@@ -331,6 +341,7 @@ async def read_root():
         "status": "running",
         "endpoints": [
             "POST /recommendations",
+            "POST /simultaneous-suggestions-and-component-edits",
             "POST /api/v2/phone/initialize-user",
             "POST /api/v2/phone/tinder-swipe", 
             "POST /api/v2/phone/get-recommended-items",
@@ -553,6 +564,53 @@ async def get_component_recommendations_128(req: ComponentRecommendationRequest)
         raise
     except Exception as exc:
         logger.error("128D component recommendation scoring error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post(
+    "/simultaneous-suggestions-and-component-edits",
+    summary="Score item suggestions with positive component edits",
+)
+async def get_simultaneous_suggestions_and_component_edits(req: SimultaneousSuggestionsRequest):
+    try:
+        from app.recommendation.simultaneous_suggestions_and_component_edits import (
+            simultaneous_suggestions_and_component_edits,
+        )
+
+        result = simultaneous_suggestions_and_component_edits(
+            customer_id=req.customer_id,
+            location_id=req.location_id,
+            top_k=req.top_k,
+            component_top_k=req.component_top_k,
+            current_modifications_by_item=req.current_modifications_by_item,
+            seed=req.seed,
+        )
+        compact_size = len(json.dumps(result, separators=(",", ":")).encode("utf-8"))
+        result.setdefault("metadata", {})["estimated_response_bytes"] = compact_size
+        return result
+    except KeyError as exc:
+        if "Unknown user key" in str(exc):
+            empty_result = {
+                "status": "success",
+                "foodspace_dim": os.environ.get("FOODSPACE_DIM", "32"),
+                "customer_id": req.customer_id,
+                "location_id": req.location_id,
+                "top_k": req.top_k,
+                "component_top_k": req.component_top_k,
+                "recommendations": {"top": [], "discover": [], "common": []},
+                "items": [],
+                "metadata": {
+                    "response_style": "compact",
+                    "estimated_response_bytes": 0,
+                },
+                "error": None,
+            }
+            return empty_result
+        raise
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Simultaneous recommendation scoring error: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
 @app.post("/api/v2/phone/initialize-user", summary="Initialize user by phone number")
