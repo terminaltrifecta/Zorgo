@@ -65,8 +65,8 @@ export default function ReceiptsPage() {
 							}
 							className="w-full sm:w-auto capitalize appearance-none rounded-full border border-faintWhite bg-primaryBg px-5 py-3 pr-10 font-semibold shadow-lg cursor-pointer outline-none transition-colors hover:border-white/70 focus:border-white/70"
 						>
-							{Object.values(receiptType).map((type) => (
-								<option key={type} value={type} className="capitalize">
+							{ReceiptType.options.map((type, index) => (
+								<option key={index + type} value={type} className="capitalize">
 									{type}
 								</option>
 							))}
