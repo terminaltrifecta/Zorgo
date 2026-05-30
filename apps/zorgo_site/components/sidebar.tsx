@@ -19,6 +19,7 @@ import {
     MenuIcon,
     XIcon,
     UtensilsCrossed,
+    LayoutGrid,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -74,6 +75,11 @@ export const menuItems = [
         title: "Devices",
         icon: TabletSmartphone,
         route: "/devices",
+    },
+    {
+        title: "Tables",
+        icon: LayoutGrid,
+        route: "/tables",
     },
     {
         title: "Receipts",
@@ -133,7 +139,7 @@ export default function Sidebar({ children }: SidebarProps) {
     );
 
     return (
-        <div className="flex min-h-screen w-full overflow-x-hidden">
+        <div className="flex h-screen w-full overflow-hidden">
             {isRouteLoading ? <DashboardLoading /> : null}
             {/* Sidebar, hidden on mobile*/}
             <div
@@ -294,7 +300,7 @@ export default function Sidebar({ children }: SidebarProps) {
                 )}
             </button>
             {/* Main Content */}
-            <div className="flex-1 min-w-0 w-full lg:ml-[60px]">{children}</div>
+            <div className="flex-1 min-w-0 h-full w-full lg:ml-[60px]">{children}</div>
         </div>
     );
 }

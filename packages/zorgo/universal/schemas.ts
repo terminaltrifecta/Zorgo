@@ -253,7 +253,7 @@ export * from "./diagnosticSchemas";
 export const TableSchema = z.object({
 	location_id: z.number(),
 	table_number: z.number(),
-	label: z.string().optional(),
+	label: z.string().nullish(),
 	capacity: z.number(),
 	shape: z.enum(["rect", "round"]),
 	reservable: z.boolean(),

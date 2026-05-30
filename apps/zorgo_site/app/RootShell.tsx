@@ -11,7 +11,7 @@ export default function RootShell({ children }: { children: React.ReactNode }) {
 
 	return (
 		<>
-			<Navbar />
+			{!isDashboardPage && <Navbar />}
 			{children}
 			{!isDashboardPage && <Footer />}
 		</>

@@ -128,6 +128,9 @@ async function getTables(locationId: number): Promise<Table[]> {
 
 	if (error) throw error;
 
+	console.log("data", JSON.stringify(data, null, 2))
+	console.log("one entry", JSON.stringify(data[0], null, 2))
+
 	const tables = TableSchema.array().parse(data);
 
 	return tables;
