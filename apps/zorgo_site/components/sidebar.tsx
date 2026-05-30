@@ -300,7 +300,7 @@ export default function Sidebar({ children }: SidebarProps) {
                 )}
             </button>
             {/* Main Content */}
-            <div className="flex-1 min-w-0 h-full w-full lg:ml-[60px]">{children}</div>
+            <div className="flex-1 min-h-0 min-w-0 h-full w-full lg:ml-[60px]">{children}</div>
         </div>
     );
 }

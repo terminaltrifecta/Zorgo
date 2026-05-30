@@ -984,3 +984,10 @@ export interface PrinterActionRequest extends PrintRequest {
 	vendor: "star" | "epson";
 	requiredMode: "kitchen" | "register" | "any";
 }
+
+/** Display-agnostic viewport state for any pan/zoom canvas. Center is in world units. */
+export interface EditorView {
+	zoom: number;
+	centerX: number;
+	centerY: number;
+}

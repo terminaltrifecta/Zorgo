@@ -241,7 +241,7 @@ function syncTableAvailability(orders: Order[]) {
 			.map((o) => o.table_number!),
 	);
 	const { tables, updateTable } = useTableStore.getState();
-	tables.forEach((t) => updateTable({ ...t, available: !inUse.has(t.table_number) }));
+	tables.forEach((t, i) => updateTable(i, { available: !inUse.has(t.table_number) }));
 }
 
 

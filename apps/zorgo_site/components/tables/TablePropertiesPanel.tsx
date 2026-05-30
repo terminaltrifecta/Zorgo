@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 interface TablePropertiesPanelProps {
 	table: Table | null;
+	index: number | null;
 	onDelete: () => void;
 }
 
@@ -18,12 +19,12 @@ const inputClass =
 const sectionClass =
 	"flex flex-col gap-4 rounded-2xl border border-white/10 bg-darkerBg/40 p-5";
 
-export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelProps) {
+export function TablePropertiesPanel({ table, index, onDelete }: TablePropertiesPanelProps) {
 	const updateTable = useTableStore((s) => s.updateTable);
 	const tables = useTableStore((s) => s.tables);
 	const [tableNumberError, setTableNumberError] = useState(false);
 
-	if (!table) {
+	if (!table || index === null) {
 		return (
 			<div className="flex flex-1 items-center justify-center">
 				<p className="text-center text-sm text-white/25 select-none">
@@ -33,14 +34,12 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 		);
 	}
 
-	const commit = (updates: Partial<Table>) =>
-		updateTable({ ...table, ...updates });
+	const commit = (updates: Partial<Table>) => updateTable(index, updates);
 
 	const handleTableNumberBlur = (e: React.FocusEvent<HTMLInputElement>) => {
 		const value = parseInt(e.target.value);
 		if (isNaN(value) || value < 1) {
 			e.target.value = String(table.table_number);
-			setTableNumberError(false);
 			return;
 		}
 		const taken = tables.some(
@@ -57,10 +56,7 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 	};
 
 	return (
-		<div
-			key={table.table_number}
-			className="flex flex-col gap-3"
-		>
+		<div key={`${index}-${table.table_number}`} className="flex flex-col gap-3">
 			{/* Appearance */}
 			<section className={sectionClass}>
 				<h3 className="text-xs font-semibold uppercase tracking-widest text-white/40">
@@ -74,7 +70,7 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 								key={shape}
 								onClick={() => commit({ shape })}
 								className={cn(
-									"flex-1 rounded-lg px-4 py-2 text-sm font-semibold capitalize transition-colors",
+									"flex-1 rounded-full px-4 py-2 text-sm font-semibold capitalize transition-colors",
 									table.shape === shape
 										? "bg-white text-primaryBg shadow-lg"
 										: "text-white/70 hover:bg-white/10 hover:text-white",
@@ -88,6 +84,7 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 				<div className="flex flex-col gap-2">
 					<label className="text-sm font-medium text-white/60">Label</label>
 					<input
+						key={table.label}
 						defaultValue={table.label ?? ""}
 						placeholder={`Table ${table.table_number}`}
 						onBlur={(e) => commit({ label: e.target.value || undefined })}
@@ -104,6 +101,7 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 				<div className="flex flex-col gap-2">
 					<label className="text-sm font-medium text-white/60">Capacity</label>
 					<input
+						key={table.capacity}
 						type="number"
 						min={1}
 						defaultValue={table.capacity}
@@ -123,14 +121,12 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 						)}
 					</div>
 					<input
+						key={table.table_number}
 						type="number"
 						min={1}
 						defaultValue={table.table_number}
 						onBlur={handleTableNumberBlur}
-						className={cn(
-							inputClass,
-							tableNumberError && "border-red-500/60",
-						)}
+						className={cn(inputClass, tableNumberError && "border-red-500/60")}
 					/>
 				</div>
 				<ToggleRow
@@ -152,13 +148,15 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 								{field}
 							</label>
 							<input
+								key={table[field]}
 								type="number"
-								min={field === "w" || field === "h" ? 1 : 0}
-								value={table[field]}
-								onChange={(e) => {
+								min={field === "w" || field === "h" ? 1 : undefined}
+								defaultValue={table[field]}
+								onBlur={(e) => {
 									const v = parseInt(e.target.value);
-									if (!isNaN(v) && v >= (field === "w" || field === "h" ? 1 : 0))
-										commit({ [field]: v });
+									const isSize = field === "w" || field === "h";
+									if (!isNaN(v) && (!isSize || v >= 1)) commit({ [field]: v });
+									else e.target.value = String(table[field]);
 								}}
 								className={inputClass}
 							/>
@@ -170,7 +168,7 @@ export function TablePropertiesPanel({ table, onDelete }: TablePropertiesPanelPr
 			{/* Delete */}
 			<button
 				onClick={onDelete}
-				className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/20 bg-red-500/10 py-3 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/20"
+				className="flex w-full items-center justify-center gap-2 rounded-full border border-red-500/20 bg-red-500/10 py-3 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/20"
 			>
 				<Trash2 className="h-4 w-4" />
 				Delete Table

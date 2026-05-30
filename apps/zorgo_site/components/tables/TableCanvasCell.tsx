@@ -10,6 +10,7 @@ type ResizeDirection = "top" | "bottom" | "left" | "right";
 
 interface TableCanvasCellProps {
 	table: Table;
+	index: number;
 	selected: boolean;
 	pixelsPerUnit: number;
 	zoom: number;
@@ -18,6 +19,7 @@ interface TableCanvasCellProps {
 
 export function TableCanvasCell({
 	table,
+	index,
 	selected,
 	pixelsPerUnit,
 	zoom,
@@ -61,16 +63,15 @@ export function TableCanvasCell({
 				moved: false,
 			};
 
-			const onMove = (e: PointerEvent) => {
+			const onMove = (ev: PointerEvent) => {
 				const d = dragRef.current;
 				if (!d) return;
-				const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+				const dist = Math.hypot(ev.clientX - d.startX, ev.clientY - d.startY);
 				if (dist < DRAG_THRESHOLD_PX && !d.moved) return;
 				d.moved = true;
-				updateTable({
-					...table,
-					x: Math.max(0, d.origX + snapDelta(e.clientX - d.startX)),
-					y: Math.max(0, d.origY + snapDelta(e.clientY - d.startY)),
+				updateTable(index, {
+					x: d.origX + snapDelta(ev.clientX - d.startX),
+					y: d.origY + snapDelta(ev.clientY - d.startY),
 				});
 			};
 
@@ -83,7 +84,7 @@ export function TableCanvasCell({
 			window.addEventListener("pointermove", onMove);
 			window.addEventListener("pointerup", onUp);
 		},
-		[table, onSelect, updateTable, snapDelta],
+		[index, table.x, table.y, onSelect, updateTable, snapDelta],
 	);
 
 	const handleResizePointerDown = useCallback(
@@ -101,26 +102,26 @@ export function TableCanvasCell({
 				handle,
 			};
 
-			const onMove = (e: PointerEvent) => {
+			const onMove = (ev: PointerEvent) => {
 				const r = resizeRef.current;
 				if (!r) return;
-				const dx = snapDelta(e.clientX - r.startX);
-				const dy = snapDelta(e.clientY - r.startY);
+				const dx = snapDelta(ev.clientX - r.startX);
+				const dy = snapDelta(ev.clientY - r.startY);
 				let { origX: x, origY: y, origW: w, origH: h } = r;
 
 				if (handle === "top") {
-					y = Math.max(0, r.origY + dy);
+					y = r.origY + dy;
 					h = Math.max(1, r.origH - dy);
 				} else if (handle === "bottom") {
 					h = Math.max(1, r.origH + dy);
 				} else if (handle === "left") {
-					x = Math.max(0, r.origX + dx);
+					x = r.origX + dx;
 					w = Math.max(1, r.origW - dx);
 				} else if (handle === "right") {
 					w = Math.max(1, r.origW + dx);
 				}
 
-				updateTable({ ...table, x, y, w, h });
+				updateTable(index, { x, y, w, h });
 			};
 
 			const onUp = () => {
@@ -132,7 +133,7 @@ export function TableCanvasCell({
 			window.addEventListener("pointermove", onMove);
 			window.addEventListener("pointerup", onUp);
 		},
-		[table, updateTable, snapDelta],
+		[index, table.x, table.y, table.w, table.h, updateTable, snapDelta],
 	);
 
 	return (

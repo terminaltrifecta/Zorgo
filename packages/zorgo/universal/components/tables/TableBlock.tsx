@@ -30,6 +30,7 @@ export function TableBlock({
 				!backgroundColor && "bg-white/15",
 				!textColor && "text-white",
 				table.available === false && "opacity-40",
+				!table.reservable && "opacity-40",
 				className,
 			)}
 			style={{
