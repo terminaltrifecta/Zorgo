@@ -109,9 +109,9 @@ export default function PromotionsPage() {
                                 onPress={() => openPromotionModal(promotion.id)}
                             >
                                 {/* header */}
-                                <View className="p-4 px-6 gap-2 bg-lighterBg border-b border-faintWhite">
+                                <View className="p-4 px-6 gap-2 bg-lighterBg">
                                     {/* name and discount */}
-                                    <View className="flex-row justify-between gap-4">
+                                    <View className="flex-row justify-between gap-4 pl-2">
                                         <Text
                                             className="text-white text-xl font-medium flex-1"
                                             numberOfLines={2}

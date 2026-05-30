@@ -26,11 +26,11 @@ function DeviceListRow({
 }) {
     return (
         <Pressable className="bg-lighterBg rounded-2xl p-6" onPress={onPress}>
-            <View className="flex-row flex-wrap items-center justify-between gap-3">
-                <Text className="text-white text-xl font-medium flex-shrink">
+            <View className="flex-row items-start gap-3">
+                <Text className="flex-1 min-w-0 text-white text-xl font-medium">
                     {device.deviceName || `Device ${device.deviceId}`}
                 </Text>
-                <View className="flex-row items-center gap-3">
+                <View className="shrink-0 flex-row items-center gap-2">
                     <Text className="text-white text-lg bg-lightestBg px-4 py-1 rounded-full font-medium">
                         {formatAppSource(device.appSource)}
                     </Text>
