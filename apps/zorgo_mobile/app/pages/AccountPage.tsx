@@ -33,13 +33,11 @@ export default function AccountPage() {
         }
     };
 
-    // each section of the page
-    const sections = [
-        {
-            // signing out
-            name: "Account",
-            content: (
-                <>
+    return (
+        <View className="gap-10">
+            <View className="gap-2">
+                <Text className="text-white opacity-50 text-xl">Account</Text>
+                <View className="bg-lighterBg rounded-xl p-4 px-6 gap-4">
                     <View className="flex-row items-center gap-2">
                         <UserCircle
                             color="white"
@@ -74,15 +72,12 @@ export default function AccountPage() {
                             Log Out
                         </Text>
                     </Pressable>
-                </>
-            ),
-        },
+                </View>
+            </View>
 
-        // selecting a franchise
-        {
-            name: "Franchise",
-            content:
-                franchises.length > 0 ? (
+            <View className="gap-2">
+                <Text className="text-white opacity-50 text-xl">Franchise</Text>
+                {franchises.length > 0 ? (
                     <Dropdown<Franchise>
                         selected={selectedFranchise}
                         setSelected={(franchise) =>
@@ -98,22 +93,8 @@ export default function AccountPage() {
                     <Text className="text-white/60 text-lg">
                         No franchises available.
                     </Text>
-                ),
-        },
-    ];
-
-    return (
-        <View className="gap-10">
-            {sections.map((section) => (
-                <View className="gap-2" key={section.name}>
-                    <Text className="text-white opacity-50 text-xl">
-                        {section.name}
-                    </Text>
-                    <View className="bg-lighterBg rounded-xl p-4 px-6 gap-4">
-                        {section.content}
-                    </View>
-                </View>
-            ))}
+                )}
+            </View>
         </View>
     );
 }
