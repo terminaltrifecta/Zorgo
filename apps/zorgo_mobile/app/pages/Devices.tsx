@@ -14,6 +14,7 @@ import {
     type ManagedDevice,
 } from "@/components/devices/deviceTypes";
 import { RefreshCw } from "lucide-react-native";
+import { DeviceActivationSection } from "@/components/devices/DeviceActivationSection";
 import { theme } from "../../constants/theme";
 
 function DeviceListRow({
@@ -94,10 +95,13 @@ export default function DevicesPage() {
 
     return (
         <ScrollView
-            className="flex-1 gap-4"
-            contentContainerClassName="gap-8 pb-4"
+            className="flex-1"
+            contentContainerClassName="gap-10 pb-4"
+            showsVerticalScrollIndicator={false}
         >
-            <View className="gap-6">
+            <DeviceActivationSection onApproved={loadDevices} />
+
+            <View className="gap-6 mt-16">
                 <View className="gap-1">
                     <Text className="text-2xl font-semibold tracking-tight text-white">
                         Managed devices

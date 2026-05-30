@@ -31,6 +31,10 @@ export function formatLastSeen(value: string | null): string {
     return date.toLocaleString();
 }
 
+export function normalizeActivationCode(value: string): string {
+    return value.replace(/\s+/g, "").toUpperCase();
+}
+
 export function formatAppSource(value: string | null): string {
     if (!value) {
         return "Unknown";

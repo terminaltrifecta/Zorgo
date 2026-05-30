@@ -45,6 +45,29 @@ export async function grantDeviceAccess(
     }
 }
 
+export async function approveDeviceActivation(
+    activationCode: string,
+    locationId: number,
+): Promise<void> {
+    const token = await getAccessToken();
+    const response = await fetch(
+        `${API_BASE_URL}/device-auth/activate/approve`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ activationCode, locationId }),
+        },
+    );
+    const body = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(body.error ?? `Approval failed (${response.status})`);
+    }
+}
+
 export async function revokeDeviceAccess(
     deviceId: number,
     locationId: number,
