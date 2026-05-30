@@ -13,7 +13,10 @@ import LocationStore, {
     useSetSelectedLocation,
 } from "@zorgo/universal/store/LocationStore";
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
-import type { MetricComparison, MetricResponse } from "@zorgo/universal/schemas";
+import type {
+    MetricComparison,
+    MetricResponse,
+} from "@zorgo/universal/schemas";
 import type { MetricRequestParams } from "@zorgo/universal/store/TelemetryStore";
 import type { FilterPickerOption } from "@/components/overview/FilterPicker";
 import { Dropdown } from "@/components/ui/Dropdown";
@@ -100,8 +103,7 @@ export default function OverviewPage() {
         [timePresetOptions, timePreset],
     );
 
-    const locationIds =
-        selectedLocationId === 0 ? [] : [selectedLocationId];
+    const locationIds = selectedLocationId === 0 ? [] : [selectedLocationId];
 
     const metricBase = useMemo(() => {
         if (!franchiseId) return null;
@@ -217,7 +219,9 @@ export default function OverviewPage() {
             return;
         }
 
-        const location = locations.find((loc) => loc.location_id === locationId);
+        const location = locations.find(
+            (loc) => loc.location_id === locationId,
+        );
         if (location) setSelectedLocation(location);
     };
 
@@ -373,10 +377,7 @@ function TableRankingCard({
     max: number;
 }) {
     const { data, loading } = useMetric(params);
-    const rankings = useMemo(
-        () => tableRowsToRankings(data, max),
-        [data, max],
-    );
+    const rankings = useMemo(() => tableRowsToRankings(data, max), [data, max]);
 
     return (
         <RankingCard
@@ -396,10 +397,12 @@ function tableRowsToRankings(
     if (data?.result.kind !== "table") return [];
 
     const columns = data.result.columns;
-    return data.result.rows.slice(0, max).map((row) => [
-        formatCell(row[0], columns[0]?.dataType),
-        formatCell(row[1], columns[1]?.dataType),
-    ]);
+    return data.result.rows
+        .slice(0, max)
+        .map((row) => [
+            formatCell(row[0], columns[0]?.dataType),
+            formatCell(row[1], columns[1]?.dataType),
+        ]);
 }
 
 interface StatCardProps {
@@ -436,7 +439,9 @@ const StatCard = ({
         <View className="gap-2">
             <View className="flex-row items-center gap-2">
                 <TrendingUp size={20} color="white" strokeWidth={2.5} />
-                <Text className="text-white text-xl font-semibold">{title}</Text>
+                <Text className="text-white text-xl font-semibold">
+                    {title}
+                </Text>
             </View>
             <View className="bg-lighterBg rounded-2xl p-4 px-6 gap-1 border-0 border-white/10">
                 {loading ? (
@@ -486,7 +491,9 @@ const RankingCard = ({
         <View className="gap-2">
             <View className="flex-row items-center gap-2">
                 <ListOrdered size={20} color="white" strokeWidth={2.5} />
-                <Text className="text-white text-xl font-semibold">{title}</Text>
+                <Text className="text-white text-xl font-semibold">
+                    {title}
+                </Text>
             </View>
             <View className="bg-lighterBg rounded-2xl p-4 px-6 gap-1 border-0 border-white/10">
                 <View className="flex-row items-center justify-between opacity-50">

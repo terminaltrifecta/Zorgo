@@ -46,6 +46,7 @@ import MenuPage from "./pages/MenuPage";
 import PromotionsPage from "./pages/PromotionsPage";
 import ComponentsPage from "./pages/ComponentsPage";
 import FranchisePage from "./pages/FranchisePage";
+import DevicesPage from "./pages/Devices";
 import { MenuModalMounter } from "@/components/menu/MenuModalMounter";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
@@ -100,7 +101,7 @@ const pages = [
                 height={30}
             />
         ),
-        component: <PageOne />,
+        component: <DevicesPage />,
     },
 
     /*{

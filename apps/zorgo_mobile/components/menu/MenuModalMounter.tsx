@@ -16,6 +16,7 @@ import { RuleModal } from "./RuleModal";
 import { PromotionModal } from "../promotions/PromotionModal";
 import { ComponentModal } from "../component/ComponentModal";
 import { LocationModal } from "../franchise/LocationModal";
+import { DeviceModal } from "../devices/DeviceModal";
 
 export {
     openCategoryModal,
@@ -30,6 +31,7 @@ export {
     openLocationModal,
     openNewLocationModal,
 } from "../franchise/locationModalHelpers";
+export { openDeviceModal } from "../devices/deviceModalHelpers";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -41,6 +43,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     PROMOTION_MODAL: PromotionModal,
     COMPONENT_MODAL: ComponentModal,
     LOCATION_MODAL: LocationModal,
+    DEVICE_MODAL: DeviceModal,
 };
 
 const APP_MODAL_TYPES = new Set(Object.keys(MODAL_COMPONENTS));

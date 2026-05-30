@@ -92,7 +92,7 @@ export default function BottomModal({
                                 key={index}
                                 className={`flex-row items-center gap-3 p-5 px-4 rounded-xl ${
                                     isCurrentPage
-                                        ? "bg-lighterBg/40"
+                                        ? "bg-lighterBg/70"
                                         : "opacity-50"
                                 }`}
                                 onPress={() => {

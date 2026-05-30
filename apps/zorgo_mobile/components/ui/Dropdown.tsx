@@ -153,7 +153,7 @@ export function Dropdown<T>({
                                         key={index}
                                         className={`flex-row items-center p-5 px-4 rounded-xl ${
                                             selectedOption
-                                                ? "bg-lighterBg/40"
+                                                ? "bg-lighterBg/70"
                                                 : "opacity-50"
                                         }`}
                                         onPress={() => handleSelect(option)}
