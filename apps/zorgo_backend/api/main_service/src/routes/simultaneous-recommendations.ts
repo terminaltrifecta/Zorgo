@@ -300,12 +300,14 @@ router.post("/", async (req, res) => {
 			seed: request.seed,
 		};
 
+		const upstreamStartedAt = Date.now();
 		const response = await fetch(resolveSimultaneousRecommendationServiceUrl(), {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(upstreamBody),
 		});
 		const rawPayload = await response.json().catch(() => null);
+		const upstreamMs = Date.now() - upstreamStartedAt;
 
 		if (!response.ok) {
 			const parsedError = z
@@ -330,13 +332,19 @@ router.post("/", async (req, res) => {
 			throw new Error(parsed.data.error ?? "Simultaneous recommendation service failed");
 		}
 
+		const enrichmentStartedAt = Date.now();
 		const items = await enrichItems(parsed.data.items);
+		const enrichmentMs = Date.now() - enrichmentStartedAt;
 		const metadata: Record<string, unknown> = {
 			...(parsed.data.metadata ?? {}),
 			requestedUserKey: resolvedIdentity.requestedUserKey,
 			effectiveUserKey: resolvedIdentity.effectiveUserKey,
 			resolvedUserKey: resolvedIdentity.resolvedUserKey ?? null,
 			resolutionSource: resolvedIdentity.resolutionSource,
+			nodeTimingsMs: {
+				upstream: upstreamMs,
+				enrichment: enrichmentMs,
+			},
 		};
 		const payload = {
 			ok: true,

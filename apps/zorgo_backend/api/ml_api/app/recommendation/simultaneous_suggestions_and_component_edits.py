@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -72,6 +74,13 @@ def _bounded_count(value: int | None, *, default: int, maximum: int) -> int:
     if value is None:
         return default
     return min(max(int(value), 0), maximum)
+
+
+@lru_cache(maxsize=4)
+def _load_artifacts_for_dim(dim: int, device: str) -> LoadedModelArtifacts:
+    if dim == 128:
+        return load_saved_model_artifacts_128(device=device)
+    return load_saved_model_artifacts_32(device=device)
 
 
 def _customer_id_from_user_key(customer_id: int | str) -> int | None:
@@ -235,6 +244,8 @@ def simultaneous_suggestions_and_component_edits(
     foodspace_dim: int | str | None = None,
     device: str = "auto",
 ) -> dict[str, Any]:
+    started_at = time.perf_counter()
+    timings: dict[str, int] = {}
     dim = resolve_foodspace_dim(foodspace_dim)
     item_count = _bounded_count(top_k, default=DEFAULT_ITEM_COUNT, maximum=MAX_ITEM_COUNT)
     component_count = _bounded_count(
@@ -244,14 +255,20 @@ def simultaneous_suggestions_and_component_edits(
     )
     user_key = customer_user_key(customer_id)
 
+    load_started_at = time.perf_counter()
+    artifacts = _load_artifacts_for_dim(dim, device)
+    timings["load_artifacts_ms"] = round((time.perf_counter() - load_started_at) * 1000)
+
     if dim == 128:
-        artifacts = load_saved_model_artifacts_128(device=device)
+        top_started_at = time.perf_counter()
         top_rows = recommend_top_items_128(
             user_key=user_key,
             restaurant_id=location_id,
             top_k=item_count,
             artifacts=artifacts,
         )
+        timings["top_items_ms"] = round((time.perf_counter() - top_started_at) * 1000)
+        discover_started_at = time.perf_counter()
         discover_rows = discover_new_items(
             user_key=user_key,
             restaurant_id=location_id,
@@ -260,15 +277,18 @@ def simultaneous_suggestions_and_component_edits(
             seed=seed,
             artifacts=artifacts,
         )
+        timings["discover_items_ms"] = round((time.perf_counter() - discover_started_at) * 1000)
     else:
-        artifacts = load_saved_model_artifacts_32(device=device)
+        top_started_at = time.perf_counter()
         top_rows = recommend_top_items_32(
             user_key=user_key,
             restaurant_id=location_id,
             top_k=item_count,
             artifacts=artifacts,
         )
+        timings["top_items_ms"] = round((time.perf_counter() - top_started_at) * 1000)
         discover_rows = []
+        timings["discover_items_ms"] = 0
 
     top = [
         row
@@ -282,6 +302,7 @@ def simultaneous_suggestions_and_component_edits(
     ]
 
     used_item_ids = {row["item_id"] for row in top + discover}
+    common_started_at = time.perf_counter()
     common_raw = most_common_ordered_items(
         customer_id=customer_id,
         location_id=location_id,
@@ -289,6 +310,7 @@ def simultaneous_suggestions_and_component_edits(
         exclude_item_ids=used_item_ids,
         artifacts=artifacts,
     )
+    timings["common_items_ms"] = round((time.perf_counter() - common_started_at) * 1000)
     common = [
         row
         for rank, raw in enumerate(common_raw, start=1)
@@ -296,6 +318,7 @@ def simultaneous_suggestions_and_component_edits(
     ]
 
     items: list[dict[str, Any]] = []
+    component_started_at = time.perf_counter()
     for row in top + discover + common:
         component_recommendations = _component_recommendations_for_item(
             dim=dim,
@@ -312,6 +335,8 @@ def simultaneous_suggestions_and_component_edits(
                 "component_recommendations": component_recommendations,
             }
         )
+    timings["component_recommendations_ms"] = round((time.perf_counter() - component_started_at) * 1000)
+    timings["total_python_ms"] = round((time.perf_counter() - started_at) * 1000)
 
     return {
         "status": "success",
@@ -334,6 +359,7 @@ def simultaneous_suggestions_and_component_edits(
                 "component_recommendations_per_item": component_count,
             },
             "response_style": "compact",
+            "timings_ms": timings,
         },
         "error": None,
     }

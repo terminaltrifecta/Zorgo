@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Iterable, Mapping, Sequence
 
 try:
@@ -115,6 +116,49 @@ def _fetch_rows_safe(
         return []
 
 
+@lru_cache(maxsize=64)
+def _fetch_static_rows_cached(
+    table_name: str,
+    select: str,
+    order: str | None,
+) -> tuple[dict[str, Any], ...]:
+    return tuple(
+        fetch_table_rows(
+            table_name,
+            select=select,
+            order=order,
+            allow_missing=True,
+        )
+    )
+
+
+def _fetch_static_rows_safe(
+    table_name: str,
+    *,
+    select: str = "*",
+    order: str | None = None,
+    warnings: list[str],
+) -> list[dict[str, Any]]:
+    try:
+        return list(_fetch_static_rows_cached(table_name, select, order))
+    except Exception as exc:  # pragma: no cover - depends on live Supabase state.
+        warnings.append(f"Could not fetch `{table_name}`: {exc}")
+        return []
+
+
+@lru_cache(maxsize=4096)
+def _default_component_rows_cached(item_id: int) -> tuple[dict[str, Any], ...]:
+    return tuple(
+        fetch_table_rows(
+            "item_components",
+            select="item_id,component_id,servings_per_item",
+            order="component_id.asc",
+            filters={"item_id": f"eq.{item_id}"},
+            allow_missing=True,
+        )
+    )
+
+
 def _component_name(artifacts: LoadedModelArtifacts, component_id: int) -> str | None:
     row = artifacts.component_rows.get(component_id, {})
     name = row.get("name")
@@ -134,7 +178,7 @@ def _merge_item_row(
 
 
 def _base_item_lookup(warnings: list[str]) -> dict[int, dict[str, Any]]:
-    rows = _fetch_rows_safe(
+    rows = _fetch_static_rows_safe(
         "base_items",
         order="base_item_id.asc",
         warnings=warnings,
@@ -177,7 +221,7 @@ def _build_component_options(
     if category_id is None and base_item_id is not None:
         category_id = _first_int(base_lookup.get(base_item_id, {}), ("category_id", "categoryId"))
 
-    rule_rows = _fetch_rows_safe(
+    rule_rows = _fetch_static_rows_safe(
         "item_rules",
         order="rule_id.asc",
         warnings=warnings,
@@ -190,7 +234,7 @@ def _build_component_options(
         if _rule_applies(row, item_id=item_id, base_item_id=base_item_id, category_id=category_id):
             relevant_rules[rule_id] = row
 
-    rule_item_rows = _fetch_rows_safe(
+    rule_item_rows = _fetch_static_rows_safe(
         "rule_items",
         order="rule_id.asc",
         warnings=warnings,
@@ -204,7 +248,7 @@ def _build_component_options(
         if option_id is not None and row_item_id == item_id:
             relevant_option_ids.add(option_id)
 
-    component_rows = _fetch_rows_safe(
+    component_rows = _fetch_static_rows_safe(
         "rule_components",
         order="rule_id.asc",
         warnings=warnings,
@@ -243,13 +287,11 @@ def _build_component_options(
 
 
 def _default_component_ids(item_id: int, warnings: list[str]) -> set[int]:
-    rows = _fetch_rows_safe(
-        "item_components",
-        select="item_id,component_id,servings_per_item",
-        order="component_id.asc",
-        filters={"item_id": f"eq.{item_id}"},
-        warnings=warnings,
-    )
+    try:
+        rows = list(_default_component_rows_cached(item_id))
+    except Exception as exc:  # pragma: no cover - depends on live Supabase state.
+        warnings.append(f"Could not fetch `item_components`: {exc}")
+        rows = []
     component_ids: set[int] = set()
     for row in rows:
         component_id = _first_int(row, ("component_id", "componentId", "id"))
