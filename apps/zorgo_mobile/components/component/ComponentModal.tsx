@@ -4,7 +4,8 @@ import type { Component } from "@zorgo/universal/interfaces";
 import ComponentIngredientStore from "@zorgo/universal/store/ComponentIngredientStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import ModalBase from "../menu/ModalBase";
-import OptionPicker from "../promotions/OptionPicker";
+import type { OptionPickerOption } from "../promotions/OptionPicker";
+import { Dropdown } from "@/components/ui/Dropdown";
 
 interface ComponentModalProps {
     component?: Component;
@@ -46,13 +47,11 @@ export function ComponentModal({ component }: ComponentModalProps) {
     }, [component, setWorkingData, workingComponent]);
 
     const typeOptions = useMemo(
-        () => [
-            { value: 0, label: "Select component type" },
-            ...componentTypes.map((type) => ({
+        () =>
+            componentTypes.map((type) => ({
                 value: type.id,
                 label: type.type_name,
             })),
-        ],
         [componentTypes],
     );
 
@@ -115,18 +114,28 @@ export function ComponentModal({ component }: ComponentModalProps) {
                     />
                 </View>
 
-                <OptionPicker
-                    label="Component Type"
-                    options={typeOptions}
-                    value={workingComponent.component_type_id}
-                    onChange={(component_type_id) =>
-                        setWorkingData({
-                            ...workingComponent,
-                            component_type_id,
-                        })
-                    }
-                    compareValues={(a, b) => a === b}
-                />
+                <View className="gap-2">
+                    <Text className="text-white/60">Component Type</Text>
+                    <Dropdown<OptionPickerOption<number>>
+                        selected={typeOptions.find(
+                            (option) =>
+                                option.value ===
+                                workingComponent.component_type_id,
+                        )}
+                        setSelected={(option) =>
+                            setWorkingData({
+                                ...workingComponent,
+                                component_type_id: option.value,
+                            })
+                        }
+                        isSelected={(option) =>
+                            option.value ===
+                            workingComponent.component_type_id
+                        }
+                        getLabel={(option) => option.label}
+                        options={typeOptions}
+                    />
+                </View>
             </View>
         </ModalBase>
     );

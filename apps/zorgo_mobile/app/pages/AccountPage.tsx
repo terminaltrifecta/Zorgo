@@ -1,8 +1,10 @@
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import { LogOut, UserCircle, Check } from "lucide-react-native";
+import { LogOut, UserCircle } from "lucide-react-native";
 import SessionStore from "@zorgo/native/store/SessionStore";
 import LocationStore from "@zorgo/universal/store/LocationStore";
-import { useState } from "react";
+import type { Franchise } from "@zorgo/universal/interfaces";
+import { Dropdown } from "@/components/ui/Dropdown";
+import { useMemo, useState } from "react";
 
 export default function AccountPage() {
     const user = SessionStore((state) => state.user);
@@ -11,6 +13,14 @@ export default function AccountPage() {
     const selectedFranchiseId = LocationStore((state) => state.franchiseId);
     const setFranchiseId = LocationStore((state) => state.setFranchiseId);
     const [signingOut, setSigningOut] = useState(false);
+
+    const selectedFranchise = useMemo(
+        () =>
+            franchises.find(
+                (franchise) => franchise.franchise_id === selectedFranchiseId,
+            ),
+        [franchises, selectedFranchiseId],
+    );
 
     const displayName = user?.email ?? "Signed in";
 
@@ -71,39 +81,24 @@ export default function AccountPage() {
         // selecting a franchise
         {
             name: "Franchise",
-            content: (
-                <>
-                    {franchises.map((franchise, index) => {
-                        const isSelected =
-                            selectedFranchiseId === franchise.franchise_id;
-
-                        return (
-                            <>
-                                <Pressable
-                                    onPress={() =>
-                                        setFranchiseId(franchise.franchise_id)
-                                    }
-                                    style={{ opacity: isSelected ? 1 : 0.5 }}
-                                    key={franchise.franchise_id}
-                                    className="flex-row items-center gap-2 mb-2"
-                                >
-                                    <Text className="text-white text-xl">
-                                        {franchise.name}
-                                    </Text>
-                                    {isSelected && (
-                                        <Check
-                                            color="white"
-                                            strokeWidth={2}
-                                            width={25}
-                                            height={25}
-                                        />
-                                    )}
-                                </Pressable>
-                            </>
-                        );
-                    })}
-                </>
-            ),
+            content:
+                franchises.length > 0 ? (
+                    <Dropdown<Franchise>
+                        selected={selectedFranchise}
+                        setSelected={(franchise) =>
+                            setFranchiseId(franchise.franchise_id)
+                        }
+                        isSelected={(option) =>
+                            option.franchise_id === selectedFranchiseId
+                        }
+                        getLabel={(franchise) => franchise.name}
+                        options={franchises}
+                    />
+                ) : (
+                    <Text className="text-white/60 text-lg">
+                        No franchises available.
+                    </Text>
+                ),
         },
     ];
 

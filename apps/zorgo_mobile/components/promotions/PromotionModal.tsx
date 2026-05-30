@@ -8,7 +8,8 @@ import MenuStore from "@zorgo/universal/store/MenuStore";
 import PromotionStore from "@zorgo/universal/store/PromotionStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import ModalBase from "../menu/ModalBase";
-import OptionPicker from "./OptionPicker";
+import type { OptionPickerOption } from "./OptionPicker";
+import { Dropdown } from "@/components/ui/Dropdown";
 import ToggleSwitch from "./ToggleSwitch";
 
 const promotionTypes = [
@@ -319,19 +320,35 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                         </View>
                     </View>
 
-                    <OptionPicker
-                        label="What does this apply to?"
-                        options={discountTargetOptions}
-                        value={workingPromotion.discount_target_type}
-                        onChange={(discount_target_type) =>
-                            setWorkingData({
-                                ...workingPromotion,
-                                discount_target_type,
-                                discount_target_ids: [],
-                            })
-                        }
-                        compareValues={(a, b) => a === b}
-                    />
+                    <View className="gap-2">
+                        <Text className="text-white/60">
+                            What does this apply to?
+                        </Text>
+                        <Dropdown<
+                            OptionPickerOption<
+                                Promotion["discount_target_type"]
+                            >
+                        >
+                            selected={discountTargetOptions.find(
+                                (option) =>
+                                    option.value ===
+                                    workingPromotion.discount_target_type,
+                            )}
+                            setSelected={(option) =>
+                                setWorkingData({
+                                    ...workingPromotion,
+                                    discount_target_type: option.value,
+                                    discount_target_ids: [],
+                                })
+                            }
+                            isSelected={(option) =>
+                                option.value ===
+                                workingPromotion.discount_target_type
+                            }
+                            getLabel={(option) => option.label}
+                            options={discountTargetOptions}
+                        />
+                    </View>
 
                     {workingPromotion.discount_target_type ? (
                         <View className="gap-2">
@@ -416,14 +433,34 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                         Restrictions
                     </Text>
 
-                    <OptionPicker
-                        label="Platform Availability"
-                        options={platformOptions}
-                        value={workingPromotion.platforms ?? null}
-                        onChange={(platforms) =>
-                            setWorkingData({ ...workingPromotion, platforms })
-                        }
-                    />
+                    <View className="gap-2">
+                        <Text className="text-white/60">
+                            Platform Availability
+                        </Text>
+                        <Dropdown<OptionPickerOption<Platforms[] | null>>
+                            selected={platformOptions.find(
+                                (option) =>
+                                    JSON.stringify(option.value) ===
+                                    JSON.stringify(
+                                        workingPromotion.platforms ?? null,
+                                    ),
+                            )}
+                            setSelected={(option) =>
+                                setWorkingData({
+                                    ...workingPromotion,
+                                    platforms: option.value,
+                                })
+                            }
+                            isSelected={(option) =>
+                                JSON.stringify(option.value) ===
+                                JSON.stringify(
+                                    workingPromotion.platforms ?? null,
+                                )
+                            }
+                            getLabel={(option) => option.label}
+                            options={platformOptions}
+                        />
+                    </View>
 
                     <View className="flex-row items-center gap-4">
                         <ToggleSwitch
@@ -527,24 +564,41 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                         </View>
                     ) : null}
 
-                    <OptionPicker
-                        label="What frequency should this apply?"
-                        options={frequencyOptions}
-                        value={
-                            workingPromotion.schedule_details_json?.interval ??
-                            "daily"
-                        }
-                        onChange={(interval) =>
-                            setWorkingData({
-                                ...workingPromotion,
-                                schedule_details_json: {
-                                    ...workingPromotion.schedule_details_json,
-                                    interval,
-                                },
-                            })
-                        }
-                        compareValues={(a, b) => a === b}
-                    />
+                    <View className="gap-2">
+                        <Text className="text-white/60">
+                            What frequency should this apply?
+                        </Text>
+                        <Dropdown<
+                            OptionPickerOption<
+                                NonNullable<
+                                    Promotion["schedule_details_json"]
+                                >["interval"]
+                            >
+                        >
+                            selected={frequencyOptions.find(
+                                (option) =>
+                                    option.value ===
+                                    (workingPromotion.schedule_details_json
+                                        ?.interval ?? "daily"),
+                            )}
+                            setSelected={(option) =>
+                                setWorkingData({
+                                    ...workingPromotion,
+                                    schedule_details_json: {
+                                        ...workingPromotion.schedule_details_json,
+                                        interval: option.value,
+                                    },
+                                })
+                            }
+                            isSelected={(option) =>
+                                option.value ===
+                                (workingPromotion.schedule_details_json
+                                    ?.interval ?? "daily")
+                            }
+                            getLabel={(option) => option.label}
+                            options={frequencyOptions}
+                        />
+                    </View>
 
                     {workingPromotion.schedule_details_json?.interval ===
                     "weekly" ? (

@@ -10,7 +10,7 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
 import { Plus } from "lucide-react-native";
 import ModalBase from "./ModalBase";
-import CategoryPicker from "./CategoryPicker";
+import { Dropdown } from "@/components/ui/Dropdown";
 import { RuleButton } from "./RuleButton";
 import { openItemVariantModal, openRuleModal } from "./menuModalHelpers";
 
@@ -149,13 +149,27 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
             <View className="gap-8">
                 <Text className="text-white text-xl font-bold">Item Info</Text>
 
-                <CategoryPicker
-                    categories={allowedCategories}
-                    value={workingItem.category_id}
-                    onChange={(input) =>
-                        setWorkingData({ ...workingItem, category_id: input })
-                    }
-                />
+                <View className="gap-2">
+                    <Text className="text-white/60">Category</Text>
+                    <Dropdown<Category>
+                        selected={allowedCategories.find(
+                            (category) =>
+                                category.category_id ===
+                                workingItem.category_id,
+                        )}
+                        setSelected={(category) =>
+                            setWorkingData({
+                                ...workingItem,
+                                category_id: category.category_id,
+                            })
+                        }
+                        isSelected={(category) =>
+                            category.category_id === workingItem.category_id
+                        }
+                        getLabel={(category) => category.name}
+                        options={allowedCategories}
+                    />
+                </View>
 
                 <View className="gap-2">
                     <Text className="text-white/60">Item Name</Text>

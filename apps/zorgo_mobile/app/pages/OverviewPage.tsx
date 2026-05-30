@@ -15,7 +15,8 @@ import LocationStore, {
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
 import type { MetricComparison, MetricResponse } from "@zorgo/universal/schemas";
 import type { MetricRequestParams } from "@zorgo/universal/store/TelemetryStore";
-import FilterPicker from "@/components/overview/FilterPicker";
+import type { FilterPickerOption } from "@/components/overview/FilterPicker";
+import { Dropdown } from "@/components/ui/Dropdown";
 import {
     TIME_PRESETS,
     type TimePresetKey,
@@ -64,7 +65,7 @@ export default function OverviewPage() {
         });
     }, [franchiseId, selectedLocation, setSelectedLocation]);
 
-    const locationOptions = useMemo(
+    const locationOptions = useMemo<FilterPickerOption<number>[]>(
         () => [
             { value: 0, label: "All Locations" },
             ...locations.map((location) => ({
@@ -75,7 +76,29 @@ export default function OverviewPage() {
         [locations],
     );
 
+    const timePresetOptions = useMemo<FilterPickerOption<TimePresetKey>[]>(
+        () =>
+            TIME_PRESETS.map((preset) => ({
+                value: preset.key,
+                label: preset.label,
+            })),
+        [],
+    );
+
     const selectedLocationId = selectedLocation?.location_id ?? 0;
+
+    const selectedLocationOption = useMemo(
+        () =>
+            locationOptions.find(
+                (option) => option.value === selectedLocationId,
+            ),
+        [locationOptions, selectedLocationId],
+    );
+
+    const selectedTimeOption = useMemo(
+        () => timePresetOptions.find((option) => option.value === timePreset),
+        [timePresetOptions, timePreset],
+    );
 
     const locationIds =
         selectedLocationId === 0 ? [] : [selectedLocationId];
@@ -226,19 +249,32 @@ export default function OverviewPage() {
                 ) : (
                     <>
                         <View className="flex-row gap-3">
-                            <FilterPicker
-                                options={locationOptions}
-                                value={selectedLocationId}
-                                onChange={handleLocationChange}
-                            />
-                            <FilterPicker
-                                options={TIME_PRESETS.map((preset) => ({
-                                    value: preset.key,
-                                    label: preset.label,
-                                }))}
-                                value={timePreset}
-                                onChange={handleTimePresetChange}
-                            />
+                            <View className="flex-1">
+                                <Dropdown<FilterPickerOption<number>>
+                                    selected={selectedLocationOption}
+                                    setSelected={(option) =>
+                                        handleLocationChange(option.value)
+                                    }
+                                    isSelected={(option) =>
+                                        option.value === selectedLocationId
+                                    }
+                                    getLabel={(option) => option.label}
+                                    options={locationOptions}
+                                />
+                            </View>
+                            <View className="flex-1">
+                                <Dropdown<FilterPickerOption<TimePresetKey>>
+                                    selected={selectedTimeOption}
+                                    setSelected={(option) =>
+                                        handleTimePresetChange(option.value)
+                                    }
+                                    isSelected={(option) =>
+                                        option.value === timePreset
+                                    }
+                                    getLabel={(option) => option.label}
+                                    options={timePresetOptions}
+                                />
+                            </View>
                         </View>
 
                         <TimeseriesStatCard
