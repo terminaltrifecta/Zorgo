@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Dimensions, Pressable, Text, View } from "react-native";
+import { Dimensions, Pressable, ScrollView, Text, View } from "react-native";
 import Animated, {
     runOnJS,
     useAnimatedStyle,
     useSharedValue,
     withTiming,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { height: SCREEN_HEIGHT } = Dimensions.get("window");
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.8;
@@ -25,13 +26,17 @@ export default function BottomModal({
     currentPage,
     setCurrentPage,
 }: BottomModalProps) {
+    const insets = useSafeAreaInsets();
     const translateY = useSharedValue(SHEET_HEIGHT);
     const backdropOpacity = useSharedValue(0);
     const [mounted, setMounted] = useState(false);
 
+    const bottomPadding = insets.bottom + 16;
+
     useEffect(() => {
         if (visible) {
             setMounted(true);
+            translateY.value = SHEET_HEIGHT;
             translateY.value = withTiming(0, { duration: 280 });
             backdropOpacity.value = withTiming(1, { duration: 280 });
         } else if (mounted) {
@@ -65,7 +70,7 @@ export default function BottomModal({
             <Pressable className="absolute inset-0" onPress={onClose}>
                 <Animated.View
                     style={backdropStyle}
-                    className="absolute inset-0 bg-primaryBg/[50%]"
+                    className="absolute inset-0 bg-primaryBg/50"
                 />
             </Pressable>
 
@@ -73,24 +78,36 @@ export default function BottomModal({
                 style={[{ height: SHEET_HEIGHT }, sheetStyle]}
                 className="absolute bottom-0 left-0 right-0 bg-darkerBg rounded-t-2xl"
             >
-                {/* The actual content of the modal */}
-                <View className="flex-1 p-8 gap-10">
-                    {pages.map((page, index) => (
-                        <Pressable
-                            key={index}
-                            className={`flex-row items-center gap-2 ${index === currentPage ? "opacity-100" : "opacity-50"}`}
-                            onPress={() => {
-                                setCurrentPage(index);
-                                onClose();
-                            }}
-                        >
-                            {page.icon}
-                            <Text className="text-white text-xl font-medium">
-                                {page.name}
-                            </Text>
-                        </Pressable>
-                    ))}
-                </View>
+                <ScrollView
+                    className="flex-1"
+                    contentContainerClassName="p-4 pt-4 gap-1"
+                    contentContainerStyle={{ paddingBottom: bottomPadding }}
+                    showsVerticalScrollIndicator={false}
+                >
+                    {pages.map((page, index) => {
+                        const isCurrentPage = index === currentPage;
+
+                        return (
+                            <Pressable
+                                key={index}
+                                className={`flex-row items-center gap-3 p-5 px-4 rounded-xl ${
+                                    isCurrentPage
+                                        ? "bg-lighterBg/40"
+                                        : "opacity-50"
+                                }`}
+                                onPress={() => {
+                                    setCurrentPage(index);
+                                    onClose();
+                                }}
+                            >
+                                {page.icon}
+                                <Text className="text-white text-xl font-medium">
+                                    {page.name}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
+                </ScrollView>
             </Animated.View>
         </View>
     );
