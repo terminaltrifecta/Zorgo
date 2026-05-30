@@ -29,10 +29,6 @@ export * from "./PaymentStore";
 export * from "./PromotionStore";
 export { default as PromotionStore } from "./PromotionStore";
 
-// Component Ingredient Management
-export { default as ComponentIngredientStore } from "./ComponentIngredientStore";
-export * from "./ComponentIngredientStore";
-
 // Franchise Design Management
 export { default as FranchiseDesignStore } from "./FranchiseDesignStore";
 export * from "./FranchiseDesignStore";

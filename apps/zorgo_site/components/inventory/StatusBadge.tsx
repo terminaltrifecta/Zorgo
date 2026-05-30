@@ -3,9 +3,9 @@
 import { cn } from "@/lib/utils";
 
 const statusConfig = {
-	red: { label: "Low", bg: "bg-red-100 dark:bg-red-900/30", text: "text-red-700 dark:text-red-400", dot: "bg-red-500" },
-	yellow: { label: "Watch", bg: "bg-amber-100 dark:bg-amber-900/30", text: "text-amber-700 dark:text-amber-400", dot: "bg-amber-500" },
-	green: { label: "Good", bg: "bg-emerald-100 dark:bg-emerald-900/30", text: "text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
+	red: { label: "Low", bg: "bg-red-100", text: "text-red-700", dot: "bg-red-500" },
+	yellow: { label: "Watch", bg: "bg-amber-100", text: "text-amber-700", dot: "bg-amber-500" },
+	green: { label: "Good", bg: "bg-emerald-100", text: "text-emerald-700", dot: "bg-emerald-500" },
 } as const;
 
 export function StatusBadge({ status }: { status: "red" | "yellow" | "green" }) {

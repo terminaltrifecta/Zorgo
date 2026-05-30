@@ -85,7 +85,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	return (
 		<div
 			className={twMerge(
-				"bg-gray-100 rounded-2xl flex flex-col w-full max-h-[80vh] overflow-y-auto",
+				"bg-gray-100 text-black rounded-2xl flex flex-col w-full max-h-[80vh] overflow-y-auto",
 				fontFamily,
 				sizes.container,
 				alignment,

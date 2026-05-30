@@ -770,6 +770,73 @@ export interface ServingSizeTransaction {
 	created_at: string;
 }
 
+export interface ZorgoIngredient {
+	id: number;
+	name: string;
+}
+
+export interface FranchiseIngredient {
+	id: number;
+	name: string;
+	zorgo_ingredient_id: number;
+}
+
+export interface ItemRecipeRow {
+	componentId: number;
+	componentName: string;
+	servingsPerItem: number;
+}
+
+export interface RecipeComponentChoice {
+	id: number;
+	name: string;
+	prep_ahead: boolean;
+}
+
+export interface StockItem {
+	referenceId: number;
+	referenceType: InventoryReferenceType;
+	name: string;
+	currentQuantity: number;
+	lowThreshold: number;
+	displayUnit?: string;
+}
+
+export interface ForecastItem {
+	referenceId: number;
+	referenceType: "ingredient" | "component";
+	name: string;
+	currentStock: number;
+	displayUnit: string | null;
+	gramsPerUnit: number | null;
+	hoursUntilEmpty: number | null;
+	comfortableLevel: number | null;
+	restockCount: number;
+	status: "green" | "yellow" | "red";
+}
+
+export interface UnitOption {
+	id: number;
+	name: string;
+	grams_per_unit: number;
+	is_default: boolean;
+	source: "manual" | "ai_suggested";
+}
+
+export interface ConfidenceEntry {
+	key: string;
+	referenceType: string;
+	referenceId: number;
+	score: number | null;
+	verified: boolean;
+	correctionCount: number;
+}
+
+export interface AnalyticsData {
+	confidence: ConfidenceEntry[];
+	vectors: Record<string, number[]>;
+}
+
 // ===== DRAWER / PRINTER =====
 
 export interface DrawerTransaction {

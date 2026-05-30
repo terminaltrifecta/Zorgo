@@ -12,7 +12,7 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, MenuStore, useModalStore, supabase, InventoryStore, type ForecastItem } from "@zorgo";
+import { API_BASE_URL, LocationStore, MenuStore, useModalStore, supabase } from "@zorgo";
 import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
@@ -20,6 +20,8 @@ import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
 import Image from "next/image";
+import InventoryStore from "@zorgo/universal/store/InventoryStore";
+import type { Component, ForecastItem } from "@zorgo";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -88,6 +90,11 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     cateringCategory,
     setWorkingData,
   ]);
+
+  useEffect(() => {
+    const locationId = LocationStore.getState().selectedLocation?.location_id;
+    if (locationId) InventoryStore.getState().fetchForecast(locationId);
+  }, []);
 
   useEffect(() => {
     if (!isCateringMode || !workingItem || !cateringCategory) return;
@@ -350,7 +357,11 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
-        {originalItem && <BottleneckBadge itemId={originalItem.base_item_id} />}
+        {originalItem && (
+          <BottleneckBadge
+            components={workingItem.variants.flatMap((v) => v.components ?? [])}
+          />
+        )}
 
         <VisibilityPolicyEditor
           baseItemId={originalItem?.base_item_id}
@@ -466,38 +477,33 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
             </div>
 
             {/* Empty State */}
-            {(workingItem.rules?.length || 0) +
-              (currentCategory.rules?.length || 0) ===
-              0 && (
-                <div className="grid gap-2">
-                  <p className="text-white/60">
-                    You currently don't have any modifications for this item or
-                    category.
-                  </p>
-                </div>
-              )}
+            {(numVariants === 1
+              ? (workingItem.variants[0]?.rules?.length || 0)
+              : (workingItem.rules?.length || 0) + (currentCategory.rules?.length || 0)
+            ) === 0 && (
+              <div className="grid gap-2">
+                <p className="text-white/60">
+                  You currently don't have any modifications for this item or
+                  category.
+                </p>
+              </div>
+            )}
 
-            {/* Item Rules */}
-            {workingItem.rules && (
+            {/* Single-variant: render the merged set from the variant (category + base + variant rules) */}
+            {numVariants === 1 && workingItem.variants[0]?.rules && (
               <div className="grid gap-4">
-                {workingItem.rules.map((rule) => (
+                {workingItem.variants[0].rules.map((rule) => (
                   <RuleButton
                     key={rule.rule_id}
                     rule={rule}
-                    parentType={
-                      workingItem.per_person !== null
-                        ? workingItem.per_person === true
-                          ? "catering_tray"
-                          : "catering_individual"
-                        : "item"
-                    }
-                    parentName={workingItem.name}
-                    parentId={workingItem.base_item_id}
+                    parentType={rule.category_id != null ? "category" : "item"}
+                    parentName={rule.category_id != null ? currentCategory.name : workingItem.name}
+                    parentId={rule.category_id ?? rule.base_item_id ?? rule.item_id!}
                     onClick={(r) =>
                       openRuleModal({
-                        modificationType: "item",
-                        parentName: workingItem.name,
-                        parentId: workingItem.base_item_id,
+                        modificationType: r.category_id != null ? "category" : r.base_item_id != null ? "item" : "variant",
+                        parentName: r.category_id != null ? currentCategory.name : workingItem.name,
+                        parentId: r.category_id ?? r.base_item_id ?? workingItem.variants[0]!.item_id,
                         rule: r,
                       })
                     }
@@ -506,27 +512,58 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
               </div>
             )}
 
-            {/* Category Rules */}
-            {currentCategory.rules && (
-              <div className="grid gap-4">
-                {currentCategory.rules.map((rule) => (
-                  <RuleButton
-                    key={rule.rule_id}
-                    rule={rule}
-                    parentType="category"
-                    parentName={currentCategory.name}
-                    parentId={currentCategory.category_id}
-                    onClick={(r) =>
-                      openRuleModal({
-                        modificationType: "item",
-                        parentName: workingItem.name,
-                        parentId: workingItem.base_item_id,
-                        rule: r,
-                      })
-                    }
-                  />
-                ))}
-              </div>
+            {/* Multi-variant: base item and category rules (each variant's own rules live in the variant modal) */}
+            {numVariants !== 1 && (
+              <>
+                {workingItem.rules && (
+                  <div className="grid gap-4">
+                    {workingItem.rules.map((rule) => (
+                      <RuleButton
+                        key={rule.rule_id}
+                        rule={rule}
+                        parentType={
+                          workingItem.per_person !== null
+                            ? workingItem.per_person === true
+                              ? "catering_tray"
+                              : "catering_individual"
+                            : "item"
+                        }
+                        parentName={workingItem.name}
+                        parentId={workingItem.base_item_id}
+                        onClick={(r) =>
+                          openRuleModal({
+                            modificationType: "item",
+                            parentName: workingItem.name,
+                            parentId: workingItem.base_item_id,
+                            rule: r,
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+                {currentCategory.rules && (
+                  <div className="grid gap-4">
+                    {currentCategory.rules.map((rule) => (
+                      <RuleButton
+                        key={rule.rule_id}
+                        rule={rule}
+                        parentType="category"
+                        parentName={currentCategory.name}
+                        parentId={currentCategory.category_id}
+                        onClick={(r) =>
+                          openRuleModal({
+                            modificationType: "category",
+                            parentName: currentCategory.name,
+                            parentId: currentCategory.category_id,
+                            rule: r,
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -710,19 +747,21 @@ function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
   );
 }
 
-function BottleneckBadge({ itemId }: { itemId: number }) {
-  const allComponents = MenuStore((s) => s.components);
+function BottleneckBadge({ components }: { components: Component[] }) {
   const forecast = InventoryStore((s) => s.forecast);
 
   const bottleneck = useMemo(() => {
-    const itemComps = (allComponents || []).filter((c) => c.item_id === itemId);
-    if (itemComps.length === 0) return null;
+    if (components.length === 0) return null;
 
     const forecastByName = new Map<string, ForecastItem>();
-    for (const f of forecast) forecastByName.set(f.name.toLowerCase(), f);
+    for (const f of forecast) {
+      if (f.referenceType === "component") {
+        forecastByName.set(f.name.toLowerCase(), f);
+      }
+    }
 
     let worst: ForecastItem | null = null;
-    for (const comp of itemComps) {
+    for (const comp of components) {
       const f = forecastByName.get(comp.name.toLowerCase());
       if (!f) continue;
       if (!worst || (f.hoursUntilEmpty !== null && (worst.hoursUntilEmpty === null || f.hoursUntilEmpty < worst.hoursUntilEmpty))) {
@@ -730,7 +769,7 @@ function BottleneckBadge({ itemId }: { itemId: number }) {
       }
     }
     return worst;
-  }, [allComponents, forecast, itemId]);
+  }, [components, forecast]);
 
   if (!bottleneck) return null;
 

@@ -141,7 +141,11 @@ export function FranchiseSelector({
                         <ChevronDown className="h-4 w-4 text-white" />
                     </motion.span>
                 </SelectTrigger>
-                <SelectContent className="border-2 border-faintWhite bg-primaryBg text-white [&_svg]:text-white">
+                <SelectContent
+                    side="bottom"
+                    align="start"
+                    className="border-2 border-faintWhite bg-primaryBg text-white [&_svg]:text-white"
+                >
                     <SelectItem
                         value="all"
                         className="cursor-pointer rounded-md py-2.5 text-white focus:bg-lighterBg focus:text-white data-[highlighted]:bg-lighterBg data-[highlighted]:text-white"

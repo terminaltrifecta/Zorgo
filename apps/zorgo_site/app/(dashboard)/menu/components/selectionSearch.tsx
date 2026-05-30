@@ -10,7 +10,7 @@ import {
 } from "@headlessui/react";
 import { Check, Search } from "lucide-react";
 import type { MenuItem, Component, RuleItem, RuleComponent } from "@zorgo";
-import { MenuStore, ComponentIngredientStore } from "@zorgo";
+import { MenuStore, InventoryStore } from "@zorgo";
 import { twMerge } from "tailwind-merge";
 
 interface SelectionSearchProps {
@@ -22,7 +22,7 @@ interface SelectionSearchProps {
 
 export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 	const items = MenuStore((state) => state.items);
-	const components = ComponentIngredientStore((state) => state.components);
+	const components = InventoryStore((state) => state.components);
 
 	const [selectionType, setSelectionType] = useState<"item" | "component">(
 		"item"
