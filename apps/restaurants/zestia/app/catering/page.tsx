@@ -2,67 +2,48 @@
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import Form from "@/components/Form"
-import CateringGrid, { type CateringGridItem } from "./components/CateringGrid"
-import { useGetCateringMenu, type MenuItem, type Category } from "@zorgo-website-core"
+import DynamicForm, { type DynamicFormValues } from "@/app/food-truck/components/Form"
+import { CartStore } from "@zorgo/universal/store"
+import { useRouter } from "next/navigation"
 
 
 
-const CATERING_FALLBACK_IMAGE = "/images/catering.png";
-
-function resolveImagePath(imagePath: string | null | undefined): string {
-    if (!imagePath) return CATERING_FALLBACK_IMAGE;
-    if (imagePath.startsWith("http://") || imagePath.startsWith("https://")) {
-        return imagePath;
-    }
-    if (imagePath.startsWith("/")) {
-        return imagePath;
-    }
-    return `https://dhnpoxorllfdobwftkyb.supabase.co/storage/v1/object/public/${imagePath}`;
-}
-
-function SectionHeader({ title }: { title: string }) {
-    return (
-        <div className="flex items-center gap-4 px-6 md:px-12 pt-12 pb-6">
-            <h2 className="text-zestia-red-500 font-extrabold text-3xl md:text-4xl leading-tight shrink-0">
-                {title}
-            </h2>
-            <div className="h-[2px] bg-zestia-red-200 flex-1" />
-        </div>
-    )
-}
-
-function categoryTitle(categoryName: string) {
-    if (categoryName === "Catering A La Carte") return "À la carte";
-    return categoryName;
-}
 
 export default function Catering() {
-    const { categories, items } = useGetCateringMenu();
+    const router = useRouter()
+
+    async function handleCateringSubmit(values: DynamicFormValues) {
+        CartStore.getState().setCustomer({
+            first_name: values.firstName,
+            last_name: values.lastName,
+            email: values.email,
+            phone: values.phone.replace(/\D/g, ""),
+            allow_marketing: false,
+        })
+        router.push("/cart")
+    }
 
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
-            {categories.map((category: Category) => {
-                const itemList: CateringGridItem[] = items
-                    .filter((item: MenuItem) => item.category_id === category.category_id)
-                    .map((item: MenuItem) => ({
-                        name: item.name,
-                        image_path: item.image_path,
-                        per_person: item.per_person,
-                        displayImage: resolveImagePath(item.image_path),
-                        displayPrice: item.variants?.[0]?.price ?? 0,
-                    }));
+            <div className="w-[90vw] mx-auto bg-blue-500 rounded-xl border border-stone-200 p-6 md:p-10 space-y-10">
+                < DynamicForm
+                    showName={true}
+                    showPhone={true}
+                    showEmail={true}
+                    showEventType={true}
+                    showDateTime={true}
+                    showLocation={true}
+                    showGuestQuantity={true}
+                    showComments={true}
+                    onSubmit={handleCateringSubmit}
+                    submitLabel="Continue to cart"
+                />
 
-                return (
-                    <div key={category.category_id}>
-                        <SectionHeader title={categoryTitle(category.name)} />
-                        <CateringGrid items={itemList} />
-                    </div>
-                );
-            })}
+            </div>
 
-            <div className="pb-16" />
+
 
             <Mission
                 eyebrow=""
