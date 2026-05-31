@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-    View,
-    Text,
-    ScrollView,
-    Pressable,
-} from "react-native";
+import { View, Text, ScrollView, Pressable } from "react-native";
 import SessionStore from "@zorgo/native/store/SessionStore";
 import { fetchManagedDevices } from "@/components/devices/deviceApi";
 import { openDeviceModal } from "@/components/devices/deviceModalHelpers";
@@ -104,7 +99,7 @@ export default function DevicesPage() {
     return (
         <ScrollView
             className="flex-1"
-            contentContainerClassName="gap-16 pb-4"
+            contentContainerClassName="gap-8 pb-4"
             showsVerticalScrollIndicator={false}
         >
             <View className="gap-2">
