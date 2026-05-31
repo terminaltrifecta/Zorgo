@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
+import { formFieldFullWidthClassName } from "../ui/inputStyles";
 import type { ItemVariant } from "@zorgo/universal/interfaces";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
-import { Plus } from "lucide-react-native";
 import ModalBase from "./ModalBase";
 import { RuleButton } from "./RuleButton";
 import { openRuleModal } from "./menuModalHelpers";
+import {
+    ModalReadOnlyField,
+    ModalSectionHeader,
+    ModalSeparator,
+} from "./modalLayout";
 
 interface ItemVariantModalProps {
     baseItemId: number;
@@ -104,20 +109,15 @@ export function ItemVariantModal({
             onDelete={originalVariant ? handleDelete : undefined}
             deleteLabel="Delete Variant"
         >
-            <View className="gap-8">
-                <Text className="text-white text-xl font-bold">Basic Info</Text>
+            <View className="gap-4">
+                <ModalSectionHeader title="Basic Info" />
 
-                <View className="gap-2">
-                    <Text className="text-white/60">Parent Item</Text>
-                    <View className="rounded-xl bg-lighterBg/60 p-4">
-                        <Text className="text-white/80 text-lg">{item.name}</Text>
-                    </View>
-                </View>
+                <ModalReadOnlyField label="Parent Item" value={item.name} />
 
                 <View className="gap-2">
                     <Text className="text-white/60">Variant Name</Text>
                     <TextInput
-                        className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                        className={formFieldFullWidthClassName}
                         placeholder="e.g. Large"
                         placeholderTextColor="rgba(255,255,255,0.4)"
                         value={workingVariant.name}
@@ -126,15 +126,15 @@ export function ItemVariantModal({
                         }
                     />
                     <Text className="text-white/40 text-sm">
-                        Shows as &quot;{workingVariant.name || "Large"} {item.name}
-                        &quot;
+                        Shows as &quot;{workingVariant.name || "Large"}{" "}
+                        {item.name}&quot;
                     </Text>
                 </View>
 
                 <View className="gap-2">
                     <Text className="text-white/60">Variant Price ($)</Text>
                     <TextInput
-                        className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                        className={formFieldFullWidthClassName}
                         placeholder="0.00"
                         placeholderTextColor="rgba(255,255,255,0.4)"
                         value={priceInput}
@@ -142,35 +142,32 @@ export function ItemVariantModal({
                         keyboardType="decimal-pad"
                     />
                 </View>
+            </View>
+
+            <ModalSeparator />
+
+            <View className="gap-4">
+                <ModalSectionHeader
+                    title="Modification Groups"
+                    onAdd={() =>
+                        openRuleModal({
+                            modificationType: "variant",
+                            parentName: `${workingVariant.name} ${item.name}`,
+                            parentId: workingVariant.item_id,
+                        })
+                    }
+                />
+
+                {(workingVariant.rules?.length || 0) +
+                    (category?.rules?.length || 0) +
+                    (item.rules?.length || 0) ===
+                0 ? (
+                    <Text className="text-white/60">
+                        No modifications for this variant, item, or category.
+                    </Text>
+                ) : null}
 
                 <View className="gap-4">
-                    <View className="flex-row items-center justify-between">
-                        <Text className="text-white text-xl font-bold">
-                            Modification Groups
-                        </Text>
-                        <Pressable
-                            className="rounded-full p-2 bg-lighterBg"
-                            onPress={() =>
-                                openRuleModal({
-                                    modificationType: "variant",
-                                    parentName: `${workingVariant.name} ${item.name}`,
-                                    parentId: workingVariant.item_id,
-                                })
-                            }
-                        >
-                            <Plus color="white" size={20} />
-                        </Pressable>
-                    </View>
-
-                    {(workingVariant.rules?.length || 0) +
-                        (category?.rules?.length || 0) +
-                        (item.rules?.length || 0) ===
-                    0 ? (
-                        <Text className="text-white/60">
-                            No modifications for this variant, item, or category.
-                        </Text>
-                    ) : null}
-
                     {workingVariant.rules?.map((rule) => (
                         <RuleButton
                             key={rule.rule_id}

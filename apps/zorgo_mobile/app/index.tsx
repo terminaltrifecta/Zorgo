@@ -49,7 +49,7 @@ import FranchisePage from "./pages/FranchisePage";
 import DevicesPage from "./pages/Devices";
 import { MenuModalMounter } from "@/components/menu/MenuModalMounter";
 
-const screenStyle = { flex: 1 as const, backgroundColor: theme.primaryBg };
+const screenStyle = { flex: 1 as const, backgroundColor: theme.darkerBg };
 
 // Central tab/page configuration used by both Navbar and BottomModal.
 const pages = [
@@ -320,7 +320,7 @@ export default function HomeScreen() {
 
     // Main authenticated app shell.
     return (
-        <View className="flex-1 bg-primaryBg" style={screenStyle}>
+        <View className="flex-1 bg-darkerBg" style={screenStyle}>
             <SafeAreaView edges={["top", "left", "right"]} className="flex-1">
                 <View className="flex-1 p-8 pb-0">
                     {/* Render currently selected tab content. */}

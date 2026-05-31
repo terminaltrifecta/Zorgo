@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { formFieldClassName, formFieldFullWidthClassName } from "../ui/inputStyles";
 import type { Location } from "@zorgo/universal/interfaces";
 import LocationStore from "@zorgo/universal/store/LocationStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import ModalBase from "../menu/ModalBase";
+import {
+    ModalSectionHeader,
+    ModalSeparator,
+} from "../menu/modalLayout";
 import ToggleSwitch from "../promotions/ToggleSwitch";
 import {
     LOCATION_DAYS,
@@ -144,9 +149,9 @@ export function LocationModal({
                 confirmDelete ? "Yes, Delete Location" : "Delete Location"
             }
         >
-            <View className="gap-8">
+            <>
                 {confirmDelete ? (
-                    <View className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5 gap-3">
+                    <View className="bg-red-500/10 border border-red-500/30 rounded-xl p-5 gap-3">
                         <Text className="text-red-200 font-semibold text-base">
                             Are you sure you want to delete this location? This
                             action cannot be undone.
@@ -162,7 +167,7 @@ export function LocationModal({
                                 setDeleteError(null);
                             }}
                             disabled={deleting}
-                            className="self-start rounded-xl bg-lighterBg/60 px-5 py-3"
+                            className="self-start rounded-xl border-2 border-faintWhite px-5 py-3"
                         >
                             <Text className="text-white/80">Cancel</Text>
                         </Pressable>
@@ -170,14 +175,12 @@ export function LocationModal({
                 ) : null}
 
                 <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">
-                        Location Information
-                    </Text>
+                    <ModalSectionHeader title="Location Information" />
 
                     <View className="gap-2">
                         <Text className="text-white/60">Location Name *</Text>
                         <TextInput
-                            className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={formFieldFullWidthClassName}
                             placeholder="e.g., Downtown, Main Street"
                             placeholderTextColor="rgba(255,255,255,0.4)"
                             value={locationName}
@@ -188,7 +191,7 @@ export function LocationModal({
                     <View className="gap-2">
                         <Text className="text-white/60">Address</Text>
                         <TextInput
-                            className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={formFieldFullWidthClassName}
                             placeholder="123 Main St, City, State"
                             placeholderTextColor="rgba(255,255,255,0.4)"
                             value={workingLocation.address || ""}
@@ -199,30 +202,30 @@ export function LocationModal({
                     </View>
                 </View>
 
-                <View className="rounded-2xl border border-white/10 bg-darkerBg/40 p-5 gap-3">
-                    <View className="flex-row items-start justify-between gap-4">
-                        <View className="flex-1 gap-1">
-                            <Text className="text-white text-lg font-bold">
-                                Force Close
-                            </Text>
-                            <Text className="text-white/60 text-base">
-                                Temporarily close this location. Orders will not
-                                be accepted.
-                            </Text>
-                        </View>
-                        <ToggleSwitch
-                            value={Boolean(workingLocation.force_close)}
-                            onChange={(force_close) =>
-                                updateField("force_close", force_close)
-                            }
-                        />
+                <ModalSeparator />
+
+                <View className="flex-row items-start justify-between gap-4 py-2">
+                    <View className="flex-1 gap-1">
+                        <Text className="text-white text-lg font-bold">
+                            Force Close
+                        </Text>
+                        <Text className="text-white/60 text-base">
+                            Temporarily close this location. Orders will not be
+                            accepted.
+                        </Text>
                     </View>
+                    <ToggleSwitch
+                        value={Boolean(workingLocation.force_close)}
+                        onChange={(force_close) =>
+                            updateField("force_close", force_close)
+                        }
+                    />
                 </View>
 
+                <ModalSeparator />
+
                 <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">
-                        Operating Hours
-                    </Text>
+                    <ModalSectionHeader title="Operating Hours" />
 
                     {LOCATION_DAYS.map((day) => {
                         const openKey = `${day}_open` as keyof Location;
@@ -235,16 +238,13 @@ export function LocationModal({
                         );
 
                         return (
-                            <View
-                                key={day}
-                                className="gap-3 rounded-xl border border-white/10 bg-lighterBg/60 p-4"
-                            >
+                            <View key={day} className="gap-2">
                                 <Text className="font-medium text-white/80 text-lg capitalize">
                                     {day}
                                 </Text>
                                 <View className="flex-row items-center gap-2 flex-wrap">
                                     <TextInput
-                                        className="min-w-[100px] flex-1 rounded-xl bg-primaryBg/60 px-4 py-3 text-white text-base"
+                                        className={`min-w-[100px] flex-1 ${formFieldClassName} text-base`}
                                         placeholder="09:00"
                                         placeholderTextColor="rgba(255,255,255,0.4)"
                                         value={openValue}
@@ -255,7 +255,7 @@ export function LocationModal({
                                     />
                                     <Text className="text-white/40">to</Text>
                                     <TextInput
-                                        className="min-w-[100px] flex-1 rounded-xl bg-primaryBg/60 px-4 py-3 text-white text-base"
+                                        className={`min-w-[100px] flex-1 ${formFieldClassName} text-base`}
                                         placeholder="21:00"
                                         placeholderTextColor="rgba(255,255,255,0.4)"
                                         value={closeValue}
@@ -272,7 +272,7 @@ export function LocationModal({
                         );
                     })}
                 </View>
-            </View>
+            </>
         </ModalBase>
     );
 }

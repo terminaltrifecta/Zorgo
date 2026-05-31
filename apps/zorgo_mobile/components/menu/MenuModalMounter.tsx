@@ -116,18 +116,15 @@ export function MenuModalMounter() {
             <Pressable className="absolute inset-0" onPress={dismiss}>
                 <Animated.View
                     style={backdropStyle}
-                    className="absolute inset-0 bg-primaryBg/50"
+                    className="absolute inset-0 bg-darkerBg/75"
                 />
             </Pressable>
 
             <Animated.View
                 style={[{ height: SCREEN_HEIGHT }, sheetStyle]}
-                className="absolute bottom-0 left-0 right-0 bg-primaryBg rounded-t-2xl overflow-hidden"
+                className="absolute bottom-0 left-0 right-0 bg-darkerBg rounded-t-2xl overflow-hidden"
             >
-                <SafeAreaView
-                    className="flex-1"
-                    edges={["left", "right", "bottom"]}
-                >
+                <SafeAreaView className="flex-1 bg-darkerBg" edges={["left", "right", "bottom"]}>
                     <Component
                         key={`${modalToRender.type}-${menuStack.length}`}
                         {...modalToRender.props}

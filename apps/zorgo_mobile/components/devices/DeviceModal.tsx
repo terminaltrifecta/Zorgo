@@ -7,6 +7,11 @@ import type { Location } from "@zorgo/universal/interfaces";
 import { Dropdown } from "@/components/ui/Dropdown";
 import ModalBase from "@/components/menu/ModalBase";
 import {
+    ModalSectionHeader,
+    ModalSeparator,
+    modalListRowPressableClassName,
+} from "@/components/menu/modalLayout";
+import {
     fetchManagedDevices,
     grantDeviceAccess,
     revokeDeviceAccess,
@@ -134,15 +139,13 @@ export function DeviceModal({ device: initialDevice, onChanged }: DeviceModalPro
             onSave={() => {}}
         >
             {message ? (
-                <View className="rounded-2xl border border-red-400/40 bg-red-500/10 px-4 py-3">
+                <View className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3">
                     <Text className="text-red-100 text-sm">{message}</Text>
                 </View>
             ) : null}
 
             <View className="gap-4">
-                <Text className="text-white text-xl font-medium opacity-50">
-                    Accessible locations
-                </Text>
+                <ModalSectionHeader title="Accessible locations" />
 
                 {device.accessLocations.length === 0 ? (
                     <Text className="text-white/50 text-lg">
@@ -158,7 +161,7 @@ export function DeviceModal({ device: initialDevice, onChanged }: DeviceModalPro
                         return (
                             <View
                                 key={location.location_id}
-                                className="flex-row items-center justify-between p-4 px-6 rounded-xl bg-lighterBg"
+                                className={modalListRowPressableClassName}
                             >
                                 <Text className="text-white text-lg flex-1 mr-3">
                                     {location.name}
@@ -194,10 +197,10 @@ export function DeviceModal({ device: initialDevice, onChanged }: DeviceModalPro
                 )}
             </View>
 
-            <View className="gap-3">
-                <Text className="text-white text-xl font-medium opacity-50">
-                    Add location
-                </Text>
+            <ModalSeparator />
+
+            <View className="gap-4">
+                <ModalSectionHeader title="Add location" />
 
                 {availableGrantLocations.length > 0 ? (
                     <View className="flex-row items-center gap-3">
@@ -216,7 +219,7 @@ export function DeviceModal({ device: initialDevice, onChanged }: DeviceModalPro
                             />
                         </View>
                         <Pressable
-                            className={`rounded-full bg-lightestBg p-2 ${
+                            className={`rounded-full bg-primaryBg p-3 ${
                                 grantBusy ? "opacity-50" : ""
                             }`}
                             onPress={() => void handleGrantAccess()}
@@ -232,13 +235,13 @@ export function DeviceModal({ device: initialDevice, onChanged }: DeviceModalPro
                 )}
             </View>
 
-            <View className="gap-3">
-                <Text className="text-white text-xl font-medium opacity-50">
-                    Device details
-                </Text>
+            <ModalSeparator />
 
-                <View className="gap-3 bg-lighterBg rounded-2xl p-4">
-                    <View className="flex-row gap-2">
+            <View className="gap-4">
+                <ModalSectionHeader title="Device details" />
+
+                <View className="gap-4">
+                    <View className="flex-row gap-2 py-1">
                         <Text className="text-white text-lg opacity-40 font-semibold">
                             Device ID:
                         </Text>
@@ -247,7 +250,7 @@ export function DeviceModal({ device: initialDevice, onChanged }: DeviceModalPro
                         </Text>
                     </View>
 
-                    <View className="flex-row gap-2">
+                    <View className="flex-row gap-2 py-1">
                         <Text className="text-white text-lg opacity-40 font-semibold">
                             Last seen:
                         </Text>
@@ -256,7 +259,7 @@ export function DeviceModal({ device: initialDevice, onChanged }: DeviceModalPro
                         </Text>
                     </View>
 
-                    <View className="flex-row gap-2">
+                    <View className="flex-row gap-2 py-1">
                         <Text className="text-white text-lg opacity-40 font-semibold">
                             Email:
                         </Text>

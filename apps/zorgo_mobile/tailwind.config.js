@@ -14,8 +14,8 @@ module.exports = {
             },
             colors: {
                 // new dark theme colors
-                primaryBg: "#1E1E24",
-                lighterBg: "#2B2B33",
+                primaryBg: "#212129",
+                lighterBg: "#45454D",
                 lightestBg: "#515159",
                 darkerBg: "#151519",
                 /** Same as darkerBg — shell background used across marketing + dashboard layout */

@@ -25,23 +25,28 @@ function DeviceListRow({
     onPress: () => void;
 }) {
     return (
-        <Pressable className="bg-lighterBg rounded-2xl p-6" onPress={onPress}>
-            <View className="flex-row items-start gap-3">
-                <Text className="flex-1 min-w-0 text-white text-xl font-medium">
+        <Pressable
+            className="py-2 flex-row items-center gap-4"
+            onPress={onPress}
+        >
+            <View
+                className={
+                    device.active
+                        ? "w-4 h-4 rounded-full border-2 border-white/50 bg-green-500"
+                        : "w-4 h-4 rounded-full border-2 border-white/25"
+                }
+            />
+
+            <View className="flex-1 gap-1">
+                <Text
+                    className="text-white text-xl font-medium"
+                    numberOfLines={2}
+                >
                     {device.deviceName || `Device ${device.deviceId}`}
                 </Text>
-                <View className="shrink-0 flex-row items-center gap-2">
-                    <Text className="text-white text-lg bg-lightestBg px-4 py-1 rounded-full font-medium">
-                        {formatAppSource(device.appSource)}
-                    </Text>
-                    <Text
-                        className={`text-white text-lg px-4 py-1 rounded-full font-medium ${
-                            device.active ? "bg-emerald-500/50" : "bg-white/10"
-                        }`}
-                    >
-                        {device.active ? "Active" : "Inactive"}
-                    </Text>
-                </View>
+                <Text className="text-white text-lg opacity-50">
+                    {formatAppSource(device.appSource)}
+                </Text>
             </View>
         </Pressable>
     );
@@ -96,12 +101,19 @@ export default function DevicesPage() {
     return (
         <ScrollView
             className="flex-1"
-            contentContainerClassName="gap-10 pb-4"
+            contentContainerClassName="gap-16 pb-4"
             showsVerticalScrollIndicator={false}
         >
+            <View className="gap-2">
+                <Text className="text-white text-4xl font-bold">Devices</Text>
+                <Text className="text-white text-lg opacity-75">
+                    Activate and manage devices for your locations.
+                </Text>
+            </View>
             <DeviceActivationSection onApproved={loadDevices} />
 
-            <View className="gap-6 mt-16">
+            <View className="h-[1px] bg-white/10 w-full" />
+            <View className="gap-6">
                 <View className="gap-1">
                     <Text className="text-2xl font-semibold tracking-tight text-white">
                         Managed devices

@@ -1,13 +1,18 @@
 import { useEffect, useMemo } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { formFieldFullWidthClassName } from "../ui/inputStyles";
 import type { Category } from "@zorgo/universal/interfaces";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
-import { Plus } from "lucide-react-native";
 import ModalBase from "./ModalBase";
 import { RuleButton } from "./RuleButton";
 import { openItemModal, openRuleModal } from "./menuModalHelpers";
+import {
+    ModalSectionHeader,
+    ModalSeparator,
+    modalListRowClassName,
+} from "./modalLayout";
 
 interface CategoryModalProps {
     categoryId?: number;
@@ -91,13 +96,13 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
             onDelete={handleDelete}
             deleteLabel="Delete Category"
         >
-            <View className="gap-8">
-                <Text className="text-white text-xl font-bold">Category Info</Text>
+            <View className="gap-4">
+                <ModalSectionHeader title="Category Info" />
 
                 <View className="gap-2">
                     <Text className="text-white/60">Category Name</Text>
                     <TextInput
-                        className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                        className={formFieldFullWidthClassName}
                         placeholder="Enter category name"
                         placeholderTextColor="rgba(255,255,255,0.4)"
                         value={workingCategory.name}
@@ -106,113 +111,114 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
                         }
                     />
                 </View>
+            </View>
 
-                {originalCategory ? (
+            {originalCategory ? (
+                <>
+                    <ModalSeparator />
+
                     <View className="gap-4">
-                        <View className="flex-row items-center justify-between">
-                            <Text className="text-white text-xl font-bold">
-                                Items
-                            </Text>
-                            <Pressable
-                                className="rounded-full p-2 bg-lighterBg"
-                                onPress={() =>
-                                    openItemModal(
-                                        undefined,
-                                        workingCategory.category_id,
-                                    )
-                                }
-                            >
-                                <Plus color="white" size={20} />
-                            </Pressable>
-                        </View>
+                        <ModalSectionHeader
+                            title="Items"
+                            onAdd={() =>
+                                openItemModal(
+                                    undefined,
+                                    workingCategory.category_id,
+                                )
+                            }
+                        />
 
                         {items.length === 0 ? (
                             <Text className="text-white/60">
                                 No items in this category yet.
                             </Text>
                         ) : (
-                            items.map((item) => (
-                                <Pressable
-                                    key={item.base_item_id}
-                                    className="rounded-2xl bg-lighterBg p-4 flex-row justify-between items-center"
-                                    onPress={() =>
-                                        openItemModal(
-                                            item.base_item_id,
-                                            workingCategory.category_id,
-                                        )
-                                    }
-                                >
-                                    <View>
-                                        <Text className="text-white font-bold text-lg">
-                                            {item.name}
-                                        </Text>
-                                        <Text className="text-white/60">
-                                            {item.variants.length} variant
-                                            {item.variants.length === 1
-                                                ? ""
-                                                : "s"}
-                                        </Text>
-                                    </View>
-                                    {item.variants[0] ? (
-                                        <Text className="text-white/60">
-                                            From $
-                                            {(item.variants[0].price / 100).toFixed(
-                                                2,
-                                            )}
-                                        </Text>
-                                    ) : null}
-                                </Pressable>
-                            ))
+                            <View className="gap-4">
+                                {items.map((item) => (
+                                    <Pressable
+                                        key={item.base_item_id}
+                                        className={`${modalListRowClassName} flex-row justify-between items-center`}
+                                        onPress={() =>
+                                            openItemModal(
+                                                item.base_item_id,
+                                                workingCategory.category_id,
+                                            )
+                                        }
+                                    >
+                                        <View>
+                                            <Text className="text-white font-medium text-xl capitalize">
+                                                {item.name}
+                                            </Text>
+                                            <Text className="text-white text-lg opacity-50">
+                                                {item.variants.length} variant
+                                                {item.variants.length === 1
+                                                    ? ""
+                                                    : "s"}
+                                            </Text>
+                                        </View>
+                                        {item.variants[0] ? (
+                                            <Text className="text-white text-lg opacity-50">
+                                                From $
+                                                {(
+                                                    item.variants[0].price /
+                                                    100
+                                                ).toFixed(2)}
+                                            </Text>
+                                        ) : null}
+                                    </Pressable>
+                                ))}
+                            </View>
                         )}
                     </View>
-                ) : null}
+                </>
+            ) : null}
 
-                {originalCategory ? (
+            {originalCategory ? (
+                <>
+                    <ModalSeparator />
+
                     <View className="gap-4">
-                        <View className="flex-row items-center justify-between">
-                            <Text className="text-white text-xl font-bold">
-                                Modifications
-                            </Text>
-                            <Pressable
-                                className="rounded-full p-2 bg-lighterBg"
-                                onPress={() =>
-                                    openRuleModal({
-                                        modificationType: "category",
-                                        parentName: workingCategory.name,
-                                        parentId: workingCategory.category_id,
-                                    })
-                                }
-                            >
-                                <Plus color="white" size={20} />
-                            </Pressable>
-                        </View>
+                        <ModalSectionHeader
+                            title="Modifications"
+                            onAdd={() =>
+                                openRuleModal({
+                                    modificationType: "category",
+                                    parentName: workingCategory.name,
+                                    parentId: workingCategory.category_id,
+                                })
+                            }
+                        />
 
                         {rules.length === 0 ? (
                             <Text className="text-white/60">
                                 No modifications for this category yet.
                             </Text>
                         ) : (
-                            rules.map((rule) => (
-                                <RuleButton
-                                    key={rule.rule_id}
-                                    rule={rule}
-                                    parentType="category"
-                                    parentName={workingCategory.name}
-                                    parentId={workingCategory.category_id}
-                                    onClick={(r) =>
-                                        openRuleModal({
-                                            modificationType: "category",
-                                            parentName: workingCategory.name,
-                                            parentId: workingCategory.category_id,
-                                            rule: r,
-                                        })
-                                    }
-                                />
-                            ))
+                            <View className="gap-4">
+                                {rules.map((rule) => (
+                                    <RuleButton
+                                        key={rule.rule_id}
+                                        rule={rule}
+                                        parentType="category"
+                                        parentName={workingCategory.name}
+                                        parentId={workingCategory.category_id}
+                                        onClick={(r) =>
+                                            openRuleModal({
+                                                modificationType: "category",
+                                                parentName:
+                                                    workingCategory.name,
+                                                parentId:
+                                                    workingCategory.category_id,
+                                                rule: r,
+                                            })
+                                        }
+                                    />
+                                ))}
+                            </View>
                         )}
                     </View>
-                ) : null}
-            </View>
+                </>
+            ) : null}
         </ModalBase>
     );
 }

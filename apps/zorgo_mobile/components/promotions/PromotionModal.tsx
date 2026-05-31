@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { formFieldClassName, formFieldFullWidthClassName } from "../ui/inputStyles";
 import { Percent, Tag } from "lucide-react-native";
 import type { Promotion } from "@zorgo/universal/interfaces";
 import { Platforms } from "@zorgo/universal/interfaces";
@@ -8,6 +9,10 @@ import MenuStore from "@zorgo/universal/store/MenuStore";
 import PromotionStore from "@zorgo/universal/store/PromotionStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import ModalBase from "../menu/ModalBase";
+import {
+    ModalSectionHeader,
+    ModalSeparator,
+} from "../menu/modalLayout";
 import type { OptionPickerOption } from "./OptionPicker";
 import { Dropdown } from "@/components/ui/Dropdown";
 import ToggleSwitch from "./ToggleSwitch";
@@ -202,18 +207,16 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
             }
             deleteLabel="Delete Promotion"
         >
-            <View className="gap-8">
+            <>
                 <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">
-                        Basic Information
-                    </Text>
+                    <ModalSectionHeader title="Basic Information" />
 
                     <View className="gap-2">
                         <Text className="text-white/60">
                             Enter the name of the promotion.
                         </Text>
                         <TextInput
-                            className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={formFieldFullWidthClassName}
                             placeholder="Lunch Special"
                             placeholderTextColor="rgba(255,255,255,0.4)"
                             value={workingPromotion.name}
@@ -228,7 +231,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                             Enter a description for the promotion.
                         </Text>
                         <TextInput
-                            className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={formFieldFullWidthClassName}
                             placeholder="Get 10% off all tacos every Tuesday!"
                             placeholderTextColor="rgba(255,255,255,0.4)"
                             value={workingPromotion.description || ""}
@@ -261,10 +264,10 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                                                 promotion_type_id: type.id,
                                             })
                                         }
-                                        className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl p-4 ${
+                                        className={`flex-1 flex-row items-center justify-center gap-2 rounded-xl border-2 p-4 ${
                                             isSelected
-                                                ? "bg-white"
-                                                : "bg-lighterBg/60"
+                                                ? "border-white bg-white"
+                                                : "border-faintWhite bg-transparent"
                                         }`}
                                     >
                                         <Icon
@@ -289,8 +292,10 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                     </View>
                 </View>
 
+                <ModalSeparator />
+
                 <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">Pricing</Text>
+                    <ModalSectionHeader title="Pricing" />
 
                     <View className="gap-2">
                         <Text className="text-white/60">
@@ -298,7 +303,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                         </Text>
                         <View className="flex-row items-center gap-2">
                             <TextInput
-                                className="w-24 rounded-xl bg-lighterBg p-4 text-white text-lg"
+                                className={`w-24 ${formFieldClassName}`}
                                 placeholder="15"
                                 placeholderTextColor="rgba(255,255,255,0.4)"
                                 keyboardType="decimal-pad"
@@ -359,7 +364,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                                     ? "categories"
                                     : "items"}
                             </Text>
-                            <View className="flex-row flex-wrap gap-2 rounded-xl border border-white/10 bg-lighterBg/40 p-4">
+                            <View className="flex-row flex-wrap gap-2">
                                 {targetOptions.map((opt) => {
                                     const isSelected =
                                         workingPromotion.discount_target_ids?.includes(
@@ -404,7 +409,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                             Minimum Purchase Amount ($)
                         </Text>
                         <TextInput
-                            className="w-40 rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={`w-40 ${formFieldClassName}`}
                             placeholder="0.00"
                             placeholderTextColor="rgba(255,255,255,0.4)"
                             keyboardType="decimal-pad"
@@ -428,10 +433,10 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                     </View>
                 </View>
 
+                <ModalSeparator />
+
                 <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">
-                        Restrictions
-                    </Text>
+                    <ModalSectionHeader title="Restrictions" />
 
                     <View className="gap-2">
                         <Text className="text-white/60">
@@ -484,7 +489,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                                 Enter promo code
                             </Text>
                             <TextInput
-                                className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                                className={formFieldFullWidthClassName}
                                 placeholder="LUNCH15"
                                 placeholderTextColor="rgba(255,255,255,0.4)"
                                 autoCapitalize="characters"
@@ -500,10 +505,10 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                     ) : null}
                 </View>
 
+                <ModalSeparator />
+
                 <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">
-                        Scheduling
-                    </Text>
+                    <ModalSectionHeader title="Scheduling" />
 
                     <View className="flex-row items-center gap-4">
                         <ToggleSwitch
@@ -533,7 +538,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                             </Text>
                             <View className="flex-row gap-4">
                                 <TextInput
-                                    className="flex-1 rounded-xl bg-lighterBg p-4 text-white text-lg"
+                                    className={`flex-1 ${formFieldClassName}`}
                                     placeholder="Start date"
                                     placeholderTextColor="rgba(255,255,255,0.4)"
                                     value={formatDateInput(
@@ -547,7 +552,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                                     }
                                 />
                                 <TextInput
-                                    className="flex-1 rounded-xl bg-lighterBg p-4 text-white text-lg"
+                                    className={`flex-1 ${formFieldClassName}`}
                                     placeholder="End date"
                                     placeholderTextColor="rgba(255,255,255,0.4)"
                                     value={formatDateInput(
@@ -619,10 +624,10 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                                             onPress={() =>
                                                 handleDayClick(index)
                                             }
-                                            className={`h-10 w-10 items-center justify-center rounded-full ${
+                                            className={`h-10 w-10 items-center justify-center rounded-full border-2 ${
                                                 isActive
-                                                    ? "bg-white"
-                                                    : "bg-lighterBg/60"
+                                                    ? "border-white bg-white"
+                                                    : "border-faintWhite bg-transparent"
                                             }`}
                                         >
                                             <Text
@@ -647,7 +652,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                         </Text>
                         <View className="flex-row gap-4">
                             <TextInput
-                                className="flex-1 rounded-xl bg-lighterBg p-4 text-white text-lg"
+                                className={`flex-1 ${formFieldClassName}`}
                                 placeholder="09:00"
                                 placeholderTextColor="rgba(255,255,255,0.4)"
                                 value={
@@ -665,7 +670,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                                 }
                             />
                             <TextInput
-                                className="flex-1 rounded-xl bg-lighterBg p-4 text-white text-lg"
+                                className={`flex-1 ${formFieldClassName}`}
                                 placeholder="17:00"
                                 placeholderTextColor="rgba(255,255,255,0.4)"
                                 value={
@@ -686,10 +691,10 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                     </View>
                 </View>
 
+                <ModalSeparator />
+
                 <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">
-                        Locations
-                    </Text>
+                    <ModalSectionHeader title="Locations" />
                     <Text className="text-white/60">
                         Where is the promotion available?
                     </Text>
@@ -749,7 +754,7 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
                         </View>
                     ) : null}
                 </View>
-            </View>
+            </>
         </ModalBase>
     );
 }

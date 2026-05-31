@@ -237,7 +237,7 @@ export default function OverviewPage() {
             <View className="gap-8 pb-8">
                 <View className="gap-2">
                     <Text className="text-white text-4xl font-bold">
-                        Welcome back!
+                        Overview
                     </Text>
                     <Text className="text-white text-lg opacity-75">
                         Here's a quick overview of your restaurant's
@@ -281,24 +281,35 @@ export default function OverviewPage() {
                             </View>
                         </View>
 
+                        <View className="h-[1px] bg-white/10 w-full my-1" />
+
                         <TimeseriesStatCard
                             title="Revenue"
                             params={revenueParams}
                             format="currency"
                             aggregate="sum"
                         />
+
+                        <View className="h-[1px] bg-white/10 w-full my-1" />
+
                         <TimeseriesStatCard
                             title="Orders"
                             params={ordersParams}
                             format="integer"
                             aggregate="sum"
                         />
+
+                        <View className="h-[1px] bg-white/10 w-full my-1" />
+
                         <TimeseriesStatCard
                             title="Avg Order Value"
                             params={avgOrderParams}
                             format="currency"
                             aggregate="mean"
                         />
+
+                        <View className="h-[1px] bg-white/10 w-full my-1" />
+
                         <TableRankingCard
                             title="Top Items"
                             subject="Item"
@@ -306,6 +317,9 @@ export default function OverviewPage() {
                             params={topItemsParams}
                             max={3}
                         />
+
+                        <View className="h-[1px] bg-white/10 w-full my-1" />
+
                         <TableRankingCard
                             title="Top Customers"
                             subject="Customer"
@@ -313,6 +327,9 @@ export default function OverviewPage() {
                             params={topCustomersParams}
                             max={3}
                         />
+
+                        <View className="h-[1px] bg-white/10 w-full my-1" />
+
                         <TableRankingCard
                             title="Traffic Sources"
                             subject="Source"
@@ -320,6 +337,9 @@ export default function OverviewPage() {
                             params={trafficParams}
                             max={5}
                         />
+
+                        <View className="h-[1px] bg-white/10 w-full my-1" />
+
                         <TableRankingCard
                             title="Peak Traffic Hours"
                             subject="Hour (local)"
@@ -437,13 +457,13 @@ const StatCard = ({
 
     return (
         <View className="gap-2">
-            <View className="flex-row items-center gap-2">
+            <View className="flex-row items-center gap-2 opacity-50">
                 <TrendingUp size={20} color="white" strokeWidth={2.5} />
                 <Text className="text-white text-xl font-semibold">
                     {title}
                 </Text>
             </View>
-            <View className="bg-lighterBg rounded-2xl p-4 px-6 gap-1 border-0 border-white/10">
+            <View className="gap-1">
                 {loading ? (
                     <ActivityIndicator
                         color={theme.white}
@@ -451,11 +471,10 @@ const StatCard = ({
                     />
                 ) : (
                     <>
-                        <Text className="text-white text-4xl font-bold ml-auto">
+                        <Text className="text-white text-4xl font-bold">
                             {formattedValue}
                         </Text>
                         <View className="flex-row items-center gap-2">
-                            <View className="flex-1" />
                             {changeIcon}
                             <Text
                                 className="text-lg font-medium"
@@ -489,19 +508,17 @@ const RankingCard = ({
 }: RankingCardProps) => {
     return (
         <View className="gap-2">
-            <View className="flex-row items-center gap-2">
+            <View className="flex-row items-center gap-2 opacity-50">
                 <ListOrdered size={20} color="white" strokeWidth={2.5} />
                 <Text className="text-white text-xl font-semibold">
                     {title}
                 </Text>
             </View>
-            <View className="bg-lighterBg rounded-2xl p-4 px-6 gap-1 border-0 border-white/10">
+            <View className="gap-1">
                 <View className="flex-row items-center justify-between opacity-50">
                     <Text className="text-white text-lg">{subject}</Text>
                     <Text className="text-white text-lg">{metric}</Text>
                 </View>
-
-                <View className="h-[2px] bg-white/10 w-full my-2" />
 
                 {loading ? (
                     <ActivityIndicator

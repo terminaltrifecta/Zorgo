@@ -15,6 +15,7 @@ import type {
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import ComponentIngredientStore from "@zorgo/universal/store/ComponentIngredientStore";
 import { Search } from "lucide-react-native";
+import { formFieldFullWidthClassName } from "../ui/inputStyles";
 
 interface SelectionSearchProps {
     onSelect: (
@@ -82,23 +83,39 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 
     return (
         <View className="gap-4">
-            <View className="flex-row gap-2 rounded-full bg-lighterBg/60 p-2">
+            <View className="flex-row gap-2">
                 <Pressable
                     onPress={() => handleTypeChange("item")}
-                    className={`flex-1 rounded-full py-2 items-center ${selectionType === "item" ? "bg-lighterBg" : ""}`}
+                    className={`flex-1 rounded-xl border-2 py-2 items-center ${
+                        selectionType === "item"
+                            ? "border-white bg-white"
+                            : "border-faintWhite bg-transparent"
+                    }`}
                 >
                     <Text
-                        className={`font-semibold ${selectionType === "item" ? "text-white" : "text-white/60"}`}
+                        className={`font-semibold ${
+                            selectionType === "item"
+                                ? "text-primaryBg"
+                                : "text-white/60"
+                        }`}
                     >
                         Items
                     </Text>
                 </Pressable>
                 <Pressable
                     onPress={() => handleTypeChange("component")}
-                    className={`flex-1 rounded-full py-2 items-center ${selectionType === "component" ? "bg-lighterBg" : ""}`}
+                    className={`flex-1 rounded-xl border-2 py-2 items-center ${
+                        selectionType === "component"
+                            ? "border-white bg-white"
+                            : "border-faintWhite bg-transparent"
+                    }`}
                 >
                     <Text
-                        className={`font-semibold ${selectionType === "component" ? "text-white" : "text-white/60"}`}
+                        className={`font-semibold ${
+                            selectionType === "component"
+                                ? "text-primaryBg"
+                                : "text-white/60"
+                        }`}
                     >
                         Components
                     </Text>
@@ -109,10 +126,10 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
                 <Search
                     color="rgba(255,255,255,0.4)"
                     size={20}
-                    style={{ position: "absolute", left: 16, top: 16, zIndex: 1 }}
+                    style={{ position: "absolute", left: 16, top: 14, zIndex: 1 }}
                 />
                 <TextInput
-                    className="w-full rounded-xl bg-lighterBg p-4 pl-12 text-white"
+                    className={`${formFieldFullWidthClassName} pl-12`}
                     placeholder={`Search ${selectionType === "item" ? "items" : "components"} to add...`}
                     placeholderTextColor="rgba(255,255,255,0.4)"
                     value={query}

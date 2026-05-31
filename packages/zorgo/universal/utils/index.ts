@@ -4,6 +4,7 @@ export {
 	aggergateCharges,
 	getBestPromoDiscount,
 	calculatePromoDiscount,
+	isPromotionCurrentlyApplicable,
 	type AppliedItemPromotionDiscount,
 	classifyPromotion,
 	type PromotionClass,

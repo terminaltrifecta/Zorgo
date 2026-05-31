@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { formFieldFullWidthClassName } from "@/components/ui/inputStyles";
 import {
     View,
     Text,
@@ -13,7 +14,7 @@ import { getLocationDisplayName } from "@zorgo/universal/interfaces";
 import type { Location } from "@zorgo/universal/interfaces";
 import { theme } from "../../constants/theme";
 import { ColorPicker } from "@/components/ui/ColorPicker";
-import { Check, MapPin, Pencil, Plus, Power } from "lucide-react-native";
+import { Check, MapPin, Plus } from "lucide-react-native";
 import {
     openLocationModal,
     openNewLocationModal,
@@ -173,9 +174,16 @@ export default function FranchisePage() {
     return (
         <ScrollView
             className="flex-1"
-            contentContainerClassName="gap-16 pb-4"
+            contentContainerClassName="gap-8 pb-4"
             showsVerticalScrollIndicator={false}
         >
+            <View className="gap-2">
+                <Text className="text-white text-4xl font-bold">Franchise</Text>
+                <Text className="text-white text-lg opacity-75">
+                    Manage your franchise details, brand colors, and locations.
+                </Text>
+            </View>
+            <View className="h-[1px] bg-white/10 w-full" />
             {/* Branding details */}
             <View className="gap-6">
                 <Text className="text-2xl font-semibold tracking-tight text-white">
@@ -183,7 +191,7 @@ export default function FranchisePage() {
                 </Text>
 
                 <View className="gap-2">
-                    <Text className="text-xl font-medium text-white/60">
+                    <Text className="text-xl text-white/60">
                         Franchise Name
                     </Text>
                     <TextInput
@@ -191,7 +199,7 @@ export default function FranchisePage() {
                         onChangeText={setFranchiseName}
                         placeholder="Enter franchise name"
                         placeholderTextColor="rgba(255,255,255,0.4)"
-                        className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white text-lg"
+                        className={formFieldFullWidthClassName}
                     />
                 </View>
 
@@ -227,16 +235,13 @@ export default function FranchisePage() {
                 ) : null}
             </View>
 
+            <View className="h-[1px] bg-white/10 w-full" />
+
             {/* Locations */}
             <View className="gap-6">
-                <View className="gap-1">
-                    <Text className="text-2xl font-semibold tracking-tight text-white">
-                        Locations
-                    </Text>
-                    <Text className="text-white/60 text-base">
-                        Manage your restaurant locations and their settings.
-                    </Text>
-                </View>
+                <Text className="text-2xl font-semibold tracking-tight text-white">
+                    Locations
+                </Text>
 
                 <Pressable
                     className="self-start flex-row items-center gap-2 bg-white rounded-full p-3 px-4 pr-6 border-faintWhite"
@@ -299,7 +304,7 @@ export default function FranchisePage() {
                         </Pressable>
                     </View>
                 ) : (
-                    <View className="gap-4">
+                    <View className="gap-8">
                         {locations.map((location) => {
                             if (!location?.location_id) return null;
                             return (
@@ -329,34 +334,33 @@ function LocationCard({
     location: Location;
     onPress: () => void;
 }) {
-    const isClosed = Boolean(location.force_close);
+    const isOpen = !location.force_close;
 
     return (
         <Pressable
             onPress={onPress}
-            className="bg-lighterBg rounded-2xl p-6 flex-row items-center justify-between gap-4"
+            className="py-2 flex-row items-center gap-4"
         >
-            <View className="flex-row items-center gap-4 flex-1">
-                <MapPin size={25} color="white" strokeWidth={2} />
-                <View className="flex-1">
-                    <Text className="text-white text-xl font-medium">
-                        {getLocationDisplayName(location)}
-                    </Text>
-                    {location.address ? (
-                        <Text className="text-white text-lg font-medium opacity-50">
-                            {location.address}
-                        </Text>
-                    ) : null}
-                </View>
-            </View>
-
             <View
-                className={[
-                    "flex-row items-center gap-2 rounded-xl p-2",
-                    isClosed ? "bg-red-500" : "bg-emerald-500",
-                ].join(" ")}
-            >
-                <Power size={20} color="white" strokeWidth={2.5} />
+                className={
+                    isOpen
+                        ? "w-4 h-4 rounded-full border-2 border-white/50 bg-green-500"
+                        : "w-4 h-4 rounded-full border-2 border-white/25"
+                }
+            />
+
+            <View className="flex-1 gap-1">
+                <Text
+                    className="text-white text-xl font-medium"
+                    numberOfLines={2}
+                >
+                    {getLocationDisplayName(location)}
+                </Text>
+                {location.address ? (
+                    <Text className="text-white text-lg opacity-50">
+                        {location.address}
+                    </Text>
+                ) : null}
             </View>
         </Pressable>
     );

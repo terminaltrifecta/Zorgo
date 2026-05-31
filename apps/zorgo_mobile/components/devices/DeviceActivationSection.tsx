@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { formFieldFullWidthClassName } from "../ui/inputStyles";
 import { CheckCircle2, ShieldCheck } from "lucide-react-native";
 import LocationStore from "@zorgo/universal/store/LocationStore";
 import { getLocationDisplayName } from "@zorgo/universal/interfaces";
@@ -113,16 +114,7 @@ export function DeviceActivationSection({
 
     return (
         <View className="gap-6">
-            <View className="gap-1">
-                <Text className="text-2xl font-semibold tracking-tight text-white">
-                    Activate Device
-                </Text>
-                <Text className="text-white/60 text-base">
-                    Link a device and give it access to your locations.
-                </Text>
-            </View>
-
-            <View className="rounded-2xl gap-5 p-4 bg-lighterBg">
+            <View className="rounded-2xl gap-5 p-4 bg-primaryBg">
                 <View className="flex-row items-center gap-3">
                     <CheckCircle2 color="rgba(255,255,255,0.85)" size={20} />
                     <Text className="text-white text-xl font-semibold">
@@ -147,11 +139,11 @@ export function DeviceActivationSection({
 
             <View className="gap-5">
                 <View className="gap-2">
-                    <Text className="text-white/70 text-sm font-medium">
+                    <Text className="text-xl font-medium text-white/60">
                         Activation code
                     </Text>
                     <TextInput
-                        className="w-full rounded-xl border-2 border-transparent bg-lighterBg p-4 text-lg font-semibold tracking-[0.2em] text-white uppercase"
+                        className={`${formFieldFullWidthClassName} font-semibold tracking-[0.2em] uppercase`}
                         placeholder="AB12CD34"
                         placeholderTextColor="rgba(255,255,255,0.25)"
                         value={activationCode}
@@ -165,7 +157,7 @@ export function DeviceActivationSection({
                 </View>
 
                 <View className="gap-2">
-                    <Text className="text-white/70 text-sm font-medium">
+                    <Text className="text-xl font-medium text-white/60">
                         Grant access to location
                     </Text>
                     <Dropdown<Location>

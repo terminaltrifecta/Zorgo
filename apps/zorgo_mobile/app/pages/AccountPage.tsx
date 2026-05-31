@@ -34,10 +34,19 @@ export default function AccountPage() {
     };
 
     return (
-        <View className="gap-10">
+        <View className="gap-8">
             <View className="gap-2">
-                <Text className="text-white opacity-50 text-xl">Account</Text>
-                <View className="bg-lighterBg rounded-xl p-4 px-6 gap-4">
+                <Text className="text-white text-4xl font-bold">Account</Text>
+                <Text className="text-white text-lg opacity-75">
+                    Manage your account settings and sign out.
+                </Text>
+            </View>
+            <View className="h-[1px] bg-white/10 w-full" />
+            <View className="gap-2">
+                <Text className="text-xl font-medium text-white/60">
+                    Account
+                </Text>
+                <View className="flex-row items-center justify-between gap-4">
                     <View className="flex-row items-center gap-2">
                         <UserCircle
                             color="white"
@@ -45,11 +54,10 @@ export default function AccountPage() {
                             width={25}
                             height={25}
                         />
-                        <View className="flex-1 gap-1">
-                            <Text className="text-white text-xl">
-                                {displayName}
-                            </Text>
-                        </View>
+
+                        <Text className="text-white text-xl">
+                            {displayName}
+                        </Text>
                     </View>
 
                     <Pressable
@@ -68,15 +76,14 @@ export default function AccountPage() {
                                 height={25}
                             />
                         )}
-                        <Text className="text-red-500 text-xl font-semibold">
-                            Log Out
-                        </Text>
                     </Pressable>
                 </View>
             </View>
 
             <View className="gap-2">
-                <Text className="text-white opacity-50 text-xl">Franchise</Text>
+                <Text className="text-xl font-medium text-white/60">
+                    Franchise
+                </Text>
                 {franchises.length > 0 ? (
                     <Dropdown<Franchise>
                         selected={selectedFranchise}

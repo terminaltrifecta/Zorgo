@@ -29,10 +29,10 @@ export default function ModalBase({
     const insets = useSafeAreaInsets();
 
     return (
-        <View className="flex-1">
+        <View className="flex-1 bg-darkerBg">
             <View
-                className="bg-darkerBg border-b-[3px] border-black/20"
-                style={{ paddingTop: insets.top, elevation: 10, zIndex: 1000 }}
+                className="bg-darkerBg border-b border-white/10"
+                style={{ paddingTop: insets.top }}
             >
                 <View className="flex-row items-center gap-4 py-6 px-6">
                     <Pressable
@@ -67,7 +67,7 @@ export default function ModalBase({
             </View>
 
             <ScrollView
-                className="flex-1 px-6 bg-primaryBg"
+                className="flex-1 px-6 bg-darkerBg"
                 contentContainerClassName="gap-8 pt-6 pb-8"
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"

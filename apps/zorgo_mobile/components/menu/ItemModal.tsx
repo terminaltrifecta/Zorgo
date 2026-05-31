@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { formFieldFullWidthClassName } from "../ui/inputStyles";
 import type {
     Category,
     ItemVariant,
@@ -8,11 +9,15 @@ import type {
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
-import { Plus } from "lucide-react-native";
 import ModalBase from "./ModalBase";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { RuleButton } from "./RuleButton";
 import { openItemVariantModal, openRuleModal } from "./menuModalHelpers";
+import {
+    ModalSectionHeader,
+    ModalSeparator,
+    modalListRowClassName,
+} from "./modalLayout";
 
 interface ItemModalProps {
     itemId?: number;
@@ -146,8 +151,8 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
             onDelete={handleDelete}
             deleteLabel="Delete Item"
         >
-            <View className="gap-8">
-                <Text className="text-white text-xl font-bold">Item Info</Text>
+            <View className="gap-4">
+                <ModalSectionHeader title="Item Info" />
 
                 <View className="gap-2">
                     <Text className="text-white/60">Category</Text>
@@ -174,7 +179,7 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                 <View className="gap-2">
                     <Text className="text-white/60">Item Name</Text>
                     <TextInput
-                        className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                        className={formFieldFullWidthClassName}
                         placeholder="Enter item name"
                         placeholderTextColor="rgba(255,255,255,0.4)"
                         value={workingItem.name}
@@ -188,7 +193,7 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                     <View className="gap-2">
                         <Text className="text-white/60">Base Price ($)</Text>
                         <TextInput
-                            className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={formFieldFullWidthClassName}
                             placeholder={(
                                 workingItem.variants[0]!.price / 100
                             ).toFixed(2)}
@@ -201,26 +206,23 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                         />
                     </View>
                 ) : null}
+            </View>
 
-                {originalItem ? (
+            {originalItem ? (
+                <>
+                    <ModalSeparator />
+
                     <View className="gap-4">
-                        <View className="flex-row items-center justify-between">
-                            <Text className="text-white text-xl font-bold">
-                                Variants
-                            </Text>
-                            <Pressable
-                                className="rounded-full p-2 bg-lighterBg"
-                                onPress={() =>
-                                    openItemVariantModal(
-                                        workingItem.base_item_id,
-                                        undefined,
-                                        currentCategory.category_id,
-                                    )
-                                }
-                            >
-                                <Plus color="white" size={20} />
-                            </Pressable>
-                        </View>
+                        <ModalSectionHeader
+                            title="Variants"
+                            onAdd={() =>
+                                openItemVariantModal(
+                                    workingItem.base_item_id,
+                                    undefined,
+                                    currentCategory.category_id,
+                                )
+                            }
+                        />
 
                         {numVariants === 1 ? (
                             <Text className="text-white/60">
@@ -229,50 +231,50 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                             </Text>
                         ) : null}
 
-                        {numVariants > 1
-                            ? workingItem.variants.map((variant) => (
-                                  <Pressable
-                                      key={variant.item_id}
-                                      className="rounded-2xl bg-lighterBg p-4 gap-1"
-                                      onPress={() =>
-                                          openItemVariantModal(
-                                              workingItem.base_item_id,
-                                              variant.item_id,
-                                              currentCategory.category_id,
-                                          )
-                                      }
-                                  >
-                                      <Text className="text-white font-bold text-lg">
-                                          {variant.name}
-                                      </Text>
-                                      <Text className="text-white/60 text-lg">
-                                          ${(variant.price / 100).toFixed(2)}
-                                      </Text>
-                                  </Pressable>
-                              ))
-                            : null}
+                        {numVariants > 1 ? (
+                            <View className="gap-4">
+                                {workingItem.variants.map((variant) => (
+                                    <Pressable
+                                        key={variant.item_id}
+                                        className={`${modalListRowClassName} flex-row items-center justify-between`}
+                                        onPress={() =>
+                                            openItemVariantModal(
+                                                workingItem.base_item_id,
+                                                variant.item_id,
+                                                currentCategory.category_id,
+                                            )
+                                        }
+                                    >
+                                        <Text className="text-white font-medium text-xl capitalize">
+                                            {variant.name}
+                                        </Text>
+                                        <Text className="text-white text-lg opacity-50">
+                                            $
+                                            {(variant.price / 100).toFixed(2)}
+                                        </Text>
+                                    </Pressable>
+                                ))}
+                            </View>
+                        ) : null}
                     </View>
-                ) : null}
+                </>
+            ) : null}
 
-                {originalItem ? (
+            {originalItem ? (
+                <>
+                    <ModalSeparator />
+
                     <View className="gap-4">
-                        <View className="flex-row items-center justify-between">
-                            <Text className="text-white text-xl font-bold">
-                                Modifications
-                            </Text>
-                            <Pressable
-                                className="rounded-full p-2 bg-lighterBg"
-                                onPress={() =>
-                                    openRuleModal({
-                                        modificationType: "item",
-                                        parentName: workingItem.name,
-                                        parentId: workingItem.base_item_id,
-                                    })
-                                }
-                            >
-                                <Plus color="white" size={20} />
-                            </Pressable>
-                        </View>
+                        <ModalSectionHeader
+                            title="Modifications"
+                            onAdd={() =>
+                                openRuleModal({
+                                    modificationType: "item",
+                                    parentName: workingItem.name,
+                                    parentId: workingItem.base_item_id,
+                                })
+                            }
+                        />
 
                         {(workingItem.rules?.length || 0) +
                             (currentCategory.rules?.length || 0) ===
@@ -282,44 +284,46 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
                             </Text>
                         ) : null}
 
-                        {workingItem.rules?.map((rule) => (
-                            <RuleButton
-                                key={rule.rule_id}
-                                rule={rule}
-                                parentType="item"
-                                parentName={workingItem.name}
-                                parentId={workingItem.base_item_id}
-                                onClick={(r) =>
-                                    openRuleModal({
-                                        modificationType: "item",
-                                        parentName: workingItem.name,
-                                        parentId: workingItem.base_item_id,
-                                        rule: r,
-                                    })
-                                }
-                            />
-                        ))}
+                        <View className="gap-4">
+                            {workingItem.rules?.map((rule) => (
+                                <RuleButton
+                                    key={rule.rule_id}
+                                    rule={rule}
+                                    parentType="item"
+                                    parentName={workingItem.name}
+                                    parentId={workingItem.base_item_id}
+                                    onClick={(r) =>
+                                        openRuleModal({
+                                            modificationType: "item",
+                                            parentName: workingItem.name,
+                                            parentId: workingItem.base_item_id,
+                                            rule: r,
+                                        })
+                                    }
+                                />
+                            ))}
 
-                        {currentCategory.rules?.map((rule) => (
-                            <RuleButton
-                                key={rule.rule_id}
-                                rule={rule}
-                                parentType="category"
-                                parentName={currentCategory.name}
-                                parentId={currentCategory.category_id}
-                                onClick={(r) =>
-                                    openRuleModal({
-                                        modificationType: "item",
-                                        parentName: workingItem.name,
-                                        parentId: workingItem.base_item_id,
-                                        rule: r,
-                                    })
-                                }
-                            />
-                        ))}
+                            {currentCategory.rules?.map((rule) => (
+                                <RuleButton
+                                    key={rule.rule_id}
+                                    rule={rule}
+                                    parentType="category"
+                                    parentName={currentCategory.name}
+                                    parentId={currentCategory.category_id}
+                                    onClick={(r) =>
+                                        openRuleModal({
+                                            modificationType: "item",
+                                            parentName: workingItem.name,
+                                            parentId: workingItem.base_item_id,
+                                            rule: r,
+                                        })
+                                    }
+                                />
+                            ))}
+                        </View>
                     </View>
-                ) : null}
-            </View>
+                </>
+            ) : null}
         </ModalBase>
     );
 }

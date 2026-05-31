@@ -1,6 +1,6 @@
 import { View, Text, Pressable } from "react-native";
 
-import { ChevronLeft, UserCircle } from "lucide-react-native";
+import { ChevronLeft, UserCircle, Ellipsis } from "lucide-react-native";
 
 interface NavbarProps {
     pages: any[];
@@ -16,30 +16,26 @@ export default function Navbar({
     onBackPress,
 }: NavbarProps) {
     return (
-        <View className="flex-row items-center justify-between p-4 px-6 bg-darkerBg">
-            {/* Left side of navbar */}
-            <Pressable onPress={onBackPress}>
-                <ChevronLeft
-                    color="white"
-                    strokeWidth={2}
-                    width={30}
-                    height={30}
-                />
-            </Pressable>
-            <View className="flex-row items-center gap-2">
-                {pages[currentPage].icon}
-                <Text className="text-white text-2xl font-medium">
-                    {pages[currentPage].name}
-                </Text>
-            </View>
-
-            <View className="flex-row items-center opacity-0">
-                <ChevronLeft
-                    color="white"
-                    strokeWidth={2}
-                    width={30}
-                    height={30}
-                />
+        <View className="p-2 bg-darkerBg flex-row">
+            <View className="flex-row bg-primaryBg/50 items-center justify-between w-full rounded-full border-2 border-white/10 p-2">
+                {/* icons of first 4 pages */}
+                {pages.slice(0, 4).map((page, index) => (
+                    <Pressable
+                        key={index}
+                        onPress={() => setCurrentPage(index)}
+                        className={`p-2 rounded-full ${currentPage === index ? "bg-lighterBg" : ""}`}
+                    >
+                        {page.icon}
+                    </Pressable>
+                ))}
+                <Pressable onPress={onBackPress} className="p-2">
+                    <Ellipsis
+                        color="white"
+                        strokeWidth={2}
+                        width={30}
+                        height={30}
+                    />
+                </Pressable>
             </View>
         </View>
     );

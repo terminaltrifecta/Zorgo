@@ -116,6 +116,49 @@ export function aggergateCharges(charges: Charge[]): Charge {
 	);
 }
 
+/** Whether a promotion is enabled and within its configured date/time schedule. */
+export function isPromotionCurrentlyApplicable(
+	promo: Promotion,
+	currentDate: Date,
+): boolean {
+	if (!promo.is_active) return false;
+
+	if (promo.start_date && isBefore(currentDate, new Date(promo.start_date))) {
+		return false;
+	}
+	if (promo.end_date && isAfter(currentDate, new Date(promo.end_date))) {
+		return false;
+	}
+
+	if (promo.schedule_details_json) {
+		const { interval, days, start_time, end_time } =
+			promo.schedule_details_json;
+
+		if (
+			interval === "weekly" &&
+			days &&
+			// +1: getDay is 0–6 Sun–Sat; schedule uses 1–7
+			!days.includes(getDay(currentDate) + 1)
+		) {
+			return false;
+		}
+
+		const dayStart = startOfDay(currentDate);
+
+		if (start_time) {
+			const windowStart = parse(start_time, "HH:mm", dayStart);
+			if (isBefore(currentDate, windowStart)) return false;
+		}
+
+		if (end_time) {
+			const windowEnd = parse(end_time, "HH:mm", dayStart);
+			if (isAfter(currentDate, windowEnd)) return false;
+		}
+	}
+
+	return true;
+}
+
 /**
  * Computes discount in cents for one promotion given full order context and a reference timestamp.
  * Strictly pure: does not use `new Date()`.
@@ -134,7 +177,7 @@ export function calculatePromoDiscount(
 	}
 
 	// 1. Preliminary Status Validations
-	if (!promo.is_active) return 0;
+	if (!isPromotionCurrentlyApplicable(promo, currentDate)) return 0;
 
 	// Platform Validation
 	const platform = getOrderMethod(order.method_id).toLowerCase() as Platforms;
@@ -149,41 +192,6 @@ export function calculatePromoDiscount(
 	// Location Validation
 	if (promo.location_id && promo.location_id !== order.location_id) {
 		return 0;
-	}
-
-	// Date Range Validation
-	if (promo.start_date && isBefore(currentDate, new Date(promo.start_date))) {
-		return 0;
-	}
-	if (promo.end_date && isAfter(currentDate, new Date(promo.end_date))) {
-		return 0;
-	}
-
-	// Schedule Validation (Intervals & Time Windows)
-	if (promo.schedule_details_json) {
-		const { interval, days, start_time, end_time } =
-			promo.schedule_details_json;
-
-		if (
-			interval === "weekly" &&
-			days &&
-			// +1: getDay is 0–6 Sun–Sat; schedule uses 1–7
-			!days.includes(getDay(currentDate) + 1)
-		) {
-			return 0;
-		}
-
-		const dayStart = startOfDay(currentDate);
-
-		if (start_time) {
-			const windowStart = parse(start_time, "HH:mm", dayStart);
-			if (isBefore(currentDate, windowStart)) return 0;
-		}
-
-		if (end_time) {
-			const windowEnd = parse(end_time, "HH:mm", dayStart);
-			if (isAfter(currentDate, windowEnd)) return 0;
-		}
 	}
 
 	// 2. Validate Order-Level Minimums

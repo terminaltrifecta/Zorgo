@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import type { Rule } from "@zorgo/universal/interfaces";
 import { Pencil } from "lucide-react-native";
+import { modalListRowPressableClassName } from "./modalLayout";
 
 export function ruleMessage(rule: Rule): string {
     let message = "";
@@ -69,7 +70,7 @@ export function RuleButton({
 
     return (
         <Pressable
-            className={`rounded-2xl bg-lighterBg p-4 flex-row items-center justify-between gap-4 ${readOnly ? "opacity-50" : ""}`}
+            className={`${modalListRowPressableClassName} ${readOnly ? "opacity-50" : ""}`}
             onPress={() => onClick(rule)}
             disabled={readOnly}
         >

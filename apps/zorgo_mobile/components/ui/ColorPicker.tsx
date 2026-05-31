@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
+import { formFieldClassName } from "./inputStyles";
 
 const HEX_REGEX = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
 
@@ -39,13 +40,11 @@ export function ColorPicker({ value, onChange, label }: ColorPickerProps) {
     return (
         <View className="gap-2">
             {label ? (
-                <Text className="text-xl font-medium text-white/60">
-                    {label}
-                </Text>
+                <Text className="text-xl text-white/60">{label}</Text>
             ) : null}
-            <View className="flex-row items-center gap-3">
+            <View className="flex-row gap-3">
                 <View
-                    className="h-12 w-12 rounded-xl border-2 border-faintWhite"
+                    className="aspect-square self-stretch rounded-xl border-2 border-faintWhite"
                     style={{ backgroundColor: swatchColor }}
                 />
                 <TextInput
@@ -56,9 +55,9 @@ export function ColorPicker({ value, onChange, label }: ColorPickerProps) {
                     maxLength={7}
                     autoCapitalize="characters"
                     className={[
-                        "flex-1 rounded-xl border-2 px-4 py-3 font-mono text-sm uppercase text-white",
+                        `flex-1 ${formFieldClassName} font-mono uppercase`,
                         isValid
-                            ? "border-transparent bg-lighterBg"
+                            ? ""
                             : "border-red-500/60 bg-red-500/10 text-red-200",
                     ].join(" ")}
                 />

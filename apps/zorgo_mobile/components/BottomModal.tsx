@@ -70,44 +70,48 @@ export default function BottomModal({
             <Pressable className="absolute inset-0" onPress={onClose}>
                 <Animated.View
                     style={backdropStyle}
-                    className="absolute inset-0 bg-primaryBg/50"
+                    className="absolute inset-0 bg-darkerBg/75"
                 />
             </Pressable>
 
             <Animated.View
-                style={[{ height: SHEET_HEIGHT }, sheetStyle]}
-                className="absolute bottom-0 left-0 right-0 bg-darkerBg rounded-t-2xl"
+                style={[
+                    { height: SHEET_HEIGHT, paddingBottom: bottomPadding },
+                    sheetStyle,
+                ]}
+                className="absolute bottom-0 left-0 right-0 bg-darkerBg"
             >
-                <ScrollView
-                    className="flex-1"
-                    contentContainerClassName="p-4 pt-4 gap-1"
-                    contentContainerStyle={{ paddingBottom: bottomPadding }}
-                    showsVerticalScrollIndicator={false}
-                >
-                    {pages.map((page, index) => {
-                        const isCurrentPage = index === currentPage;
+                <View className="p-4 mx-4 flex-1 bg-primaryBg/50 border-2 border-white/10 rounded-[25px]">
+                    <ScrollView
+                        className="flex-1"
+                        showsVerticalScrollIndicator={false}
+                        contentContainerClassName="gap-2"
+                    >
+                        {pages.map((page, index) => {
+                            const isCurrentPage = index === currentPage;
 
-                        return (
-                            <Pressable
-                                key={index}
-                                className={`flex-row items-center gap-3 p-5 px-4 rounded-xl ${
-                                    isCurrentPage
-                                        ? "bg-lighterBg/70"
-                                        : "opacity-50"
-                                }`}
-                                onPress={() => {
-                                    setCurrentPage(index);
-                                    onClose();
-                                }}
-                            >
-                                {page.icon}
-                                <Text className="text-white text-xl font-medium">
-                                    {page.name}
-                                </Text>
-                            </Pressable>
-                        );
-                    })}
-                </ScrollView>
+                            return (
+                                <Pressable
+                                    key={index}
+                                    className={`flex-row items-center gap-3 p-3 px-4 rounded-2xl ${
+                                        isCurrentPage
+                                            ? "bg-lighterBg"
+                                            : "opacity-50"
+                                    }`}
+                                    onPress={() => {
+                                        setCurrentPage(index);
+                                        onClose();
+                                    }}
+                                >
+                                    {page.icon}
+                                    <Text className="text-white text-xl font-medium">
+                                        {page.name}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
+                    </ScrollView>
+                </View>
             </Animated.View>
         </View>
     );

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { formFieldClassName, formFieldFullWidthClassName } from "../ui/inputStyles";
 import type {
     MenuItem,
     Rule,
@@ -12,6 +13,12 @@ import MenuManagementStore from "@zorgo/universal/store/MenuManagementStore";
 import { X } from "lucide-react-native";
 import ModalBase from "./ModalBase";
 import SelectionSearch from "./SelectionSearch";
+import {
+    ModalReadOnlyField,
+    ModalSectionHeader,
+    ModalSeparator,
+    modalListRowPressableClassName,
+} from "./modalLayout";
 
 interface RuleModalProps {
     modificationType?: "item" | "variant" | "category";
@@ -174,30 +181,28 @@ export function RuleModal({
             onDelete={!isNew ? handleDelete : undefined}
             deleteLabel="Delete Modification"
         >
-            <View className="gap-8">
-                <Text className="text-white text-xl font-bold">Basic Info</Text>
+            <View className="gap-4">
+                <ModalSectionHeader title="Basic Info" />
 
                 <View className="flex-row gap-4">
-                    <View className="flex-1 gap-2">
-                        <Text className="text-white/60">Modification Type</Text>
-                        <View className="rounded-xl bg-lighterBg/60 p-4">
-                            <Text className="text-white/80">
-                                {modificationType || ""}
-                            </Text>
-                        </View>
+                    <View className="flex-1">
+                        <ModalReadOnlyField
+                            label="Modification Type"
+                            value={modificationType || ""}
+                        />
                     </View>
-                    <View className="flex-1 gap-2">
-                        <Text className="text-white/60">Parent</Text>
-                        <View className="rounded-xl bg-lighterBg/60 p-4">
-                            <Text className="text-white/80">{parentName || ""}</Text>
-                        </View>
+                    <View className="flex-1">
+                        <ModalReadOnlyField
+                            label="Parent"
+                            value={parentName || ""}
+                        />
                     </View>
                 </View>
 
                 <View className="gap-2">
                     <Text className="text-white/60">Modification Name</Text>
                     <TextInput
-                        className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                        className={formFieldFullWidthClassName}
                         placeholder="e.g. Extra Flavor"
                         placeholderTextColor="rgba(255,255,255,0.4)"
                         value={workingRule.group_name}
@@ -211,7 +216,7 @@ export function RuleModal({
                     <View className="flex-1 gap-2">
                         <Text className="text-white/60">Minimum Selections</Text>
                         <TextInput
-                            className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={formFieldFullWidthClassName}
                             keyboardType="number-pad"
                             value={String(workingRule.min_selection)}
                             onChangeText={(value) =>
@@ -225,7 +230,7 @@ export function RuleModal({
                     <View className="flex-1 gap-2">
                         <Text className="text-white/60">Maximum Selections</Text>
                         <TextInput
-                            className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                            className={formFieldFullWidthClassName}
                             keyboardType="number-pad"
                             value={
                                 workingRule.max_selection != null
@@ -241,10 +246,13 @@ export function RuleModal({
                         />
                     </View>
                 </View>
+            </View>
 
-                <View className="gap-4">
-                    <Text className="text-white text-xl font-bold">Options</Text>
-                    <SelectionSearch onSelect={handleAddSelection} />
+            <ModalSeparator />
+
+            <View className="gap-4">
+                <ModalSectionHeader title="Options" />
+                <SelectionSearch onSelect={handleAddSelection} />
 
                     {(!workingRule.items?.length && !workingRule.components?.length) ? (
                         <Text className="text-white/60">
@@ -256,7 +264,7 @@ export function RuleModal({
                     {workingRule.items?.map((option, index) => (
                         <View
                             key={option.item_id || index}
-                            className="rounded-2xl bg-lighterBg p-4 flex-row items-center justify-between gap-3"
+                            className={modalListRowPressableClassName}
                         >
                             <View className="flex-1">
                                 <Text className="text-white font-semibold">
@@ -266,7 +274,7 @@ export function RuleModal({
                                 <Text className="text-white/50 text-xs">Item</Text>
                             </View>
                             <TextInput
-                                className="w-24 rounded-xl bg-primaryBg/60 p-2 text-white text-sm text-center"
+                                className={`w-24 ${formFieldClassName} text-sm text-center`}
                                 keyboardType="decimal-pad"
                                 placeholder="0.00"
                                 value={
@@ -289,7 +297,7 @@ export function RuleModal({
                     {workingRule.components?.map((option, index) => (
                         <View
                             key={option.component_id || index}
-                            className="rounded-2xl bg-lighterBg p-4 flex-row items-center justify-between gap-3"
+                            className={modalListRowPressableClassName}
                         >
                             <View className="flex-1">
                                 <Text className="text-white font-semibold">
@@ -300,7 +308,7 @@ export function RuleModal({
                                 </Text>
                             </View>
                             <TextInput
-                                className="w-24 rounded-xl bg-primaryBg/60 p-2 text-white text-sm text-center"
+                                className={`w-24 ${formFieldClassName} text-sm text-center`}
                                 keyboardType="decimal-pad"
                                 placeholder="0.00"
                                 value={
@@ -321,7 +329,6 @@ export function RuleModal({
                             </Pressable>
                         </View>
                     ))}
-                </View>
             </View>
         </ModalBase>
     );

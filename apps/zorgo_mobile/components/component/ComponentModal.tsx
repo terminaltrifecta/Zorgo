@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from "react";
 import { Text, TextInput, View } from "react-native";
+import { formFieldFullWidthClassName } from "../ui/inputStyles";
 import type { Component } from "@zorgo/universal/interfaces";
 import ComponentIngredientStore from "@zorgo/universal/store/ComponentIngredientStore";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import ModalBase from "../menu/ModalBase";
+import { ModalSectionHeader } from "../menu/modalLayout";
 import type { OptionPickerOption } from "../promotions/OptionPicker";
 import { Dropdown } from "@/components/ui/Dropdown";
 
@@ -98,13 +100,13 @@ export function ComponentModal({ component }: ComponentModalProps) {
             onDelete={handleDelete}
             deleteLabel="Delete Component"
         >
-            <View className="gap-8">
-                <Text className="text-white text-xl font-bold">Basic Info</Text>
+            <View className="gap-4">
+                <ModalSectionHeader title="Basic Info" />
 
                 <View className="gap-2">
                     <Text className="text-white/60">Name</Text>
                     <TextInput
-                        className="w-full rounded-xl bg-lighterBg p-4 text-white text-lg"
+                        className={formFieldFullWidthClassName}
                         placeholder="e.g. Chicken"
                         placeholderTextColor="rgba(255,255,255,0.4)"
                         value={workingComponent.name}
