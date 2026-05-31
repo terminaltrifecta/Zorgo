@@ -4,22 +4,24 @@ import {
     Text,
     Pressable,
     ScrollView,
-    ActivityIndicator,
 } from "react-native";
 import { Plus } from "lucide-react-native";
-import { theme } from "../../constants/theme";
 import LocationStore from "@zorgo/universal/store/LocationStore";
 import PromotionStore from "@zorgo/universal/store/PromotionStore";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import type { Promotion } from "@zorgo/universal/interfaces";
 import { isPromotionCurrentlyApplicable } from "@zorgo/universal/utils/priceUtils";
 import { openPromotionModal } from "@/components/menu/MenuModalMounter";
+import { usePageReady } from "@/components/PageNavigation";
 
 export default function PromotionsPage() {
-    const [promotionsLoading, setPromotionsLoading] = useState(false);
+    const franchiseId = LocationStore((state) => state.franchiseId);
+    const [promotionsLoading, setPromotionsLoading] = useState(() =>
+        Boolean(franchiseId),
+    );
     const [now, setNow] = useState(() => new Date());
 
-    const franchiseId = LocationStore((state) => state.franchiseId);
+    usePageReady(promotionsLoading);
     const promotions = PromotionStore((state) => state.promotions);
 
     useEffect(() => {
@@ -28,7 +30,10 @@ export default function PromotionsPage() {
     }, []);
 
     useEffect(() => {
-        if (!franchiseId) return;
+        if (!franchiseId) {
+            setPromotionsLoading(false);
+            return;
+        }
 
         let cancelled = false;
 
@@ -61,16 +66,11 @@ export default function PromotionsPage() {
 
     return (
         <View className="flex-1 gap-8">
-            {promotionsLoading ? (
-                <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator color={theme.white} size="large" />
-                </View>
-            ) : (
-                <ScrollView
-                    className="flex-1"
-                    contentContainerClassName="gap-8 pb-4"
-                    showsVerticalScrollIndicator={false}
-                >
+            <ScrollView
+                className="flex-1"
+                contentContainerClassName="gap-8 pb-4"
+                showsVerticalScrollIndicator={false}
+            >
                     {/* Title */}
                     <View className="gap-2">
                         <Text className="text-white text-4xl font-bold">
@@ -149,7 +149,6 @@ export default function PromotionsPage() {
                         );
                     })}
                 </ScrollView>
-            )}
         </View>
     );
 }

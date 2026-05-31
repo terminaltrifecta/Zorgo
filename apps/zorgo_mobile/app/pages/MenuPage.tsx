@@ -3,32 +3,35 @@ import {
     Text,
     TextInput,
     ScrollView,
-    ActivityIndicator,
     Pressable,
 } from "react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Search, Plus, Pencil } from "lucide-react-native";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import LocationStore from "@zorgo/universal/store/LocationStore";
-import { theme } from "../../constants/theme";
 import ComponentIngredientStore from "@zorgo/universal/store/ComponentIngredientStore";
 import {
     openCategoryModal,
     openItemModal,
 } from "../../components/menu/menuModalHelpers";
+import { usePageReady } from "@/components/PageNavigation";
 
 export default function MenuPage() {
     const [searchQuery, setSearchQuery] = useState("");
-    const [menuLoading, setMenuLoading] = useState(false);
-
     const franchiseId = LocationStore((state) => state.franchiseId);
+    const [menuLoading, setMenuLoading] = useState(() => Boolean(franchiseId));
+
+    usePageReady(menuLoading);
     const items = MenuStore((state) => state.items);
     const categories = MenuStore((state) => state.categories).filter(
         (c) => c.name?.trim().toLowerCase() !== "catering",
     );
 
     useEffect(() => {
-        if (!franchiseId) return;
+        if (!franchiseId) {
+            setMenuLoading(false);
+            return;
+        }
 
         let cancelled = false;
 
@@ -70,16 +73,11 @@ export default function MenuPage() {
 
     return (
         <View className="flex-1 gap-4">
-            {menuLoading ? (
-                <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator color={theme.white} size="large" />
-                </View>
-            ) : (
-                <ScrollView
-                    className="flex-1"
-                    contentContainerClassName="gap-8 pb-4"
-                    showsVerticalScrollIndicator={false}
-                >
+            <ScrollView
+                className="flex-1"
+                contentContainerClassName="gap-8 pb-4"
+                showsVerticalScrollIndicator={false}
+            >
                     <View className="gap-2">
                         <Text className="text-white text-4xl font-bold">
                             Menu
@@ -213,7 +211,6 @@ export default function MenuPage() {
                         </>
                     ))}
                 </ScrollView>
-            )}
         </View>
     );
 }

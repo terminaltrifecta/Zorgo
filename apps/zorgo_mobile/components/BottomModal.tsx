@@ -16,7 +16,7 @@ interface BottomModalProps {
     onClose: () => void;
     pages: any[];
     currentPage: number;
-    setCurrentPage: (page: number) => void;
+    onNavigate: (page: number) => void;
 }
 
 export default function BottomModal({
@@ -24,7 +24,7 @@ export default function BottomModal({
     onClose,
     pages,
     currentPage,
-    setCurrentPage,
+    onNavigate,
 }: BottomModalProps) {
     const insets = useSafeAreaInsets();
     const translateY = useSharedValue(SHEET_HEIGHT);
@@ -99,7 +99,7 @@ export default function BottomModal({
                                             : "opacity-50"
                                     }`}
                                     onPress={() => {
-                                        setCurrentPage(index);
+                                        onNavigate(index);
                                         onClose();
                                     }}
                                 >

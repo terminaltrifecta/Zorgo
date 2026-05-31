@@ -27,7 +27,11 @@ import {
 } from "lucide-react-native";
 
 import PageOne from "./pages/PageOne";
-import { useEffect, useState } from "react";
+import { createElement, useCallback, useEffect, useState } from "react";
+import type { ComponentType, ReactNode } from "react";
+import {
+    PageNavigationProvider,
+} from "@/components/PageNavigation";
 
 import SessionStore from "@zorgo/native/store/SessionStore";
 import { ActivityIndicator } from "react-native";
@@ -51,24 +55,30 @@ import { MenuModalMounter } from "@/components/menu/MenuModalMounter";
 
 const screenStyle = { flex: 1 as const, backgroundColor: theme.darkerBg };
 
+type AppPage = {
+    name: string;
+    icon: ReactNode;
+    Component: ComponentType;
+};
+
 // Central tab/page configuration used by both Navbar and BottomModal.
-const pages = [
+const pages: AppPage[] = [
     {
         name: "Overview",
         icon: <HomeIcon color="white" strokeWidth={2} width={30} height={30} />,
-        component: <OverviewPage />,
+        Component: OverviewPage,
     },
 
     {
         name: "Menu",
         icon: <ChefHat color="white" strokeWidth={2} width={30} height={30} />,
-        component: <MenuPage />,
+        Component: MenuPage,
     },
 
     {
         name: "Promotions",
         icon: <Star color="white" strokeWidth={2} width={30} height={30} />,
-        component: <PromotionsPage />,
+        Component: PromotionsPage,
     },
 
     /*{
@@ -80,7 +90,7 @@ const pages = [
     {
         name: "Components",
         icon: <Package color="white" strokeWidth={2} width={30} height={30} />,
-        component: <ComponentsPage />,
+        Component: ComponentsPage,
     },
 
     {
@@ -88,7 +98,7 @@ const pages = [
         icon: (
             <Building2 color="white" strokeWidth={2} width={30} height={30} />
         ),
-        component: <FranchisePage />,
+        Component: FranchisePage,
     },
 
     {
@@ -101,7 +111,7 @@ const pages = [
                 height={30}
             />
         ),
-        component: <DevicesPage />,
+        Component: DevicesPage,
     },
 
     /*{
@@ -115,13 +125,16 @@ const pages = [
         icon: (
             <UserCircle color="white" strokeWidth={2} width={30} height={30} />
         ),
-        component: <AccountPage />,
+        Component: AccountPage,
     },
 ];
 
 export default function HomeScreen() {
     // Local UI state for tab selection, modal visibility, and sign-in UX.
     const [currentPage, setCurrentPage] = useState(0);
+    const [renderedPage, setRenderedPage] = useState<number | null>(0);
+    const [pageNavigating, setPageNavigating] = useState(false);
+    const [navigationEpoch, setNavigationEpoch] = useState(0);
     const [modalVisible, setModalVisible] = useState(false);
     const [signingIn, setSigningIn] = useState(false);
     const [signInError, setSignInError] = useState<string | null>(null);
@@ -205,6 +218,26 @@ export default function HomeScreen() {
             cancelled = true;
         };
     }, [user?.id]);
+
+    const navigateToPage = useCallback(
+        (index: number) => {
+            if (index === currentPage) return;
+
+            setCurrentPage(index);
+            setPageNavigating(true);
+            setNavigationEpoch((epoch) => epoch + 1);
+            setRenderedPage(null);
+
+            requestAnimationFrame(() => {
+                setRenderedPage(index);
+            });
+        },
+        [currentPage],
+    );
+
+    const handlePageReady = useCallback(() => {
+        setPageNavigating(false);
+    }, []);
 
     // Kicks off OAuth sign-in and surfaces non-cancel errors to the user.
     const handleSignIn = async () => {
@@ -323,8 +356,32 @@ export default function HomeScreen() {
         <View className="flex-1 bg-darkerBg" style={screenStyle}>
             <SafeAreaView edges={["top", "left", "right"]} className="flex-1">
                 <View className="flex-1 p-8 pb-0">
-                    {/* Render currently selected tab content. */}
-                    {pages[currentPage].component}
+                    {renderedPage !== null ? (
+                        <PageNavigationProvider
+                            navigationEpoch={navigationEpoch}
+                            onPageReady={handlePageReady}
+                        >
+                            <View
+                                className="flex-1"
+                                style={{
+                                    opacity: pageNavigating ? 0 : 1,
+                                }}
+                                pointerEvents={
+                                    pageNavigating ? "none" : "auto"
+                                }
+                            >
+                                {createElement(pages[renderedPage].Component)}
+                            </View>
+                        </PageNavigationProvider>
+                    ) : null}
+                    {pageNavigating ? (
+                        <View className="absolute inset-0 items-center justify-center">
+                            <ActivityIndicator
+                                color={theme.white}
+                                size="large"
+                            />
+                        </View>
+                    ) : null}
                 </View>
             </SafeAreaView>
 
@@ -339,7 +396,7 @@ export default function HomeScreen() {
                 <Navbar
                     pages={pages}
                     currentPage={currentPage}
-                    setCurrentPage={setCurrentPage}
+                    onNavigate={navigateToPage}
                     onBackPress={() => setModalVisible(true)}
                 />
             </View>
@@ -348,7 +405,7 @@ export default function HomeScreen() {
             <BottomModal
                 pages={pages}
                 currentPage={currentPage}
-                setCurrentPage={setCurrentPage}
+                onNavigate={navigateToPage}
                 visible={modalVisible}
                 onClose={() => setModalVisible(false)}
             />

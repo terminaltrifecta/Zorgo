@@ -3,7 +3,6 @@ import {
     Text,
     TextInput,
     ScrollView,
-    ActivityIndicator,
     Pressable,
 } from "react-native";
 import { useEffect, useMemo, useState } from "react";
@@ -11,21 +10,27 @@ import { Search, Plus } from "lucide-react-native";
 import LocationStore from "@zorgo/universal/store/LocationStore";
 import ComponentIngredientStore from "@zorgo/universal/store/ComponentIngredientStore";
 import type { Component } from "@zorgo/universal/interfaces";
-import { theme } from "../../constants/theme";
 import { openComponentModal } from "@/components/menu/MenuModalMounter";
+import { usePageReady } from "@/components/PageNavigation";
 
 export default function ComponentsPage() {
     const [searchQuery, setSearchQuery] = useState("");
-    const [componentsLoading, setComponentsLoading] = useState(false);
-
     const franchiseId = LocationStore((state) => state.franchiseId);
+    const [componentsLoading, setComponentsLoading] = useState(() =>
+        Boolean(franchiseId),
+    );
+
+    usePageReady(componentsLoading);
     const components = ComponentIngredientStore((state) => state.components);
     const componentTypes = ComponentIngredientStore(
         (state) => state.componentTypes,
     );
 
     useEffect(() => {
-        if (!franchiseId) return;
+        if (!franchiseId) {
+            setComponentsLoading(false);
+            return;
+        }
 
         let cancelled = false;
 
@@ -62,16 +67,11 @@ export default function ComponentsPage() {
 
     return (
         <View className="flex-1 gap-4">
-            {componentsLoading ? (
-                <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator color={theme.white} size="large" />
-                </View>
-            ) : (
-                <ScrollView
-                    className="flex-1"
-                    contentContainerClassName="gap-8 pb-4"
-                    showsVerticalScrollIndicator={false}
-                >
+            <ScrollView
+                className="flex-1"
+                contentContainerClassName="gap-8 pb-4"
+                showsVerticalScrollIndicator={false}
+            >
                     <View className="gap-2">
                         <Text className="text-white text-4xl font-bold">
                             Components
@@ -169,7 +169,6 @@ export default function ComponentsPage() {
                         </View>
                     ))}
                 </ScrollView>
-            )}
         </View>
     );
 }

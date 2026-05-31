@@ -5,14 +5,14 @@ import { ChevronLeft, UserCircle, Ellipsis } from "lucide-react-native";
 interface NavbarProps {
     pages: any[];
     currentPage: number;
-    setCurrentPage: (page: number) => void;
+    onNavigate: (page: number) => void;
     onBackPress?: () => void;
 }
 
 export default function Navbar({
     pages,
     currentPage,
-    setCurrentPage,
+    onNavigate,
     onBackPress,
 }: NavbarProps) {
     return (
@@ -22,7 +22,7 @@ export default function Navbar({
                 {pages.slice(0, 4).map((page, index) => (
                     <Pressable
                         key={index}
-                        onPress={() => setCurrentPage(index)}
+                        onPress={() => onNavigate(index)}
                         className={`p-2 rounded-full ${currentPage === index ? "bg-lighterBg" : ""}`}
                     >
                         {page.icon}

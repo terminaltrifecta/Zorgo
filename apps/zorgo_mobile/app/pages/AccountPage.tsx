@@ -5,6 +5,7 @@ import LocationStore from "@zorgo/universal/store/LocationStore";
 import type { Franchise } from "@zorgo/universal/interfaces";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { useMemo, useState } from "react";
+import { usePageReady } from "@/components/PageNavigation";
 
 export default function AccountPage() {
     const user = SessionStore((state) => state.user);
@@ -13,6 +14,8 @@ export default function AccountPage() {
     const selectedFranchiseId = LocationStore((state) => state.franchiseId);
     const setFranchiseId = LocationStore((state) => state.setFranchiseId);
     const [signingOut, setSigningOut] = useState(false);
+
+    usePageReady(false);
 
     const selectedFranchise = useMemo(
         () =>

@@ -34,6 +34,7 @@ import {
 } from "@/components/overview/overviewHelpers";
 import { theme } from "../../constants/theme";
 import { endOfDay, startOfDay } from "date-fns";
+import { usePageReady } from "@/components/PageNavigation";
 
 export default function OverviewPage() {
     const franchiseId = LocationStore((state) => state.franchiseId);
@@ -53,6 +54,8 @@ export default function OverviewPage() {
     const [timePreset, setTimePreset] = useState<TimePresetKey>("today");
     const [startDate, setStartDate] = useState(() => startOfDay(new Date()));
     const [endDate, setEndDate] = useState(() => endOfDay(new Date()));
+
+    usePageReady(false);
 
     useEffect(() => {
         if (!franchiseId) return;

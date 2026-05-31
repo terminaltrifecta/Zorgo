@@ -3,7 +3,6 @@ import {
     View,
     Text,
     ScrollView,
-    ActivityIndicator,
     Pressable,
 } from "react-native";
 import SessionStore from "@zorgo/native/store/SessionStore";
@@ -15,7 +14,7 @@ import {
 } from "@/components/devices/deviceTypes";
 import { RefreshCw } from "lucide-react-native";
 import { DeviceActivationSection } from "@/components/devices/DeviceActivationSection";
-import { theme } from "../../constants/theme";
+import { usePageReady } from "@/components/PageNavigation";
 
 function DeviceListRow({
     device,
@@ -58,8 +57,12 @@ export default function DevicesPage() {
     const [devices, setDevices] = useState<ManagedDevice[]>([]);
     const [devicesStatus, setDevicesStatus] = useState<
         "idle" | "loading" | "ready" | "error"
-    >("idle");
+    >("loading");
     const [devicesMessage, setDevicesMessage] = useState("");
+
+    const isInitialLoading =
+        devicesStatus === "loading" && devices.length === 0;
+    usePageReady(isInitialLoading);
 
     const loadDevices = useCallback(async () => {
         setDevicesStatus("loading");
@@ -82,6 +85,7 @@ export default function DevicesPage() {
 
     useEffect(() => {
         if (!user) {
+            setDevicesStatus("ready");
             return;
         }
 
@@ -95,7 +99,6 @@ export default function DevicesPage() {
         [loadDevices],
     );
 
-    const isLoading = devicesStatus === "loading" && devices.length === 0;
     const isEmpty = devicesStatus !== "loading" && devices.length === 0;
 
     return (
@@ -161,29 +164,21 @@ export default function DevicesPage() {
                 </View>
             ) : null}
 
-            {isLoading ? (
-                <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator color={theme.white} size="large" />
+            {isEmpty ? (
+                <View className="rounded-2xl border border-dashed border-faintWhite bg-darkerBg/60 p-6">
+                    <Text className="text-white/60 text-base">
+                        No approved device-auth devices are visible for your
+                        current location access yet.
+                    </Text>
                 </View>
             ) : (
-                <View className="flex-1 gap-8">
-                    {isEmpty ? (
-                        <View className="rounded-2xl border border-dashed border-faintWhite bg-darkerBg/60 p-6">
-                            <Text className="text-white/60 text-base">
-                                No approved device-auth devices are visible for
-                                your current location access yet.
-                            </Text>
-                        </View>
-                    ) : (
-                        devices.map((device) => (
-                            <DeviceListRow
-                                key={device.deviceId}
-                                device={device}
-                                onPress={() => openDevice(device)}
-                            />
-                        ))
-                    )}
-                </View>
+                devices.map((device) => (
+                    <DeviceListRow
+                        key={device.deviceId}
+                        device={device}
+                        onPress={() => openDevice(device)}
+                    />
+                ))
             )}
         </ScrollView>
     );

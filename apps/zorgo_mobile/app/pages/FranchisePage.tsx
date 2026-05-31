@@ -19,6 +19,7 @@ import {
     openLocationModal,
     openNewLocationModal,
 } from "@/components/menu/MenuModalMounter";
+import { usePageReady } from "@/components/PageNavigation";
 
 export default function FranchisePage() {
     const franchiseId = LocationStore((state) => state.franchiseId);
@@ -46,9 +47,15 @@ export default function FranchisePage() {
     const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
     const [hasChanges, setHasChanges] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [designLoading, setDesignLoading] = useState(false);
+    const [designLoading, setDesignLoading] = useState(() =>
+        Boolean(franchiseId),
+    );
     const [locations, setLocations] = useState<Location[]>([]);
-    const [locationsLoading, setLocationsLoading] = useState(false);
+    const [locationsLoading, setLocationsLoading] = useState(() =>
+        Boolean(franchiseId),
+    );
+
+    usePageReady(designLoading || locationsLoading);
 
     const refreshLocations = useCallback(async () => {
         if (!franchiseId) return;
@@ -65,7 +72,11 @@ export default function FranchisePage() {
     }, [franchiseId, getLocationsByFranchise]);
 
     useEffect(() => {
-        if (!franchiseId) return;
+        if (!franchiseId) {
+            setDesignLoading(false);
+            setLocationsLoading(false);
+            return;
+        }
 
         let cancelled = false;
         setDesignLoading(true);
