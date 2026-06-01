@@ -35,4 +35,4 @@ export { default as Button } from "./Button";
 
 // Table Components
 export { TableBlock } from "./tables/TableBlock";
-export { NativeTableCanvas } from "./tables/NativeTableCanvas";
+export { TableCanvas as NativeTableCanvas } from "./tables/NativeTableCanvas";

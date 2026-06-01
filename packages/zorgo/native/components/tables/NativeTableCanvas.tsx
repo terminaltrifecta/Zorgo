@@ -1,24 +1,24 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, LayoutChangeEvent, View } from "react-native";
-import { Table } from "../../universal/schemas";
-import useTableStore from "../../universal/store/TableStore";
+import { Table } from "../../../universal/schemas";
+import useTableStore from "../../../universal/store/TableStore";
 import {
 	computeFitViewport,
 	getTablesBoundingBox,
-} from "../../universal/utils/tableLayout";
+} from "../../../universal/utils/tableLayout";
 import { TableBlock } from "./TableBlock";
 
 const PIXELS_PER_UNIT = 80;
 
-interface NativeTableCanvasProps {
+interface TableCanvasProps {
 	selectedTableNumber?: number;
 	onSelect: (table: Table) => void;
 }
 
-export function NativeTableCanvas({
+export function TableCanvas({
 	selectedTableNumber,
 	onSelect,
-}: NativeTableCanvasProps) {
+}: TableCanvasProps) {
 	const tables = useTableStore((s) => s.tables);
 	const isLoading = useTableStore((s) => s.isLoading);
 	const editorView = useTableStore((s) => s.editorView);
@@ -42,7 +42,10 @@ export function NativeTableCanvas({
 	// Show loading while: actively fetching, or not yet initialized (tables empty + no editorView)
 	const showLoading = isLoading || (tables.length === 0 && editorView === null);
 	const ready =
-		!showLoading && containerSize !== null && tables.length > 0 && editorView !== null;
+		!showLoading &&
+		containerSize !== null &&
+		tables.length > 0 &&
+		editorView !== null;
 
 	return (
 		<View className="flex-1" onLayout={onLayout}>
@@ -76,8 +79,7 @@ export function NativeTableCanvas({
 									top: panY + table.y * PIXELS_PER_UNIT * zoom,
 									width: table.w * PIXELS_PER_UNIT * zoom,
 									height: table.h * PIXELS_PER_UNIT * zoom,
-								}}
-							>
+								}}>
 								<TableBlock
 									table={table}
 									selected={table.table_number === selectedTableNumber}
