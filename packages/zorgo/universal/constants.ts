@@ -32,6 +32,8 @@ export function isDeveloperEmail(email?: string | null): boolean {
 	return !!email && (DEVELOPER_EMAILS as readonly string[]).includes(email);
 }
 
+	/** KDS highlight window after a POS order modification lands via addOrders. */
+export const MODIFICATION_HIGHLIGHT_MS = 8_000;
 export const ORDER_STORE_CONSTANTS = {
 	DEFAULTS: {
 		PREP_MINUTES: 20, // default amount of time for prep
