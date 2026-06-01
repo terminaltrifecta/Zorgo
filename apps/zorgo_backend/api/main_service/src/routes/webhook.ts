@@ -9,6 +9,7 @@ import {
 import { getOrder } from "@zorgo/universal";
 import { trackServerInteraction } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 
 const router = express.Router();
 
@@ -122,7 +123,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		await updateChargeStatus(chargeId, stripeCharge, 1); // 1 = complete
 
 		// 2. Update order status based on total charges vs order total
-		await updateOrderPaymentStatus(orderId);
+		const orderStatus = await updateOrderPaymentStatus(orderId);
 
 		// 3. Send confirmation email
 		const order = await getOrder(orderId, supabase);
@@ -168,6 +169,12 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 					customer_id: orderPlacedInteraction.customer_id || undefined,
 					anonymous_id: orderPlacedInteraction.anonymous_id || undefined,
 				},
+			);
+		}
+
+		if (orderStatus === 6) {
+			deductInventoryForCompletedOrder(orderId).catch((err) =>
+				console.error(`[INVENTORY] Deduction failed for order ${orderId}:`, err),
 			);
 		}
 	} catch (error: any) {

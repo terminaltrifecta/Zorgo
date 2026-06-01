@@ -12,7 +12,7 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
+import { API_BASE_URL, LocationStore, MenuStore, useModalStore, supabase } from "@zorgo";
 import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
@@ -20,6 +20,8 @@ import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
 import Image from "next/image";
+import InventoryStore from "@zorgo/universal/store/InventoryStore";
+import type { Component, ForecastItem } from "@zorgo";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -88,6 +90,11 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     cateringCategory,
     setWorkingData,
   ]);
+
+  useEffect(() => {
+    const locationId = LocationStore.getState().selectedLocation?.location_id;
+    if (locationId) InventoryStore.getState().fetchForecast(locationId);
+  }, []);
 
   useEffect(() => {
     if (!isCateringMode || !workingItem || !cateringCategory) return;
@@ -350,6 +357,17 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
+        {originalItem && (
+          <BottleneckBadge
+            components={workingItem.variants.flatMap((v) => v.components ?? [])}
+          />
+        )}
+
+        <VisibilityPolicyEditor
+          baseItemId={originalItem?.base_item_id}
+          categoryId={originalItem?.category_id}
+          targetName={workingItem.name || "this item"}
+        />
 
         {/* Image Upload Section */}
         {originalItem && (
@@ -698,6 +716,57 @@ function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
         >
           {statusLabel[status]}
         </p>
+      )}
+    </div>
+  );
+}
+
+function BottleneckBadge({ components }: { components: Component[] }) {
+  const forecast = InventoryStore((s) => s.forecast);
+
+  const bottleneck = useMemo(() => {
+    if (components.length === 0) return null;
+
+    const forecastByName = new Map<string, ForecastItem>();
+    for (const f of forecast) {
+      if (f.referenceType === "component") {
+        forecastByName.set(f.name.toLowerCase(), f);
+      }
+    }
+
+    let worst: ForecastItem | null = null;
+    for (const comp of components) {
+      const f = forecastByName.get(comp.name.toLowerCase());
+      if (!f) continue;
+      if (!worst || (f.hoursUntilEmpty !== null && (worst.hoursUntilEmpty === null || f.hoursUntilEmpty < worst.hoursUntilEmpty))) {
+        worst = f;
+      }
+    }
+    return worst;
+  }, [components, forecast]);
+
+  if (!bottleneck) return null;
+
+  const formatH = (h: number | null) => {
+    if (h === null) return "—";
+    if (h === 0) return "Out now";
+    if (h < 24) return `${h.toFixed(1)}h left`;
+    return `${(h / 24).toFixed(1)}d left`;
+  };
+
+  const colorClass = bottleneck.status === "red"
+    ? "border-red-200 bg-red-50 text-red-700"
+    : bottleneck.status === "yellow"
+      ? "border-amber-200 bg-amber-50 text-amber-700"
+      : "border-emerald-200 bg-emerald-50 text-emerald-700";
+
+  return (
+    <div className={`flex items-center justify-between rounded-lg border px-4 py-3 text-sm ${colorClass}`}>
+      <span className="font-medium">
+        {bottleneck.status === "green" ? "Stock OK" : `${bottleneck.name} — ${formatH(bottleneck.hoursUntilEmpty)}`}
+      </span>
+      {bottleneck.status !== "green" && (
+        <span className="inline-flex h-2 w-2 rounded-full bg-current" />
       )}
     </div>
   );

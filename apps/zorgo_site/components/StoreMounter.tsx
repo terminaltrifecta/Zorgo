@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import {
 	AuthStore,
 	BrandingStore,
-	ComponentIngredientStore,
+	InventoryStore,
 	LocationStore,
 	MenuStore,
 	OnboardingStore,
@@ -39,7 +39,7 @@ export function StoreMounter() {
 	useEffect(() => {
 		if (!franchiseId || franchiseStatus !== "healthy") return;
 		MenuStore.getState().setFranchiseId(franchiseId);
-		ComponentIngredientStore.getState().start();
+		InventoryStore.getState().loadComponents();
 		ReceiptStore.getState().initialize();
 		BrandingStore.getState().initialize();
 		PromotionStore.getState().getPromotions(franchiseId);

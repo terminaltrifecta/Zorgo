@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import {
     AuthStore,
-    ComponentIngredientStore,
+    InventoryStore,
     LocationStore,
     MenuStore,
 } from "@zorgo";
@@ -31,7 +31,7 @@ export default function MenuPage() {
 
         MenuStore.getState().setFranchiseId(franchiseId);
         MenuStore.getState().start();
-        ComponentIngredientStore.getState().start();
+        InventoryStore.getState().loadComponents();
     }, [franchiseId]);
 
     const categorizedItems = useMemo(
