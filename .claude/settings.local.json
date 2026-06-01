@@ -31,7 +31,8 @@
       "Bash(pnpm exec opennextjs-cloudflare:*)",
       "Bash(npx tsc *)",
       "Bash(pnpm tsc *)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(pnpm --filter zorgo_site exec tsc --noEmit)"
     ],
     "deny": []
   }

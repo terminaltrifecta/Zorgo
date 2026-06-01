@@ -264,3 +264,18 @@ export const TableSchema = z.object({
 });
 
 export type Table = z.infer<typeof TableSchema> & { available?: boolean };
+
+// =================================================================
+// Device Settings — POS
+// =================================================================
+
+export const PosSettingsSchema = z.object({
+	/**
+	 * When true, dine-in orders must have a table assigned before checkout.
+	 * The operator can assign the table at any point during the order; if
+	 * still unset when Continue is tapped, table selection is forced.
+	 */
+	requireTableForDineIn: z.boolean().default(false),
+});
+
+export type PosSettings = z.infer<typeof PosSettingsSchema>;

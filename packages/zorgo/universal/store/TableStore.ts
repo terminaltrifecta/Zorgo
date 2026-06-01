@@ -5,6 +5,7 @@ import { supabase } from "../utils/supabase";
 import { TableSchema, Table } from "../schemas";
 import { useLocationStore } from "./LocationStore";
 import { EditorView } from "../interfaces";
+import { getTablesBoundingBox } from "../utils/tableLayout";
 
 function getLocationId(): number {
 	const locationId = useLocationStore.getState().selectedLocation?.location_id;
@@ -49,7 +50,10 @@ const useTableStore = create<TableState>()(
 				const locationId = getLocationId();
 				set({ isLoading: true });
 				const tables = await getTables(locationId);
-				set({ tables, isLoading: false, history: [], historyIndex: -1, editorView: null });
+				const center = tables.length
+					? (() => { const b = getTablesBoundingBox(tables); return { centerX: b.minX + b.width / 2, centerY: b.minY + b.height / 2 }; })()
+					: { centerX: 0, centerY: 0 };
+				set({ tables, isLoading: false, history: [], historyIndex: -1, editorView: { zoom: 1, ...center } });
 			},
 
 			saveLayout: async () => {
