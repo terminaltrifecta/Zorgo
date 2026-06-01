@@ -23,6 +23,7 @@ import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
+import useTableStore from "./TableStore";
 import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
@@ -123,6 +124,7 @@ interface OrderState {
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
+	voidOrder: (orderId: number) => Promise<void>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -270,9 +272,27 @@ const mapOrderRow = (orderRow: any): Order => {
 		charges,
 		revision: orderRow.revision ?? 1,
 		updated_at: orderRow.updated_at ?? undefined,
+		table_number: orderRow.table_number ?? undefined,
 	};
 };
 
+/**
+ * Sets occupied tables to in-use and frees tables no longer tied to active orders.
+ */
+function syncTableAvailability(orders: Order[]) {
+	const inUse = new Set(
+		orders
+			.filter(
+				(o) =>
+					o.table_number != null &&
+					o.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED &&
+					o.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED,
+			)
+			.map((o) => o.table_number!),
+	);
+	const { tables, updateTable } = useTableStore.getState();
+	tables.forEach((t, i) => updateTable(i, { available: !inUse.has(t.table_number) }));
+}
 
 // sort orders: preparing first, then by scheduled status, then by ready time, then by order_id
 
@@ -329,7 +349,7 @@ const useOrderStore = create<OrderState>()(
 					orderListenerSubscribeStatus: null,
 					orderListenerSubscribeStatusAt: null,
 
-					addOrders: (orders: Order[]) =>
+					addOrders: (orders: Order[]) => {
 						set((state) => {
 							// Evict rows that no longer belong (e.g. KDS bump -> KITCHEN_DONE).
 							const evictIds = new Set(
@@ -366,21 +386,27 @@ const useOrderStore = create<OrderState>()(
 								),
 								...filteredOrders,
 							];
-						}),
+						});
+						syncTableAvailability(get().orders);
+					},
 
-					updateOrder: (order: Order) =>
+					updateOrder: (order: Order) => {
 						set((state) => {
 							state.orders = state.orders.map((o) =>
 								o.order_id === order.order_id ? order : o,
 							);
-						}),
+						});
+						syncTableAvailability(get().orders);
+					},
 
-					updateOrderStatus: (order_id: number, status: number) =>
+					updateOrderStatus: (order_id: number, status: number) => {
 						set((state) => {
 							state.orders = state.orders.map((o) =>
 								o.order_id === order_id ? { ...o, order_status: status } : o,
 							);
-						}),
+						});
+						syncTableAvailability(get().orders);
+					},
 
 					clearOrders: () => {
 						clearAllOrderModifications();
@@ -460,6 +486,7 @@ const useOrderStore = create<OrderState>()(
 								set((state) => {
 									state.orders = orders.filter((o: Order) => keepForMode(state.mode, o));
 								});
+								syncTableAvailability(get().orders);
 						} catch (error) {
 							console.error(error, "error fetching orders");
 							LogStore.getState().error(`[Orders] Fetch failed`);
@@ -838,6 +865,34 @@ const useOrderStore = create<OrderState>()(
 						}
 
 						return data as { message: string; refundedAmount?: number };
+					},
+
+					voidOrder: async (orderId: number) => {
+						const previousStatus = get().orders.find(
+							(o) => o.order_id === orderId,
+						)?.order_status;
+
+						// Optimistic update
+						get().updateOrderStatus(orderId, 4);
+
+						try {
+							const headers = await authHeaders(get().supabaseClient);
+							const response = await fetch(
+								`${API_BASE_URL}/orders/${orderId}/void`,
+								{ method: "POST", headers },
+							);
+
+							if (!response.ok) {
+								const data = await response.json();
+								throw new Error(data.error || `Server error: ${response.status}`);
+							}
+						} catch (error) {
+							// Revert on failure
+							if (previousStatus != null) {
+								get().updateOrderStatus(orderId, previousStatus);
+							}
+							throw error;
+						}
 					},
 
 					setDateRange: (start: Date, end: Date) => {

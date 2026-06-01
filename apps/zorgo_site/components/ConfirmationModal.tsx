@@ -1,27 +1,55 @@
 "use client";
 
 import { useState } from "react";
-import ModalBase from "./ModalBase";
-
-interface ConfirmationModalProps {
-	title: string;
-	description: string;
-	confirmLabel: string;
-	onConfirm: () => void | Promise<void>;
-}
+import { Button } from "@headlessui/react";
+import { useModalStore } from "@zorgo";
+import { twMerge } from "tailwind-merge";
+import {
+	ConfirmationDismissMode,
+	ConfirmationModalProps,
+} from "@zorgo/universal/types/props";
 
 export default function ConfirmationModal({
-	title,
+	header,
+	subtitle,
 	description,
-	confirmLabel,
-	onConfirm,
+	callout,
+	buttonLayout = "row",
+	confirm,
+	reject,
 }: ConfirmationModalProps) {
+	const goBack = useModalStore((state) => state.goBack);
+	const close = useModalStore((state) => state.close);
 	const [loading, setLoading] = useState(false);
 
-	const handleConfirm = async () => {
+	const confirmText = confirm.text ?? "Confirm";
+	const rejectText = reject.text ?? "Cancel";
+	const isRow = buttonLayout === "row";
+	const isDestructive = (confirm.variant ?? "default") === "destructive";
+
+	const dismiss = (mode: ConfirmationDismissMode = "back") => {
+		mode === "close" ? close() : goBack();
+	};
+
+	const handleReject = async () => {
+		if (loading) return;
 		setLoading(true);
 		try {
-			await onConfirm();
+			await reject.handle?.();
+			dismiss(reject.dismissMode);
+		} catch (err) {
+			console.error("Confirmation reject action failed:", err);
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	const handleConfirm = async () => {
+		if (loading) return;
+		setLoading(true);
+		try {
+			await confirm.handle?.();
+			dismiss(confirm.dismissMode);
 		} catch (err) {
 			console.error("Confirmation action failed:", err);
 		} finally {
@@ -30,13 +58,55 @@ export default function ConfirmationModal({
 	};
 
 	return (
-		<ModalBase
-			title={title}
-			description={description}
-			saveLabel={loading ? "Processing..." : confirmLabel}
-			onSave={handleConfirm}
-			saveDisabled={loading}>
-			<div />
-		</ModalBase>
+		<div className="flex flex-col gap-5">
+			<div className="flex flex-col gap-1.5">
+				<h2 className="text-xl font-bold text-white sm:text-2xl">{header}</h2>
+				{subtitle ? (
+					<p className="text-base font-medium text-white/80">{subtitle}</p>
+				) : null}
+				{description ? (
+					<p className="text-sm leading-5 text-white/60">{description}</p>
+				) : null}
+			</div>
+
+			{callout ? (
+				<div className="self-start rounded-lg border border-white/20 bg-white/10 px-4 py-2">
+					<span className="text-base font-semibold text-white">{callout}</span>
+				</div>
+			) : null}
+
+			<div
+				className={twMerge("flex", isRow ? "flex-row gap-3" : "flex-col gap-2")}
+			>
+				<div className={twMerge(isRow && "flex-1", !isRow && "order-2")}>
+					<Button
+						className={twMerge(
+							"w-full rounded-xl border-2 border-faintWhite text-center font-semibold transition-colors",
+							isRow ? "py-4 text-base text-white/70" : "py-3 text-sm text-white/60",
+							loading && "opacity-50 cursor-not-allowed",
+						)}
+						onClick={handleReject}
+						disabled={loading}
+					>
+						{rejectText}
+					</Button>
+				</div>
+				<div className={twMerge(isRow && "flex-1", !isRow && "order-1")}>
+					<Button
+						className={twMerge(
+							"w-full rounded-xl py-4 text-center text-base font-semibold transition-opacity",
+							isDestructive
+								? "bg-red-500 text-white hover:bg-red-600"
+								: "bg-white text-primaryBg hover:opacity-90",
+							loading && "opacity-50 cursor-not-allowed hover:opacity-50",
+						)}
+						onClick={handleConfirm}
+						disabled={loading}
+					>
+						{loading ? "Processing..." : confirmText}
+					</Button>
+				</div>
+			</div>
+		</div>
 	);
 }

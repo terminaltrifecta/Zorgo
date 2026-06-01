@@ -43,6 +43,7 @@ export const ORDER_STORE_CONSTANTS = {
 	ORDER_STATUS: {
 		PREPARING: 1,
 		COMPLETED: 2,
+		CANCELLED: 4,
 		PAID: 6,
 		PARTIALLY_PAID: 7,
 		/** KDS bump terminal -> POS treats as past-order. */
@@ -52,7 +53,7 @@ export const ORDER_STORE_CONSTANTS = {
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */
 	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `
-	order_id, customer_id, location_id, order_method, order_type_id,
+	order_id, customer_id, location_id, order_method, order_type_id, table_number,
 	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount, revision, updated_at,
 
 	charges (

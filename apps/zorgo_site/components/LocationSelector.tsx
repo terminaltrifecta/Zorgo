@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { LocationStore } from "@zorgo";
+import { Location } from "@zorgo/universal/interfaces";
 import {
     Select,
     SelectContent,
@@ -16,12 +17,14 @@ interface Props {
     isExpanded: boolean;
     shellOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
+    /** When provided, called instead of setSelectedLocation — caller is responsible for switching. */
+    onChange?: (loc: Location) => void;
 }
 
 const EASE = [0.4, 0, 0.2, 1] as const;
 const DURATION = 0.2;
 
-export function LocationSelector({ isExpanded, shellOpen, onOpenChange }: Props) {
+export function LocationSelector({ isExpanded, shellOpen, onOpenChange, onChange }: Props) {
     const [selectOpen, setSelectOpen] = useState(false);
     const locations = LocationStore((s) => s.locations);
     const selected = LocationStore((s) => s.selectedLocation);
@@ -54,7 +57,9 @@ export function LocationSelector({ isExpanded, shellOpen, onOpenChange }: Props)
                 value={value}
                 onValueChange={(v) => {
                     const loc = real.find((l) => String(l.location_id) === v);
-                    if (loc) setSelectedLocation(loc);
+                    if (!loc) return;
+                    if (onChange) onChange(loc);
+                    else setSelectedLocation(loc);
                 }}
             >
                 <SelectTrigger

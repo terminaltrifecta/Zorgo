@@ -17,7 +17,7 @@ import {
 import type { Promotion } from "@zorgo/universal/interfaces";
 import { useTracking } from "../hooks/useTracking";
 import { CookieConsent } from "./CookieConsent";
-import { BestPromoModal } from "./promotions/BestPromoModal";
+import { ConfirmationModal } from "./ConfirmationModal";
 
 // useSearchParams inside useTracking needs its own Suspense boundary in the App Router.
 function TrackingWithSearchParams() {
@@ -121,22 +121,30 @@ export function ZorgoProvider({
         </Suspense>
       )}
       <CookieConsent />
-      <BestPromoModal
-        promotion={pendingPromo}
-        savingsAmount={
+      <ConfirmationModal
+        open={pendingPromo !== null}
+        header="Better offer available"
+        subtitle={pendingPromo?.name}
+        callout={
           pendingPromo
-            ? calculatePromoDiscount(
-              pendingPromo,
-              CartStore.getState().workingOrder,
-              new Date(),
-            )
-            : 0
+            ? (() => {
+                const savings = calculatePromoDiscount(
+                  pendingPromo,
+                  CartStore.getState().workingOrder,
+                  new Date(),
+                );
+                return savings > 0 ? `Save $${(savings / 100).toFixed(2)}` : undefined;
+              })()
+            : undefined
         }
-        onApply={() => {
+        buttonLayout="column"
+        confirmText="Apply to my order"
+        rejectText="No thanks"
+        onConfirm={() => {
           if (pendingPromo) CartStore.getState().applyOrderPromotion(pendingPromo);
           setPendingPromo(null);
         }}
-        onDismiss={() => {
+        onReject={() => {
           if (pendingPromo?.id) CartStore.getState().dismissPromo(pendingPromo.id);
           setPendingPromo(null);
         }}

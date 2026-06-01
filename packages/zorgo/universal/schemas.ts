@@ -249,3 +249,35 @@ export * from "./schemas/deviceSettingsSchemas";
 // =================================================================
 export * from "./metricSchemas";
 export * from "./diagnosticSchemas";
+
+// ===== TABLE LAYOUT ===== 
+
+export const TableSchema = z.object({
+	location_id: z.number(),
+	table_number: z.number(),
+	label: z.string().nullish(),
+	capacity: z.number(),
+	shape: z.enum(["rect", "round"]),
+	reservable: z.boolean(),
+	x: z.number(),
+	y: z.number(),
+	w: z.number(),
+	h: z.number(),
+});
+
+export type Table = z.infer<typeof TableSchema> & { available?: boolean };
+
+// =================================================================
+// Device Settings — POS
+// =================================================================
+
+export const PosSettingsSchema = z.object({
+	/**
+	 * When true, dine-in orders must have a table assigned before checkout.
+	 * The operator can assign the table at any point during the order; if
+	 * still unset when Continue is tapped, table selection is forced.
+	 */
+	requireTableForDineIn: z.boolean().default(false),
+});
+
+export type PosSettings = z.infer<typeof PosSettingsSchema>;
