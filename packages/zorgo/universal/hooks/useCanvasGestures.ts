@@ -6,6 +6,11 @@ interface UseCanvasGesturesOptions {
 	onZoomChange: (zoom: number) => void;
 	minZoom?: number;
 	maxZoom?: number;
+	// When provided, the hook attaches its wheel listener to this element and
+	// returns it as outerRef. Callers that need DOM access (e.g. for
+	// getBoundingClientRect) pass their own ref so there is one owner and no
+	// ref-merging. Omit to let the hook manage its own internal ref.
+	containerRef?: React.RefObject<HTMLDivElement | null>;
 	// Optional controlled pan. When provided the hook delegates pan state to
 	// the parent; when omitted the hook owns pan state internally (uncontrolled).
 	panX?: number;
@@ -18,6 +23,7 @@ export function useCanvasGestures({
 	onZoomChange,
 	minZoom = 0.5,
 	maxZoom = 1.5,
+	containerRef,
 	panX: controlledPanX,
 	panY: controlledPanY,
 	onPanChange,
@@ -33,7 +39,8 @@ export function useCanvasGestures({
 
 	const [isPanning, setIsPanning] = useState(false);
 
-	const outerRef = useRef<HTMLDivElement>(null);
+	const internalRef = useRef<HTMLDivElement>(null);
+	const outerRef = containerRef ?? internalRef;
 	const panStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
 	// Write-ahead ref — always holds the latest pan values so gesture handlers
 	// and the wheel callback can read them without stale closure issues.

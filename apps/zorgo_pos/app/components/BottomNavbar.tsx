@@ -13,7 +13,7 @@ import {
 import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { twMerge } from "tailwind-merge";
-import { Plus, Calendar, Home, Wrench, Filter, Cutlery } from "iconoir-react-native";
+import { Plus, Calendar, Home, Wrench, Filter, Cutlery, HomeTable } from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -25,7 +25,7 @@ import {
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useIsDefaultFilters, useOrderFilters } from "../hooks/useOrderFilters";
-import { openPhoneInputModal, openOrderFilterModal } from "./ModalMounter";
+import { openPhoneInputModal, openOrderFilterModal, openTableSelectorModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
@@ -179,6 +179,7 @@ const MenuPageButtons = () => {
 	);
 	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
 	const orderTypeId = workingOrder.type_id ?? 1;
+	const tableNumber = workingOrder.table_number;
 
 	const subtotal = useMemo(
 		() => calculateOrderSubtotal({ order: workingOrder }),
@@ -318,6 +319,12 @@ const MenuPageButtons = () => {
 			setWaitingForDrawerSession(true);
 			return;
 		}
+		// TODO: replace with deviceSettingsStore.settings?.requireTableForDineIn once store is merged
+		const requireTableForDineIn = true;
+		if (requireTableForDineIn && orderTypeId === 1 && !tableNumber) {
+			openTableSelectorModal(() => void handleAddOrderAndPay());
+			return;
+		}
 		if (!hasCustomer) {
 			openPhoneInputModal((c) => {
 				CartStore.getState().setCustomer(c);
@@ -329,6 +336,8 @@ const MenuPageButtons = () => {
 	}, [
 		editStatus,
 		hasCustomer,
+		tableNumber,
+		orderTypeId,
 		activeSessionId,
 		handleAddOrderAndPay,
 		saveModifiedOrder,
@@ -363,6 +372,18 @@ const MenuPageButtons = () => {
 						(id) => () => CartStore.getState().setOrderType(id),
 					)}
 				/>
+				{orderTypeId === 1 && editStatus !== "editing" && (
+					<BottomNavButton
+						className="flex-row border-2 border-faintWhite justify-center items-center gap-2 p-3 px-4 rounded-xl"
+						onPress={() => openTableSelectorModal(() => {})}>
+						<HomeTable color="white" strokeWidth={2} width={20} height={20} />
+						{tableNumber !== undefined && (
+							<Text className="text-base font-semibold text-white">
+								T{tableNumber}
+							</Text>
+						)}
+					</BottomNavButton>
+				)}
 				<BottomNavButton
 					className={twMerge(
 						"flex-row border-2 border-faintWhite justify-center items-center gap-4 p-3 px-5 rounded-xl bg-primary",

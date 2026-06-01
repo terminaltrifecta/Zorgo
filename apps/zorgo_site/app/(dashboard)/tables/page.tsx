@@ -199,6 +199,7 @@ export default function TablesPage() {
 			{/* Editor */}
 			<div className="flex min-h-0 flex-1 gap-4">
 				<TableCanvas
+					containerRef={canvasRef}
 					panX={panX}
 					panY={panY}
 					onPanChange={(x, y) => { setPanX(x); setPanY(y); }}
@@ -208,7 +209,6 @@ export default function TablesPage() {
 					onSelect={handleSelect}
 					placementMode={placementMode}
 					onPlaced={setSelectedIndex}
-					onResize={(w, h) => { setCanvasWidth(w); setCanvasHeight(h); }}
 				/>
 
 				{/* Right panel */}

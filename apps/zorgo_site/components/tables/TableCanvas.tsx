@@ -1,6 +1,6 @@
 "use client";
 
-import React, { forwardRef, useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { LocationStore } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { useCanvasGestures } from "@zorgo/universal/hooks/useCanvasGestures";
@@ -12,6 +12,7 @@ export const PIXELS_PER_UNIT = 80;
 const GRID_SPACING = 20;
 
 interface TableCanvasProps {
+	containerRef?: React.RefObject<HTMLDivElement | null>;
 	panX: number;
 	panY: number;
 	onPanChange: (x: number, y: number) => void;
@@ -23,7 +24,8 @@ interface TableCanvasProps {
 	onPlaced: (index: number) => void;
 }
 
-export const TableCanvas = forwardRef<HTMLDivElement, TableCanvasProps>(function TableCanvas({
+export function TableCanvas({
+	containerRef,
 	panX,
 	panY,
 	onPanChange,
@@ -33,7 +35,7 @@ export const TableCanvas = forwardRef<HTMLDivElement, TableCanvasProps>(function
 	onSelect,
 	placementMode,
 	onPlaced,
-}, forwardedRef) {
+}: TableCanvasProps) {
 	const tables = useTableStore((s) => s.tables);
 	const history = useTableStore((s) => s.history);
 	const isLoading = useTableStore((s) => s.isLoading);
@@ -43,16 +45,7 @@ export const TableCanvas = forwardRef<HTMLDivElement, TableCanvasProps>(function
 	const [pendingTable, setPendingTable] = useState<Table | null>(null);
 
 	const { isPanning, outerRef, gestureHandlers, screenToWorld, setPan, consumeHasPanned } =
-		useCanvasGestures({ panX, panY, onPanChange, zoom, onZoomChange, minZoom: 0.5, maxZoom: 1.5 });
-
-	// Merge the hook's internal ref with the forwarded ref so the parent can
-	// call getBoundingClientRect() for snapToFit while the hook still owns
-	// the wheel listener.
-	const mergedRef = useCallback((el: HTMLDivElement | null) => {
-		(outerRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
-		if (typeof forwardedRef === "function") forwardedRef(el);
-		else if (forwardedRef) forwardedRef.current = el;
-	}, [outerRef, forwardedRef]);
+		useCanvasGestures({ containerRef, panX, panY, onPanChange, zoom, onZoomChange, minZoom: 0.5, maxZoom: 1.5 });
 
 
 	const placementTemplate = useMemo(() => {
@@ -114,7 +107,7 @@ export const TableCanvas = forwardRef<HTMLDivElement, TableCanvasProps>(function
 
 	return (
 		<div
-			ref={mergedRef}
+			ref={outerRef}
 			className="relative min-h-0 flex-1 overflow-hidden bg-darkerBg select-none"
 			style={{
 				backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px)",
@@ -178,4 +171,4 @@ export const TableCanvas = forwardRef<HTMLDivElement, TableCanvasProps>(function
 			)}
 		</div>
 	);
-});
+}
