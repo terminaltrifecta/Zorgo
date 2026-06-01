@@ -46,6 +46,7 @@ interface CartState {
 
 	setLocationId: (location_id: number) => void;
 	setOrderType: (type_id: number) => void;
+	setTableNumber: (n: number | undefined) => void;
 
 	getOrderTotal: () => number;
 
@@ -261,6 +262,10 @@ const useCartStore = create<CartState>()(
 				setOrderType: (type_id: number) =>
 					set((state) => {
 						state.workingOrder.type_id = normalizeOrderType(type_id);
+					}),
+				setTableNumber: (n: number | undefined) =>
+					set((state) => {
+						state.workingOrder.table_number = n;
 					}),
 
 				setPromoCode: (code: string | undefined) =>
