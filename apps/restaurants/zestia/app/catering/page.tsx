@@ -2,22 +2,30 @@
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import Form from "@/components/Form"
-import DynamicForm, { type DynamicFormValues } from "@/app/food-truck/components/Form"
+import DynamicForm, {
+    type DynamicFormSubmitValues,
+} from "@/app/food-truck/components/Form"
+import * as FormModule from "@/app/food-truck/components/Form"
 import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
+import { MenuItem } from "@zorgo-website-core/src";
+import { foodTruckInfo } from "@/lib/foodTruck";
 
 
+// pull menu items marked catering from useMenu
+const cateringAddOnItems: MenuItem[] = []
 
 
 export default function Catering() {
     const router = useRouter()
 
-    async function handleCateringSubmit(values: DynamicFormValues) {
+    // what to do on submit
+    async function handleCateringSubmit(values: DynamicFormSubmitValues) {
         CartStore.getState().setCustomer({
-            first_name: values.firstName,
-            last_name: values.lastName,
-            email: values.email,
-            phone: values.phone.replace(/\D/g, ""),
+            first_name: values.firstName ?? "",
+            last_name: values.lastName ?? "",
+            email: values.email ?? "",
+            phone: values.phone?.replace(/\D/g, "") ?? "",
             allow_marketing: false,
         })
         router.push("/cart")
@@ -27,19 +35,26 @@ export default function Catering() {
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
-            <div className="w-[90vw] mx-auto bg-blue-500 rounded-xl border border-stone-200 p-6 md:p-10 space-y-10">
-                < DynamicForm
-                    showName={true}
-                    showPhone={true}
-                    showEmail={true}
-                    showEventType={true}
-                    showDateTime={true}
-                    showLocation={true}
-                    showGuestQuantity={true}
-                    showComments={true}
-                    onSubmit={handleCateringSubmit}
-                    submitLabel="Continue to cart"
-                />
+            <div className="w-[90vw] mx-auto   p-6 md:p-10 space-y-10">
+                <DynamicForm onSubmit={(values) => { console.log("submitted", values) }}>
+                    <FormModule.Header
+                        title="Catering Order Form"
+                        subtitle="Customize your catering order to exactly your liking!"
+                    />
+                    <FormModule.NameFields />
+                    <FormModule.PhoneField />
+                    <FormModule.EmailField />
+                    <FormModule.EventTypeField />
+                    <FormModule.DateTimeField /> {/*should have props for time constraints */}
+                    <FormModule.LocationField />
+                    <FormModule.GuestQuantityField />
+                    <FormModule.ItemPicker items={cateringAddOnItems} />
+                    <FormModule.AdditionalHoursField
+                        includedHours={foodTruckInfo.meta.defaultServiceHours}
+                        hourlyRateCents={foodTruckInfo.meta.additionalHoursRate}
+                    />
+                    <FormModule.Comments />
+                </DynamicForm>
 
             </div>
 

@@ -248,7 +248,7 @@ export interface BaseItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	per_person?: boolean | null;
+	tray_style?: boolean | null; // null signifies not a catering item
 	image_path?: string | null;
 }
 
@@ -257,7 +257,6 @@ export interface MenuItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	per_person?: boolean | null;
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];

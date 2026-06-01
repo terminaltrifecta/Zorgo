@@ -1,7 +1,107 @@
+"use client"
+
 import Title from "@/components/layout/Title";
-import Image from "next/image";
 import FoodTruckQuoteForm from "./components/FoodTruckQuoteForm";
 import GoogleMapsScript from "./components/GoogleMapsScript";
+import * as FormModule from "./components/Form";
+import DynamicForm from "./components/Form";
+import { foodTruckBase, foodTruckInfo } from "@/lib/foodTruck";
+import type { MenuItem } from "@zorgo-website-core";
+
+const foodTruckAddOnItems: MenuItem[] = foodTruckInfo.addOns.map((addOn, index) => ({
+    base_item_id: index + 1,
+    category_id: 0,
+    franchise_id: 0,
+    name: addOn.item,
+    variants: [{
+        item_id: index + 1,
+        name: addOn.item,
+        price: addOn.pricePerPerson,
+        base_item_id: index + 1,
+    }],
+    rules: [],
+    per_person: true,
+}))
+
+function fmt(cents: number) {
+    return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })
+}
+
+function fmtWhole(dollars: number) {
+    return dollars.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+}
+
+function EstimateRow({ label, value, isTotal }: { label: string; value: string; isTotal?: boolean }) {
+    if (isTotal) {
+        return (
+            <div className="flex items-center justify-between pt-3 mt-1 border-t-2 border-zestia-red-500">
+                <span className="font-extrabold text-stone-800 text-base uppercase tracking-wide">Estimated Total</span>
+                <span className="font-extrabold text-zestia-red-500 text-xl">{value}</span>
+            </div>
+        )
+    }
+
+    return (
+        <div className="flex items-center justify-between py-1.5 border-b border-stone-100">
+            <span className="text-xs text-stone-500">{label}</span>
+            <span className="text-xs font-semibold text-stone-700">{value}</span>
+        </div>
+    )
+}
+
+function FoodTruckEstimateGate() {
+    const { values } = FormModule.useDynamicForm()
+    const { meta } = foodTruckInfo
+    const guests = Math.max(1, values.guestCount || 0)
+    const selectedAddOnSubtotalCents = foodTruckAddOnItems
+        .filter((item) => values.selectedItemIds.includes(item.base_item_id))
+        .reduce((sum, item) => sum + (item.variants[0]?.price ?? 0), 0)
+    const perPersonCents = foodTruckBase.basePricePerPerson + selectedAddOnSubtotalCents
+    const foodSubtotalCents = perPersonCents * guests
+    const serviceFeeCents = foodSubtotalCents * (meta.serviceFee / 100)
+    const taxCents = (foodSubtotalCents + serviceFeeCents) * (meta.salesTax / 100)
+    const extraHoursCents = values.additionalHours * meta.additionalHoursRate
+    const rawTotalCents = foodSubtotalCents + serviceFeeCents + taxCents + extraHoursCents
+    const grandTotalDollars = Math.ceil(rawTotalCents / 100)
+    const meetsMinimum = rawTotalCents >= meta.minimumBookingFee
+
+    if (!meetsMinimum) {
+        return (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 space-y-3">
+                <p className="font-extrabold text-amber-800 text-base">
+                    Your estimate is below our {fmt(meta.minimumBookingFee)} minimum
+                </p>
+                <p className="text-sm text-amber-700">
+                    Current estimate: {fmt(rawTotalCents)}. Increase your guest count, select add-ons, or add service hours to continue.
+                </p>
+            </div>
+        )
+    }
+
+    return (
+        <div className="space-y-4">
+            <div className="bg-stone-50 rounded-xl border border-stone-200 p-4 space-y-0">
+                <EstimateRow
+                    label={`Food subtotal (${guests} × ${fmt(perPersonCents)}/person)`}
+                    value={fmt(foodSubtotalCents)}
+                />
+                <EstimateRow label={`Service fee (${meta.serviceFee}%)`} value={fmt(serviceFeeCents)} />
+                <EstimateRow label={`Sales tax (${meta.salesTax}%)`} value={fmt(taxCents)} />
+                {values.additionalHours > 0 && (
+                    <EstimateRow
+                        label={`Extra hours (${values.additionalHours} × ${fmt(meta.additionalHoursRate)}/hr)`}
+                        value={fmt(extraHoursCents)}
+                    />
+                )}
+                <EstimateRow isTotal value={fmtWhole(grandTotalDollars)} label="" />
+                <p className="text-xs text-stone-400 pt-3 leading-relaxed">
+                    Final pricing confirmed at booking. {fmt(meta.dateHoldDeposit)} deposit required to hold your date; credited towards your final invoice.
+                </p>
+            </div>
+            <FormModule.SubmitButton>Submit food truck request</FormModule.SubmitButton>
+        </div>
+    )
+}
 
 export default function FoodTruck() {
 
@@ -39,6 +139,8 @@ export default function FoodTruck() {
                         </div>
                     </div>
                 </div>
+
+
 
                 <FoodTruckQuoteForm />
 
