@@ -3,8 +3,8 @@
 import Title from "@/components/layout/Title";
 import FoodTruckQuoteForm from "./components/FoodTruckQuoteForm";
 import GoogleMapsScript from "./components/GoogleMapsScript";
-import * as FormModule from "./components/Form";
-import DynamicForm from "./components/Form";
+import * as FormModule from "../../components/Form/Form";
+import DynamicForm from "../../components/Form/Form";
 import { foodTruckBase, foodTruckInfo } from "@/lib/foodTruck";
 import type { MenuItem } from "@zorgo-website-core";
 

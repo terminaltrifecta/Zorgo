@@ -9,6 +9,9 @@ import {
 	MenuItem,
 	Rule,
 	Platforms,
+	CateringConfig,
+	DeliveryConfig,
+	BulkDiscountingConfig,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
@@ -20,6 +23,7 @@ import useLogStore from "./LogStore";
 import {
 	filterBySchedule,
 	fitPromosToMenu,
+	getFranchiseConfigs,
 	getMenu,
 	getMenuExclusions,
 } from "../utils/menuUtils";
@@ -49,11 +53,17 @@ function getCurrentMenuPlatform(): Platforms {
 		: Platforms.Website;
 }
 
+
+
+
 export interface MenuState {
 	logLevel: number;
 
 	lastUpdatedAt: Date;
 	franchiseId?: number;
+	franchiseCateringConfig: CateringConfig;
+	franchiseDeliveryConfig: DeliveryConfig;
+	franchiseCateringBulkDiscounting: BulkDiscountingConfig;
 	remoteMenuLastUpdated: () => Promise<Date>;
 
 	// functions
@@ -112,6 +122,24 @@ const MenuStore = create<MenuState>()(
 
 				location_id: undefined, // hardcoded right now
 				franchiseId: undefined,
+				franchiseCateringConfig: {
+					does_cater: null,
+					minimum_notice_hours: 0,
+					minimum_people_required: null,
+					minimum_price: null,
+				},
+				franchiseDeliveryConfig: {
+					does_deliver: false,
+					delivery_fee: null,
+					max_delivery_radius_miles: null,
+					cents_per_mile: null,
+				},
+				franchiseCateringBulkDiscounting: {
+					maximum_percent_off: 0,
+					steepness: 0,
+					midpoint: 0,
+					is_active: false,
+				},
 				visibilityPlatform: undefined,
 				visibilityMode: "editor",
 				lastUpdatedAt: new Date(0),
@@ -205,11 +233,11 @@ const MenuStore = create<MenuState>()(
 						items: get().items.map((i) =>
 							i.base_item_id === baseId
 								? {
-										...i,
-										variants: i.variants.map((v) =>
-											v.item_id === variant.item_id ? variant : v,
-										),
-									}
+									...i,
+									variants: i.variants.map((v) =>
+										v.item_id === variant.item_id ? variant : v,
+									),
+								}
 								: i,
 						),
 					});
@@ -221,9 +249,9 @@ const MenuStore = create<MenuState>()(
 						items: get().items.map((i) =>
 							i.base_item_id === baseId
 								? {
-										...i,
-										variants: i.variants.filter((v) => v.item_id !== variantId),
-									}
+									...i,
+									variants: i.variants.filter((v) => v.item_id !== variantId),
+								}
 								: i,
 						),
 					});
@@ -343,8 +371,13 @@ const MenuStore = create<MenuState>()(
 					);
 					PromotionStore.setState({ activePromotions: nowActive });
 
+					const [menu, franchiseConfigs] = await Promise.all([
+						getMenu(supabase, franchiseId, exclusions),
+						getFranchiseConfigs(supabase, franchiseId),
+					]);
+
 					const { items, categories, rules, components } = fitPromosToMenu(
-						await getMenu(supabase, franchiseId, exclusions),
+						menu,
 						nowActive,
 					);
 
@@ -354,6 +387,7 @@ const MenuStore = create<MenuState>()(
 							categories,
 							rules,
 							components,
+							...franchiseConfigs,
 						},
 						false,
 						"refreshLocalMenu",
@@ -383,10 +417,10 @@ const MenuStore = create<MenuState>()(
 
 					LogStore.getState().info(
 						"[Menu] Refreshed: " +
-							items.length +
-							" items, " +
-							categories.length +
-							" categories",
+						items.length +
+						" items, " +
+						categories.length +
+						" categories",
 					);
 					set({ lastUpdatedAt: new Date() });
 				},
@@ -410,10 +444,10 @@ const MenuStore = create<MenuState>()(
 					if (__zorgoMenuChannel) {
 						try {
 							__zorgoMenuChannel.unsubscribe?.();
-						} catch {}
+						} catch { }
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch {}
+						} catch { }
 						__zorgoMenuChannel = null;
 					}
 
@@ -472,10 +506,10 @@ const MenuStore = create<MenuState>()(
 						// Always cleanup the old channel before retrying
 						try {
 							__zorgoMenuChannel?.unsubscribe?.();
-						} catch {}
+						} catch { }
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch {}
+						} catch { }
 						__zorgoMenuChannel = null;
 
 						if (__zorgoMenuRetryTimeout) {
@@ -494,10 +528,10 @@ const MenuStore = create<MenuState>()(
 					if (__zorgoPromotionsChannel) {
 						try {
 							__zorgoPromotionsChannel.unsubscribe?.();
-						} catch {}
+						} catch { }
 						try {
 							(supabase as any).removeChannel?.(__zorgoPromotionsChannel);
-						} catch {}
+						} catch { }
 						__zorgoPromotionsChannel = null;
 					}
 
@@ -536,19 +570,19 @@ const MenuStore = create<MenuState>()(
 					if (__zorgoMenuChannel) {
 						try {
 							__zorgoMenuChannel.unsubscribe?.();
-						} catch {}
+						} catch { }
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch {}
+						} catch { }
 						__zorgoMenuChannel = null;
 					}
 					if (__zorgoPromotionsChannel) {
 						try {
 							__zorgoPromotionsChannel.unsubscribe?.();
-						} catch {}
+						} catch { }
 						try {
 							(supabase as any).removeChannel?.(__zorgoPromotionsChannel);
-						} catch {}
+						} catch { }
 						__zorgoPromotionsChannel = null;
 					}
 					if (__zorgoPromoScheduleTicker) {
@@ -593,12 +627,8 @@ const MenuStore = create<MenuState>()(
 			name: "menu",
 			onRehydrateStorage: () => (state, error) => {
 				if (error || !state) return;
-				const items = (state as any).items;
-				if (items) {
-					MenuStore.setState({ items: items });
-				} else {
-					MenuStore.setState({ items: [] });
-				}
+				const items = (state as MenuState).items;
+				MenuStore.setState({ items: items ?? [] });
 			},
 			storage: createJSONStorage(() => {
 				const global = globalThis as any;

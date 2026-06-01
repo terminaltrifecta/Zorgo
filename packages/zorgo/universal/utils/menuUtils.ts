@@ -70,6 +70,57 @@ export async function getMenu(
 	return buildMenu(items, baseItems, categories, components, rules);
 }
 
+export async function getFranchiseConfigs(
+	supabase: SupabaseClient,
+	franchiseId: number,
+) {
+	const [cateringRes, deliveryRes, bulkRes] = await Promise.all([
+		supabase
+			.from("franchise_catering_config")
+			.select("*")
+			.eq("franchise_id", franchiseId)
+			.maybeSingle(),
+		supabase
+			.from("franchise_delivery_config")
+			.select("*")
+			.eq("franchise_id", franchiseId)
+			.maybeSingle(),
+		supabase
+			.from("franchise_catering_bulk_discounting")
+			.select("*")
+			.eq("franchise_id", franchiseId)
+			.maybeSingle(),
+	]);
+
+	if (cateringRes.error) throw cateringRes.error;
+	if (deliveryRes.error) throw deliveryRes.error;
+	if (bulkRes.error) throw bulkRes.error;
+
+	return {
+		franchiseCateringConfig:
+			cateringRes.data ?? {
+				does_cater: null,
+				minimum_notice_hours: 0,
+				minimum_people_required: null,
+				minimum_price: null,
+			},
+		franchiseDeliveryConfig:
+			deliveryRes.data ?? {
+				does_deliver: false,
+				delivery_fee: null,
+				max_delivery_radius_miles: null,
+				cents_per_mile: null,
+			},
+		franchiseCateringBulkDiscounting:
+			bulkRes.data ?? {
+				maximum_percent_off: 0,
+				steepness: 0,
+				midpoint: 0,
+				is_active: false,
+			},
+	};
+}
+
 /**
  * Attaches targeted promotions to menu cards without mutating the menu.
  * Order-wide promos intentionally stay out of menu display pricing.

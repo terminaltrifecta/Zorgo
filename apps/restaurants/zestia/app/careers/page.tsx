@@ -4,7 +4,7 @@ import Mission from "@/components/Mission"
 
 import Image from "next/image"
 
-import Form from "@/components/Form"
+import InquiryForm from "@/components/InquiryForm"
 
 export default function Careers() {
     return (
@@ -50,7 +50,7 @@ export default function Careers() {
 
             </div>
 
-            < Form category="Job Applicant" title={"Interested in working with us?"} subtitle="Submit your application here! We'll get back to you as soon as possible." allowAttachments={true} />
+            <InquiryForm category="Job Applicant" title={"Interested in working with us?"} subtitle="Submit your application here! We'll get back to you as soon as possible." allowAttachments={true} />
 
         </div>
     )

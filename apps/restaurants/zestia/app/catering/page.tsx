@@ -1,25 +1,20 @@
 "use client";
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
-import Form from "@/components/Form"
-import DynamicForm, {
-    type DynamicFormSubmitValues,
-} from "@/app/food-truck/components/Form"
-import * as FormModule from "@/app/food-truck/components/Form"
+import Form, { type DynamicFormSubmitValues } from "@/components/Form"
+import InquiryForm from "@/components/InquiryForm"
 import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
-import { MenuItem } from "@zorgo-website-core/src";
-import { foodTruckInfo } from "@/lib/foodTruck";
+import { useCateringConfig, useMenu } from "@zorgo-website-core";
 
-
-// pull menu items marked catering from useMenu
-const cateringAddOnItems: MenuItem[] = []
-
+// base package always included in catering orders (The Classic Gyro Bar)
+const CATERING_INCLUDED_ITEM_ID = 348
 
 export default function Catering() {
     const router = useRouter()
+    const { cateringPerPersonItems } = useMenu()
+    const { minimum_notice_hours } = useCateringConfig()
 
-    // what to do on submit
     async function handleCateringSubmit(values: DynamicFormSubmitValues) {
         CartStore.getState().setCustomer({
             first_name: values.firstName ?? "",
@@ -36,29 +31,32 @@ export default function Catering() {
             <Title title="Catering" image="/images/catering.png" />
 
             <div className="w-[90vw] mx-auto   p-6 md:p-10 space-y-10">
-                <DynamicForm onSubmit={(values) => { console.log("submitted", values) }}>
-                    <FormModule.Header
+                <Form onSubmit={handleCateringSubmit}>
+                    <Form.Header
                         title="Catering Order Form"
                         subtitle="Customize your catering order to exactly your liking!"
                     />
-                    <FormModule.NameFields />
-                    <FormModule.PhoneField />
-                    <FormModule.EmailField />
-                    <FormModule.EventTypeField />
-                    <FormModule.DateTimeField /> {/*should have props for time constraints */}
-                    <FormModule.LocationField />
-                    <FormModule.GuestQuantityField />
-                    <FormModule.ItemPicker items={cateringAddOnItems} />
-                    <FormModule.AdditionalHoursField
-                        includedHours={foodTruckInfo.meta.defaultServiceHours}
-                        hourlyRateCents={foodTruckInfo.meta.additionalHoursRate}
+                    <Form.NameFields />
+                    <Form.PhoneField />
+                    <Form.EmailField />
+                    <Form.ItemPicker
+                        items={cateringPerPersonItems}
+                        label="Add-ons"
+                        appendedItemIds={[CATERING_INCLUDED_ITEM_ID]}
                     />
-                    <FormModule.Comments />
-                </DynamicForm>
-
+                    <Form.DateTimeField minimumAcceptableValue={minimum_notice_hours} />
+                    <Form.MutexCheckbox
+                        label="Fulfillment"
+                        choices={[{ label: "Pickup" }, { label: "Delivery" }]}
+                    />
+                    <Form.ShowWhenField field="selectedChoice" is="delivery" clearOnHide={["eventLocation"]}>
+                        <Form.LocationField />
+                    </Form.ShowWhenField>
+                    <Form.GuestQuantityField />
+                    <Form.Comments />
+                    <Form.SubmitButton />
+                </Form>
             </div>
-
-
 
             <Mission
                 eyebrow=""
@@ -72,9 +70,7 @@ export default function Catering() {
                 ]}
             />
 
-
-            < Form category="Catering Inquiry" title={"Got a special request?"} subtitle="Tell us more! We'll get back to you as soon as possible." allowAttachments={true} />
-
+            <InquiryForm category="Catering Inquiry" title={"Got a special request?"} subtitle="Tell us more! We'll get back to you as soon as possible." allowAttachments={true} />
         </div>
     )
 }

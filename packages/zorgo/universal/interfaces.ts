@@ -227,7 +227,6 @@ export interface Category {
 	name: string;
 	is_catering?: boolean;
 	rules: Rule[];
-
 	active_promo_id?: number; // Tells the UI to highlight the category card or add a badge
 }
 
@@ -248,7 +247,6 @@ export interface BaseItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	tray_style?: boolean | null; // null signifies not a catering item
 	image_path?: string | null;
 }
 
@@ -257,6 +255,7 @@ export interface MenuItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
+	per_person?: boolean | null; // null signifies not a catering item
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
@@ -1080,4 +1079,26 @@ export interface PrinterActionRequest extends PrintRequest {
 	action_name: "open_register";
 	vendor: "star" | "epson";
 	requiredMode: "kitchen" | "register" | "any";
+}
+
+
+export interface DeliveryConfig {
+	does_deliver: boolean,
+	delivery_fee: number | null,
+	max_delivery_radius_miles: number | null,
+	cents_per_mile: number | null,
+}
+
+export interface CateringConfig {
+	does_cater: boolean | null,
+	minimum_notice_hours: number,
+	minimum_people_required: number | null,
+	minimum_price: number | null,
+}
+
+export interface BulkDiscountingConfig {
+	maximum_percent_off: number,
+	steepness: number,
+	midpoint: number,
+	is_active: boolean,
 }

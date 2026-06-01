@@ -46,6 +46,7 @@ export { PaymentPage, type PaymentPageProps } from "./components/payment";
 
 export { useCart } from "./hooks/useCart";
 export { useMenu, useGetCateringMenu } from "./hooks/useMenu";
+export { useCateringConfig } from "./hooks/useCateringConfig";
 export { useLocation } from "./hooks/useLocation";
 export { usePayment } from "./hooks/usePayment";
 export { usePromotions } from "./hooks/usePromotions";
