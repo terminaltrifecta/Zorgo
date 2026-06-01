@@ -74,3 +74,7 @@ export * from "./AgentSkillConfigStore";
 // Recommendation Management
 export { default as RecommendationStore } from "./RecommendationStore";
 export * from "./RecommendationStore";
+
+// Device Settings
+export { default as DeviceSettingsStore, setDeviceSettingsPersistStorage } from "./DeviceSettingsStore";
+export * from "./DeviceSettingsStore";

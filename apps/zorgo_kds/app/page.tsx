@@ -10,13 +10,13 @@ import type { Order } from '@zorgo';
 import Clock from '@/components/Clock';
 import Activation from '@/components/Activation';
 import useOrderStore, { type OrderModificationHighlight } from '@zorgo/universal/store/OrderStore';
-import { useKdsBoot } from '@/lib/useKdsBoot';
+import { useKdsBootContext } from '@/lib/KdsBootContext';
 import { useOrderChime } from '@/lib/useOrderChime';
 import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
 
 export default function Home() {
   const router = useRouter();
-  const boot = useKdsBoot();
+  const boot = useKdsBootContext();
   const orders = useOrderStore((state) => state.orders);
   const orderModifications = useOrderStore((state) => state.orderModifications);
   const kitchenComplete = useOrderStore((state) => state.kitchenComplete);
@@ -68,6 +68,34 @@ export default function Home() {
 
   if (boot.status === 'loading') {
     return <div className="h-screen flex items-center justify-center bg-primaryBg text-white/70">Loading…</div>;
+  }
+  if (boot.status === 'signed_out') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-primaryBg p-8">
+        <div className="bg-lighterBg border border-white/10 rounded-2xl p-10 max-w-md w-full text-center">
+          <h1 className="text-2xl font-semibold mb-2 text-white">Signed out</h1>
+          <p className="text-white/60 mb-8">This display is paired but not connected. Reconnect or open settings.</p>
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => void boot.forceReauth()}
+              disabled={boot.reauthPending}
+              className="px-5 py-3 rounded-xl bg-white text-primaryBg font-semibold hover:bg-white/90 transition-colors disabled:opacity-50"
+            >
+              {boot.reauthPending ? 'Reconnecting…' : 'Force re-auth'}
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/settings')}
+              className="px-5 py-3 rounded-xl border border-white/10 text-white/85 font-medium hover:border-white/30 transition-colors"
+            >
+              Settings
+            </button>
+          </div>
+          {boot.error ? <p className="text-red-400 text-sm mt-4">{boot.error}</p> : null}
+        </div>
+      </div>
+    );
   }
   if (boot.status === 'activation_required' || boot.status === 'error') {
     return <Activation activation={boot.activation} error={boot.error} onStart={boot.startActivation} />;

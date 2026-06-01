@@ -8,8 +8,11 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { isTauri } from '@tauri-apps/api/core';
 import { supabase } from '@zorgo/universal/utils/supabase';
 import OrderStore from '@zorgo/universal/store/OrderStore';
+import DeviceSettingsStore, { setDeviceSettingsPersistStorage } from '@zorgo/universal/store/DeviceSettingsStore';
 import LogStore from '@zorgo/universal/store/LogStore';
 import { Platforms } from '@zorgo/universal/interfaces';
 import type { DeviceRecord } from '@zorgo/universal/interfaces';
@@ -28,19 +31,33 @@ import {
 	sha256Hex,
 	type DeviceActivationState,
 } from './deviceAuth';
+import { createTauriPersistStorage } from './tauriPersistStorage';
+
+if (typeof window !== 'undefined' && isTauri()) {
+  setDeviceSettingsPersistStorage(createTauriPersistStorage());
+}
 
 const APP_SOURCE = 'kitchen_display' as const;
 const DEVICE_NAME = 'Tauri Kitchen Display';
 const POLL_ACTIVATION_MS = 3_000;
 
-export type KdsBootStatus = 'loading' | 'authenticated' | 'activation_required' | 'error';
+export type KdsBootStatus =
+	| 'loading'
+	| 'authenticated'
+	| 'signed_out'
+	| 'activation_required'
+	| 'error';
 
 export interface KdsBoot {
 	status: KdsBootStatus;
 	error: string | null;
+	user: User | null;
 	device: DeviceRecord | null;
 	activation: DeviceActivationState | null;
+	reauthPending: boolean;
 	startActivation: (forceNew?: boolean) => Promise<DeviceActivationState | null>;
+	signOut: () => Promise<void>;
+	forceReauth: () => Promise<void>;
 }
 
 const matchesDevice = (user: { user_metadata?: { device_id?: unknown } } | null, d: DeviceRecord | null) =>
@@ -49,11 +66,18 @@ const matchesDevice = (user: { user_metadata?: { device_id?: unknown } } | null,
 export function useKdsBoot(): KdsBoot {
 	const [status, setStatus] = useState<KdsBootStatus>('loading');
 	const [error, setError] = useState<string | null>(null);
+	const [user, setUser] = useState<User | null>(null);
 	const [device, setDevice] = useState<DeviceRecord | null>(null);
 	const [activation, setActivation] = useState<DeviceActivationState | null>(null);
-	// Refs so async callbacks (auth subscription, polling) always see latest values.
+	const [reauthPending, setReauthPending] = useState(false);
 	const deviceRef = useRef<DeviceRecord | null>(null);
 	const androidIdRef = useRef<string>('');
+	const skipAutoReauthRef = useRef(false);
+
+	const syncUser = useCallback(async () => {
+		const { data } = await supabase.auth.getSession();
+		setUser(data.session?.user ?? null);
+	}, []);
 
 	const verifyDevice = useCallback(async (): Promise<DeviceRecord | null> => {
 		const { data, error: qErr } = await supabase
@@ -77,20 +101,20 @@ export function useKdsBoot(): KdsBoot {
 		});
 		const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
 		if (authErr) throw authErr;
-		// Kill any prior sessions for this device user (e.g., an attacker's captured JWT)
-		// so the new session is the only valid one. Best-effort: don't fail boot if it errors.
 		void supabase.auth.signOut({ scope: 'others' }).catch(() => {});
-	}, []);
+		await syncUser();
+	}, [syncUser]);
 
-	// existing session matching device -> done. else local sign-out, try re-auth, else activation_required.
 	const resolveSession = useCallback(async (d: DeviceRecord | null) => {
 		const { data } = await supabase.auth.getSession();
-		const user = data.session?.user ?? null;
-		if (user && matchesDevice(user, d)) {
+		const sessionUser = data.session?.user ?? null;
+		if (sessionUser && matchesDevice(sessionUser, d)) {
+			setUser(sessionUser);
 			setStatus('authenticated');
 			return;
 		}
-		if (user) await supabase.auth.signOut({ scope: 'local' });
+		if (sessionUser) await supabase.auth.signOut({ scope: 'local' });
+		setUser(null);
 		if (d?.active) {
 			try {
 				await authenticateDevice(d);
@@ -122,15 +146,52 @@ export function useKdsBoot(): KdsBoot {
 		return next;
 	}, [activation]);
 
-	// Boot: load androidId + stored activation, verify device, resolve session.
-	// Auth subscription is registered BEFORE getSession to catch INITIAL_SESSION.
+	const signOut = useCallback(async () => {
+		skipAutoReauthRef.current = true;
+		await supabase.auth.signOut({ scope: 'local' });
+		setUser(null);
+		setStatus(deviceRef.current?.active ? 'signed_out' : 'activation_required');
+	}, []);
+
+	const forceReauth = useCallback(async () => {
+		const d = deviceRef.current;
+		if (!d?.active || reauthPending) return;
+		setReauthPending(true);
+		setError(null);
+		try {
+			skipAutoReauthRef.current = false;
+			await supabase.auth.signOut({ scope: 'local' });
+			await authenticateDevice(d);
+			setStatus('authenticated');
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : 'Re-auth failed';
+			console.warn('[KdsBoot] force re-auth failed:', err);
+			setError(msg);
+			setStatus('signed_out');
+		} finally {
+			setReauthPending(false);
+		}
+	}, [authenticateDevice, reauthPending]);
+
 	useEffect(() => {
 		let cancelled = false;
 		androidIdRef.current = getOrCreateAndroidId();
 
 		const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event) => {
 			if (cancelled) return;
+			if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+				await syncUser();
+				return;
+			}
 			if (event !== 'SIGNED_OUT') return;
+
+			if (skipAutoReauthRef.current) {
+				skipAutoReauthRef.current = false;
+				setUser(null);
+				setStatus(deviceRef.current?.active ? 'signed_out' : 'activation_required');
+				return;
+			}
+
 			const d = deviceRef.current;
 			if (d?.active) {
 				try {
@@ -141,6 +202,7 @@ export function useKdsBoot(): KdsBoot {
 					console.warn('[KdsBoot] re-auth on SIGNED_OUT failed:', err);
 				}
 			}
+			setUser(null);
 			setStatus('activation_required');
 		});
 
@@ -159,6 +221,7 @@ export function useKdsBoot(): KdsBoot {
 					deviceRef.current = verified;
 					await resolveSession(verified);
 				} else {
+					setUser(null);
 					setStatus('activation_required');
 				}
 			} catch (err) {
@@ -175,17 +238,21 @@ export function useKdsBoot(): KdsBoot {
 			cancelled = true;
 			subscription.unsubscribe();
 		};
-	}, [verifyDevice, resolveSession, authenticateDevice]);
+	}, [verifyDevice, resolveSession, authenticateDevice, syncUser]);
 
-	// Poll activation status while pending. On approval -> promote secret, verify, sign in.
+	// Poll whenever activation is pending (boot screen or settings re-activate).
 	useEffect(() => {
-		if (status !== 'activation_required' || !activation?.requestId) return;
+		if (activation?.status !== 'pending' || !activation.requestId) return;
+		const requestId = activation.requestId;
 		const id = setInterval(async () => {
 			try {
-				const next = await getActivationStatus(activation.requestId);
-				const merged: DeviceActivationState = { ...activation, status: next };
-				await setStoredActivationState(merged);
-				setActivation(merged);
+				const next = await getActivationStatus(requestId);
+				setActivation((prev) => {
+					if (!prev || prev.requestId !== requestId) return prev;
+					const merged = { ...prev, status: next };
+					void setStoredActivationState(merged);
+					return merged;
+				});
 				if (next === 'approved' || next === 'claimed') {
 					await promotePendingDeviceSecret();
 					const verified = await verifyDevice();
@@ -202,9 +269,8 @@ export function useKdsBoot(): KdsBoot {
 			}
 		}, POLL_ACTIVATION_MS);
 		return () => clearInterval(id);
-	}, [status, activation, verifyDevice, resolveSession]);
+	}, [activation?.requestId, activation?.status, verifyDevice, resolveSession]);
 
-	// Once authenticated: seed LogStore signature, start order store + heartbeat last_seen.
 	useEffect(() => {
 		if (status !== 'authenticated' || !device?.location_id) return;
 		LogStore.getState().setSignature({
@@ -215,12 +281,25 @@ export function useKdsBoot(): KdsBoot {
 		});
 		LogStore.getState().startHeartbeat(() => ({ healthChecks: [] }));
 		void OrderStore.getState().start(device.location_id, 'kitchen');
+		DeviceSettingsStore.getState().setSupabaseClient(supabase);
+		void DeviceSettingsStore.getState().initialize(device.device_id, 'kitchen_display');
 
 		return () => {
 			LogStore.getState().stopHeartbeat();
 			OrderStore.getState().cleanup();
+			DeviceSettingsStore.getState().cleanup();
 		};
 	}, [status, device]);
 
-	return { status, error, device, activation, startActivation };
+	return {
+		status,
+		error,
+		user,
+		device,
+		activation,
+		reauthPending,
+		startActivation,
+		signOut,
+		forceReauth,
+	};
 }
