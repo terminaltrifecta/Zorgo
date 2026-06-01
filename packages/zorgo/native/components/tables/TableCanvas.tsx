@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, LayoutChangeEvent, View } from "react-native";
+import { ActivityIndicator, LayoutChangeEvent, Text, View } from "react-native";
 import { Table } from "../../../universal/schemas";
 import useTableStore from "../../../universal/store/TableStore";
 import {
@@ -12,15 +12,23 @@ const PIXELS_PER_UNIT = 80;
 
 interface TableCanvasProps {
 	selectedTableNumber?: number;
-	onSelect: (table: Table) => void;
+	onSelect: (tableNumber: number) => void;
+	textColor?: string;
 }
 
-export function TableCanvas({ selectedTableNumber, onSelect }: TableCanvasProps) {
+export function TableCanvas({
+	selectedTableNumber,
+	onSelect,
+	textColor = "white",
+}: TableCanvasProps) {
 	const tables = useTableStore((s) => s.tables);
 	const isLoading = useTableStore((s) => s.isLoading);
 	const editorView = useTableStore((s) => s.editorView);
 
-	const [containerSize, setContainerSize] = useState<{ w: number; h: number } | null>(null);
+	const [containerSize, setContainerSize] = useState<{
+		w: number;
+		h: number;
+	} | null>(null);
 
 	useEffect(() => {
 		if (useTableStore.getState().tables.length === 0) {
@@ -38,10 +46,16 @@ export function TableCanvas({ selectedTableNumber, onSelect }: TableCanvasProps)
 	const layout = useMemo(() => {
 		if (!containerSize || !tables.length || !editorView) return null;
 		const bbox = getTablesBoundingBox(tables);
-		const fit = computeFitViewport(bbox, containerSize.w, containerSize.h, PIXELS_PER_UNIT, {
-			min: 0.3,
-			max: 1.5,
-		});
+		const fit = computeFitViewport(
+			bbox,
+			containerSize.w,
+			containerSize.h,
+			PIXELS_PER_UNIT,
+			{
+				min: 0.3,
+				max: 1.5,
+			},
+		);
 		return {
 			zoom: fit.zoom,
 			panX: containerSize.w / 2 - fit.centerX * PIXELS_PER_UNIT * fit.zoom,
@@ -56,27 +70,35 @@ export function TableCanvas({ selectedTableNumber, onSelect }: TableCanvasProps)
 					<ActivityIndicator size="large" color="white" />
 				</View>
 			) : layout ? (
-				tables.map((table) => {
-					const isSelectable = table.reservable === true && table.available !== false;
-					return (
-						<View
-							key={table.table_number}
-							className="absolute"
-							style={{
-								left: layout.panX + table.x * PIXELS_PER_UNIT * layout.zoom,
-								top: layout.panY + table.y * PIXELS_PER_UNIT * layout.zoom,
-								width: table.w * PIXELS_PER_UNIT * layout.zoom,
-								height: table.h * PIXELS_PER_UNIT * layout.zoom,
-							}}>
-							<TableBlock
-								table={table}
-								selected={table.table_number === selectedTableNumber}
-								onPress={isSelectable ? onSelect : undefined}
-							/>
-						</View>
-					);
-				})
-			) : null}
+				<View className="flex-1">
+					{tables.map((table) => {
+						const isSelectable =
+							table.reservable === true && table.available !== false;
+						return (
+							<View
+								key={table.table_number}
+								className="absolute"
+								style={{
+									left: layout.panX + table.x * PIXELS_PER_UNIT * layout.zoom,
+									top: layout.panY + table.y * PIXELS_PER_UNIT * layout.zoom,
+									width: table.w * PIXELS_PER_UNIT * layout.zoom,
+									height: table.h * PIXELS_PER_UNIT * layout.zoom,
+								}}>
+								<TableBlock
+									table={table}
+									selected={table.table_number === selectedTableNumber}
+									onPress={isSelectable ? () => onSelect(table.table_number) : undefined}
+									textColor={textColor}
+								/>
+							</View>
+						);
+					})}
+				</View>
+			) : (
+				<View className="flex-1 items-center justify-center">
+					<Text className="text-white text-semibold">No tables found</Text>
+				</View>
+			)}
 		</View>
 	);
 }

@@ -110,6 +110,7 @@ const useCartStore = create<CartState>()(
 					items: [],
 					promo_code: undefined,
 					charges: [],
+					table_number: undefined,
 				},
 				status: "idle" as const,
 				editingSourceOrder: null,
@@ -290,6 +291,7 @@ const useCartStore = create<CartState>()(
 							},
 							items: [],
 							promo_code: undefined,
+							table_number: undefined,
 						},
 						status: "idle" as const,
 						editingSourceOrder: null,
@@ -352,6 +354,7 @@ const useCartStore = create<CartState>()(
 								charges: [],
 								revision: undefined,
 								updated_at: undefined,
+								table_number: undefined,
 							};
 						}
 					}),
@@ -377,6 +380,7 @@ const useCartStore = create<CartState>()(
 							charges: [],
 							revision: undefined,
 							updated_at: undefined,
+							table_number: undefined
 						},
 						status: "idle",
 						editingSourceOrder: null,

@@ -13,11 +13,19 @@ import {
 import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { twMerge } from "tailwind-merge";
-import { Plus, Calendar, Home, Wrench, Filter, Cutlery, HomeTable } from "iconoir-react-native";
+import {
+	Plus,
+	Calendar,
+	Home,
+	Wrench,
+	Filter,
+	Cutlery,
+	HomeTable,
+} from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { CartStore, useLocationStore } from "@zorgo/universal";
+import { CartStore, TableStore, useLocationStore } from "@zorgo/universal";
 import {
 	calculateOrderSubtotal,
 	resolveCartDiscount,
@@ -25,7 +33,11 @@ import {
 import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useIsDefaultFilters, useOrderFilters } from "../hooks/useOrderFilters";
-import { openPhoneInputModal, openOrderFilterModal, openTableSelectorModal } from "./ModalMounter";
+import {
+	openPhoneInputModal,
+	openOrderFilterModal,
+	openTableSelectorModal,
+} from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
 import type { Employee } from "@zorgo/universal/interfaces";
@@ -179,7 +191,15 @@ const MenuPageButtons = () => {
 	);
 	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
 	const orderTypeId = workingOrder.type_id ?? 1;
+
 	const tableNumber = workingOrder.table_number;
+
+	const selectedTable = TableStore((state) =>
+		state.tables.find((t) => t.table_number === tableNumber),
+	);
+	const tableDisplay = selectedTable
+		? (selectedTable.label || String(selectedTable.table_number))
+		: undefined;
 
 	const subtotal = useMemo(
 		() => calculateOrderSubtotal({ order: workingOrder }),
@@ -321,7 +341,7 @@ const MenuPageButtons = () => {
 		}
 		// TODO: replace with deviceSettingsStore.settings?.requireTableForDineIn once store is merged
 		const requireTableForDineIn = true;
-		if (requireTableForDineIn && orderTypeId === 1 && !tableNumber) {
+		if (requireTableForDineIn && orderTypeId === 1 && !tableDisplay) {
 			openTableSelectorModal(() => void handleAddOrderAndPay());
 			return;
 		}
@@ -336,7 +356,7 @@ const MenuPageButtons = () => {
 	}, [
 		editStatus,
 		hasCustomer,
-		tableNumber,
+		tableDisplay,
 		orderTypeId,
 		activeSessionId,
 		handleAddOrderAndPay,
@@ -374,12 +394,15 @@ const MenuPageButtons = () => {
 				/>
 				{orderTypeId === 1 && editStatus !== "editing" && (
 					<BottomNavButton
-						className="flex-row border-2 border-faintWhite justify-center items-center gap-2 p-3 px-4 rounded-xl"
+						className={twMerge(
+							"flex-row border-2 border-faintWhite justify-center items-center gap-2 p-3 px-4 rounded-xl",
+							tableNumber && "bg-primary",
+						)}
 						onPress={() => openTableSelectorModal(() => {})}>
 						<HomeTable color="white" strokeWidth={2} width={20} height={20} />
-						{tableNumber !== undefined && (
+						{tableDisplay && (
 							<Text className="text-base font-semibold text-white">
-								T{tableNumber}
+								{tableDisplay}
 							</Text>
 						)}
 					</BottomNavButton>
@@ -399,7 +422,9 @@ const MenuPageButtons = () => {
 							<Text
 								className={twMerge(
 									"text-primaryText",
-									discounted ? "line-through opacity-60 text-sm" : "font-semibold text-base",
+									discounted
+										? "line-through opacity-60 text-sm"
+										: "font-semibold text-base",
 								)}>
 								${(subtotal / 100).toFixed(2)}
 							</Text>

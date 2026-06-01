@@ -1,9 +1,9 @@
-import { useState } from "react";
-import { View, Text, Pressable } from "react-native";
+import { View, Text } from "react-native";
+import { twMerge } from "tailwind-merge";
 import { TableCanvas } from "@zorgo/native/components";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { CartStore } from "@zorgo/universal";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { type Table } from "@zorgo/universal/schemas";
 
 interface TableSelectorModalProps {
 	onComplete: () => void;
@@ -13,11 +13,25 @@ export default function TableSelectorModal({
 	onComplete,
 }: TableSelectorModalProps) {
 	const close = useModalStore((state) => state.close);
-	const [selectedTable, setSelectedTable] = useState<Table | null>(null);
+	const selectedTableNumber = CartStore(
+		(state) => state.workingOrder.table_number,
+	);
+	const hasSelection = selectedTableNumber != null;
+
+	function handleTableSelect(tableNumber: number) {
+		if (tableNumber === selectedTableNumber) {
+			CartStore.getState().setTableNumber(undefined);
+			return;
+		}
+		CartStore.getState().setTableNumber(tableNumber);
+	}
+
+	function handleClear() {
+		CartStore.getState().setTableNumber(undefined);
+	}
 
 	function handleConfirm() {
-		if (!selectedTable) return;
-		CartStore.getState().setTableNumber(selectedTable.table_number);
+		if (!hasSelection) return;
 		onComplete();
 		close();
 	}
@@ -29,18 +43,30 @@ export default function TableSelectorModal({
 			</Text>
 			<View className="flex-1">
 				<TableCanvas
-					selectedTableNumber={selectedTable?.table_number}
-					onSelect={setSelectedTable}
+					selectedTableNumber={selectedTableNumber}
+					onSelect={handleTableSelect}
 				/>
 			</View>
-			{selectedTable !== null && (
-				<Pressable
-					className="absolute bottom-6 right-6 bg-white rounded-2xl px-6 py-4"
-					onPress={handleConfirm}
-				>
-					<Text className="text-xl font-extrabold text-black">Continue</Text>
-				</Pressable>
-			)}
+			<View className="absolute bottom-6 right-6 flex-row items-center gap-3">
+				<AnimatedButton
+					className={twMerge(
+						"rounded-2xl border-2 border-faintWhite px-6 py-4",
+						!hasSelection && "opacity-20",
+					)}
+					onPress={hasSelection ? handleClear : undefined}>
+					<Text className="text-xl font-semibold text-white">Clear</Text>
+				</AnimatedButton>
+				<AnimatedButton
+					className={twMerge(
+						"rounded-2xl border-2 border-faintWhite px-6 py-4",
+						hasSelection ? "bg-primary" : "opacity-20",
+					)}
+					onPress={hasSelection ? handleConfirm : undefined}>
+					<Text className="text-xl font-extrabold text-primaryText">
+						Continue
+					</Text>
+				</AnimatedButton>
+			</View>
 		</View>
 	);
 }
