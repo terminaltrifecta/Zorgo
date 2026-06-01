@@ -114,3 +114,53 @@ export function buildStoredDocument(
 
 	return Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined));
 }
+
+/** Turn Zod / API validation payloads into a short user-facing sentence. */
+export function formatValidationError(error: unknown): string {
+	if (error && typeof error === "object" && "issues" in error) {
+		const issues = (error as ZodError).issues;
+		if (issues.length > 0) {
+			return issues.map((issue) => issue.message).join(" ");
+		}
+	}
+
+	if (typeof error === "string") {
+		try {
+			const parsed = JSON.parse(error) as unknown;
+			if (Array.isArray(parsed)) {
+				const messages = parsed
+					.map((item) =>
+						item && typeof item === "object" && "message" in item
+							? String((item as { message: unknown }).message)
+							: null,
+					)
+					.filter(Boolean);
+				if (messages.length > 0) return messages.join(" ");
+			}
+		} catch {
+			// not JSON — use raw string below
+		}
+		return error;
+	}
+
+	if (error instanceof Error) {
+		try {
+			const parsed = JSON.parse(error.message) as unknown;
+			if (Array.isArray(parsed)) {
+				const messages = parsed
+					.map((item) =>
+						item && typeof item === "object" && "message" in item
+							? String((item as { message: unknown }).message)
+							: null,
+					)
+					.filter(Boolean);
+				if (messages.length > 0) return messages.join(" ");
+			}
+		} catch {
+			// fall through
+		}
+		return error.message;
+	}
+
+	return "Invalid settings";
+}

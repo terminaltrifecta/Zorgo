@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, type ZodError } from "zod";
 
 export const deviceSettingsPlatformSchema = z.enum([
 	"kiosk",
@@ -7,20 +7,45 @@ export const deviceSettingsPlatformSchema = z.enum([
 ]);
 export type DeviceSettingsPlatform = z.infer<typeof deviceSettingsPlatformSchema>;
 
+const categoryFilterSchema = z
+	.union([
+		z.object({
+			includeCategoryIds: z.array(z.number()).default([]),
+			excludeCategoryIds: z.array(z.number()).default([]),
+		}),
+		z.object({
+			mode: z.enum(["include", "exclude"]),
+			categoryIds: z.array(z.number()),
+		}),
+	])
+	.transform((value) => {
+		if ("includeCategoryIds" in value) {
+			return {
+				includeCategoryIds: value.includeCategoryIds,
+				excludeCategoryIds: value.excludeCategoryIds,
+			};
+		}
+		return {
+			includeCategoryIds: value.mode === "include" ? value.categoryIds : [],
+			excludeCategoryIds: value.mode === "exclude" ? value.categoryIds : [],
+		};
+	})
+	.optional();
+
 export const kdsDeviceSettingsSchema = z.object({
 	printing: z
 		.object({
 			autoPrint: z.boolean().default(true),
-			printSize: z.number().int().min(8).max(24).default(12),
+			printSize: z
+				.number()
+				.int()
+				.min(8, "Print size must be at least 8")
+				.max(24, "Print size must be 24 or less")
+				.default(12),
 			printerIndex: z.number().int().min(0).default(0),
 		})
 		.prefault({}),
-	categoryFilter: z
-		.object({
-			mode: z.enum(["include", "exclude"]),
-			categoryIds: z.array(z.number()),
-		})
-		.optional(),
+	categoryFilter: categoryFilterSchema,
 });
 export type KdsDeviceSettings = z.infer<typeof kdsDeviceSettingsSchema>;
 

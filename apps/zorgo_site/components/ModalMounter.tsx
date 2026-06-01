@@ -24,6 +24,9 @@ import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderP
 import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
 import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthDetailModal";
 import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
+import DeviceAccessModal, {
+	type DeviceAccessModalProps,
+} from "@/app/(dashboard)/devices/components/DeviceAccessModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { ConfirmationModalProps } from "@zorgo/universal/types/props";
 import { cn } from "@/lib/utils";
@@ -59,6 +62,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     SYSTEM_ERROR_MODAL: SystemErrorModal,
     DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
     DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
+    DEVICE_ACCESS_MODAL: DeviceAccessModal,
 };
 
 export function openItemModal(
@@ -172,6 +176,13 @@ export function openOrderPreviewModal(order: Order) {
         type: "ORDER_PREVIEW_MODAL",
         props: { order },
     });
+}
+
+export function openDeviceAccessModal(props: DeviceAccessModalProps) {
+	useModalStore.getState().openModal({
+		type: "DEVICE_ACCESS_MODAL",
+		props,
+	});
 }
 
 export function ModalMounter() {

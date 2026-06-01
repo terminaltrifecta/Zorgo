@@ -41,6 +41,7 @@ if (typeof window !== 'undefined' && isTauri()) {
 const APP_SOURCE = 'kitchen_display' as const;
 const DEVICE_NAME = 'Tauri Kitchen Display';
 const POLL_ACTIVATION_MS = 3_000;
+const SETTINGS_SYNC_MS = 15_000;
 
 export type KdsBootStatus =
 	| 'loading'
@@ -120,7 +121,6 @@ export function useKdsBoot(): KdsBoot {
 		});
 		const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
 		if (authErr) throw authErr;
-		void supabase.auth.signOut({ scope: 'others' }).catch(() => {});
 		await syncUser();
 	}, [syncUser]);
 
@@ -179,17 +179,19 @@ export function useKdsBoot(): KdsBoot {
 		if (!d?.active || reauthPending) return;
 		setReauthPending(true);
 		setError(null);
+		skipAutoReauthRef.current = true;
 		try {
-			skipAutoReauthRef.current = false;
 			await supabase.auth.signOut({ scope: 'local' });
 			await authenticateDevice(d);
 			setStatus('authenticated');
+			await DeviceSettingsStore.getState().reloadSettings();
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : 'Re-auth failed';
 			console.warn('[KdsBoot] force re-auth failed:', err);
 			setError(msg);
 			setStatus('signed_out');
 		} finally {
+			skipAutoReauthRef.current = false;
 			setReauthPending(false);
 		}
 	}, [authenticateDevice, reauthPending]);
@@ -317,7 +319,12 @@ export function useKdsBoot(): KdsBoot {
 		DeviceSettingsStore.getState().setSupabaseClient(supabase);
 		void DeviceSettingsStore.getState().initialize(device.device_id, 'kitchen_display');
 
+		const settingsPoll = setInterval(() => {
+			void DeviceSettingsStore.getState().reloadSettings();
+		}, SETTINGS_SYNC_MS);
+
 		return () => {
+			clearInterval(settingsPoll);
 			LogStore.getState().stopHeartbeat();
 			OrderStore.getState().cleanup();
 			DeviceSettingsStore.getState().cleanup();

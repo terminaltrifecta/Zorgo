@@ -78,3 +78,7 @@ export * from "./RecommendationStore";
 // Table Layout
 export { default as TableStore } from "./TableStore";
 export * from "./TableStore";
+
+// Device Settings
+export { default as DeviceSettingsStore, setDeviceSettingsPersistStorage } from "./DeviceSettingsStore";
+export * from "./DeviceSettingsStore";

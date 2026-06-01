@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
 	type DeviceSettingsByPlatform,
 	type DeviceSettingsDocument,
@@ -9,6 +9,7 @@ import {
 import {
 	applyPlatformPatch,
 	buildStoredDocument,
+	formatValidationError,
 	readStoredDocument,
 	resolvePlatformSettings,
 } from "../utils/deviceSettingsUtils";
@@ -21,6 +22,46 @@ export function setDeviceSettingsPersistStorage(storage: StateStorage) {
 	persistStorage = storage;
 }
 
+let settingsChannel: RealtimeChannel | null = null;
+let settingsChannelDeviceId: number | null = null;
+
+function unsubscribeDeviceSettings(client: SupabaseClient) {
+	if (!settingsChannel) return;
+	try {
+		client.removeChannel(settingsChannel);
+	} catch {
+		// ignore teardown errors
+	}
+	settingsChannel = null;
+	settingsChannelDeviceId = null;
+}
+
+function subscribeDeviceSettings(
+	client: SupabaseClient,
+	deviceId: number,
+	onChange: () => void,
+) {
+	if (settingsChannel && settingsChannelDeviceId === deviceId) return;
+
+	unsubscribeDeviceSettings(client);
+	settingsChannelDeviceId = deviceId;
+	settingsChannel = client
+		.channel(`device-settings-${deviceId}`)
+		.on(
+			"postgres_changes",
+			{
+				event: "*",
+				schema: "public",
+				table: "device_settings",
+				filter: `device_id=eq.${deviceId}`,
+			},
+			() => {
+				onChange();
+			},
+		)
+		.subscribe();
+}
+
 interface DeviceSettingsState {
 	supabaseClient: SupabaseClient;
 	setSupabaseClient: (client: SupabaseClient) => void;
@@ -31,6 +72,7 @@ interface DeviceSettingsState {
 	loaded: boolean;
 	error: string | null;
 	initialize: (deviceId: number, platform: DeviceSettingsPlatform) => Promise<void>;
+	reloadSettings: () => Promise<void>;
 	updateSettings: <P extends DeviceSettingsPlatform>(
 		patch: Partial<DeviceSettingsByPlatform[P]>,
 	) => Promise<void>;
@@ -50,19 +92,20 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				loaded: false,
 				error: null,
 
-				initialize: async (deviceId, platform) => {
-					const defaults = resolvePlatformSettings(platform, {});
-					set({ deviceId, platform, loaded: false, error: null, document: {}, settings: defaults });
+				reloadSettings: async () => {
+					const { deviceId, platform, supabaseClient } = get();
+					if (!deviceId || !platform) return;
 
-					const { data, error } = await get().supabaseClient
+					const defaults = resolvePlatformSettings(platform, {});
+					const { data, error } = await supabaseClient
 						.from("device_settings")
 						.select("settings")
 						.eq("device_id", deviceId)
 						.maybeSingle();
 
 					if (error) {
-						console.warn("[DeviceSettingsStore] fetch failed:", error.message);
-						set({ loaded: true, error: error.message, settings: defaults });
+						console.warn("[DeviceSettingsStore] reload failed:", error.message);
+						set({ error: error.message });
 						return;
 					}
 
@@ -75,11 +118,32 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 					});
 				},
 
+				initialize: async (deviceId, platform) => {
+					const defaults = resolvePlatformSettings(platform, {});
+					set({ deviceId, platform, loaded: false, error: null, document: {}, settings: defaults });
+
+					const client = get().supabaseClient;
+					await get().reloadSettings();
+
+					subscribeDeviceSettings(client, deviceId, () => {
+						void get().reloadSettings();
+					});
+				},
+
 				updateSettings: async (patch) => {
 					const { deviceId, platform, document, settings } = get();
 					if (!deviceId || !platform || settings == null) return;
 
-					const next = applyPlatformPatch(platform, settings, patch);
+					let next;
+					try {
+						next = applyPlatformPatch(platform, settings, patch);
+					} catch (err) {
+						const message = formatValidationError(err);
+						console.warn("[DeviceSettingsStore] validation failed:", message);
+						set({ error: message });
+						throw new Error(message);
+					}
+
 					const payload = buildStoredDocument(document, platform, next);
 
 					const { error } = await get().supabaseClient
@@ -96,6 +160,7 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				},
 
 				cleanup: () => {
+					unsubscribeDeviceSettings(get().supabaseClient);
 					set({
 						platform: null,
 						deviceId: null,

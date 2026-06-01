@@ -699,15 +699,8 @@ router.post("/devices/:deviceId/deactivate", authMiddleware, async (req, res) =>
 			.eq("device_id", deviceId);
 		if (updateError) throw new Error(updateError.message);
 
-		if (device.auth_user_id) {
-			// Best-effort: revoke active sessions. We don't fail the request if this errors —
-			// the device is already inactive, so /credentials will refuse new logins.
-			const { error: signOutError } = await supabase.auth.admin.signOut(device.auth_user_id);
-			if (signOutError) {
-				console.warn("[device-auth] admin.signOut failed:", signOutError.message);
-			}
-		}
-
+		// Device auth users only have one session; inactive flag + /credentials refusal
+		// is enough to block re-login. admin.signOut expects a JWT, not a user id.
 		return res.json({ ok: true });
 	} catch (error) {
 		return res.status(400).json({
