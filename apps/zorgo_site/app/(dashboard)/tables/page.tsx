@@ -7,9 +7,13 @@ import { Location } from "@zorgo/universal/interfaces";
 import { Table } from "@zorgo/universal/schemas";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { LocationSelector } from "@/components/LocationSelector";
-import { TableCanvas } from "@/components/tables/TableCanvas";
+import { TableCanvas, PIXELS_PER_UNIT } from "@/components/tables/TableCanvas";
 import { TablePropertiesPanel } from "@/components/tables/TablePropertiesPanel";
 import { useEditorShortcuts } from "@/hooks/useEditorShortcuts";
+import {
+	getTablesBoundingBox,
+	computeFitViewport,
+} from "@zorgo/universal/utils/tableLayout";
 import {
 	Dialog,
 	DialogContent,
@@ -37,6 +41,8 @@ export default function TablesPage() {
 	const canRedo = historyIndex < historyLength - 1;
 
 	const [zoom, setZoom] = useState(1);
+	const [panX, setPanX] = useState(0);
+	const [panY, setPanY] = useState(0);
 	const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 	const [isDirty, setIsDirty] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
@@ -44,6 +50,22 @@ export default function TablesPage() {
 	const [pendingLocation, setPendingLocation] = useState<Location | null>(null);
 
 	const savedRef = useRef<string>("");
+	const [canvasWidth, setCanvasWidth] = useState(0);
+	const [canvasHeight, setCanvasHeight] = useState(0);
+	const snapToFit = useCallback(() => {
+		if (!canvasWidth || !canvasHeight) return;
+		const currentTables = useTableStore.getState().tables;
+		if (currentTables.length) {
+			const bbox = getTablesBoundingBox(currentTables);
+			const fit = computeFitViewport(bbox, canvasWidth, canvasHeight, PIXELS_PER_UNIT, { min: 0.5, max: 1.5 });
+			setPanX(canvasWidth / 2 - fit.centerX * PIXELS_PER_UNIT * fit.zoom);
+			setPanY(canvasHeight / 2 - fit.centerY * PIXELS_PER_UNIT * fit.zoom);
+			setZoom(fit.zoom);
+		} else {
+			setPanX(canvasWidth / 2);
+			setPanY(canvasHeight / 2);
+		}
+	}, [canvasWidth, canvasHeight]);
 	const selectedTable = selectedIndex !== null ? (tables[selectedIndex] ?? null) : null;
 
 	useEffect(() => {
@@ -53,6 +75,7 @@ export default function TablesPage() {
 		initialize().then(() => {
 			savedRef.current = stableStr(useTableStore.getState().tables);
 			setIsDirty(false);
+			snapToFit();
 		});
 	}, [selectedLocation?.location_id]);
 
@@ -147,6 +170,14 @@ export default function TablesPage() {
 					</div>
 
 					<button
+						onClick={snapToFit}
+						title="Snap to fit"
+						className="flex h-8 w-8 items-center justify-center rounded-full border border-faintWhite text-white/60 hover:text-white"
+					>
+						<LayoutGrid className="h-4 w-4" />
+					</button>
+
+					<button
 						onClick={() => setPlacementMode((p) => !p)}
 						className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-all ${
 							placementMode
@@ -166,12 +197,16 @@ export default function TablesPage() {
 			{/* Editor */}
 			<div className="flex min-h-0 flex-1 gap-4">
 				<TableCanvas
+					panX={panX}
+					panY={panY}
+					onPanChange={(x, y) => { setPanX(x); setPanY(y); }}
 					zoom={zoom}
 					onZoomChange={setZoom}
 					selectedIndex={selectedIndex}
 					onSelect={handleSelect}
 					placementMode={placementMode}
 					onPlaced={setSelectedIndex}
+					onResize={(w, h) => { setCanvasWidth(w); setCanvasHeight(h); }}
 				/>
 
 				{/* Right panel */}

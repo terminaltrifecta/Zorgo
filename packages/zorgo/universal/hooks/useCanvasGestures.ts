@@ -6,6 +6,11 @@ interface UseCanvasGesturesOptions {
 	onZoomChange: (zoom: number) => void;
 	minZoom?: number;
 	maxZoom?: number;
+	// Optional controlled pan. When provided the hook delegates pan state to
+	// the parent; when omitted the hook owns pan state internally (uncontrolled).
+	panX?: number;
+	panY?: number;
+	onPanChange?: (x: number, y: number) => void;
 }
 
 export function useCanvasGestures({
@@ -13,29 +18,55 @@ export function useCanvasGestures({
 	onZoomChange,
 	minZoom = 0.5,
 	maxZoom = 1.5,
+	panX: controlledPanX,
+	panY: controlledPanY,
+	onPanChange,
 }: UseCanvasGesturesOptions) {
-	const [panX, setPanX] = useState(0);
-	const [panY, setPanY] = useState(0);
+	const isControlled = onPanChange !== undefined;
+
+	// Internal state — only drives rendering in uncontrolled mode.
+	const [internalPanX, setInternalPanX] = useState(0);
+	const [internalPanY, setInternalPanY] = useState(0);
+
+	const panX = isControlled ? (controlledPanX ?? 0) : internalPanX;
+	const panY = isControlled ? (controlledPanY ?? 0) : internalPanY;
+
 	const [isPanning, setIsPanning] = useState(false);
 
 	const outerRef = useRef<HTMLDivElement>(null);
 	const panStartRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
-	const currentPanRef = useRef({ x: 0, y: 0 });
+	// Write-ahead ref — always holds the latest pan values so gesture handlers
+	// and the wheel callback can read them without stale closure issues.
+	const currentPanRef = useRef({ x: panX, y: panY });
 	const pannedRef = useRef(false);
 
-	// Refs so wheel handler doesn't need to be re-registered on every zoom change
+	// Keep write-ahead ref in sync when the parent drives pan (e.g. snapToFit).
+	useEffect(() => {
+		if (isControlled) {
+			currentPanRef.current = { x: controlledPanX ?? 0, y: controlledPanY ?? 0 };
+		}
+	}, [isControlled, controlledPanX, controlledPanY]);
+
+	// Stable refs so the wheel handler and writePan don't need to be re-registered.
 	const zoomRef = useRef(zoom);
 	const onZoomChangeRef = useRef(onZoomChange);
+	const onPanChangeRef = useRef(onPanChange);
 	useEffect(() => { zoomRef.current = zoom; }, [zoom]);
 	useEffect(() => { onZoomChangeRef.current = onZoomChange; }, [onZoomChange]);
+	useEffect(() => { onPanChangeRef.current = onPanChange; }, [onPanChange]);
 
-	const setPan = useCallback((x: number, y: number) => {
+	// Single write path for pan — routes to controlled callback or internal state.
+	const writePan = useCallback((x: number, y: number) => {
 		currentPanRef.current = { x, y };
-		setPanX(x);
-		setPanY(y);
+		if (onPanChangeRef.current) {
+			onPanChangeRef.current(x, y);
+		} else {
+			setInternalPanX(x);
+			setInternalPanY(y);
+		}
 	}, []);
 
-	// Wheel pinch-zoom toward cursor — registered once, reads zoom via ref
+	// Wheel pinch-zoom toward cursor — registered once, reads zoom/pan via refs.
 	useEffect(() => {
 		const el = outerRef.current;
 		if (!el) return;
@@ -49,16 +80,15 @@ export function useCanvasGestures({
 			const ratio = newZoom / zoomRef.current;
 			const newPanX = cursorX - (cursorX - currentPanRef.current.x) * ratio;
 			const newPanY = cursorY - (cursorY - currentPanRef.current.y) * ratio;
-			currentPanRef.current = { x: newPanX, y: newPanY };
-			setPanX(newPanX);
-			setPanY(newPanY);
+			writePan(newPanX, newPanY);
 			onZoomChangeRef.current(newZoom);
 		};
 		el.addEventListener("wheel", onWheel, { passive: false });
 		return () => el.removeEventListener("wheel", onWheel);
-	}, [minZoom, maxZoom]);
+	}, [minZoom, maxZoom, writePan]);
 
-	// Returns canvas-space coordinates (divide by pixelsPerUnit in the consumer for world units)
+	// Returns screen coordinates converted to world units.
+	// Divide by pixelsPerUnit in the consumer to get world units.
 	const screenToWorld = useCallback((screenX: number, screenY: number) => {
 		if (!outerRef.current) return { x: 0, y: 0 };
 		const rect = outerRef.current.getBoundingClientRect();
@@ -92,12 +122,8 @@ export function useCanvasGestures({
 		const dx = e.clientX - panStartRef.current.x;
 		const dy = e.clientY - panStartRef.current.y;
 		if (Math.hypot(dx, dy) > 4) pannedRef.current = true;
-		const newX = panStartRef.current.panX + dx;
-		const newY = panStartRef.current.panY + dy;
-		currentPanRef.current = { x: newX, y: newY };
-		setPanX(newX);
-		setPanY(newY);
-	}, []);
+		writePan(panStartRef.current.panX + dx, panStartRef.current.panY + dy);
+	}, [writePan]);
 
 	const onPointerUp = useCallback(() => {
 		panStartRef.current = null;
@@ -116,7 +142,7 @@ export function useCanvasGestures({
 		outerRef,
 		gestureHandlers: { onPointerDown, onPointerMove, onPointerUp, onPointerLeave },
 		screenToWorld,
-		setPan,
+		setPan: writePan,
 		consumeHasPanned,
 	};
 }

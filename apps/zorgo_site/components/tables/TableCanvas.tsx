@@ -1,18 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { forwardRef, useCallback, useMemo, useRef, useState } from "react";
 import { LocationStore } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
-import { getTablesBoundingBox, computeFitViewport } from "@zorgo/universal/utils/tableLayout";
 import { useCanvasGestures } from "@zorgo/universal/hooks/useCanvasGestures";
 import { Table } from "@zorgo/universal/schemas";
 import { TableBlock } from "@zorgo/universal/components/tables/TableBlock";
 import { TableCanvasCell } from "./TableCanvasCell";
 
-const PIXELS_PER_UNIT = 80;
+export const PIXELS_PER_UNIT = 80;
 const GRID_SPACING = 20;
 
 interface TableCanvasProps {
+	panX: number;
+	panY: number;
+	onPanChange: (x: number, y: number) => void;
 	zoom: number;
 	onZoomChange: (zoom: number) => void;
 	selectedIndex: number | null;
@@ -21,14 +23,17 @@ interface TableCanvasProps {
 	onPlaced: (index: number) => void;
 }
 
-export function TableCanvas({
+export const TableCanvas = forwardRef<HTMLDivElement, TableCanvasProps>(function TableCanvas({
+	panX,
+	panY,
+	onPanChange,
 	zoom,
 	onZoomChange,
 	selectedIndex,
 	onSelect,
 	placementMode,
 	onPlaced,
-}: TableCanvasProps) {
+}, forwardedRef) {
 	const tables = useTableStore((s) => s.tables);
 	const history = useTableStore((s) => s.history);
 	const isLoading = useTableStore((s) => s.isLoading);
@@ -37,29 +42,18 @@ export function TableCanvas({
 
 	const [pendingTable, setPendingTable] = useState<Table | null>(null);
 
-	const { panX, panY, isPanning, outerRef, gestureHandlers, screenToWorld, setPan, consumeHasPanned } =
-		useCanvasGestures({ zoom, onZoomChange, minZoom: 0.5, maxZoom: 1.5 });
+	const { isPanning, outerRef, gestureHandlers, screenToWorld, setPan, consumeHasPanned } =
+		useCanvasGestures({ panX, panY, onPanChange, zoom, onZoomChange, minZoom: 0.5, maxZoom: 1.5 });
 
-	// Fit to tables once per location after loading completes
-	const fittedLocationRef = useRef<number | undefined>(undefined);
-	useEffect(() => {
-		if (isLoading || !outerRef.current) return;
-		if (fittedLocationRef.current === locationId) return;
-		const rect = outerRef.current.getBoundingClientRect();
-		if (!rect.width || !rect.height) return;
-		fittedLocationRef.current = locationId;
-		if (tables.length) {
-			const bbox = getTablesBoundingBox(tables);
-			const fit = computeFitViewport(bbox, rect.width, rect.height, PIXELS_PER_UNIT, { min: 0.5, max: 1.5 });
-			setPan(
-				rect.width / 2 - fit.centerX * PIXELS_PER_UNIT * fit.zoom,
-				rect.height / 2 - fit.centerY * PIXELS_PER_UNIT * fit.zoom,
-			);
-			onZoomChange(fit.zoom);
-		} else {
-			setPan(rect.width / 2, rect.height / 2);
-		}
-	}, [locationId, isLoading, tables, setPan, onZoomChange]);
+	// Merge the hook's internal ref with the forwarded ref so the parent can
+	// call getBoundingClientRect() for snapToFit while the hook still owns
+	// the wheel listener.
+	const mergedRef = useCallback((el: HTMLDivElement | null) => {
+		(outerRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+		if (typeof forwardedRef === "function") forwardedRef(el);
+		else if (forwardedRef) forwardedRef.current = el;
+	}, [outerRef, forwardedRef]);
+
 
 	const placementTemplate = useMemo(() => {
 		if (selectedIndex !== null) return tables[selectedIndex];
@@ -120,7 +114,7 @@ export function TableCanvas({
 
 	return (
 		<div
-			ref={outerRef}
+			ref={mergedRef}
 			className="relative min-h-0 flex-1 overflow-hidden bg-darkerBg select-none"
 			style={{
 				backgroundImage: "radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px)",
@@ -184,4 +178,4 @@ export function TableCanvas({
 			)}
 		</div>
 	);
-}
+});
