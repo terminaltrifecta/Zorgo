@@ -14,6 +14,7 @@ import { supabase } from '@zorgo/universal/utils/supabase';
 import OrderStore from '@zorgo/universal/store/OrderStore';
 import DeviceSettingsStore, { setDeviceSettingsPersistStorage } from '@zorgo/universal/store/DeviceSettingsStore';
 import LogStore from '@zorgo/universal/store/LogStore';
+import { buildUniversalSignal } from '@zorgo/universal/deviceHealth';
 import { Platforms } from '@zorgo/universal/interfaces';
 import type { DeviceRecord } from '@zorgo/universal/interfaces';
 import {
@@ -63,6 +64,19 @@ export interface KdsBoot {
 const matchesDevice = (user: { user_metadata?: { device_id?: unknown } } | null, d: DeviceRecord | null) =>
 	!!(user && d && String(user.user_metadata?.device_id ?? '') === String(d.device_id));
 
+function trackKdsSignal(
+	key: 'activation_started' | 'activation_approved' | 'activation_failed' | 'device_verified',
+	opts: { failureReason?: string; deviceId?: number; details?: Record<string, unknown> } = {},
+) {
+	void LogStore.getState().trackHealthSignal(
+		buildUniversalSignal(key, {
+			deviceId: opts.deviceId,
+			failureReason: opts.failureReason ?? null,
+			details: opts.details,
+		}),
+	);
+}
+
 export function useKdsBoot(): KdsBoot {
 	const [status, setStatus] = useState<KdsBootStatus>('loading');
 	const [error, setError] = useState<string | null>(null);
@@ -89,7 +103,12 @@ export function useKdsBoot(): KdsBoot {
 			setError(qErr.message);
 			return null;
 		}
-		return (data as DeviceRecord | null) ?? null;
+		const record = (data as DeviceRecord | null) ?? null;
+		if (record) {
+			trackKdsSignal('device_verified', { deviceId: record.device_id });
+			LogStore.getState().info(`[KDS] Device verified: ${record.device_id}`);
+		}
+		return record;
 	}, []);
 
 	const authenticateDevice = useCallback(async (d: DeviceRecord): Promise<void> => {
@@ -143,6 +162,8 @@ export function useKdsBoot(): KdsBoot {
 		});
 		await setStoredActivationState(next);
 		setActivation(next);
+		trackKdsSignal('activation_started', { details: { request_id: next.requestId } });
+		LogStore.getState().info(`[KDS] Activation started: ${next.activationCode}`);
 		return next;
 	}, [activation]);
 
@@ -175,7 +196,6 @@ export function useKdsBoot(): KdsBoot {
 
 	useEffect(() => {
 		let cancelled = false;
-		androidIdRef.current = getOrCreateAndroidId();
 
 		const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event) => {
 			if (cancelled) return;
@@ -208,6 +228,9 @@ export function useKdsBoot(): KdsBoot {
 
 		(async () => {
 			try {
+				androidIdRef.current = await getOrCreateAndroidId();
+				if (cancelled) return;
+
 				const stored = await getStoredActivationState();
 				if (stored && !cancelled) setActivation(stored);
 
@@ -227,6 +250,8 @@ export function useKdsBoot(): KdsBoot {
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : 'Unknown error';
 				console.error('[KdsBoot] init failed:', msg);
+				trackKdsSignal('activation_failed', { failureReason: msg });
+				LogStore.getState().error(`[KDS] Boot init failed: ${msg}`);
 				if (!cancelled) {
 					setError(msg);
 					setStatus('error');
@@ -254,6 +279,8 @@ export function useKdsBoot(): KdsBoot {
 					return merged;
 				});
 				if (next === 'approved' || next === 'claimed') {
+					trackKdsSignal('activation_approved');
+					LogStore.getState().info('[KDS] Activation approved');
 					await promotePendingDeviceSecret();
 					const verified = await verifyDevice();
 					if (verified) {
@@ -264,8 +291,14 @@ export function useKdsBoot(): KdsBoot {
 						await resolveSession(verified);
 					}
 				}
+				if (next === 'rejected') {
+					trackKdsSignal('activation_failed', { failureReason: 'Activation rejected' });
+					LogStore.getState().warn('[KDS] Activation rejected');
+				}
 			} catch (err) {
+				const msg = err instanceof Error ? err.message : 'Activation poll failed';
 				console.warn('[KdsBoot] activation poll failed:', err);
+				trackKdsSignal('activation_failed', { failureReason: msg });
 			}
 		}, POLL_ACTIVATION_MS);
 		return () => clearInterval(id);

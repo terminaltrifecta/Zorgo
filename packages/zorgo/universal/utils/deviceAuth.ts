@@ -1,7 +1,8 @@
 // Pure device pairing protocol + storage keys. Zero platform deps.
 //
-// Native binds these to expo-secure-store (see packages/zorgo/native/utils/deviceAuth.ts).
-// Web/Tauri binds these to localStorage (see apps/zorgo_kds/lib/deviceAuth.ts).
+// Storage helpers: packages/zorgo/universal/utils/deviceAuthStorage.ts
+// Native adapter: packages/zorgo/native/utils/deviceAuth.ts (expo-secure-store)
+// KDS adapter: apps/zorgo_kds/lib/deviceAuth.ts (Tauri plugin-store)
 //
 // Flow: createActivationRequest -> poll getActivationStatus -> fetchDeviceCredentials -> signInWithPassword.
 
