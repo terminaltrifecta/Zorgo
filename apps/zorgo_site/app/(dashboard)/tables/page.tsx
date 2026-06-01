@@ -140,7 +140,7 @@ export default function TablesPage() {
 	};
 
 	return (
-		<div className="flex h-full flex-col gap-4">
+		<div className="flex flex-1 min-h-0 flex-col gap-4">
 			{/* Toolbar */}
 			<div className="flex flex-shrink-0 items-center gap-3">
 				<LayoutGrid className="h-6 w-6 text-white/60" />

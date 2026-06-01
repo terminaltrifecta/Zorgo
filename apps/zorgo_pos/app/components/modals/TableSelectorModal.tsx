@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import { NativeTableCanvas } from "@zorgo/native/components";
+import { TableCanvas } from "@zorgo/native/components";
 import { CartStore } from "@zorgo/universal";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { type Table } from "@zorgo/universal/schemas";
@@ -28,7 +28,7 @@ export default function TableSelectorModal({
 				Select a Table
 			</Text>
 			<View className="flex-1">
-				<NativeTableCanvas
+				<TableCanvas
 					selectedTableNumber={selectedTable?.table_number}
 					onSelect={setSelectedTable}
 				/>
