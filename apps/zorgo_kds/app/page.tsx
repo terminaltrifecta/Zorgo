@@ -13,6 +13,7 @@ import useOrderStore, { type OrderModificationHighlight } from '@zorgo/universal
 import { useKdsBootContext } from '@/lib/KdsBootContext';
 import { useOrderChime } from '@/lib/useOrderChime';
 import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
+import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
 
 export default function Home() {
   const router = useRouter();
@@ -20,11 +21,12 @@ export default function Home() {
   const orders = useOrderStore((state) => state.orders);
   const orderModifications = useOrderStore((state) => state.orderModifications);
   const kitchenComplete = useOrderStore((state) => state.kitchenComplete);
+  const settings = useKdsDeviceSettings();
+  const twoRowLayout = settings.display.twoRowLayout;
   const chimeEnabled = boot.status === 'authenticated';
   useOrderChime(orders, chimeEnabled);
   useOrderModificationChime(orderModifications, chimeEnabled);
   const [showToast, setShowToast] = useState(false);
-  const [twoRowLayout, setTwoRowLayout] = useState(false);
   const [itemsCompleted, setItemsCompleted] = useState<ItemCompletionMap>({});
 
   // Re-sync completion keys when orders change (new/removed line items after POS edit).
@@ -41,24 +43,6 @@ export default function Home() {
       },
     }));
   };
-
-  // Load two-row layout setting from localStorage
-  useEffect(() => {
-    const saved = localStorage.getItem('twoRowLayout');
-    if (saved !== null) {
-      setTwoRowLayout(saved === 'true');
-    }
-
-    // Poll for changes (in case settings are changed)
-    const interval = setInterval(() => {
-      const current = localStorage.getItem('twoRowLayout');
-      if (current !== null && (current === 'true') !== twoRowLayout) {
-        setTwoRowLayout(current === 'true');
-      }
-    }, 500);
-
-    return () => clearInterval(interval);
-  }, [twoRowLayout]);
 
   const handleRemoveOrder = (orderId: number) => {
     void kitchenComplete(orderId);

@@ -45,6 +45,18 @@ export const kdsDeviceSettingsSchema = z.object({
 			printerIndex: z.number().int().min(0).default(0),
 		})
 		.prefault({}),
+	sounds: z
+		.object({
+			orderChimeEnabled: z.boolean().default(true),
+			changeMadeChimeEnabled: z.boolean().default(true),
+			volume: z.number().int().min(0).max(100).default(80),
+		})
+		.prefault({}),
+	display: z
+		.object({
+			twoRowLayout: z.boolean().default(false),
+		})
+		.prefault({}),
 	categoryFilter: categoryFilterSchema,
 });
 export type KdsDeviceSettings = z.infer<typeof kdsDeviceSettingsSchema>;

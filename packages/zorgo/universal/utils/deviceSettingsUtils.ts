@@ -84,11 +84,18 @@ export function applyPlatformPatch<P extends DeviceSettingsPlatform>(
 	}
 	const cur = current as KdsDeviceSettings;
 	const next = patch as Partial<KdsDeviceSettings>;
-	return kdsDeviceSettingsSchema.parse({
+	const merged: Record<string, unknown> = {
 		...cur,
 		...next,
 		printing: { ...cur.printing, ...next.printing },
-	}) as DeviceSettingsByPlatform[P];
+		sounds: { ...cur.sounds, ...next.sounds },
+		display: { ...cur.display, ...next.display },
+	};
+	if ("categoryFilter" in next) {
+		if (next.categoryFilter === undefined) delete merged.categoryFilter;
+		else merged.categoryFilter = next.categoryFilter;
+	}
+	return kdsDeviceSettingsSchema.parse(merged) as DeviceSettingsByPlatform[P];
 }
 
 /**

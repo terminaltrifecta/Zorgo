@@ -3,7 +3,7 @@
 import deepEqual from "fast-deep-equal";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@headlessui/react";
 import { ArrowLeft, Settings2 } from "lucide-react";
 import { AuthStore, LocationStore, MenuStore } from "@zorgo";
@@ -37,6 +37,7 @@ export default function DeviceSettingsPage() {
 	const [draft, setDraft] = useState<KdsDeviceSettings | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [saveMessage, setSaveMessage] = useState<string | null>(null);
+	const userEditedRef = useRef(false);
 
 	const dirty = useMemo(
 		() => !!(draft && saved && !deepEqual(draft, saved)),
@@ -49,14 +50,27 @@ export default function DeviceSettingsPage() {
 		DeviceSettingsStore.getState().setSupabaseClient(supabase);
 		void DeviceSettingsStore.getState().initialize(deviceId, "kitchen_display");
 
+		const poll = setInterval(() => {
+			void DeviceSettingsStore.getState().reloadSettings();
+		}, 3_000);
+
 		return () => {
+			clearInterval(poll);
 			DeviceSettingsStore.getState().cleanup();
 		};
 	}, [user, deviceId]);
 
+	// Pull remote changes unless the user has local unsaved edits.
 	useEffect(() => {
-		if (saved) setDraft(structuredClone(saved));
+		if (!saved) return;
+		if (userEditedRef.current) return;
+		setDraft(structuredClone(saved));
 	}, [saved]);
+
+	const handleDraftChange = useCallback((next: KdsDeviceSettings) => {
+		userEditedRef.current = true;
+		setDraft(next);
+	}, []);
 
 	useEffect(() => {
 		if (franchiseId) {
@@ -103,14 +117,18 @@ export default function DeviceSettingsPage() {
 		setSaving(true);
 		setSaveMessage(null);
 		try {
+			const data = validated.data;
+			const hasCategoryFilter =
+				(data.categoryFilter?.includeCategoryIds.length ?? 0) > 0 ||
+				(data.categoryFilter?.excludeCategoryIds.length ?? 0) > 0;
+
 			await updateSettings({
-				printing: draft.printing,
-				categoryFilter:
-					draft.categoryFilter?.includeCategoryIds.length ||
-					draft.categoryFilter?.excludeCategoryIds.length
-						? draft.categoryFilter
-						: undefined,
+				printing: data.printing,
+				sounds: data.sounds,
+				display: data.display,
+				categoryFilter: hasCategoryFilter ? data.categoryFilter : undefined,
 			});
+			userEditedRef.current = false;
 			setSaveMessage("Settings saved.");
 		} catch (err) {
 			setSaveMessage(formatValidationError(err));
@@ -205,7 +223,7 @@ export default function DeviceSettingsPage() {
 			) : (
 				<KdsDeviceSettingsForm
 					draft={draft}
-					onChange={setDraft}
+					onChange={handleDraftChange}
 					error={storeError}
 					showDirtyHint
 					dirty={dirty}

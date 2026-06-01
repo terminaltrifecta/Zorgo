@@ -105,7 +105,7 @@ export default function KdsDeviceSettingsForm({
 		}
 	}, [franchiseId]);
 
-	const { printing } = draft;
+	const { printing, sounds, display } = draft;
 	const filter = draft.categoryFilter ?? emptyCategoryFilter();
 	const selectedSet = new Set(
 		activeMode === "include" ? filter.includeCategoryIds : filter.excludeCategoryIds,
@@ -279,12 +279,65 @@ export default function KdsDeviceSettingsForm({
 				)}
 			</section>
 
-			<section className="rounded-2xl border border-dashed border-white/10 bg-darkerBg/20 p-6 sm:p-8">
-				<h2 className="text-lg font-semibold text-white/70">Display &amp; sounds</h2>
-				<p className="mt-2 text-sm text-white/45 leading-relaxed">
-					Layout and chime preferences are stored on the device itself. Use the kitchen
-					display&apos;s on-device settings for row layout and order chimes.
-				</p>
+			<section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+				<div>
+					<h2 className="text-xl font-semibold tracking-tight">Display</h2>
+					<p className="mt-1 text-sm text-white/50">
+						Layout for order cards on this kitchen display.
+					</p>
+				</div>
+				<ToggleRow
+					label="Two-row layout"
+					checked={display.twoRowLayout}
+					onChange={(twoRowLayout) =>
+						onChange({ ...draft, display: { ...display, twoRowLayout } })
+					}
+				/>
+			</section>
+
+			<section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+				<div>
+					<h2 className="text-xl font-semibold tracking-tight">Sounds</h2>
+					<p className="mt-1 text-sm text-white/50">
+						Chime audio is built into the display app; these settings control when it
+						plays and how loud.
+					</p>
+				</div>
+				<ToggleRow
+					label="Order chime"
+					checked={sounds.orderChimeEnabled}
+					onChange={(orderChimeEnabled) =>
+						onChange({ ...draft, sounds: { ...sounds, orderChimeEnabled } })
+					}
+				/>
+				<ToggleRow
+					label="Change-made chime"
+					checked={sounds.changeMadeChimeEnabled}
+					onChange={(changeMadeChimeEnabled) =>
+						onChange({ ...draft, sounds: { ...sounds, changeMadeChimeEnabled } })
+					}
+				/>
+				<div className="flex items-center justify-between gap-4">
+					<span className="text-sm font-medium text-white/60">Volume</span>
+					<div className="flex items-center gap-3">
+						<input
+							type="range"
+							min={0}
+							max={100}
+							value={sounds.volume}
+							onChange={(e) =>
+								onChange({
+									...draft,
+									sounds: { ...sounds, volume: parseInt(e.target.value, 10) },
+								})
+							}
+							className="w-36 accent-white"
+						/>
+						<span className="w-10 text-right text-sm font-semibold tabular-nums text-white/70">
+							{sounds.volume}%
+						</span>
+					</div>
+				</div>
 			</section>
 		</div>
 	);

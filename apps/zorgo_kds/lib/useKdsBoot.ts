@@ -12,6 +12,8 @@ import type { User } from '@supabase/supabase-js';
 import { isTauri } from '@tauri-apps/api/core';
 import { supabase } from '@zorgo/universal/utils/supabase';
 import OrderStore from '@zorgo/universal/store/OrderStore';
+import LocationStore from '@zorgo/universal/store/LocationStore';
+import MenuStore from '@zorgo/universal/store/MenuStore';
 import DeviceSettingsStore, { setDeviceSettingsPersistStorage } from '@zorgo/universal/store/DeviceSettingsStore';
 import LogStore from '@zorgo/universal/store/LogStore';
 import { buildUniversalSignal } from '@zorgo/universal/deviceHealth';
@@ -41,7 +43,7 @@ if (typeof window !== 'undefined' && isTauri()) {
 const APP_SOURCE = 'kitchen_display' as const;
 const DEVICE_NAME = 'Tauri Kitchen Display';
 const POLL_ACTIVATION_MS = 3_000;
-const SETTINGS_SYNC_MS = 15_000;
+const SETTINGS_SYNC_MS = 3_000;
 
 export type KdsBootStatus =
 	| 'loading'
@@ -319,6 +321,18 @@ export function useKdsBoot(): KdsBoot {
 		DeviceSettingsStore.getState().setSupabaseClient(supabase);
 		void DeviceSettingsStore.getState().initialize(device.device_id, 'kitchen_display');
 
+		void (async () => {
+			await LocationStore.getState().initialize({
+				device,
+				user: user ?? undefined,
+			});
+			const franchiseId = LocationStore.getState().franchiseId;
+			if (franchiseId) {
+				MenuStore.getState().setFranchiseId(franchiseId);
+				await MenuStore.getState().start({ franchiseId });
+			}
+		})();
+
 		const settingsPoll = setInterval(() => {
 			void DeviceSettingsStore.getState().reloadSettings();
 		}, SETTINGS_SYNC_MS);
@@ -328,8 +342,9 @@ export function useKdsBoot(): KdsBoot {
 			LogStore.getState().stopHeartbeat();
 			OrderStore.getState().cleanup();
 			DeviceSettingsStore.getState().cleanup();
+			MenuStore.getState().cleanup();
 		};
-	}, [status, device]);
+	}, [status, device, user]);
 
 	return {
 		status,
