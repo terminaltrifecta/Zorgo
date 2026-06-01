@@ -65,6 +65,8 @@ export default function Settings() {
     if (savedLayout !== null) setTwoRowLayout(savedLayout === 'true');
     const savedChime = localStorage.getItem('orderChime');
     if (savedChime !== null) setOrderChime(savedChime !== 'false');
+    const savedChangeChime = localStorage.getItem('changeMadeChime');
+    if (savedChangeChime !== null) setChangeMadeChime(savedChangeChime !== 'false');
   }, []);
 
   useEffect(() => {
@@ -74,6 +76,10 @@ export default function Settings() {
   useEffect(() => {
     localStorage.setItem('orderChime', String(orderChime));
   }, [orderChime]);
+
+  useEffect(() => {
+    localStorage.setItem('changeMadeChime', String(changeMadeChime));
+  }, [changeMadeChime]);
 
   return (
     <div className="h-screen flex bg-primaryBg text-white">

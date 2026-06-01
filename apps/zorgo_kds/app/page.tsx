@@ -5,36 +5,42 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { Settings } from 'lucide-react';
 import OrderCard from '@/components/OrderCard';
-import ItemsSidebar from '@/components/ItemsSidebar';
+import ItemsSidebar, { type ItemCompletionMap } from '@/components/ItemsSidebar';
+import type { Order } from '@zorgo';
 import Clock from '@/components/Clock';
 import Activation from '@/components/Activation';
-import useOrderStore from '@zorgo/universal/store/OrderStore';
+import useOrderStore, { type OrderModificationHighlight } from '@zorgo/universal/store/OrderStore';
 import { useKdsBoot } from '@/lib/useKdsBoot';
 import { useOrderChime } from '@/lib/useOrderChime';
+import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
 
 export default function Home() {
   const router = useRouter();
   const boot = useKdsBoot();
   const orders = useOrderStore((state) => state.orders);
+  const orderModifications = useOrderStore((state) => state.orderModifications);
   const kitchenComplete = useOrderStore((state) => state.kitchenComplete);
-  useOrderChime(orders, boot.status === 'authenticated');
+  const chimeEnabled = boot.status === 'authenticated';
+  useOrderChime(orders, chimeEnabled);
+  useOrderModificationChime(orderModifications, chimeEnabled);
   const [showToast, setShowToast] = useState(false);
   const [twoRowLayout, setTwoRowLayout] = useState(false);
+  const [itemsCompleted, setItemsCompleted] = useState<ItemCompletionMap>({});
 
+  // Re-sync completion keys when orders change (new/removed line items after POS edit).
+  useEffect(() => {
+    setItemsCompleted((prev) => syncCompletionMap(orders, prev));
+  }, [orders]);
 
-  // tracking which individual items are completed
-  interface itemStateDict {
-    [key: number]: boolean[];
-  }
-  const completedTemp: itemStateDict = {};
-  for (const i of orders) completedTemp[i.order_id] = i.items.map(() => false);
-
-  const [itemsCompleted, setItemsCompleted] = useState(completedTemp);
-  const toggleItemComplete = (orderId:number, itemInd:number) =>{
-    const temp = {...itemsCompleted};
-    temp[orderId][itemInd] = !temp[orderId][itemInd];
-    setItemsCompleted(temp);
-  }
+  const toggleItemComplete = (orderId: number, orderItemId: number) => {
+    setItemsCompleted((prev) => ({
+      ...prev,
+      [orderId]: {
+        ...prev[orderId],
+        [orderItemId]: !prev[orderId]?.[orderItemId],
+      },
+    }));
+  };
 
   // Load two-row layout setting from localStorage
   useEffect(() => {
@@ -98,7 +104,13 @@ export default function Home() {
                     exit={{ opacity: 0, y: 8 }}
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
                   >
-                    <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} />
+                    <OrderCard
+                      toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
+                      order={order}
+                      onRemove={handleRemoveOrder}
+                      modifiedAt={orderModifications[order.order_id]?.at}
+                      newItemIds={orderModifications[order.order_id]?.newItemIds}
+                    />
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -121,7 +133,14 @@ export default function Home() {
                       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
                       className="h-full shrink-0"
                     >
-                      <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
+                      <OrderCard
+                        toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
+                        order={order}
+                        onRemove={handleRemoveOrder}
+                        twoRowMode={true}
+                        modifiedAt={orderModifications[order.order_id]?.at}
+                        newItemIds={orderModifications[order.order_id]?.newItemIds}
+                      />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -142,7 +161,14 @@ export default function Home() {
                       transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
                       className="h-full shrink-0"
                     >
-                      <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
+                      <OrderCard
+                        toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
+                        order={order}
+                        onRemove={handleRemoveOrder}
+                        twoRowMode={true}
+                        modifiedAt={orderModifications[order.order_id]?.at}
+                        newItemIds={orderModifications[order.order_id]?.newItemIds}
+                      />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -153,7 +179,11 @@ export default function Home() {
       </div>
 
       {/* right side showing what items are needed */}
-      <ItemsSidebar orders={orders} completed={itemsCompleted}/>
+      <ItemsSidebar
+        orders={orders}
+        completed={itemsCompleted}
+        recentlyAddedNames={getRecentlyAddedItemNames(orders, orderModifications)}
+      />
 
       <AnimatePresence>
         {showToast && (
@@ -172,4 +202,35 @@ export default function Home() {
       </AnimatePresence>
     </div>
   );
+}
+
+function syncCompletionMap(orders: Order[], prev: ItemCompletionMap): ItemCompletionMap {
+  const next: ItemCompletionMap = {};
+  for (const order of orders) {
+    next[order.order_id] = {};
+    for (const item of order.items) {
+      if (item.status === 'removed' || item.order_item_id == null) continue;
+      next[order.order_id][item.order_item_id] =
+        prev[order.order_id]?.[item.order_item_id] ?? false;
+    }
+  }
+  return next;
+}
+
+function getRecentlyAddedItemNames(
+  orders: Order[],
+  modifications: Record<number, OrderModificationHighlight>,
+): Set<string> {
+  const names = new Set<string>();
+  for (const order of orders) {
+    const mod = modifications[order.order_id];
+    if (!mod?.newItemIds.length) continue;
+    const newIds = new Set(mod.newItemIds);
+    for (const item of order.items) {
+      if (item.order_item_id != null && newIds.has(item.order_item_id) && item.name) {
+        names.add(item.name);
+      }
+    }
+  }
+  return names;
 }

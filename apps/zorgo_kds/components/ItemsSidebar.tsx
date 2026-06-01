@@ -5,16 +5,23 @@
 
 import { Order } from '@zorgo';
 
+/** order_id → order_item_id → done */
+export type ItemCompletionMap = Record<number, Record<number, boolean>>;
+
 interface ItemsSidebarProps {
   orders: Order[];
-  completed: { [key: number]: boolean[] };
+  completed: ItemCompletionMap;
+  /** Item names newly added via POS edit — very subtle row tint while highlight is active. */
+  recentlyAddedNames?: Set<string>;
 }
 
-export default function ItemsSidebar({ orders, completed }: ItemsSidebarProps) {
+export default function ItemsSidebar({ orders, completed, recentlyAddedNames }: ItemsSidebarProps) {
   const itemCounts = new Map<string, number>();
   orders.forEach((order) => {
-    order.items.forEach((item, ind) => {
-      if (completed[order.order_id]?.[ind]) return;
+    order.items.forEach((item) => {
+      if (item.status === 'removed') return;
+      if (item.order_item_id == null) return;
+      if (completed[order.order_id]?.[item.order_item_id]) return;
       const name = item.name || 'Unknown Item';
       itemCounts.set(name, (itemCounts.get(name) || 0) + item.quantity);
     });
@@ -28,15 +35,22 @@ export default function ItemsSidebar({ orders, completed }: ItemsSidebarProps) {
         Items Needed
       </h2>
       <div className="space-y-2 flex-1 overflow-y-auto">
-        {aggregated.map((item, idx) => (
-          <div
-            key={idx}
-            className="flex justify-between items-center bg-lighterBg border border-white/5 px-4 py-3 rounded-xl"
-          >
-            <span className="text-white/90 font-medium">{item.name}</span>
-            <span className="text-white/60 font-semibold tabular-nums">x{item.quantity}</span>
-          </div>
-        ))}
+        {aggregated.map((item) => {
+          const isRecent = recentlyAddedNames?.has(item.name);
+          return (
+            <div
+              key={item.name}
+              className={`flex justify-between items-center px-4 py-3 rounded-xl border ${
+                isRecent
+                  ? 'bg-lighterBg border-white/10'
+                  : 'bg-lighterBg border-white/5'
+              }`}
+            >
+              <span className="text-white/90 font-medium">{item.name}</span>
+              <span className="text-white/60 font-semibold tabular-nums">x{item.quantity}</span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
