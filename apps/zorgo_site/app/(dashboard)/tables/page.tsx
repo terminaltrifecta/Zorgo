@@ -50,22 +50,24 @@ export default function TablesPage() {
 	const [pendingLocation, setPendingLocation] = useState<Location | null>(null);
 
 	const savedRef = useRef<string>("");
-	const [canvasWidth, setCanvasWidth] = useState(0);
-	const [canvasHeight, setCanvasHeight] = useState(0);
+	const canvasRef = useRef<HTMLDivElement>(null);
 	const snapToFit = useCallback(() => {
-		if (!canvasWidth || !canvasHeight) return;
+		const el = canvasRef.current;
+		if (!el) return;
+		const { width, height } = el.getBoundingClientRect();
+		if (!width || !height) return;
 		const currentTables = useTableStore.getState().tables;
 		if (currentTables.length) {
 			const bbox = getTablesBoundingBox(currentTables);
-			const fit = computeFitViewport(bbox, canvasWidth, canvasHeight, PIXELS_PER_UNIT, { min: 0.5, max: 1.5 });
-			setPanX(canvasWidth / 2 - fit.centerX * PIXELS_PER_UNIT * fit.zoom);
-			setPanY(canvasHeight / 2 - fit.centerY * PIXELS_PER_UNIT * fit.zoom);
+			const fit = computeFitViewport(bbox, width, height, PIXELS_PER_UNIT, { min: 0.5, max: 1.5 });
+			setPanX(width / 2 - fit.centerX * PIXELS_PER_UNIT * fit.zoom);
+			setPanY(height / 2 - fit.centerY * PIXELS_PER_UNIT * fit.zoom);
 			setZoom(fit.zoom);
 		} else {
-			setPanX(canvasWidth / 2);
-			setPanY(canvasHeight / 2);
+			setPanX(width / 2);
+			setPanY(height / 2);
 		}
-	}, [canvasWidth, canvasHeight]);
+	}, []);
 	const selectedTable = selectedIndex !== null ? (tables[selectedIndex] ?? null) : null;
 
 	useEffect(() => {

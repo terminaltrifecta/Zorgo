@@ -45,9 +45,9 @@ export function NativeTableCanvas({
 		!showLoading && containerSize !== null && tables.length > 0 && editorView !== null;
 
 	return (
-		<View style={{ flex: 1 }} onLayout={onLayout}>
+		<View className="flex-1" onLayout={onLayout}>
 			{showLoading ? (
-				<View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+				<View className="flex-1 items-center justify-center">
 					<ActivityIndicator size="large" color="white" />
 				</View>
 			) : ready ? (

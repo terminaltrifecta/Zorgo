@@ -1,5 +1,6 @@
 import React from "react";
 import { Text, TouchableOpacity } from "react-native";
+import { twMerge } from "tailwind-merge";
 import { Table } from "../../universal/schemas";
 
 interface TableBlockProps {
@@ -24,29 +25,19 @@ export function TableBlock({
 			activeOpacity={0.7}
 			onPress={!isUnavailable && onPress ? () => onPress(table) : undefined}
 			disabled={isUnavailable}
-			style={{
-				flex: 1,
-				width: "100%",
-				height: "100%",
-				alignItems: "center",
-				justifyContent: "center",
-				overflow: "hidden",
-				borderRadius: table.shape === "round" ? 9999 : 12,
-				backgroundColor: backgroundColor ?? "rgba(255,255,255,0.15)",
-				opacity: isUnavailable ? 0.4 : 1,
-				...(selected ? { borderWidth: 2, borderColor: "white" } : {}),
-			}}
+			className={twMerge(
+				"flex-1 w-full h-full items-center justify-center overflow-hidden",
+				table.shape === "round" ? "rounded-full" : "rounded-xl",
+				isUnavailable ? "opacity-40" : "opacity-100",
+				!backgroundColor && "bg-white/15",
+				selected && "border-2 border-white",
+			)}
+			style={backgroundColor ? { backgroundColor } : undefined}
 		>
 			<Text
 				numberOfLines={1}
-				style={{
-					color: textColor ?? "white",
-					fontSize: 12,
-					fontWeight: "600",
-					lineHeight: 16,
-					paddingHorizontal: 4,
-					textAlign: "center",
-				}}
+				className="text-xs font-semibold text-center px-1"
+				style={textColor ? { color: textColor } : undefined}
 			>
 				{table.label ?? String(table.table_number)}
 			</Text>
