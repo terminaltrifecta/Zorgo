@@ -106,6 +106,10 @@ export default function Settings() {
   const categoryName = (id: number) =>
     categories.find((c) => c.category_id === id)?.name ?? `Category ${id}`;
 
+  useEffect(() => {
+    localStorage.setItem('changeMadeChime', String(changeMadeChime));
+  }, [changeMadeChime]);
+
   return (
     <div className="h-screen flex flex-col bg-primaryBg text-white">
       <div className="flex-1 overflow-y-auto pb-28">

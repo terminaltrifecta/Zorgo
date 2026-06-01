@@ -27,9 +27,25 @@ export default function Home() {
   useOrderChime(orders, chimeEnabled);
   useOrderModificationChime(orderModifications, chimeEnabled);
   const [showToast, setShowToast] = useState(false);
+  const [twoRowLayout, setTwoRowLayout] = useState(false);
   const [itemsCompleted, setItemsCompleted] = useState<ItemCompletionMap>({});
 
   // Re-sync completion keys when orders change (new/removed line items after POS edit).
+  useEffect(() => {
+    setItemsCompleted((prev) => syncCompletionMap(orders, prev));
+  }, [orders]);
+
+  const toggleItemComplete = (orderId: number, orderItemId: number) => {
+    setItemsCompleted((prev) => ({
+      ...prev,
+      [orderId]: {
+        ...prev[orderId],
+        [orderItemId]: !prev[orderId]?.[orderItemId],
+      },
+    }));
+  };
+
+  // Load two-row layout setting from localStorage
   useEffect(() => {
     setItemsCompleted((prev) => syncCompletionMap(orders, prev));
   }, [orders]);
