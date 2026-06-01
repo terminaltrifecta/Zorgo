@@ -32,6 +32,7 @@ import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
 import OrderFilterModal from "./modals/OrderFilterModal";
 import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
 import { Order } from "@zorgo";
+import TableSelectorModal from "./modals/TableSelectorModal";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -141,6 +142,9 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	PROMO_CATALOG_MODAL: {
 		title: "Select Promotion",
 		Component: PromoCatalogModal,
+	},
+	TABLE_SELECTOR_MODAL: {
+		Component: TableSelectorModal,
 	},
 };
 
@@ -315,6 +319,13 @@ export function openOrderInfoModal(order: Order) {
 		type: "ORDER_INFO",
 		props: { order },
 		displayStyle: "dialog",
+	});
+}
+
+export function openTableSelectorModal(onComplete: () => void) {
+	useModalStore.getState().openModal({
+		type: "TABLE_SELECTOR_MODAL",
+		props: { onComplete },
 	});
 }
 
