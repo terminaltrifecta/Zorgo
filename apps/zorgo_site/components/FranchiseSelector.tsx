@@ -39,9 +39,6 @@ export function FranchiseSelector({
     const franchises = LocationStore((state) => state.franchises);
     const franchiseId = LocationStore((state) => state.franchiseId);
     const setFranchiseId = LocationStore((state) => state.setFranchiseId);
-    const getLocationsByFranchise = LocationStore(
-        (state) => state.getLocationsByFranchise,
-    );
     const fetchLocations = LocationStore((state) => state.fetchLocations);
 
     if (!franchises || franchises.length === 0) {
@@ -71,23 +68,12 @@ export function FranchiseSelector({
                         try {
                             await fetchLocations();
                         } catch (error) {
-                            console.error(
-                                "Error fetching all locations:",
-                                error,
-                            );
+                            console.error("Error fetching all locations:", error);
                         }
                     } else {
                         const newFranchiseId = parseInt(value, 10);
                         if (!isNaN(newFranchiseId)) {
                             setFranchiseId(newFranchiseId);
-                            try {
-                                await getLocationsByFranchise(newFranchiseId);
-                            } catch (error) {
-                                console.error(
-                                    "Error fetching locations for franchise:",
-                                    error,
-                                );
-                            }
                         }
                     }
                 }}

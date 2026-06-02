@@ -173,9 +173,9 @@ export default function PaymentCollection({
 				confirm: {
 					handle: onCancel,
 					text: "Cancel payment",
-					closeAllOnPress: true,
+					dismissMode: "close",
 				},
-				reject: { handle: () => {}, text: "Keep waiting", closeAllOnPress: true },
+				reject: { handle: () => {}, text: "Keep waiting", dismissMode: "close" },
 			});
 		}} />
 

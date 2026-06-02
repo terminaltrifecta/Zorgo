@@ -32,6 +32,7 @@ import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
 import OrderFilterModal from "./modals/OrderFilterModal";
 import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
 import { Order } from "@zorgo";
+import TableSelectorModal from "./modals/TableSelectorModal";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -141,6 +142,9 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	PROMO_CATALOG_MODAL: {
 		title: "Select Promotion",
 		Component: PromoCatalogModal,
+	},
+	TABLE_SELECTOR_MODAL: {
+		Component: TableSelectorModal,
 	},
 };
 
@@ -280,7 +284,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 		header: "Better offer available",
 		subtitle: promotion.name,
 		description: current ? `Replaces: ${current.name}` : undefined,
-		badge:
+		callout:
 			savingsCents > 0 ? `Save $${(savingsCents / 100).toFixed(2)}` : undefined,
 		buttonLayout: "column",
 		confirm: {
@@ -288,7 +292,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 				CartStore.getState().applyOrderPromotion(promotion);
 			},
 			text: "Apply promotion",
-			closeAllOnPress: false,
+			dismissMode: "back",
 		},
 		reject: {
 			handle: () => {
@@ -297,7 +301,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 				}
 			},
 			text: "No thanks",
-			closeAllOnPress: false,
+			dismissMode: "back",
 		},
 	});
 }
@@ -315,6 +319,13 @@ export function openOrderInfoModal(order: Order) {
 		type: "ORDER_INFO",
 		props: { order },
 		displayStyle: "dialog",
+	});
+}
+
+export function openTableSelectorModal(onComplete: () => void) {
+	useModalStore.getState().openModal({
+		type: "TABLE_SELECTOR_MODAL",
+		props: { onComplete },
 	});
 }
 

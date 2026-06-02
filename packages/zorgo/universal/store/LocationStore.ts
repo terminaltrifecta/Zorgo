@@ -354,19 +354,25 @@ export const useLocationStore = create<LocationState>()(
 
 			setFranchiseId: (franchiseId: number) => {
 				const currentSelectedLocation = get().selectedLocation;
-				// Clear selectedLocation if it belongs to a different franchise
+				// Clear selectedLocation if it belongs to a different franchise,
+				// then auto-select the first available location for the new franchise
+				// so that any subscribers keyed on selectedLocation?.location_id
+				// (e.g. TableStore) pick up the change automatically.
 				if (
 					currentSelectedLocation &&
 					currentSelectedLocation.franchise_id !== franchiseId
 				) {
+					const newLocation =
+						get().locations.find((loc) => loc.franchise_id === franchiseId) ??
+						null;
 					if (get().logLevel <= 1) {
 						console.log(
-							`[LocationStore] Franchise changed from ${currentSelectedLocation.franchise_id} to ${franchiseId}; clearing selected location.`,
+							`[LocationStore] Franchise changed from ${currentSelectedLocation.franchise_id} to ${franchiseId}; auto-selecting location ${newLocation?.location_id ?? "none"}.`,
 						);
 					}
-					set({ franchiseId: franchiseId, selectedLocation: null });
+					set({ franchiseId, selectedLocation: newLocation });
 				} else {
-					set({ franchiseId: franchiseId });
+					set({ franchiseId });
 				}
 			},
 

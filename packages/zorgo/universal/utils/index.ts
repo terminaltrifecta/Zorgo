@@ -61,6 +61,12 @@ export {
 export { default as testOrder } from "./testOrder.json";
 export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 export {
+	getTablesBoundingBox,
+	computeFitViewport,
+	type TablesBoundingBox,
+} from "./tableLayout";
+
+export {
 	VisibilityConditionError,
 	createVisibilityAlwaysNode,
 	buildVisibilityEvaluationContext,

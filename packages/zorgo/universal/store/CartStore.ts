@@ -46,6 +46,7 @@ interface CartState {
 
 	setLocationId: (location_id: number) => void;
 	setOrderType: (type_id: number) => void;
+	setTableNumber: (n: number | undefined) => void;
 
 	getOrderTotal: () => number;
 
@@ -109,6 +110,7 @@ const useCartStore = create<CartState>()(
 					items: [],
 					promo_code: undefined,
 					charges: [],
+					table_number: undefined,
 				},
 				status: "idle" as const,
 				editingSourceOrder: null,
@@ -262,6 +264,10 @@ const useCartStore = create<CartState>()(
 					set((state) => {
 						state.workingOrder.type_id = normalizeOrderType(type_id);
 					}),
+				setTableNumber: (n: number | undefined) =>
+					set((state) => {
+						state.workingOrder.table_number = n;
+					}),
 
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
@@ -285,6 +291,7 @@ const useCartStore = create<CartState>()(
 							},
 							items: [],
 							promo_code: undefined,
+							table_number: undefined,
 						},
 						status: "idle" as const,
 						editingSourceOrder: null,
@@ -347,6 +354,7 @@ const useCartStore = create<CartState>()(
 								charges: [],
 								revision: undefined,
 								updated_at: undefined,
+								table_number: undefined,
 							};
 						}
 					}),
@@ -372,6 +380,7 @@ const useCartStore = create<CartState>()(
 							charges: [],
 							revision: undefined,
 							updated_at: undefined,
+							table_number: undefined
 						},
 						status: "idle",
 						editingSourceOrder: null,

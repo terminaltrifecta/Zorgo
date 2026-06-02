@@ -32,3 +32,7 @@ export { default as ModalBase } from "./Modal/ModalBase";
 export { default as NumericInputPad } from "./NumericInputPad";
 export { default as NumpadKey } from "./NumpadKey";
 export { default as Button } from "./Button";
+
+// Table Components
+export { TableBlock } from "./tables/TableBlock";
+export { TableCanvas } from "./tables/TableCanvas";
