@@ -1,160 +1,295 @@
+// One ticket on the line. Reads schema-mapped Order: comments + group_name + selections[].name
+// + components[] (already "No X" by OrderStore for removed bases). Double-tap header to bump.
+//
+// Aging: <10m fresh, 10–20m cool slate, >=20m red overdue. Card surface stays lighterBg.
+// Bump: first header tap arms (fast wiggle + warm halo); second tap within window completes.
+// POS edits (~8s): dashed white ring only — no badge, no pulse. New lines: subtle white rail.
+
 'use client';
 
 import { Order } from '@zorgo';
-import { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { ruleNames, itemComponentNames } from '@/lib/mockRules';
+import { ORDER_STORE_CONSTANTS } from '@zorgo/universal/constants';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 
-const orderTypeMap: Record<number, string> = {
-  1: 'Dine In',
-  2: 'Take Out',
-  3: 'Delivery',
-};
+const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: 'Delivery' };
+const AGING_MIN = 10;
+const OVERDUE_MIN = 20;
+
+const BUMP_CONFIRM_MS = 2000;
+const BUMP_COMPLETE_MS = 220;
+const SHAKE_DEG = 1.5;
+const SHAKE_DURATION_S = 0.07;
+const CARD_EASE = [0.16, 1, 0.3, 1] as const;
+const BUMP_HALO_CLASS =
+  'absolute -inset-1.5 rounded-[1.05rem] bg-amber-200/[0.09] blur-md pointer-events-none';
+const REMOVED_LINE = 'text-red-300/75 line-through';
+const REMOVED_QTY = 'text-red-300/55 line-through';
 
 function getElapsedTime(date: Date): string {
   const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
   const minutes = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${minutes}:${secs.toString().padStart(2, '0')}`;
+  return `${minutes}:${(seconds % 60).toString().padStart(2, '0')}`;
 }
 
-function truncateName(name: string, maxChars: number = 30): string {
-  return name.length > maxChars ? name.slice(0, maxChars) + '...' : name;
+function truncateName(name: string, maxChars = 24): string {
+  return name.length > maxChars ? name.slice(0, maxChars) + '…' : name;
 }
+
+function ageTier(minutes: number): 'fresh' | 'aging' | 'overdue' {
+  if (minutes >= OVERDUE_MIN) return 'overdue';
+  if (minutes >= AGING_MIN) return 'aging';
+  return 'fresh';
+}
+
+const TIER_BORDER: Record<ReturnType<typeof ageTier>, string> = {
+  fresh: 'border-white/10',
+  aging: 'border-slate-500/45',
+  overdue: 'border-red-500/60',
+};
+const TIER_HEADER: Record<ReturnType<typeof ageTier>, string> = {
+  fresh: 'bg-white/[0.04]',
+  aging: 'bg-slate-500/10',
+  overdue: 'bg-red-500/20',
+};
+const TIER_TIME: Record<ReturnType<typeof ageTier>, string> = {
+  fresh: 'text-white',
+  aging: 'text-slate-400',
+  overdue: 'text-red-300',
+};
 
 interface OrderCardProps {
   order: Order;
   onRemove: (orderId: number) => void;
   twoRowMode?: boolean;
-  toggleItemComplete: (itemInd:number) => void;
+  toggleItemComplete: (orderItemId: number) => void;
+  modifiedAt?: number;
+  newItemIds?: number[];
 }
 
-export default function OrderCard({ order, toggleItemComplete, onRemove, twoRowMode = false }: OrderCardProps) {
-  const [elapsed, setElapsed] = useState(getElapsedTime(order.time_placed!));
-  const [isVibrating, setIsVibrating] = useState(false);
-  const lastClickTime = useRef<number | null>(null);
+function useBumpConfirm(onConfirm: () => void) {
+  const [armed, setArmed] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const completeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // updating color if overdue
-  const minutesPast = parseInt(elapsed.split(":")[0]);
-  const OVERDUE_MIN = 20;
+  const clearConfirmTimer = useCallback(() => {
+    if (!confirmTimer.current) return;
+    clearTimeout(confirmTimer.current);
+    confirmTimer.current = null;
+  }, []);
 
-  // tracking the state of items
-  let temp = [];
-  for(let i in order.items) temp.push(false);
-  const [itemsCompleted, setItemsCompleted] = useState(temp);
+  const disarm = useCallback(() => {
+    clearConfirmTimer();
+    setArmed(false);
+  }, [clearConfirmTimer]);
 
-  const toggleItem = (ind:number) => {
-    let temp = [...itemsCompleted];
-    temp[ind] = !temp[ind];
-    setItemsCompleted(temp);
-    toggleItemComplete(ind);
-  }
+  useEffect(
+    () => () => {
+      clearConfirmTimer();
+      if (completeTimer.current) clearTimeout(completeTimer.current);
+    },
+    [clearConfirmTimer],
+  );
 
+  const onHeaderTap = useCallback(() => {
+    if (completing) return;
+    if (armed) {
+      clearConfirmTimer();
+      setArmed(false);
+      setCompleting(true);
+      completeTimer.current = setTimeout(onConfirm, BUMP_COMPLETE_MS);
+      return;
+    }
+    setArmed(true);
+    confirmTimer.current = setTimeout(disarm, BUMP_CONFIRM_MS);
+  }, [armed, completing, clearConfirmTimer, disarm, onConfirm]);
+
+  return { armed, completing, disarm, onHeaderTap };
+}
+
+function useModificationHighlight(modifiedAt?: number) {
+  const [active, setActive] = useState(false);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setElapsed(getElapsedTime(order.time_placed!));
-    }, 1000);
+    if (!modifiedAt) {
+      setActive(false);
+      return;
+    }
+    const remaining = modifiedAt + ORDER_STORE_CONSTANTS.MODIFICATION_HIGHLIGHT_MS - Date.now();
+    if (remaining <= 0) {
+      setActive(false);
+      return;
+    }
+    setActive(true);
+    const timer = setTimeout(() => setActive(false), remaining);
+    return () => clearTimeout(timer);
+  }, [modifiedAt]);
+
+  return active;
+}
+
+export default function OrderCard({
+  order,
+  toggleItemComplete,
+  onRemove,
+  twoRowMode = false,
+  modifiedAt,
+  newItemIds = [],
+}: OrderCardProps) {
+  const reduceMotion = useReducedMotion();
+  const [elapsed, setElapsed] = useState(getElapsedTime(order.time_placed!));
+  const bump = useBumpConfirm(() => onRemove(order.order_id));
+  const isModified = useModificationHighlight(modifiedAt);
+  const newItemIdSet = new Set(newItemIds);
+
+  const minutesPast = parseInt(elapsed.split(':')[0]);
+  const tier = ageTier(minutesPast);
+  const allItems = order.items || [];
+  const [itemsCompleted, setItemsCompleted] = useState<Record<number, boolean>>({});
+
+  const armed = bump.armed && !bump.completing;
+  const wiggle = armed && !reduceMotion;
+
+  const toggleItem = (orderItemId: number | undefined, isRemoved: boolean) => {
+    if (isRemoved || orderItemId == null) return;
+    if (bump.armed) bump.disarm();
+    setItemsCompleted((prev) => ({ ...prev, [orderItemId]: !prev[orderItemId] }));
+    toggleItemComplete(orderItemId);
+  };
+
+  useEffect(() => {
+    const interval = setInterval(() => setElapsed(getElapsedTime(order.time_placed!)), 1000);
     return () => clearInterval(interval);
   }, [order.time_placed]);
 
-  const handleClick = () => {
-    const now = Date.now();
-
-    if (lastClickTime.current && now - lastClickTime.current <= 500) {
-      // clicked again within 5 seconds, so mark the order as done
-      onRemove(order.order_id);
-      lastClickTime.current = null;
-      setIsVibrating(false);
-    } else {
-      // first click, start shaking the card for 5 seconds
-      setIsVibrating(true);
-      lastClickTime.current = now;
-
-      // stop shaking and reset the click timer after 5 seconds
-      setTimeout(() => {
-        if (lastClickTime.current === now) {
-          setIsVibrating(false);
-          lastClickTime.current = null;
-        }
-      }, 500);
-    }
-  };
+  useEffect(() => {
+    setItemsCompleted({});
+  }, [order.order_id, modifiedAt]);
 
   const fullName = `${order.customer.first_name} ${order.customer.last_name}`;
 
   return (
-    <motion.div
+    <div className={`shrink-0 px-1 py-3 ${twoRowMode ? 'h-full flex flex-col min-h-0' : ''}`}>
+      <motion.div
+        layout={false}
+        animate={
+          bump.completing
+            ? { scale: 0.92, opacity: 0, rotate: 0 }
+            : wiggle
+              ? { rotate: [-SHAKE_DEG, SHAKE_DEG] }
+              : { rotate: 0, scale: 1, opacity: 1 }
+        }
+        transition={
+          bump.completing
+            ? { duration: BUMP_COMPLETE_MS / 1000, ease: CARD_EASE }
+            : wiggle
+              ? { rotate: { repeat: Infinity, repeatType: 'mirror', duration: SHAKE_DURATION_S, ease: 'easeInOut' } }
+              : { duration: 0.15, ease: CARD_EASE }
+        }
+        className={`relative w-96 origin-center ${twoRowMode ? 'h-full flex flex-col min-h-0' : ''} ${bump.completing ? 'pointer-events-none' : ''}`}
+      >
+        <motion.div
+          aria-hidden
+          className={BUMP_HALO_CLASS}
+          initial={false}
+          animate={{ opacity: armed ? 1 : 0 }}
+          transition={{ duration: 0.22, ease: CARD_EASE }}
+        />
 
-      className={`bg-white rounded-[15px] shadow-lg overflow-hidden w-96 flex flex-col cursor-pointer ${
-        twoRowMode ? 'h-full' : 'h-fit'
-      }`}
-      animate={
-        isVibrating
-          ? {
-              x: [0, -1, 1, -1, 1, -1, 1, -1, 1, 0],
-              y: [0, 0.5, -0.5, 0.5, -0.5, 0.5, -0.5, 0.5, -0.5, 0],
-              rotate: [0, -0.5, 0.5, -0.5, 0.5, -0.5, 0.5, -0.5, 0.5, 0],
-            }
-          : {}
-      }
-      transition={
-        isVibrating
-          ? {
-              duration: 0.60,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }
-          : {}
-      }
-    >
-      {/* purple header showing customer name and timer */}
-      <div onClick={handleClick} className={"text-white px-6 py-4 flex justify-between items-start shrink-0 " + (minutesPast < OVERDUE_MIN?"bg-purple-600":"bg-red-500")}>
-        <div className="flex-1 pr-3">
-          <h3 className="font-semibold text-lg leading-tight" title={fullName}>
-            {truncateName(fullName, 24)}
-          </h3>
-          <p className="text-sm text-purple-100">{orderTypeMap[order.type_id]}</p>
-        </div>
-        <div className="text-right font-bold text-2xl whitespace-nowrap">
-          {elapsed}
-        </div>
-      </div>
+        <div className="relative">
+          {isModified && tier !== 'fresh' && (
+            <div
+              aria-hidden
+              className="absolute inset-0 rounded-2xl border border-dashed border-white/20 pointer-events-none"
+            />
+          )}
 
-      {/* loop through all the items in the order and display them */}
-      <div className={`px-6 py-4 space-y-4 overflow-y-auto flex-1 ${twoRowMode ? 'min-h-0' : ''}`}>
-        {order.items.map((item, idx) => (
-          <div key={idx} className={itemsCompleted[idx] ? "opacity-[.5]":""} onClick={() => {toggleItem(idx)}}>
-            <div className="flex justify-between items-baseline gap-3 mb-2">
-              <span className={"font-semibold text-lg text-gray-800 " + (itemsCompleted[idx] && "line-through")}>{item.name}</span>
-              <span className="text-gray-500 text-base font-medium">{item.quantity}</span>
-            </div>
-            {item.notes && (
-              <p className="text-base text-gray-600 italic mb-2 ml-1">
-                {item.notes}
-              </p>
-            )}
-            {item.selections && item.selections.length > 0 && (
-              <div className="ml-2 space-y-1">
-                {item.selections.map((ruleSelection) => {
-                  const ruleName = ruleNames[ruleSelection.rule_id] || `Rule ${ruleSelection.rule_id}`;
-                  const selectedItems = ruleSelection.selections
-                    .map((sel) => itemComponentNames[sel.id] || `Item ${sel.id}`)
-                    .join(', ');
-                  return (
-                    <p key={ruleSelection.rule_id} className="text-base text-gray-700">
-                      {ruleName}: {selectedItems}
-                    </p>
-                  );
-                })}
+          <motion.div
+            key={isModified ? modifiedAt : 'idle'}
+            initial={isModified && !reduceMotion ? { opacity: 0.92 } : false}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.45, ease: CARD_EASE }}
+            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg ${twoRowMode ? 'h-full min-h-0' : 'h-fit'} ${
+              isModified && tier === 'fresh'
+                ? 'border-dashed border-white/25'
+                : TIER_BORDER[tier]
+            }`}
+          >
+            <div
+              onClick={bump.onHeaderTap}
+              className={`px-5 py-4 flex justify-between items-start shrink-0 border-b border-white/5 ${TIER_HEADER[tier]}`}
+            >
+              <div className="flex-1 pr-3 min-w-0">
+                <h3 className="font-semibold text-lg leading-tight text-white truncate" title={fullName}>
+                  {truncateName(fullName)}
+                </h3>
+                <p className="text-xs uppercase tracking-widest text-white/50 mt-1">
+                  {orderTypeMap[order.type_id]}
+                </p>
               </div>
-            )}
-            {(idx != order.items.length-1 && !itemsCompleted[idx]) && (<div className="w-[100%] h-[2px] bg-[rgb(0,0,0,0.1)] mt-4"></div>)}
-            {(idx != order.items.length-1 && itemsCompleted[idx]) && (<div className="w-[100%] h-[2px] bg-[rgb(0,0,0,.2)] mt-4"></div>)}
-          </div>
-          
-        ))}
-      </div>
-    </motion.div>
+              <div className={`text-right font-bold text-2xl tabular-nums whitespace-nowrap ${TIER_TIME[tier]}`}>
+                {elapsed}
+              </div>
+            </div>
+
+            <div className={`px-5 py-4 space-y-4 overflow-y-auto flex-1 ${twoRowMode ? 'min-h-0' : ''}`}>
+              {allItems.map((item, idx) => {
+                const noComponents = (item.components || []).filter((c) => c.name?.startsWith('No '));
+                const isLast = idx === allItems.length - 1;
+                const isRemoved = item.status === 'removed';
+                const done = item.order_item_id != null && itemsCompleted[item.order_item_id];
+                const isNew =
+                  !isRemoved &&
+                  item.order_item_id != null &&
+                  newItemIdSet.has(item.order_item_id);
+
+                return (
+                  <div
+                    key={item.order_item_id ?? idx}
+                    className={`transition-opacity ${done ? 'opacity-40' : ''} ${isNew ? 'border-l-2 border-white/30 pl-2 -ml-0.5 bg-white/[0.03] rounded-r-md' : ''} ${isRemoved ? 'opacity-75' : ''}`}
+                    onClick={() => toggleItem(item.order_item_id, isRemoved)}
+                  >
+                    <div className="flex justify-between items-baseline gap-3 mb-1">
+                      <span
+                        className={`font-semibold text-lg ${isRemoved ? REMOVED_LINE : 'text-white'} ${done && !isRemoved ? 'line-through text-white/50' : ''}`}
+                      >
+                        {item.name}
+                      </span>
+                      <span
+                        className={`text-base font-medium tabular-nums ${isRemoved ? REMOVED_QTY : 'text-white/50'}`}
+                      >
+                        ×{item.quantity}
+                      </span>
+                    </div>
+
+                    {item.comments && (
+                      <p className="text-sm text-white/60 italic mb-1 ml-1">{item.comments}</p>
+                    )}
+
+                    {(item.selections || []).map((rule) => (
+                      <p key={rule.rule_id} className="text-sm text-white/75 ml-2">
+                        <span className="font-medium text-white/55">
+                          {rule.group_name || `Rule ${rule.rule_id}`}:
+                        </span>{' '}
+                        {rule.selections.map((s) => s.name).join(', ')}
+                      </p>
+                    ))}
+
+                    {noComponents.map((c) => (
+                      <p key={`rm-${c.id}`} className="text-sm text-red-300/90 ml-2">
+                        {c.name}
+                      </p>
+                    ))}
+
+                    {!isLast && <div className="w-full h-px mt-4 bg-white/5" />}
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+        </div>
+      </motion.div>
+    </div>
   );
 }

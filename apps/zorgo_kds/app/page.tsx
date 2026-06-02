@@ -3,125 +3,126 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
+import { Settings } from 'lucide-react';
 import OrderCard from '@/components/OrderCard';
-import ItemsSidebar from '@/components/ItemsSidebar';
+import ItemsSidebar, { type ItemCompletionMap } from '@/components/ItemsSidebar';
+import type { Order } from '@zorgo';
 import Clock from '@/components/Clock';
-import { mockOrders } from '@/lib/mockOrders';
-import useOrderStore from '@zorgo/universal/store/OrderStore';
+import Activation from '@/components/Activation';
+import useOrderStore, { type OrderModificationHighlight } from '@zorgo/universal/store/OrderStore';
+import { useKdsBootContext } from '@/lib/KdsBootContext';
+import { useOrderChime } from '@/lib/useOrderChime';
+import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
+import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
 
 export default function Home() {
   const router = useRouter();
+  const boot = useKdsBootContext();
   const orders = useOrderStore((state) => state.orders);
-  const completeOrder = useOrderStore((state) => state.completeOrder);
-  
+  const orderModifications = useOrderStore((state) => state.orderModifications);
+  const kitchenComplete = useOrderStore((state) => state.kitchenComplete);
+  const settings = useKdsDeviceSettings();
+  const twoRowLayout = settings.display.twoRowLayout;
+  const chimeEnabled = boot.status === 'authenticated';
+  useOrderChime(orders, chimeEnabled);
+  useOrderModificationChime(orderModifications, chimeEnabled);
   const [showToast, setShowToast] = useState(false);
-  const [twoRowLayout, setTwoRowLayout] = useState(false);
+  const [itemsCompleted, setItemsCompleted] = useState<ItemCompletionMap>({});
 
-
-  // tracking which individual items are completed
-  interface itemStateDict {
-    [key: number]: boolean[];
-  }
-  const completedTemp:itemStateDict = {};
-  for(let i of orders){
-    const cur = [];
-    for(let j of i.items) cur.push(false);
-    completedTemp[i.order_id] = cur;
-  }
-
-  const [itemsCompleted, setItemsCompleted] = useState(completedTemp);
-  const toggleItemComplete = (orderId:number, itemInd:number) =>{
-    const temp = {...itemsCompleted};
-    temp[orderId][itemInd] = !temp[orderId][itemInd];
-    setItemsCompleted(temp);
-  }
-
-  // Load two-row layout setting from localStorage
+  // Re-sync completion keys when orders change (new/removed line items after POS edit).
   useEffect(() => {
-    const saved = localStorage.getItem('twoRowLayout');
-    if (saved !== null) {
-      setTwoRowLayout(saved === 'true');
-    }
+    setItemsCompleted((prev) => syncCompletionMap(orders, prev));
+  }, [orders]);
 
-    // Poll for changes (in case settings are changed)
-    const interval = setInterval(() => {
-      const current = localStorage.getItem('twoRowLayout');
-      if (current !== null && (current === 'true') !== twoRowLayout) {
-        setTwoRowLayout(current === 'true');
-      }
-    }, 500);
-
-    return () => clearInterval(interval);
-  }, [twoRowLayout]);
+  const toggleItemComplete = (orderId: number, orderItemId: number) => {
+    setItemsCompleted((prev) => ({
+      ...prev,
+      [orderId]: {
+        ...prev[orderId],
+        [orderItemId]: !prev[orderId]?.[orderItemId],
+      },
+    }));
+  };
 
   const handleRemoveOrder = (orderId: number) => {
-    void completeOrder(orderId);
-
-    // play the little check mark sound
-    const audio = new Audio('/static/Material design check mark with modern UI confirmation.wav');
-    audio.play().catch(err => console.error('Error playing sound:', err));
-
-    // show the "order complete" toast
+    void kitchenComplete(orderId);
     setShowToast(true);
     setTimeout(() => setShowToast(false), 2000);
   };
 
+  if (boot.status === 'loading') {
+    return <div className="h-screen flex items-center justify-center bg-primaryBg text-white/70">Loading…</div>;
+  }
+  if (boot.status === 'signed_out') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-primaryBg p-8">
+        <div className="bg-lighterBg border border-white/10 rounded-2xl p-10 max-w-md w-full text-center">
+          <h1 className="text-2xl font-semibold mb-2 text-white">Signed out</h1>
+          <p className="text-white/60 mb-8">This display is paired but not connected. Reconnect or open settings.</p>
+          <div className="flex flex-col gap-3">
+            <button
+              type="button"
+              onClick={() => void boot.forceReauth()}
+              disabled={boot.reauthPending}
+              className="px-5 py-3 rounded-xl bg-white text-primaryBg font-semibold hover:bg-white/90 transition-colors disabled:opacity-50"
+            >
+              {boot.reauthPending ? 'Reconnecting…' : 'Force re-auth'}
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/settings')}
+              className="px-5 py-3 rounded-xl border border-white/10 text-white/85 font-medium hover:border-white/30 transition-colors"
+            >
+              Settings
+            </button>
+          </div>
+          {boot.error ? <p className="text-red-400 text-sm mt-4">{boot.error}</p> : null}
+        </div>
+      </div>
+    );
+  }
+  if (boot.status === 'activation_required' || boot.status === 'error') {
+    return <Activation activation={boot.activation} error={boot.error} onStart={boot.startActivation} />;
+  }
+
   return (
-    <div className="h-screen flex bg-gray-200">
-      {/* left side where the orders show up */}
+    <div className="h-screen flex bg-primaryBg text-white">
       <div className="flex-1 flex flex-col min-w-0">
-        {/* clock and settings button at the top */}
         <div className="flex justify-between items-center p-6 pb-4">
           <Clock />
-          <motion.button
+          <button
+            type="button"
             onClick={() => router.push('/settings')}
-            className="w-14 h-14 bg-white rounded-2xl shadow-md flex items-center justify-center"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+            className="w-12 h-12 rounded-xl bg-lighterBg border border-white/10 hover:border-white/30 flex items-center justify-center transition-colors"
+            aria-label="Settings"
           >
-            <svg
-              className="w-7 h-7 text-gray-700"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-              />
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-              />
-            </svg>
-          </motion.button>
+            <Settings className="w-5 h-5 text-white/80" />
+          </button>
         </div>
 
         {/* all the order cards go here */}
         {!twoRowLayout ? (
           // Single row layout (original)
           <div className="flex-1 overflow-x-auto px-6 pb-6">
-            <div className="flex gap-3 h-full items-start">
+            <div className="flex gap-3 h-full items-start py-2">
               <AnimatePresence mode="popLayout">
                 {orders.map((order) => (
                   <motion.div
                     key={order.order_id}
                     layout
-                    initial={{ opacity: 0, scale: 0.9, x: -20 }}
-                    animate={{ opacity: 1, scale: 1, x: 0 }}
-                    exit={{ opacity: 0, scale: 0.9, x: -20 }}
-                    transition={{
-                      duration: 0.15,
-                      ease: [0.16, 1, 0.3, 1],
-                      layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-                    }}
+                    className="shrink-0"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 8 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
                   >
-                    <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} />
+                    <OrderCard
+                      toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
+                      order={order}
+                      onRemove={handleRemoveOrder}
+                      modifiedAt={orderModifications[order.order_id]?.at}
+                      newItemIds={orderModifications[order.order_id]?.newItemIds}
+                    />
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -132,23 +133,26 @@ export default function Home() {
           <div className="flex-1 flex flex-col gap-3 px-6 pb-6 min-h-0">
             {/* Top row */}
             <div className="flex-1 overflow-x-auto min-h-0">
-              <div className="flex gap-3 h-full items-center">
+              <div className="flex gap-3 h-full items-center py-2">
                 <AnimatePresence mode="popLayout">
                   {orders.filter((_, idx) => idx % 2 === 0).map((order) => (
                     <motion.div
                       key={order.order_id}
                       layout
-                      initial={{ opacity: 0, scale: 0.9, y: -20 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, y: -20 }}
-                      transition={{
-                        duration: 0.15,
-                        ease: [0.16, 1, 0.3, 1],
-                        layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-                      }}
-                      className="h-full"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
+                      className="h-full shrink-0"
                     >
-                      <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
+                      <OrderCard
+                        toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
+                        order={order}
+                        onRemove={handleRemoveOrder}
+                        twoRowMode={true}
+                        modifiedAt={orderModifications[order.order_id]?.at}
+                        newItemIds={orderModifications[order.order_id]?.newItemIds}
+                      />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -157,23 +161,26 @@ export default function Home() {
 
             {/* Bottom row */}
             <div className="flex-1 overflow-x-auto min-h-0">
-              <div className="flex gap-3 h-full items-center">
+              <div className="flex gap-3 h-full items-center py-2">
                 <AnimatePresence mode="popLayout">
                   {orders.filter((_, idx) => idx % 2 === 1).map((order) => (
                     <motion.div
                       key={order.order_id}
                       layout
-                      initial={{ opacity: 0, scale: 0.9, y: 20 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                      transition={{
-                        duration: 0.15,
-                        ease: [0.16, 1, 0.3, 1],
-                        layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-                      }}
-                      className="h-full"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1], layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
+                      className="h-full shrink-0"
                     >
-                      <OrderCard toggleItemComplete={(itemInd) => toggleItemComplete(order.order_id,itemInd)} order={order} onRemove={handleRemoveOrder} twoRowMode={true} />
+                      <OrderCard
+                        toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
+                        order={order}
+                        onRemove={handleRemoveOrder}
+                        twoRowMode={true}
+                        modifiedAt={orderModifications[order.order_id]?.at}
+                        newItemIds={orderModifications[order.order_id]?.newItemIds}
+                      />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -184,15 +191,58 @@ export default function Home() {
       </div>
 
       {/* right side showing what items are needed */}
-      <ItemsSidebar orders={orders} completed={itemsCompleted}/>
+      <ItemsSidebar
+        orders={orders}
+        completed={itemsCompleted}
+        recentlyAddedNames={getRecentlyAddedItemNames(orders, orderModifications)}
+      />
 
-      {showToast && (
-        <div className="toast toast-center toast-bottom">
-          <div className="bg-gray-700 text-white px-6 py-3 rounded-lg shadow-lg">
-            <span className="text-center block">Order Complete</span>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {showToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.2 }}
+            className="fixed left-1/2 -translate-x-1/2 bottom-6 z-50"
+          >
+            <div className="bg-lighterBg border border-white/10 text-white px-6 py-3 rounded-xl shadow-2xl">
+              Order Complete
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
+}
+
+function syncCompletionMap(orders: Order[], prev: ItemCompletionMap): ItemCompletionMap {
+  const next: ItemCompletionMap = {};
+  for (const order of orders) {
+    next[order.order_id] = {};
+    for (const item of order.items) {
+      if (item.status === 'removed' || item.order_item_id == null) continue;
+      next[order.order_id][item.order_item_id] =
+        prev[order.order_id]?.[item.order_item_id] ?? false;
+    }
+  }
+  return next;
+}
+
+function getRecentlyAddedItemNames(
+  orders: Order[],
+  modifications: Record<number, OrderModificationHighlight>,
+): Set<string> {
+  const names = new Set<string>();
+  for (const order of orders) {
+    const mod = modifications[order.order_id];
+    if (!mod?.newItemIds.length) continue;
+    const newIds = new Set(mod.newItemIds);
+    for (const item of order.items) {
+      if (item.order_item_id != null && newIds.has(item.order_item_id) && item.name) {
+        names.add(item.name);
+      }
+    }
+  }
+  return names;
 }
