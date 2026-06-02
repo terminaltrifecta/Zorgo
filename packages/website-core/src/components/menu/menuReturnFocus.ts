@@ -15,7 +15,7 @@ export function menuItemRowElementId(baseItemId: number): string {
  */
 export function getAccordionKeysForInitialOpen(
 	menu: MenuItem[],
-	categories: Category[],
+	_categories: Category[],
 ): Set<string> {
 	const lastViewedItemId =
 		WebsiteCoreStore.getState().sessionData[SESSION_DATA_KEYS.lastMenuItemId];
@@ -28,12 +28,7 @@ export function getAccordionKeysForInitialOpen(
 		}
 	}
 
-	const firstCategoryWithItems = categories.find((c) =>
-		menu.some((i) => i.category_id === c.category_id),
-	);
-	return firstCategoryWithItems
-		? new Set([String(firstCategoryWithItems.category_id)])
-		: new Set();
+	return new Set();
 }
 
 function clearLastViewedMenuItemHint(): void {

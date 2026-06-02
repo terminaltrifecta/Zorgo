@@ -217,11 +217,11 @@ export default function Sidebar({ children }: SidebarProps) {
 
                 {/* Location + Franchise selectors - bottom of sidebar */}
                 <div className="flex flex-col gap-1.5 border-t border-faintWhite pt-3 pb-3 flex-shrink-0">
-                    <LocationSelector
+                    {/* <LocationSelector
                         isExpanded={isExpanded}
                         shellOpen={mobileExpanded}
                         onOpenChange={setLocationSelectOpen}
-                    />
+                    /> */}
                     <FranchiseSelector
                         isExpanded={isExpanded}
                         onOpenChange={setFranchiseSelectOpen}
