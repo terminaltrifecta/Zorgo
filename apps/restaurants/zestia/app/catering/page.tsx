@@ -1,12 +1,13 @@
 "use client";
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
-import Form, { type DynamicFormSubmitValues } from "@/components/Form"
+import { FormFields } from "@/components/Form"
 import InquiryForm from "@/components/InquiryForm"
 import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
-
+import DynamicFormShell, { DynamicFormValues } from "@/components/Form/Form"
+import CommentsField from "@/components/Form/_components/Comments"
 // 
 const CATERING_INCLUDED_ITEM_ID = 348
 
@@ -15,7 +16,7 @@ export default function Catering() {
     const { cateringPerPersonItems } = useMenu()
     const { minimum_notice_hours } = useCateringConfig()
 
-    async function handleCateringSubmit(values: DynamicFormSubmitValues) {
+    async function handleCateringSubmit(values: DynamicFormValues) {
         CartStore.getState().setCustomer({
             first_name: values.firstName ?? "",
             last_name: values.lastName ?? "",
@@ -31,26 +32,14 @@ export default function Catering() {
             <Title title="Catering" image="/images/catering.png" />
 
             <div className="w-[90vw] mx-auto   p-6 md:p-10 space-y-10">
-                <Form onSubmit={handleCateringSubmit}>
-                    <Form.Header
+                <DynamicFormShell fields={["firstName", "lastName", "email", "phone"]} onSubmit={handleCateringSubmit}>
+                    <FormFields.Header
                         title="Catering Order Form"
                         subtitle="Customize your catering order to exactly your liking!"
                     />
-                    <Form.ItemPicker
-                        items={cateringPerPersonItems}
-                        label="Add-ons"
-                        appendedItemIds={[CATERING_INCLUDED_ITEM_ID]}
-                    />
-                    <Form.DateTimeField minimumAcceptableValue={minimum_notice_hours} />
-                    <Form.MutexCheckbox
-                        label="Fulfillment"
-                        choices={[{ label: "Pickup" }, { label: "Delivery" }]}
-                    />
-                    <Form.ShowWhenField field="selectedChoice" is="delivery" clearOnHide={["eventLocation"]}>
-                        <Form.LocationField />
-                    </Form.ShowWhenField>
-                    <Form.SubmitButton />
-                </Form>
+                    <FormFields.NameFields />
+                    <FormFields.CommentsField />
+                </DynamicFormShell>
             </div>
 
             <Mission

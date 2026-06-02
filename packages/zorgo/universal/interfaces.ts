@@ -1102,3 +1102,21 @@ export interface BulkDiscountingConfig {
 	midpoint: number,
 	is_active: boolean,
 }
+
+export interface DynamicFormValues {
+	firstName: string;
+	lastName: string;
+	email: string;
+	phone: string;
+	eventType: string;
+	eventDate: string;
+	startTime: string;
+	eventLocation: string;
+	guestCount: number;
+	selectedItemIds: number[];
+	additionalHours: number;
+	notes: string;
+	selectedChoice: string;
+}
+
+export type FormKeys = keyof DynamicFormValues;

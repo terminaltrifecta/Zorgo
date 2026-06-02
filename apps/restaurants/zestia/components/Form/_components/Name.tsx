@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { useDynamicForm } from "../Form";
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
+import { useFormStore } from "@zorgo/universal/store/FormStore";
+import { useStore } from "zustand";
 
 
 function sanitizeName(raw: string): string {
@@ -11,17 +12,10 @@ function sanitizeName(raw: string): string {
 
 
 export default function NameFields() {
-    const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
 
-    useEffect(() => {
-        const unregisterFirstName = registerField({ name: "firstName", required: true })
-        const unregisterLastName = registerField({ name: "lastName", required: true })
-
-        return () => {
-            unregisterFirstName()
-            unregisterLastName()
-        }
-    }, [registerField])
+    const store = useFormStore()
+    const firstName = useStore(store, s => s.values.firstName)
+    const lastName = useStore(store, s => s.values.lastName)
 
     return (
         <div className="flex flex-col md:flex-row gap-4 w-full">
@@ -33,12 +27,12 @@ export default function NameFields() {
                     name="firstName"
                     autoComplete="given-name"
                     autoCapitalize="words"
-                    value={values.firstName}
+                    value={firstName}
                     maxLength={255}
-                    onChange={(e) => { setValue("firstName", sanitizeName(e.target.value)); clearError("firstName") }}
-                    onBlur={() => validateField("firstName")}
+                    onChange={(e) => { store.setState(s => { s.values.firstName = sanitizeName(e.target.value) }) }}
+                    onBlur={() => store.getState().validateField("firstName")}
                     placeholder="Yiannis"
-                    className={`${inputClass} ${fieldErrors.firstName ? "border-zestia-red-500" : ""}`}
+                    className={`${inputClass} ${store.getState().fieldErrors.firstName ? "border-zestia-red-500" : ""}`}
                 />
             </div>
             <div className="flex-1">
@@ -49,12 +43,12 @@ export default function NameFields() {
                     name="lastName"
                     autoComplete="family-name"
                     autoCapitalize="words"
-                    value={values.lastName}
+                    value={lastName}
                     maxLength={255}
-                    onChange={(e) => { setValue("lastName", sanitizeName(e.target.value)); clearError("lastName") }}
-                    onBlur={() => validateField("lastName")}
+                    onChange={(e) => { store.setState(s => { s.values.lastName = sanitizeName(e.target.value) }) }}
+                    onBlur={() => store.getState().validateField("lastName")}
                     placeholder="Papadopoulos"
-                    className={`${inputClass} ${fieldErrors.lastName ? "border-zestia-red-500" : ""}`}
+                    className={`${inputClass} ${store.getState().fieldErrors.lastName ? "border-zestia-red-500" : ""}`}
                 />
             </div>
         </div>
