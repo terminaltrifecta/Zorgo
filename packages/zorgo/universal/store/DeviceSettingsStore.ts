@@ -2,9 +2,11 @@ import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import {
+	KdsDeviceSettings,
+	KioskDeviceSettings,
+	PosDeviceSettings,
 	type DeviceSettingsByPlatform,
 	type DeviceSettingsDocument,
-	type DeviceSettingsPlatform,
 } from "../schemas/deviceSettingsSchemas";
 import {
 	applyPlatformPatch,
@@ -15,6 +17,10 @@ import {
 } from "../utils/deviceSettingsUtils";
 import { supabase as universalSupabase } from "../utils/supabase";
 import { getStorage } from "../utils/misc";
+import { fetchDefaultSettingsByPlatform } from "../utils/deviceSettingsUtils";
+import { Platforms } from "../interfaces";
+import { fetchSettingsByDeviceId } from "../utils/deviceSettingsUtils";
+import { kdsDeviceSettingsSchema } from "../schemas/deviceSettingsSchemas";
 
 let persistStorage: StateStorage = getStorage() as StateStorage;
 
@@ -65,17 +71,18 @@ function subscribeDeviceSettings(
 interface DeviceSettingsState {
 	supabaseClient: SupabaseClient;
 	setSupabaseClient: (client: SupabaseClient) => void;
-	platform: DeviceSettingsPlatform | null;
+	platform: Platforms | null;
+
 	deviceId: number | null;
 	document: DeviceSettingsDocument;
-	settings: DeviceSettingsByPlatform[DeviceSettingsPlatform] | null;
+	settings: {
+		kitchen_display: KdsDeviceSettings;
+	};
 	loaded: boolean;
 	error: string | null;
-	initialize: (deviceId: number, platform: DeviceSettingsPlatform) => Promise<void>;
+	initialize: (deviceId: number,
+		 platform: Platforms, supabaseClient: SupabaseClient) => Promise<void>;
 	reloadSettings: () => Promise<void>;
-	updateSettings: <P extends DeviceSettingsPlatform>(
-		patch: Partial<DeviceSettingsByPlatform[P]>,
-	) => Promise<void>;
 	cleanup: () => void;
 }
 
@@ -88,7 +95,9 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				platform: null,
 				deviceId: null,
 				document: {},
-				settings: null,
+				settings: {
+					kitchen_display: kdsDeviceSettingsSchema.parse({}),
+				},
 				loaded: false,
 				error: null,
 
@@ -102,6 +111,7 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 						.select("settings")
 						.eq("device_id", deviceId)
 						.maybeSingle();
+
 
 					if (error) {
 						console.warn("[DeviceSettingsStore] reload failed:", error.message);
@@ -118,16 +128,28 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 					});
 				},
 
-				initialize: async (deviceId, platform) => {
-					const defaults = resolvePlatformSettings(platform, {});
-					set({ deviceId, platform, loaded: false, error: null, document: {}, settings: defaults });
+				initialize: async (deviceId, platform, supabaseClient) => {
+					// 1. set all data we dont need to get from the cloud
+					set({ deviceId, platform });
 
+					console.log("fetching settings by device id", deviceId);
+					const settings = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+			
+
+
+					// 3. overwrite defaults with cloud data
+
+					/*
+					
 					const client = get().supabaseClient;
 					await get().reloadSettings();
 
 					subscribeDeviceSettings(client, deviceId, () => {
 						void get().reloadSettings();
 					});
+					
+					*/
+			
 				},
 
 				updateSettings: async (patch) => {
@@ -165,16 +187,14 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 						platform: null,
 						deviceId: null,
 						document: {},
-						settings: null,
 						loaded: false,
 						error: null,
 					});
 				},
 			}),
 			{
-				name: "zorgo-device-settings-store",
-				partialize: ({ settings, deviceId, platform, document }) => ({
-					settings,
+				name: "zorgo-device-settings-storesdfsedf",
+				partialize: ({ deviceId, platform, document }) => ({
 					deviceId,
 					platform,
 					document,

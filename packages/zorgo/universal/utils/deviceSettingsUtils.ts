@@ -18,6 +18,8 @@ import {
 	type DeviceSettingsPlatform,
 	type KdsDeviceSettings,
 } from "../schemas/deviceSettingsSchemas";
+import { Platforms } from "../interfaces";
+import { SupabaseClient } from "@supabase/supabase-js";
 
 const schemas = {
 	kitchen_display: kdsDeviceSettingsSchema,
@@ -25,7 +27,44 @@ const schemas = {
 	kiosk: kioskDeviceSettingsSchema,
 } as const;
 
+
+export function fetchDefaultSettingsByPlatform(platform: Platforms) {
+
+
+	switch (platform) {
+		case Platforms.KitchenDisplay: {
+			return kdsDeviceSettingsSchema.parse({});
+		}
+		case Platforms.Pos: {
+			return posDeviceSettingsSchema.parse({});
+		}
+		case Platforms.Kiosk: {
+			return kioskDeviceSettingsSchema.parse({});
+		}
+	}
+}
+
+export async function fetchSettingsByDeviceId(deviceId: number, supabase: SupabaseClient) {
+
+	console.log("fetching settings by device id", deviceId);
+
+	const { data, error } = await supabase
+	.from("device_settings")
+	.select("*")
+	.eq("device_id", deviceId)
+	.single();
+
+	console.log("settings data", data);
+	console.log("settings error", error);
+
+	if (error) throw error;
+
+	return data;
+}
+
+
 /** Postgres JSONB may contain null; zod treats undefined as "missing" for `.default()`. */
+/*
 function coalesceNulls(value: unknown): unknown {
 	if (value === null) return undefined;
 	if (Array.isArray(value)) return value.map(coalesceNulls);
@@ -34,6 +73,8 @@ function coalesceNulls(value: unknown): unknown {
 	}
 	return value;
 }
+
+*/
 
 /**
  * Compare `current` to `defaults` and return only what differs.
