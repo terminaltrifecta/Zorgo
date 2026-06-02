@@ -78,6 +78,7 @@ export enum Platforms {
 	Website = "website",
 	Kiosk = "kiosk",
 	Pos = "pos",
+	KitchenDisplay = "kitchen_display",
 }
 
 export type VisibilityEffect = "include" | "exclude";
