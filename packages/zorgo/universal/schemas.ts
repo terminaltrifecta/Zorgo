@@ -128,6 +128,13 @@ export const CustomerSchema = z.object({
 	allow_marketing: z.boolean().nullish(),
 });
 
+export const CustomerCreateSchema = z.object({
+	first_name: z.string().min(2, 'Enter at least 2 characters'),
+	last_name: z.string().min(2, 'Enter at least 2 characters'),
+	phone: z.string().regex(/^\d{10}$/, 'Enter a 10-digit phone number'),
+	email: z.string().email().optional().or(z.literal('')),
+});
+
 export enum ChargeStatus {
 	Pending = 1,
 	Paid = 2,

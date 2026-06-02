@@ -394,6 +394,7 @@ export interface OrderMeta {
 	is_third_party?: boolean;
 	source?: string;
 	tags?: string[];
+	name_override?: string;
 }
 
 export interface Order {

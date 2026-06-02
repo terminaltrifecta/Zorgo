@@ -86,3 +86,4 @@ export {
 	summarizeVisibilityCondition,
 	validateVisibilityConditionDocument,
 } from "./visibilityConditions";
+export * from './customerUtils';
