@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 import time
 from collections import Counter
 from functools import lru_cache
@@ -19,12 +20,23 @@ try:
         load_saved_model_artifacts_32,
         recommend_component_customizations_32,
     )
-    from .component_recs._component_recs_common import customer_user_key
+    from .component_recs._component_recs_common import (
+        clear_component_recs_static_caches,
+        customer_user_key,
+    )
+    from .userspace_embedding_128_dimensions.run_saved_model_128 import (
+        DEFAULT_CHECKPOINT_PATH as DEFAULT_CHECKPOINT_PATH_128,
+    )
     from .userspace_embedding_128_dimensions.recommend_saved_model_128 import (
+        clear_saved_model_static_caches_128,
         discover_new_items,
         recommend_top_items_128,
     )
+    from .userspace_embedding_32_dimensions.run_saved_model_32 import (
+        DEFAULT_CHECKPOINT_PATH as DEFAULT_CHECKPOINT_PATH_32,
+    )
     from .userspace_embedding_32_dimensions.recommend_saved_model_32 import (
+        clear_saved_model_static_caches_32,
         recommend_top_items_32,
     )
     from .userspace_embedding_common import LoadedModelArtifacts, fetch_table_rows
@@ -40,12 +52,23 @@ except ImportError:
         load_saved_model_artifacts_32,
         recommend_component_customizations_32,
     )
-    from app.recommendation.component_recs._component_recs_common import customer_user_key
+    from app.recommendation.component_recs._component_recs_common import (
+        clear_component_recs_static_caches,
+        customer_user_key,
+    )
+    from app.recommendation.userspace_embedding_128_dimensions.run_saved_model_128 import (
+        DEFAULT_CHECKPOINT_PATH as DEFAULT_CHECKPOINT_PATH_128,
+    )
     from app.recommendation.userspace_embedding_128_dimensions.recommend_saved_model_128 import (
+        clear_saved_model_static_caches_128,
         discover_new_items,
         recommend_top_items_128,
     )
+    from app.recommendation.userspace_embedding_32_dimensions.run_saved_model_32 import (
+        DEFAULT_CHECKPOINT_PATH as DEFAULT_CHECKPOINT_PATH_32,
+    )
     from app.recommendation.userspace_embedding_32_dimensions.recommend_saved_model_32 import (
+        clear_saved_model_static_caches_32,
         recommend_top_items_32,
     )
     from app.recommendation.userspace_embedding_common import LoadedModelArtifacts, fetch_table_rows
@@ -56,6 +79,11 @@ MAX_ITEM_COUNT = 5
 DEFAULT_COMPONENT_COUNT = 3
 MAX_COMPONENT_COUNT = 3
 SUPPORTED_FOODSPACE_DIMS = {32, 128}
+CACHE_VERSION_CHECK_INTERVAL_SECONDS = 6 * 60 * 60
+
+_cache_version_lock = threading.Lock()
+_last_version_check_by_dim: dict[int, float] = {}
+_observed_checkpoint_versions: dict[int, tuple[str, int | None, int | None]] = {}
 
 
 def resolve_foodspace_dim(value: str | int | None = None) -> int:
@@ -74,6 +102,61 @@ def _bounded_count(value: int | None, *, default: int, maximum: int) -> int:
     if value is None:
         return default
     return min(max(int(value), 0), maximum)
+
+
+def _checkpoint_path_for_dim(dim: int) -> Path:
+    return DEFAULT_CHECKPOINT_PATH_128 if dim == 128 else DEFAULT_CHECKPOINT_PATH_32
+
+
+def _checkpoint_version_for_dim(dim: int) -> tuple[str, int | None, int | None]:
+    checkpoint_path = _checkpoint_path_for_dim(dim)
+    try:
+        stat_result = checkpoint_path.stat()
+    except OSError:
+        return (str(checkpoint_path), None, None)
+    try:
+        resolved_path = str(checkpoint_path.resolve())
+    except OSError:
+        resolved_path = str(checkpoint_path)
+    return (resolved_path, stat_result.st_mtime_ns, stat_result.st_size)
+
+
+def _clear_recommendation_caches() -> None:
+    _load_artifacts_for_dim.cache_clear()
+    clear_saved_model_static_caches_32()
+    clear_saved_model_static_caches_128()
+    clear_component_recs_static_caches()
+
+
+def _refresh_caches_if_checkpoint_changed(dim: int) -> dict[str, Any]:
+    now = time.monotonic()
+    with _cache_version_lock:
+        last_checked_at = _last_version_check_by_dim.get(dim)
+        if last_checked_at is not None and now - last_checked_at < CACHE_VERSION_CHECK_INTERVAL_SECONDS:
+            return {
+                "version_checked": False,
+                "cache_cleared": False,
+                "seconds_until_next_check": round(CACHE_VERSION_CHECK_INTERVAL_SECONDS - (now - last_checked_at)),
+            }
+
+        current_version = _checkpoint_version_for_dim(dim)
+        previous_version = _observed_checkpoint_versions.get(dim)
+        _last_version_check_by_dim[dim] = now
+        _observed_checkpoint_versions[dim] = current_version
+
+        if previous_version is not None and previous_version != current_version:
+            _clear_recommendation_caches()
+            return {
+                "version_checked": True,
+                "cache_cleared": True,
+                "checkpoint_version": current_version,
+            }
+
+        return {
+            "version_checked": True,
+            "cache_cleared": False,
+            "checkpoint_version": current_version,
+        }
 
 
 @lru_cache(maxsize=4)
@@ -255,6 +338,10 @@ def simultaneous_suggestions_and_component_edits(
     )
     user_key = customer_user_key(customer_id)
 
+    version_check_started_at = time.perf_counter()
+    cache_status = _refresh_caches_if_checkpoint_changed(dim)
+    timings["version_check_ms"] = round((time.perf_counter() - version_check_started_at) * 1000)
+
     load_started_at = time.perf_counter()
     artifacts = _load_artifacts_for_dim(dim, device)
     timings["load_artifacts_ms"] = round((time.perf_counter() - load_started_at) * 1000)
@@ -359,6 +446,7 @@ def simultaneous_suggestions_and_component_edits(
                 "component_recommendations_per_item": component_count,
             },
             "response_style": "compact",
+            "cache": cache_status,
             "timings_ms": timings,
         },
         "error": None,

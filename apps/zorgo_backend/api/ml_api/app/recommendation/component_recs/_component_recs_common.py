@@ -159,6 +159,11 @@ def _default_component_rows_cached(item_id: int) -> tuple[dict[str, Any], ...]:
     )
 
 
+def clear_component_recs_static_caches() -> None:
+    _fetch_static_rows_cached.cache_clear()
+    _default_component_rows_cached.cache_clear()
+
+
 def _component_name(artifacts: LoadedModelArtifacts, component_id: int) -> str | None:
     row = artifacts.component_rows.get(component_id, {})
     name = row.get("name")

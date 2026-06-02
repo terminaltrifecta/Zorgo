@@ -33,6 +33,11 @@ def _base_item_rows() -> tuple[dict[str, Any], ...]:
     return tuple(fetch_table_rows("base_items", order="base_item_id.asc", allow_missing=True))
 
 
+def clear_saved_model_static_caches_32() -> None:
+    _location_rows.cache_clear()
+    _base_item_rows.cache_clear()
+
+
 def _resolve_franchise_id_for_restaurant(restaurant_id: int) -> int:
     for row in _location_rows():
         try:
