@@ -10,7 +10,6 @@ import { X } from 'lucide-react';
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import MenuStore from '@zorgo/universal/store/MenuStore';
 import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
-import { formatValidationError } from '@zorgo/universal/utils/deviceSettingsUtils';
 import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
 import { useKdsBootContext } from '@/lib/KdsBootContext';
 import Clock from '@/components/Clock';
@@ -92,7 +91,7 @@ export default function Settings() {
       await updateSettings(draft);
       userEditedRef.current = false;
     } catch (err) {
-      setSaveError(formatValidationError(err));
+      setSaveError(err instanceof Error ? err.message : 'Could not save settings');
     } finally {
       setSaving(false);
     }
@@ -139,7 +138,7 @@ export default function Settings() {
         {(storeError || saveError) && loaded ? (
           <div className="w-full max-w-[800px] mx-auto mt-4 px-4">
             <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-100">
-              {formatValidationError(saveError ?? storeError)}
+              {saveError ?? storeError}
             </div>
           </div>
         ) : null}

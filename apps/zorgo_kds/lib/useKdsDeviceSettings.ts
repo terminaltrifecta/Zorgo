@@ -2,9 +2,10 @@
 
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
+import { fetchDefaultSettingsByPlatform } from '@zorgo/universal/utils/deviceSettingsUtils';
 
-/** KDS settings view — store resolves defaults on load/update; fall back when not yet loaded. */
+/** KDS settings — store branch for active device; schema defaults until loaded. */
 export function useKdsDeviceSettings(): KdsDeviceSettings {
-	const settings = DeviceSettingsStore((s) => s.settings.kitchen_display);
-	return settings;
+	const settings = DeviceSettingsStore((s) => s.settings);
+	return (settings as KdsDeviceSettings | null) ?? fetchDefaultSettingsByPlatform('kitchen_display');
 }

@@ -3,7 +3,7 @@
 
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
-import { resolvePlatformSettings } from '@zorgo/universal/utils/deviceSettingsUtils';
+import { fetchDefaultSettingsByPlatform } from '@zorgo/universal/utils/deviceSettingsUtils';
 
 const CHIME_URL = '/sounds/chime.mp3';
 let orderAudio: HTMLAudioElement | null = null;
@@ -11,7 +11,7 @@ let changeAudio: HTMLAudioElement | null = null;
 
 function getSoundSettings() {
 	const settings = DeviceSettingsStore.getState().settings as KdsDeviceSettings | null;
-	return (settings ?? resolvePlatformSettings('kitchen_display')).sounds;
+	return (settings ?? fetchDefaultSettingsByPlatform('kitchen_display')).sounds;
 }
 
 function applyVolume(audio: HTMLAudioElement) {

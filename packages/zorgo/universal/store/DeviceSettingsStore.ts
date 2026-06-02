@@ -1,31 +1,58 @@
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { ZodError } from "zod";
 import {
-	KdsDeviceSettings,
-	KioskDeviceSettings,
-	PosDeviceSettings,
+	deviceSettingsSchema,
+	kdsDeviceSettingsSchema,
+	kioskDeviceSettingsSchema,
+	posDeviceSettingsSchema,
 	type DeviceSettingsByPlatform,
-	type DeviceSettingsDocument,
+	type KdsDeviceSettings,
 } from "../schemas/deviceSettingsSchemas";
 import {
-	applyPlatformPatch,
-	buildStoredDocument,
-	formatValidationError,
-	readStoredDocument,
-	resolvePlatformSettings,
+	fetchDefaultSettingsByPlatform,
+	fetchSettingsByDeviceId,
 } from "../utils/deviceSettingsUtils";
+import type { AppSource, deviceSettingsJson } from "../interfaces";
 import { supabase as universalSupabase } from "../utils/supabase";
 import { getStorage } from "../utils/misc";
-import { fetchDefaultSettingsByPlatform } from "../utils/deviceSettingsUtils";
-import { Platforms } from "../interfaces";
-import { fetchSettingsByDeviceId } from "../utils/deviceSettingsUtils";
-import { kdsDeviceSettingsSchema } from "../schemas/deviceSettingsSchemas";
 
 let persistStorage: StateStorage = getStorage() as StateStorage;
 
 export function setDeviceSettingsPersistStorage(storage: StateStorage) {
 	persistStorage = storage;
+}
+
+const platformSchemas = {
+	kitchen_display: kdsDeviceSettingsSchema,
+	pos: posDeviceSettingsSchema,
+	kiosk: kioskDeviceSettingsSchema,
+} as const;
+
+function parsePlatformSettings<P extends AppSource>(
+	platform: P,
+	branch?: unknown,
+): DeviceSettingsByPlatform[P] {
+	return platformSchemas[platform].parse(branch ?? {}) as DeviceSettingsByPlatform[P];
+}
+
+function mergeKdsSettings(
+	current: KdsDeviceSettings,
+	patch: Partial<KdsDeviceSettings>,
+): KdsDeviceSettings {
+	const merged: Record<string, unknown> = {
+		...current,
+		...patch,
+		printing: { ...current.printing, ...patch.printing },
+		sounds: { ...current.sounds, ...patch.sounds },
+		display: { ...current.display, ...patch.display },
+	};
+	if ("categoryFilter" in patch) {
+		if (patch.categoryFilter === undefined) delete merged.categoryFilter;
+		else merged.categoryFilter = patch.categoryFilter;
+	}
+	return kdsDeviceSettingsSchema.parse(merged);
 }
 
 let settingsChannel: RealtimeChannel | null = null;
@@ -71,18 +98,15 @@ function subscribeDeviceSettings(
 interface DeviceSettingsState {
 	supabaseClient: SupabaseClient;
 	setSupabaseClient: (client: SupabaseClient) => void;
-	platform: Platforms | null;
-
+	platform: AppSource | null;
 	deviceId: number | null;
-	document: DeviceSettingsDocument;
-	settings: {
-		kitchen_display: KdsDeviceSettings;
-	};
+	document: deviceSettingsJson;
+	settings: DeviceSettingsByPlatform[AppSource] | null;
 	loaded: boolean;
 	error: string | null;
-	initialize: (deviceId: number,
-		 platform: Platforms, supabaseClient: SupabaseClient) => Promise<void>;
+	initialize: (deviceId: number, platform: AppSource, supabaseClient: SupabaseClient) => Promise<void>;
 	reloadSettings: () => Promise<void>;
+	updateSettings: (patch: Partial<DeviceSettingsByPlatform[AppSource]>) => Promise<void>;
 	cleanup: () => void;
 }
 
@@ -95,9 +119,7 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				platform: null,
 				deviceId: null,
 				document: {},
-				settings: {
-					kitchen_display: kdsDeviceSettingsSchema.parse({}),
-				},
+				settings: null,
 				loaded: false,
 				error: null,
 
@@ -105,13 +127,11 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform) return;
 
-					const defaults = resolvePlatformSettings(platform, {});
 					const { data, error } = await supabaseClient
 						.from("device_settings")
 						.select("settings")
 						.eq("device_id", deviceId)
 						.maybeSingle();
-
 
 					if (error) {
 						console.warn("[DeviceSettingsStore] reload failed:", error.message);
@@ -119,54 +139,74 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 						return;
 					}
 
-					const document = readStoredDocument(data?.settings ?? {});
+					const document = deviceSettingsSchema.parse(data?.settings ?? {});
 					set({
 						document,
-						settings: resolvePlatformSettings(platform, document[platform]),
+						settings: parsePlatformSettings(platform, document[platform]),
 						loaded: true,
 						error: null,
 					});
 				},
 
 				initialize: async (deviceId, platform, supabaseClient) => {
-					// 1. set all data we dont need to get from the cloud
-					set({ deviceId, platform });
+					set({ deviceId, platform, error: null });
 
-					console.log("fetching settings by device id", deviceId);
-					const settings = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-			
-
-
-					// 3. overwrite defaults with cloud data
-
-					/*
-					
-					const client = get().supabaseClient;
-					await get().reloadSettings();
-
-					subscribeDeviceSettings(client, deviceId, () => {
-						void get().reloadSettings();
-					});
-					
-					*/
-			
+					try {
+						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+						const document = deviceSettingsSchema.parse(row?.settings ?? {});
+						set({
+							document,
+							settings: parsePlatformSettings(platform, document[platform]),
+							loaded: true,
+							error: null,
+						});
+					} catch (err) {
+						const message =
+							err instanceof ZodError
+								? err.issues.map((issue) => issue.message).join(" ")
+								: err instanceof Error
+									? err.message
+									: "Failed to load settings";
+						console.warn("[DeviceSettingsStore] initialize failed:", message);
+						set({
+							document: {},
+							settings: fetchDefaultSettingsByPlatform(platform),
+							loaded: true,
+							error: message,
+						});
+					}
 				},
 
 				updateSettings: async (patch) => {
 					const { deviceId, platform, document, settings } = get();
 					if (!deviceId || !platform || settings == null) return;
 
-					let next;
+					let next: DeviceSettingsByPlatform[AppSource];
 					try {
-						next = applyPlatformPatch(platform, settings, patch);
+						if (platform === "kitchen_display") {
+							next = mergeKdsSettings(
+								settings as KdsDeviceSettings,
+								patch as Partial<KdsDeviceSettings>,
+							);
+						} else {
+							next = platformSchemas[platform].parse({
+								...settings,
+								...patch,
+							}) as DeviceSettingsByPlatform[AppSource];
+						}
 					} catch (err) {
-						const message = formatValidationError(err);
+						const message =
+							err instanceof ZodError
+								? err.issues.map((issue) => issue.message).join(" ")
+								: err instanceof Error
+									? err.message
+									: "Invalid settings";
 						console.warn("[DeviceSettingsStore] validation failed:", message);
 						set({ error: message });
 						throw new Error(message);
 					}
 
-					const payload = buildStoredDocument(document, platform, next);
+					const payload = { ...document, [platform]: next };
 
 					const { error } = await get().supabaseClient
 						.from("device_settings")
@@ -178,7 +218,11 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 						return;
 					}
 
-					set({ document: readStoredDocument(payload), settings: next, error: null });
+					set({
+						document: deviceSettingsSchema.parse(payload),
+						settings: next,
+						error: null,
+					});
 				},
 
 				cleanup: () => {
@@ -187,13 +231,14 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 						platform: null,
 						deviceId: null,
 						document: {},
+						settings: null,
 						loaded: false,
 						error: null,
 					});
 				},
 			}),
 			{
-				name: "zorgo-device-settings-storesdfsedf",
+				name: "zorgo-device-settings-store",
 				partialize: ({ deviceId, platform, document }) => ({
 					deviceId,
 					platform,
