@@ -4,6 +4,11 @@ import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { useMemo } from "react";
 
+function mutexChoiceValue(choice: { label: string; value?: string }) {
+    return choice.value ?? choice.label.toLowerCase().replace(/\s+/g, "_")
+}
+
+
 // Pick exactly one option; registers `selectedChoice` (or another string field) with the form shell.
 export default function MutexCheckbox({
     choices,
@@ -17,11 +22,8 @@ export default function MutexCheckbox({
     required?: boolean;
 }) {
 
-    function mutexChoiceValue(choice: { label: string; value?: string }) {
-        return choice.value ?? choice.label.toLowerCase().replace(/\s+/g, "_")
-    }
 
-    const { values, setValue, clearError, fieldErrors, registerField } = useDynamicForm()
+    const { values, setValue, clearError, registerField } = useDynamicForm()
     const normalizedChoices = useMemo(
         () => choices.map((choice) => ({ label: choice.label, value: mutexChoiceValue(choice) })),
         [choices],

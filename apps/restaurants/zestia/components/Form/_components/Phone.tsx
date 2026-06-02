@@ -4,9 +4,18 @@ import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
 
-export function validatePhone(phone: string) {
+function validatePhone(phone: string) {
     return phone.replace(/\D/g, "").length >= 10
 }
+
+function sanitizePhone(raw: string): string {
+    const digits = raw.replace(/\D/g, "")
+    if (digits.length <= 3) return digits
+    if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`
+    if (digits.length <= 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`
+}
+
 
 export default function PhoneField() {
     const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
@@ -19,13 +28,6 @@ export default function PhoneField() {
         })
     }, [registerField])
 
-    function sanitizePhone(raw: string): string {
-        const digits = raw.replace(/\D/g, "")
-        if (digits.length <= 3) return digits
-        if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`
-        if (digits.length <= 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
-        return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`
-    }
 
     return (
         <div className="flex-1">

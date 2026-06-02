@@ -7,7 +7,7 @@ import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
 
-// base package always included in catering orders (The Classic Gyro Bar)
+// 
 const CATERING_INCLUDED_ITEM_ID = 348
 
 export default function Catering() {
@@ -36,9 +36,6 @@ export default function Catering() {
                         title="Catering Order Form"
                         subtitle="Customize your catering order to exactly your liking!"
                     />
-                    <Form.NameFields />
-                    <Form.PhoneField />
-                    <Form.EmailField />
                     <Form.ItemPicker
                         items={cateringPerPersonItems}
                         label="Add-ons"
@@ -52,8 +49,6 @@ export default function Catering() {
                     <Form.ShowWhenField field="selectedChoice" is="delivery" clearOnHide={["eventLocation"]}>
                         <Form.LocationField />
                     </Form.ShowWhenField>
-                    <Form.GuestQuantityField />
-                    <Form.Comments />
                     <Form.SubmitButton />
                 </Form>
             </div>

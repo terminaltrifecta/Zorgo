@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
+import GoogleMapsScript from "@/app/food-truck/components/GoogleMapsScript";
 
 export default function LocationField() {
     const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
@@ -36,6 +37,7 @@ export default function LocationField() {
 
     return (
         <>
+            <GoogleMapsScript />
             <div className="flex-1">
                 <FieldLabel required>Event location</FieldLabel>
                 <FieldError name="eventLocation" />

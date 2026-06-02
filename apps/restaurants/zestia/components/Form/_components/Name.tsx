@@ -4,6 +4,12 @@ import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
 
+
+function sanitizeName(raw: string): string {
+    return raw.replace(/<[^>]*>/g, "").trimStart().slice(0, 255)
+}
+
+
 export default function NameFields() {
     const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
 
@@ -16,10 +22,6 @@ export default function NameFields() {
             unregisterLastName()
         }
     }, [registerField])
-
-    function sanitizeName(raw: string): string {
-        return raw.replace(/<[^>]*>/g, "").trimStart().slice(0, 255)
-    }
 
     return (
         <div className="flex flex-col md:flex-row gap-4 w-full">

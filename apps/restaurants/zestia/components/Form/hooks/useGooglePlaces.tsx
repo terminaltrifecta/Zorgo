@@ -1,6 +1,7 @@
+"use client"
+
 import { useEffect } from "react"
 import { DynamicFormFieldName } from "../Form"
-
 export default function useGooglePlacesAutocomplete({
     locationInputRef,
     isApplyingAutocompleteRef,
