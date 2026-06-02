@@ -33,9 +33,22 @@ let orderStoreStartGeneration = 0;
 
 const modificationTimers: Record<number, ReturnType<typeof setTimeout>> = {};
 
+const selectionFingerprint = (item: OrderItem): string =>
+	(item.selections ?? [])
+		.flatMap((rule) =>
+			(rule.selections ?? []).map(
+				(sel) => `${rule.rule_id}:${sel.type}:${sel.id}:${sel.quantity}`,
+			),
+		)
+		.sort()
+		.join(",");
+
 const itemsFingerprint = (items: OrderItem[]): string =>
 	(items ?? [])
-		.map((i) => `${i.order_item_id ?? "new"}:${i.status ?? ""}:${i.quantity}`)
+		.map(
+			(i) =>
+				`${i.order_item_id ?? "new"}:${i.status ?? ""}:${i.quantity}:${i.comments ?? ""}:${selectionFingerprint(i)}`,
+		)
 		.sort()
 		.join("|");
 
@@ -114,7 +127,7 @@ interface OrderState {
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
 	setDateRange: (start: Date, end: Date) => void;
-	start: (location_id: number) => Promise<void>;
+	start: (location_id: number, mode?: OrderStoreMode) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
 	orderListener: (location_id: number) => void;
@@ -223,7 +236,7 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 		name: itemData?.name || "",
 		price: orderItemRow.price_at_order || itemData?.price,
 		quantity: orderItemRow.quantity,
-		base_item_id: itemData.base_items.base_item_id,
+		base_item_id: baseItems?.base_item_id,
 		comments: orderItemRow.comments,
 		category_id: categories?.category_id,
 		category_name: categories?.name,
@@ -334,6 +347,10 @@ const useOrderStore = create<OrderState>()(
 
 					addOrders: (orders: Order[]) =>
 						set((state) => {
+							const previousOrders = state.orders.map((o) => ({
+								...o,
+								items: o.items.map((item) => ({ ...item })),
+							}));
 							const filteredOrders = orders.filter((o) =>
 								keepForMode(state.mode, o),
 							);
@@ -353,21 +370,11 @@ const useOrderStore = create<OrderState>()(
 								delete state.orderModifications[id];
 							}
 
-							if (state.mode === "kitchen") {
-								for (const incoming of filteredOrders) {
-									const existing = state.orders.find(
-										(o) => o.order_id === incoming.order_id,
-									);
-									if (!existing || !isKitchenOrderModified(existing, incoming)) {
-										continue;
-									}
-									state.orderModifications[incoming.order_id] = {
-										at: Date.now(),
-										newItemIds: getNewItemIds(existing, incoming),
-									};
-									scheduleOrderModificationExpiry(incoming.order_id);
-								}
-							}
+							recordKitchenModifications(
+								state,
+								previousOrders,
+								filteredOrders,
+							);
 
 							state.orders = [
 								...state.orders.filter((o) => !touchedIds.has(o.order_id)),
@@ -394,9 +401,9 @@ const useOrderStore = create<OrderState>()(
 						set({ orders: [] });
 					},
 
-				start: async (locationId: number) => {
+				start: async (locationId: number, mode: OrderStoreMode = "pos") => {
 					const generation = ++orderStoreStartGeneration;
-					set({ location_id: locationId });
+					set({ location_id: locationId, mode });
 					if (!locationId) return;
 
 					// Clear any stale poll interval from a previous start() call.
@@ -465,12 +472,19 @@ const useOrderStore = create<OrderState>()(
 							// Atomically replace orders in a single state update so the UI never
 							// sees an intermediate empty state (previously: clear then add).
 								set((state) => {
-									state.orders = orders.filter(
-										(o: Order) =>
-											o.method_id === 3 ||
-											o.order_status === 6 ||
-											o.order_status === 2,
+									const previousOrders = state.orders.map((o) => ({
+										...o,
+										items: o.items.map((item) => ({ ...item })),
+									}));
+									const nextOrders = orders.filter((o: Order) =>
+										keepForMode(state.mode, o),
 									);
+									recordKitchenModifications(
+										state,
+										previousOrders,
+										nextOrders,
+									);
+									state.orders = nextOrders;
 								});
 						} catch (error) {
 							console.error(error, "error fetching orders");
@@ -905,6 +919,44 @@ const useOrderStore = create<OrderState>()(
 		),
 	),
 );
+
+/** Compare prior board snapshot to incoming rows; set KDS modification highlights. */
+function recordKitchenModifications(
+	draft: {
+		mode: OrderStoreMode;
+		orders: Order[];
+		orderModifications: Record<number, OrderModificationHighlight>;
+	},
+	previous: Order[],
+	incoming: Order[],
+) {
+	if (draft.mode !== "kitchen") return;
+
+	for (const order of incoming) {
+		const existing = previous.find((o) => o.order_id === order.order_id);
+		if (!existing) {
+			if ((order.revision ?? 1) > 1) {
+				draft.orderModifications[order.order_id] = {
+					at: Date.now(),
+					newItemIds: (order.items ?? [])
+						.filter(
+							(i) =>
+								i.status !== "removed" && i.order_item_id != null,
+						)
+						.map((i) => i.order_item_id!),
+				};
+				scheduleOrderModificationExpiry(order.order_id);
+			}
+			continue;
+		}
+		if (!isKitchenOrderModified(existing, order)) continue;
+		draft.orderModifications[order.order_id] = {
+			at: Date.now(),
+			newItemIds: getNewItemIds(existing, order),
+		};
+		scheduleOrderModificationExpiry(order.order_id);
+	}
+}
 
 function clearModificationTimer(orderId: number) {
 	const timer = modificationTimers[orderId];

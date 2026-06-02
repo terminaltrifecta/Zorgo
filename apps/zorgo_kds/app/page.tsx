@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { Settings } from 'lucide-react';
@@ -28,11 +28,33 @@ export default function Home() {
   useOrderModificationChime(orderModifications, chimeEnabled);
   const [showToast, setShowToast] = useState(false);
   const [itemsCompleted, setItemsCompleted] = useState<ItemCompletionMap>({});
+  const prevModificationAt = useRef<Record<number, number>>({});
 
   // Re-sync completion keys when orders change (new/removed line items after POS edit).
   useEffect(() => {
     setItemsCompleted((prev) => syncCompletionMap(orders, prev));
   }, [orders]);
+
+  // POS edit: reset cook ticks for that ticket so sidebar + card stay aligned.
+  useEffect(() => {
+    setItemsCompleted((prev) => {
+      let next: ItemCompletionMap | null = null;
+      for (const [idStr, { at }] of Object.entries(orderModifications)) {
+        const orderId = Number(idStr);
+        if (prevModificationAt.current[orderId] === at) continue;
+        prevModificationAt.current[orderId] = at;
+        const order = orders.find((o) => o.order_id === orderId);
+        if (!order) continue;
+        if (!next) next = { ...prev };
+        next[orderId] = {};
+        for (const item of order.items) {
+          if (item.status === 'removed' || item.order_item_id == null) continue;
+          next[orderId][item.order_item_id] = false;
+        }
+      }
+      return next ?? prev;
+    });
+  }, [orderModifications, orders]);
 
   const toggleItemComplete = (orderId: number, orderItemId: number) => {
     setItemsCompleted((prev) => ({
