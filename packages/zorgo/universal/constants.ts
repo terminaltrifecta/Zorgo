@@ -32,7 +32,6 @@ export function isDeveloperEmail(email?: string | null): boolean {
 	return !!email && (DEVELOPER_EMAILS as readonly string[]).includes(email);
 }
 
-export const MODIFICATION_HIGHLIGHT_MS = 8_000;
 export const ORDER_STORE_CONSTANTS = {
 	DEFAULTS: {
 		PREP_MINUTES: 20, // default amount of time for prep
@@ -45,8 +44,11 @@ export const ORDER_STORE_CONSTANTS = {
 		CANCELLED: 4,
 		PAID: 6,
 		PARTIALLY_PAID: 7,
+		KITCHEN_DONE: 9,
 	},
 	POS_METHOD_ID: 3,
+	/** KDS edit highlight duration after a POS modification. */
+	MODIFICATION_HIGHLIGHT_MS: 8_000,
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */
 	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `

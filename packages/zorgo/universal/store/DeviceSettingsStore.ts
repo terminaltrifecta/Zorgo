@@ -1,20 +1,16 @@
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
-import { ZodError } from "zod";
 import {
 	deviceSettingsSchema,
-	kdsDeviceSettingsSchema,
-	kioskDeviceSettingsSchema,
-	posDeviceSettingsSchema,
 	type DeviceSettingsByPlatform,
-	type KdsDeviceSettings,
 } from "../schemas/deviceSettingsSchemas";
 import {
-	fetchDefaultSettingsByPlatform,
 	fetchSettingsByDeviceId,
+	updateSettingsByDeviceId,
+	platformSchemas,
 } from "../utils/deviceSettingsUtils";
-import type { AppSource, deviceSettingsJson } from "../interfaces";
+import { Platforms, type DeviceSettings, type JsonValue } from "../interfaces";
 import { supabase as universalSupabase } from "../utils/supabase";
 import { getStorage } from "../utils/misc";
 
@@ -24,35 +20,18 @@ export function setDeviceSettingsPersistStorage(storage: StateStorage) {
 	persistStorage = storage;
 }
 
-const platformSchemas = {
-	kitchen_display: kdsDeviceSettingsSchema,
-	pos: posDeviceSettingsSchema,
-	kiosk: kioskDeviceSettingsSchema,
-} as const;
+type SettingsPlatform = Platforms.KitchenDisplay | Platforms.Pos | Platforms.Kiosk;
 
-function parsePlatformSettings<P extends AppSource>(
-	platform: P,
-	branch?: unknown,
-): DeviceSettingsByPlatform[P] {
-	return platformSchemas[platform].parse(branch ?? {}) as DeviceSettingsByPlatform[P];
+function isSettingsPlatform(platform: Platforms): platform is SettingsPlatform {
+	return platform in platformSchemas;
 }
 
-function mergeKdsSettings(
-	current: KdsDeviceSettings,
-	patch: Partial<KdsDeviceSettings>,
-): KdsDeviceSettings {
-	const merged: Record<string, unknown> = {
-		...current,
-		...patch,
-		printing: { ...current.printing, ...patch.printing },
-		sounds: { ...current.sounds, ...patch.sounds },
-		display: { ...current.display, ...patch.display },
-	};
-	if ("categoryFilter" in patch) {
-		if (patch.categoryFilter === undefined) delete merged.categoryFilter;
-		else merged.categoryFilter = patch.categoryFilter;
-	}
-	return kdsDeviceSettingsSchema.parse(merged);
+/** Resolved settings: schema defaults + sparse JSONB branch from the row. */
+export function mergeDefaultAndCloudSettings(
+	platform: SettingsPlatform,
+	cloud?: JsonValue,
+) {
+	return platformSchemas[platform].parse(cloud ?? {});
 }
 
 let settingsChannel: RealtimeChannel | null = null;
@@ -98,15 +77,16 @@ function subscribeDeviceSettings(
 interface DeviceSettingsState {
 	supabaseClient: SupabaseClient;
 	setSupabaseClient: (client: SupabaseClient) => void;
-	platform: AppSource | null;
+	platform: Platforms | null;
 	deviceId: number | null;
-	document: deviceSettingsJson;
-	settings: DeviceSettingsByPlatform[AppSource] | null;
+	/** Raw `device_settings.settings` JSONB from Supabase. */
+	settingsJson: NonNullable<DeviceSettings["settings"]>;
+	settings: DeviceSettingsByPlatform[Platforms] | null;
 	loaded: boolean;
 	error: string | null;
-	initialize: (deviceId: number, platform: AppSource, supabaseClient: SupabaseClient) => Promise<void>;
+	initialize: (deviceId: number, platform: Platforms) => Promise<void>;
 	reloadSettings: () => Promise<void>;
-	updateSettings: (patch: Partial<DeviceSettingsByPlatform[AppSource]>) => Promise<void>;
+	updateSettings: (patch: Partial<DeviceSettingsByPlatform[Platforms]>) => Promise<void>;
 	cleanup: () => void;
 }
 
@@ -118,109 +98,53 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				setSupabaseClient: (client) => set({ supabaseClient: client }),
 				platform: null,
 				deviceId: null,
-				document: {},
+				settingsJson: {},
 				settings: null,
 				loaded: false,
 				error: null,
 
 				reloadSettings: async () => {
 					const { deviceId, platform, supabaseClient } = get();
-					if (!deviceId || !platform) return;
-
-					const { data, error } = await supabaseClient
-						.from("device_settings")
-						.select("settings")
-						.eq("device_id", deviceId)
-						.maybeSingle();
-
-					if (error) {
-						console.warn("[DeviceSettingsStore] reload failed:", error.message);
-						set({ error: error.message });
-						return;
-					}
-
-					const document = deviceSettingsSchema.parse(data?.settings ?? {});
+					if (!deviceId || !platform || !isSettingsPlatform(platform)) return;
+					const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+					const settingsJson = deviceSettingsSchema.parse(row?.settings ?? {});
 					set({
-						document,
-						settings: parsePlatformSettings(platform, document[platform]),
+						settingsJson,
+						settings: mergeDefaultAndCloudSettings(
+							platform,
+							settingsJson[platform],
+						) as DeviceSettingsByPlatform[Platforms],
 						loaded: true,
 						error: null,
 					});
 				},
 
-				initialize: async (deviceId, platform, supabaseClient) => {
+				initialize: async (deviceId, platform) => {
 					set({ deviceId, platform, error: null });
-
-					try {
-						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-						const document = deviceSettingsSchema.parse(row?.settings ?? {});
-						set({
-							document,
-							settings: parsePlatformSettings(platform, document[platform]),
-							loaded: true,
-							error: null,
-						});
-					} catch (err) {
-						const message =
-							err instanceof ZodError
-								? err.issues.map((issue) => issue.message).join(" ")
-								: err instanceof Error
-									? err.message
-									: "Failed to load settings";
-						console.warn("[DeviceSettingsStore] initialize failed:", message);
-						set({
-							document: {},
-							settings: fetchDefaultSettingsByPlatform(platform),
-							loaded: true,
-							error: message,
-						});
-					}
+					subscribeDeviceSettings(get().supabaseClient, deviceId, () => {
+						void get().reloadSettings();
+					});
+					await get().reloadSettings();
 				},
 
 				updateSettings: async (patch) => {
-					const { deviceId, platform, document, settings } = get();
-					if (!deviceId || !platform || settings == null) return;
-
-					let next: DeviceSettingsByPlatform[AppSource];
-					try {
-						if (platform === "kitchen_display") {
-							next = mergeKdsSettings(
-								settings as KdsDeviceSettings,
-								patch as Partial<KdsDeviceSettings>,
-							);
-						} else {
-							next = platformSchemas[platform].parse({
-								...settings,
-								...patch,
-							}) as DeviceSettingsByPlatform[AppSource];
-						}
-					} catch (err) {
-						const message =
-							err instanceof ZodError
-								? err.issues.map((issue) => issue.message).join(" ")
-								: err instanceof Error
-									? err.message
-									: "Invalid settings";
-						console.warn("[DeviceSettingsStore] validation failed:", message);
-						set({ error: message });
-						throw new Error(message);
-					}
-
-					const payload = { ...document, [platform]: next };
-
-					const { error } = await get().supabaseClient
-						.from("device_settings")
-						.upsert({ device_id: deviceId, settings: payload }, { onConflict: "device_id" });
-
-					if (error) {
-						console.warn("[DeviceSettingsStore] write failed:", error.message);
-						set({ error: error.message });
-						return;
-					}
-
+					const { deviceId, platform, supabaseClient } = get();
+					if (!deviceId || !platform || !isSettingsPlatform(platform)) return;
+					const nextPlatform = platformSchemas[platform].parse(patch);
+					const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+					const saved = await updateSettingsByDeviceId(
+						deviceId,
+						row,
+						{ ...get().settingsJson, [platform]: nextPlatform },
+						supabaseClient,
+					);
+					const settingsJson = deviceSettingsSchema.parse(saved.settings ?? {});
 					set({
-						document: deviceSettingsSchema.parse(payload),
-						settings: next,
+						settingsJson,
+						settings: mergeDefaultAndCloudSettings(
+							platform,
+							settingsJson[platform],
+						) as DeviceSettingsByPlatform[Platforms],
 						error: null,
 					});
 				},
@@ -230,7 +154,7 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 					set({
 						platform: null,
 						deviceId: null,
-						document: {},
+						settingsJson: {},
 						settings: null,
 						loaded: false,
 						error: null,
@@ -239,12 +163,12 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 			}),
 			{
 				name: "zorgo-device-settings-store",
-				partialize: ({ deviceId, platform, document }) => ({
+				storage: createJSONStorage(() => persistStorage),
+				partialize: ({ deviceId, platform, settingsJson }) => ({
 					deviceId,
 					platform,
-					document,
+					settingsJson,
 				}),
-				storage: createJSONStorage(() => persistStorage),
 			},
 		),
 		{ name: "DeviceSettingsStore" },

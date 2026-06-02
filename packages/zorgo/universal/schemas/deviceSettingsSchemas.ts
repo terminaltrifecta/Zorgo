@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AppSource, deviceSettingsJson, JsonValue } from "../interfaces";
+import type { Platforms, deviceSettingsJson, JsonValue } from "../interfaces";
 
 const categoryFilterSchema = z
 	.union([
@@ -28,18 +28,6 @@ const categoryFilterSchema = z
 
 /** Sparse JSONB branches only — omit keys at default; never persist `null`. */
 export const kdsDeviceSettingsSchema = z.object({
-	printing: z
-		.object({
-			autoPrint: z.boolean().default(true),
-			printSize: z
-				.number()
-				.int()
-				.min(8, "Print size must be at least 8")
-				.max(24, "Print size must be 24 or less")
-				.default(12),
-			printerIndex: z.number().int().min(0).default(0),
-		})
-		.prefault({}),
 	sounds: z
 		.object({
 			orderChimeEnabled: z.boolean().default(true),
@@ -62,9 +50,9 @@ export type PosDeviceSettings = z.infer<typeof posDeviceSettingsSchema>;
 export const kioskDeviceSettingsSchema = z.object({}).prefault({});
 export type KioskDeviceSettings = z.infer<typeof kioskDeviceSettingsSchema>;
 
-/** Per-platform settings keyed by {@link AppSource}. */
+/** Per-platform settings keyed by {@link Platforms}. */
 export type DeviceSettingsByPlatform = {
-	[K in AppSource]: K extends "kitchen_display"
+	[K in Platforms]: K extends Platforms.KitchenDisplay
 		? KdsDeviceSettings
 		: K extends "pos"
 			? PosDeviceSettings
@@ -73,7 +61,6 @@ export type DeviceSettingsByPlatform = {
 
 const jsonValueSchema: z.ZodType<JsonValue> = z.json();
 
-/** Runtime parse for {@link deviceSettingsJson} (type lives in interfaces). */
 export const deviceSettingsSchema: z.ZodType<deviceSettingsJson> = z.object({
 	kitchen_display: jsonValueSchema.optional(),
 	pos: jsonValueSchema.optional(),

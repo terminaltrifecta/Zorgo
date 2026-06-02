@@ -14,9 +14,6 @@ export function useOrderModificationChime(
 
 	useEffect(() => {
 		if (!enabled) return;
-		if (typeof window !== 'undefined' && localStorage.getItem('changeMadeChime') === 'false') {
-			return;
-		}
 
 		for (const [idStr, { at }] of Object.entries(orderModifications)) {
 			const id = Number(idStr);

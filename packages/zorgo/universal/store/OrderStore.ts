@@ -108,6 +108,8 @@ interface OrderState {
 	/** KDS: transient highlight after POS edit; expires ~8s. */
 	orderModifications: Record<number, OrderModificationHighlight>;
 	addOrders: (orders: Order[]) => void;
+	/** KDS bump — sets KITCHEN_DONE and removes the card from the board. */
+	kitchenComplete: (order_id: number) => Promise<void>;
 	updateOrder: (order: Order) => void;
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
@@ -332,16 +334,24 @@ const useOrderStore = create<OrderState>()(
 
 					addOrders: (orders: Order[]) =>
 						set((state) => {
-							// only allow pos orders of any type OR paid/completed orders of !pos types
-							const filteredOrders = orders.filter(
-								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2
+							const filteredOrders = orders.filter((o) =>
+								keepForMode(state.mode, o),
 							);
+							const touchedIds = new Set(orders.map((o) => o.order_id));
+							const nextOrderIds = new Set([
+								...state.orders
+									.filter((o) => !touchedIds.has(o.order_id))
+									.map((o) => o.order_id),
+								...filteredOrders.map((o) => o.order_id),
+							]);
+							const evictIds = Object.keys(state.orderModifications)
+								.map(Number)
+								.filter((id) => !nextOrderIds.has(id));
+
 							for (const id of evictIds) {
 								clearModificationTimer(id);
 								delete state.orderModifications[id];
 							}
-							const filteredOrders = orders.filter((o) => keepForMode(state.mode, o));
-							const mergeIds = new Set(filteredOrders.map((o) => o.order_id));
 
 							if (state.mode === "kitchen") {
 								for (const incoming of filteredOrders) {
@@ -360,7 +370,7 @@ const useOrderStore = create<OrderState>()(
 							}
 
 							state.orders = [
-								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
+								...state.orders.filter((o) => !touchedIds.has(o.order_id)),
 								...filteredOrders,
 							];
 						}),

@@ -4,6 +4,16 @@
 
 import { isTauri } from '@tauri-apps/api/core';
 import {
+	createActivationRequest,
+	getActivationStatus,
+	fetchDeviceCredentials,
+	generateDeviceSecret,
+	sha256Hex,
+	type DeviceActivationState,
+	type DeviceActivationStatus,
+	type DeviceCredentialsResponse,
+} from '@zorgo/universal/utils/deviceAuth';
+import {
 	createDeviceAuthStorage,
 	type SecureStorage,
 } from '@zorgo/universal/utils/deviceAuthStorage';
@@ -18,7 +28,7 @@ export {
 	type DeviceActivationState,
 	type DeviceActivationStatus,
 	type DeviceCredentialsResponse,
-} from '@zorgo/universal/utils/deviceAuth';
+};
 
 const DEVICE_UUID_KEY = 'zorgo.kds.device_uuid';
 const TAURI_SECRETS_PATH = 'kds-device-secrets.json';
