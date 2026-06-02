@@ -41,7 +41,7 @@ export default function Settings() {
   const saved = useKdsDeviceSettings();
   const loaded = DeviceSettingsStore((s) => s.loaded);
   const storeError = DeviceSettingsStore((s) => s.error);
-  const updateSettings = DeviceSettingsStore((s) => s.updateSettings);
+ //  const updateSettings = DeviceSettingsStore((s) => s.updateSettings);
   const menuFranchiseId = MenuStore((s) => s.franchiseId);
   const lastMenuUpdate = MenuStore((s) => s.lastUpdatedAt);
   const categories = MenuStore((s) => s.categories).filter((c) => c.category_id > 0);
@@ -89,12 +89,9 @@ export default function Settings() {
     setSaving(true);
     setSaveError(null);
     try {
-      await updateSettings(draft);
-      userEditedRef.current = false;
+    console.log("saving settings", saved);
     } catch (err) {
-      setSaveError(formatValidationError(err));
     } finally {
-      setSaving(false);
     }
   };
 
@@ -144,51 +141,8 @@ export default function Settings() {
           </div>
         ) : null}
 
-        <SectionCard title="Printing">
-          <Row
-            label="Auto Print"
-            right={
-              <Toggle
-                checked={printing.autoPrint}
-                onChange={(v) => patchDraft({ printing: { ...printing, autoPrint: v } })}
-              />
-            }
-          />
-          <Row
-            label="Print Size"
-            right={
-              <input
-                type="number"
-                value={printing.printSize}
-                onChange={(e) =>
-                  patchDraft({
-                    printing: { ...printing, printSize: parseInt(e.target.value, 10) || 12 },
-                  })
-                }
-                className="w-20 h-10 text-center text-base font-semibold bg-darkerBg border border-white/10 rounded-lg text-white tabular-nums"
-              />
-            }
-          />
-        </SectionCard>
-
-        <SectionCard title="Printer">
-          {printers.map((p, i) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => patchDraft({ printing: { ...printing, printerIndex: i } })}
-              className="w-full text-left px-5 py-4 flex justify-between items-center hover:bg-white/[0.03] transition-colors"
-            >
-              <span className="text-base font-medium text-white/85">{p}</span>
-              <span
-                className={`text-sm font-medium ${i === printing.printerIndex ? 'text-emerald-400' : 'text-white/40'}`}
-              >
-                {i === printing.printerIndex ? 'Connected' : 'Not Connected'}
-              </span>
-            </button>
-          ))}
-        </SectionCard>
-
+    
+    
         <SectionCard title="Category filter">
           <div className="px-5 py-4 flex flex-wrap gap-2 border-b border-white/5">
             {(['include', 'exclude'] as const).map((mode) => {
@@ -274,18 +228,18 @@ export default function Settings() {
             right={
               <Toggle
                 checked={sounds.changeMadeChimeEnabled}
-                onChange={(v) => patchDraft({ sounds: { ...sounds, changeMadeChimeEnabled: v } })}
+                onChange={(v) => console.log(v)}
               />
             }
           />
           <Row
-            label={`Volume (${sounds.volume}%)`}
+            label={`Volume (${saved.sounds.volume}%)`}
             right={
               <input
                 type="range"
                 min={0}
                 max={100}
-                value={sounds.volume}
+                value={saved.sounds.volume}
                 onChange={(e) =>
                   patchDraft({ sounds: { ...sounds, volume: parseInt(e.target.value, 10) } })
                 }
@@ -297,10 +251,10 @@ export default function Settings() {
 
         <SectionCard title="Display">
           <Row
-            label={display.twoRowLayout ? 'Two Row' : 'One Row'}
+            label={saved.display.twoRowLayout ? 'Two Row' : 'One Row'}
             right={
               <Toggle
-                checked={display.twoRowLayout}
+                checked={saved.display.twoRowLayout}
                 onChange={(v) => patchDraft({ display: { twoRowLayout: v } })}
               />
             }

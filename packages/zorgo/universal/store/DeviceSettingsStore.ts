@@ -105,7 +105,6 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform) return;
 
-					const defaults = resolvePlatformSettings(platform, {});
 					const { data, error } = await supabaseClient
 						.from("device_settings")
 						.select("settings")

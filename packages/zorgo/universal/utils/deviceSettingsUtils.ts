@@ -101,17 +101,10 @@ function diffFromDefaults(current: unknown, defaults: unknown): unknown {
 }
 
 /** Validate and parse the full multi-platform document from the DB row. */
-export function readStoredDocument(raw: unknown): DeviceSettingsDocument {
-	return deviceSettingsDocumentSchema.parse(coalesceNulls(raw ?? {}));
-}
+
 
 /** Merge a sparse platform branch with zod defaults → full in-memory settings. */
-export function resolvePlatformSettings<P extends DeviceSettingsPlatform>(
-	platform: P,
-	sparseBranch?: unknown,
-): DeviceSettingsByPlatform[P] {
-	return schemas[platform].parse(coalesceNulls(sparseBranch ?? {})) as DeviceSettingsByPlatform[P];
-}
+
 
 /** Apply a partial UI update and re-validate through the platform schema. */
 export function applyPlatformPatch<P extends DeviceSettingsPlatform>(

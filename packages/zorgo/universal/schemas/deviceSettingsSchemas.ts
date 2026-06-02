@@ -32,24 +32,13 @@ const categoryFilterSchema = z
 	})
 	.optional();
 
+
 export const kdsDeviceSettingsSchema = z.object({
-	printing: z
-		.object({
-			autoPrint: z.boolean().default(true),
-			printSize: z
-				.number()
-				.int()
-				.min(8, "Print size must be at least 8")
-				.max(24, "Print size must be 24 or less")
-				.default(12),
-			printerIndex: z.number().int().min(0).default(0),
-		})
-		.prefault({}),
 	sounds: z
 		.object({
 			orderChimeEnabled: z.boolean().default(true),
-			changeMadeChimeEnabled: z.boolean().default(true),
-			volume: z.number().int().min(0).max(100).default(80),
+			chimeOnChangeToOrder: z.boolean().default(true),
+			volume: z.number().int().min(0).max(100).default(69),
 		})
 		.prefault({}),
 	display: z
@@ -57,7 +46,7 @@ export const kdsDeviceSettingsSchema = z.object({
 			twoRowLayout: z.boolean().default(false),
 		})
 		.prefault({}),
-	categoryFilter: categoryFilterSchema,
+	// categoryFilter: categoryFilterSchema,
 });
 export type KdsDeviceSettings = z.infer<typeof kdsDeviceSettingsSchema>;
 
