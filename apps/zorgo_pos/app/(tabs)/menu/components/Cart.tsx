@@ -1,15 +1,21 @@
 import "../../../../global.css";
 import { Text, View, FlatList } from "react-native";
+import { router, type Href } from "expo-router";
 import { useMemo } from "react";
 import { twMerge } from "tailwind-merge";
-import { CartStore, MenuStore, OrderItem } from "@zorgo/universal";
+import {
+	CartStore,
+	MenuStore,
+	OrderItem,
+	type Customer,
+} from "@zorgo/universal";
 import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
 import { getMenuItemByVariantId } from "@zorgo/universal/utils/menuUtils";
 import {
 	openEditItemModal,
 	openPromoCatalogModal,
 } from "../../../components/ModalMounter";
-import { Cart as CartIcon, NavArrowRight } from "iconoir-react-native";
+import { Cart as CartIcon, NavArrowRight, User } from "iconoir-react-native";
 import { ItemRow } from "./ItemRow";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
@@ -19,6 +25,7 @@ export default function Cart() {
 	const editingOrderId = CartStore((state) => state.workingOrder.order_id);
 	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const cartLocationId = CartStore((state) => state.workingOrder.location_id);
+	const customer = CartStore((state) => state.workingOrder.customer);
 
 	const promoDisplay = useMemo(
 		() =>
@@ -37,7 +44,10 @@ export default function Cart() {
 				CartStore.getState().updateItem({ ...item, quantity }, index)
 			}
 			onPress={() => {
-				const resolved = getMenuItemByVariantId(MenuStore.getState().items, item.item_id);
+				const resolved = getMenuItemByVariantId(
+					MenuStore.getState().items,
+					item.item_id,
+				);
 				if (resolved) {
 					openEditItemModal(resolved, item, index);
 					return;
@@ -90,16 +100,44 @@ export default function Cart() {
 				)}
 			</View>
 
-			{/* Promo + discount group */}
-			{cartItems.length > 0 ? (
-				<View className="mt-2 pt-3 border-t border-faintWhite">
+			<View className="mt-2 pt-3 border-t border-faintWhite">
+				<CustomerIndicatorButton customer={customer} />
+				{cartItems.length > 0 ? (
 					<PromoIndicatorButton
 						name={promoDisplay.name}
 						discount={promoDisplay.discount}
 					/>
-				</View>
-			) : null}
+				) : null}
+			</View>
 		</View>
+	);
+}
+function CustomerIndicatorButton({ customer }: { customer?: Customer }) {
+	const displayName =
+		customer?.customer_id && customer.customer_id !== 0
+			? `${customer.first_name ?? ""} ${customer.last_name ?? ""}`.trim()
+			: "Guest";
+
+	return (
+		<AnimatedButton
+			className="flex-row items-center justify-between px-1 py-0.5"
+			onPress={() => router.push("/customer-catalog?mode=mid-order" as Href)}>
+			<View className="flex-row items-center gap-2">
+				<User
+					width={14}
+					height={14}
+					color="rgba(255,255,255,0.5)"
+					strokeWidth={2}
+				/>
+				<Text className="text-sm font-semibold text-white">{displayName}</Text>
+			</View>
+			<NavArrowRight
+				width={14}
+				height={14}
+				color="rgba(255,255,255,0.3)"
+				strokeWidth={2}
+			/>
+		</AnimatedButton>
 	);
 }
 

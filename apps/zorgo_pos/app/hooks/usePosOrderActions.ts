@@ -2,10 +2,8 @@ import { useCallback, useState } from "react";
 import { Href, router } from "expo-router";
 import { CartStore, API_BASE_URL } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import type { Order } from "@zorgo/universal";
 import { getAuthHeaders } from "@zorgo/universal/utils/misc";
-import { openPhoneInputModal } from "../components/ModalMounter";
 
 export function usePosOrderActions() {
     const itemCount = CartStore((state) => state.workingOrder.items.length);
@@ -13,7 +11,6 @@ export function usePosOrderActions() {
     const commitPosOrderModification = useOrderStore(
         (state) => state.commitPosOrderModification,
     );
-    const closeModal = useModalStore((state) => state.close);
 
     const [isCreatingOrder, setIsCreatingOrder] = useState(false);
     const [isSavingModification, setIsSavingModification] = useState(false);
@@ -48,22 +45,13 @@ export function usePosOrderActions() {
 
         const currentCustomer = CartStore.getState().workingOrder.customer;
         if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
-            openPhoneInputModal(
-                (c) => {
-                    CartStore.getState().setCustomer(c);
-                    closeModal();
-                    proceedToAddOrder();
-                },
-                () => {
-                    closeModal();
-                    proceedToAddOrder();
-                },
+            CartStore.getState().setCustomer(
+                CartStore.getState().getAnonCustomer(),
             );
-            return;
         }
 
         proceedToAddOrder();
-    }, [itemCount, closeModal, proceedToAddOrder]);
+    }, [itemCount, proceedToAddOrder]);
 
     const handleAddOrderAndPay = useCallback(async () => {
         if (itemCount === 0) {
@@ -75,22 +63,12 @@ export function usePosOrderActions() {
 
         const currentCustomer = CartStore.getState().workingOrder.customer;
         if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
-            openPhoneInputModal(
-                (c) => {
-                    CartStore.getState().setCustomer(c);
-                    closeModal();
-                    proceedToPayment();
-                },
-                () => {
-                    closeModal();
-                    proceedToPayment();
-                },
-            );
+            router.push("/customer-catalog?mode=checkout" as Href);
             return;
         }
 
         proceedToPayment();
-    }, [itemCount, closeModal, proceedToPayment]);
+    }, [itemCount, proceedToPayment]);
 
     const saveModifiedOrder = useCallback(
         async (): Promise<{ order: Order; diff: Order }> => {

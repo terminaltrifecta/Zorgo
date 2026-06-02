@@ -10,17 +10,14 @@ import {
 	type ModalInstance,
 } from "@zorgo/universal/store/ModalStore";
 import ItemCustomizationModal from "./modals/ItemCustomizationModal";
-import ConfirmationModal, {
-	ConfirmationModalProps,
-} from "./modals/ConfirmationModal";
+import ConfirmationModal from "./modals/ConfirmationModal";
 import PromoCatalogModal, {
 	PromoCatalogModalProps,
 } from "./modals/PromoCatalogModal";
-import { MenuItem, OrderItem, Customer, Promotion } from "@zorgo/universal/interfaces";
+import { MenuItem, OrderItem, Promotion } from "@zorgo/universal/interfaces";
+import type { ConfirmationModalProps } from "@zorgo/universal/types/props";
 import Receipt from "@zorgo/native/components/Receipt";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
-import PhoneInputModal from "./modals/PhoneInputModal";
-import NameInputModal from "./modals/NameInputModal";
 import NewOrderModal from "./modals/NewOrderModal";
 import {
 	CartStore,
@@ -109,14 +106,6 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	CUSTOM_AMOUNT_MODAL: {
 		title: "Enter Amount",
 		Component: CustomAmountInputModal,
-	},
-	PHONE_INPUT_MODAL: {
-		title: "Customer Phone",
-		Component: PhoneInputModal,
-	},
-	NAME_INPUT_MODAL: {
-		title: "Customer Name",
-		Component: NameInputModal,
 	},
 	ORDER_INFO: {
 		Component: OrderInfoContent,
@@ -223,16 +212,6 @@ export function openCustomAmountModal(
 	});
 }
 
-export function openPhoneInputModal(
-	onComplete: (customer: Customer) => void,
-	onClose?: () => void,
-) {
-	useModalStore.getState().openModal({
-		type: "PHONE_INPUT_MODAL",
-		props: { onComplete, onClose },
-	});
-}
-
 export function openNewOrderModal(
 	onConfirm: () => void,
 	options?: {
@@ -246,15 +225,6 @@ export function openNewOrderModal(
 	});
 }
 
-export function openNameInputModal(
-	phone: string,
-	onComplete: (customer: Customer) => void,
-) {
-	useModalStore.getState().openModal({
-		type: "NAME_INPUT_MODAL",
-		props: { phone, onComplete },
-	});
-}
 
 export function openConfirmationModal(props: ConfirmationModalProps) {
 	useModalStore.getState().openModal({
