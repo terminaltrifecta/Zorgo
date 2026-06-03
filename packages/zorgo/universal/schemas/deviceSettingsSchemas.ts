@@ -50,19 +50,3 @@ export type PosDeviceSettings = z.infer<typeof posDeviceSettingsSchema>;
 export const kioskDeviceSettingsSchema = z.object({}).prefault({});
 export type KioskDeviceSettings = z.infer<typeof kioskDeviceSettingsSchema>;
 
-/** Per-platform settings keyed by {@link Platforms}. */
-export type DeviceSettingsByPlatform = {
-	[K in Platforms]: K extends Platforms.KitchenDisplay
-		? KdsDeviceSettings
-		: K extends "pos"
-			? PosDeviceSettings
-			: KioskDeviceSettings;
-};
-
-const jsonValueSchema: z.ZodType<JsonValue> = z.json();
-
-export const deviceSettingsSchema: z.ZodType<deviceSettingsJson> = z.object({
-	kitchen_display: jsonValueSchema.optional(),
-	pos: jsonValueSchema.optional(),
-	kiosk: jsonValueSchema.optional(),
-});

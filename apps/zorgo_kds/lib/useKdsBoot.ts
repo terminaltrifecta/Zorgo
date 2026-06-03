@@ -318,7 +318,6 @@ export function useKdsBoot(): KdsBoot {
 		});
 		LogStore.getState().startHeartbeat(() => ({ healthChecks: [] }));
 		void OrderStore.getState().start(device.location_id, 'kitchen');
-		DeviceSettingsStore.getState().setSupabaseClient(supabase);
 		void DeviceSettingsStore.getState().initialize(device.device_id, 'kitchen_display');
 
 		void (async () => {
