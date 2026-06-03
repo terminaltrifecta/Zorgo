@@ -1,0 +1,27 @@
+meta {
+  name: 03 Amigos 14 Mile Customer 242
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/simultaneous-suggestions-and-component-edits
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Zorgo-Api-Key: {{zorgo_api_key}}
+}
+
+body:json {
+  {
+    "customerId": 242,
+    "locationId": 2,
+    "topK": 5,
+    "componentTopK": 3,
+    "currentModificationsByItem": {},
+    "seed": 1003
+  }
+}

@@ -47,9 +47,14 @@ def train_model_128(
     density_epochs: int = 15,
     objective: str = "choice",
     output_path: str | None = None,
+    recommendation_temperature: float = 4.0,
 ):
     training_data = grab_training_data_128(metadata_dim=metadata_dim, device=device)
-    config = build_model_config_128(metadata_dim=metadata_dim, device=device)
+    config = build_model_config_128(
+        metadata_dim=metadata_dim,
+        device=device,
+        recommendation_temperature=recommendation_temperature,
+    )
     model = create_model(training_data, config)
     pretrain_history = pretrain_content_encoder(model, training_data, epochs=pretrain_epochs)
     training_history = train_recommender(
@@ -88,6 +93,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--density-epochs", type=int, default=15)
     parser.add_argument("--objective", default="choice", choices=["bpr", "choice"])
     parser.add_argument("--output-path", default="")
+    parser.add_argument("--recommendation-temperature", type=float, default=4.0)
     return parser.parse_args()
 
 
@@ -101,5 +107,6 @@ if __name__ == "__main__":
         density_epochs=args.density_epochs,
         objective=args.objective,
         output_path=args.output_path or None,
+        recommendation_temperature=args.recommendation_temperature,
     )
     print(json.dumps(summary, indent=2))
