@@ -21,74 +21,160 @@ import { useDebounce } from "../hooks/useDebounce";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { NavArrowLeft } from "iconoir-react-native";
 import InputFields from "./components/inputFields";
-import SearchResults from "./components/searchResults";
+import CustomerList from "./components/customerList";
 import PastOrderCard from "./components/pastOrderCard";
 import CatalogFooter from "./components/catalogFooter";
+import useCustomerCatalogStore from "./customerCatalogStore";
 import { twMerge } from "tailwind-merge";
 
 export default function CustomerCatalog() {
 	const { mode } = useLocalSearchParams<{ mode: "mid-order" | "checkout" }>();
 	const createPosOrder = useOrderStore((state) => state.createPosOrder);
 
-	const [nameInput, setNameInput] = useState("");
-	const [phoneInput, setPhoneInput] = useState("");
-	const [emailInput, setEmailInput] = useState("");
-	const [results, setResults] = useState<Customer[]>([]);
-	const [selected, setSelected] = useState<Customer | null>(null);
-	const [pastOrders, setPastOrders] = useState<Order[]>([]);
+	const nameInput = useCustomerCatalogStore((state) => state.nameInput);
+	const phoneInput = useCustomerCatalogStore((state) => state.phoneInput);
+	const emailInput = useCustomerCatalogStore((state) => state.emailInput);
+	const customers = useCustomerCatalogStore((state) => state.customers);
+	const selected = useCustomerCatalogStore((state) => state.selected);
+	const pastOrdersByCustomerId = useCustomerCatalogStore(
+		(state) => state.pastOrdersByCustomerId,
+	);
+	const loadingPastOrdersFor = useCustomerCatalogStore(
+		(state) => state.loadingPastOrdersFor,
+	);
+	const setNameInput = useCustomerCatalogStore((state) => state.setNameInput);
+	const setPhoneInput = useCustomerCatalogStore((state) => state.setPhoneInput);
+	const setEmailInput = useCustomerCatalogStore((state) => state.setEmailInput);
+	const setCustomers = useCustomerCatalogStore((state) => state.setCustomers);
+	const setLastSearchKey = useCustomerCatalogStore(
+		(state) => state.setLastSearchKey,
+	);
+	const setSelected = useCustomerCatalogStore((state) => state.setSelected);
+	const clearSelection = useCustomerCatalogStore((state) => state.clearSelection);
+	const setPastOrders = useCustomerCatalogStore((state) => state.setPastOrders);
+	const setLoadingPastOrdersFor = useCustomerCatalogStore(
+		(state) => state.setLoadingPastOrdersFor,
+	);
+	const hydrateFromCartCustomer = useCustomerCatalogStore(
+		(state) => state.hydrateFromCartCustomer,
+	);
+
 	const [isSearching, setIsSearching] = useState(false);
-	const [isPastLoading, setIsPastLoading] = useState(false);
 	const [isProceeding, setIsProceeding] = useState(false);
 
 	const nameRef = useRef<TextInput>(null);
 	const phoneRef = useRef<TextInput>(null);
 
-	const debouncedSearch = useDebounce(nameInput + phoneInput + emailInput, 150);
-	const showTwoCol = selected !== null;
-	const franchiseId = useLocationStore((state) => state.franchiseId);
+	const debouncedSearchKey = useDebounce(
+		nameInput + phoneInput + emailInput,
+		150,
+	);
+
+	const location = useLocationStore((state) => state.selectedLocation);
+	const franchiseId =
+		location?.franchise_id ?? useLocationStore((state) => state.franchiseId);
+
+	const pastOrders =
+		selected?.customer_id != null
+			? (pastOrdersByCustomerId[selected.customer_id] ?? [])
+			: [];
+	const isPastLoading =
+		selected?.customer_id != null &&
+		loadingPastOrdersFor === selected.customer_id &&
+		pastOrders.length === 0;
 
 	useEffect(() => {
-		if (
-			nameInput.length >= 2 ||
-			phoneInput.length >= 2 ||
-			emailInput.length >= 2
-		) {
+		const state = useCustomerCatalogStore.getState();
+		const hasSession =
+			state.selected != null ||
+			state.nameInput.length > 0 ||
+			state.phoneInput.length > 0 ||
+			state.emailInput.length > 0 ||
+			state.customers.length > 0;
+
+		if (hasSession) return;
+
+		const cartCustomer = CartStore.getState().workingOrder.customer;
+		if (cartCustomer?.customer_id && cartCustomer.customer_id !== 0) {
+			hydrateFromCartCustomer(cartCustomer);
+		}
+	}, [hydrateFromCartCustomer]);
+
+	useEffect(() => {
+		let cancelled = false;
+
+		const search = async () => {
+			const {
+				nameInput: name,
+				phoneInput: phone,
+				emailInput: email,
+				lastSearchKey,
+				customers: cachedCustomers,
+			} = useCustomerCatalogStore.getState();
+
+			if (name.length < 2 && phone.length < 2 && email.length < 2) {
+				setCustomers([]);
+				setLastSearchKey("");
+				setIsSearching(false);
+				return;
+			}
+
+			const searchKey = name + phone + email;
+			if (searchKey === lastSearchKey && cachedCustomers.length > 0) {
+				setIsSearching(false);
+				return;
+			}
+
 			setIsSearching(true);
-			searchCustomers({
-				firstName: nameInput,
-				phone: phoneInput,
-				email: emailInput,
-			})
-				.then((r) => {
-					setResults(r);
-					setIsSearching(false);
-				})
-				.catch(() => setIsSearching(false));
-		} else {
-			setResults([]);
-		}
-	}, [debouncedSearch, nameInput, phoneInput, emailInput]);
 
-	const clearSelection = useCallback(() => {
-		setSelected(null);
-		setPastOrders([]);
-	}, []);
+			const foundCustomers = await searchCustomers({
+				name,
+				phone,
+				email,
+			});
 
-	const loadPastOrders = useCallback(async (customerId: number) => {
-		setIsPastLoading(true);
+			if (cancelled) return;
 
-		if (!franchiseId) {
-			console.error("[loadPastOrders] No franchiseId found");
-			return;
-		}
+			setCustomers(foundCustomers);
+			setLastSearchKey(searchKey);
+			setIsSearching(false);
+		};
 
-		const orders = await getCustomerOrders(customerId, {
-			franchiseId: franchiseId,
-		});
+		void search();
 
-		setPastOrders(orders);
-		setIsPastLoading(false);
-	}, []);
+		return () => {
+			cancelled = true;
+		};
+	}, [debouncedSearchKey, setCustomers, setLastSearchKey]);
+
+	const loadPastOrders = useCallback(
+		async (customerId: number) => {
+			const { pastOrdersByCustomerId: cached, loadingPastOrdersFor: loadingFor } =
+				useCustomerCatalogStore.getState();
+			if (cached[customerId] || loadingFor === customerId) return;
+
+			setLoadingPastOrdersFor(customerId);
+			try {
+				if (!franchiseId) {
+					console.error("[loadPastOrders] No franchiseId found");
+					setPastOrders(customerId, []);
+					return;
+				}
+				const orders = await getCustomerOrders(customerId, {
+					franchiseId,
+				});
+				setPastOrders(customerId, orders);
+			} catch {
+				setPastOrders(customerId, []);
+			}
+		},
+		[franchiseId, setLoadingPastOrdersFor, setPastOrders],
+	);
+
+	useEffect(() => {
+		if (!selected?.customer_id || !franchiseId) return;
+		void loadPastOrders(selected.customer_id);
+	}, [selected?.customer_id, franchiseId, loadPastOrders]);
 
 	const onSelectCustomer = useCallback(
 		async (customer: Customer) => {
@@ -100,11 +186,9 @@ export default function CustomerCatalog() {
 			setSelected(customer);
 			if (customer.customer_id) {
 				await loadPastOrders(customer.customer_id);
-			} else {
-				setPastOrders([]);
 			}
 		},
-		[selected, clearSelection, loadPastOrders],
+		[selected, clearSelection, loadPastOrders, setSelected],
 	);
 
 	const commitAndProceed = useCallback(
@@ -190,6 +274,7 @@ export default function CustomerCatalog() {
 
 	const handleSkip = useCallback(async () => {
 		CartStore.getState().setCustomer(CartStore.getState().getAnonCustomer());
+		clearSelection();
 		if (mode === "mid-order") {
 			router.back();
 			return;
@@ -201,15 +286,21 @@ export default function CustomerCatalog() {
 		} finally {
 			setIsProceeding(false);
 		}
-	}, [mode, createPosOrder]);
+	}, [mode, createPosOrder, clearSelection]);
 
-	const applyReorder = useCallback((pastOrder: Order) => {
-		CartStore.getState().setCart({
-			...CartStore.getState().workingOrder,
-			items: pastOrder.items,
-		});
-		router.back();
-	}, []);
+	const applyReorder = useCallback(
+		(pastOrder: Order) => {
+			if (selected) {
+				CartStore.getState().setCustomer(selected);
+			}
+			CartStore.getState().setCart({
+				...CartStore.getState().workingOrder,
+				items: pastOrder.items,
+			});
+			router.back();
+		},
+		[selected],
+	);
 
 	const handleReorder = useCallback(
 		(pastOrder: Order) => {
@@ -250,15 +341,11 @@ export default function CustomerCatalog() {
 					</Pressable>
 					<Text className="text-2xl font-bold text-white">Customer</Text>
 				</View>
-				{selected ? (
-					<AnimatedButton
-						className="border-2 border-faintWhite rounded-xl px-4 py-2"
-						onPress={clearSelection}>
-						<Text className="text-base font-semibold text-white">Clear</Text>
-					</AnimatedButton>
-				) : (
-					<View className="w-[72px]" />
-				)}
+				<AnimatedButton
+					className="border-2 border-faintWhite rounded-xl px-4 py-2"
+					onPress={clearSelection}>
+					<Text className="text-base font-semibold text-white">Clear</Text>
+				</AnimatedButton>
 			</View>
 
 			<View className="flex-1 pb-24">
@@ -269,7 +356,7 @@ export default function CustomerCatalog() {
 					)}>
 					<View
 						className={twMerge(
-							"px-6 flex-col min-w-0",
+							"flex-1 px-6 flex-col min-w-0",
 							selected ? "w-2/3" : "w-full",
 						)}>
 						<InputFields
@@ -291,51 +378,49 @@ export default function CustomerCatalog() {
 							nameRef={nameRef}
 							phoneRef={phoneRef}
 						/>
-						{selected && (
-							<SearchResults
-								results={results}
-								isSearching={isSearching}
-								selected={selected}
-								onSelect={onSelectCustomer}
-								onDeselect={clearSelection}
-							/>
-						)}
+
+						<CustomerList
+							customers={customers}
+							isSearching={isSearching}
+							selected={selected}
+							onSelect={onSelectCustomer}
+							onDeselect={clearSelection}
+						/>
 					</View>
-					<View className="w-2/3 border-l border-faintWhite/20 px-5 min-w-0">
-						{selected && (
-							<>
-								<View className="mb-4 pt-2">
-									<Text className="text-white/40 text-xs font-semibold uppercase tracking-wide">
-										Past Orders
-									</Text>
-									<Text className="text-white text-lg font-bold mt-0.5">
-										{selected.first_name} {selected.last_name}
-									</Text>
-								</View>
-								{isPastLoading ? (
-									<ActivityIndicator color="white" style={{ marginTop: 24 }} />
-								) : pastOrders.length === 0 ? (
-									<Text className="text-white/30 text-sm mt-4">
-										No past orders found.
-									</Text>
-								) : (
-									<ScrollView showsVerticalScrollIndicator={false}>
-										{pastOrders.map((order) => (
-											<PastOrderCard
-												key={order.order_id}
-												order={order}
-												onReorder={() => handleReorder(order)}
-											/>
-										))}
-									</ScrollView>
-								)}
-							</>
-						)}
-					</View>
+					{selected && (
+						<View className="w-1/3 border-l border-faintWhite/20 px-5 min-w-0">
+							<View className="mb-4 pt-2">
+								<Text className="text-white/40 font-semibold tracking-wide">
+									Past Orders
+								</Text>
+								<Text className="text-white text-lg font-bold mt-0.5">
+									{selected.first_name} {selected.last_name}
+								</Text>
+							</View>
+							{isPastLoading ? (
+								<ActivityIndicator color="white" />
+							) : pastOrders.length === 0 ? (
+								<Text className="text-white/30 text-sm">
+									No past orders found.
+								</Text>
+							) : (
+								<ScrollView showsVerticalScrollIndicator={false}>
+									{pastOrders.map((order) => (
+										<PastOrderCard
+											key={order.order_id}
+											order={order}
+											onReorder={() => handleReorder(order)}
+										/>
+									))}
+								</ScrollView>
+							)}
+						</View>
+					)}
 				</View>
 			</View>
 
 			<CatalogFooter
+				mode={mode}
 				isProceeding={isProceeding}
 				onSkip={() => void handleSkip()}
 				onProceed={() => void handleProceed()}

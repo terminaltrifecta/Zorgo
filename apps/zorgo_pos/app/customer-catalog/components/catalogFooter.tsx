@@ -6,12 +6,14 @@ interface CatalogFooterProps {
 	isProceeding: boolean;
 	onSkip: () => void;
 	onProceed: () => void;
+	mode: "mid-order" | "checkout";
 }
 
 export default function CatalogFooter({
 	isProceeding,
 	onSkip,
 	onProceed,
+	mode
 }: CatalogFooterProps) {
 	return (
 		<View
@@ -34,7 +36,7 @@ export default function CatalogFooter({
 				{isProceeding ? (
 					<ActivityIndicator color="white" />
 				) : (
-					<Text className="text-white text-xl font-semibold">Proceed</Text>
+					<Text className="text-white text-xl font-semibold">{mode === "mid-order" ? "Set Customer" : "Proceed"}</Text>
 				)}
 			</AnimatedButton>
 		</View>

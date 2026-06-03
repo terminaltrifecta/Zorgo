@@ -9,6 +9,7 @@ const router = express.Router();
 const QuerySchema = z.object({
 	limit: z.coerce.number().int().min(1).max(100).default(50),
 	firstName: z.string().optional(),
+	lastName: z.string().optional(),
 	phone: z.string().optional(),
 	email: z.string().optional(),
 	// Express query params are strings; "true" → true, anything else → false
@@ -28,12 +29,13 @@ router.get(
 	"/",
 	async (req, res) => {
 		const auth = req.auth;
-		const { limit, firstName, phone, email, matchSelectedLocation } =
+		const { limit, firstName, lastName, phone, email, matchSelectedLocation } =
 			QuerySchema.parse(req.query);
 
 		// Build ILIKE-ready params: wrap in % for partial matching, null skips the filter.
 		// Phone: strip non-digits so "555-1234" matches "5551234" in the DB.
 		const firstNameIlike = firstName?.trim() ? `%${firstName.trim()}%` : null;
+		const lastNameIlike = lastName?.trim() ? `%${lastName.trim()}%` : null;
 		const phoneIlike = phone ? `%${phone.replace(/\D/g, "")}%` : null;
 		const emailIlike = email?.trim() ? `%${email.trim()}%` : null;
 
@@ -51,12 +53,13 @@ router.get(
 			FROM customers c
 			JOIN orders o ON o.customer_id = c.customer_id
 			WHERE o.location_id = ANY($1::int[])
-			  AND ($2::text IS NULL OR c.first_name ILIKE $2 OR c.last_name ILIKE $2)
-			  AND ($3::text IS NULL OR c.phone_number::text ILIKE $3)
-			  AND ($4::text IS NULL OR c.email ILIKE $4)
-			LIMIT $5
+			  AND ($2::text IS NULL OR c.first_name ILIKE $2)
+			  AND ($3::text IS NULL OR c.last_name ILIKE $3)
+			  AND ($4::text IS NULL OR c.phone_number::text ILIKE $4)
+			  AND ($5::text IS NULL OR c.email ILIKE $5)
+			LIMIT $6
 			`,
-			[locationIds, firstNameIlike, phoneIlike, emailIlike, limit],
+			[locationIds, firstNameIlike, lastNameIlike, phoneIlike, emailIlike, limit],
 		);
 
 		res.json({
