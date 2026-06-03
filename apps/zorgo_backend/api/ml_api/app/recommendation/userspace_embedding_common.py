@@ -22,7 +22,11 @@ try:
 except ImportError as exc:  # pragma: no cover - dependency presence is environment-specific.
     torch = None
     F = None
-    nn = None
+
+    class _MissingTorchNN:
+        Module = object
+
+    nn = _MissingTorchNN()
     _TORCH_IMPORT_ERROR = exc
 else:
     _TORCH_IMPORT_ERROR = None
@@ -60,7 +64,7 @@ TEXT_FRANCHISE_FIELDS = ("name", "description", "theme")
 
 
 def _require_torch() -> None:
-    if torch is None or F is None or nn is None:
+    if _TORCH_IMPORT_ERROR is not None or torch is None or F is None or not hasattr(nn, "Embedding"):
         raise ImportError(
             "PyTorch is required for the user-space embedding modules. "
             "Install it with `pip install torch`."
@@ -174,6 +178,7 @@ class ModelConfig:
     global_learning_rate: float = 5e-4
     online_learning_rate: float = 5e-3
     online_global_learning_rate: float = 1e-4
+    recommendation_temperature: float = 1.0
 
 
 class FoodspaceTwoTowerModel(nn.Module):
@@ -1207,6 +1212,12 @@ def _normalize_config_dict(config_dict: dict[str, Any], *, device: str) -> Model
     normalized = dict(config_dict)
     normalized["device"] = str(resolve_device(device))
     return ModelConfig(**normalized)
+
+
+def recommendation_probabilities(scores: Any, *, temperature: float = 1.0) -> Any:
+    _require_torch()
+    safe_temperature = max(float(temperature), 1e-6)
+    return F.softmax(scores / safe_temperature, dim=-1)
 
 
 def _build_dense_foodspace_tensor(

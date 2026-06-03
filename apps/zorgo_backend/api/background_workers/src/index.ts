@@ -9,6 +9,7 @@ import { startBoss, stopBoss } from "@zorgo/backend/messaging";
 import { registerFanOutWorker } from "./workers/fanOutWorker";
 import { registerSmsExecutorWorker } from "./workers/smsExecutorWorker";
 import { registerImageProcessingWorker } from "./workers/imageProcessingWorker";
+import { registerVectorEmbeddingWorker } from "./workers/vectorEmbeddingWorker";
 import { healthRouter } from "./health";
 
 const app = express();
@@ -77,7 +78,7 @@ async function main() {
 	await registerFanOutWorker();
 	await registerSmsExecutorWorker();
 	await registerImageProcessingWorker();
-
+	await registerVectorEmbeddingWorker();
 	startHttpServer();
 
 	console.log("[BACKGROUND_WORKERS] All workers registered.");

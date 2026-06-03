@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import random
 import sys
 import contextlib
@@ -66,6 +67,18 @@ TEXT_ITEM_FIELDS = ("name", "description", "status", "status_id", "price", "base
 TEXT_COMPONENT_FIELDS = ("name", "component_type_id", "serving_weight", "price_per_serving")
 TEXT_LOCATION_FIELDS = ("name", "location_name", "theme", "restaurant_type", "description", "address")
 TEXT_FRANCHISE_FIELDS = ("name", "description", "theme")
+LOCAL_TABLE_SNAPSHOT_DIR_ENV = "FOOD_RECOMMENDATION_TABLE_SNAPSHOT_DIR"
+USERSPACE_TRAINING_TABLES = (
+    "items",
+    "components",
+    "base_items",
+    "item_components",
+    "orders",
+    "order_items",
+    "order_item_components",
+    "locations",
+    "franchises",
+)
 
 
 def _require_torch() -> None:
@@ -183,6 +196,7 @@ class ModelConfig:
     global_learning_rate: float = 5e-4
     online_learning_rate: float = 5e-3
     online_global_learning_rate: float = 1e-4
+    recommendation_temperature: float = 1.0
 
 
 class FoodspaceTwoTowerModel(nn.Module):
@@ -285,6 +299,12 @@ class FoodspaceTwoTowerModel(nn.Module):
         torch.save(checkpoint, str(path))
 
 
+def recommendation_probabilities(scores: Any, *, temperature: float = 1.0) -> Any:
+    _require_torch()
+    safe_temperature = max(float(temperature), 1e-3)
+    return torch.softmax(scores / safe_temperature, dim=0)
+
+
 def _table_url(path: str) -> str:
     supabase_url, _ = _supabase_config()
     return f"{supabase_url}/rest/v1/{path.lstrip('/')}"
@@ -302,6 +322,147 @@ def _storage_bucket_url() -> str:
     return f"{supabase_url}/storage/v1/bucket"
 
 
+def _local_table_snapshot_dir() -> Path | None:
+    raw_path = os.getenv(LOCAL_TABLE_SNAPSHOT_DIR_ENV, "").strip()
+    if not raw_path:
+        return None
+    return Path(raw_path).expanduser()
+
+
+def _local_table_snapshot_path(table_name: str) -> Path | None:
+    snapshot_dir = _local_table_snapshot_dir()
+    if snapshot_dir is None:
+        return None
+    return snapshot_dir / f"{table_name}.json"
+
+
+def _load_local_table_rows(
+    table_name: str,
+    *,
+    allow_missing: bool,
+) -> list[dict[str, Any]]:
+    snapshot_path = _local_table_snapshot_path(table_name)
+    if snapshot_path is None:
+        raise FileNotFoundError("No local snapshot directory configured.")
+    if not snapshot_path.exists():
+        if allow_missing:
+            return []
+        raise FileNotFoundError(f"Missing local snapshot for `{table_name}` at {snapshot_path}")
+    payload = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    if not isinstance(payload, list):
+        raise RuntimeError(
+            f"Expected list payload in local snapshot for `{table_name}`, got {type(payload)!r}."
+        )
+    return [row for row in payload if isinstance(row, dict)]
+
+
+def _coerce_filter_like(reference_value: Any, raw_value: str) -> Any:
+    if reference_value is None:
+        return raw_value
+    if isinstance(reference_value, bool):
+        return raw_value.strip().lower() in {"true", "1", "yes"}
+    if isinstance(reference_value, int) and not isinstance(reference_value, bool):
+        try:
+            return int(raw_value)
+        except ValueError:
+            return raw_value
+    if isinstance(reference_value, float):
+        try:
+            return float(raw_value)
+        except ValueError:
+            return raw_value
+    return raw_value
+
+
+def _matches_local_filter(row: dict[str, Any], column: str, expression: Any) -> bool:
+    if column not in row:
+        return False
+    row_value = row.get(column)
+    if not isinstance(expression, str) or "." not in expression:
+        return row_value == expression
+
+    operator, raw_value = expression.split(".", 1)
+    normalized_operator = operator.strip().lower()
+
+    if normalized_operator == "in":
+        raw_items = raw_value.strip()
+        if raw_items.startswith("(") and raw_items.endswith(")"):
+            raw_items = raw_items[1:-1]
+        candidates = [
+            _coerce_filter_like(row_value, item.strip())
+            for item in raw_items.split(",")
+            if item.strip()
+        ]
+        return row_value in candidates
+
+    expected_value = _coerce_filter_like(row_value, raw_value)
+    if normalized_operator == "eq":
+        return row_value == expected_value
+    if normalized_operator == "neq":
+        return row_value != expected_value
+    if normalized_operator == "gt":
+        return row_value is not None and row_value > expected_value
+    if normalized_operator == "gte":
+        return row_value is not None and row_value >= expected_value
+    if normalized_operator == "lt":
+        return row_value is not None and row_value < expected_value
+    if normalized_operator == "lte":
+        return row_value is not None and row_value <= expected_value
+    raise ValueError(f"Unsupported local filter operator: {operator}")
+
+
+def _apply_local_filters(
+    rows: list[dict[str, Any]],
+    filters: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    if not filters:
+        return list(rows)
+    filtered_rows: list[dict[str, Any]] = []
+    for row in rows:
+        if all(_matches_local_filter(row, column, expression) for column, expression in filters.items()):
+            filtered_rows.append(row)
+    return filtered_rows
+
+
+def _sort_key_for_value(value: Any) -> tuple[int, Any]:
+    if value is None:
+        return (1, "")
+    if isinstance(value, (int, float, str)):
+        return (0, value)
+    return (0, str(value))
+
+
+def _apply_local_order(
+    rows: list[dict[str, Any]],
+    order: str | None,
+) -> list[dict[str, Any]]:
+    ordered_rows = list(rows)
+    if not order:
+        return ordered_rows
+    clauses = [clause.strip() for clause in order.split(",") if clause.strip()]
+    for clause in reversed(clauses):
+        field_name, _, direction = clause.partition(".")
+        descending = direction.strip().lower() == "desc"
+        ordered_rows.sort(
+            key=lambda row, current_field=field_name.strip(): _sort_key_for_value(row.get(current_field)),
+            reverse=descending,
+        )
+    return ordered_rows
+
+
+def _apply_local_select(
+    rows: list[dict[str, Any]],
+    select: str,
+) -> list[dict[str, Any]]:
+    if not select or select.strip() == "*":
+        return list(rows)
+    selected_fields = [field.strip() for field in select.split(",") if field.strip()]
+    projected_rows: list[dict[str, Any]] = []
+    for row in rows:
+        projected_rows.append({field: row.get(field) for field in selected_fields})
+    return projected_rows
+
+
 def fetch_table_rows(
     table_name: str,
     *,
@@ -311,6 +472,15 @@ def fetch_table_rows(
     page_size: int = DEFAULT_PAGE_SIZE,
     allow_missing: bool = False,
 ) -> list[dict[str, Any]]:
+    if _local_table_snapshot_dir() is not None:
+        snapshot_rows = _load_local_table_rows(
+            table_name,
+            allow_missing=allow_missing,
+        )
+        filtered_rows = _apply_local_filters(snapshot_rows, filters)
+        ordered_rows = _apply_local_order(filtered_rows, order)
+        return _apply_local_select(ordered_rows, select)
+
     _, api_key = _supabase_config()
     rows: list[dict[str, Any]] = []
     offset = 0
@@ -1197,6 +1367,7 @@ def serialize_training_summary(
         "embedding_dim": config.embedding_dim,
         "metadata_dim": config.metadata_dim,
         "device": str(training_data.device),
+        "recommendation_temperature": config.recommendation_temperature,
         "item_count": len(training_data.item_ids),
         "component_count": len(training_data.component_ids),
         "user_count": len(training_data.user_keys),
