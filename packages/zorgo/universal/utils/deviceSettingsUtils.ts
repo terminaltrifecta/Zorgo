@@ -3,13 +3,13 @@ import {
 	kioskDeviceSettingsSchema,
 	posDeviceSettingsSchema,
 } from "../schemas/deviceSettingsSchemas";
-import type { Platforms, deviceSettingsJson } from "../interfaces";
+import { Platforms, deviceSettingsJson } from "../interfaces";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const platformSchemas = {
-	kitchen_display: kdsDeviceSettingsSchema,
-	pos: posDeviceSettingsSchema,
-	kiosk: kioskDeviceSettingsSchema,
+	[Platforms.KitchenDisplay]: kdsDeviceSettingsSchema,
+	[Platforms.Pos]: posDeviceSettingsSchema,
+	[Platforms.Kiosk]: kioskDeviceSettingsSchema,
 } as const;
 
 export function fetchDefaultSettingsByPlatform(platform: Platforms) {
