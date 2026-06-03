@@ -849,10 +849,13 @@ export function mapOrderRow(orderRow: any): Order {
  */
 export async function getCustomerOrders(
 	customerId: number,
-	options?: { limit?: number },
+	options: { franchiseId: number; limit?: number },
 ): Promise<Order[]> {
-	const params = new URLSearchParams({ customerId: String(customerId) });
-	if (options?.limit != null) params.set("limit", String(options.limit));
+	const params = new URLSearchParams({
+		customerId: String(customerId),
+		franchiseId: String(options.franchiseId),
+	});
+	if (options.limit != null) params.set("limit", String(options.limit));
 
 	const res = await apiFetch(`/orders?${params}`);
 	if (!res.ok) return [];

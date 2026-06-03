@@ -18,7 +18,6 @@ import {
 	getStripeAccountIdForLocation,
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
-import { asyncRoute } from "../../lib/routeHelpers";
 import { refundChargeWithAmount } from "./refund";
 import { getLocationsForFranchise } from "@zorgo/universal";
 
@@ -28,20 +27,26 @@ const router = express.Router();
 // Returns recent orders for a customer, scoped to the caller's franchise.
 const GetOrdersSchema = z.object({
 	customerId: z.coerce.number().int().positive(),
-	locationId: z.coerce.number().int().positive().optional(),
+	franchiseId: z.coerce.number().int().positive(),
 	limit: z.coerce.number().int().min(1).max(50).default(3),
 });
 
 router.get(
 	"/",
-	asyncRoute(async (req, res) => {
-		const { customerId, locationId, limit } = GetOrdersSchema.parse(req.query);
+	async (req, res) => {
+		const { customerId, franchiseId, limit } = GetOrdersSchema.parse(req.query);
 		const auth = req.auth;
 
-		// Resolve which location IDs to scope to.
-		const locationIds = locationId
-			? [locationId]
-			: await getLocationsForFranchise(auth.franchiseIds[0]);
+		if (!auth.franchiseIds.includes(franchiseId)) {
+			res.status(403).json({ error: "Franchise not accessible" });
+			return;
+		}
+
+		const locationIds = await getLocationsForFranchise(franchiseId);
+		if (locationIds.length === 0) {
+			res.json({ orders: [] });
+			return;
+		}
 
 		const { data, error } = await supabase
 			.from("orders")
@@ -54,7 +59,7 @@ router.get(
 		if (error) throw error;
 
 		res.json({ orders: (data ?? []).map(mapOrderRow) });
-	}),
+	},
 );
 
 function setCors(res: express.Response) {

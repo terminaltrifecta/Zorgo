@@ -682,11 +682,17 @@ export const useLocationStore = create<LocationState>()(
 					}
 
 					const franchiseId =
-						get().selectedLocation?.franchise_id || franchises[0].franchise_id;
+						get().selectedLocation?.franchise_id ??
+						franchises[0]?.franchise_id;
+
+					if (franchiseId == null) {
+						set({ franchises, franchiseId: undefined });
+						return;
+					}
 
 					set({
-						franchiseId: franchiseId,
-						franchises: franchises,
+						franchiseId,
+						franchises,
 					});
 					if (get().logLevel <= 1) {
 						console.log(
@@ -762,6 +768,8 @@ export const useLocationStore = create<LocationState>()(
 			partialize: (state) => {
 				return {
 					selectedLocation: state.selectedLocation,
+					franchiseId:
+						state.franchiseId ?? state.selectedLocation?.franchise_id,
 					forceClose: state.forceClose,
 				};
 			},

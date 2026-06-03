@@ -1,7 +1,6 @@
 import express from "express";
 import { z } from "zod";
 import { getPool } from "../../lib/db";
-import { asyncRoute } from "../../lib/routeHelpers";
 import { supabase } from "../../lib/clients";
 import { getLocationsForFranchise } from "@zorgo/universal";
 
@@ -27,7 +26,7 @@ const QuerySchema = z.object({
  */
 router.get(
 	"/",
-	asyncRoute(async (req, res) => {
+	async (req, res) => {
 		const auth = req.auth;
 		const { limit, firstName, phone, email, matchSelectedLocation } =
 			QuerySchema.parse(req.query);
@@ -70,7 +69,7 @@ router.get(
 				allow_marketing: r.allow_marketing ?? false,
 			})),
 		});
-	}),
+	},
 );
 
 export default router;
