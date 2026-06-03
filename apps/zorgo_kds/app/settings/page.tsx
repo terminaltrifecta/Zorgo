@@ -56,12 +56,26 @@ export default function Settings() {
 	};
 
 	const toggleCategory = (categoryId: number) => {
-		const key = filterMode === 'include' ? 'includeCategoryIds' : 'excludeCategoryIds';
-		const list = filter[key];
-		const updated = list.includes(categoryId)
-			? list.filter((id) => id !== categoryId)
-			: [...list, categoryId];
-		patch({ categoryFilter: { ...filter, [key]: updated } });
+		const isInclude = filterMode === 'include';
+		const targetKey = isInclude ? 'includeCategoryIds' : 'excludeCategoryIds';
+		const oppositeKey = isInclude ? 'excludeCategoryIds' : 'includeCategoryIds';
+
+		const targetList = filter[targetKey] || [];
+		const oppositeList = filter[oppositeKey] || [];
+
+		const updatedTarget = targetList.includes(categoryId)
+			? targetList.filter((id) => id !== categoryId)
+			: [...targetList, categoryId];
+
+		const updatedOpposite = oppositeList.filter((id) => id !== categoryId);
+
+		patch({
+			categoryFilter: {
+				...filter,
+				[targetKey]: updatedTarget,
+				[oppositeKey]: updatedOpposite,
+			},
+		});
 	};
 
 	const save = async () => {

@@ -65,7 +65,7 @@ export const ORDER_STORE_CONSTANTS = {
 		items (
 			item_id, name, price,
 			base_items (
-				base_item_id, category_id,
+				base_item_id, category_id, name,
 				categories (category_id, name, is_catering)
 			)
 		),
@@ -74,7 +74,7 @@ export const ORDER_STORE_CONSTANTS = {
 			items (
 				item_id, name, price,
 				base_items (
-					base_item_id, category_id,
+					base_item_id, category_id, name,
 					categories (category_id, name, is_catering)
 				)
 			),

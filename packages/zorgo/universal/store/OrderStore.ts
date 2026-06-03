@@ -172,7 +172,9 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 		order_item_id: orderItemRow.order_item_id,
 		item_id: orderItemRow.item_id,
 		status: orderItemRow.status ?? undefined,
-		name: itemData?.name || "",
+		name: baseItems?.name && itemData?.name && baseItems.name !== itemData.name
+			? `${baseItems.name} (${itemData.name})`
+			: baseItems?.name || itemData?.name || "",
 		price: orderItemRow.price_at_order || itemData?.price,
 		quantity: orderItemRow.quantity,
 		base_item_id: itemData.base_items.base_item_id,

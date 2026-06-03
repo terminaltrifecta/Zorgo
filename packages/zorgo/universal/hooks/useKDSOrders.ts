@@ -18,17 +18,23 @@ export function useKdsOrders(): Order[] {
 
         if (!includeCategoryIds.length && !excludeCategoryIds.length) return orders;
 
-        return orders.filter(order => {
-          const itemCategoryIds = order.items
-            .map(i => i.category_id)
-            .filter((id): id is number => id != null);
+        return orders
+            .map(order => {
+                const filteredItems = order.items.filter(item => {
+                    const cid = item.category_id;
+                    if (cid == null) return true; // Keep items without a category
 
-          if (includeCategoryIds.length > 0) {
-            return itemCategoryIds.some(id => includeCategoryIds.includes(id));
-          }
+                    if (includeCategoryIds.length > 0) {
+                        return includeCategoryIds.includes(cid);
+                    }
+                    if (excludeCategoryIds.length > 0) {
+                        return !excludeCategoryIds.includes(cid);
+                    }
+                    return true;
+                });
 
-          if (!itemCategoryIds.length) return true;
-          return itemCategoryIds.some(id => !excludeCategoryIds.includes(id));
-        });
+                return { ...order, items: filteredItems };
+            })
+            .filter(order => order.items.length > 0);
     }, [allOrders, includeCategoryIds, excludeCategoryIds]);
   }
