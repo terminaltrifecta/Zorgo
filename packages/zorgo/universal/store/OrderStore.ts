@@ -32,66 +32,6 @@ import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
 
-const modificationTimers: Record<number, ReturnType<typeof setTimeout>> = {};
-
-const selectionFingerprint = (item: OrderItem): string =>
-	(item.selections ?? [])
-		.flatMap((rule) =>
-			(rule.selections ?? []).map(
-				(sel) => `${rule.rule_id}:${sel.type}:${sel.id}:${sel.quantity}`,
-			),
-		)
-		.sort()
-		.join(",");
-
-const itemsFingerprint = (items: OrderItem[]): string =>
-	(items ?? [])
-		.map(
-			(i) =>
-				`${i.order_item_id ?? "new"}:${i.status ?? ""}:${i.quantity}:${i.comments ?? ""}:${selectionFingerprint(i)}`,
-		)
-		.sort()
-		.join("|");
-
-const isKitchenOrderModified = (existing: Order, incoming: Order): boolean =>
-	(incoming.revision ?? 1) > (existing.revision ?? 1)
-	|| itemsFingerprint(incoming.items) !== itemsFingerprint(existing.items);
-
-const getNewItemIds = (existing: Order, incoming: Order): number[] => {
-	const seen = new Set(
-		(existing.items ?? [])
-			.map((i) => i.order_item_id)
-			.filter((id): id is number => id != null),
-	);
-	return (incoming.items ?? [])
-		.filter(
-			(i) =>
-				i.status !== "removed" &&
-				i.order_item_id != null &&
-				!seen.has(i.order_item_id),
-		)
-		.map((i) => i.order_item_id!);
-};
-
-/** Which surface the store is serving — controls visibility filter. */
-export type OrderStoreMode = "pos" | "kitchen";
-
-export type OrderModificationHighlight = { at: number; newItemIds: number[] };
-
-/** What stays in the store for a given mode. POS keeps its own orders + paid/done from any channel; kitchen keeps anything fired & not yet kitchen-done. */
-const keepForMode = (mode: OrderStoreMode, o: Order): boolean => {
-	const S = ORDER_STORE_CONSTANTS.ORDER_STATUS;
-	if (mode === "kitchen") {
-		return o.order_status === S.PREPARING
-			|| o.order_status === S.PAID
-			|| o.order_status === S.PARTIALLY_PAID;
-	}
-	return o.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID
-		|| o.order_status === S.PAID
-		|| o.order_status === S.COMPLETED
-		|| o.order_status === S.KITCHEN_DONE;
-};
-
 async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
 	const { data: { session } } = await client.auth.getSession();
 	if (!session) throw new Error("No auth session");
@@ -117,18 +57,12 @@ interface OrderState {
 	reconnectTimer: ReturnType<typeof setTimeout> | null;
 	startDate: Date | null;
 	endDate: Date | null;
-	/** Which surface this store instance is serving; default "pos". */
-	mode: OrderStoreMode;
-	/** KDS: transient highlight after POS edit; expires ~8s. */
-	orderModifications: Record<number, OrderModificationHighlight>;
 	addOrders: (orders: Order[]) => void;
-	/** KDS bump — sets KITCHEN_DONE and removes the card from the board. */
-	kitchenComplete: (order_id: number) => Promise<void>;
 	updateOrder: (order: Order) => void;
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
 	setDateRange: (start: Date, end: Date) => void;
-	start: (location_id: number, mode?: OrderStoreMode) => Promise<void>;
+	start: (location_id: number) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
 	orderListener: (location_id: number) => void;
@@ -237,7 +171,7 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 		name: itemData?.name || "",
 		price: orderItemRow.price_at_order || itemData?.price,
 		quantity: orderItemRow.quantity,
-		base_item_id: baseItems?.base_item_id,
+		base_item_id: itemData.base_items.base_item_id,
 		comments: orderItemRow.comments,
 		category_id: categories?.category_id,
 		category_name: categories?.name,
@@ -361,44 +295,18 @@ const useOrderStore = create<OrderState>()(
 					startDate: null,
 					endDate: null,
 					orders: [],
-					mode: "pos",
-					orderModifications: {},
 					orderListenerSubscribeStatus: null,
 					orderListenerSubscribeStatusAt: null,
 
 					addOrders: (orders: Order[]) => {
 						set((state) => {
-							const previousOrders = state.orders.map((o) => ({
-								...o,
-								items: o.items.map((item) => ({ ...item })),
-							}));
-							const filteredOrders = orders.filter((o) =>
-								keepForMode(state.mode, o),
+							// only allow pos orders of any type OR paid/completed orders of !pos types
+							const filteredOrders = orders.filter(
+								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2
 							);
-							const touchedIds = new Set(orders.map((o) => o.order_id));
-							const nextOrderIds = new Set([
-								...state.orders
-									.filter((o) => !touchedIds.has(o.order_id))
-									.map((o) => o.order_id),
-								...filteredOrders.map((o) => o.order_id),
-							]);
-							const evictIds = Object.keys(state.orderModifications)
-								.map(Number)
-								.filter((id) => !nextOrderIds.has(id));
-
-							for (const id of evictIds) {
-								clearModificationTimer(id);
-								delete state.orderModifications[id];
-							}
-
-							recordKitchenModifications(
-								state,
-								previousOrders,
-								filteredOrders,
-							);
-
+							const incomingIds = new Set(filteredOrders.map((o) => o.order_id));
 							state.orders = [
-								...state.orders.filter((o) => !touchedIds.has(o.order_id)),
+								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
 								...filteredOrders,
 							];
 						});
@@ -419,14 +327,11 @@ const useOrderStore = create<OrderState>()(
 							);
 						}),
 
-					clearOrders: () => {
-						clearAllOrderModifications();
-						set({ orders: [] });
-					},
+					clearOrders: () => set({ orders: [] }),
 
-				start: async (locationId: number, mode: OrderStoreMode = "pos") => {
+				start: async (locationId: number) => {
 					const generation = ++orderStoreStartGeneration;
-					set({ location_id: locationId, mode });
+					set({ location_id: locationId });
 					if (!locationId) return;
 
 					// Clear any stale poll interval from a previous start() call.
@@ -495,19 +400,12 @@ const useOrderStore = create<OrderState>()(
 							// Atomically replace orders in a single state update so the UI never
 							// sees an intermediate empty state (previously: clear then add).
 								set((state) => {
-									const previousOrders = state.orders.map((o) => ({
-										...o,
-										items: o.items.map((item) => ({ ...item })),
-									}));
-									const nextOrders = orders.filter((o: Order) =>
-										keepForMode(state.mode, o),
+									state.orders = orders.filter(
+										(o: Order) =>
+											o.method_id === 3 ||
+											o.order_status === 6 ||
+											o.order_status === 2,
 									);
-									recordKitchenModifications(
-										state,
-										previousOrders,
-										nextOrders,
-									);
-									state.orders = nextOrders;
 								});
 								syncTableAvailability(get().orders);
 						} catch (error) {
@@ -635,7 +533,6 @@ const useOrderStore = create<OrderState>()(
 					},
 
 				cleanup: () => {
-					clearAllOrderModifications();
 					const { channel, pollInterval, safetyRefetchTimer, reconnectTimer } = get();
 					if (pollInterval) {
 						clearInterval(pollInterval);
@@ -689,28 +586,6 @@ const useOrderStore = create<OrderState>()(
 							if (error instanceof Error) LogStore.getState().reportError(error);
 							// rollback
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
-						}
-					},
-
-					// KDS bump -> writes KITCHEN_DONE; drops card immediately; rolls back on error.
-					kitchenComplete: async (order_id: number) => {
-						const order = get().orders.find((o) => o.order_id === order_id);
-						if (!order) return;
-						const prev = order.order_status;
-						clearOrderModification(order_id);
-						set((state) => {
-							state.orders = state.orders.filter((o) => o.order_id !== order_id);
-						});
-						try {
-							const { error } = await get().supabaseClient
-								.from("orders")
-								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE })
-								.eq("order_id", order_id);
-							if (error) throw error;
-						} catch (error) {
-							console.error(error, "error kitchen-completing order");
-							if (error instanceof Error) LogStore.getState().reportError(error);
-							get().addOrders([{ ...order, order_status: prev }]);
 						}
 					},
 
@@ -943,80 +818,6 @@ const useOrderStore = create<OrderState>()(
 		),
 	),
 );
-
-/** Compare prior board snapshot to incoming rows; set KDS modification highlights. */
-function recordKitchenModifications(
-	draft: {
-		mode: OrderStoreMode;
-		orders: Order[];
-		orderModifications: Record<number, OrderModificationHighlight>;
-	},
-	previous: Order[],
-	incoming: Order[],
-) {
-	if (draft.mode !== "kitchen") return;
-
-	for (const order of incoming) {
-		const existing = previous.find((o) => o.order_id === order.order_id);
-		if (!existing) {
-			if ((order.revision ?? 1) > 1) {
-				draft.orderModifications[order.order_id] = {
-					at: Date.now(),
-					newItemIds: (order.items ?? [])
-						.filter(
-							(i) =>
-								i.status !== "removed" && i.order_item_id != null,
-						)
-						.map((i) => i.order_item_id!),
-				};
-				scheduleOrderModificationExpiry(order.order_id);
-			}
-			continue;
-		}
-		if (!isKitchenOrderModified(existing, order)) continue;
-		draft.orderModifications[order.order_id] = {
-			at: Date.now(),
-			newItemIds: getNewItemIds(existing, order),
-		};
-		scheduleOrderModificationExpiry(order.order_id);
-	}
-}
-
-function clearModificationTimer(orderId: number) {
-	const timer = modificationTimers[orderId];
-	if (!timer) return;
-	clearTimeout(timer);
-	delete modificationTimers[orderId];
-}
-
-function expireOrderModification(orderId: number) {
-	clearModificationTimer(orderId);
-	useOrderStore.setState((state) => {
-		delete state.orderModifications[orderId];
-	});
-}
-
-function scheduleOrderModificationExpiry(orderId: number) {
-	clearModificationTimer(orderId);
-	modificationTimers[orderId] = setTimeout(
-		() => expireOrderModification(orderId),
-		ORDER_STORE_CONSTANTS.MODIFICATION_HIGHLIGHT_MS,
-	);
-}
-
-function clearOrderModification(orderId: number) {
-	expireOrderModification(orderId);
-}
-
-function clearAllOrderModifications() {
-	for (const orderId of Object.keys(modificationTimers)) {
-		clearModificationTimer(Number(orderId));
-	}
-	useOrderStore.setState((state) => {
-		state.orderModifications = {};
-	});
-}
-
 export const useGetOrders = () => useOrderStore((state) => state.orders);
 // -----------------------------------------------------------------
 // Selectors / hooks
