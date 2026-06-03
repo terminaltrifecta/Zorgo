@@ -7,8 +7,9 @@ import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
 import DynamicFormShell, { DynamicFormValues } from "@/components/Form/Form"
-import CommentsField from "@/components/Form/_components/Comments"
-// 
+import { useStore } from "zustand"
+import { useFormStore } from "@zorgo/universal/store/FormStore"
+
 const CATERING_INCLUDED_ITEM_ID = 348
 
 export default function Catering() {
@@ -32,13 +33,34 @@ export default function Catering() {
             <Title title="Catering" image="/images/catering.png" />
 
             <div className="w-[90vw] mx-auto   p-6 md:p-10 space-y-10">
-                <DynamicFormShell fields={["firstName", "lastName", "email", "phone"]} onSubmit={handleCateringSubmit}>
+                <DynamicFormShell
+                    fields={["firstName", "lastName", "email", "phone"]}
+                    onSubmit={handleCateringSubmit}
+                >
                     <FormFields.Header
                         title="Catering Order Form"
                         subtitle="Customize your catering order to exactly your liking!"
                     />
                     <FormFields.NameFields />
                     <FormFields.CommentsField />
+                    <FormFields.AdditionalHoursField
+                        includedHours={minimum_notice_hours}
+                        hourlyRateCents={5}
+                    />
+                    <FormFields.MutexCheckbox
+                        choices={[
+                            { label: "Pick up", value: "pick_up" },
+                            { label: "Delivery", value: "delivery" },
+                        ]}
+                    />
+                    <FormFields.ConditionalRenderer when={(values) => values.selectedChoice === "delivery"}>
+                        <FormFields.LocationField />
+                    </FormFields.ConditionalRenderer>
+                    <FormFields.DateTimeField />
+                    <FormFields.EventTypeField />
+                    <FormFields.GuestQuantityField />
+                    <FormFields.LocationField />
+                    <FormFields.SubmitButton />
                 </DynamicFormShell>
             </div>
 

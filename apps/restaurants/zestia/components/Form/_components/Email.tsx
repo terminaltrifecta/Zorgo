@@ -1,15 +1,22 @@
 import { useEffect } from "react";
-import { useDynamicForm } from "../Form";
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
+import { useFormStore } from "@zorgo/universal/store/FormStore";
+import { useStore } from "zustand";
 
 function validateEmail(email: string) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
 export default function EmailField() {
-    const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
+    const store = useFormStore()
+    const value = useStore(store, s => s.values.email)
+    const setValue = useStore(store, s => s.setValue)
+    const clearError = useStore(store, s => s.clearError)
+    const fieldError = useStore(store, s => s.fieldErrors.email)
+    const registerField = useStore(store, s => s.registerField)
+    const validateField = useStore(store, s => s.validateField)
     const emailPattern = "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
 
     useEffect(() => {
@@ -35,13 +42,13 @@ export default function EmailField() {
                 inputMode="email"
                 autoCapitalize="off"
                 autoCorrect="off"
-                value={values.email}
+                value={value}
                 maxLength={255}
                 pattern={emailPattern}
                 onChange={(e) => { setValue("email", sanitizeEmail(e.target.value)); clearError("email") }}
                 onBlur={() => validateField("email")}
                 placeholder="jane@example.com"
-                className={`${inputClass} ${fieldErrors.email ? "border-zestia-red-500" : ""}`}
+                className={`${inputClass} ${fieldError ? "border-zestia-red-500" : ""}`}
             />
         </div>
 

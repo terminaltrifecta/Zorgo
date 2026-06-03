@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { useDynamicForm } from "../Form";
+import { useFormStore } from "@zorgo/universal/store/FormStore";
 import FieldLabel from "./FieldLabel";
 import { fmt } from "../utils";
 import { inputClass } from "../constants";
+import { useStore } from "zustand";
 
 export default function AdditionalHoursField({
     includedHours,
@@ -13,8 +14,12 @@ export default function AdditionalHoursField({
     hourlyRateCents: number;
     label?: string;
 }) {
-    const { values, setValue, registerField } = useDynamicForm()
-    const additionalHours = values.additionalHours
+    const store = useFormStore()
+    const value = useStore(store, s => s.values.additionalHours)
+    const setValue = useStore(store, s => s.setValue)
+    const clearError = useStore(store, s => s.clearError)
+    const registerField = useStore(store, s => s.registerField)
+    const validateField = useStore(store, s => s.validateField)
 
     useEffect(() => {
         return registerField({
@@ -34,23 +39,23 @@ export default function AdditionalHoursField({
             <div className="flex items-center gap-3">
                 <button
                     type="button"
-                    onClick={() => setValue("additionalHours", Math.max(0, additionalHours - 1))}
+                    onClick={() => setValue("additionalHours", Math.max(0, value - 1))}
                     className="w-10 h-10 rounded-full border border-stone-200 text-stone-600 font-bold text-lg flex items-center justify-center hover:border-zestia-red-500 hover:text-zestia-red-500 transition-colors"
                     aria-label="Decrease hours"
                 >
                     -
                 </button>
-                <span className="text-stone-800 font-extrabold text-xl w-8 text-center">{additionalHours}</span>
+                <span className="text-stone-800 font-extrabold text-xl w-8 text-center">{value}</span>
                 <button
                     type="button"
-                    onClick={() => setValue("additionalHours", additionalHours + 1)}
+                    onClick={() => setValue("additionalHours", value + 1)}
                     className="w-10 h-10 rounded-full border border-stone-200 text-stone-600 font-bold text-lg flex items-center justify-center hover:border-zestia-red-500 hover:text-zestia-red-500 transition-colors"
                     aria-label="Increase hours"
                 >
                     +
                 </button>
                 <span className="text-sm text-stone-400">
-                    {additionalHours > 0 ? `+${fmt(additionalHours * hourlyRateCents)} total` : `${fmt(hourlyRateCents)}/hr`}
+                    {value > 0 ? `+${fmt(value * hourlyRateCents)} total` : `${fmt(hourlyRateCents)}/hr`}
                 </span>
             </div>
         </div>

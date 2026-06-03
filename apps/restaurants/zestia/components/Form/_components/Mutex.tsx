@@ -1,15 +1,16 @@
 import { useEffect } from "react";
-import { useDynamicForm } from "../Form";
+import { useFormStore } from "@zorgo/universal/store/FormStore";
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { useMemo } from "react";
+import { useStore } from "zustand";
 
 function mutexChoiceValue(choice: { label: string; value?: string }) {
     return choice.value ?? choice.label.toLowerCase().replace(/\s+/g, "_")
 }
 
 
-// Pick exactly one option; registers `selectedChoice` (or another string field) with the form shell.
+// checkbox of options that are mutually exclusive
 export default function MutexCheckbox({
     choices,
     label,
@@ -23,7 +24,11 @@ export default function MutexCheckbox({
 }) {
 
 
-    const { values, setValue, clearError, registerField } = useDynamicForm()
+    const store = useFormStore()
+    const values = useStore(store, s => s.values)
+    const setValue = useStore(store, s => s.setValue)
+    const clearError = useStore(store, s => s.clearError)
+    const registerField = useStore(store, s => s.registerField)
     const normalizedChoices = useMemo(
         () => choices.map((choice) => ({ label: choice.label, value: mutexChoiceValue(choice) })),
         [choices],
@@ -31,19 +36,7 @@ export default function MutexCheckbox({
     const selected = values[field]
 
     useEffect(() => {
-        return registerField({
-            name: field,
-            required: required && normalizedChoices.length > 0,
-            validate: (value) => {
-                if (!required || normalizedChoices.length === 0) return null
-                const picked = String(value ?? "")
-                if (!picked) return "Please select an option."
-                if (!normalizedChoices.some((choice) => choice.value === picked)) {
-                    return "Please select a valid option."
-                }
-                return null
-            },
-        })
+        return registerField(field)
     }, [registerField, field, required, normalizedChoices])
 
     return (

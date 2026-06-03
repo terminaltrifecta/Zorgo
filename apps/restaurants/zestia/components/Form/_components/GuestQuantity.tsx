@@ -1,11 +1,18 @@
 import { useEffect } from "react";
-import { useDynamicForm } from "../Form";
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
+import { useFormStore } from "@zorgo/universal/store/FormStore";
+import { useStore } from "zustand";
 
 export default function GuestQuantityField() {
-    const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
+    const store = useFormStore()
+    const value = useStore(store, s => s.values.guestCount)
+    const setValue = useStore(store, s => s.setValue)
+    const clearError = useStore(store, s => s.clearError)
+    const fieldError = useStore(store, s => s.fieldErrors.guestCount)
+    const registerField = useStore(store, s => s.registerField)
+    const validateField = useStore(store, s => s.validateField)
 
     useEffect(() => {
         return registerField({
@@ -27,7 +34,7 @@ export default function GuestQuantityField() {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                value={values.guestCount ? String(values.guestCount) : ""}
+                value={value ? String(value) : ""}
                 maxLength={255}
                 onChange={(e) => {
                     const nextValue = sanitizeGuestCount(e.target.value)
@@ -35,7 +42,7 @@ export default function GuestQuantityField() {
                     clearError("guestCount")
                 }}
                 onBlur={() => validateField("guestCount")}
-                className={`${inputClass} ${fieldErrors.guestCount ? "border-zestia-red-500" : ""}`}
+                className={`${inputClass} ${fieldError ? "border-zestia-red-500" : ""}`}
             />
         </div>
     )

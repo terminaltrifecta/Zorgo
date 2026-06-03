@@ -1,11 +1,12 @@
 import { MenuItem } from "@zorgo-website-core/src";
-import { useDynamicForm } from "../Form";
 import { useEffect } from "react";
 import { useMemo } from "react";
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { fmt } from "../utils";
 import { getItemDescription } from "@zorgo-website-core/src/utils/menuUtils";
+import { useFormStore } from "@zorgo/universal/store/FormStore";
+import { useStore } from "zustand";
 
 type ItemPickerRow = {
     id: number
@@ -53,8 +54,13 @@ export default function ItemPickerField({
     /** Item ids always included in selection but not shown as picker rows. */
     appendedItemIds?: number[];
 }) {
-    const { values, setValue, clearError, fieldErrors, registerField } = useDynamicForm()
-    const selectedItemIds = values.selectedItemIds
+    const store = useFormStore()
+    const selectedItemIds = useStore(store, s => s.values.selectedItemIds)
+    const setValue = useStore(store, s => s.setValue)
+    const clearError = useStore(store, s => s.clearError)
+    const registerField = useStore(store, s => s.registerField)
+    const validateField = useStore(store, s => s.validateField)
+    const fieldError = useStore(store, s => s.fieldErrors.selectedItemIds)
     const appendedItemIdSet = useMemo(() => new Set(appendedItemIds), [appendedItemIds])
 
     useEffect(() => {

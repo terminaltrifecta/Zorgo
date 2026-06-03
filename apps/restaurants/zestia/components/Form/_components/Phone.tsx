@@ -1,8 +1,9 @@
 import { useEffect } from "react"
-import { useDynamicForm } from "../Form"
+import { useFormStore } from "@zorgo/universal/store/FormStore"
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
+import { useStore } from "zustand";
 
 function validatePhone(phone: string) {
     return phone.replace(/\D/g, "").length >= 10
@@ -18,7 +19,13 @@ function sanitizePhone(raw: string): string {
 
 
 export default function PhoneField() {
-    const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
+    const store = useFormStore()
+    const value = useStore(store, s => s.values.phone)
+    const setValue = useStore(store, s => s.setValue)
+    const clearError = useStore(store, s => s.clearError)
+    const fieldError = useStore(store, s => s.fieldErrors.phone)
+    const registerField = useStore(store, s => s.registerField)
+    const validateField = useStore(store, s => s.validateField)
 
     useEffect(() => {
         return registerField({
@@ -38,12 +45,12 @@ export default function PhoneField() {
                 name="phone"
                 autoComplete="tel"
                 inputMode="tel"
-                value={values.phone}
+                value={value}
                 maxLength={255}
                 onChange={(e) => { setValue("phone", sanitizePhone(e.target.value)); clearError("phone") }}
                 onBlur={() => validateField("phone")}
                 placeholder="(586) 313-2480"
-                className={`${inputClass} ${fieldErrors.phone ? "border-zestia-red-500" : ""}`}
+                className={`${inputClass} ${fieldError ? "border-zestia-red-500" : ""}`}
             />
         </div>
 

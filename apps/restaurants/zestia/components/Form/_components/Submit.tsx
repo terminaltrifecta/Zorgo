@@ -1,7 +1,8 @@
-import { useDynamicForm } from "../Form"
+import { useFormStore } from "@zorgo/universal/store/FormStore"
 
 export default function SubmitButton({ children }: { children?: React.ReactNode }) {
-    const { status, submitLabel } = useDynamicForm()
+    const store = useFormStore()
+    const status = store.getState().status
 
     return (
         <div className="pt-2">
@@ -16,7 +17,7 @@ export default function SubmitButton({ children }: { children?: React.ReactNode 
                     transition
                 "
             >
-                {status === "sending" ? "Sending..." : children ?? submitLabel}
+                {status === "sending" ? "Sending..." : children ?? "Submit"}
             </button>
             {status === "sent" && (
                 <p className="text-green-600 font-medium mt-2">

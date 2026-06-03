@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { useDynamicForm } from "../Form";
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
+import { useFormStore } from "@zorgo/universal/store/FormStore";
+import { useStore } from "zustand";
 
 export default function EventTypeField({
     availableEventTypes = [
@@ -13,7 +14,13 @@ export default function EventTypeField({
 }: {
     availableEventTypes?: string[];
 }) {
-    const { values, setValue, clearError, fieldErrors, registerField, validateField } = useDynamicForm()
+    const store = useFormStore()
+    const value = useStore(store, s => s.values.eventType)
+    const setValue = useStore(store, s => s.setValue)
+    const clearError = useStore(store, s => s.clearError)
+    const fieldError = useStore(store, s => s.fieldErrors.eventType)
+    const registerField = useStore(store, s => s.registerField)
+    const validateField = useStore(store, s => s.validateField)
 
     useEffect(() => {
         return registerField({
@@ -28,10 +35,10 @@ export default function EventTypeField({
             <FieldLabel required>Event type</FieldLabel>
             <FieldError name="eventType" />
             <select
-                value={values.eventType}
+                value={value}
                 onChange={(e) => { setValue("eventType", e.target.value); clearError("eventType") }}
                 onBlur={() => validateField("eventType")}
-                className={`${inputClass} ${fieldErrors.eventType ? "border-zestia-red-500" : ""}`}
+                className={`${inputClass} ${fieldError ? "border-zestia-red-500" : ""}`}
             >
                 <option value="">Select an event type</option>
                 {availableEventTypes.map((t) => (
