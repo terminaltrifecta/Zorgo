@@ -1,14 +1,6 @@
 import { supabase } from './supabase';
+import { apiFetch } from './misc';
 import type { Customer } from '../interfaces';
-
-interface CustomerRow {
-	customer_id: number;
-	first_name: string | null;
-	last_name: string | null;
-	phone_number: string | number | null;
-	email: string | null;
-	allow_marketing: boolean | null;
-}
 
 export async function getCustomer(phone: string): Promise<Customer | null> {
 	const { data, error } = await supabase
@@ -25,39 +17,27 @@ export async function getCustomer(phone: string): Promise<Customer | null> {
 	return data as Customer;
 }
 
-
 /**
- * AND-combined search across customers. All provided fields must match.
- * Any empty/undefined field is ignored. Returns up to 20 results.
+ * Search customers scoped to the authenticated device's franchise.
+ * Delegates to GET /customers on the main service — franchise filtering
+ * and phone normalisation are handled server-side.
+ *
+ * All filters are optional; any empty/undefined field is ignored.
+ * Returns up to 50 results (server default).
  */
 export async function searchCustomers(filters: {
 	firstName?: string;
 	phone?: string;
 	email?: string;
 }): Promise<Customer[]> {
-	let query = supabase.from('customers').select('*').limit(20);
+	const params = new URLSearchParams();
+	if (filters.firstName?.trim()) params.set("firstName", filters.firstName.trim());
+	if (filters.phone?.trim()) params.set("phone", filters.phone.trim());
+	if (filters.email?.trim()) params.set("email", filters.email.trim());
 
-	if (filters.firstName?.trim()) {
-		const term = filters.firstName.trim();
-		query = query.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%`);
-	}
-	if (filters.phone?.trim()) {
-		const digits = filters.phone.replace(/\D/g, '');
-		if (digits) query = query.filter('phone_number::text', 'ilike', `%${digits}%`);
-	}
-	if (filters.email?.trim()) {
-		query = query.ilike('email', `%${filters.email.trim()}%`);
-	}
+	const res = await apiFetch(`/customers?${params}`);
+	if (!res.ok) return [];
 
-	const { data, error } = await query;
-	if (error) return [];
-
-	return (data as CustomerRow[] || []).map((row) => ({
-		customer_id: row.customer_id,
-		first_name: row.first_name ?? '',
-		last_name: row.last_name ?? '',
-		phone: row.phone_number?.toString() ?? '',
-		email: row.email ?? undefined,
-		allow_marketing: row.allow_marketing ?? false,
-	}));
+	const data: { customers: Customer[] } = await res.json();
+	return data.customers ?? [];
 }

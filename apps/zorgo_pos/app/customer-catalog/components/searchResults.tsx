@@ -9,6 +9,7 @@ interface SearchResultsProps {
 	isSearching: boolean;
 	selected: Customer | null;
 	onSelect: (customer: Customer) => void;
+	onDeselect: () => void;
 }
 
 function Avatar({ customer }: { customer: Customer }) {
@@ -30,7 +31,13 @@ function Avatar({ customer }: { customer: Customer }) {
 	);
 }
 
-export default function SearchResults({ results, isSearching, selected, onSelect }: SearchResultsProps) {
+export default function SearchResults({
+	results,
+	isSearching,
+	selected,
+	onSelect,
+	onDeselect,
+}: SearchResultsProps) {
 	return (
 		<View className="flex-1 mt-4">
 			{(results.length > 0 || isSearching) && (
@@ -47,7 +54,9 @@ export default function SearchResults({ results, isSearching, selected, onSelect
 					return (
 						<Pressable
 							key={customer.customer_id}
-							onPress={() => onSelect(customer)}
+							onPress={() =>
+								isSelected ? onDeselect() : onSelect(customer)
+							}
 							className={twMerge(
 								'flex-row items-center gap-3 px-4 py-3.5 border-b border-faintWhite/20',
 								isSelected && 'bg-primary/10 border-l-2 border-l-primary',

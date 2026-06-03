@@ -5,7 +5,6 @@ import {
 	Text,
 	TextInput,
 	ScrollView,
-	Keyboard,
 	ActivityIndicator,
 	Pressable,
 } from "react-native";
@@ -15,8 +14,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CartStore } from "@zorgo/universal";
 import type { Customer, Order } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import { getCustomerOrders } from "@zorgo/universal/utils/orderUtils";
 import { searchCustomers } from "@zorgo/universal/utils/customerUtils";
-import { fetchCustomerOrders } from "@zorgo/universal/utils/orderUtils";
 import { openConfirmationModal } from "../components/ModalMounter";
 import { useDebounce } from "../hooks/useDebounce";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
@@ -24,11 +23,12 @@ import { NavArrowLeft } from "iconoir-react-native";
 import InputFields from "./components/inputFields";
 import SearchResults from "./components/searchResults";
 import PastOrderCard from "./components/pastOrderCard";
-import ProceedButton from "./components/proceedButton";
+import CatalogFooter from "./components/catalogFooter";
 
 export default function CustomerCatalog() {
 	const { mode } = useLocalSearchParams<{ mode: "mid-order" | "checkout" }>();
 	const createPosOrder = useOrderStore((state) => state.createPosOrder);
+
 
 	const [nameInput, setNameInput] = useState("");
 	const [phoneInput, setPhoneInput] = useState("");
@@ -36,7 +36,6 @@ export default function CustomerCatalog() {
 	const [results, setResults] = useState<Customer[]>([]);
 	const [selected, setSelected] = useState<Customer | null>(null);
 	const [pastOrders, setPastOrders] = useState<Order[]>([]);
-	const [keyboardVisible, setKeyboardVisible] = useState(false);
 	const [isSearching, setIsSearching] = useState(false);
 	const [isPastLoading, setIsPastLoading] = useState(false);
 	const [isProceeding, setIsProceeding] = useState(false);
@@ -45,20 +44,7 @@ export default function CustomerCatalog() {
 	const phoneRef = useRef<TextInput>(null);
 
 	const debouncedSearch = useDebounce(nameInput + phoneInput + emailInput, 150);
-	const showTwoCol = !keyboardVisible && selected !== null;
-
-	useEffect(() => {
-		const show = Keyboard.addListener("keyboardDidShow", () =>
-			setKeyboardVisible(true),
-		);
-		const hide = Keyboard.addListener("keyboardDidHide", () =>
-			setKeyboardVisible(false),
-		);
-		return () => {
-			show.remove();
-			hide.remove();
-		};
-	}, []);
+	const showTwoCol = selected !== null;
 
 	useEffect(() => {
 		if (
@@ -80,27 +66,36 @@ export default function CustomerCatalog() {
 		} else {
 			setResults([]);
 		}
-	}, [debouncedSearch]);
+	}, [debouncedSearch, nameInput, phoneInput, emailInput]);
 
-	const clearSelection = useCallback(() => setSelected(null), []);
-
-	const onSelectCustomer = useCallback(async (customer: Customer) => {
-		setSelected(customer);
-		setNameInput(
-			`${customer.first_name ?? ""} ${customer.last_name ?? ""}`.trim(),
-		);
-		setPhoneInput(customer.phone ?? "");
-		setEmailInput(customer.email ?? "");
-		Keyboard.dismiss();
-		if (customer.customer_id) {
-			setIsPastLoading(true);
-			const orders = await fetchCustomerOrders(customer.customer_id);
-			setPastOrders(orders);
-			setIsPastLoading(false);
-		} else {
-			setPastOrders([]);
-		}
+	const clearSelection = useCallback(() => {
+		setSelected(null);
+		setPastOrders([]);
 	}, []);
+
+	const loadPastOrders = useCallback(async (customerId: number) => {
+		setIsPastLoading(true);
+		const orders = await getCustomerOrders(customerId);
+		setPastOrders(orders);
+		setIsPastLoading(false);
+	}, []);
+
+	const onSelectCustomer = useCallback(
+		async (customer: Customer) => {
+			if (selected?.customer_id === customer.customer_id) {
+				clearSelection();
+				return;
+			}
+
+			setSelected(customer);
+			if (customer.customer_id) {
+				await loadPastOrders(customer.customer_id);
+			} else {
+				setPastOrders([]);
+			}
+		},
+		[selected, clearSelection, loadPastOrders],
+	);
 
 	const commitAndProceed = useCallback(
 		async (customer: Customer) => {
@@ -146,7 +141,8 @@ export default function CustomerCatalog() {
 		) {
 			openConfirmationModal({
 				header: "Add a phone number?",
-				subtitle: "A phone number is required for us to remember their order history!",
+				subtitle:
+					"A phone number is required for us to remember their order history!",
 				confirm: {
 					text: "Input Number",
 					handle: () => phoneRef.current?.focus(),
@@ -253,10 +249,7 @@ export default function CustomerCatalog() {
 				isSearching={isSearching}
 				selected={selected}
 				onSelect={onSelectCustomer}
-			/>
-			<ProceedButton
-				isProceeding={isProceeding}
-				onPress={() => void handleProceed()}
+				onDeselect={clearSelection}
 			/>
 		</>
 	);
@@ -278,51 +271,66 @@ export default function CustomerCatalog() {
 					</Pressable>
 					<Text className="text-2xl font-bold text-white">Customer</Text>
 				</View>
-				<AnimatedButton
-					className="border-2 border-faintWhite rounded-xl px-4 py-2"
-					onPress={isProceeding ? undefined : () => void handleSkip()}>
-					<Text className="text-base font-semibold text-white">Skip</Text>
-				</AnimatedButton>
+				{selected ? (
+					<AnimatedButton
+						className="border-2 border-faintWhite rounded-xl px-4 py-2"
+						onPress={clearSelection}>
+						<Text className="text-base font-semibold text-white">Clear</Text>
+					</AnimatedButton>
+				) : (
+					<View className="w-[72px]" />
+				)}
 			</View>
 
-			{showTwoCol ? (
-				<View className="flex-row flex-1">
-					<View className="w-2/3 px-6 pb-6 flex-col flex-1">{searchPanel}</View>
-					<View className="w-1/3 border-l border-faintWhite/20 px-5 pb-6 flex-1">
-						{selected && (
-							<>
-								<View className="mb-4 pt-2">
-									<Text className="text-white/40 text-xs font-semibold uppercase tracking-wide">
-										Past Orders
-									</Text>
-									<Text className="text-white text-lg font-bold mt-0.5">
-										{selected.first_name} {selected.last_name}
-									</Text>
-								</View>
-								{isPastLoading ? (
-									<ActivityIndicator color="white" style={{ marginTop: 24 }} />
-								) : pastOrders.length === 0 ? (
-									<Text className="text-white/30 text-sm mt-4">
-										No past orders found.
-									</Text>
-								) : (
-									<ScrollView showsVerticalScrollIndicator={false}>
-										{pastOrders.map((order) => (
-											<PastOrderCard
-												key={order.order_id}
-												order={order}
-												onReorder={() => handleReorder(order)}
-											/>
-										))}
-									</ScrollView>
-								)}
-							</>
-						)}
+			<View className="flex-1 pb-24">
+				{showTwoCol ? (
+					<View className="flex-row flex-1 w-full">
+						<View className="w-1/3 px-6 flex-col min-w-0">{searchPanel}</View>
+						<View className="w-2/3 border-l border-faintWhite/20 px-5 min-w-0">
+							{selected && (
+								<>
+									<View className="mb-4 pt-2">
+										<Text className="text-white/40 text-xs font-semibold uppercase tracking-wide">
+											Past Orders
+										</Text>
+										<Text className="text-white text-lg font-bold mt-0.5">
+											{selected.first_name} {selected.last_name}
+										</Text>
+									</View>
+									{isPastLoading ? (
+										<ActivityIndicator
+											color="white"
+											style={{ marginTop: 24 }}
+										/>
+									) : pastOrders.length === 0 ? (
+										<Text className="text-white/30 text-sm mt-4">
+											No past orders found.
+										</Text>
+									) : (
+										<ScrollView showsVerticalScrollIndicator={false}>
+											{pastOrders.map((order) => (
+												<PastOrderCard
+													key={order.order_id}
+													order={order}
+													onReorder={() => handleReorder(order)}
+												/>
+											))}
+										</ScrollView>
+									)}
+								</>
+							)}
+						</View>
 					</View>
-				</View>
-			) : (
-				<View className="flex-1 px-6 pb-6 flex-col">{searchPanel}</View>
-			)}
+				) : (
+					<View className="flex-1 px-6 flex-col">{searchPanel}</View>
+				)}
+			</View>
+
+			<CatalogFooter
+				isProceeding={isProceeding}
+				onSkip={() => void handleSkip()}
+				onProceed={() => void handleProceed()}
+			/>
 		</SafeAreaView>
 	);
 }

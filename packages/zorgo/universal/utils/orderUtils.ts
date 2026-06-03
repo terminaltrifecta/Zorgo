@@ -17,6 +17,7 @@ import {
 import { supabase as defaultSupabase } from "./supabase";
 import { isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
+import { apiFetch } from './misc';
 
 // ─── Shared order-processing helpers ───────────────────────────────────────
 
@@ -842,16 +843,20 @@ export function mapOrderRow(orderRow: any): Order {
 }
 
 /**
- * Fetches the 3 most recent orders for a given customer_id.
+ * Fetches recent orders for a customer via the backend API.
+ * Scoped to the authenticated device's franchise by the server.
  * Returns an empty array on error.
  */
-export async function fetchCustomerOrders(customerId: number): Promise<Order[]> {
-	const { data, error } = await defaultSupabase
-		.from('orders')
-		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
-		.eq('customer_id', customerId)
-		.order('time_placed', { ascending: false })
-		.limit(3);
-	if (error) return [];
-	return (data || []).map(mapOrderRow);
+export async function getCustomerOrders(
+	customerId: number,
+	options?: { limit?: number },
+): Promise<Order[]> {
+	const params = new URLSearchParams({ customerId: String(customerId) });
+	if (options?.limit != null) params.set("limit", String(options.limit));
+
+	const res = await apiFetch(`/orders?${params}`);
+	if (!res.ok) return [];
+
+	const data: { orders: Order[] } = await res.json();
+	return data.orders ?? [];
 }

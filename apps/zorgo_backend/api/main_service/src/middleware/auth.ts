@@ -17,6 +17,16 @@ export const authContext = z.object({
 	locationIds: z.array(z.number()),
 });
 
+
+// Extend Express's Request so routes can read req.auth without casting.
+declare global {
+	namespace Express {
+		interface Request {
+			auth: z.infer<typeof authContext>;
+		}
+	}
+}
+
 type AuthContext = z.infer<typeof authContext>;
 
 /**
@@ -142,7 +152,7 @@ export async function authMiddleware(
 				}
 			}
 
-			(req as any).auth = authContext.parse({
+			req.auth = authContext.parse({
 				type: "jwt",
 				userId: user.id,
 				franchiseIds: [...new Set(perms.map((p) => p.franchise_id))],
@@ -195,7 +205,7 @@ export async function authMiddleware(
 				.select("location_id")
 				.eq("franchise_id", data.franchise_id);
 
-			(req as any).auth = authContext.parse({
+			req.auth = authContext.parse({
 				type: "api_key",
 				franchiseIds: [data.franchise_id],
 				locationIds: locs?.map((l) => l.location_id) || [],
