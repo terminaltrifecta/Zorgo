@@ -11,7 +11,7 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import type { Href } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CartStore } from "@zorgo/universal";
+import { CartStore, useLocationStore } from "@zorgo/universal";
 import type { Customer, Order } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { getCustomerOrders } from "@zorgo/universal/utils/orderUtils";
@@ -24,11 +24,11 @@ import InputFields from "./components/inputFields";
 import SearchResults from "./components/searchResults";
 import PastOrderCard from "./components/pastOrderCard";
 import CatalogFooter from "./components/catalogFooter";
+import { twMerge } from "tailwind-merge";
 
 export default function CustomerCatalog() {
 	const { mode } = useLocalSearchParams<{ mode: "mid-order" | "checkout" }>();
 	const createPosOrder = useOrderStore((state) => state.createPosOrder);
-
 
 	const [nameInput, setNameInput] = useState("");
 	const [phoneInput, setPhoneInput] = useState("");
@@ -45,6 +45,7 @@ export default function CustomerCatalog() {
 
 	const debouncedSearch = useDebounce(nameInput + phoneInput + emailInput, 150);
 	const showTwoCol = selected !== null;
+	const franchiseId = useLocationStore((state) => state.franchiseId);
 
 	useEffect(() => {
 		if (
@@ -75,7 +76,16 @@ export default function CustomerCatalog() {
 
 	const loadPastOrders = useCallback(async (customerId: number) => {
 		setIsPastLoading(true);
-		const orders = await getCustomerOrders(customerId);
+
+		if (!franchiseId) {
+			console.error("[loadPastOrders] No franchiseId found");
+			return;
+		}
+
+		const orders = await getCustomerOrders(customerId, {
+			franchiseId: franchiseId,
+		});
+
 		setPastOrders(orders);
 		setIsPastLoading(false);
 	}, []);
@@ -223,37 +233,6 @@ export default function CustomerCatalog() {
 		[applyReorder],
 	);
 
-	const searchPanel = (
-		<>
-			<InputFields
-				nameInput={nameInput}
-				phoneInput={phoneInput}
-				emailInput={emailInput}
-				onNameChange={(t) => {
-					setNameInput(t);
-					clearSelection();
-				}}
-				onPhoneChange={(t) => {
-					setPhoneInput(t);
-					clearSelection();
-				}}
-				onEmailChange={(t) => {
-					setEmailInput(t);
-					clearSelection();
-				}}
-				nameRef={nameRef}
-				phoneRef={phoneRef}
-			/>
-			<SearchResults
-				results={results}
-				isSearching={isSearching}
-				selected={selected}
-				onSelect={onSelectCustomer}
-				onDeselect={clearSelection}
-			/>
-		</>
-	);
-
 	return (
 		<SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-primaryBg">
 			<View className="flex-row items-center justify-between px-6 py-4">
@@ -283,47 +262,77 @@ export default function CustomerCatalog() {
 			</View>
 
 			<View className="flex-1 pb-24">
-				{showTwoCol ? (
-					<View className="flex-row flex-1 w-full">
-						<View className="w-1/3 px-6 flex-col min-w-0">{searchPanel}</View>
-						<View className="w-2/3 border-l border-faintWhite/20 px-5 min-w-0">
-							{selected && (
-								<>
-									<View className="mb-4 pt-2">
-										<Text className="text-white/40 text-xs font-semibold uppercase tracking-wide">
-											Past Orders
-										</Text>
-										<Text className="text-white text-lg font-bold mt-0.5">
-											{selected.first_name} {selected.last_name}
-										</Text>
-									</View>
-									{isPastLoading ? (
-										<ActivityIndicator
-											color="white"
-											style={{ marginTop: 24 }}
-										/>
-									) : pastOrders.length === 0 ? (
-										<Text className="text-white/30 text-sm mt-4">
-											No past orders found.
-										</Text>
-									) : (
-										<ScrollView showsVerticalScrollIndicator={false}>
-											{pastOrders.map((order) => (
-												<PastOrderCard
-													key={order.order_id}
-													order={order}
-													onReorder={() => handleReorder(order)}
-												/>
-											))}
-										</ScrollView>
-									)}
-								</>
-							)}
-						</View>
+				<View
+					className={twMerge(
+						"flex-1 w-full",
+						selected ? "flex-row" : "flex-col",
+					)}>
+					<View
+						className={twMerge(
+							"px-6 flex-col min-w-0",
+							selected ? "w-2/3" : "w-full",
+						)}>
+						<InputFields
+							nameInput={nameInput}
+							phoneInput={phoneInput}
+							emailInput={emailInput}
+							onNameChange={(t) => {
+								setNameInput(t);
+								clearSelection();
+							}}
+							onPhoneChange={(t) => {
+								setPhoneInput(t);
+								clearSelection();
+							}}
+							onEmailChange={(t) => {
+								setEmailInput(t);
+								clearSelection();
+							}}
+							nameRef={nameRef}
+							phoneRef={phoneRef}
+						/>
+						{selected && (
+							<SearchResults
+								results={results}
+								isSearching={isSearching}
+								selected={selected}
+								onSelect={onSelectCustomer}
+								onDeselect={clearSelection}
+							/>
+						)}
 					</View>
-				) : (
-					<View className="flex-1 px-6 flex-col">{searchPanel}</View>
-				)}
+					<View className="w-2/3 border-l border-faintWhite/20 px-5 min-w-0">
+						{selected && (
+							<>
+								<View className="mb-4 pt-2">
+									<Text className="text-white/40 text-xs font-semibold uppercase tracking-wide">
+										Past Orders
+									</Text>
+									<Text className="text-white text-lg font-bold mt-0.5">
+										{selected.first_name} {selected.last_name}
+									</Text>
+								</View>
+								{isPastLoading ? (
+									<ActivityIndicator color="white" style={{ marginTop: 24 }} />
+								) : pastOrders.length === 0 ? (
+									<Text className="text-white/30 text-sm mt-4">
+										No past orders found.
+									</Text>
+								) : (
+									<ScrollView showsVerticalScrollIndicator={false}>
+										{pastOrders.map((order) => (
+											<PastOrderCard
+												key={order.order_id}
+												order={order}
+												onReorder={() => handleReorder(order)}
+											/>
+										))}
+									</ScrollView>
+								)}
+							</>
+						)}
+					</View>
+				</View>
 			</View>
 
 			<CatalogFooter
