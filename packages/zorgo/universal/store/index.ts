@@ -74,3 +74,7 @@ export * from "./AgentSkillConfigStore";
 // Recommendation Management
 export { default as RecommendationStore } from "./RecommendationStore";
 export * from "./RecommendationStore";
+
+// Table Layout
+export { default as TableStore } from "./TableStore";
+export * from "./TableStore";

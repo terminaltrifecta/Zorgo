@@ -15,8 +15,8 @@ export interface ConfirmationModalProps {
 	header: string;
 	subtitle?: string;
 	description?: string;
-	/** Short pill text displayed between the description and buttons (e.g. "Save $4.80"). */
-	badge?: string;
+	/** Highlight pill between the description and buttons (e.g. "Save $4.80"). */
+	callout?: string;
 	/** "row" (default) = side-by-side equal buttons; "column" = stacked, confirm on top. */
 	buttonLayout?: "row" | "column";
 	onConfirm?: () => void;
@@ -30,7 +30,7 @@ export function ConfirmationModal({
 	header,
 	subtitle,
 	description,
-	badge,
+	callout,
 	buttonLayout = "row",
 	onConfirm,
 	onReject,
@@ -74,45 +74,28 @@ export function ConfirmationModal({
 								) : null}
 							</div>
 
-							{/* Optional badge */}
-							{badge ? (
+							{callout ? (
 								<div className="mb-5 inline-flex rounded-lg bg-gray-100 px-4 py-2">
-									<span className="text-sm font-semibold text-gray-900">{badge}</span>
+									<span className="text-sm font-semibold text-gray-900">{callout}</span>
 								</div>
 							) : null}
 
-							{/* Buttons */}
-							{isRow ? (
-								<div className="flex gap-3">
-									<button
-										type="button"
-										onClick={onReject}
-										className="flex-1 rounded-xl border border-gray-200 py-3 text-sm font-semibold text-gray-500 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300">
-										{rejectText}
-									</button>
-									<button
-										type="button"
-										onClick={onConfirm}
-										className="flex-1 rounded-xl bg-gray-900 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2">
-										{confirmText}
-									</button>
-								</div>
-							) : (
-								<div className="flex flex-col gap-2">
-									<button
-										type="button"
-										onClick={onConfirm}
-										className="w-full rounded-xl bg-gray-900 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2">
-										{confirmText}
-									</button>
-									<button
-										type="button"
-										onClick={onReject}
-										className="w-full rounded-xl py-3 text-sm font-medium text-gray-400 transition-colors hover:text-gray-600 focus-visible:outline-none">
-										{rejectText}
-									</button>
-								</div>
-							)}
+							<div className={`flex gap-3 ${isRow ? "flex-row" : "flex-col gap-2"}`}>
+								<button
+									type="button"
+									onClick={onReject}
+									className={`rounded-xl border border-gray-200 font-semibold text-gray-500 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300 ${isRow ? "flex-1 py-3 text-sm order-1" : "w-full py-3 text-sm font-medium text-gray-400 border-0 hover:text-gray-600 order-2"}`}
+								>
+									{rejectText}
+								</button>
+								<button
+									type="button"
+									onClick={onConfirm}
+									className={`rounded-xl bg-gray-900 font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 ${isRow ? "flex-1 py-3 text-sm order-2" : "w-full py-3 text-sm order-1"}`}
+								>
+									{confirmText}
+								</button>
+							</div>
 						</DialogPanel>
 					</TransitionChild>
 				</div>

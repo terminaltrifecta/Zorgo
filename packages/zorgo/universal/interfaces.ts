@@ -418,6 +418,7 @@ export interface Order {
 	meta?: OrderMeta;
 	revision?: number;
 	updated_at?: Date | string;
+	table_number?: number;
 }
 
 export interface Charge {
@@ -1065,4 +1066,11 @@ export interface PrinterActionRequest extends PrintRequest {
 	action_name: "open_register";
 	vendor: "star" | "epson";
 	requiredMode: "kitchen" | "register" | "any";
+}
+
+/** Display-agnostic viewport state for any pan/zoom canvas. Center is in world units. */
+export interface EditorView {
+	zoom: number;
+	centerX: number;
+	centerY: number;
 }

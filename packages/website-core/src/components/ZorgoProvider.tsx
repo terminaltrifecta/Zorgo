@@ -125,7 +125,7 @@ export function ZorgoProvider({
         open={pendingPromo !== null}
         header="Better offer available"
         subtitle={pendingPromo?.name}
-        badge={
+        callout={
           pendingPromo
             ? (() => {
                 const savings = calculatePromoDiscount(
