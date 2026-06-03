@@ -201,10 +201,10 @@ export function useKdsBoot(): KdsBoot {
 	useEffect(() => {
 		let cancelled = false;
 
-		const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event) => {
+		const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
 			if (cancelled) return;
 			if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
-				await syncUser();
+				setUser(session?.user ?? null);
 				return;
 			}
 			if (event !== 'SIGNED_OUT') return;

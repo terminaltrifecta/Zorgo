@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import MenuStore from '@zorgo/universal/store/MenuStore';
@@ -36,9 +36,15 @@ export default function Settings() {
 		[draft, saved],
 	);
 
+	const prevSavedRef = useRef(saved);
 	useEffect(() => {
-		if (!dirty) setDraft(saved);
-	}, [saved, dirty]);
+		const prevSaved = prevSavedRef.current;
+		prevSavedRef.current = saved;
+
+		if (JSON.stringify(draft) === JSON.stringify(prevSaved)) {
+			setDraft(saved);
+		}
+	}, [saved, draft]);
 
 	const filter = draft.categoryFilter ?? emptyFilter();
 	const activeIds =

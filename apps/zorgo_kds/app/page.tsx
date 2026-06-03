@@ -10,6 +10,7 @@ import type { Order } from '@zorgo';
 import Clock from '@/components/Clock';
 import Activation from '@/components/Activation';
 import useOrderStore, { type OrderModificationHighlight } from '@zorgo/universal/store/OrderStore';
+import { useKdsOrders } from '@zorgo/universal/hooks/useKDSOrders';
 import { useKdsBootContext } from '@/lib/KdsBootContext';
 import { useOrderChime } from '@/lib/useOrderChime';
 import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
@@ -18,7 +19,7 @@ import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
 export default function Home() {
   const router = useRouter();
   const boot = useKdsBootContext();
-  const orders = useOrderStore((state) => state.orders);
+  const orders = useKdsOrders();
   const orderModifications = useOrderStore((state) => state.orderModifications);
   const kitchenComplete = useOrderStore((state) => state.kitchenComplete);
   const settings = useKdsDeviceSettings();
@@ -32,7 +33,11 @@ export default function Home() {
 
   // Re-sync completion keys when orders change (new/removed line items after POS edit).
   useEffect(() => {
-    setItemsCompleted((prev) => syncCompletionMap(orders, prev));
+    setItemsCompleted((prev) => {
+      const next = syncCompletionMap(orders, prev);
+      if (JSON.stringify(prev) === JSON.stringify(next)) return prev;
+      return next;
+    });
   }, [orders]);
 
   // POS edit: reset cook ticks for that ticket so sidebar + card stay aligned.
