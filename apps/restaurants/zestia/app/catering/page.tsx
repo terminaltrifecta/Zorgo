@@ -1,67 +1,68 @@
 "use client";
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
-import { FormFields } from "@/components/Form"
 import InquiryForm from "@/components/InquiryForm"
 import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
-import DynamicFormShell, { DynamicFormValues } from "@/components/Form/Form"
-import { useStore } from "zustand"
-import { useFormStore } from "@zorgo/universal/store/FormStore"
 
 const CATERING_INCLUDED_ITEM_ID = 348
+
+import {
+    DynamicFormShell,
+    NameFields,
+    PhoneField,
+    ConditionalRenderer,
+    FieldError,
+} from "@/components/Form";
+import { LocationField } from "@/components/Form/_components";
+
+// shape of phone
+interface CateringFormValues {
+    firstName: string
+    lastName: string
+    phone: string
+    deliveryAddress?: string
+}
+
 
 export default function Catering() {
     const router = useRouter()
     const { cateringPerPersonItems } = useMenu()
     const { minimum_notice_hours } = useCateringConfig()
 
-    async function handleCateringSubmit(values: DynamicFormValues) {
-        CartStore.getState().setCustomer({
-            first_name: values.firstName ?? "",
-            last_name: values.lastName ?? "",
-            email: values.email ?? "",
-            phone: values.phone?.replace(/\D/g, "") ?? "",
-            allow_marketing: false,
-        })
-        router.push("/cart")
+    async function handleSubmit(raw: Record<string, unknown>) {
+        const values = raw as unknown as CateringFormValues
+        // values.firstName, values.lastName, values.phone are all typed here
+        console.log(values)
+
     }
 
+    const textInputClass = "flex flex-1 w-full"
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
-            <div className="w-[90vw] mx-auto   p-6 md:p-10 space-y-10">
-                <DynamicFormShell
-                    fields={["firstName", "lastName", "email", "phone"]}
-                    onSubmit={handleCateringSubmit}
-                >
-                    <FormFields.Header
-                        title="Catering Order Form"
-                        subtitle="Customize your catering order to exactly your liking!"
-                    />
-                    <FormFields.NameFields />
-                    <FormFields.CommentsField />
-                    <FormFields.AdditionalHoursField
-                        includedHours={minimum_notice_hours}
-                        hourlyRateCents={5}
-                    />
-                    <FormFields.MutexCheckbox
-                        choices={[
-                            { label: "Pick up", value: "pick_up" },
-                            { label: "Delivery", value: "delivery" },
-                        ]}
-                    />
-                    <FormFields.ConditionalRenderer when={(values) => values.selectedChoice === "delivery"}>
-                        <FormFields.LocationField />
-                    </FormFields.ConditionalRenderer>
-                    <FormFields.DateTimeField />
-                    <FormFields.EventTypeField />
-                    <FormFields.GuestQuantityField />
-                    <FormFields.LocationField />
-                    <FormFields.SubmitButton />
+            <div className="w-[90vw] mx-auto flex flex-col p-6 md:p-10 bg-blue-500 space-y-10">
+
+
+                <DynamicFormShell onSubmit={handleSubmit}>
+
+                    <NameFields className={textInputClass} />
+
+                    <PhoneField className={textInputClass} />
+                    <FieldError name="phone" />
+
+                    <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
+                        <LocationField />
+                        <FieldError name="deliveryAddress" />
+                    </ConditionalRenderer>
+
+                    <button type="submit">Submit</button>
+
                 </DynamicFormShell>
+
+
             </div>
 
             <Mission

@@ -1,10 +1,10 @@
-import { useEffect } from "react"
-import { useFormStore } from "@zorgo/universal/store/FormStore"
+// Form/_components/Phone.tsx
+
 import FieldLabel from "./FieldLabel";
 import FieldError from "./FieldError";
 import { inputClass } from "../constants";
-import { useStore } from "zustand";
-
+import useRegisterField from "../hooks/useRegisterField";
+import useForm from "../hooks/useForm";
 function validatePhone(phone: string) {
     return phone.replace(/\D/g, "").length >= 10
 }
@@ -19,21 +19,19 @@ function sanitizePhone(raw: string): string {
 
 
 export default function PhoneField() {
-    const store = useFormStore()
-    const value = useStore(store, s => s.values.phone)
-    const setValue = useStore(store, s => s.setValue)
-    const clearError = useStore(store, s => s.clearError)
-    const fieldError = useStore(store, s => s.fieldErrors.phone)
-    const registerField = useStore(store, s => s.registerField)
-    const validateField = useStore(store, s => s.validateField)
+    const {
+        currentValue,
+        setValue,
+        clearError,
+        currentError,
+        validateField,
+    } = useForm({ fieldName: "phone" })
 
-    useEffect(() => {
-        return registerField({
-            name: "phone",
-            required: true,
-            validate: (value) => validatePhone(String(value)) ? null : "Please enter a valid 10-digit phone number.",
-        })
-    }, [registerField])
+    useRegisterField({
+        fieldName: "phone",
+        required: true,
+        validate: (value) => validatePhone(String(value)) ? null : "Please enter a valid 10-digit phone number.",
+    })
 
 
     return (
@@ -45,12 +43,12 @@ export default function PhoneField() {
                 name="phone"
                 autoComplete="tel"
                 inputMode="tel"
-                value={value}
+                value={currentValue}
                 maxLength={255}
-                onChange={(e) => { setValue("phone", sanitizePhone(e.target.value)); clearError("phone") }}
-                onBlur={() => validateField("phone")}
+                onChange={(e) => { setValue(sanitizePhone(e.target.value)); clearError() }}
+                onBlur={() => validateField()}
                 placeholder="(586) 313-2480"
-                className={`${inputClass} ${fieldError ? "border-zestia-red-500" : ""}`}
+                className={`${inputClass} ${currentError ? "border-zestia-red-500" : ""}`}
             />
         </div>
 

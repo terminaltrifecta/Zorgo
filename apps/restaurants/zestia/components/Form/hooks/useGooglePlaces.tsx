@@ -1,17 +1,14 @@
 "use client"
 
 import { useEffect } from "react"
-import { DynamicFormFieldName } from "../Form"
 export default function useGooglePlacesAutocomplete({
     locationInputRef,
     isApplyingAutocompleteRef,
     setEventLocation,
-    clearError
 }: {
     locationInputRef: React.RefObject<HTMLInputElement | null>,
     isApplyingAutocompleteRef: React.RefObject<boolean>,
     setEventLocation: (location: string) => void,
-    clearError: (field: DynamicFormFieldName) => void
 }) {
     useEffect(() => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,7 +36,6 @@ export default function useGooglePlacesAutocomplete({
                     locationInputRef.current.value = value
                 }
                 setEventLocation(value)
-                clearError("eventLocation")
                 requestAnimationFrame(() => {
                     isApplyingAutocompleteRef.current = false
                 })
@@ -51,5 +47,5 @@ export default function useGooglePlacesAutocomplete({
         } else {
             window.addEventListener("google-maps-loaded", initAutocomplete, { once: true })
         }
-    }, [clearError, isApplyingAutocompleteRef, locationInputRef, setEventLocation])
+    }, [isApplyingAutocompleteRef, locationInputRef, setEventLocation])
 }
