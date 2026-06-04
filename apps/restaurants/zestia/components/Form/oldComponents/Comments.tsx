@@ -1,4 +1,4 @@
-import FieldLabel from "./FieldLabel"
+
 import { inputClass } from "../constants"
 import { useFormStore } from "@zorgo/universal/store/FormStore"
 import { useStore } from "zustand"
@@ -14,9 +14,7 @@ export default function CommentsField() {
 
     return (
         <div className="flex-1">
-            <FieldLabel>Additional notes</FieldLabel>
             <textarea
-                value={value}
                 maxLength={255}
                 onChange={(e) => setValue("notes", sanitizeComment(e.target.value))}
                 placeholder="Parking instructions, dietary restrictions, special requests…"

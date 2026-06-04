@@ -1,5 +1,4 @@
 import React from "react"
-import { TextInputProps } from "./TextInput"
 
 export interface AddressInputProps {
     value: string

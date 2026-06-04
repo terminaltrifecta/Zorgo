@@ -1,22 +1,21 @@
-import { useEffect } from "react";
 import useGooglePlacesAutocomplete from "../hooks/useGooglePlaces";
 import { useRef } from "react";
-import { useCallback } from "react";
-import { inputClass } from "../constants";
 import GoogleMapsScript from "@/app/food-truck/components/GoogleMapsScript";
-import { useFormStore } from "@zorgo/universal/store/FormStore";
-import { useStore } from "zustand";
-import { useField, useRegisterField } from "..";
-import FieldLabel from "../_components/FieldLabel";
-import FieldError from "../_components/FieldError";
+import { FieldLabel, useField, useRegisterField } from "..";
 import ConditionalRenderer from "../composites/ConditionalRenderer";
+import FieldError from "../components/FieldError";
 
 export default function LocationField(
-    { className,
-        showError = true
+    {
+        className,
+        label = "Delivery address",
+        showError = true,
+        showLabel = true
     }: {
         className?: string
+        label?: string
         showError?: boolean
+        showLabel?: boolean
     }) {
     const locationInputRef = useRef<HTMLInputElement>(null)
     const isApplyingAutocompleteRef = useRef(false)
@@ -51,9 +50,11 @@ export default function LocationField(
         <>
             <GoogleMapsScript />
             <div className="flex-1">
-                <FieldLabel required>Event location</FieldLabel>
+                <ConditionalRenderer when={v => showLabel}>
+                    <FieldLabel required>{label}</FieldLabel>
+                </ConditionalRenderer>
                 <ConditionalRenderer when={v => showError}>
-                    <FieldError name="eventLocation" />
+                    <FieldError name="deliveryAddress" />
                 </ConditionalRenderer>
                 <input
                     ref={locationInputRef}

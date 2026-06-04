@@ -17,7 +17,8 @@ import {
     SectionLabel,
     DateTime,
     ConditionalRenderer,
-    LocationField
+    LocationField,
+    RadioField,
 } from "@/components/Form";
 
 // shape of phone
@@ -41,54 +42,67 @@ export default function Catering() {
 
     }
 
-    const textInputClass = "flex flex-1 w-full"
+    const inputClass = "w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-800 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-zestia-red-500 focus:border-transparent transition"
+
+
+    const fieldErrorClass = "text-xs text-zestia-red-500 mb-1 font-medium"
+
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
 
 
-            <DynamicFormShell onSubmit={handleSubmit} className="w-[90vw] mx-auto flex flex-col p-6 md:p-10 bg-blue-500 space-y-10">
+            <DynamicFormShell onSubmit={handleSubmit} className="w-[90vw] mx-auto flex flex-col p-6 md:p-10  space-y-10">
 
-                <Header title="Catering Inquiry" subtitle="Tell us more! We'll get back to you as soon as possible." />
+                <Header
+                    title="Catering Inquiry"
+                    subtitle="Tell us more! We'll get back to you as soon as possible." />
 
                 <SectionLabel label="About you" />
 
                 {/*flex row for name so they're side by side */}
                 <NameFields
-                    outerClassname={"bg-red-500 flex flex-row w-full gap-2 p-2"}
-                    inputClassname={"flex-1"} />
+                    outerClassname={"flex flex-col gap-2"}
+                    inputClassname={inputClass}
+                    showError={true}
+                    showLabel={true}
+                    required={true}
+                />
 
 
-                <PhoneField phoneClassName={textInputClass} showError={true} errorClassName={textInputClass} outerClassName={textInputClass} />
+                <PhoneField
+                    phoneClassName={inputClass}
+                    showError={true}
+                    showLabel={true}
+                    errorClassName={fieldErrorClass}
+                    outerClassName={""} />
                 {/*<EmailField /> */}
 
                 <DateTime
                     minimumNoticeHours={minimum_notice_hours}
+                    dateClassName={inputClass}
+                    timeClassName={inputClass}
                 />
 
-                <LocationField showError={true} />
+                <RadioField
+                    name="selectedChoice"
+                    choices={[
+                        { label: "Pickup", value: "pickup" },
+                        { label: "Delivery", value: "delivery" },
+                    ]}
+                />
+
 
 
                 <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
-
-                    <FieldError name="deliveryAddress" />
+                    <LocationField
+                        showError={true}
+                        showLabel={true}
+                        className={inputClass} />
                 </ConditionalRenderer>
-                {/*
-                    // only show address if delivery is selected
 
-                    <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
-                        <LocationField />
-                        <FieldError name="deliveryAddress" />
-                    </ConditionalRenderer>
-                        */}
-
-
-                {/*
-                    <ContentLabel
-                    text={"About your event"}
-                    
-                    */}
+                <SectionLabel label="About your event" />
 
                 {/*
                     <GuestsCount
