@@ -1,4 +1,7 @@
 // Form/primitives/RadioInput.tsx
+
+// for selecting one of two or three options
+
 export interface RadioOption {
     label: string
     value: string

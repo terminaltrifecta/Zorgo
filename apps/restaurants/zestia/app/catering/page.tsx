@@ -12,10 +12,13 @@ import {
     DynamicFormShell,
     NameFields,
     PhoneField,
-    ConditionalRenderer,
     FieldError,
+    Header,
+    SectionLabel,
+    DateTime,
+    ConditionalRenderer,
+    LocationField
 } from "@/components/Form";
-import { LocationField } from "@/components/Form/_components";
 
 // shape of phone
 interface CateringFormValues {
@@ -43,27 +46,98 @@ export default function Catering() {
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
-            <div className="w-[90vw] mx-auto flex flex-col p-6 md:p-10 bg-blue-500 space-y-10">
 
 
-                <DynamicFormShell onSubmit={handleSubmit}>
+            <DynamicFormShell onSubmit={handleSubmit} className="w-[90vw] mx-auto flex flex-col p-6 md:p-10 bg-blue-500 space-y-10">
 
-                    <NameFields className={textInputClass} />
+                <Header title="Catering Inquiry" subtitle="Tell us more! We'll get back to you as soon as possible." />
 
-                    <PhoneField className={textInputClass} />
-                    <FieldError name="phone" />
+                <SectionLabel label="About you" />
+
+                {/*flex row for name so they're side by side */}
+                <NameFields
+                    outerClassname={"bg-red-500 flex flex-row w-full gap-2 p-2"}
+                    inputClassname={"flex-1"} />
+
+
+                <PhoneField phoneClassName={textInputClass} showError={true} errorClassName={textInputClass} outerClassName={textInputClass} />
+                {/*<EmailField /> */}
+
+                <DateTime
+                    minimumNoticeHours={minimum_notice_hours}
+                />
+
+                <LocationField showError={true} />
+
+
+                <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
+
+                    <FieldError name="deliveryAddress" />
+                </ConditionalRenderer>
+                {/*
+                    // only show address if delivery is selected
 
                     <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
                         <LocationField />
                         <FieldError name="deliveryAddress" />
                     </ConditionalRenderer>
-
-                    <button type="submit">Submit</button>
-
-                </DynamicFormShell>
+                        */}
 
 
-            </div>
+                {/*
+                    <ContentLabel
+                    text={"About your event"}
+                    
+                    */}
+
+                {/*
+                    <GuestsCount
+                    min={10}
+                    max={5000}
+                    defaultValue={10} // default shouldnt actually be set, just visual
+                    */}
+
+
+                {/*
+                    <ContentLabel
+                    text={"What can we get for you?"}
+                    <
+                    */}
+
+                {/*
+                    should render a list of items that can be selected, each item should have a checkbox and a label
+                    <ItemCol preselectedIds={[id for gyro package goes here]}>
+                    
+                    
+                    */}
+
+
+                {/*
+                    label with "any specific requests?"
+
+                    <CommentBox />
+                    <FileUpload 
+                    maxFiles={5}
+                    maxFileSize={10 * 1024 * 1024} // 10MB
+                    allowedFileTypes={["image/jpeg", "image/png", "image/webp", "application/pdf"]}
+                    onChange={(files) => {
+                        console.log(files)
+                    }}
+                    /> // should allow for multiple files to be uploaded
+                    
+                    */}
+
+                {/*
+                    down here conditionally render the submit button that
+                    - adds items to cart
+                    - proceeds to payment page
+
+                    also maybe suggest if they'd like to add a la carte items
+                */}
+
+
+            </DynamicFormShell>
+
 
             <Mission
                 eyebrow=""
@@ -77,7 +151,6 @@ export default function Catering() {
                 ]}
             />
 
-            <InquiryForm category="Catering Inquiry" title={"Got a special request?"} subtitle="Tell us more! We'll get back to you as soon as possible." allowAttachments={true} />
         </div>
     )
 }

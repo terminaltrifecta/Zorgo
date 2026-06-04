@@ -2,6 +2,8 @@
 import TextInput from "../primitives/TextInput"
 import useRegisterField from "../hooks/useRegisterField"
 import useField from "../hooks/useField"
+import FieldError from "../components/FieldError"
+import ConditionalRenderer from "../composites/ConditionalRenderer"
 
 function sanitizePhone(raw: string): string {
     const digits = raw.replace(/\D/g, "")
@@ -11,7 +13,25 @@ function sanitizePhone(raw: string): string {
     return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`
 }
 
-export default function PhoneField({ className }: { className?: string }) {
+/**
+ * @name PhoneField
+ * @description A field for entering a phone number. Runs validation against 10-digit phone number.
+ * @param phoneClassName - class name for the phone input
+ * @param showError - Whether to show the error; defaults to true
+ * @param errorClassName - Class name for the error
+ * @param outerClassName - Class name for the outer that contain phone input + error display. Only matters if you elect to show the error.
+ */
+export default function PhoneField({
+    phoneClassName,
+    showError = true,
+    errorClassName,
+    outerClassName
+}: {
+    phoneClassName?: string,
+    showError?: boolean,
+    errorClassName?: string,
+    outerClassName?: string
+}) {
     useRegisterField<string>({
         name: "phone",
         required: true,
@@ -24,17 +44,39 @@ export default function PhoneField({ className }: { className?: string }) {
     const { value, setValue, error, clearError, validate } = useField<string>("phone")
 
     return (
-        <TextInput
-            name="phone"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="(586) 313-2480"
-            maxLength={14}
-            value={value ?? ""}
-            onChange={v => { setValue(sanitizePhone(v)); clearError() }}
-            onBlur={validate}
-            hasError={!!error}
-            className={className}
-        />
+        <div>
+            <ConditionalRenderer when={v => showError}>
+                <div className={outerClassName}>
+                    <FieldError name="phone" className={errorClassName} />
+                    <TextInput
+                        name="phone"
+                        autoComplete="tel"
+                        inputMode="tel"
+                        placeholder="(586) 313-2480"
+                        maxLength={14}
+                        value={value ?? ""}
+                        onChange={v => { setValue(sanitizePhone(v)); clearError() }}
+                        onBlur={validate}
+                        hasError={!!error}
+                        className={phoneClassName}
+                    />
+                </div>
+            </ConditionalRenderer>
+
+            <ConditionalRenderer when={v => !showError}>
+                <TextInput
+                    name="phone"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    placeholder="(586) 313-2480"
+                    maxLength={14}
+                    value={value ?? ""}
+                    onChange={v => { setValue(sanitizePhone(v)); clearError() }}
+                    onBlur={validate}
+                    hasError={!!error}
+                    className={phoneClassName}
+                />
+            </ConditionalRenderer>
+        </div>
     )
 }
