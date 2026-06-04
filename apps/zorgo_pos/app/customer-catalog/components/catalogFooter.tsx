@@ -4,13 +4,15 @@ import {
 	Text,
 	ActivityIndicator,
 	KeyboardAvoidingView,
+	ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { twMerge } from "tailwind-merge";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { User } from "iconoir-react-native";
+import { SkipNext } from "iconoir-react-native";
 
 interface CatalogFooterProps {
+	isValid: boolean;
 	isProceeding: boolean;
 	onSkip: () => void;
 	onProceed: () => void;
@@ -18,6 +20,7 @@ interface CatalogFooterProps {
 }
 
 export default function CatalogFooter({
+	isValid,
 	isProceeding,
 	onSkip,
 	onProceed,
@@ -38,20 +41,23 @@ export default function CatalogFooter({
 		},
 		<View className="w-[33vw] flex-row justify-end gap-3 bg-primaryBg p-4">
 			<AnimatedButton
-				className={twMerge(
-					"bg-primaryBg border-2 border-faintWhite rounded-xl py-4 px-6 flex flex-row gap-2 items-center",
-					isProceeding && "opacity-50",
-				)}
-				onPress={isProceeding ? undefined : onSkip}>
-				<User width={24} height={24} color="white" strokeWidth={2}/>
-				<Text className="text-white text-xl font-semibold">Anonymous</Text>
+				className="rounded-xl p-4 border-2 border-faintWhite flex-row items-center justify-center gap-3 active:opacity-70 bg-white border-white"
+				disabled={isProceeding}
+				onPress={onSkip}>
+				<View className="shrink-0">
+					<SkipNext color="#32323C" width={24} height={24} />
+				</View>
+				<Text className="text-xl font-semibold shrink min-w-0 text-darkerBg">
+					Use Anonymous
+				</Text>
 			</AnimatedButton>
 			<AnimatedButton
 				className={twMerge(
 					"bg-primary border-2 border-faintWhite rounded-xl py-4 px-8 flex flex-row gap-2 items-center",
-					isProceeding && "opacity-50",
+					isValid ? "bg-primary border-2 border-faintWhite" : "bg-lighterBg border-2 border-faintWhite",
 				)}
-				onPress={isProceeding ? undefined : onProceed}>
+				disabled={isProceeding || !isValid}
+				onPress={onProceed}>
 				{isProceeding ? (
 					<ActivityIndicator color="white" />
 				) : (

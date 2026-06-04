@@ -113,11 +113,9 @@ export default function Cart() {
 	);
 }
 function CustomerIndicatorButton({ customer }: { customer?: Customer }) {
-	const displayName =
-		customer?.customer_id && customer.customer_id !== 0
-			? `${customer.first_name ?? ""} ${customer.last_name ?? ""}`.trim()
-			: "Guest";
-
+	
+	const name = `${customer?.first_name} ${customer?.last_name}`.trim();
+	const displayName = name.trim() ? name : "Guest";
 	return (
 		<AnimatedButton
 			className="flex-row items-center justify-between px-1 py-0.5"

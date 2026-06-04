@@ -379,7 +379,7 @@ export interface MarketingConsent {
 export interface Customer {
 	customer_id?: number;
 	first_name: string;
-	last_name: string;
+	last_name?: string;
 	phone: string;
 	email?: string;
 	// Compatibility input field while checkout still uses a single opt-in control.

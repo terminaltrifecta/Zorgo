@@ -1,5 +1,5 @@
 import "../../global.css";
-import { createElement, useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
 	View,
 	Text,
@@ -7,6 +7,7 @@ import {
 	ScrollView,
 	ActivityIndicator,
 	Pressable,
+	Keyboard,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import type { Href } from "expo-router";
@@ -32,25 +33,33 @@ import { twMerge } from "tailwind-merge";
 export default function CustomerCatalog() {
 	const { mode } = useLocalSearchParams<{ mode: "mid-order" | "checkout" }>();
 	const createPosOrder = useOrderStore((state) => state.createPosOrder);
-
+	const setCustomer = CartStore((state) => state.setCustomer);
 	const [name, setName] = useState("");
 	const [phone, setPhone] = useState("");
 	const [email, setEmail] = useState("");
 
+	const customer = CartStore.getState().workingOrder.customer;
+	const isCustomerSelected = customer.first_name.trim();
+
 	const [customers, setCustomers] = useState<Customer[]>(() => {
-		const c = CartStore.getState().workingOrder.customer;
-		return c?.customer_id ? [c] : [];
+		return isCustomerSelected ? [customer] : [];
 	});
+
 	const [selected, setSelected] = useState<Customer | null>(() => {
-		const c = CartStore.getState().workingOrder.customer;
-		return c?.customer_id ? c : null;
+		return isCustomerSelected ? customer : null;
 	});
+
 	const [pastOrders, setPastOrders] = useState<Order[]>([]);
 	const cachedPastOrders = useRef<Record<number, Order[]>>({});
 
 	const [isSearching, setIsSearching] = useState(false);
 	const [isProceeding, setIsProceeding] = useState(false);
 	const [isPastLoading, setIsPastLoading] = useState(false);
+	
+	// if a database-backed customer is selected or if the name and phone are valid.
+	const isValid =
+		!!selected?.customer_id ||
+		(name.trim().length > 2 && phone.trim().length > 2);
 
 	const nameRef = useRef<TextInput>(null);
 	const phoneRef = useRef<TextInput>(null);
@@ -63,6 +72,7 @@ export default function CustomerCatalog() {
 
 	const debouncedSearchKey = useDebounce(name + phone + email, 150);
 
+	// search customers when the search key changes
 	useEffect(() => {
 		if (name.length < 2 && phone.length < 2 && email.length < 2) {
 			setCustomers(selectedRef.current ? [selectedRef.current] : []);
@@ -130,35 +140,44 @@ export default function CustomerCatalog() {
 		[selected?.customer_id, clearSelection],
 	);
 
+	async function handleNavigate() {
+		if (mode === "mid-order") {
+			router.back();
+		} else {
+			// TODO: move this
+			const orderId = await createPosOrder();
+			router.replace(`/payment?orderId=${orderId}` as Href);
+		}
+	}
+
 	const handleProceed = useCallback(async () => {
+		Keyboard.dismiss();
 		const nameParts = name.trim().split(/\s+/);
-		let customer: Customer = selected ?? {
-			first_name: nameParts[0] ?? "",
-			last_name: nameParts[nameParts.length - 1] ?? "",
-			phone: phone.replace(/\D/g, ""),
-			email: email || undefined,
-		};
 
-		const commit = async () => {
+		// they already have a customer selected
+		if (selected) {
+			setCustomer(selected);
+			handleNavigate();
+
+			// both are there
+		} else if (name.trim() && phone) {
 			setIsProceeding(true);
-			try {
-				if (!customer.customer_id && customer.first_name && customer.phone) {
-					const created = await createCustomer(customer);
-					if (created) customer = created;
-				}
-				CartStore.getState().setCustomer(customer);
-				if (mode === "mid-order") {
-					router.back();
-					return;
-				}
-				const orderId = await createPosOrder();
-				router.replace(`/payment?orderId=${orderId}` as Href);
-			} finally {
-				setIsProceeding(false);
-			}
-		};
 
-		if (!customer.phone) {
+			const created = await createCustomer({
+				first_name: nameParts[0],
+				last_name:
+					nameParts.length > 1 ? nameParts[nameParts.length - 1] : undefined,
+				phone: phone.replace(/\D/g, ""),
+				email: email || undefined,
+			});
+
+			if (created) setCustomer(created);
+
+			setIsProceeding(false);
+			handleNavigate();
+
+			// phone is missing
+		} else if (name.trim() || !phone) {
 			openConfirmationModal({
 				header: "Add a phone number?",
 				subtitle:
@@ -171,14 +190,25 @@ export default function CustomerCatalog() {
 				},
 				reject: {
 					text: "Ignore & Proceed",
-					handle: () => void commit(),
+					handle: () => {
+						console.log("SETTING NAME OVERRIDE TO", name.trim(), nameParts[0]);
+						setCustomer({
+							first_name: nameParts[0],
+							last_name:
+								nameParts.length > 1
+									? nameParts[nameParts.length - 1]
+									: undefined,
+							phone: "",
+							email: "",
+						});
+						handleNavigate();
+					},
 				},
 				buttonLayout: "row",
 			});
-			return;
-		}
 
-		if (!selected && !name.trim()) {
+			// name is missing
+		} else if (!name.trim() && phone) {
 			openConfirmationModal({
 				header: "Who should we save this as?",
 				subtitle: "Enter a name to create a customer record.",
@@ -186,14 +216,11 @@ export default function CustomerCatalog() {
 				reject: { text: "Dismiss", handle: () => {} },
 				buttonLayout: "row",
 			});
-			return;
 		}
-
-		await commit();
 	}, [name, phone, email, selected, mode, createPosOrder]);
 
 	const handleSkip = useCallback(async () => {
-		CartStore.getState().setCustomer(CartStore.getState().getAnonCustomer());
+		setCustomer(CartStore.getState().getAnonCustomer());
 		if (mode === "mid-order") {
 			router.back();
 			return;
@@ -209,7 +236,7 @@ export default function CustomerCatalog() {
 
 	const applyReorder = useCallback(
 		(pastOrder: Order) => {
-			if (selected) CartStore.getState().setCustomer(selected);
+			if (selected) setCustomer(selected);
 			CartStore.getState().setCart({
 				...CartStore.getState().workingOrder,
 				items: pastOrder.items,
@@ -267,7 +294,7 @@ export default function CustomerCatalog() {
 
 			<ScrollView
 				className="flex-1"
-				keyboardShouldPersistTaps="handled"
+				keyboardShouldPersistTaps="never"
 				contentContainerStyle={{ flexGrow: 1 }}>
 				<View
 					className={twMerge(
@@ -343,6 +370,7 @@ export default function CustomerCatalog() {
 
 			<CatalogFooter
 				mode={mode}
+				isValid={isValid}
 				isProceeding={isProceeding}
 				onSkip={() => void handleSkip()}
 				onProceed={() => void handleProceed()}
