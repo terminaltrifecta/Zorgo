@@ -1,7 +1,7 @@
 import { View, Text, ScrollView, Pressable } from "react-native";
 import { twMerge } from "tailwind-merge";
 import { getRandomColor } from "@zorgo/universal/utils/misc";
-import { Check } from "iconoir-react-native";
+import { Check, NavArrowRight } from "iconoir-react-native";
 import Color from "color";
 import type { Customer } from "@zorgo/universal";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
@@ -9,6 +9,9 @@ import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 interface CustomerListProps {
 	customers: Customer[];
 	isSearching: boolean;
+	name: string;
+	phone: string;
+	mode: "mid-order" | "checkout";
 	selected: Customer | null;
 	onSelect: (customer: Customer) => void;
 	onDeselect: () => void;
@@ -24,15 +27,16 @@ function Avatar({ customer }: { customer: Customer }) {
 			style={{
 				backgroundColor: bg,
 			}}>
-			<Text className="text-white text-base font-semibold">
-				{initials}
-			</Text>
+			<Text className="text-white text-base font-semibold">{initials}</Text>
 		</View>
 	);
 }
 
 export default function CustomerList({
 	customers,
+	name,
+	phone,
+	mode,
 	isSearching,
 	selected,
 	onSelect,
@@ -43,8 +47,14 @@ export default function CustomerList({
 	return (
 		<View className="flex-1 mt-4">
 			{(customers.length > 0 || isSearching) && (
-				<Text className="text-white/40 text-xs font-semibold uppercase tracking-wide mb-2">
+				<Text className="mt-8 text-white/40 text-lg">
 					{isSearching ? "Searching..." : `Results ${customers.length}`}
+				</Text>
+			)}
+
+			{customers.length === 0 && !isSearching && name.trim() && (
+				<Text className="mt-8 text-white/40 text-lg">
+					{getMessage(name, mode, phone)}
 				</Text>
 			)}
 			<ScrollView
@@ -57,9 +67,9 @@ export default function CustomerList({
 							key={customer.customer_id}
 							onPress={() => (isSelected ? onDeselect() : onSelect(customer))}
 							style={{
-								backgroundColor: selected ? Color(branding.primary_color)
-									.alpha(0.1)
-									.toString() : undefined,
+								backgroundColor: isSelected
+									? Color(branding.primary_color).alpha(0.1).toString()
+									: undefined,
 							}}
 							className={twMerge(
 								"flex-row items-center gap-3 px-4 py-3.5 border-b border-faintWhite/20",
@@ -77,17 +87,18 @@ export default function CustomerList({
 								)}
 							</View>
 							{isSelected ? (
-								<Check width={16} height={16} color="#5b8dee" strokeWidth={2} />
+								<Check
+									width={16}
+									height={16}
+									color={Color(branding.primary_text).toString()}
+									strokeWidth={2}
+								/>
 							) : (
-								<View
-									style={{
-										width: 8,
-										height: 13,
-										borderRightWidth: 1.75,
-										borderBottomWidth: 1.75,
-										borderColor: "rgba(255,255,255,0.2)",
-										transform: [{ rotate: "-45deg" }],
-									}}
+								<NavArrowRight
+									width={16}
+									height={16}
+									color={Color(branding.primary_text).toString()}
+									strokeWidth={2}
 								/>
 							)}
 						</Pressable>
@@ -96,4 +107,30 @@ export default function CustomerList({
 			</ScrollView>
 		</View>
 	);
+}
+
+function getMessage(name: string, mode: string, phone: string): string {
+	// if name, use it
+
+	// change action name based on mode
+
+	// only suggest creating if name + phone are present. if one is missing, say "input x to create a customer"
+
+	let message = "";
+
+	message = `No results for "${name}" found.`;
+
+	if (name && !phone) {
+		message = `No results for "${name}" found. Input a phone number to create a new customer!`;
+	}
+
+	if (!name && phone) {
+		message = `No results for "${phone}" found. Input a name to create a new customer!`;
+	}
+
+	if (name && phone) {
+		message = `No results for "${name}" found. Click "${mode === "mid-order" ? "set customer" : "proceed"}" to create a new customer!`;
+	}
+
+	return message;
 }

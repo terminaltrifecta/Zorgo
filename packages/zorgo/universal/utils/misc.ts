@@ -25,14 +25,10 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
  * the caller's responsibility — this wrapper only handles auth.
  */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-	const { data } = await supabase.auth.getSession();
-	const token = data.session?.access_token;
+	const headers = await getAuthHeaders();
 	return fetch(`${API_BASE_URL}${path}`, {
 		...init,
-		headers: {
-			...(init.headers as Record<string, string>),
-			...(token && { Authorization: `Bearer ${token}` }),
-		},
+		headers: { ...headers, ...(init.headers as Record<string, string>) },
 	});
 }
 

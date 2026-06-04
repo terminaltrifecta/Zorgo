@@ -2,7 +2,12 @@ import express from "express";
 import { z } from "zod";
 import { getPool } from "../../lib/db";
 import { supabase } from "../../lib/clients";
-import { getLocationsForFranchise } from "@zorgo/universal";
+import {
+	createCustomer,
+	CustomerCreateSchema,
+	CustomerSchema,
+	getLocationsForFranchise,
+} from "@zorgo/universal";
 
 const router = express.Router();
 
@@ -25,30 +30,28 @@ const QuerySchema = z.object({
  * Returns customers who have placed an order at the franchise (or a specific
  * location). Auth context determines which franchise/locations are accessible.
  */
-router.get(
-	"/",
-	async (req, res) => {
-		const auth = req.auth;
-		const { limit, firstName, lastName, phone, email, matchSelectedLocation } =
-			QuerySchema.parse(req.query);
+router.get("/", async (req, res) => {
+	const auth = req.auth;
+	const { limit, firstName, lastName, phone, email, matchSelectedLocation } =
+		QuerySchema.parse(req.query);
 
-		// Build ILIKE-ready params: wrap in % for partial matching, null skips the filter.
-		// Phone: strip non-digits so "555-1234" matches "5551234" in the DB.
-		const firstNameIlike = firstName?.trim() ? `%${firstName.trim()}%` : null;
-		const lastNameIlike = lastName?.trim() ? `%${lastName.trim()}%` : null;
-		const phoneIlike = phone ? `%${phone.replace(/\D/g, "")}%` : null;
-		const emailIlike = email?.trim() ? `%${email.trim()}%` : null;
+	// Build ILIKE-ready params: wrap in % for partial matching, null skips the filter.
+	// Phone: strip non-digits so "555-1234" matches "5551234" in the DB.
+	const firstNameIlike = firstName?.trim() ? `%${firstName.trim()}%` : null;
+	const lastNameIlike = lastName?.trim() ? `%${lastName.trim()}%` : null;
+	const phoneIlike = phone ? `%${phone.replace(/\D/g, "")}%` : null;
+	const emailIlike = email?.trim() ? `%${email.trim()}%` : null;
 
-		const pool = getPool();
+	const pool = getPool();
 
-		// matchSelectedLocation=true  → device's own location(s) only
-		// matchSelectedLocation=false → every location in the franchise
-		const locationIds = matchSelectedLocation
-			? [auth.locationIds[0]]
-			: await getLocationsForFranchise(auth.franchiseIds[0]);
+	// matchSelectedLocation=true  → device's own location(s) only
+	// matchSelectedLocation=false → every location in the franchise
+	const locationIds = matchSelectedLocation
+		? [auth.locationIds[0]]
+		: await getLocationsForFranchise(auth.franchiseIds[0]);
 
-		const { rows } = await pool.query(
-			`
+	const { rows } = await pool.query(
+		`
 			SELECT DISTINCT c.*
 			FROM customers c
 			JOIN orders o ON o.customer_id = c.customer_id
@@ -59,20 +62,48 @@ router.get(
 			  AND ($5::text IS NULL OR c.email ILIKE $5)
 			LIMIT $6
 			`,
-			[locationIds, firstNameIlike, lastNameIlike, phoneIlike, emailIlike, limit],
-		);
+		[locationIds, firstNameIlike, lastNameIlike, phoneIlike, emailIlike, limit],
+	);
 
-		res.json({
-			customers: rows.map((r) => ({
-				customer_id: r.customer_id,
-				first_name: r.first_name ?? "",
-				last_name: r.last_name ?? "",
-				phone: r.phone_number ?? "",
-				email: r.email ?? undefined,
-				allow_marketing: r.allow_marketing ?? false,
-			})),
-		});
-	},
-);
+	res.json({
+		customers: rows.map((r) => ({
+			customer_id: r.customer_id,
+			first_name: r.first_name ?? "",
+			last_name: r.last_name ?? "",
+			phone: r.phone_number ?? "",
+			email: r.email ?? undefined,
+			allow_marketing: r.allow_marketing ?? false,
+		})),
+	});
+});
+
+router.post("/create", async (req, res) => {
+	
+	const request = req.body
+
+	console.log("request", JSON.stringify(request, null, 2));
+	
+	const { first_name, last_name, phone, email, allow_marketing } =
+		CustomerCreateSchema.parse(request);
+
+	const { data: customer, error } = await supabase
+		.from("customers")
+		.upsert({
+			first_name,
+			last_name,
+			phone_number: parseInt(phone),
+			email,
+			allow_marketing,
+		})
+		.select()
+		.single();
+
+	if (error) {
+		res.status(500).json({ error: error.message });
+		return;
+	}
+
+	res.json(customer);
+});
 
 export default router;

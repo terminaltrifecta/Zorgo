@@ -16,9 +16,7 @@ export default function CatalogFooter({
 	mode
 }: CatalogFooterProps) {
 	return (
-		<View
-			className="absolute bottom-6 right-6 flex-row items-center gap-3 z-10"
-			pointerEvents="box-none">
+		<View className="flex-row items-center justify-end gap-3 px-6 pb-6 pt-3">
 			<AnimatedButton
 				className={twMerge(
 					"border-2 border-faintWhite rounded-xl py-3.5 px-6 items-center justify-center min-w-[100px]",

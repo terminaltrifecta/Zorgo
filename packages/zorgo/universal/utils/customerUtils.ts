@@ -49,3 +49,20 @@ export async function searchCustomers(filters: {
 	const data: { customers: Customer[] } = await res.json();
 	return data.customers ?? [];
 }
+
+export async function createCustomer(customer: Customer): Promise<Customer> {
+
+	const response = await apiFetch('/customers/create', {
+		method: 'POST',
+		body: JSON.stringify(customer),
+	});
+
+	if (!response.ok) {
+		throw new Error('Failed to create customer');
+	}
+
+	const data: Customer = await response.json();
+
+	return data;
+}
+
