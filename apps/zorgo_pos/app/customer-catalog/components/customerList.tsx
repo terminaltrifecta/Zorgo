@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, Pressable } from "react-native";
+import { View, ScrollView, Pressable, Text } from "react-native";
 import { twMerge } from "tailwind-merge";
 import { getRandomColor } from "@zorgo/universal/utils/misc";
 import { Check, NavArrowRight } from "iconoir-react-native";
@@ -9,9 +9,6 @@ import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 interface CustomerListProps {
 	customers: Customer[];
 	isSearching: boolean;
-	name: string;
-	phone: string;
-	mode: "mid-order" | "checkout";
 	selected: Customer | null;
 	onSelect: (customer: Customer) => void;
 	onDeselect: () => void;
@@ -34,9 +31,6 @@ function Avatar({ customer }: { customer: Customer }) {
 
 export default function CustomerList({
 	customers,
-	name,
-	phone,
-	mode,
 	isSearching,
 	selected,
 	onSelect,
@@ -45,18 +39,7 @@ export default function CustomerList({
 	const branding = useBrandingStore((state) => state.branding);
 
 	return (
-		<View className="flex-1 mt-4">
-			{(customers.length > 0 || isSearching) && (
-				<Text className="mt-8 text-white/40 text-lg">
-					{isSearching ? "Searching..." : `Results ${customers.length}`}
-				</Text>
-			)}
-
-			{customers.length === 0 && !isSearching && name.trim() && (
-				<Text className="mt-8 text-white/40 text-lg">
-					{getMessage(name, mode, phone)}
-				</Text>
-			)}
+		<View className="flex-1">
 			<ScrollView
 				keyboardShouldPersistTaps="handled"
 				showsVerticalScrollIndicator={false}>
@@ -109,28 +92,3 @@ export default function CustomerList({
 	);
 }
 
-function getMessage(name: string, mode: string, phone: string): string {
-	// if name, use it
-
-	// change action name based on mode
-
-	// only suggest creating if name + phone are present. if one is missing, say "input x to create a customer"
-
-	let message = "";
-
-	message = `No results for "${name}" found.`;
-
-	if (name && !phone) {
-		message = `No results for "${name}" found. Input a phone number to create a new customer!`;
-	}
-
-	if (!name && phone) {
-		message = `No results for "${phone}" found. Input a name to create a new customer!`;
-	}
-
-	if (name && phone) {
-		message = `No results for "${name}" found. Click "${mode === "mid-order" ? "set customer" : "proceed"}" to create a new customer!`;
-	}
-
-	return message;
-}

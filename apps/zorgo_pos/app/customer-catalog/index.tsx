@@ -28,6 +28,7 @@ import InputFields from "./components/inputFields";
 import CustomerList from "./components/customerList";
 import PastOrderCard from "./components/pastOrderCard";
 import CatalogFooter from "./components/catalogFooter";
+import CatalogMessage from "./components/catalogMessage";
 import { twMerge } from "tailwind-merge";
 
 export default function CustomerCatalog() {
@@ -55,6 +56,7 @@ export default function CustomerCatalog() {
 	const [isSearching, setIsSearching] = useState(false);
 	const [isProceeding, setIsProceeding] = useState(false);
 	const [isPastLoading, setIsPastLoading] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 	
 	// if a database-backed customer is selected or if the name and phone are valid.
 	const isValid =
@@ -162,19 +164,21 @@ export default function CustomerCatalog() {
 			// both are there
 		} else if (name.trim() && phone) {
 			setIsProceeding(true);
-
-			const created = await createCustomer({
-				first_name: nameParts[0],
-				last_name:
-					nameParts.length > 1 ? nameParts[nameParts.length - 1] : undefined,
-				phone: phone.replace(/\D/g, ""),
-				email: email || undefined,
-			});
-
-			if (created) setCustomer(created);
-
-			setIsProceeding(false);
-			handleNavigate();
+			try {
+				const created = await createCustomer({
+					first_name: nameParts[0],
+					last_name:
+						nameParts.length > 1 ? nameParts[nameParts.length - 1] : undefined,
+					phone: phone.replace(/\D/g, ""),
+					email: email || undefined,
+				});
+				if (created) setCustomer(created);
+				setIsProceeding(false);
+				handleNavigate();
+			} catch {
+				setError("Couldn't create customer. Check your connection and try again.");
+				setIsProceeding(false);
+			}
 
 			// phone is missing
 		} else if (name.trim() || !phone) {
@@ -268,6 +272,32 @@ export default function CustomerCatalog() {
 		[applyReorder],
 	);
 
+	const statusMessage = error ? (
+		<Text className="text-red-400 text-lg">{error}</Text>
+	) : isSearching ? (
+		<Text className="text-white/40 text-lg">Searching...</Text>
+	) : customers.length > 0 ? (
+		<Text className="text-white/40 text-lg">Results {customers.length}</Text>
+	) : name && phone ? (
+		<Text className="text-white/40 text-lg">
+			{"No results for "}
+			<Text className="font-semibold text-white/60">{name}</Text>
+			{`. Click "${mode === "mid-order" ? "set customer" : "proceed"}" to create a new customer!`}
+		</Text>
+	) : name ? (
+		<Text className="text-white/40 text-lg">
+			{"No results for "}
+			<Text className="font-semibold text-white/60">{name}</Text>
+			{". Input a phone number to create a new customer!"}
+		</Text>
+	) : phone ? (
+		<Text className="text-white/40 text-lg">
+			{"No results for "}
+			<Text className="font-semibold text-white/60">{phone}</Text>
+			{". Input a name to create a new customer!"}
+		</Text>
+	) : null;
+
 	return (
 		<SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-primaryBg">
 			<View className="flex-row items-center justify-between px-6 py-4">
@@ -312,23 +342,28 @@ export default function CustomerCatalog() {
 							emailInput={email}
 							onNameChange={(t) => {
 								setName(t);
+								setError(null);
 								clearSelection();
 							}}
 							onPhoneChange={(t) => {
 								setPhone(t);
+								setError(null);
 								clearSelection();
 							}}
 							onEmailChange={(t) => {
 								setEmail(t);
+								setError(null);
 								clearSelection();
 							}}
 							nameRef={nameRef}
 							phoneRef={phoneRef}
 						/>
+						{statusMessage && (
+							<CatalogMessage centered={customers.length === 0 && !isSearching}>
+								{statusMessage}
+							</CatalogMessage>
+						)}
 						<CustomerList
-							name={name}
-							mode={mode}
-							phone={phone}
 							customers={customers}
 							isSearching={isSearching}
 							selected={selected}
