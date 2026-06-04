@@ -1,5 +1,5 @@
 import "../../global.css";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { createElement, useState, useEffect, useRef, useCallback } from "react";
 import {
 	View,
 	Text,
@@ -7,8 +7,6 @@ import {
 	ScrollView,
 	ActivityIndicator,
 	Pressable,
-	KeyboardAvoidingView,
-	Platform,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import type { Href } from "expo-router";
@@ -167,7 +165,9 @@ export default function CustomerCatalog() {
 					"A phone number is required for us to remember their order history!",
 				confirm: {
 					text: "Input Number",
-					handle: () => phoneRef.current?.focus(),
+					handle: () => {
+						phoneRef.current?.focus();
+					},
 				},
 				reject: {
 					text: "Ignore & Proceed",
@@ -243,114 +243,110 @@ export default function CustomerCatalog() {
 
 	return (
 		<SafeAreaView edges={["top", "bottom"]} className="flex-1 bg-primaryBg">
-			<KeyboardAvoidingView
-				behavior={Platform.OS === "ios" ? "padding" : "height"}
-				className="flex-1">
-				<View className="flex-row items-center justify-between px-6 py-4">
-					<View className="flex-row items-center gap-4">
-						<Pressable
-							onPress={() => router.back()}
-							className="w-9 h-9 border-2 border-faintWhite rounded-xl items-center justify-center"
-							hitSlop={8}>
-							<NavArrowLeft
-								width={16}
-								height={16}
-								color="rgba(255,255,255,0.7)"
-								strokeWidth={2}
-							/>
-						</Pressable>
-						<Text className="text-2xl font-bold text-white">Customer</Text>
-					</View>
-					<AnimatedButton
-						className="border-2 border-faintWhite rounded-xl px-4 py-2"
-						onPress={clearSelection}>
-						<Text className="text-base font-semibold text-white">Clear</Text>
-					</AnimatedButton>
+			<View className="flex-row items-center justify-between px-6 py-4">
+				<View className="flex-row items-center gap-4">
+					<Pressable
+						onPress={() => router.back()}
+						className="w-9 h-9 border-2 border-faintWhite rounded-xl items-center justify-center"
+						hitSlop={8}>
+						<NavArrowLeft
+							width={16}
+							height={16}
+							color="rgba(255,255,255,0.7)"
+							strokeWidth={2}
+						/>
+					</Pressable>
+					<Text className="text-2xl font-bold text-white">Customer</Text>
 				</View>
+				<AnimatedButton
+					className="border-2 border-faintWhite rounded-xl px-4 py-2"
+					onPress={clearSelection}>
+					<Text className="text-base font-semibold text-white">Clear</Text>
+				</AnimatedButton>
+			</View>
 
-				<ScrollView
-					className="flex-1"
-					keyboardShouldPersistTaps="handled"
-					contentContainerStyle={{ flexGrow: 1 }}>
+			<ScrollView
+				className="flex-1"
+				keyboardShouldPersistTaps="handled"
+				contentContainerStyle={{ flexGrow: 1 }}>
+				<View
+					className={twMerge(
+						"flex-1 w-full",
+						selected ? "flex-row" : "flex-col",
+					)}>
 					<View
 						className={twMerge(
-							"flex-1 w-full",
-							selected ? "flex-row" : "flex-col",
+							"flex-1 px-6 flex-col min-w-0",
+							selected ? "w-2/3" : "w-full",
 						)}>
-						<View
-							className={twMerge(
-								"flex-1 px-6 flex-col min-w-0",
-								selected ? "w-2/3" : "w-full",
-							)}>
-							<InputFields
-								nameInput={name}
-								phoneInput={phone}
-								emailInput={email}
-								onNameChange={(t) => {
-									setName(t);
-									clearSelection();
-								}}
-								onPhoneChange={(t) => {
-									setPhone(t);
-									clearSelection();
-								}}
-								onEmailChange={(t) => {
-									setEmail(t);
-									clearSelection();
-								}}
-								nameRef={nameRef}
-								phoneRef={phoneRef}
-							/>
-							<CustomerList
-								name={name}
-								mode={mode}
-								phone={phone}
-								customers={customers}
-								isSearching={isSearching}
-								selected={selected}
-								onSelect={onSelectCustomer}
-								onDeselect={clearSelection}
-							/>
-						</View>
-						{selected && (
-							<View className="w-1/3 border-l border-faintWhite/20 px-5 min-w-0">
-								<View className="mb-4 pt-2">
-									<Text className="text-white/40 font-semibold tracking-wide">
-										Past Orders
-									</Text>
-									<Text className="text-white text-lg font-bold mt-0.5">
-										{selected.first_name} {selected.last_name}
-									</Text>
-								</View>
-								{isPastLoading ? (
-									<ActivityIndicator color="white" />
-								) : pastOrders.length === 0 ? (
-									<Text className="text-white/30 text-sm">
-										No past orders found.
-									</Text>
-								) : (
-									<ScrollView showsVerticalScrollIndicator={false}>
-										{pastOrders.map((order) => (
-											<PastOrderCard
-												key={order.order_id}
-												order={order}
-												onReorder={() => handleReorder(order)}
-											/>
-										))}
-									</ScrollView>
-								)}
-							</View>
-						)}
+						<InputFields
+							nameInput={name}
+							phoneInput={phone}
+							emailInput={email}
+							onNameChange={(t) => {
+								setName(t);
+								clearSelection();
+							}}
+							onPhoneChange={(t) => {
+								setPhone(t);
+								clearSelection();
+							}}
+							onEmailChange={(t) => {
+								setEmail(t);
+								clearSelection();
+							}}
+							nameRef={nameRef}
+							phoneRef={phoneRef}
+						/>
+						<CustomerList
+							name={name}
+							mode={mode}
+							phone={phone}
+							customers={customers}
+							isSearching={isSearching}
+							selected={selected}
+							onSelect={onSelectCustomer}
+							onDeselect={clearSelection}
+						/>
 					</View>
-				</ScrollView>
+					{selected && (
+						<View className="w-1/3 border-l border-faintWhite/20 px-5 min-w-0">
+							<View className="mb-4 pt-2">
+								<Text className="text-white/40 font-semibold tracking-wide">
+									Past Orders
+								</Text>
+								<Text className="text-white text-lg font-bold mt-0.5">
+									{selected.first_name} {selected.last_name}
+								</Text>
+							</View>
+							{isPastLoading ? (
+								<ActivityIndicator color="white" />
+							) : pastOrders.length === 0 ? (
+								<Text className="text-white/30 text-sm">
+									No past orders found.
+								</Text>
+							) : (
+								<ScrollView showsVerticalScrollIndicator={false}>
+									{pastOrders.map((order) => (
+										<PastOrderCard
+											key={order.order_id}
+											order={order}
+											onReorder={() => handleReorder(order)}
+										/>
+									))}
+								</ScrollView>
+							)}
+						</View>
+					)}
+				</View>
+			</ScrollView>
 
-				<CatalogFooter
-					mode={mode}
-					isProceeding={isProceeding}
-					onSkip={() => void handleSkip()}
-					onProceed={() => void handleProceed()}
-				/>
-			</KeyboardAvoidingView>
+			<CatalogFooter
+				mode={mode}
+				isProceeding={isProceeding}
+				onSkip={() => void handleSkip()}
+				onProceed={() => void handleProceed()}
+			/>
 		</SafeAreaView>
 	);
 }

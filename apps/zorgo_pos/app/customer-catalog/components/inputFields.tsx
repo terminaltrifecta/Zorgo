@@ -1,9 +1,6 @@
-import React from "react";
-import {
-	View,
-	Text,
-	TextInput,
-} from "react-native";
+import { formatPhone } from "@zorgo/universal/utils/receiptUtils";
+import React, { createElement, useState } from "react";
+import { View, Text, TextInput } from "react-native";
 
 interface InputFieldsProps {
 	nameInput: string;
@@ -26,34 +23,56 @@ export default function InputFields({
 	nameRef,
 	phoneRef,
 }: InputFieldsProps) {
+	const [phoneDisplay, setPhoneDisplay] = useState(formatPhone(phoneInput));
+
 	return (
 		<View className="flex-row gap-3">
 			<View className="flex-1" style={{ flex: 2 }}>
 				<Text className="text-white/50 text-xs font-semibold mb-1.5 uppercase tracking-wide">
 					Name
 				</Text>
-				<TextInput
-					ref={nameRef}
-					value={nameInput}
-					onChangeText={onNameChange}
-					placeholder="Jose Perez"
-					placeholderTextColor="rgba(255,255,255,0.25)"
-					className="bg-faintWhite border border-faintWhite rounded-xl p-3.5 text-white text-base"
-				/>
+				{createElement(TextInput, {
+					ref: nameRef,
+					value: nameInput,
+					onChangeText: onNameChange,
+					placeholder: "Jose Perez",
+					placeholderTextColor: "rgba(255,255,255,0.25)",
+					style: {
+						backgroundColor: "rgba(255,255,255,0.15)",
+						borderWidth: 1,
+						borderColor: "rgba(255,255,255,0.15)",
+						borderRadius: 12,
+						padding: 14,
+						color: "#ffffff",
+						fontSize: 16,
+					},
+				})}
 			</View>
 			<View className="flex-1">
 				<Text className="text-white/50 text-xs font-semibold mb-1.5 uppercase tracking-wide">
 					Phone Number
 				</Text>
-				<TextInput
-					ref={phoneRef}
-					value={phoneInput}
-					onChangeText={onPhoneChange}
-					placeholder="(555) 000-0000"
-					placeholderTextColor="rgba(255,255,255,0.25)"
-					keyboardType="phone-pad"
-					className="bg-faintWhite border border-faintWhite rounded-xl p-3.5 text-white text-base"
-				/>
+				{createElement(TextInput, {
+					ref: phoneRef,
+					value: phoneDisplay,
+					onChangeText: (text: string) => {
+						const unformatted = text.replace(/\D/g, "");
+						onPhoneChange(unformatted);
+						setPhoneDisplay(formatPhone(unformatted));
+					},
+					placeholder: "(555) 123-4446",
+					placeholderTextColor: "rgba(255,255,255,0.25)",
+					keyboardType: "phone-pad",
+					style: {
+						backgroundColor: "rgba(255,255,255,0.15)",
+						borderWidth: 1,
+						borderColor: "rgba(255,255,255,0.15)",
+						borderRadius: 12,
+						padding: 14,
+						color: "#ffffff",
+						fontSize: 16,
+					},
+				})}
 			</View>
 			<View className="flex-1">
 				<Text className="text-white/50 text-xs font-semibold mb-1.5 uppercase tracking-wide">

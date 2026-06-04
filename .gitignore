@@ -43,6 +43,4 @@ yarn-error.log*
 /apps/zorgo_backend/api/ml_api/scripts/__pycache__
 /apps/zorgo_backend/api/ml_api/app/services/__pycache__
 /.cursor
-
-docs
 /apps/zorgo_backend/bruno_requests/environments

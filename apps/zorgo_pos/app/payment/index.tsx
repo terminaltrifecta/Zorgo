@@ -98,12 +98,10 @@ function PaymentMainLayout({
 					</Text>
 				</View>
 
-				<KeyboardAvoidingView
-					behavior="padding"
-					className="flex-1 items-center justify-center px-6 gap-3 w-full"
-				>
-					{children}
-				</KeyboardAvoidingView>
+				{React.createElement(KeyboardAvoidingView, {
+					behavior: "padding",
+					style: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 12, width: "100%" },
+				}, children)}
 			</View>
 		</View>
 	);

@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { createElement, useState, useRef } from "react";
 import {
 	KeyboardAvoidingView,
 	Platform,
@@ -50,11 +50,8 @@ export default function SplitAmountPicker({
 		setSelected(null);
 	};
 
-	return (
-		<KeyboardAvoidingView
-			behavior={Platform.OS === "ios" ? "padding" : "height"}
-			className="flex-1 bg-primaryBg"
-		>
+	const content = (
+		<>
 			{onBack && <BackButton onPress={onBack} />}
 			<ScrollView
 				className="flex-1 p-8"
@@ -95,15 +92,15 @@ export default function SplitAmountPicker({
 						onPress={() => inputRef.current?.focus()}
 					>
 						<Text className="text-white text-base opacity-60 mb-1">Custom</Text>
-						<TextInput
-							ref={inputRef}
-							className="text-white text-3xl font-semibold text-center w-full px-2"
-							keyboardType="numeric"
-							placeholder="0.00"
-							placeholderTextColor="#ffffff55"
-							value={customInput}
-							onChangeText={handleCustomChange}
-						/>
+						{createElement(TextInput, {
+							ref: inputRef,
+							style: { color: "#ffffff", fontSize: 30, fontWeight: "600", textAlign: "center", width: "100%", paddingHorizontal: 8 },
+							keyboardType: "numeric",
+							placeholder: "0.00",
+							placeholderTextColor: "#ffffff55",
+							value: customInput,
+							onChangeText: handleCustomChange,
+						})}
 					</AnimatedButton>
 				</View>
 
@@ -119,6 +116,15 @@ export default function SplitAmountPicker({
 				</View>
 			)}
 			</ScrollView>
-		</KeyboardAvoidingView>
+		</>
+	);
+
+	return createElement(
+		KeyboardAvoidingView,
+		{
+			behavior: Platform.OS === "ios" ? "padding" : "height",
+			style: { flex: 1, backgroundColor: "#32323C" },
+		},
+		content,
 	);
 }
