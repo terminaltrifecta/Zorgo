@@ -14,7 +14,6 @@ import type { Href } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CartStore, useLocationStore } from "@zorgo/universal";
 import type { Customer, Order } from "@zorgo/universal";
-import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { getCustomerOrders } from "@zorgo/universal/utils/orderUtils";
 import {
 	createCustomer,
@@ -33,7 +32,6 @@ import { twMerge } from "tailwind-merge";
 
 export default function CustomerCatalog() {
 	const { mode } = useLocalSearchParams<{ mode: "mid-order" | "checkout" }>();
-	const createPosOrder = useOrderStore((state) => state.createPosOrder);
 	const setCustomer = CartStore((state) => state.setCustomer);
 	const [name, setName] = useState("");
 	const [phone, setPhone] = useState("");
@@ -61,7 +59,7 @@ export default function CustomerCatalog() {
 	// if a database-backed customer is selected or if the name and phone are valid.
 	const isValid =
 		!!selected?.customer_id ||
-		(name.trim().length > 2 && phone.trim().length > 2);
+		(name.trim().length > 2 || phone.trim().length > 2);
 
 	const nameRef = useRef<TextInput>(null);
 	const phoneRef = useRef<TextInput>(null);
@@ -142,14 +140,9 @@ export default function CustomerCatalog() {
 		[selected?.customer_id, clearSelection],
 	);
 
-	async function handleNavigate() {
-		if (mode === "mid-order") {
-			router.back();
-		} else {
-			// TODO: move this
-			const orderId = await createPosOrder();
-			router.replace(`/payment?orderId=${orderId}` as Href);
-		}
+	function handleNavigate() {
+		if (mode === "mid-order") router.back();
+		else router.replace("/payment" as Href);
 	}
 
 	const handleProceed = useCallback(async () => {
@@ -221,22 +214,13 @@ export default function CustomerCatalog() {
 				buttonLayout: "row",
 			});
 		}
-	}, [name, phone, email, selected, mode, createPosOrder]);
+	}, [name, phone, email, selected, mode]);
 
-	const handleSkip = useCallback(async () => {
+	const handleSkip = useCallback(() => {
 		setCustomer(CartStore.getState().getAnonCustomer());
-		if (mode === "mid-order") {
-			router.back();
-			return;
-		}
-		setIsProceeding(true);
-		try {
-			const orderId = await createPosOrder();
-			router.replace(`/payment?orderId=${orderId}` as Href);
-		} finally {
-			setIsProceeding(false);
-		}
-	}, [mode, createPosOrder]);
+		if (mode === "mid-order") { router.back(); return; }
+		router.replace("/payment" as Href);
+	}, [mode]);
 
 	const applyReorder = useCallback(
 		(pastOrder: Order) => {

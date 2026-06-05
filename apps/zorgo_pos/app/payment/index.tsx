@@ -8,7 +8,6 @@ import { twMerge } from "tailwind-merge";
 import { usePaymentFlow } from "../hooks/usePaymentFlow";
 import useCashStore from "@zorgo/native/store/CashStore";
 import NoOrder from "./_components/NoOrder";
-import Loading from "./_components/Loading";
 import TipSelection from "./_components/TipSelection";
 import PaymentOptionButtons from "./_components/PaymentOptionButtons";
 import AmountPicker from "./_components/AmountPicker";
@@ -17,7 +16,7 @@ import ChangeDue from "./_components/ChangeDue";
 import BackButton from "../components/BackButton";
 import SplitAmountPicker from "./_components/SplitAmountPicker";
 import { Button } from "@zorgo/native/components";
-import type { Order } from "@zorgo/universal";
+import type { Charge } from "@zorgo/universal";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -51,23 +50,23 @@ function BreakdownRow({
 }
 
 function PaymentMainLayout({
-	order,
+	charge,
 	amount,
 	amountPaid = 0,
 	tip = 0,
 	onBack,
 	children,
 }: {
-	order: Order | undefined;
+	charge: Charge;
 	amount: number;
 	amountPaid?: number;
 	tip?: number;
 	onBack: () => void;
 	children: React.ReactNode;
 }) {
-	const subtotal = order?.subtotal ?? 0;
-	const discount = order?.discount ?? 0;
-	const taxAndFees = (order?.tax ?? 0) + (order?.service_fee ?? 0);
+	const subtotal = charge.subtotal;
+	const discount = charge.discount ?? 0;
+	const taxAndFees = charge.tax + (charge.service_fee ?? 0);
 	const isPartial = amountPaid > 0;
 
 	return (
@@ -127,16 +126,32 @@ function DrawerNotOpen() {
 	);
 }
 
+function OrderError() {
+	const router = useRouter();
+	return (
+		<View className="flex-1 items-center justify-center bg-darkerBg p-8">
+			<Text className="text-white text-[26px] font-bold mb-3 text-center">Something Went Wrong</Text>
+			<Text className="text-white/50 text-base text-center mb-8 leading-6">
+				We couldn't create your order. Please go back and try again.
+			</Text>
+			<Pressable
+				className="bg-lighterBg border-2 border-faintWhite rounded-xl px-6 py-3 active:opacity-70"
+				onPress={() => router.back()}
+			>
+				<Text className="text-white text-base font-semibold">Go Back</Text>
+			</Pressable>
+		</View>
+	);
+}
+
 export default function Payment() {
 	const { orderId } = useLocalSearchParams<{ orderId?: string }>();
-	const id = Number(orderId);
+	const id = orderId ? Number(orderId) : null;
 	const pf = usePaymentFlow(id);
 
 	const cashSessionsEnabled = useCashStore((s) => s.cashSessionsEnabled);
 
-	if (!id) return <NoOrder />;
-	if (!pf.orderReady) return <Loading />;
-	if (!pf.order) return <NoOrder />;
+	if (pf.orderCreationError) return <OrderError />;
 	if (cashSessionsEnabled && !pf.activeSessionId) return <DrawerNotOpen />;
 
 	switch (pf.flow.step) {
@@ -152,7 +167,7 @@ export default function Payment() {
 		case "pick_payment_type":
 			return (
 				<PaymentMainLayout
-					order={pf.order}
+					charge={pf.charge}
 					amount={pf.flow.splitAmount}
 					amountPaid={pf.amountPaidTowardOrder}
 					onBack={pf.cancel}
@@ -169,7 +184,7 @@ export default function Payment() {
 			const chargeBase = pf.flow.splitAmount ?? pf.remaining;
 			return (
 				<PaymentMainLayout
-					order={pf.order}
+					charge={pf.charge}
 					amount={chargeBase + pf.selectedTip}
 					amountPaid={pf.amountPaidTowardOrder}
 					tip={pf.selectedTip}
@@ -205,7 +220,7 @@ export default function Payment() {
 			return (
 				<CollectingPayment
 					cardClientSecret={pf.flow.clientSecret}
-					orderId={id}
+					orderId={id!}
 					totalWithTip={pf.flow.displayAmount}
 					tipCents={pf.flow.tipCents}
 					onCancel={pf.cancel}
@@ -225,7 +240,7 @@ export default function Payment() {
 		default: // "main"
 			return (
 				<PaymentMainLayout
-					order={pf.order}
+					charge={pf.charge}
 					amount={pf.remaining}
 					amountPaid={pf.amountPaidTowardOrder}
 					onBack={pf.cancel}
@@ -235,6 +250,7 @@ export default function Payment() {
 						onCard={pf.startCard}
 						onSplit={pf.startSplit}
 						onPayLater={pf.payLater}
+						disabled={!pf.canPay}
 					/>
 				</PaymentMainLayout>
 			);

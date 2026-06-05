@@ -77,6 +77,17 @@ export function calculateOrderTotal(
 	return subtotal + tax + serviceFee + tip;
 }
 
+/** Computes a Charge object from a working order using local rates (no network). */
+export function calculateCharges(order: Order, promotion?: Promotion): Charge {
+	const subtotal = calculateOrderSubtotal({ order });
+	const { discount } = resolveCartDiscount(order, promotion);
+	const discountedSubtotal = subtotal - discount;
+	const tax = calculateTax(discountedSubtotal);
+	const service_fee = calculateApplicationFee(discountedSubtotal, order.method_id);
+	const total = discountedSubtotal + tax + service_fee;
+	return { subtotal, tax, service_fee, discount, total };
+}
+
 export function calculateTip(order: Order): number {
 	return order.charges.reduce((acc, charge) => acc + (charge.tip || 0), 0);
 }

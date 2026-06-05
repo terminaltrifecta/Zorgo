@@ -9,9 +9,7 @@ import useSessionStore from "@zorgo/native/store/SessionStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import { openRegister, printCustomerBill } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
-import {
-	calculateOrderTotal,
-} from "@zorgo/universal/utils/priceUtils";
+import { calculateCharges } from "@zorgo/universal/utils/priceUtils";
 
 export type PaymentStep =
 	| { step: "main" }
@@ -27,17 +25,22 @@ export type PaymentStep =
 	}
 	| { step: "change_due"; cashGiven: number; chargedAmount: number };
 
-export function usePaymentFlow(orderId: number | undefined) {
+export function usePaymentFlow(initialOrderId: number | null) {
 	const router = useRouter();
 	const activeSessionId = useCashStore((state) => state.activeSessionId);
 	const selectedTip = useCartStore((state) => state.selectedTip) ?? 0;
+	const cartOrder = useCartStore((state) => state.workingOrder);
+	const selectedPromotion = useCartStore((state) => state.selectedPromotion);
 
+	const [orderId, setOrderId] = useState<number | null>(initialOrderId);
 	const [fetchedOrder, setFetchedOrder] = useState<Order | undefined>();
-	const [orderReady, setOrderReady] = useState(false);
+	const [orderCreationError, setOrderCreationError] = useState(false);
 	const [flow, setFlow] = useState<PaymentStep>({ step: "main" });
 	const [stillOwed, setStillOwed] = useState(0);
 	const [tipLoading, setTipLoading] = useState(false);
 	const pendingCardRemainingBalanceRef = useRef<number>(0);
+
+	const canPay = orderId !== null;
 
 	const orders = useOrderStore((state) => state.orders);
 	const orderFromStore = orderId
@@ -45,18 +48,32 @@ export function usePaymentFlow(orderId: number | undefined) {
 		: undefined;
 	const order = fetchedOrder ?? orderFromStore;
 
-	const subtotal = useMemo(
-		() => (order ? calculateOrderTotal(order, selectedTip) : 0),
-		[order, selectedTip],
+	// Local charge estimate — available immediately from CartStore, no network required
+	const localCharge = useMemo(
+		() => calculateCharges(cartOrder, selectedPromotion ?? undefined),
+		[cartOrder, selectedPromotion],
 	);
 
-	// Order hydration
+	// Merged charge: backend values when available, local estimates as fallback
+	const charge: Charge = {
+		subtotal:    order?.subtotal    ?? localCharge.subtotal,
+		discount:    order?.discount    ?? localCharge.discount,
+		tax:         order?.tax         ?? localCharge.tax,
+		service_fee: order?.service_fee ?? localCharge.service_fee,
+		total:       order?.total       ?? localCharge.total,
+	};
+
+	// Create order on mount when none was provided (eager creation from payment page)
 	useEffect(() => {
-		if (!orderId) {
-			setFetchedOrder(undefined);
-			setOrderReady(false);
-			return;
-		}
+		if (initialOrderId !== null) return;
+		useOrderStore.getState().createPosOrder()
+			.then((id) => setOrderId(id))
+			.catch(() => setOrderCreationError(true));
+	}, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+	// Hydrate order from store / background fetch once orderId is known
+	useEffect(() => {
+		if (!orderId) return;
 		let cancelled = false;
 		setFetchedOrder(undefined);
 
@@ -64,10 +81,8 @@ export function usePaymentFlow(orderId: number | undefined) {
 		const storeOrder = useOrderStore
 			.getState()
 			.orders.find((o) => o.order_id === orderId);
-		if (storeOrder?.total != null) {
-			setOrderReady(true);
-		} else {
-			setOrderReady(false);
+		if (storeOrder?.total == null) {
+			// will be set by buildOrderObjects below
 		}
 
 		// Always reconcile in the background to get charges and full nested data
@@ -75,13 +90,10 @@ export function usePaymentFlow(orderId: number | undefined) {
 			.getState()
 			.buildOrderObjects([orderId])
 			.then((rows) => {
-				if (!cancelled) {
-					setFetchedOrder(rows[0]);
-					setOrderReady(true);
-				}
+				if (!cancelled) setFetchedOrder(rows[0]);
 			})
 			.catch(() => {
-				if (!cancelled) setFetchedOrder(undefined);
+				/* keep local estimates on failure */
 			});
 
 		return () => {
@@ -100,30 +112,7 @@ export function usePaymentFlow(orderId: number | undefined) {
 	const remaining =
 		stillOwed > 0
 			? stillOwed
-			: Math.max(0, (order?.total ?? 0) - amountPaidTowardOrder);
-
-
-
-	useEffect(() => {
-		if (!orderReady || !order) return;
-		if (flow.step === "change_due") {
-			return;
-		}
-		if (flow.step === "cash_tender") {
-			return;
-		}
-		if (flow.step === "main" && stillOwed > 0) {
-			return;
-		}
-
-	}, [
-		orderReady,
-		order,
-		flow,
-		remaining,
-		stillOwed,
-		selectedTip,
-	]);
+			: Math.max(0, charge.total - amountPaidTowardOrder);
 
 	// ── Internal helpers ─────────────────────────────────────────────────────
 
@@ -306,7 +295,9 @@ export function usePaymentFlow(orderId: number | undefined) {
 
 	return {
 		order,
-		orderReady,
+		charge,
+		canPay,
+		orderCreationError,
 		activeSessionId,
 		flow,
 		remaining,
@@ -325,7 +316,5 @@ export function usePaymentFlow(orderId: number | undefined) {
 		cancel,
 		payLater,
 		printBill,
-		subtotal,
-		total: subtotal,
 	};
 }

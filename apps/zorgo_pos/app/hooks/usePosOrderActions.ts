@@ -28,17 +28,9 @@ export function usePosOrderActions() {
         }
     }, [createPosOrder]);
 
-    const proceedToPayment = useCallback(async () => {
-        setIsCreatingOrder(true);
-        try {
-            const orderId = await createPosOrder();
-            router.push(`/payment?orderId=${orderId}` as Href);
-        } catch (error) {
-            console.error("Failed to create order:", error);
-        } finally {
-            setIsCreatingOrder(false);
-        }
-    }, [createPosOrder]);
+    const proceedToPayment = useCallback(() => {
+        router.push("/payment" as Href);
+    }, []);
 
     const handleAddOrder = useCallback(async () => {
         if (itemCount === 0) return;
