@@ -14,6 +14,7 @@ import { supabase } from '@zorgo/universal/utils/supabase';
 import OrderStore from '@zorgo/universal/store/OrderStore';
 import LocationStore from '@zorgo/universal/store/LocationStore';
 import MenuStore from '@zorgo/universal/store/MenuStore';
+import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import DeviceSettingsStore, { setDeviceSettingsPersistStorage } from '@zorgo/universal/store/DeviceSettingsStore';
 import LogStore from '@zorgo/universal/store/LogStore';
 import { buildUniversalSignal } from '@zorgo/universal/deviceHealth';
@@ -329,6 +330,7 @@ export function useKdsBoot(): KdsBoot {
 			if (franchiseId) {
 				MenuStore.getState().setFranchiseId(franchiseId);
 				await MenuStore.getState().start({ franchiseId });
+				await useInventoryStore.getState().loadComponents();
 			}
 		})();
 

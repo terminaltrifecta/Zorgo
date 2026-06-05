@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { Settings } from 'lucide-react';
 import OrderCard from '@/components/OrderCard';
-import ItemsSidebar, { type ItemCompletionMap } from '@/components/ItemsSidebar';
+import ComponentsSidebar, { type ItemCompletionMap } from '@/components/ComponentsSidebar';
 import type { Order } from '@zorgo';
 import Clock from '@/components/Clock';
 import Activation from '@/components/Activation';
@@ -217,8 +217,8 @@ export default function Home() {
         )}
       </div>
 
-      {/* right side showing what items are needed */}
-      <ItemsSidebar
+      {/* right side showing what components are needed */}
+      <ComponentsSidebar
         orders={orders}
         completed={itemsCompleted}
         recentlyAddedNames={getRecentlyAddedItemNames(orders, orderModifications)}

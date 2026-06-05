@@ -82,11 +82,11 @@ export const ORDER_STORE_CONSTANTS = {
 		),
 		order_item_selected_components (
 			order_item_id, rule_id, component_id, quantity, upcharge_price,
-			components (id, name), item_rules (rule_id, group_name)
+			components (id, name, component_type_id), item_rules (rule_id, group_name)
 		),
 		order_item_components (
 			order_item_id, component_id, quantity_servings, is_base,
-			components (id, name)
+			components (id, name, component_type_id)
 		)
 	)
 `,

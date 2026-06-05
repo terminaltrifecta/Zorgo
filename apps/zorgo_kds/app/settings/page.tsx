@@ -4,12 +4,11 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
-import MenuStore from '@zorgo/universal/store/MenuStore';
 import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
 import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
-import { useKdsBootContext } from '@/lib/KdsBootContext';
 import Clock from '@/components/Clock';
 import DeviceAuthSection from '@/components/DeviceAuthSection';
+import { supabase } from '@zorgo/universal/utils/supabase';
 import { Row, SectionCard, Toggle } from '@/components/SettingsUi';
 
 const emptyFilter = () => ({
@@ -19,12 +18,21 @@ const emptyFilter = () => ({
 
 export default function Settings() {
 	const router = useRouter();
-	const boot = useKdsBootContext();
 	const saved = useKdsDeviceSettings();
 	const loaded = DeviceSettingsStore((s) => s.loaded);
 	const storeError = DeviceSettingsStore((s) => s.error);
 	const updateSettings = DeviceSettingsStore((s) => s.updateSettings);
-	const categories = MenuStore((s) => s.categories).filter((c) => c.category_id > 0);
+
+	const [componentTypes, setComponentTypes] = useState<{ id: number; type_name: string }[]>([]);
+	useEffect(() => {
+		supabase
+			.from('component_types')
+			.select('id, type_name')
+			.order('type_name')
+			.then(({ data }) => {
+				if (data) setComponentTypes(data);
+			});
+	}, []);
 
 	const [draft, setDraft] = useState(saved);
 	const [filterMode, setFilterMode] = useState<'include' | 'exclude'>('include');
@@ -167,7 +175,7 @@ export default function Settings() {
 					/>
 				</SectionCard>
 
-				<SectionCard title="Categories">
+				<SectionCard title="Component Categories">
 					<div className="px-5 py-4 flex gap-2 border-b border-white/5">
 						{(['include', 'exclude'] as const).map((mode) => (
 							<button
@@ -186,18 +194,18 @@ export default function Settings() {
 						))}
 					</div>
 					<div className="px-5 py-4 flex flex-wrap gap-2">
-						{categories.length === 0 ? (
+						{componentTypes.length === 0 ? (
 							<p className="text-sm text-white/45">
-								{boot.status === 'authenticated' ? 'No categories loaded.' : 'Sign in to load categories.'}
+								Loading component categories…
 							</p>
 						) : (
-							categories.map((c) => {
-								const selected = activeIds.includes(c.category_id);
+							componentTypes.map((c) => {
+								const selected = activeIds.includes(c.id);
 								return (
 									<button
-										key={c.category_id}
+										key={c.id}
 										type="button"
-										onClick={() => toggleCategory(c.category_id)}
+										onClick={() => toggleCategory(c.id)}
 										className={[
 											'rounded-full px-3 py-1.5 text-sm border transition',
 											selected
@@ -205,7 +213,7 @@ export default function Settings() {
 												: 'border-white/10 text-white/55 hover:border-white/30',
 										].join(' ')}
 									>
-										{c.name}
+										{c.type_name}
 									</button>
 								);
 							})

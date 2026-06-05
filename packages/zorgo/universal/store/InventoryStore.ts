@@ -50,6 +50,7 @@ interface InventoryState {
 	componentListVersion: number;
 	components: Component[];
 	componentTypes: ComponentType[];
+	itemComponents: { item_id: number; component_id: number; servings_per_item: number }[];
 	componentsLoaded: boolean;
 	logLevel: number;
 
@@ -136,6 +137,7 @@ const useInventoryStore = create<InventoryState>()(
 			componentListVersion: 0,
 			components: [],
 			componentTypes: [],
+			itemComponents: [],
 			componentsLoaded: false,
 			logLevel: 3, // 1 = info, 2 = warnings, 3 = errors
 
@@ -263,15 +265,25 @@ const useInventoryStore = create<InventoryState>()(
 			loadComponents: async () => {
 				const franchiseId = useLocationStore.getState().franchiseId!;
 				set((s) => { s.componentsLoaded = false; }, false, "loadComponents/start");
-				const { components, componentTypes } = await loadFranchiseComponents(franchiseId);
+				const { components, componentTypes, itemComponents } =
+					await loadFranchiseComponents(franchiseId);
 				if (get().logLevel <= 1) {
-					console.log("[INVENTORY STORE] loaded", components.length, "components,", componentTypes.length, "types");
+					console.log(
+						"[INVENTORY STORE] loaded",
+						components.length,
+						"components,",
+						componentTypes.length,
+						"types,",
+						itemComponents.length,
+						"item_components",
+					);
 				}
 				set((s) => {
 					s.components = components;
 					s.componentTypes = componentTypes;
+					s.itemComponents = itemComponents;
 					s.componentsLoaded = true;
-				}, false, "loadComponents");
+				}, false, "loadComponents/end");
 			},
 
 			addComponent: async (component) => {
