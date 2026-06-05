@@ -131,8 +131,10 @@ def _get_component_recommendation_artifacts_32():
     global _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_32
 
     if _COMPONENT_RECOMMENDATION_ARTIFACTS_32 is None:
-        load_saved_model_artifacts_32, _, checkpoint_path = _component_recommendation_modules_32()
-        _COMPONENT_RECOMMENDATION_ARTIFACTS_32 = load_saved_model_artifacts_32()
+        from app.run_component_recs_on_startup import load_component_recs_artifacts
+
+        _, _, checkpoint_path = _component_recommendation_modules_32()
+        _COMPONENT_RECOMMENDATION_ARTIFACTS_32 = load_component_recs_artifacts(32)
         _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_32 = checkpoint_path
 
     return _COMPONENT_RECOMMENDATION_ARTIFACTS_32
@@ -143,8 +145,10 @@ def _get_component_recommendation_artifacts_128():
     global _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_128
 
     if _COMPONENT_RECOMMENDATION_ARTIFACTS_128 is None:
-        load_saved_model_artifacts_128, _, checkpoint_path = _component_recommendation_modules_128()
-        _COMPONENT_RECOMMENDATION_ARTIFACTS_128 = load_saved_model_artifacts_128()
+        from app.run_component_recs_on_startup import load_component_recs_artifacts
+
+        _, _, checkpoint_path = _component_recommendation_modules_128()
+        _COMPONENT_RECOMMENDATION_ARTIFACTS_128 = load_component_recs_artifacts(128)
         _COMPONENT_RECOMMENDATION_CHECKPOINT_PATH_128 = checkpoint_path
 
     return _COMPONENT_RECOMMENDATION_ARTIFACTS_128
@@ -229,6 +233,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+async def warm_component_recommendation_caches() -> None:
+    from app.run_component_recs_on_startup import run_component_recs_on_startup
+
+    run_component_recs_on_startup(logger=logger)
 
 # Pydantic models
 class PhoneNumberRequest(BaseModel):
