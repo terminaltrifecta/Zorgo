@@ -1,65 +1,37 @@
-import DateField from "../fields/DateField"
-import TimeField from "../fields/TimeField"
+// Form/composites/DateTime.tsx
+import { FieldLabel, FieldError, TimeField, DateField } from ".."
+import type { CompositeProps } from "../interfaces"
 import type { TimeConstraints } from "../timeConstraints"
-import FieldError from "../components/FieldError"
-import { FieldLabel } from ".."
-import ConditionalRenderer from "./ConditionalRenderer"
-/*
- allows the user to input a datetime combo where
- the time constraints are determined by
- time constraints for that day
-*/
+
+interface DateTimeProps extends CompositeProps {
+    constraints?: TimeConstraints
+    minimumNoticeHours?: number | null
+    dateLabel?: string
+    timeLabel?: string
+}
+
 export default function DateTime({
     outerClassName,
-    dateClassName,
-    timeClassName,
+    className,
     constraints,
     minimumNoticeHours,
     dateLabel = "Event date",
     timeLabel = "Start time",
     showError = true,
     showLabel = true,
-}: {
-    outerClassName?: string
-    dateClassName?: string
-    timeClassName?: string
-    constraints?: TimeConstraints
-    minimumNoticeHours?: number | null
-    dateLabel?: string
-    timeLabel?: string
-    showError?: boolean
-    showLabel?: boolean
-}) {
+    required,
+    labelClassName,
+    errorClassName,
+}: DateTimeProps) {
     return (
         <div className={outerClassName}>
+            {showLabel && <FieldLabel required={required} className={labelClassName}>{dateLabel}</FieldLabel>}
+            {showError && <FieldError name="date" className={errorClassName} />}
+            <DateField className={className} minimumNoticeHours={minimumNoticeHours} />
 
-            <ConditionalRenderer when={v => showLabel}>
-                <FieldLabel required>{dateLabel}</FieldLabel>
-            </ConditionalRenderer>
-
-            <ConditionalRenderer when={v => showError}>
-                <FieldError name="date" />
-            </ConditionalRenderer>
-
-            <DateField
-                className={dateClassName}
-                minimumNoticeHours={minimumNoticeHours}
-            />
-
-            <ConditionalRenderer when={v => showLabel}>
-                <FieldLabel required>{timeLabel}</FieldLabel>
-            </ConditionalRenderer>
-
-            <ConditionalRenderer when={v => showError}>
-                <FieldError name="time" />
-            </ConditionalRenderer>
-
-            <TimeField
-                className={timeClassName}
-                constraints={constraints}
-                minimumNoticeHours={minimumNoticeHours}
-            />
+            {showLabel && <FieldLabel required={required} className={labelClassName}>{timeLabel}</FieldLabel>}
+            {showError && <FieldError name="time" className={errorClassName} />}
+            <TimeField className={className} constraints={constraints} minimumNoticeHours={minimumNoticeHours} />
         </div>
     )
 }
-

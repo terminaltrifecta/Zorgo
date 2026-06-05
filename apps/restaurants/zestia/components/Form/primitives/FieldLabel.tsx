@@ -1,11 +1,18 @@
 // used with a field component to label the field
 // has red star to indicate required or not
 
-export default function FieldLabel({ children, required, className, requiredClassName }: { children: React.ReactNode; required?: boolean; className?: string; requiredClassName?: string }) {
+import { PrimitiveProps } from "../interfaces"
+
+export interface FieldLabelProps extends PrimitiveProps {
+    text: string
+    required?: boolean
+}
+
+export default function FieldLabel({ text, required, className }: FieldLabelProps) {
     return (
         <label className={className}>
-            {children}
-            {required && <span className={requiredClassName}>*</span>}
+            {text}
+            {required && <span className="text-zestia-red-500 ml-1">*</span>}
         </label>
     )
 }

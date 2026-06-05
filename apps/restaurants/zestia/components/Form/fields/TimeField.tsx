@@ -12,7 +12,15 @@ import {
 } from "../datetimeValidation"
 import type { TimeConstraints } from "../timeConstraints"
 import { getCurrentTimeString } from "../utils"
+import { FieldProps } from "../interfaces"
 
+export interface TimeFieldProps extends FieldProps<string> {
+    displayFormat?: Parameters<typeof format>[1]
+    displayOptions?: FormatOptions
+    constraints?: TimeConstraints
+    outOfRangeMessage?: string
+    minimumNoticeHours?: number | null
+}
 export type { TimeConstraints } from "../timeConstraints"
 export { isTimeWithinInclusiveRange } from "../timeConstraints"
 

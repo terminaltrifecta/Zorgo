@@ -1,26 +1,21 @@
-import { inputClass, nativePickerInputClass } from "../constants"
+//Form/primitives/TimeInput.tsx
+import { PrimitiveProps } from "../interfaces"
 
-export interface NativeTimeInputProps {
-    value: string
-    onChange: (value: string) => void
-    onBlur?: () => void
+export interface TimeInputProps extends PrimitiveProps<string> {
     min?: string
     max?: string
-    name?: string
-    className?: string
-    hasError?: boolean
 }
 
-export default function NativeTimeInput({
+export default function TimeInput({
     value,
     onChange,
     onBlur,
     min,
-    max = "23:59",
+    max,
     name,
     className,
     hasError,
-}: NativeTimeInputProps) {
+}: TimeInputProps) {
     return (
         <input
             type="time"
@@ -28,10 +23,10 @@ export default function NativeTimeInput({
             value={value}
             min={min}
             max={max}
-            onChange={e => onChange(e.target.value)}
-            onBlur={onBlur}
-            data-error={hasError ? true : undefined}
-            className={`${inputClass} ${nativePickerInputClass} ${hasError ? "border-zestia-red-500" : ""} ${className ?? ""}`}
+            onChange={e => onChange ? onChange(e.target.value) : undefined}
+            onBlur={onBlur ? () => onBlur() : undefined}
+            data-error={hasError ? true : false}
+            className={className}
         />
     )
 }

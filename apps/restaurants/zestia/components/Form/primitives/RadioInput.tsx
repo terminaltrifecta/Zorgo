@@ -1,5 +1,5 @@
 // Form/primitives/RadioInput.tsx
-
+import { PrimitiveProps } from "../interfaces"
 // for selecting one of two or three options
 
 export interface RadioOption {
@@ -7,29 +7,13 @@ export interface RadioOption {
     value: string
 }
 
-export type RadioOptionClassName =
-    | string
-    | ((option: RadioOption, checked: boolean) => string | undefined)
-
-export interface RadioInputProps {
+export interface RadioInputProps extends PrimitiveProps<string> {
     options: RadioOption[]
-    value: string
-    onChange: (value: string) => void
-    name?: string
-    className?: string
-    optionClassName?: RadioOptionClassName
-    labelClassName?: RadioOptionClassName
-    hasError?: boolean
+    unselectedOptionClassName?: string
+    selectedOptionClassName?: string
+    labelClassName?: string
 }
 
-function resolveOptionClass(
-    className: RadioOptionClassName | undefined,
-    option: RadioOption,
-    checked: boolean,
-): string | undefined {
-    if (!className) return undefined
-    return typeof className === "function" ? className(option, checked) : className
-}
 
 export default function RadioInput({
     options,
@@ -37,7 +21,8 @@ export default function RadioInput({
     onChange,
     name,
     className,
-    optionClassName,
+    unselectedOptionClassName,
+    selectedOptionClassName,
     labelClassName,
     hasError,
 }: RadioInputProps) {
@@ -48,17 +33,17 @@ export default function RadioInput({
                 return (
                     <label
                         key={opt.value}
-                        className={resolveOptionClass(optionClassName, opt, checked)}
+                        className={checked ? selectedOptionClassName : unselectedOptionClassName}
                     >
                         <input
                             type="radio"
                             name={name}
                             value={opt.value}
                             checked={checked}
-                            onChange={() => onChange(opt.value)}
+                            onChange={() => onChange ? onChange(opt.value) : undefined}
                             className="accent-zestia-red-500 w-4 h-4 shrink-0"
                         />
-                        <span className={resolveOptionClass(labelClassName, opt, checked)}>
+                        <span className={labelClassName}>
                             {opt.label}
                         </span>
                     </label>

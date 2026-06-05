@@ -1,13 +1,9 @@
 // Form/primitives/NumberInput.tsx
-export interface NumberInputProps {
-    value: number
-    onChange: (value: number) => void
-    onBlur?: () => void
-    name?: string
+import { PrimitiveProps } from "../interfaces"
+
+export interface NumberInputProps extends PrimitiveProps<number> {
     min?: number
     max?: number
-    className?: string
-    hasError?: boolean
 }
 
 export default function NumberInput({
@@ -27,8 +23,8 @@ export default function NumberInput({
             value={value}
             min={min}
             max={max}
-            onChange={e => onChange(Number(e.target.value))}
-            onBlur={onBlur}
+            onChange={e => onChange ? onChange(Number(e.target.value)) : undefined}
+            onBlur={onBlur ? () => onBlur() : undefined}
             data-error={hasError ? true : undefined}
             className={className}
         />

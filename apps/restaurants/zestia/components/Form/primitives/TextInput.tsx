@@ -1,18 +1,11 @@
 // Form/primitives/TextInput.tsx
 // Unstyled primitive — no register, no store. Pure controlled input.
 import React from "react"
+import { PrimitiveProps } from "../interfaces"
 
-export interface TextInputProps {
-    value: string
-    onChange: (value: string) => void
-    onBlur?: () => void
-    name?: string
-    autoComplete?: string
-    placeholder?: string
+export interface TextInputProps extends PrimitiveProps<string> {
     inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"]
     maxLength?: number
-    className?: string
-    hasError?: boolean
 }
 
 export default function TextInput({
@@ -36,9 +29,9 @@ export default function TextInput({
             value={value}
             maxLength={maxLength}
             placeholder={placeholder}
-            onChange={e => onChange(e.target.value)}
-            onBlur={onBlur}
-            data-error={hasError ? true : undefined}
+            onChange={e => onChange ? onChange(e.target.value) : undefined}
+            onBlur={onBlur ? () => onBlur() : undefined}
+            data-error={hasError ? true : false}
             className={className}
         />
     )

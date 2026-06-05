@@ -1,16 +1,10 @@
-import { inputClass, nativePickerInputClass } from "../constants"
+import { PrimitiveProps } from "../interfaces"
 
-export interface NativeDateInputProps {
-    value: string
-    onChange: (value: string) => void
-    onBlur?: () => void
+export interface DateInputProps extends PrimitiveProps<string> {
     min?: string
-    name?: string
-    className?: string
-    hasError?: boolean
 }
 
-export default function NativeDateInput({
+export default function DateInput({
     value,
     onChange,
     onBlur,
@@ -18,17 +12,17 @@ export default function NativeDateInput({
     name,
     className,
     hasError,
-}: NativeDateInputProps) {
+}: DateInputProps) {
     return (
         <input
             type="date"
             name={name}
-            value={value}
+            value={value ?? ""}
             min={min}
-            onChange={e => onChange(e.target.value)}
-            onBlur={onBlur}
+            onChange={e => onChange ? onChange(e.target.value) : undefined}
+            onBlur={onBlur ? () => onBlur() : undefined}
             data-error={hasError ? true : undefined}
-            className={`${inputClass} ${nativePickerInputClass} ${hasError ? "border-zestia-red-500" : ""} ${className ?? ""}`}
+            className={className}
         />
     )
 }

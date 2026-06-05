@@ -37,6 +37,8 @@ export default function NameFields({
                 <FieldError name="lastName" />
             </ConditionalRenderer>
 
+            <FieldLabel required={required}>Last name</FieldLabel>
+
             <LastNameField className={inputClassname} />
         </fieldset>
     )

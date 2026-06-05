@@ -1,20 +1,17 @@
-import React from "react"
+import { PrimitiveProps } from "../interfaces"
 
-export interface AddressInputProps {
-    value: string
-    onChange: (value: string) => void
-    onBlur?: () => void
-    name?: string
-    placeholder?: string
-    className?: string
-    hasError?: boolean
+export interface AddressInputProps extends PrimitiveProps<string> {
+    maxLength?: number
 }
 
 export default function AddressInput({
     value,
     onChange,
     onBlur,
+    name,
     placeholder,
+    autoComplete,
+    maxLength,
     className,
     hasError,
 }: AddressInputProps
@@ -22,14 +19,14 @@ export default function AddressInput({
     return (
         <input
             type={"text"}
-            name={"street-address"}
-            autoComplete={"street-address"}
+            name={name ?? "street-address"}
+            autoComplete={autoComplete ?? "street-address"}
             autoCapitalize="words"
-            value={value}
-            maxLength={255}
-            placeholder={placeholder}
-            onChange={e => onChange(e.target.value)}
-            onBlur={onBlur}
+            value={value ?? ""}
+            maxLength={maxLength ?? 255}
+            placeholder={placeholder ?? "Search for a venue or enter an address…"}
+            onChange={e => onChange ? onChange(e.target.value) : undefined}
+            onBlur={onBlur ? () => onBlur() : undefined}
             data-error={hasError ? true : undefined}
             className={className}
         />
