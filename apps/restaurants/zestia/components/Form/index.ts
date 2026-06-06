@@ -19,7 +19,7 @@ export { default as ConditionalRenderer } from "./composites/ConditionalRenderer
 
 // fields - inputs with validation and state management
 export { default as FirstNameField } from "./fields/FirstNameField"
-export { default as LastNameField } from "./fields/LastNameField"
+export { default as LastNameField } from "./fields/TextField"
 export { default as PhoneField } from "./fields/PhoneField"
 export { default as LocationField } from "./fields/Location"
 export { default as RadioField } from "./fields/RadioField"

@@ -5,6 +5,7 @@ import useField from "../hooks/useField"
 import FieldError from "../components/FieldError"
 import ConditionalRenderer from "../composites/ConditionalRenderer"
 import FieldLabel from "../primitives/FieldLabel"
+import { FieldProps } from "../interfaces"
 
 function sanitizePhone(raw: string): string {
     const digits = raw.replace(/\D/g, "")
@@ -25,20 +26,13 @@ function sanitizePhone(raw: string): string {
  * @param outerClassName - Class name for the outer that contain phone input + error display. Only matters if you elect to show the error.
  */
 export default function PhoneField({
-    phoneClassName,
     showError = true,
     showLabel = true,
     label = "Phone number",
-    errorClassName,
-    outerClassName
-}: {
-    phoneClassName?: string,
-    showError?: boolean,
-    showLabel?: boolean,
-    errorClassName?: string,
-    outerClassName?: string,
-    label?: string
-}) {
+    fieldErrorClassName: errorClassName,
+    containerClassName: outerClassName
+}: FieldProps<string>
+) {
     useRegisterField<string>({
         name: "phone",
         required: true,

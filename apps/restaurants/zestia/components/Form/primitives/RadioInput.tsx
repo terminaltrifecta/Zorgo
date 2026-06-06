@@ -2,6 +2,7 @@
 import { PrimitiveProps } from "../interfaces"
 // for selecting one of two or three options
 
+// single choice
 export interface RadioOption {
     label: string
     value: string

@@ -1,8 +1,5 @@
 import { PrimitiveProps } from "../interfaces"
 
-export interface DateInputProps extends PrimitiveProps<string> {
-    min?: string
-}
 
 export default function DateInput({
     value,
@@ -12,7 +9,7 @@ export default function DateInput({
     name,
     className,
     hasError,
-}: DateInputProps) {
+}: PrimitiveProps<string>) {
     return (
         <input
             type="date"

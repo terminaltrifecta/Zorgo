@@ -29,6 +29,8 @@ interface CateringFormValues {
     deliveryAddress?: string
 }
 
+const defaultLabelClassName: string = "text-sm font-semibold"
+
 
 export default function Catering() {
     const router = useRouter()
@@ -37,12 +39,11 @@ export default function Catering() {
 
     async function handleSubmit(raw: Record<string, unknown>) {
         const values = raw as unknown as CateringFormValues
-        // values.firstName, values.lastName, values.phone are all typed here
         console.log(values)
 
     }
 
-    const inputClass = "w-full rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-800 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-zestia-red-500 focus:border-transparent transition"
+    const inputClass = "w-full flex-1 rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-800 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-zestia-red-500 focus:border-transparent transition"
 
 
     const fieldErrorClass = "text-xs text-zestia-red-500 mb-1 font-medium"
@@ -63,35 +64,20 @@ export default function Catering() {
 
                 {/*flex row for name so they're side by side */}
                 <NameFields
-                    outerClassname={"flex flex-col gap-2"}
-                    inputClassname={inputClass}
+                    fieldClassName={inputClass}
+                    labelClassName={defaultLabelClassName}
+                    errorClassName={fieldErrorClass}
+                    firstNamePlaceholder="First name"
+                    outerClassName="flex flex-col gap-2 md:flex-row md:justify-between"
+                    lastNamePlaceholder="Last name"
                     showError={true}
                     showLabel={true}
                     required={true}
+                    asteriskClassName="text-red-500"
+                    firstNameInitialValue=""
+                    lastNameInitialValue=""
                 />
 
-
-                <PhoneField
-                    phoneClassName={inputClass}
-                    showError={true}
-                    showLabel={true}
-                    errorClassName={fieldErrorClass}
-                    outerClassName={""} />
-                {/*<EmailField /> */}
-
-                <DateTime
-                    minimumNoticeHours={minimum_notice_hours}
-                    dateClassName={inputClass}
-                    timeClassName={inputClass}
-                />
-
-                <RadioField
-                    name="selectedChoice"
-                    choices={[
-                        { label: "Pickup", value: "pickup" },
-                        { label: "Delivery", value: "delivery" },
-                    ]}
-                />
 
 
 

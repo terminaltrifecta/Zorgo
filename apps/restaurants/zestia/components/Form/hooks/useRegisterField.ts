@@ -7,12 +7,12 @@ export default function useRegisterField<T>({
     name,
     required = false,
     validate,
-    defaultValue,
+    initialValue,
 }: {
     name: string
     required?: boolean
     validate?: (value: T) => string | null
-    defaultValue?: T
+    initialValue?: T
 }) {
     const store = useFormStore()
 
@@ -22,7 +22,7 @@ export default function useRegisterField<T>({
             validate: validate
                 ? (v) => validate(v as T)
                 : () => null,
-            defaultValue: defaultValue as unknown,
+            defaultValue: initialValue as unknown,
         })
     }, [])
 }

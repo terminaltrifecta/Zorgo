@@ -1,12 +1,17 @@
-// Form/fields/FirstNameField.tsx
-import TextInput from "../primitives/TextInput"
-import useRegisterField from "../hooks/useRegisterField"
-import useField from "../hooks/useField"
-
-export default function FirstNameField({ className }: { className?: string }) {
+import { FieldError, FieldLabel, useField, useRegisterField } from "..";
+import { FieldProps } from "../interfaces";
+export default function FirstNameField({
+    required = true,
+    showLabel = true,
+    showError = true,
+    fieldClassName: className,
+    containerClassName: outerClassName,
+    fieldLabelClassName: labelClassName,
+    fieldErrorClassName: errorClassName,
+}: FieldProps<string>) {
     useRegisterField<string>({
         name: "firstName",
-        required: true,
+        required,
         validate: v => v.trim().length > 0 ? null : "First name is required.",
         defaultValue: "",
     })
@@ -14,15 +19,28 @@ export default function FirstNameField({ className }: { className?: string }) {
     const { value, setValue, error, clearError, validate } = useField<string>("firstName")
 
     return (
-        <TextInput
-            name="firstName"
-            autoComplete="given-name"
-            placeholder="First name"
-            value={value ?? ""}
-            onChange={v => { setValue(v); clearError() }}
-            onBlur={validate}
-            hasError={!!error}
-            className={className}
-        />
+        <div className={outerClassName}>
+            {showLabel && (
+                <FieldLabel
+                    required={required}
+                    className={labelClassName}
+                    asteriskClassName={"text-red-500"}
+                >
+                    First name
+                </FieldLabel>
+            )}
+            <input
+                type="text"
+                name="firstName"
+                autoComplete="given-name"
+                placeholder="First name"
+                value={value ?? ""}
+                onChange={e => { setValue(e.target.value); clearError() }}
+                onBlur={validate}
+                data-error={!!error || undefined}
+                className={className}
+            />
+            {showError && <FieldError name="firstName" className={errorClassName} />}
+        </div>
     )
 }

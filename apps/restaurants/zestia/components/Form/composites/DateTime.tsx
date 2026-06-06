@@ -11,8 +11,8 @@ interface DateTimeProps extends CompositeProps {
 }
 
 export default function DateTime({
-    outerClassName,
-    className,
+    containerClassName: outerClassName,
+    fieldClassName: className,
     constraints,
     minimumNoticeHours,
     dateLabel = "Event date",
@@ -20,8 +20,8 @@ export default function DateTime({
     showError = true,
     showLabel = true,
     required,
-    labelClassName,
-    errorClassName,
+    fieldLabelClassName: labelClassName,
+    fieldErrorClassName: errorClassName,
 }: DateTimeProps) {
     return (
         <div className={outerClassName}>
