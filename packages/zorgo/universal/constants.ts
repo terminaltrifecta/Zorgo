@@ -19,7 +19,7 @@ export const API_BASE_URL = process.env.NODE_ENV === "production"
 	: "https://railway.zorgotech.com";
 
 /** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
-export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
+export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
 
 /** Metric IDs that require developer email auth (backend returns 403 otherwise). */
 export const DEVELOPER_METRIC_IDS = new Set([

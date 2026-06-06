@@ -14,6 +14,7 @@ import {
     TabletSmartphone,
     MenuIcon,
     XIcon,
+    TrendingUp,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -21,6 +22,8 @@ import { FranchiseSelector } from "./FranchiseSelector";
 import { LocationSelector } from "./LocationSelector";
 import { twMerge } from "tailwind-merge";
 import DashboardLoading from "@/app/(dashboard)/loading";
+import { AuthStore } from "@zorgo/universal/store/AuthStore";
+import { isDeveloperEmail } from "@zorgo/universal/constants";
 
 interface SidebarProps {
     children: React.ReactNode;
@@ -75,6 +78,12 @@ export const menuItems = [
         icon: Receipt,
         route: "/receipts",
     },
+    {
+        title: "Sales",
+        icon: TrendingUp,
+        route: "/sales",
+        developerOnly: true,
+    },
 ];
 
 export default function Sidebar({ children }: SidebarProps) {
@@ -87,6 +96,10 @@ export default function Sidebar({ children }: SidebarProps) {
     const [isRouteLoading, setIsRouteLoading] = useState(false);
     const router = useRouter();
     const pathname = usePathname();
+    const userEmail = AuthStore((s) => s.user?.email);
+    const visibleMenuItems = menuItems.filter(
+        (item) => !("developerOnly" in item && item.developerOnly) || isDeveloperEmail(userEmail)
+    );
 
     //gets selected tab from the url "/dashboard", "/receipts", "/menu"
     const selectedTab = pathname.split("/")[1];
@@ -100,7 +113,7 @@ export default function Sidebar({ children }: SidebarProps) {
 
     // Sync selected tab with current route on mount / route change
     useEffect(() => {
-        const activeItem = menuItems.find((item) => pathname === item.route);
+        const activeItem = visibleMenuItems.find((item) => pathname === item.route);
         if (activeItem) {
             setSelectedTab(activeItem.route);
         }
@@ -124,7 +137,7 @@ export default function Sidebar({ children }: SidebarProps) {
         isPinned ||
         (isHovered && !isMobile) ||
         (!isMobile && (franchiseSelectOpen || locationSelectOpen));
-    const activeItem = menuItems.find((item) =>
+    const activeItem = visibleMenuItems.find((item) =>
         pathname ? pathname.startsWith(item.route) : false,
     );
 
@@ -175,7 +188,7 @@ export default function Sidebar({ children }: SidebarProps) {
                         }
                     }}
                 >
-                    {menuItems.map((item) => {
+                    {visibleMenuItems.map((item) => {
                         const IconComponent = item.icon;
                         const isActive =
                             pathname === item.route ||
@@ -237,7 +250,7 @@ export default function Sidebar({ children }: SidebarProps) {
                 )}
             >
                 <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto">
-                    {menuItems.map((item) => {
+                    {visibleMenuItems.map((item) => {
                         const IconComponent = item.icon;
                         const isActive =
                             pathname === item.route ||

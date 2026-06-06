@@ -52,3 +52,8 @@ export function getStorage() {
 export function csvFormat(array: any[]): string {
 	return `(${array.join(",")})`;
 }
+
+/** Maps a 1–100 importance value to a color: 1 = red, 100 = green */
+export function valueToColor(value: number): string {
+	return `hsl(${value * 1.2}deg, 75%, 55%)`;
+}

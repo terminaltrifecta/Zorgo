@@ -1,0 +1,21 @@
+meta {
+  name: Eligibility
+  type: http
+  seq: 1
+}
+
+post {
+  url: http://localhost:3000/eligibility
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{JWT_TOKEN}}
+}
+
+body:json {
+  {
+    "place_id": "ChIJN1t_tDeuEmsRUsoyG83frY4"
+  }
+}

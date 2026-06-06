@@ -20,6 +20,6 @@
 		"jsx": "react",
 		"types": ["node"]
 	},
-	"include": ["src/**/*", "lib/**/*"],
+	"include": ["src/**/*", "lib/**/*", "utils/**/*"],
 	"exclude": ["node_modules", "dist"]
 }
