@@ -2,18 +2,33 @@
 import TextField from "./TextField"
 import { FieldProps } from "../interfaces"
 
-function sanitizePhone(raw: string): string {
-    const digits = raw.replace(/\D/g, "").slice(0, 10)  // strip and cap first
-    if (digits.length <= 3) return digits
-    if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`
-    if (digits.length <= 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
-    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`
+function digitsOnly(v: string) {
+    return v.replace(/\D/g, "")
 }
 
 function validatePhone(v: string): string | null {
-    return /^\d{10}$/.test(v.replace(/\D/g, ""))
+    const digits = digitsOnly(v)
+    const isTen = /^\d{10}$/.test(digits)
+    const isElevenWithUSCode = /^1\d{10}$/.test(digits)
+    return isTen || isElevenWithUSCode
         ? null
         : "Please enter a valid 10-digit phone number."
+}
+
+function sanitizePhone(raw: string): string {
+    let digits = digitsOnly(raw)
+
+    // Optional leading US country code
+    if (digits.startsWith("1") && digits.length > 10) {
+        digits = digits.slice(0, 11)
+        const local = digits.slice(1) // 10-digit national number
+        return `+1 (${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6, 10)}`
+    }
+
+    digits = digits.slice(0, 10)
+    if (digits.length <= 3) return digits
+    if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
 }
 
 export default function PhoneField({

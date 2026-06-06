@@ -17,6 +17,31 @@ export interface InputProps<T = unknown> {
     className?: string
 }
 
+export const fieldDefaults: Pick<
+    FieldProps,
+    | "required"
+    | "showLabel"
+    | "showError"
+    | "fieldClassName"
+    | "containerClassName"
+    | "fieldLabelClassName"
+    | "fieldErrorClassName"
+    | "fieldAsteriskClassName"
+    | "disabled"
+    | "initialValue"
+> = {
+    required: true,
+    showLabel: true,
+    showError: true,
+    fieldClassName: "flex-1",
+    containerClassName: "flex flex-col",
+    fieldLabelClassName: "flex-1",
+    fieldErrorClassName: "flex-1",
+    fieldAsteriskClassName: "text-red-500",
+    disabled: false,
+    initialValue: "",
+}
+
 // what gets passed INTO a field from a composite or call site
 // no value/onChange — the field owns those via useField
 export interface FieldProps<T = unknown> {

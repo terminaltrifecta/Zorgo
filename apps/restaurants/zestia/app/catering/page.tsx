@@ -53,8 +53,6 @@ export default function Catering() {
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
-
-
             <DynamicFormShell onSubmit={handleSubmit} className="w-[90vw] mx-auto flex flex-col p-6 md:p-10  space-y-10">
 
                 <Header
@@ -66,15 +64,15 @@ export default function Catering() {
                 {/*flex row for name so they're side by side */}
                 <NameFields
                     fieldClassName={inputClass}
-                    labelClassName={defaultLabelClassName}
-                    errorClassName={fieldErrorClass}
+                    fieldLabelClassName={defaultLabelClassName}
+                    fieldErrorClassName={fieldErrorClass}
                     firstNamePlaceholder="First name"
                     outerClassName="flex flex-col gap-2 md:flex-row md:justify-between"
                     lastNamePlaceholder="Last name"
                     showError={true}
                     showLabel={true}
                     required={true}
-                    asteriskClassName="text-red-500"
+                    fieldAsteriskClassName="text-red-500"
                     firstNameInitialValue="George"
                     lastNameInitialValue="Bittas"
                 />

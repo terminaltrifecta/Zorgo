@@ -1,68 +1,44 @@
 // NameFields.tsx
 import TextField from "../fields/TextField"
-
-
+import { FieldProps } from "../interfaces"
+import { fieldDefaults } from "../interfaces"
 
 export default function NameFields({
-    fieldClassName,
-    outerClassName = "flex flex-col md:flex-row bg-red-500",
+    outerClassName = "flex flex-col md:flex-row",
     firstNamePlaceholder = "First name",
     lastNamePlaceholder = "Last name",
     firstNameInitialValue = "",
     lastNameInitialValue = "",
     required = true,
-    showLabel = true,
-    showError = true,
-    labelClassName = "flex-1",
-    errorClassName = "flex-1",
-    asteriskClassName = "text-red-500",
-}: {
-    fieldClassName: string
-    outerClassName: string
-    firstNamePlaceholder: string
-    lastNamePlaceholder: string
-    firstNameInitialValue: string
-    lastNameInitialValue: string
-    showLabel: boolean
-    showError: boolean
-    required: boolean
-    labelClassName: string
-    errorClassName: string
-    asteriskClassName: string
+    ...props
+}: Partial<FieldProps<string>> & {
+    outerClassName?: string
+    firstNamePlaceholder?: string
+    lastNamePlaceholder?: string
+    firstNameInitialValue?: string
+    lastNameInitialValue?: string
 }) {
     return (
         <div className={outerClassName}>
             <TextField
+                {...fieldDefaults}
+                {...props}
+                required={required}
+                initialValue={firstNameInitialValue}
+                placeholder={firstNamePlaceholder}
                 fieldId="firstName"
                 autoCompleteType="given-name"
                 label="First name"
-                initialValue={firstNameInitialValue}
-                placeholder={firstNamePlaceholder}
-                fieldAsteriskClassName={asteriskClassName}
-                fieldClassName={fieldClassName}
-                containerClassName={"flex flex-col"}
-                disabled={false}
-                showLabel={true}
-                showError={true}
-                required={required}
-                fieldLabelClassName={labelClassName}
-                fieldErrorClassName={errorClassName}
             />
             <TextField
+                {...fieldDefaults}
+                {...props}
+                required={required}
+                initialValue={lastNameInitialValue}
+                placeholder={lastNamePlaceholder}
                 fieldId="lastName"
                 autoCompleteType="family-name"
                 label="Last name"
-                initialValue={lastNameInitialValue}
-                placeholder={lastNamePlaceholder}
-                fieldAsteriskClassName={asteriskClassName}
-                fieldClassName={fieldClassName}
-                containerClassName={"flex flex-col"}
-                disabled={false}
-                showLabel={showLabel}
-                showError={showError}
-                required={required}
-                fieldLabelClassName={labelClassName}
-                fieldErrorClassName={errorClassName}
             />
         </div>
     )

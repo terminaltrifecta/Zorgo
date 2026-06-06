@@ -4,6 +4,8 @@ import GoogleMapsScript from "@/app/food-truck/components/GoogleMapsScript";
 import { FieldLabel, useField, useRegisterField } from "..";
 import ConditionalRenderer from "../composites/ConditionalRenderer";
 import FieldError from "../components/FieldError";
+import TextField from "./TextField";
+import { fieldDefaults } from "../interfaces";
 
 export default function LocationField(
     {
@@ -24,7 +26,7 @@ export default function LocationField(
         name: "eventLocation",
         required: true,
         validate: v => String(v).trim() ? null : "Please enter or select a location.",
-        defaultValue: "",
+        initialValue: "",
     })
 
     const {
@@ -49,33 +51,12 @@ export default function LocationField(
     return (
         <>
             <GoogleMapsScript />
-            <div className="flex-1">
-                <ConditionalRenderer when={v => showLabel}>
-                    <FieldLabel required>{label}</FieldLabel>
-                </ConditionalRenderer>
-                <ConditionalRenderer when={v => showError}>
-                    <FieldError name="deliveryAddress" />
-                </ConditionalRenderer>
-                <input
-                    ref={locationInputRef}
-                    type="text"
-                    name="street-address"
-                    autoComplete="street-address"
-                    autoCapitalize="words"
-                    value={value}
-                    maxLength={255}
-                    onChange={(e) => {
-                        const nextValue = isApplyingAutocompleteRef.current
-                            ? (locationInputRef.current?.value ?? e.target.value)
-                            : e.target.value
-                        setValue(sanitizeLocation(nextValue))
-                        clearError()
-                    }}
-                    onBlur={validate}
-                    placeholder="Search for a venue or enter an address…"
-                    className={className}
-                />
-            </div>
+            <TextField
+                {...fieldDefaults}
+                fieldId="eventLocation"
+                label="Event location"
+                placeholder="Search for a venue or enter an address…"
+            />
         </>
     )
 }
