@@ -1,7 +1,4 @@
 // NameFields.tsx
-import FirstNameField from "../fields/FirstNameField"
-import LastNameField from "../fields/TextField"
-import { CompositeProps } from "../interfaces"
 import TextField from "../fields/TextField"
 
 

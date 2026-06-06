@@ -1,6 +1,6 @@
 // Form/hooks/useRegisterField.ts
 
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useFormStore } from "@zorgo/universal/store/FormStore"
 
 export default function useRegisterField<T>({
@@ -15,14 +15,14 @@ export default function useRegisterField<T>({
     initialValue?: T
 }) {
     const store = useFormStore()
+    const validateRef = useRef(validate)
+    useEffect(() => { validateRef.current = validate }, [validate])
 
     useEffect(() => {
         return store.getState().registerField(name, {
             required,
-            validate: validate
-                ? (v) => validate(v as T)
-                : () => null,
-            defaultValue: initialValue as unknown,
+            validate: (v) => validateRef.current?.(v as T) ?? null,
+            defaultValue: initialValue,
         })
     }, [])
 }

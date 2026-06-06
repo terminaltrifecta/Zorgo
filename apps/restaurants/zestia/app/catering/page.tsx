@@ -5,6 +5,7 @@ import InquiryForm from "@/components/InquiryForm"
 import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
+import TextField from "@/components/Form/fields/TextField"
 
 const CATERING_INCLUDED_ITEM_ID = 348
 
@@ -74,9 +75,26 @@ export default function Catering() {
                     showLabel={true}
                     required={true}
                     asteriskClassName="text-red-500"
-                    firstNameInitialValue=""
-                    lastNameInitialValue=""
+                    firstNameInitialValue="George"
+                    lastNameInitialValue="Bittas"
                 />
+
+                <PhoneField
+                    fieldClassName={inputClass}
+                    label="Phone number"
+                    placeholder="(586) 313-2480"
+                    showError={true}
+                    showLabel={true}
+                    required={true}
+                    fieldLabelClassName={defaultLabelClassName}
+                    fieldErrorClassName={fieldErrorClass}
+                    fieldId="phone"
+                    containerClassName="flex flex-col"
+                    fieldAsteriskClassName="text-red-500"
+                    disabled={false}
+                />
+
+
 
 
 

@@ -1,86 +1,52 @@
 // Form/fields/PhoneField.tsx
-import TextInput from "../primitives/TextInput"
-import useRegisterField from "../hooks/useRegisterField"
-import useField from "../hooks/useField"
-import FieldError from "../components/FieldError"
-import ConditionalRenderer from "../composites/ConditionalRenderer"
-import FieldLabel from "../primitives/FieldLabel"
+import TextField from "./TextField"
 import { FieldProps } from "../interfaces"
 
 function sanitizePhone(raw: string): string {
-    const digits = raw.replace(/\D/g, "")
+    const digits = raw.replace(/\D/g, "").slice(0, 10)  // strip and cap first
     if (digits.length <= 3) return digits
     if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`
     if (digits.length <= 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
     return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}`
 }
 
-/**
- * @name PhoneField
- * @description A field for entering a phone number. Runs validation against 10-digit phone number.
- * @param phoneClassName - class name for the phone input
- * @param showError - Whether to show the error; defaults to true
- * @param showLabel - Whether to show the label; defaults to true
- * @param label - The label to display; defaults to "Phone number"
- * @param errorClassName - Class name for the error
- * @param outerClassName - Class name for the outer that contain phone input + error display. Only matters if you elect to show the error.
- */
+function validatePhone(v: string): string | null {
+    return /^\d{10}$/.test(v.replace(/\D/g, ""))
+        ? null
+        : "Please enter a valid 10-digit phone number."
+}
+
 export default function PhoneField({
-    showError = true,
+    fieldClassName,
+    required = true,
     showLabel = true,
+    showError = true,
+    containerClassName = "flex flex-col",
+    fieldLabelClassName = "flex-1",
+    fieldErrorClassName = "flex-1",
+    disabled = false,
     label = "Phone number",
-    fieldErrorClassName: errorClassName,
-    containerClassName: outerClassName
-}: FieldProps<string>
-) {
-    useRegisterField<string>({
-        name: "phone",
-        required: true,
-        validate: v => /^\d{10}$/.test(v.replace(/\D/g, ""))
-            ? null
-            : "Please enter a valid 10-digit phone number.",
-        defaultValue: "",
-    })
-
-    const { value, setValue, error, clearError, validate } = useField<string>("phone")
-
+    initialValue = "",
+    placeholder = "(586) 313-2480",
+}: FieldProps<string>) {
     return (
-        <div>
-            <ConditionalRenderer when={v => showLabel}>
-                <FieldLabel required>{label}</FieldLabel>
-            </ConditionalRenderer>
-            <ConditionalRenderer when={v => showError}>
-                <div className={outerClassName}>
-                    <FieldError name="phone" className={errorClassName} />
-                    <TextInput
-                        name="phone"
-                        autoComplete="tel"
-                        inputMode="tel"
-                        placeholder="(586) 313-2480"
-                        maxLength={14}
-                        value={value ?? ""}
-                        onChange={v => { setValue(sanitizePhone(v)); clearError() }}
-                        onBlur={validate}
-                        hasError={!!error}
-                        className={phoneClassName}
-                    />
-                </div>
-            </ConditionalRenderer>
-
-            <ConditionalRenderer when={v => !showError}>
-                <TextInput
-                    name="phone"
-                    autoComplete="tel"
-                    inputMode="tel"
-                    placeholder="(586) 313-2480"
-                    maxLength={14}
-                    value={value ?? ""}
-                    onChange={v => { setValue(sanitizePhone(v)); clearError() }}
-                    onBlur={validate}
-                    hasError={!!error}
-                    className={phoneClassName}
-                />
-            </ConditionalRenderer>
-        </div>
+        <TextField
+            fieldId="phone"
+            required={required}
+            showLabel={showLabel}
+            showError={showError}
+            containerClassName={containerClassName}
+            fieldLabelClassName={fieldLabelClassName}
+            fieldErrorClassName={fieldErrorClassName}
+            disabled={disabled}
+            autoCompleteType="tel"
+            label={label}
+            placeholder={placeholder}
+            fieldAsteriskClassName="text-red-500"
+            fieldClassName={fieldClassName}
+            initialValue={initialValue}
+            validate={validatePhone}
+            sanitize={sanitizePhone}
+        />
     )
 }

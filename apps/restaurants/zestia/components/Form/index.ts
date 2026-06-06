@@ -14,11 +14,10 @@ export { default as NativeDateInput } from "./primitives/DateInput"
 export { default as NativeTimeInput } from "./primitives/TimeInput"
 export { default as NumberInput } from "./primitives/NumberInput"
 export { default as RadioInput } from "./primitives/RadioInput"
-export type { RadioOption, RadioOptionClassName } from "./primitives/RadioInput"
+export type { RadioOption } from "./primitives/RadioInput"
 export { default as ConditionalRenderer } from "./composites/ConditionalRenderer"
 
 // fields - inputs with validation and state management
-export { default as FirstNameField } from "./fields/FirstNameField"
 export { default as LastNameField } from "./fields/TextField"
 export { default as PhoneField } from "./fields/PhoneField"
 export { default as LocationField } from "./fields/Location"
