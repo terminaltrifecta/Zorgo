@@ -61,6 +61,21 @@ export {
 export { default as testOrder } from "./testOrder.json";
 export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 export {
+	BaseTipSchema,
+	IncentiveSchema,
+	RiskSchema,
+	TechProductSchema,
+	FranchiseEligibilitySchema,
+	scoreToLabel,
+	toDisplaySections,
+	type BaseTip,
+	type Incentive,
+	type Risk,
+	type TechProduct,
+	type FranchiseEligibility,
+	type DisplaySection,
+} from "./salesUtils";
+export {
 	VisibilityConditionError,
 	createVisibilityAlwaysNode,
 	buildVisibilityEvaluationContext,
