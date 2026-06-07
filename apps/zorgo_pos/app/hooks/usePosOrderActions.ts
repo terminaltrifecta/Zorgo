@@ -4,10 +4,15 @@ import { CartStore, API_BASE_URL } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import type { Order } from "@zorgo/universal";
 import { getAuthHeaders } from "@zorgo/universal/utils/misc";
+import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
+import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 
 export function usePosOrderActions() {
     const itemCount = CartStore((state) => state.workingOrder.items.length);
     const createPosOrder = useOrderStore((state) => state.createPosOrder);
+    const afterOrderDestination = useDeviceSettingsStore(
+        (s) => (s.settings as PosDeviceSettings | null)?.afterOrderDestination,
+    );
     const commitPosOrderModification = useOrderStore(
         (state) => state.commitPosOrderModification,
     );
@@ -20,13 +25,13 @@ export function usePosOrderActions() {
         try {
             await createPosOrder();
             CartStore.getState().resetOrder();
-            router.push("/");
+            router.push(afterOrderDestination === "menu" ? "/menu" : ("/") as any);
         } catch (error) {
             console.error("Failed to create order:", error);
         } finally {
             setIsCreatingOrder(false);
         }
-    }, [createPosOrder]);
+    }, [createPosOrder, afterOrderDestination]);
 
     const proceedToPayment = useCallback(() => {
         router.push("/payment" as Href);

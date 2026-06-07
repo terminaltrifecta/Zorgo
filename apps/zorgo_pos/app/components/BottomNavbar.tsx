@@ -40,6 +40,8 @@ import {
 } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
+import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
+import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 
@@ -184,6 +186,9 @@ const MenuPageButtons = () => {
 	const workingOrder = CartStore((s) => s.workingOrder);
 	const customer = workingOrder.customer;
 	const editStatus = CartStore((state) => state.status);
+	const requireTableForDineIn = useDeviceSettingsStore(
+		(s) => (s.settings as PosDeviceSettings | null)?.requireTableForDineIn,
+	);
 	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const hasMeaningfulEditChanges = CartStore((state) =>
 		state.hasMeaningfulEditChanges(),
@@ -338,8 +343,6 @@ const MenuPageButtons = () => {
 			setWaitingForDrawerSession(true);
 			return;
 		}
-		// TODO: replace with deviceSettingsStore.settings?.requireTableForDineIn once store is merged
-		const requireTableForDineIn = true;
 		if (requireTableForDineIn && orderTypeId === 1 && !tableDisplay) {
 			openTableSelectorModal(() => void handleAddOrderAndPay());
 			return;

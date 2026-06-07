@@ -5,6 +5,8 @@ import {
   SessionStore,
   DeviceStore,
 } from "@zorgo/native/store";
+import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
+import { Platforms } from "@zorgo/universal/interfaces";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
@@ -52,6 +54,12 @@ export function Mount() {
 
   // ======= hooks =======
   initClientsWithNoDeps();
+
+  useEffect(() => {
+    if (!device) return;
+    void useDeviceSettingsStore.getState().initialize(device.device_id, Platforms.Pos);
+    return () => useDeviceSettingsStore.getState().cleanup();
+  }, [device?.device_id]);
 
   // checking if the device has been activated; should save afterward
   usePosActivationPolling(activation);

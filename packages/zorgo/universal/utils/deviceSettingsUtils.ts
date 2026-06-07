@@ -21,7 +21,7 @@ export async function fetchSettingsByDeviceId(deviceId: number, supabase: Supaba
 		.from("device_settings")
 		.select("*")
 		.eq("device_id", deviceId)
-		.single();
+		.maybeSingle();
 
 	if (error) throw error;
 
@@ -38,7 +38,7 @@ export async function updateSettingsByDeviceId(
 	supabase: SupabaseClient,
 ) {
 	const current =
-		existingRow.settings && typeof existingRow.settings === "object"
+		existingRow?.settings && typeof existingRow.settings === "object"
 			? (existingRow.settings as Partial<Record<AppSource, unknown>>)
 			: {};
 

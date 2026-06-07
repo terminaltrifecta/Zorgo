@@ -1,5 +1,4 @@
 import { z } from "zod";
-import type { Platforms, deviceSettingsJson, JsonValue } from "../interfaces";
 
 const categoryFilterSchema = z
 	.union([
@@ -44,7 +43,10 @@ export const kdsDeviceSettingsSchema = z.object({
 });
 export type KdsDeviceSettings = z.infer<typeof kdsDeviceSettingsSchema>;
 
-export const posDeviceSettingsSchema = z.object({}).prefault({});
+export const posDeviceSettingsSchema = z.object({
+	afterOrderDestination: z.enum(["home", "menu"]).default("home"),
+	requireTableForDineIn: z.boolean().default(true),
+}).prefault({});
 export type PosDeviceSettings = z.infer<typeof posDeviceSettingsSchema>;
 
 export const kioskDeviceSettingsSchema = z.object({}).prefault({});

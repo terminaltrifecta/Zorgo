@@ -86,19 +86,24 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				reloadSettings: async () => {
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
-					const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-					const cloud = (row?.settings ?? {}) as Partial<Record<AppSource, unknown>>;
-					set({
-						settings: platformSchemas[
-							platform as keyof typeof platformSchemas
-						].parse(cloud[platform] ?? {}),
-						loaded: true,
-						error: null,
-					});
+					const schema = platformSchemas[platform as keyof typeof platformSchemas];
+					try {
+						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+						const cloud = (row?.settings ?? {}) as Partial<Record<AppSource, unknown>>;
+						set({ settings: schema.parse(cloud[platform] ?? {}), loaded: true, error: null });
+					} catch (err) {
+						set({ error: String(err), loaded: true });
+					}
 				},
 
 				initialize: async (deviceId, platform) => {
-					set({ deviceId, platform, error: null });
+					// Apply schema defaults synchronously so consumers never see null after init
+					set({
+						deviceId,
+						platform,
+						error: null,
+						settings: platformSchemas[platform as keyof typeof platformSchemas].parse({}),
+					});
 					subscribeDeviceSettings(get().supabaseClient, deviceId, () => {
 						void get().reloadSettings();
 					});
@@ -108,23 +113,20 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				updateSettings: async (patch) => {
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
-					const nextPlatform = platformSchemas[
-						platform as keyof typeof platformSchemas
-					].parse(patch);
-					const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-					const saved = await updateSettingsByDeviceId(
-						deviceId,
-						row,
-						{ [platform]: nextPlatform },
-						supabaseClient,
-					);
-					const cloud = (saved.settings ?? {}) as Partial<Record<AppSource, unknown>>;
-					set({
-						settings: platformSchemas[
-							platform as keyof typeof platformSchemas
-						].parse(cloud[platform] ?? {}),
-						error: null,
-					});
+					const schema = platformSchemas[platform as keyof typeof platformSchemas];
+					const next = schema.parse({ ...get().settings, ...patch });
+					const previous = get().settings;
+
+					// Optimistic: apply immediately
+					set({ settings: next });
+
+					try {
+						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+						await updateSettingsByDeviceId(deviceId, row, { [platform]: next }, supabaseClient);
+					} catch (err) {
+						// Revert on failure
+						set({ settings: previous, error: String(err) });
+					}
 				},
 
 				cleanup: () => {
