@@ -28,6 +28,7 @@ import BackButton from "./BackButton";
 import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
 import OrderFilterModal from "./modals/OrderFilterModal";
 import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
+import FilterResetPromptModal from "./modals/FilterResetPromptModal";
 import { Order } from "@zorgo";
 import TableSelectorModal from "./modals/TableSelectorModal";
 
@@ -134,6 +135,10 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	},
 	TABLE_SELECTOR_MODAL: {
 		Component: TableSelectorModal,
+	},
+	FILTER_RESET_PROMPT: {
+		Component: FilterResetPromptModal,
+		dialogSize: "compact",
 	},
 };
 
@@ -288,6 +293,17 @@ export function openOrderInfoModal(order: Order) {
 	useModalStore.getState().openModal({
 		type: "ORDER_INFO",
 		props: { order },
+		displayStyle: "dialog",
+	});
+}
+
+export function openFilterResetPromptModal(props: {
+	onDismiss: () => void;
+	onReset: () => void;
+}) {
+	useModalStore.getState().openModal({
+		type: "FILTER_RESET_PROMPT",
+		props,
 		displayStyle: "dialog",
 	});
 }

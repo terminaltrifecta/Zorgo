@@ -35,6 +35,7 @@ import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useIsDefaultFilters, useOrderFilters } from "../hooks/useOrderFilters";
 import {
 	openConfirmationModal,
+	openFilterResetPromptModal,
 	openOrderFilterModal,
 	openTableSelectorModal,
 } from "./ModalMounter";
@@ -453,6 +454,18 @@ const MenuPageButtons = () => {
 const OrderPageButtons = () => {
 	const isDefault = useIsDefaultFilters();
 	const reset = useOrderFilters((s) => s.reset);
+	const [timerKey, setTimerKey] = useState(0);
+
+	useEffect(() => {
+		if (isDefault) return;
+		const idleTimer = setTimeout(() => {
+			openFilterResetPromptModal({
+				onDismiss: () => setTimerKey((k) => k + 1),
+				onReset: reset,
+			});
+		}, 45_000);
+		return () => clearTimeout(idleTimer);
+	}, [isDefault, timerKey, reset]);
 
 	return (
 		<View className="flex-row items-center justify-end gap-3">
