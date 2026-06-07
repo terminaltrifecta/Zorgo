@@ -12,7 +12,7 @@ import {
 import { router, useLocalSearchParams } from "expo-router";
 import type { Href } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CartStore, useLocationStore } from "@zorgo/universal";
+import { CartStore, PromotionStore, useLocationStore } from "@zorgo/universal";
 import type { Customer, Order } from "@zorgo/universal";
 import { getCustomerOrders } from "@zorgo/universal/utils/orderUtils";
 import {
@@ -229,6 +229,12 @@ export default function CustomerCatalog() {
 				...CartStore.getState().workingOrder,
 				items: pastOrder.items,
 			});
+			if (pastOrder.promo_code) {
+				const promo = PromotionStore.getState().allPromotions.find(
+					(p) => String(p.id) === pastOrder.promo_code,
+				);
+				if (promo) CartStore.getState().applyOrderPromotion(promo);
+			}
 			router.back();
 		},
 		[selected],

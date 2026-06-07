@@ -182,7 +182,7 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 					</View>
 
 					<Text className="text-white text-base md:text-xl opacity-75">
-						#{order.order_id} {order.type_id === 1 ? "Dine In" : "To Go"}
+						#{order.order_code ?? order.order_id} {order.type_id === 1 ? "Dine In" : "To Go"}
 					</Text>
 
 					{isUnpaid && !isHistorical && (

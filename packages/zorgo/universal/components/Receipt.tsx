@@ -106,7 +106,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 									? "font-black"
 									: "font-normal",
 							)}>
-							{order.order_id}
+							{order.order_code ?? order.order_id}
 						</span>
 					)}
 					{order.items.some((i) => i.status === "removed") && (

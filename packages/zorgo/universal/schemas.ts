@@ -120,7 +120,7 @@ export const OrderItemSchema = z.object({
 });
 
 export const CustomerSchema = z.object({
-	customer_id: z.number(),
+	customer_id: z.number().optional(),
 	phone: z.string(),
 	first_name: z.string(),
 	last_name: z.string().nullish(),
@@ -165,6 +165,7 @@ export const OrderSchema = z.object({
 	time_requested: z.coerce.date().nullish(),
 	items: z.array(OrderItemSchema),
 	order_status: z.number().nullish(),
+	order_code: z.string().optional(),
 	promo_code: z.string().nullish(),
 	charges: z.array(ChargeSchema),
 	subtotal: z.number().nullish(),

@@ -78,6 +78,7 @@ export enum Platforms {
 	Website = "website",
 	Kiosk = "kiosk",
 	Pos = "pos",
+	KitchenDisplay = "kitchen_display",
 }
 
 export type VisibilityEffect = "include" | "exclude";
@@ -399,6 +400,7 @@ export interface OrderMeta {
 
 export interface Order {
 	order_id: number;
+	order_code?: string;
 	customer: Customer;
 	location_id: number;
 	method_id: number; // kiosk, pos, etc

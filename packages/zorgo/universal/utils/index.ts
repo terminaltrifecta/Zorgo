@@ -36,3 +36,4 @@ export {
 export * from "./visibilityConditions";
 export * from "./customerUtils";
 export * from "./locationUtils";
+export * from "./deviceSettingsUtils";
