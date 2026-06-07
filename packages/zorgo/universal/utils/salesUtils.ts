@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Platforms } from "../interfaces";
+import { supabase } from "./supabase";
 
 // ─── Base Tip ─────────────────────────────────────────────────────────────────
 export const BaseTipSchema = z.object({
@@ -28,19 +29,19 @@ export type Risk = z.infer<typeof RiskSchema>;
 
 // ─── Tech Product ─────────────────────────────────────────────────────────────
 export const TechProductSchema = z.object({
-	provider: z.string().optional().describe(
+	provider: z.string().describe(
 		"Current provider name, e.g. 'Toast', 'Square', 'Shopify'. Use 'unknown' if unclear."
 	),
-	monthly_cost: z.string().optional().describe(
+	monthly_cost: z.string().describe(
 		"Estimated monthly cost at current provider, e.g. '~$400/mo'."
 	),
-	zorgo_cost: z.string().optional().describe(
+	zorgo_cost: z.string().describe(
 		"Estimated monthly cost with Zorgo for equivalent functionality."
 	),
-	monthly_savings: z.string().optional().describe(
+	monthly_savings: z.string().describe(
 		"Net monthly savings switching to Zorgo. Omit if costs are unknown."
 	),
-	tips: z.array(BaseTipSchema).optional().describe(
+	tips: z.array(BaseTipSchema).describe(
 		"Product-specific intel: contract details, lock-in risks, missing features, etc."
 	),
 });
@@ -167,4 +168,24 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 	}
 
 	return sections;
+}
+
+// ─── Franchise Eligibility Query (DB record) ──────────────────────────────────
+export type FranchiseEligibilityQuery = {
+	id: number;
+	created_at: string;
+	franchise_name: string | null;
+	eligibility: number | null;
+	metadata: Record<string, any> | null;
+};
+
+export async function getFranchiseRequests(): Promise<FranchiseEligibilityQuery[]> {
+	const { data, error } = await supabase
+		.schema("acquisition")
+		.from("franchise_eligibility_queries")
+		.select("id, created_at, franchise_name, eligibility, metadata")
+		.order("created_at", { ascending: false })
+		.limit(200);
+	if (error) throw error;
+	return (data ?? []) as FranchiseEligibilityQuery[];
 }

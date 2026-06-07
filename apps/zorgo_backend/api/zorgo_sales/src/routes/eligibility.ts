@@ -1,12 +1,13 @@
 import { Router } from "express";
-import { requireTrustedUser } from "../middleware";
 import z from "zod";
-import { anthropic } from "@ai-sdk/anthropic";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { FranchiseEligibilitySchema } from "@zorgo/universal/utils/salesUtils";
 import { generateText, Output, stepCountIs } from "ai";
 import { getPlaceDetails } from "../../utils/places";
 import { buildPrompt } from "../../utils/eligibility";
 import { supabase } from "../../lib/clients";
+
+const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY! });
 
 export const FranchiseEligibilityRequestSchema = z.object({
 	place_id: z.string(),
@@ -14,7 +15,7 @@ export const FranchiseEligibilityRequestSchema = z.object({
 
 export const eligibilityRouter = Router();
 
-eligibilityRouter.post("/", requireTrustedUser, async (req, res) => {
+eligibilityRouter.post("/", async (req, res) => {
 	const parsed = FranchiseEligibilityRequestSchema.safeParse(req.body);
 
 	if (!parsed.success) {
@@ -24,21 +25,23 @@ eligibilityRouter.post("/", requireTrustedUser, async (req, res) => {
 
 	const place = await getPlaceDetails(parsed.data.place_id);
 
+	console.log("[ELIGIBILITY] Starting research for", place.name);
+
 	const { output } = await generateText({
-		model: anthropic("claude-opus-4-7"),
-		output: Output.object({
-			schema: FranchiseEligibilitySchema,
-		}),
-		tools: { web_search: anthropic.tools.webSearch_20250305({ maxUses: 8 }) },
-		stopWhen: stepCountIs(13),
+		model: google("gemini-3-flash-preview"),
+		tools: { web_search: google.tools.googleSearch({}) },
+		output: Output.object({ schema: FranchiseEligibilitySchema }),
+		stopWhen: stepCountIs(10),
 		prompt: buildPrompt(place),
 	});
 
-	await supabase.schema('acquisition').from('franchise_eligibility_queries').insert({
+	console.log("[ELIGIBILITY] Research and structuring complete:", output);
+
+	await supabase.schema("acquisition").from("franchise_eligibility_queries").insert({
 		franchise_name: output.owner?.name ?? place.name,
 		eligibility: output.score,
 		metadata: output,
-	})
+	});
 
 	res.json(output);
 });

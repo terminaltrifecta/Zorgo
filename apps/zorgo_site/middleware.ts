@@ -11,6 +11,7 @@ const DASHBOARD_PREFIXES = [
 	"/receipts",
 	"/ingredients",
 	"/catering",
+	"/sales",
 ];
 
 function isDashboardRoute(pathname: string) {

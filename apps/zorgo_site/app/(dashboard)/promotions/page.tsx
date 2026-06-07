@@ -167,6 +167,7 @@ export default function PromotionsPage() {
 								<div className="text-red-300">{error}</div>
 							)}
 							<Paginator
+								pageSize={10}
 								IteratableComponent={({ item }) => (
 									<MessageRow
 										message={item}

@@ -1,21 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, TrendingUp, Search, ChevronRight } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
+import { PlacesAutocomplete, type PlaceSelection } from "./components/PlacesAutocomplete";
 import {
-    mockSalesResponses,
     scoreToLabel,
     toDisplaySections,
-    type FranchiseEligibility,
+    type FranchiseEligibilityQuery,
     type DisplaySection,
     type BaseTip,
 } from "@zorgo";
 import { valueToColor } from "@zorgo/universal/utils/misc";
-
-// TODO: REPLACE WITH ZUSTAND STORE VALUE
-const MOCK_RESULTS = mockSalesResponses as Array<
-    FranchiseEligibility & { place_id: string; name: string; address: string }
->;
+import FranchiseSalesStore, { type SalesRecord } from "@zorgo/universal/store/FranchiseSalesStore";
+import { usePagination } from "@/components/Paginator";
 
 type View = "search" | "result" | "table";
 
@@ -93,9 +90,12 @@ function SearchView({
     onSelectResult,
     onTableView,
 }: {
-    onSelectResult: (placeId: string) => void;
+    onSelectResult: (selection: PlaceSelection) => void;
     onTableView: () => void;
 }) {
+    const records = FranchiseSalesStore((s) => s.records);
+    const recentList: SalesRecord[] = Object.values(records);
+
     return (
         <div className="flex flex-col gap-10">
             <div className="flex flex-col gap-2">
@@ -106,15 +106,7 @@ function SearchView({
                 <p className="text-white/50 text-sm">Find a restaurant to assess franchise eligibility.</p>
             </div>
 
-            {/* Search input — placeholder until Google Places Autocomplete is wired */}
-            <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
-                <input
-                    type="text"
-                    placeholder="Search for a restaurant…"
-                    className="w-full rounded-xl bg-lighterBg border border-white/10 text-white placeholder:text-white/30 text-sm pl-10 pr-4 py-3.5 focus:outline-none focus:border-white/30 transition-colors"
-                />
-            </div>
+            <PlacesAutocomplete onSelect={onSelectResult} />
 
             {/* Recent */}
             <div className="flex flex-col gap-4">
@@ -128,27 +120,31 @@ function SearchView({
                     </button>
                 </div>
                 <div className="flex flex-col gap-2">
-                    {MOCK_RESULTS.map((r) => (
-                        <button
-                            key={r.place_id}
-                            onClick={() => onSelectResult(r.place_id)}
-                            className="w-full flex items-center justify-between rounded-xl bg-lighterBg border border-white/10 px-4 py-3.5 hover:border-white/30 transition-colors group"
-                        >
-                            <div className="flex flex-col items-start gap-0.5">
-                                <span className="text-white text-sm font-medium">{r.name}</span>
-                                <span className="text-white/40 text-xs">{r.address}</span>
-                            </div>
-                            <div className="flex items-center gap-2 flex-shrink-0">
-                                <span
-                                    className="text-xs font-bold"
-                                    style={{ color: valueToColor(r.score) }}
-                                >
-                                    {r.score}
-                                </span>
-                                <ChevronRight className="w-4 h-4 text-white/30 group-hover:text-white/60 transition-colors" />
-                            </div>
-                        </button>
-                    ))}
+                    {recentList.length === 0 ? (
+                        <p className="text-white/40 text-sm px-1">No recent searches.</p>
+                    ) : (
+                        recentList.map((r) => (
+                            <button
+                                key={r.place_id}
+                                onClick={() => onSelectResult({ placeId: r.place_id, name: r.name, address: r.address })}
+                                className="w-full flex items-center justify-between rounded-xl bg-lighterBg border border-white/10 px-4 py-3.5 hover:border-white/30 transition-colors group"
+                            >
+                                <div className="flex flex-col items-start gap-0.5">
+                                    <span className="text-white text-sm font-medium">{r.name}</span>
+                                    <span className="text-white/40 text-xs">{r.address}</span>
+                                </div>
+                                <div className="flex items-center gap-2 flex-shrink-0">
+                                    <span
+                                        className="text-xs font-bold"
+                                        style={{ color: valueToColor(r.score) }}
+                                    >
+                                        {r.score}
+                                    </span>
+                                    <ChevronRight className="w-4 h-4 text-white/30 group-hover:text-white/60 transition-colors" />
+                                </div>
+                            </button>
+                        ))
+                    )}
                 </div>
             </div>
         </div>
@@ -164,23 +160,55 @@ function ResultView({
     placeId: string;
     onBack: () => void;
 }) {
-    // TODO: REPLACE WITH ZUSTAND STORE VALUE
-    const result = MOCK_RESULTS.find((r) => r.place_id === placeId);
-    if (!result) return null;
+    const records = FranchiseSalesStore((s) => s.records);
+    const isLoading = FranchiseSalesStore((s) => s.loading[placeId] ?? false);
+    const errorMsg = FranchiseSalesStore((s) => s.error[placeId] ?? null);
+    const result = records[placeId];
+
+    const backButton = (
+        <div className="flex items-center gap-3">
+            <button
+                onClick={onBack}
+                className="flex items-center gap-1.5 text-white/50 hover:text-white transition-colors text-sm"
+            >
+                <ArrowLeft className="w-4 h-4" />
+                Back
+            </button>
+        </div>
+    );
+
+    if (isLoading) {
+        return (
+            <div className="flex flex-col gap-8">
+                {backButton}
+                <p className="text-white/60 text-sm">Analyzing…</p>
+            </div>
+        );
+    }
+
+    if (errorMsg) {
+        return (
+            <div className="flex flex-col gap-8">
+                {backButton}
+                <p className="text-red-400 text-sm">{errorMsg}</p>
+            </div>
+        );
+    }
+
+    if (!result) {
+        return (
+            <div className="flex flex-col gap-8">
+                {backButton}
+                <p className="text-white/40 text-sm">No data available.</p>
+            </div>
+        );
+    }
 
     const sections = toDisplaySections(result);
 
     return (
         <div className="flex flex-col gap-8">
-            <div className="flex items-center gap-3">
-                <button
-                    onClick={onBack}
-                    className="flex items-center gap-1.5 text-white/50 hover:text-white transition-colors text-sm"
-                >
-                    <ArrowLeft className="w-4 h-4" />
-                    Back
-                </button>
-            </div>
+            {backButton}
 
             <div className="flex flex-col gap-1">
                 <h2 className="text-2xl font-semibold tracking-tight">{result.name}</h2>
@@ -202,11 +230,13 @@ function ResultView({
 
 function TableView({
     onBack,
-    onSelectResult,
 }: {
     onBack: () => void;
-    onSelectResult: (placeId: string) => void;
 }) {
+    const queries = FranchiseSalesStore((s) => s.queries);
+    const queriesLoading = FranchiseSalesStore((s) => s.queriesLoading);
+    const { page, setPage, pages, visible } = usePagination<FranchiseEligibilityQuery>(queries, 30);
+
     return (
         <div className="flex flex-col gap-8">
             <div className="flex items-center justify-between">
@@ -224,50 +254,74 @@ function TableView({
                 </button>
             </div>
 
-            <div className="rounded-2xl bg-lighterBg border border-white/10 overflow-hidden">
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="border-b border-white/10">
-                            <th className="text-left text-white/40 font-medium px-5 py-3.5">Restaurant</th>
-                            <th className="text-left text-white/40 font-medium px-5 py-3.5 hidden sm:table-cell">Address</th>
-                            <th className="text-right text-white/40 font-medium px-5 py-3.5">Score</th>
-                            <th className="text-right text-white/40 font-medium px-5 py-3.5 hidden md:table-cell">Eligibility</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {MOCK_RESULTS.map((r, i) => (
-                            <tr
-                                key={r.place_id}
-                                onClick={() => onSelectResult(r.place_id)}
-                                className={`cursor-pointer hover:bg-white/5 transition-colors ${i !== MOCK_RESULTS.length - 1 ? "border-b border-white/10" : ""}`}
+            {queriesLoading ? (
+                <p className="text-white/40 text-sm">Loading records…</p>
+            ) : (
+                <>
+                    <div className="rounded-2xl bg-lighterBg border border-white/10 overflow-hidden">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b border-white/10">
+                                    <th className="text-left text-white/40 font-medium px-5 py-3.5">Restaurant</th>
+                                    <th className="text-right text-white/40 font-medium px-5 py-3.5">Score</th>
+                                    <th className="text-right text-white/40 font-medium px-5 py-3.5 hidden md:table-cell">Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {visible.map((q, i) => (
+                                    <tr
+                                        key={q.id}
+                                        className={`transition-colors ${i !== visible.length - 1 ? "border-b border-white/10" : ""}`}
+                                    >
+                                        <td className="px-5 py-4 text-white font-medium">
+                                            {q.franchise_name ?? <span className="text-white/30">—</span>}
+                                        </td>
+                                        <td className="px-5 py-4 text-right">
+                                            {q.eligibility != null ? (
+                                                <span
+                                                    className="font-bold"
+                                                    style={{ color: valueToColor(q.eligibility) }}
+                                                >
+                                                    {q.eligibility}
+                                                </span>
+                                            ) : (
+                                                <span className="text-white/30">—</span>
+                                            )}
+                                        </td>
+                                        <td className="px-5 py-4 text-right text-white/40 hidden md:table-cell">
+                                            {new Date(q.created_at).toLocaleDateString("en-US", {
+                                                month: "short",
+                                                day: "numeric",
+                                                year: "numeric",
+                                            })}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {pages > 1 && (
+                        <div className="flex items-center justify-between text-white/50 text-sm px-1">
+                            <button
+                                onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                                disabled={page === 1}
+                                className="disabled:opacity-30 hover:text-white transition-colors"
                             >
-                                <td className="px-5 py-4 text-white font-medium">{r.name}</td>
-                                <td className="px-5 py-4 text-white/40 hidden sm:table-cell">{r.address}</td>
-                                <td className="px-5 py-4 text-right">
-                                    <span
-                                        className="font-bold"
-                                        style={{ color: valueToColor(r.score) }}
-                                    >
-                                        {r.score}
-                                    </span>
-                                </td>
-                                <td className="px-5 py-4 text-right hidden md:table-cell">
-                                    <span
-                                        className="text-xs font-semibold px-2.5 py-1 rounded-full border"
-                                        style={{
-                                            color: valueToColor(r.score),
-                                            borderColor: valueToColor(r.score),
-                                            backgroundColor: `${valueToColor(r.score)}18`,
-                                        }}
-                                    >
-                                        {scoreToLabel(r.score)}
-                                    </span>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+                                ←
+                            </button>
+                            <span>Page {page} of {pages}</span>
+                            <button
+                                onClick={() => setPage((p) => Math.min(p + 1, pages))}
+                                disabled={page === pages}
+                                className="disabled:opacity-30 hover:text-white transition-colors"
+                            >
+                                →
+                            </button>
+                        </div>
+                    )}
+                </>
+            )}
         </div>
     );
 }
@@ -278,9 +332,14 @@ export default function SalesPage() {
     const [view, setView] = useState<View>("search");
     const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
 
-    function handleSelectResult(placeId: string) {
+    useEffect(() => {
+        FranchiseSalesStore.getState().initialize();
+    }, []);
+
+    function handleSelectResult({ placeId, name, address }: PlaceSelection) {
         setSelectedPlaceId(placeId);
         setView("result");
+        FranchiseSalesStore.getState().assess(placeId, name, address);
     }
 
     function handleBack() {
@@ -296,6 +355,7 @@ export default function SalesPage() {
                     onTableView={() => setView("table")}
                 />
             )}
+
             {view === "result" && selectedPlaceId && (
                 <ResultView
                     placeId={selectedPlaceId}
@@ -305,7 +365,6 @@ export default function SalesPage() {
             {view === "table" && (
                 <TableView
                     onBack={handleBack}
-                    onSelectResult={handleSelectResult}
                 />
             )}
         </div>

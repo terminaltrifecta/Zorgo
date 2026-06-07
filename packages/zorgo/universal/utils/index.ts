@@ -69,12 +69,14 @@ export {
 	FranchiseEligibilitySchema,
 	scoreToLabel,
 	toDisplaySections,
+	getFranchiseRequests,
 	type BaseTip,
 	type Incentive,
 	type Risk,
 	type TechProduct,
 	type FranchiseEligibility,
 	type DisplaySection,
+	type FranchiseEligibilityQuery,
 } from "./salesUtils";
 export {
 	VisibilityConditionError,
