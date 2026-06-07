@@ -176,7 +176,7 @@ export type FranchiseEligibilityQuery = {
 	created_at: string;
 	franchise_name: string | null;
 	eligibility: number | null;
-	metadata: Record<string, any> | null;
+	metadata: FranchiseEligibility | null;
 };
 
 export async function getFranchiseRequests(): Promise<FranchiseEligibilityQuery[]> {

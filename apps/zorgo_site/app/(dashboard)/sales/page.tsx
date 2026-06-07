@@ -6,12 +6,12 @@ import { PlacesAutocomplete, type PlaceSelection } from "./components/PlacesAuto
 import {
     scoreToLabel,
     toDisplaySections,
-    type FranchiseEligibilityQuery,
     type DisplaySection,
     type BaseTip,
 } from "@zorgo";
 import { valueToColor } from "@zorgo/universal/utils/misc";
 import FranchiseSalesStore, { type SalesRecord } from "@zorgo/universal/store/FranchiseSalesStore";
+
 import { usePagination } from "@/components/Paginator";
 
 type View = "search" | "result" | "table";
@@ -181,7 +181,18 @@ function ResultView({
         return (
             <div className="flex flex-col gap-8">
                 {backButton}
-                <p className="text-white/60 text-sm">Analyzing…</p>
+                <p className="text-white/60 text-sm">
+                    Analyzing
+                    <span className="inline-flex gap-0.5 ml-1">
+                        {[0, 1, 2].map((i) => (
+                            <span
+                                key={i}
+                                className="w-1 h-1 rounded-full bg-white/60 animate-bounce"
+                                style={{ animationDelay: `${i * 150}ms` }}
+                            />
+                        ))}
+                    </span>
+                </p>
             </div>
         );
     }
@@ -230,12 +241,17 @@ function ResultView({
 
 function TableView({
     onBack,
+    onSelect,
 }: {
     onBack: () => void;
+    onSelect: (placeId: string) => void;
 }) {
-    const queries = FranchiseSalesStore((s) => s.queries);
-    const queriesLoading = FranchiseSalesStore((s) => s.queriesLoading);
-    const { page, setPage, pages, visible } = usePagination<FranchiseEligibilityQuery>(queries, 30);
+    const records = FranchiseSalesStore((s) => s.records);
+    const recordsLoading = FranchiseSalesStore((s) => s.recordsLoading);
+    const sorted = Object.values(records).sort(
+        (a, b) => new Date(b.fetched_at).getTime() - new Date(a.fetched_at).getTime()
+    );
+    const { page, setPage, pages, visible } = usePagination<SalesRecord>(sorted, 30);
 
     return (
         <div className="flex flex-col gap-8">
@@ -254,7 +270,7 @@ function TableView({
                 </button>
             </div>
 
-            {queriesLoading ? (
+            {recordsLoading ? (
                 <p className="text-white/40 text-sm">Loading records…</p>
             ) : (
                 <>
@@ -268,28 +284,25 @@ function TableView({
                                 </tr>
                             </thead>
                             <tbody>
-                                {visible.map((q, i) => (
+                                {visible.map((r, i) => (
                                     <tr
-                                        key={q.id}
-                                        className={`transition-colors ${i !== visible.length - 1 ? "border-b border-white/10" : ""}`}
+                                        key={r.place_id}
+                                        onClick={() => onSelect(r.place_id)}
+                                        className={`cursor-pointer hover:bg-white/5 transition-colors ${i !== visible.length - 1 ? "border-b border-white/10" : ""}`}
                                     >
                                         <td className="px-5 py-4 text-white font-medium">
-                                            {q.franchise_name ?? <span className="text-white/30">—</span>}
+                                            {r.name || <span className="text-white/30">—</span>}
                                         </td>
                                         <td className="px-5 py-4 text-right">
-                                            {q.eligibility != null ? (
-                                                <span
-                                                    className="font-bold"
-                                                    style={{ color: valueToColor(q.eligibility) }}
-                                                >
-                                                    {q.eligibility}
-                                                </span>
-                                            ) : (
-                                                <span className="text-white/30">—</span>
-                                            )}
+                                            <span
+                                                className="font-bold"
+                                                style={{ color: valueToColor(r.score) }}
+                                            >
+                                                {r.score}
+                                            </span>
                                         </td>
                                         <td className="px-5 py-4 text-right text-white/40 hidden md:table-cell">
-                                            {new Date(q.created_at).toLocaleDateString("en-US", {
+                                            {new Date(r.fetched_at).toLocaleDateString("en-US", {
                                                 month: "short",
                                                 day: "numeric",
                                                 year: "numeric",
@@ -347,6 +360,11 @@ export default function SalesPage() {
         setSelectedPlaceId(null);
     }
 
+    function handleTableSelect(placeId: string) {
+        setSelectedPlaceId(placeId);
+        setView("result");
+    }
+
     return (
         <div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6">
             {view === "search" && (
@@ -365,6 +383,7 @@ export default function SalesPage() {
             {view === "table" && (
                 <TableView
                     onBack={handleBack}
+                    onSelect={handleTableSelect}
                 />
             )}
         </div>

@@ -20,6 +20,8 @@ export function PlacesAutocomplete({
     onSelect: (selection: PlaceSelection) => void;
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
+    const onSelectRef = useRef(onSelect);
+    onSelectRef.current = onSelect;
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -39,7 +41,7 @@ export function PlacesAutocomplete({
                 const e = event as CustomEvent & { placePrediction: google.maps.places.PlacePrediction };
                 const place = e.placePrediction.toPlace();
                 await place.fetchFields({ fields: ["id", "displayName", "formattedAddress"] });
-                onSelect({
+                onSelectRef.current({
                     placeId: place.id ?? "",
                     name: place.displayName ?? "",
                     address: place.formattedAddress ?? "",
@@ -52,7 +54,7 @@ export function PlacesAutocomplete({
                 containerRef.current.removeChild(element);
             }
         };
-    }, [onSelect]);
+    }, []);
 
     return (
         <div

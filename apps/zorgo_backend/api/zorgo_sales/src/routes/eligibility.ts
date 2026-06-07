@@ -7,7 +7,9 @@ import { getPlaceDetails } from "../../utils/places";
 import { buildPrompt } from "../../utils/eligibility";
 import { supabase } from "../../lib/clients";
 
-const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY! });
+const google = createGoogleGenerativeAI({
+	apiKey: process.env.GEMINI_API_KEY!,
+});
 
 export const FranchiseEligibilityRequestSchema = z.object({
 	place_id: z.string(),
@@ -37,11 +39,16 @@ eligibilityRouter.post("/", async (req, res) => {
 
 	console.log("[ELIGIBILITY] Research and structuring complete:", output);
 
-	await supabase.schema("acquisition").from("franchise_eligibility_queries").insert({
-		franchise_name: output.owner?.name ?? place.name,
-		eligibility: output.score,
-		metadata: output,
-	});
+	const { data: row } = await supabase
+		.schema("acquisition")
+		.from("franchise_eligibility_queries")
+		.insert({
+			franchise_name: output.owner?.name ?? place.name,
+			eligibility: output.score,
+			metadata: output,
+		})
+		.select("id")
+		.single();
 
-	res.json(output);
+	res.json({ id: row?.id, ...output });
 });

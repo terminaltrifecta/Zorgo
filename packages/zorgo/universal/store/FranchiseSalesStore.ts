@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
-import { FranchiseEligibilitySchema, type FranchiseEligibility, type FranchiseEligibilityQuery, getFranchiseRequests } from "../utils/salesUtils";
+import { FranchiseEligibilitySchema, type FranchiseEligibility, getFranchiseRequests } from "../utils/salesUtils";
 import { getAuthHeaders } from "../utils/misc";
 import { SALES_API_URL } from "../constants";
 
 export type SalesRecord = FranchiseEligibility & {
+	id?: number;
 	place_id: string;
 	name: string;
 	address: string;
@@ -16,18 +17,10 @@ interface FranchiseSalesState {
 	records: Record<string, SalesRecord>;
 	loading: Record<string, boolean>;
 	error: Record<string, string | null>;
-	queries: FranchiseEligibilityQuery[];
-	queriesLoading: boolean;
+	recordsLoading: boolean;
 
-	// Cache-first: no-ops if place_id already in records. Posts { place_id } to
-	// SALES_API_URL/eligibility with auth JWT, parses with FranchiseEligibilitySchema,
-	// stores with name/address/fetched_at envelope.
 	assess: (place_id: string, name: string, address: string) => Promise<void>;
-
-	// Fetches top 200 rows from acquisition.franchise_eligibility_queries via supabase,
-	// stores in queries for the table view.
 	initialize: () => Promise<void>;
-
 	clear: () => void;
 }
 
@@ -37,8 +30,7 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 			records: {},
 			loading: {},
 			error: {},
-			queries: [],
-			queriesLoading: false,
+			recordsLoading: false,
 
 			assess: async (place_id, name, address) => {
 				if (get().records[place_id]) return;
@@ -62,11 +54,13 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 					}
 
 					const json = await res.json();
-					const eligibility = FranchiseEligibilitySchema.parse(json);
+					const { id, ...rest } = json;
+					const eligibility = FranchiseEligibilitySchema.parse(rest);
 
 					set((state) => {
 						state.records[place_id] = {
 							...eligibility,
+							id: id ?? undefined,
 							place_id,
 							name,
 							address,
@@ -83,15 +77,27 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 			},
 
 			initialize: async () => {
-				set((state) => { state.queriesLoading = true; });
+				set((state) => { state.recordsLoading = true; });
 				try {
 					const queries = await getFranchiseRequests();
 					set((state) => {
-						state.queries = queries;
-						state.queriesLoading = false;
+						for (const q of queries) {
+							const key = q.id.toString();
+							if (state.records[key]) continue;
+							if (!q.metadata) continue;
+							state.records[key] = {
+								...q.metadata,
+								id: q.id,
+								place_id: key,
+								name: q.franchise_name ?? "",
+								address: "",
+								fetched_at: new Date(q.created_at),
+							};
+						}
+						state.recordsLoading = false;
 					});
 				} catch {
-					set((state) => { state.queriesLoading = false; });
+					set((state) => { state.recordsLoading = false; });
 				}
 			},
 
@@ -100,7 +106,6 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 					state.records = {};
 					state.loading = {};
 					state.error = {};
-					state.queries = [];
 				});
 			},
 		})),
