@@ -3,15 +3,18 @@
 import * as React from "react";
 import { Plus } from "iconoir-react";
 import type {
-	RecommendationResult,
 	MenuItem,
+	RecommendedItem,
 } from "@zorgo/universal/interfaces";
-import { SUPABASE_URL } from "@zorgo/universal/constants";
+import {
+	createOrderItemFromVariant,
+	findMenuVariant,
+} from "@zorgo/universal/utils/menuUtils";
 import { useMenu } from "../../hooks/useMenu";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 
 export interface RecommendationCardProps {
-	recommendation: RecommendationResult;
+	recommendation: RecommendedItem;
 	urlResolver?: (menuItem: MenuItem) => string;
 }
 
@@ -23,20 +26,26 @@ export function RecommendationCard({
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 	const { getItemImageUrl } = useMenu();
 
-	const menuItem = menuItems.find(
-		(m: MenuItem) => m.base_item_id === recommendation.base_item_id,
-	);
-
-	if (!menuItem) {
+	const resolved = findMenuVariant(menuItems, {
+		itemId: recommendation.itemId,
+		baseItemId: recommendation.baseItemId,
+	});
+	if (!resolved) {
 		return null;
 	}
+	const { menuItem, variant } = resolved;
+
+	const recommendedOrderItem = createOrderItemFromVariant(variant, {
+		name: variant.name || recommendation.name,
+	});
 
 	const handleCustomize = (e?: React.MouseEvent) => {
 		e?.stopPropagation();
-		navigateToCustomization(menuItem, recommendation.item);
+		navigateToCustomization(menuItem, recommendedOrderItem);
 	};
 
 	const imageUrl = getItemImageUrl(menuItem.image_path);
+	const displayName = variant.name || recommendation.name;
 
 	return (
 		<button
@@ -46,7 +55,7 @@ export function RecommendationCard({
 				<div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-stone-200">
 					<img
 						src={imageUrl}
-						alt={recommendation.item.name}
+						alt={displayName}
 						className="h-full w-full object-cover"
 					/>
 				</div>
@@ -59,19 +68,19 @@ export function RecommendationCard({
 							Suggested
 						</div>
 						<h3 className="mt-2 text-base font-semibold leading-tight text-stone-900 line-clamp-2">
-							{recommendation.item.name}
+							{displayName}
 						</h3>
 					</div>
 
 					<div
 						className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-stone-100 text-stone-900 transition-colors hover:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2"
-						aria-label={`Customize ${recommendation.item.name}`}>
+						aria-label={`Customize ${displayName}`}>
 						<Plus width={18} height={18} strokeWidth={2.1} />
 					</div>
 				</div>
 
 				<div className="mt-4 text-sm font-semibold tabular-nums text-stone-700">
-					${(recommendation.item.price / 100).toFixed(2)}
+					${((recommendation.price ?? variant.price) / 100).toFixed(2)}
 				</div>
 			</div>
 		</button>

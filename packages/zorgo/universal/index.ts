@@ -32,6 +32,7 @@ export * from "./utils";
 // Zod Schemas (Database validation layers)
 // =================================================================
 export * from "./schemas";
+export * from "./recommendationSchemas";
 export * from "./interactionEvents";
 export * from "./deviceHealth";
 export * from "./posHealthChecks";

@@ -324,6 +324,7 @@ def simultaneous_suggestions_and_component_edits(
     component_top_k: int = DEFAULT_COMPONENT_COUNT,
     current_modifications_by_item: Mapping[str, Any] | None = None,
     seed: int | None = None,
+    include_components: bool = True,
     foodspace_dim: int | str | None = None,
     device: str = "auto",
 ) -> dict[str, Any]:
@@ -388,41 +389,48 @@ def simultaneous_suggestions_and_component_edits(
         if (row := _normalize_item_row(raw, source="discover", rank=rank, artifacts=artifacts))
     ]
 
-    used_item_ids = {row["item_id"] for row in top + discover}
-    common_started_at = time.perf_counter()
-    common_raw = most_common_ordered_items(
-        customer_id=customer_id,
-        location_id=location_id,
-        top_k=item_count,
-        exclude_item_ids=used_item_ids,
-        artifacts=artifacts,
-    )
-    timings["common_items_ms"] = round((time.perf_counter() - common_started_at) * 1000)
-    common = [
-        row
-        for rank, raw in enumerate(common_raw, start=1)
-        if (row := _normalize_item_row(raw, source="common", rank=rank, artifacts=artifacts))
-    ]
-
-    items: list[dict[str, Any]] = []
-    component_started_at = time.perf_counter()
-    for row in top + discover + common:
-        component_recommendations = _component_recommendations_for_item(
-            dim=dim,
-            artifacts=artifacts,
+    if include_components:
+        used_item_ids = {row["item_id"] for row in top + discover}
+        common_started_at = time.perf_counter()
+        common_raw = most_common_ordered_items(
             customer_id=customer_id,
             location_id=location_id,
-            item_id=row["item_id"],
-            top_k=component_count,
-            current_modifications_by_item=current_modifications_by_item,
+            top_k=DEFAULT_ITEM_COUNT,
+            exclude_item_ids=used_item_ids,
+            artifacts=artifacts,
         )
-        items.append(
-            {
-                **row,
-                "component_recommendations": component_recommendations,
-            }
-        )
-    timings["component_recommendations_ms"] = round((time.perf_counter() - component_started_at) * 1000)
+        timings["common_items_ms"] = round((time.perf_counter() - common_started_at) * 1000)
+        common = [
+            row
+            for rank, raw in enumerate(common_raw, start=1)
+            if (row := _normalize_item_row(raw, source="common", rank=rank, artifacts=artifacts))
+        ]
+
+        items: list[dict[str, Any]] = []
+        component_started_at = time.perf_counter()
+        for row in top + discover + common:
+            component_recommendations = _component_recommendations_for_item(
+                dim=dim,
+                artifacts=artifacts,
+                customer_id=customer_id,
+                location_id=location_id,
+                item_id=row["item_id"],
+                top_k=component_count,
+                current_modifications_by_item=current_modifications_by_item,
+            )
+            items.append(
+                {
+                    **row,
+                    "component_recommendations": component_recommendations,
+                }
+            )
+        timings["component_recommendations_ms"] = round((time.perf_counter() - component_started_at) * 1000)
+    else:
+        common = []
+        items = top + discover
+        timings["common_items_ms"] = 0
+        timings["component_recommendations_ms"] = 0
+
     timings["total_python_ms"] = round((time.perf_counter() - started_at) * 1000)
 
     return {
@@ -442,10 +450,11 @@ def simultaneous_suggestions_and_component_edits(
             "limits": {
                 "top": item_count,
                 "discover": item_count if dim == 128 else 0,
-                "common": item_count,
-                "component_recommendations_per_item": component_count,
+                "common": DEFAULT_ITEM_COUNT if include_components else 0,
+                "component_recommendations_per_item": component_count if include_components else 0,
             },
             "response_style": "compact",
+            "include_components": include_components,
             "cache": cache_status,
             "timings_ms": timings,
         },

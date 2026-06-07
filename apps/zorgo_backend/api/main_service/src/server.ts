@@ -36,8 +36,6 @@ import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
-import componentRecommendationsRoute from "./routes/component_rec";
-import simultaneousRecommendationsRoute from "./routes/simultaneous-recommendations";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
 import { healthRouter } from "./health";
@@ -105,8 +103,7 @@ app.get("/", (req, res) => {
 			"/s/:slug",
 			"/refund",
 			"/recommendations",
-			"/component-recommendations",
-			"/simultaneous-suggestions-and-component-edits",
+			"/recommendations/customizeCart",
 			"/contact",
 			"/item-image",
 		],
@@ -124,8 +121,6 @@ app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
-app.use("/component-recommendations", authMiddleware, componentRecommendationsRoute);
-app.use("/simultaneous-suggestions-and-component-edits", authMiddleware, simultaneousRecommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
 
 // Public API Routes
@@ -135,7 +130,7 @@ app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
 app.use("/send-sms", sendSmsRoute);
-app.use("/contact", contactRoute)
+app.use("/contact", contactRoute);
 // app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -163,8 +158,7 @@ app.use((req, res) => {
 			"/s/:slug",
 			"/credentials",
 			"/recommendations",
-			"/component-recommendations",
-			"/simultaneous-suggestions-and-component-edits",
+			"/recommendations/customizeCart",
 			"/contact",
 			"/item-image",
 		],

@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{base_url}}/simultaneous-suggestions-and-component-edits
+  url: {{base_url}}/recommendations
   body: json
   auth: none
 }
@@ -21,6 +21,7 @@ body:json {
     "locationId": 1,
     "topK": 5,
     "componentTopK": 3,
+    "includeComponents": true,
     "currentModificationsByItem": {},
     "seed": 1002
   }

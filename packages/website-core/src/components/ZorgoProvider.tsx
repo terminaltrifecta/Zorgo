@@ -8,7 +8,6 @@ import {
 	PaymentStore,
 	ZorgoConfig,
 	WebsiteCoreStore,
-	RecommendationStore,
 } from "@zorgo/universal";
 import { useTracking } from "../hooks/useTracking";
 import { CookieConsent } from "./CookieConsent";
@@ -70,16 +69,6 @@ export function ZorgoProvider({
 		if (!selectedLocation) return;
 		PaymentStore.getState().start(apiKey);
 	}, [selectedLocation]);
-
-	const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
-	useEffect(() => {
-		if (!selectedLocation || !userKey) return;
-		RecommendationStore.getState().fetchRecommendations({
-			userKey,
-			locationId: selectedLocation.location_id,
-			topK: 5,
-		});
-	}, [selectedLocation, userKey]);
 
 	return (
 		<>

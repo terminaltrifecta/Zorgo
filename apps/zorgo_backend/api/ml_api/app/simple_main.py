@@ -287,6 +287,7 @@ class SimultaneousSuggestionsRequest(BaseModel):
     component_top_k: int = Field(3, ge=1, le=3)
     current_modifications_by_item: Any = Field(default_factory=dict)
     seed: Optional[int] = None
+    include_components: bool = True
 
 # Mock data for testing
 MOCK_USERS = {}
@@ -595,6 +596,7 @@ async def get_simultaneous_suggestions_and_component_edits(req: SimultaneousSugg
             component_top_k=req.component_top_k,
             current_modifications_by_item=req.current_modifications_by_item,
             seed=req.seed,
+            include_components=req.include_components,
         )
         compact_size = len(json.dumps(result, separators=(",", ":")).encode("utf-8"))
         result.setdefault("metadata", {})["estimated_response_bytes"] = compact_size

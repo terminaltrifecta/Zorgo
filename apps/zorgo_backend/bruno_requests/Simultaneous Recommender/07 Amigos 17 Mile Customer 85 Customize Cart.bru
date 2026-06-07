@@ -1,0 +1,74 @@
+meta {
+  name: 07 Amigos 17 Mile Customer 85 Customize Cart
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{base_url}}/recommendations/customizeCart
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Zorgo-Api-Key: {{zorgo_api_key}}
+}
+
+body:json {
+  {
+    "order": {
+      "order_id": 0,
+      "customer": {
+        "customer_id": 85
+      },
+      "location_id": 1,
+      "time_placed": "2026-06-06T00:00:00.000Z",
+      "items": [
+        {
+          "item_id": 37,
+          "name": "Tamales Dinner",
+          "quantity": 1,
+          "price": 0,
+          "components": [
+            {
+              "id": 3,
+              "component_type_id": 1,
+              "name": "Carnitas",
+              "quantity_servings": 1,
+              "upcharge": 0,
+              "rule_id": 15
+            }
+          ],
+          "selections": [
+            {
+              "rule_id": 15,
+              "group_name": "Selected components",
+              "selections": [
+                {
+                  "type": "component",
+                  "id": 3,
+                  "quantity": 1,
+                  "upcharge": 0,
+                  "name": "Carnitas"
+                }
+              ]
+            }
+          ],
+          "removedComponents": []
+        },
+        {
+          "item_id": 11,
+          "name": "Cart Item",
+          "quantity": 1,
+          "price": 0,
+          "components": [],
+          "selections": [],
+          "removedComponents": []
+        }
+      ],
+      "charges": []
+    },
+    "componentTopK": 3
+  }
+}

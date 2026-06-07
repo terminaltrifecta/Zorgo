@@ -4,32 +4,39 @@ import { immer } from "zustand/middleware/immer";
 import type {
 	RecommendationRequest,
 	RecommendationResponse,
-	RecommendationResult,
-	RecommendationStrategy,
+	RecommendationBuckets,
+	RecommendedItem,
 } from "../interfaces";
 import { API_BASE_URL } from "../constants";
 import WebsiteCoreStore from "./WebsiteCoreStore";
 import LogStore from "./LogStore";
 
 export interface RecommendationState {
-	recommendations: RecommendationResult[];
+	recommendations: RecommendedItem[];
+	buckets: RecommendationBuckets;
+	response: RecommendationResponse | null;
 	isLoading: boolean;
 	error: string | null;
-	strategy: RecommendationStrategy;
 	lastFetchedAt: Date | null;
 
 	fetchRecommendations: (request: RecommendationRequest) => Promise<void>;
-	setStrategy: (strategy: RecommendationStrategy) => void;
 	clear: () => void;
 }
+
+const emptyBuckets = (): RecommendationBuckets => ({
+	top: [],
+	discover: [],
+	common: [],
+});
 
 const RecommendationStore = create<RecommendationState>()(
 	devtools(
 		immer((set) => ({
 			recommendations: [],
+			buckets: emptyBuckets(),
+			response: null,
 			isLoading: false,
 			error: null,
-			strategy: "top_items",
 			lastFetchedAt: null,
 
 			fetchRecommendations: async (request: RecommendationRequest) => {
@@ -56,10 +63,16 @@ const RecommendationStore = create<RecommendationState>()(
 					}
 
 					const payload: RecommendationResponse = await response.json();
+					const buckets = payload.recommendations ?? emptyBuckets();
 
 					set((state) => {
-						state.recommendations = payload.recommendations ?? [];
-						state.strategy = request.strategy ?? "top_items";
+						state.buckets = buckets;
+						state.recommendations = [
+							...buckets.top,
+							...buckets.discover,
+							...buckets.common,
+						];
+						state.response = payload;
 						state.isLoading = false;
 						state.lastFetchedAt = new Date();
 					});
@@ -74,15 +87,11 @@ const RecommendationStore = create<RecommendationState>()(
 				}
 			},
 
-			setStrategy: (strategy: RecommendationStrategy) => {
-				set((state) => {
-					state.strategy = strategy;
-				});
-			},
-
 			clear: () => {
 				set((state) => {
 					state.recommendations = [];
+					state.buckets = emptyBuckets();
+					state.response = null;
 					state.error = null;
 					state.lastFetchedAt = null;
 				});

@@ -11,6 +11,14 @@ export {
 export * from "./supabase";
 
 export { getOrder, getOrderCharges, getOrderMethod } from "./orderUtils";
+export {
+	createOrderItemFromVariant,
+	fetchFranchiseMenu,
+	findMenuVariant,
+	getMenu,
+	getRemoteMenuLastUpdated,
+	type FranchiseMenu,
+} from "./menuUtils";
 export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
 export { localDayOrderBounds } from "./ordersTimeRange";
 export {

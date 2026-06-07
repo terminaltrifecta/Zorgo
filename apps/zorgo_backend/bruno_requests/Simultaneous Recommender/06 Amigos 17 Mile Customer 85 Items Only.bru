@@ -1,0 +1,27 @@
+meta {
+  name: 06 Amigos 17 Mile Customer 85 Items Only
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{base_url}}/recommendations
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Zorgo-Api-Key: {{zorgo_api_key}}
+}
+
+body:json {
+  {
+    "customerId": 85,
+    "locationId": 1,
+    "topK": 5,
+    "includeComponents": false,
+    "currentModificationsByItem": {},
+    "seed": 2001
+  }
+}
