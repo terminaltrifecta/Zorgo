@@ -23,6 +23,7 @@ export default function DeviceSettingsPage() {
 	const [componentTypes, setComponentTypes] = useState<{ id: number; type_name: string }[]>([]);
 	const [filterMode, setFilterMode] = useState<"include" | "exclude">("include");
 	const [localVolume, setLocalVolume] = useState<number | null>(null);
+	const [settingsError, setSettingsError] = useState<string | null>(null);
 
 	const initialize = useDeviceSettingsStore((state) => state.initialize);
 	const cleanup = useDeviceSettingsStore((state) => state.cleanup);
@@ -103,10 +104,12 @@ export default function DeviceSettingsPage() {
 	}
 
 	const handleUpdate = async (patch: Record<string, unknown>) => {
+		setSettingsError(null);
 		try {
 			await updateSettings(patch);
 		} catch (err) {
 			console.error("Failed to update settings:", err);
+			setSettingsError(err instanceof Error ? err.message : "Failed to save settings");
 		}
 	};
 
@@ -152,6 +155,12 @@ export default function DeviceSettingsPage() {
 				<ArrowLeft className="h-4 w-4" />
 				Devices
 			</button>
+
+			{settingsError ? (
+				<p className="text-sm text-red-300" role="alert">
+					{settingsError}
+				</p>
+			) : null}
 
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 				<div className="min-w-0">

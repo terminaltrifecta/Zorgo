@@ -21,6 +21,7 @@ export default function ConfirmationModal({
 	const goBack = useModalStore((state) => state.goBack);
 	const close = useModalStore((state) => state.close);
 	const [loading, setLoading] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 
 	const confirmText = confirm.text ?? "Confirm";
 	const rejectText = reject.text ?? "Cancel";
@@ -47,11 +48,13 @@ export default function ConfirmationModal({
 	const handleConfirm = async () => {
 		if (loading) return;
 		setLoading(true);
+		setError(null);
 		try {
 			await confirm.handle?.();
 			dismiss(confirm.dismissMode);
 		} catch (err) {
 			console.error("Confirmation action failed:", err);
+			setError(err instanceof Error ? err.message : "Something went wrong");
 		} finally {
 			setLoading(false);
 		}
@@ -73,6 +76,12 @@ export default function ConfirmationModal({
 				<div className="self-start rounded-lg border border-white/20 bg-white/10 px-4 py-2">
 					<span className="text-base font-semibold text-white">{callout}</span>
 				</div>
+			) : null}
+
+			{error ? (
+				<p className="text-sm text-red-300" role="alert">
+					{error}
+				</p>
 			) : null}
 
 			<div

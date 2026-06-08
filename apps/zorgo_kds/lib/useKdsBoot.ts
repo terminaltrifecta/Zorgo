@@ -31,7 +31,9 @@ import {
 	clearStoredActivationState,
 	setPendingDeviceSecret,
 	setStoredActivationState,
+	isDeviceCredentialsError,
 	sha256Hex,
+	wipeLocalDeviceCredentials,
 	type DeviceActivationState,
 } from './deviceAuth';
 import { createTauriPersistStorage } from './tauriPersistStorage';
@@ -113,17 +115,31 @@ export function useKdsBoot(): KdsBoot {
 		return record;
 	}, []);
 
+	const clearLocalDeviceState = useCallback(async () => {
+		await wipeLocalDeviceCredentials();
+		setDevice(null);
+		deviceRef.current = null;
+		setActivation(null);
+	}, []);
+
 	const authenticateDevice = useCallback(async (d: DeviceRecord): Promise<void> => {
 		const secret = await getDeviceSecret();
 		if (!d.android_id || !secret) throw new Error('Missing device secret or android id');
-		const { email, password } = await fetchDeviceCredentials({
-			androidId: d.android_id,
-			deviceSecret: secret,
-		});
-		const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
-		if (authErr) throw authErr;
-		await syncUser();
-	}, [syncUser]);
+		try {
+			const { email, password } = await fetchDeviceCredentials({
+				androidId: d.android_id,
+				deviceSecret: secret,
+			});
+			const { error: authErr } = await supabase.auth.signInWithPassword({ email, password });
+			if (authErr) throw authErr;
+			await syncUser();
+		} catch (err) {
+			if (isDeviceCredentialsError(err)) {
+				await clearLocalDeviceState();
+			}
+			throw err;
+		}
+	}, [syncUser, clearLocalDeviceState]);
 
 	const resolveSession = useCallback(async (d: DeviceRecord | null) => {
 		const { data } = await supabase.auth.getSession();
@@ -190,11 +206,14 @@ export function useKdsBoot(): KdsBoot {
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : 'Failed to finish pairing';
 			console.warn('[KdsBoot] complete activation failed:', err);
+			if (isDeviceCredentialsError(err)) {
+				await clearLocalDeviceState();
+			}
 			setError(msg);
 			trackKdsSignal('activation_failed', { failureReason: msg });
 			return false;
 		}
-	}, [syncUser, verifyDevice]);
+	}, [syncUser, verifyDevice, clearLocalDeviceState]);
 
 	const startActivation = useCallback(async (forceNew = false): Promise<DeviceActivationState | null> => {
 		if (!forceNew && activation?.status === 'pending') return activation;

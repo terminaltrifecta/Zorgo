@@ -400,7 +400,6 @@ router.post("/activate/request", async (req, res) => {
 
 router.post("/activate/approve", authMiddleware, async (req, res) => {
 	try {
-		console.log("[device-auth] activate/approve payload", req.body);
 		const body = approveActivationSchema.parse(req.body);
 		const auth = (req as any).auth as { userId?: string; locationIds: number[] };
 
@@ -630,38 +629,18 @@ async function deleteManagedDevice(input: {
 		throw new Error("Device not found");
 	}
 
-	if (device.auth_user_id) {
-		const { error: permissionError } = await supabase
-			.from("permissions")
-			.delete()
-			.eq("user_id", device.auth_user_id)
-			.eq("role", "device");
+	const { device_id, auth_user_id, android_id, app_source } = device;
 
-		if (permissionError) {
-			throw new Error(permissionError.message);
-		}
+	if (android_id && app_source) {
+		await rejectPendingActivationRequests({ androidId: android_id, appSource: app_source });
 	}
 
-	const { error: settingsError } = await supabase
-		.from("device_settings")
-		.delete()
-		.eq("device_id", device.device_id);
-
-	if (settingsError) {
-		throw new Error(settingsError.message);
-	}
-
-	if (device.android_id && device.app_source) {
-		await rejectPendingActivationRequests({
-			androidId: device.android_id,
-			appSource: device.app_source,
-		});
-	}
-
+	// Delete the device row first so a mid-flight failure cannot leave a registered device
+	// with permissions/settings already stripped.
 	const { data: deletedDevice, error: deleteError } = await supabase
 		.from("devices")
 		.delete()
-		.eq("device_id", device.device_id)
+		.eq("device_id", device_id)
 		.select("device_id")
 		.maybeSingle();
 
@@ -669,16 +648,39 @@ async function deleteManagedDevice(input: {
 		throw new Error(deleteError?.message ?? "Failed to delete device");
 	}
 
-	if (device.auth_user_id) {
-		const { error: authDeleteError } = await supabase.auth.admin.deleteUser(
-			device.auth_user_id,
-		);
-		if (authDeleteError) {
-			console.warn(
-				"[device-auth] delete device auth user failed",
-				device.auth_user_id,
-				authDeleteError.message,
+	if (auth_user_id) {
+		const { error: permissionError } = await supabase
+			.from("permissions")
+			.delete()
+			.eq("user_id", auth_user_id)
+			.eq("role", "device");
+
+		if (permissionError) {
+			console.error(
+				"[device-auth] delete permissions failed after device removed",
+				device_id,
+				permissionError.message,
 			);
+		}
+	}
+
+	const { error: settingsError } = await supabase
+		.from("device_settings")
+		.delete()
+		.eq("device_id", device_id);
+
+	if (settingsError) {
+		console.error(
+			"[device-auth] delete device_settings failed after device removed",
+			device_id,
+			settingsError.message,
+		);
+	}
+
+	if (auth_user_id) {
+		const { error: authDeleteError } = await supabase.auth.admin.deleteUser(auth_user_id);
+		if (authDeleteError) {
+			throw new Error(`Failed to delete device auth user: ${authDeleteError.message}`);
 		}
 	}
 }
@@ -699,8 +701,8 @@ router.delete("/devices/:deviceId", authMiddleware, async (req, res) => {
 			return res.status(404).json({ error: message });
 		}
 
-		if (message === "Not authorized for this device") {
-			return res.status(403).json({ error: message });
+		if (message.startsWith("Failed to delete device auth user")) {
+			return res.status(500).json({ error: message });
 		}
 
 		return res.status(400).json({ error: message });

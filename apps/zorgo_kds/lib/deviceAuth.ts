@@ -52,6 +52,7 @@ const authStorage = createDeviceAuthStorage(createKdsSecureStorage());
 
 export const {
 	getDeviceSecret,
+	deleteDeviceSecret,
 	getPendingDeviceSecret,
 	setPendingDeviceSecret,
 	clearPendingDeviceSecret,
@@ -60,6 +61,24 @@ export const {
 	setStoredActivationState,
 	clearStoredActivationState,
 } = authStorage;
+
+/** Only explicit 403 rejections from POST /device-auth/credentials — not network/5xx failures. */
+const CREDENTIALS_REJECTION_MESSAGES = new Set([
+	'Device not registered or inactive',
+	'Invalid device secret',
+]);
+
+export function isDeviceCredentialsError(err: unknown): boolean {
+	if (!(err instanceof Error)) return false;
+	return CREDENTIALS_REJECTION_MESSAGES.has(err.message);
+}
+
+/** Clear local pairing state after server-side deregister or invalid secret. */
+export async function wipeLocalDeviceCredentials(): Promise<void> {
+	await clearStoredActivationState();
+	await clearPendingDeviceSecret();
+	await deleteDeviceSecret();
+}
 
 /** KDS has no hardware android_id — persist a UUID as devices.android_id. POS uses DeviceInfo.getAndroidId(). */
 export async function getOrCreateAndroidId(): Promise<string> {
