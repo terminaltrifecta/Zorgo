@@ -11,18 +11,6 @@
 // Main Receipt Component
 export { default as Receipt } from "./Receipt";
 
-// Receipt Sub-components
-export { default as CustomerInfo } from "./ReceiptComponents/customerInfo";
-export { default as DateTime } from "./ReceiptComponents/dateTime";
-export { default as ItemList } from "./ReceiptComponents/itemList";
-export { default as OrderNumber } from "./ReceiptComponents/orderNumber";
-
-// Receipt component registry (for dynamic rendering)
-export * from "./ReceiptComponents/registry";
-
-// Receipt colors/theming
-export * from "./ReceiptComponents/colors";
-
 export { Image } from "./Image";
 
 // Modal Components
