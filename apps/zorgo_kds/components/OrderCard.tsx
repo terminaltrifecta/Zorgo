@@ -208,13 +208,6 @@ export default function OrderCard({
         />
 
         <div className="relative">
-          {isModified && tier !== 'fresh' && (
-            <div
-              aria-hidden
-              className="absolute inset-0 rounded-2xl border border-dashed border-white/20 pointer-events-none"
-            />
-          )}
-
           <motion.div
             key={isModified ? modifiedAt : 'idle'}
             initial={isModified && !reduceMotion ? { opacity: 0.92 } : false}
@@ -323,6 +316,13 @@ export default function OrderCard({
               })}
             </div>
           </motion.div>
+          
+          {isModified && tier !== 'fresh' && (
+            <div
+              aria-hidden
+              className="absolute inset-0 rounded-2xl border border-dashed border-white/20 pointer-events-none z-10"
+            />
+          )}
         </div>
       </motion.div>
     </div>

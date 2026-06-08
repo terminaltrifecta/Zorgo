@@ -112,10 +112,17 @@ export default function ComponentsSidebar({ orders, completed, recentlyAddedName
   const locationId = useLocationStore((state) => state.selectedLocation?.location_id);
   const stock = useInventoryStore((state) => state.stock);
   const fetchStock = useInventoryStore((state) => state.fetchStock);
+  const loadComponents = useInventoryStore((state) => state.loadComponents);
+  const componentsLoaded = useInventoryStore((state) => state.componentsLoaded);
 
   useEffect(() => {
-    if (locationId) void fetchStock(locationId);
-  }, [locationId, fetchStock]);
+    if (locationId) {
+      void fetchStock(locationId);
+      if (!componentsLoaded) {
+        void loadComponents();
+      }
+    }
+  }, [locationId, fetchStock, componentsLoaded, loadComponents]);
 
   const componentCounts = new Map<number, { component: Component; quantity: number }>();
 
