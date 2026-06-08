@@ -5,57 +5,46 @@ import { FieldLabel, useField, useRegisterField } from "..";
 import ConditionalRenderer from "../composites/ConditionalRenderer";
 import FieldError from "../components/FieldError";
 import TextField from "./TextField";
-import { fieldDefaults } from "../interfaces";
+import { TextFieldSchema } from "../interfaces";
+import { z } from "zod";
 
-export default function LocationField(
-    {
-        className,
-        label = "Delivery address",
-        showError = true,
-        showLabel = true
-    }: {
-        className?: string
-        label?: string
-        showError?: boolean
-        showLabel?: boolean
-    }) {
+
+const LocationFieldSchema = TextFieldSchema.extend({
+    fieldId: z.string().default("eventLocation"),
+    label: z.string().default("Event location"),
+    placeholder: z.string().default("Search for a venue or enter an address…"),
+})
+
+export default function LocationField(raw: Partial<z.infer<typeof LocationFieldSchema>>) {
+
     const locationInputRef = useRef<HTMLInputElement>(null)
     const isApplyingAutocompleteRef = useRef(false)
 
-    useRegisterField<string>({
-        name: "eventLocation",
-        required: true,
-        validate: v => String(v).trim() ? null : "Please enter or select a location.",
-        initialValue: "",
-    })
+    // props
+    const parsed = LocationFieldSchema.parse(raw)
+    // expose setValue methods for this specific field id for google autocomplete
+    const { setValue, clearError } = useField<string>(parsed.fieldId)
 
-    const {
-        value,
-        setValue,
-        error,
-        clearError,
-        validate
-    } = useField<string>("eventLocation")
-
-
-    useGooglePlacesAutocomplete({
-        locationInputRef,
-        isApplyingAutocompleteRef,
-        setEventLocation: (location) => setValue(location),
-    })
 
     function sanitizeLocation(raw: string): string {
         return raw.replace(/<[^>]*>/g, "").trimStart().slice(0, 255)
     }
 
+    useGooglePlacesAutocomplete({
+        locationInputRef,
+        isApplyingAutocompleteRef,
+        setEventLocation: (location) => {
+            setValue(sanitizeLocation(location))
+            clearError()
+        },
+    })
+
     return (
         <>
             <GoogleMapsScript />
             <TextField
-                {...fieldDefaults}
-                fieldId="eventLocation"
-                label="Event location"
-                placeholder="Search for a venue or enter an address…"
+                {...parsed}
+                inputRef={locationInputRef}
             />
         </>
     )

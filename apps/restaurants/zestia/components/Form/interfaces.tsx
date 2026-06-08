@@ -1,4 +1,5 @@
 // Form/interfaces.ts
+import { RefObject } from "react"
 import { z } from "zod"
 
 // ─── Field schema ──────────────────────────────────────────────────────────────
@@ -21,6 +22,7 @@ export const FieldSchema = z.object({
     fieldErrorClassName: z.string().default("flex-1"),
     fieldAsteriskClassName: z.string().default("text-red-500"),
     initialValue: z.unknown().optional(),
+
 })
 
 export type FieldProps<T = unknown> = Omit<z.infer<typeof FieldSchema>, "initialValue"> & {
@@ -53,4 +55,5 @@ export type TextFieldProps = z.infer<typeof TextFieldSchema>
 // fieldId omitted from the parsed type since it's always passed explicitly
 export type TextFieldInput = Partial<z.infer<typeof TextFieldSchema>> & {
     fieldId: string
+    inputRef?: RefObject<HTMLInputElement | null>
 }

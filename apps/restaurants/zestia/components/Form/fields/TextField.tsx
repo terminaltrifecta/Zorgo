@@ -29,7 +29,9 @@ function buildValidate(
 }
 
 export default function TextField(raw: TextFieldInput) {
-    // parse fills all defaults — no destructuring defaults needed
+
+    const { inputRef } = raw
+
     const {
         fieldId,
         label,
@@ -70,6 +72,7 @@ export default function TextField(raw: TextFieldInput) {
             )}
             <input
                 type="text"
+                ref={inputRef}
                 name={fieldId}
                 autoComplete={autoCompleteType}
                 placeholder={placeholder}

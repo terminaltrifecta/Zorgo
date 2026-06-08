@@ -37,21 +37,12 @@ const PhoneFieldSchema = FieldSchema.extend({
 
 export default function PhoneField(raw: Partial<z.infer<typeof PhoneFieldSchema>>) {
 
-    const parsed = PhoneFieldSchema.parse({
-        ...raw,
-    })
-
-    const {
-        placeholder,
-        ...shared
-    } = parsed
+    const parsed = PhoneFieldSchema.parse(raw)
 
 
     return (
         <TextField
-            {...shared}
-            fieldId="phone"
-            placeholder={placeholder}
+            {...parsed}
             validate={validatePhone}
             sanitize={sanitizePhone}
         />

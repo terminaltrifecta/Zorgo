@@ -76,11 +76,17 @@ export default function Catering() {
                     disabled={false}
                 />
 
+                <LocationField
+                    fieldClassName={inputClass}
+                    showError={true}
+                    showLabel={true}
+                    fieldLabelClassName={defaultLabelClassName}
+                    fieldErrorClassName={fieldErrorClass}
+                    disabled={false}
+                />
+
                 <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
-                    <LocationField
-                        showError={true}
-                        showLabel={true}
-                        className={inputClass} />
+
                 </ConditionalRenderer>
 
                 <SectionLabel label="About your event" />
