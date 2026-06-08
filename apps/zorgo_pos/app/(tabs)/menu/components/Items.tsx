@@ -299,6 +299,7 @@ export default function ItemsList({
                 keyExtractor,
                 getItemType,
                 extraData: itemLookup,
+                drawDistance: 500,
                 onViewableItemsChanged,
                 viewabilityConfig: VIEWABILITY_CONFIG,
                 onMomentumScrollEnd: clearProgrammaticScroll,
