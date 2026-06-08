@@ -318,8 +318,8 @@ export function useKdsBoot(): KdsBoot {
 			location_id: device.location_id,
 		});
 		LogStore.getState().startHeartbeat(() => ({ healthChecks: [] }));
-		void OrderStore.getState().start(device.location_id, 'kitchen');
-		void DeviceSettingsStore.getState().initialize(device.device_id, 'kitchen_display');
+		void OrderStore.getState().start(device.location_id);
+		void DeviceSettingsStore.getState().initialize(device.device_id, Platforms.KitchenDisplay);
 
 		void (async () => {
 			await LocationStore.getState().initialize({

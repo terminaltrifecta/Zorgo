@@ -10,6 +10,7 @@ import Clock from '@/components/Clock';
 import DeviceAuthSection from '@/components/DeviceAuthSection';
 import { supabase } from '@zorgo/universal/utils/supabase';
 import { Row, SectionCard, Toggle } from '@/components/SettingsUi';
+import { previewOrderChime } from '@/lib/playOrderChime';
 
 const emptyFilter = () => ({
 	includeCategoryIds: [] as number[],
@@ -154,8 +155,12 @@ export default function Settings() {
 								min={0}
 								max={100}
 								value={draft.sounds.volume}
-								onChange={(e) =>
-									patch({ sounds: { ...draft.sounds, volume: Number(e.target.value) } })
+								onChange={(e) => {
+									const volume = Number(e.target.value);
+									patch({ sounds: { ...draft.sounds, volume } });
+								}}
+								onPointerUp={(e) =>
+									previewOrderChime(Number((e.target as HTMLInputElement).value))
 								}
 								className="w-36 accent-white"
 							/>

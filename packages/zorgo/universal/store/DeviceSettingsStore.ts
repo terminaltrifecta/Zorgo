@@ -86,15 +86,25 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				reloadSettings: async () => {
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
-					const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-					const cloud = (row?.settings ?? {}) as deviceSettingsJson;
-					set({
-						settings: platformSchemas[
-							platform as keyof typeof platformSchemas
-						].parse(cloud[platform] ?? {}),
-						loaded: true,
-						error: null,
-					});
+					try {
+						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+						const cloud = (row?.settings ?? {}) as deviceSettingsJson;
+						set({
+							settings: platformSchemas[
+								platform as keyof typeof platformSchemas
+							].parse(cloud[platform] ?? {}),
+							loaded: true,
+							error: null,
+						});
+					} catch (err) {
+						set({
+							error:
+								err instanceof Error
+									? err.message
+									: "Failed to load device settings",
+							loaded: true,
+						});
+					}
 				},
 
 				initialize: async (deviceId, platform) => {

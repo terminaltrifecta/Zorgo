@@ -8,5 +8,10 @@ import { createTauriStoreStorage } from './tauriStoreStorage';
 const STORE_PATH = 'kds-device-settings-cache.json';
 
 export function createTauriPersistStorage(): StateStorage {
-	return createTauriStoreStorage(STORE_PATH);
+	const storage = createTauriStoreStorage(STORE_PATH);
+	return {
+		getItem: storage.getItem,
+		setItem: storage.setItem,
+		removeItem: storage.deleteItem,
+	};
 }

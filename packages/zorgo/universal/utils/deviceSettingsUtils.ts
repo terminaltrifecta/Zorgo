@@ -3,8 +3,10 @@ import {
 	kioskDeviceSettingsSchema,
 	posDeviceSettingsSchema,
 } from "../schemas/deviceSettingsSchemas";
-import { Platforms, deviceSettingsJson } from "../interfaces";
+import { Platforms, type DeviceSettings, type deviceSettingsJson } from "../interfaces";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type DeviceSettingsRow = DeviceSettings;
 
 export const platformSchemas = {
 	[Platforms.KitchenDisplay]: kdsDeviceSettingsSchema,
@@ -16,29 +18,29 @@ export function fetchDefaultSettingsByPlatform(platform: Platforms) {
 	return platformSchemas[platform].parse({});
 }
 
-export async function fetchSettingsByDeviceId(deviceId: number, supabase: SupabaseClient) {
+export async function fetchSettingsByDeviceId(
+	deviceId: number,
+	supabase: SupabaseClient,
+): Promise<DeviceSettingsRow | null> {
 	const { data, error } = await supabase
 		.from("device_settings")
 		.select("*")
 		.eq("device_id", deviceId)
-		.single();
+		.maybeSingle();
 
 	if (error) throw error;
 
 	return data;
 }
 
-/** Row shape returned by {@link fetchSettingsByDeviceId}. */
-export type DeviceSettingsRow = Awaited<ReturnType<typeof fetchSettingsByDeviceId>>;
-
 export async function updateSettingsByDeviceId(
 	deviceId: number,
-	existingRow: DeviceSettingsRow,
+	existingRow: DeviceSettingsRow | null,
 	settings: deviceSettingsJson,
 	supabase: SupabaseClient,
 ) {
 	const current =
-		existingRow.settings && typeof existingRow.settings === "object"
+		existingRow?.settings && typeof existingRow.settings === "object"
 			? (existingRow.settings as deviceSettingsJson)
 			: {};
 

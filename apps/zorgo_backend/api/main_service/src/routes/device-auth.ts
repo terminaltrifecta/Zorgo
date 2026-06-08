@@ -188,6 +188,14 @@ async function ensureDevicePermission(input: {
 	}
 }
 
+async function seedDeviceSettings(deviceId: number) {
+	const { error } = await supabase.from("device_settings").upsert(
+		{ device_id: deviceId, settings: {} },
+		{ onConflict: "device_id", ignoreDuplicates: true },
+	);
+	if (error) throw new Error(error.message);
+}
+
 async function rejectPendingActivationRequests(input: {
 	androidId: string;
 	appSource: string;
@@ -493,6 +501,8 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 		if (deviceLinkError) {
 			throw new Error(deviceLinkError.message);
 		}
+
+		await seedDeviceSettings(device.device_id);
 
 		const { error: activationUpdateError } = await supabase
 			.from("device_activation_requests")
