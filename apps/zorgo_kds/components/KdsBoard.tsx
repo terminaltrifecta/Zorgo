@@ -11,7 +11,8 @@ import type { Order } from '@zorgo';
 import { useKdsOrders } from '@zorgo/universal/hooks/useKDSOrders';
 import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
 import { useKdsModificationHighlights } from '@/lib/useKdsModificationHighlights';
-import { useKdsBoardEffects } from '@/lib/useKdsBoardEffects';
+import { useOrderChime } from '@/lib/useOrderChime';
+import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
 import { useItemCompletion } from '@/lib/useItemCompletion';
 import { getRecentlyAddedItemNames } from '@/lib/kdsOrderUtils';
 import { bumpKitchenOrder } from '@/lib/kdsBumpOrder';
@@ -34,7 +35,8 @@ export default function KdsBoard() {
 	const settings = useKdsDeviceSettings();
 	const twoRowLayout = settings.display.twoRowLayout;
 	const { itemsCompleted, toggleItemComplete } = useItemCompletion(orders, orderModifications, true);
-	useKdsBoardEffects(orders, orderModifications, true);
+	useOrderChime(orders, true);
+	useOrderModificationChime(orderModifications, true);
 	const [showToast, setShowToast] = useState(false);
 
 	const handleRemoveOrder = (orderId: number) => {
@@ -56,7 +58,8 @@ export default function KdsBoard() {
 				order={order}
 				onRemove={handleRemoveOrder}
 				twoRowMode={twoRowMode}
-				modifiedAt={orderModifications[order.order_id]?.at}
+				isModified={!!orderModifications[order.order_id]}
+				modificationAt={orderModifications[order.order_id]?.at}
 				newItemIds={orderModifications[order.order_id]?.newItemIds}
 			/>
 		</motion.div>

@@ -8,7 +8,6 @@
 'use client';
 
 import type { Order } from '@zorgo';
-import { ORDER_STORE_CONSTANTS } from '@zorgo/universal/constants';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
@@ -67,7 +66,8 @@ interface OrderCardProps {
   twoRowMode?: boolean;
   itemsCompleted: Record<number, boolean>;
   toggleItemComplete: (orderItemId: number) => void;
-  modifiedAt?: number;
+  isModified?: boolean;
+  modificationAt?: number;
   newItemIds?: number[];
 }
 
@@ -112,40 +112,19 @@ function useBumpConfirm(onConfirm: () => void) {
   return { armed, completing, disarm, onHeaderTap };
 }
 
-function useModificationHighlight(modifiedAt?: number) {
-  const [active, setActive] = useState(false);
-
-  useEffect(() => {
-    if (!modifiedAt) {
-      setActive(false);
-      return;
-    }
-    const remaining = modifiedAt + ORDER_STORE_CONSTANTS.MODIFICATION_HIGHLIGHT_MS - Date.now();
-    if (remaining <= 0) {
-      setActive(false);
-      return;
-    }
-    setActive(true);
-    const timer = setTimeout(() => setActive(false), remaining);
-    return () => clearTimeout(timer);
-  }, [modifiedAt]);
-
-  return active;
-}
-
 export default function OrderCard({
   order,
   toggleItemComplete,
   itemsCompleted,
   onRemove,
   twoRowMode = false,
-  modifiedAt,
+  isModified = false,
+  modificationAt,
   newItemIds = [],
 }: OrderCardProps) {
   const reduceMotion = useReducedMotion();
   const [elapsed, setElapsed] = useState(getElapsedTime(order.time_placed!));
   const bump = useBumpConfirm(() => onRemove(order.order_id));
-  const isModified = useModificationHighlight(modifiedAt);
   const newItemIdSet = new Set(newItemIds);
   const settings = useKdsDeviceSettings();
   const filter = settings.categoryFilter;
@@ -205,7 +184,7 @@ export default function OrderCard({
 
         <div className="relative">
           <motion.div
-            key={isModified ? modifiedAt : 'idle'}
+            key={isModified ? modificationAt : 'idle'}
             initial={isModified && !reduceMotion ? { opacity: 0.92 } : false}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.45, ease: CARD_EASE }}
@@ -312,7 +291,7 @@ export default function OrderCard({
           {isModified ? (
             <motion.div
               aria-hidden
-              key={modifiedAt}
+              key={modificationAt}
               initial={reduceMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.25, ease: CARD_EASE }}

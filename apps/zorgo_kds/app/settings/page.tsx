@@ -5,17 +5,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
-import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
+import { defaultKdsCategoryFilter, useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
+import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import Clock from '@/components/Clock';
 import DeviceAuthSection from '@/components/DeviceAuthSection';
-import { supabase } from '@zorgo/universal/utils/supabase';
 import { Row, SectionCard, Toggle } from '@/components/SettingsUi';
 import { previewOrderChime } from '@/lib/playOrderChime';
-
-const emptyFilter = () => ({
-	includeCategoryIds: [] as number[],
-	excludeCategoryIds: [] as number[],
-});
 
 export default function Settings() {
 	const router = useRouter();
@@ -24,16 +19,11 @@ export default function Settings() {
 	const storeError = DeviceSettingsStore((s) => s.error);
 	const updateSettings = DeviceSettingsStore((s) => s.updateSettings);
 
-	const [componentTypes, setComponentTypes] = useState<{ id: number; type_name: string }[]>([]);
+	const componentTypes = useInventoryStore((s) => s.componentTypes);
+	const loadComponents = useInventoryStore((s) => s.loadComponents);
 	useEffect(() => {
-		supabase
-			.from('component_types')
-			.select('id, type_name')
-			.order('type_name')
-			.then(({ data }) => {
-				if (data) setComponentTypes(data);
-			});
-	}, []);
+		if (componentTypes.length === 0) void loadComponents();
+	}, [componentTypes.length, loadComponents]);
 
 	const [draft, setDraft] = useState(saved);
 	const [filterMode, setFilterMode] = useState<'include' | 'exclude'>('include');
@@ -55,7 +45,7 @@ export default function Settings() {
 		}
 	}, [saved, draft]);
 
-	const filter = draft.categoryFilter ?? emptyFilter();
+	const filter = draft.categoryFilter ?? defaultKdsCategoryFilter();
 	const activeIds =
 		filterMode === 'include' ? filter.includeCategoryIds : filter.excludeCategoryIds;
 

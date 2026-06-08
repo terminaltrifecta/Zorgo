@@ -13,7 +13,6 @@ import { isTauri } from '@tauri-apps/api/core';
 import { supabase } from '@zorgo/universal/utils/supabase';
 import OrderStore from '@zorgo/universal/store/OrderStore';
 import LocationStore from '@zorgo/universal/store/LocationStore';
-import MenuStore from '@zorgo/universal/store/MenuStore';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import DeviceSettingsStore, { setDeviceSettingsPersistStorage } from '@zorgo/universal/store/DeviceSettingsStore';
 import LogStore from '@zorgo/universal/store/LogStore';
@@ -63,7 +62,6 @@ if (typeof window !== 'undefined' && isTauri()) {
 const APP_SOURCE = 'kitchen_display' as const;
 const DEVICE_NAME = 'Tauri Kitchen Display';
 const POLL_ACTIVATION_MS = 3_000;
-const SETTINGS_SYNC_MS = 3_000;
 
 const matchesDevice = (user: { user_metadata?: { device_id?: unknown } } | null, d: DeviceRecord | null) =>
 	!!(user && d && String(user.user_metadata?.device_id ?? '') === String(d.device_id));
@@ -376,12 +374,13 @@ export function useKdsBoot(): KdsBoot {
 	useEffect(() => {
 		if (status !== 'authenticated' || !device?.location_id) return;
 		LogStore.getState().setSignature({
-			project_id: Platforms.Pos,
+			project_id: Platforms.KitchenDisplay,
 			device_id: String(device.device_id),
 			session_id: `kds_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`,
 			location_id: device.location_id,
 		});
 		LogStore.getState().startHeartbeat(() => ({ healthChecks: [] }));
+		OrderStore.getState().setSupabaseClient(supabase);
 		void OrderStore.getState().start(device.location_id);
 		void DeviceSettingsStore.getState().initialize(device.device_id, Platforms.KitchenDisplay);
 
@@ -390,24 +389,13 @@ export function useKdsBoot(): KdsBoot {
 				device,
 				user: user ?? undefined,
 			});
-			const franchiseId = LocationStore.getState().franchiseId;
-			if (franchiseId) {
-				MenuStore.getState().setFranchiseId(franchiseId);
-				await MenuStore.getState().start({ franchiseId });
-				await useInventoryStore.getState().loadComponents();
-			}
+			await useInventoryStore.getState().loadComponents();
 		})();
 
-		const settingsPoll = setInterval(() => {
-			void DeviceSettingsStore.getState().reloadSettings();
-		}, SETTINGS_SYNC_MS);
-
 		return () => {
-			clearInterval(settingsPoll);
 			LogStore.getState().stopHeartbeat();
 			OrderStore.getState().cleanup();
 			DeviceSettingsStore.getState().cleanup();
-			MenuStore.getState().cleanup();
 		};
 	}, [status, device, user]);
 

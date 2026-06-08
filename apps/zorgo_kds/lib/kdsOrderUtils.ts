@@ -12,7 +12,7 @@ const selectionFingerprint = (item: OrderItem): string =>
 		.sort()
 		.join(',');
 
-export const itemsFingerprint = (items: OrderItem[]): string =>
+const itemsFingerprint = (items: OrderItem[]): string =>
 	(items ?? [])
 		.map(
 			(i) =>
