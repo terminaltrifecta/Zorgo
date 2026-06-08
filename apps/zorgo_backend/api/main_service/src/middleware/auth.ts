@@ -9,12 +9,14 @@
 import { Request, Response, NextFunction } from "express";
 import { supabase } from "../../lib/clients";
 import { z } from "zod";
+import { Platforms } from "@zorgo/universal";
 
 export const authContext = z.object({
 	type: z.enum(["jwt", "api_key"]),
 	userId: z.string().optional(),
 	franchiseIds: z.array(z.number()),
 	locationIds: z.array(z.number()),
+	platform: z.nativeEnum(Platforms).optional(),
 });
 
 
@@ -55,6 +57,7 @@ export async function authMiddleware(
 			const deviceId = user.user_metadata?.device_id;
 			let perms: { franchise_id: number; location_id: number | null }[] | null =
 				null;
+			let platform: Platforms | undefined = undefined;
 
 			/**
 			 because we're also using devices to authenticate, prioritize
@@ -63,7 +66,7 @@ export async function authMiddleware(
 			if (deviceId) {
 				const { data: device, error: deviceError } = await supabase
 					.from("devices")
-					.select("device_id, location_id, auth_user_id")
+					.select("device_id, location_id, auth_user_id, app_source")
 					.eq("device_id", deviceId)
 					.eq("active", true) // only active devices get through
 					.maybeSingle();
@@ -76,6 +79,10 @@ export async function authMiddleware(
 				if (device.auth_user_id && device.auth_user_id !== user.id) {
 					res.status(403).json({ error: "Device auth user mismatch" });
 					return;
+				}
+
+				if (Object.values(Platforms).includes(device.app_source as Platforms)) {
+					platform = device.app_source as Platforms;
 				}
 
 				const { data, error: permissionsError } = await supabase
@@ -157,6 +164,7 @@ export async function authMiddleware(
 				userId: user.id,
 				franchiseIds: [...new Set(perms.map((p) => p.franchise_id))],
 				locationIds: [...new Set(allLocationIds)],
+				platform,
 			});
 			return next();
 		} catch {

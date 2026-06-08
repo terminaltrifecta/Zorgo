@@ -495,6 +495,18 @@ export async function getOrder(
 	}
 }
 
+export async function updateOrder(
+	orderId: number,
+	fields: Partial<Order>,
+	supabase: SupabaseClient,
+): Promise<void> {
+	const { error } = await supabase
+		.from("orders")
+		.update(fields)
+		.eq("order_id", orderId);
+	if (error) throw error;
+}
+
 export async function getOrderCharges(
 	orderId: number,
 	supabaseOverride?: SupabaseClient,

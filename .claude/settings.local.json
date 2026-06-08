@@ -32,7 +32,8 @@
       "Bash(npx tsc *)",
       "Bash(pnpm tsc *)",
       "WebSearch",
-      "Bash(pnpm --filter zorgo_site exec tsc --noEmit)"
+      "Bash(pnpm --filter zorgo_site exec tsc --noEmit)",
+      "mcp__linear-server__list_issues"
     ],
     "deny": []
   }

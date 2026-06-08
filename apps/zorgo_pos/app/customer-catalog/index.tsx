@@ -38,7 +38,7 @@ export default function CustomerCatalog() {
 	const [email, setEmail] = useState("");
 
 	const customer = CartStore.getState().workingOrder.customer;
-	const isCustomerSelected = customer.first_name.trim();
+	const isCustomerSelected = customer.customer_id !== 0 && customer.first_name.trim();
 
 	const [customers, setCustomers] = useState<Customer[]>(() => {
 		return isCustomerSelected ? [customer] : [];
@@ -90,6 +90,11 @@ export default function CustomerCatalog() {
 			cancelled = true;
 		};
 	}, [debouncedSearchKey]);
+
+	// select phone number field on mount
+	useEffect(() => {
+		phoneRef.current?.focus();
+	}, []);
 
 	const clearSelection = useCallback(() => {
 		setSelected(null);

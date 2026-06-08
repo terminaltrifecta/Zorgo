@@ -9,6 +9,7 @@ import {
 	insertOrderItems,
 	getCustomer,
 	getSiblingLocations,
+	updateOrder,
 } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import {
@@ -616,6 +617,42 @@ router.post("/:orderId/void", async (req: any, res: any) => {
 });
 
 router.options("/:orderId/void", (_req, res) => {
+	setCors(res);
+	res.status(200).end();
+});
+
+router.post("/:orderId/confirm", async (req: any, res: any) => {
+	setCors(res);
+	try {
+		if (req.auth?.type !== "jwt") {
+			return res.status(403).json({ error: "POS authentication required" });
+		}
+
+		const orderId = parseOrderId(req.params.orderId);
+		if (!orderId) return res.status(400).json({ error: "Invalid orderId" });
+
+		const existingOrder = await getOrder(orderId, supabase);
+		if (!existingOrder) return res.status(404).json({ error: "Order not found" });
+		if (!req.auth.locationIds.includes(existingOrder.location_id)) {
+			return res.status(403).json({ error: "Unauthorized" });
+		}
+		if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED) {
+			return res.status(400).json({ error: "Cannot confirm a cancelled order" });
+		}
+		if (existingOrder.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING) {
+			return res.status(200).json({ success: true }); // already promoted, no-op
+		}
+
+		await updateOrder(orderId, { order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING }, supabase);
+		return res.status(200).json({ success: true });
+	} catch (error: any) {
+		return res.status(error.statusCode ?? 500).json({
+			error: error.message ?? "Failed to confirm order",
+		});
+	}
+});
+
+router.options("/:orderId/confirm", (_req, res) => {
 	setCors(res);
 	res.status(200).end();
 });

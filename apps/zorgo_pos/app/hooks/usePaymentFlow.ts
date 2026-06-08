@@ -2,14 +2,19 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Alert } from "react-native";
 import { useRouter } from "expo-router";
 import type { Order, Charge } from "@zorgo/universal";
+import { ORDER_STORE_CONSTANTS } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useCartStore from "@zorgo/universal/store/CartStore";
+import { openConfirmationModal } from "../components/ModalMounter";
 import useCashStore from "@zorgo/native/store/CashStore";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
+import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
+import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 import { openRegister, printCustomerBill } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import { calculateCharges } from "@zorgo/universal/utils/priceUtils";
+import { withRetry } from "@zorgo/universal/utils/misc";
 
 export type PaymentStep =
 	| { step: "main" }
@@ -32,7 +37,16 @@ export function usePaymentFlow(initialOrderId: number | null) {
 	const cartOrder = useCartStore((state) => state.workingOrder);
 	const selectedPromotion = useCartStore((state) => state.selectedPromotion);
 
-	const [orderId, setOrderId] = useState<number | null>(initialOrderId);
+	const afterOrderDestination = useDeviceSettingsStore(
+		(s) => (s.settings as PosDeviceSettings | null)?.afterOrderDestination,
+	);
+
+	const [orderId, setOrderId] = useState<number | null>(
+		initialOrderId ??
+		(useCartStore.getState().workingOrder.order_id > 0
+			? useCartStore.getState().workingOrder.order_id
+			: null),
+	);
 	const [fetchedOrder, setFetchedOrder] = useState<Order | undefined>();
 	const [orderCreationError, setOrderCreationError] = useState(false);
 	const [flow, setFlow] = useState<PaymentStep>({ step: "main" });
@@ -63,9 +77,10 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		total:       order?.total       ?? localCharge.total,
 	};
 
-	// Create order on mount when none was provided (eager creation from payment page)
+	// Create a staging order on mount — skipped if we already have an ID from a
+	// previous navigation (idempotent) or from an edit flow (initialOrderId).
 	useEffect(() => {
-		if (initialOrderId !== null) return;
+		if (orderId !== null) return;
 		useOrderStore.getState().createPosOrder()
 			.then((id) => setOrderId(id))
 			.catch(() => setOrderCreationError(true));
@@ -128,7 +143,7 @@ export function usePaymentFlow(initialOrderId: number | null) {
 
 	const navigateHome = () => {
 		useCartStore.getState().resetOrder();
-		router.replace("/menu");
+		router.replace(afterOrderDestination === "menu" ? "/menu" : "/");
 	};
 
 	// ── Transitions ──────────────────────────────────────────────────────────
@@ -186,46 +201,53 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		}
 	};
 
-	const confirmCashTender = async (cashGiven: number) => {
+	const confirmCashTender = (cashGiven: number) => {
 		if (!orderId) return;
 		const splitAmount =
 			flow.step === "cash_tender" ? flow.splitAmount : undefined;
 		const chargeAmount = Math.min(splitAmount ?? remaining, remaining);
-		try {
+		const newRemaining = remaining - chargeAmount;
+
+		// Transition immediately — open register and move to next screen without
+		// waiting for the network. The API call runs in the background.
+		openRegister();
+		if (cashGiven > chargeAmount) {
+			setFlow({ step: "change_due", cashGiven, chargedAmount: chargeAmount });
+		} else if (newRemaining > 0) {
+			setStillOwed(newRemaining);
+			setFlow({ step: "main" });
+		} else {
+			navigateHome();
+		}
+
+		// Capture orderId before potential unmount (navigateHome replaces the screen)
+		const capturedOrderId = orderId;
+		void withRetry(async () => {
 			const headers = await useSessionStore.getState().getAuthHeaders();
 			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({
-					orderId,
+					orderId: capturedOrderId,
 					amount: chargeAmount,
 					sessionId: useCashStore.getState().activeSessionId,
 				}),
 			});
 			const data = await res.json();
-			if (!res.ok) {
-				throw new Error(data.error ?? `Failed to charge cash: ${res.statusText}`);
-			}
-
+			if (!res.ok) throw new Error(data.error ?? `Failed to charge cash: ${res.statusText}`);
 			useCashStore.getState().appendCharge(data.charge as Charge);
-			openRegister();
-			const remBalance: number = data.remainingBalance ?? 0;
-			if (remBalance > 0) setStillOwed(remBalance);
-			if (cashGiven > chargeAmount) {
-				setFlow({ step: "change_due", cashGiven, chargedAmount: chargeAmount });
-			} else if (remBalance > 0) {
-				setFlow({ step: "main" });
+			if (newRemaining > 0) {
+				const serverRemaining: number = data.remainingBalance ?? 0;
+				if (serverRemaining !== newRemaining) setStillOwed(serverRemaining);
 				void refreshOrder();
-			} else {
-				navigateHome();
 			}
-		} catch (error) {
-			console.error("Failed to charge cash:", error);
+		}).catch((err) => {
+			console.error("Cash charge failed after retries:", err);
 			Alert.alert(
-				"Payment failed",
-				"Could not process cash payment. Please try again.",
+				"Payment may not have saved",
+				`Cash payment for order #${capturedOrderId} could not be recorded. Please verify manually.`,
 			);
-		}
+		});
 	};
 
 	const onCardSuccess = () => {
@@ -253,9 +275,38 @@ export function usePaymentFlow(initialOrderId: number | null) {
 	const cancel = () => {
 		useCartStore.getState().setTip(0);
 		switch (flow.step) {
-			case "main":
-				router.back();
+			case "main": {
+				const { STAGING } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
+				const currentStatus = order?.order_status;
+				if (currentStatus === undefined || currentStatus === STAGING) {
+					router.back();
+				} else if (amountPaidTowardOrder === 0) {
+					openConfirmationModal({
+						header: "Cancel this order?",
+						description: "The order has been sent to the kitchen. Cancelling will void it.",
+						confirm: {
+							variant: "destructive",
+							text: "Cancel order",
+							dismissMode: "close",
+							handle: () => {
+								void useOrderStore.getState().voidOrder(orderId!);
+								navigateHome();
+							},
+						},
+						reject: {
+							text: "Keep paying",
+							dismissMode: "close",
+						},
+					});
+				} else {
+					Alert.alert(
+						"Payment in progress",
+						"A partial payment has been collected on this order.",
+						[{ text: "Dismiss", style: "cancel" }],
+					);
+				}
 				break;
+			}
 			case "collecting":
 				pendingCardRemainingBalanceRef.current = 0;
 				setFlow({ step: "main" });
@@ -282,7 +333,17 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		}
 	};
 
-	const payLater = () => {
+	const payLater = async () => {
+		if (orderId !== null) {
+			const { STAGING } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
+			if (order?.order_status === STAGING || order?.order_status === undefined) {
+				try {
+					await useOrderStore.getState().confirmStagingOrder(orderId);
+				} catch {
+					// confirm failed — order remains staging; still navigate home
+				}
+			}
+		}
 		useCartStore.getState().resetOrder();
 		router.replace("/");
 	};

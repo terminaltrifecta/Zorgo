@@ -14,8 +14,7 @@ export const AGENT_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com/agent"
 	: "https://railway.zorgotech.com/agent";
 
-export const API_BASE_URL = "http://localhost:4000"
-process.env.NODE_ENV === "production"
+export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
 
@@ -40,6 +39,7 @@ export const ORDER_STORE_CONSTANTS = {
 		FUTURE_HOURS: 72 // hours into the future orders are fetched for 
 	},
 	ORDER_STATUS: {
+		STAGING: 10,
 		PREPARING: 1,
 		COMPLETED: 2,
 		CANCELLED: 4,
