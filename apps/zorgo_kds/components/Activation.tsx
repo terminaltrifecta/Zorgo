@@ -6,7 +6,7 @@
 
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { DeviceActivationState } from '@/lib/deviceAuth';
 
 interface Props {
@@ -16,8 +16,12 @@ interface Props {
 }
 
 export default function Activation({ activation, error, onStart }: Props) {
+	const requestStartedRef = useRef(false);
+
 	useEffect(() => {
-		if (!activation) void onStart(false);
+		if (activation || requestStartedRef.current) return;
+		requestStartedRef.current = true;
+		void onStart(false);
 	}, [activation, onStart]);
 
 	const isExpiredOrRejected =

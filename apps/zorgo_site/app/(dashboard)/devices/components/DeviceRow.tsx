@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@headlessui/react";
-import { MapPin, Settings2, Shield } from "lucide-react";
+import { MapPin, Settings2, Shield, Trash2 } from "lucide-react";
 
 export type ManagedLocation = {
 	location_id: number;
@@ -22,7 +22,7 @@ export type ManagedDevice = {
 	accessLocations: ManagedLocation[];
 };
 
-function formatLastSeen(value: string | null): string {
+export function formatLastSeen(value: string | null): string {
 	if (!value) return "Never";
 	const date = new Date(value);
 	if (Number.isNaN(date.getTime())) return value;
@@ -34,7 +34,7 @@ function formatLastSeen(value: string | null): string {
 	});
 }
 
-function deviceTypeLabel(appSource: string | null): string {
+export function deviceTypeLabel(appSource: string | null): string {
 	switch (appSource) {
 		case "kitchen_display":
 			return "Kitchen Display";
@@ -54,9 +54,10 @@ function isKdsDevice(device: ManagedDevice): boolean {
 interface DeviceRowProps {
 	device: ManagedDevice;
 	onManageAccess: (device: ManagedDevice) => void;
+	onDelete: (device: ManagedDevice) => void;
 }
 
-export default function DeviceRow({ device, onManageAccess }: DeviceRowProps) {
+export default function DeviceRow({ device, onManageAccess, onDelete }: DeviceRowProps) {
 	const label = device.deviceName || `Device ${device.deviceId}`;
 	const homeName = device.homeLocation?.name ?? "No home location";
 
@@ -109,6 +110,15 @@ export default function DeviceRow({ device, onManageAccess }: DeviceRowProps) {
 					>
 						<Shield className="h-4 w-4" />
 						Access
+					</Button>
+
+					<Button
+						type="button"
+						onClick={() => onDelete(device)}
+						className="inline-flex items-center gap-2 rounded-full border border-transparent px-3 py-2 text-sm font-medium text-white/40 transition hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-300"
+						title="Remove device"
+					>
+						<Trash2 className="h-4 w-4" />
 					</Button>
 				</div>
 			</div>

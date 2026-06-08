@@ -1,26 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@headlessui/react";
 import { RefreshCw, TabletSmartphone } from "lucide-react";
-import { API_BASE_URL, AuthStore, LocationStore, supabase } from "@zorgo";
+import { API_BASE_URL, AuthStore, LocationStore } from "@zorgo";
 import DeviceActivationPanel from "./components/DeviceActivationPanel";
 import DeviceRow from "./components/DeviceRow";
 import DeviceAccessModal from "./components/DeviceAccessModal";
 import type { ManagedDevice } from "./components/DeviceRow";
-
-async function getAccessToken(): Promise<string> {
-	const {
-		data: { session },
-	} = await supabase.auth.getSession();
-	const token = session?.access_token;
-
-	if (!token) {
-		throw new Error("You are not authenticated");
-	}
-
-	return token;
-}
+import { confirmDeleteDevice } from "./lib/confirmDeleteDevice";
+import { fetchManagedDevices, getAccessToken } from "./lib/devicesApi";
 
 export default function DevicesPage() {
 	const user = AuthStore((state) => state.user);
@@ -32,45 +21,37 @@ export default function DevicesPage() {
 	const [message, setMessage] = useState("");
 
 	const [modalDevice, setModalDevice] = useState<ManagedDevice | null>(null);
+	const modalDeviceRef = useRef<ManagedDevice | null>(null);
+
+	useEffect(() => {
+		modalDeviceRef.current = modalDevice;
+	}, [modalDevice]);
 
 	const loadDevices = useCallback(async () => {
 		setStatus("loading");
 		setMessage("");
 		try {
-			const token = await getAccessToken();
-			const response = await fetch(`${API_BASE_URL}/device-auth/devices`, {
-				headers: { Authorization: `Bearer ${token}` },
-			});
-			const body = await response.json().catch(() => ({}));
-
-			if (!response.ok) {
-				throw new Error(body.error ?? `Failed to load devices (${response.status})`);
-			}
-
-			const nextDevices = (body.devices ?? []) as ManagedDevice[];
+			const nextDevices = await fetchManagedDevices();
 			setDevices(nextDevices);
 			setStatus("ready");
 
-			// Update the active modal device reference if it's currently open
-			if (modalDevice) {
-				const updatedDevice = nextDevices.find(d => d.deviceId === modalDevice.deviceId);
-				if (updatedDevice) {
-					setModalDevice(updatedDevice);
-				} else {
-					setModalDevice(null);
-				}
+			const openModalDevice = modalDeviceRef.current;
+			if (openModalDevice) {
+				const updatedDevice = nextDevices.find(
+					(d) => d.deviceId === openModalDevice.deviceId,
+				);
+				setModalDevice(updatedDevice ?? null);
 			}
-
 		} catch (error) {
 			setDevices([]);
 			setStatus("error");
 			setMessage(error instanceof Error ? error.message : "Failed to load devices");
 		}
-	}, [modalDevice]);
+	}, []);
 
 	useEffect(() => {
 		if (user) void loadDevices();
-	}, [user]);
+	}, [user, loadDevices]);
 
 	const handleApprove = async (input: {
 		activationCode: string;
@@ -208,6 +189,9 @@ export default function DevicesPage() {
 								key={device.deviceId}
 								device={device}
 								onManageAccess={(d) => setModalDevice(d)}
+								onDelete={(d) =>
+									confirmDeleteDevice(d, { onDeleted: () => void loadDevices() })
+								}
 							/>
 						))}
 					</div>
@@ -223,6 +207,7 @@ export default function DevicesPage() {
 				onGrant={handleGrant}
 				onRevoke={handleRevoke}
 			/>
+
 		</div>
 	);
 }

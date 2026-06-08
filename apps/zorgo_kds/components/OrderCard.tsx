@@ -3,7 +3,7 @@
 //
 // Aging: <10m fresh, 10–20m cool slate, >=20m red overdue. Card surface stays lighterBg.
 // Bump: first header tap arms (fast wiggle + warm halo); second tap within window completes.
-// POS edits (~8s): dashed white ring only — no badge, no pulse. New lines: subtle white rail.
+// POS edits (~8s): dashed overlay ring on top of age border — temporary, all tiers. New lines: white rail.
 
 'use client';
 
@@ -209,11 +209,7 @@ export default function OrderCard({
             initial={isModified && !reduceMotion ? { opacity: 0.92 } : false}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.45, ease: CARD_EASE }}
-            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg ${twoRowMode ? 'h-full min-h-0' : 'h-fit'} ${
-              isModified && tier === 'fresh'
-                ? 'border-dashed border-white/25'
-                : TIER_BORDER[tier]
-            }`}
+            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg ${twoRowMode ? 'h-full min-h-0' : 'h-fit'} ${TIER_BORDER[tier]}`}
           >
             <div
               onClick={bump.onHeaderTap}
@@ -313,12 +309,16 @@ export default function OrderCard({
             </div>
           </motion.div>
           
-          {isModified && tier !== 'fresh' && (
-            <div
+          {isModified ? (
+            <motion.div
               aria-hidden
-              className="absolute inset-0 rounded-2xl border border-dashed border-white/20 pointer-events-none z-10"
+              key={modifiedAt}
+              initial={reduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.25, ease: CARD_EASE }}
+              className="absolute inset-0 rounded-2xl border-2 border-dashed border-white/25 pointer-events-none z-10"
             />
-          )}
+          ) : null}
         </div>
       </motion.div>
     </div>

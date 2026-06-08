@@ -1,39 +1,64 @@
-// Detect POS edits from order.revision + item diff. KDS UI state — not OrderStore.
+// Detect POS edits from order revision + item fingerprint diff. KDS UI state — not OrderStore.
 
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Order } from '@zorgo';
+import { ORDER_STORE_CONSTANTS } from '@zorgo/universal/constants';
+import {
+	getNewItemIds,
+	isKitchenOrderModified,
+	snapshotOrder,
+} from '@/lib/kdsOrderUtils';
 
 export interface OrderModificationHighlight {
 	at: number;
 	newItemIds: number[];
 }
 
-function snapshotOf(order: Order) {
-	return {
-		revision: order.revision ?? 0,
-		itemIds: new Set(
-			order.items.map((i) => i.order_item_id).filter((id): id is number => id != null),
-		),
-	};
-}
-
 export function useKdsModificationHighlights(
 	orders: Order[],
 ): Record<number, OrderModificationHighlight> {
-	const snapshots = useRef(new Map<number, ReturnType<typeof snapshotOf>>());
+	const snapshots = useRef(new Map<number, Order>());
 	const seeded = useRef(false);
+	const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
 	const [highlights, setHighlights] = useState<Record<number, OrderModificationHighlight>>({});
+
+	const scheduleExpiry = useCallback((orderId: number) => {
+		const existing = timers.current.get(orderId);
+		if (existing) clearTimeout(existing);
+		timers.current.set(
+			orderId,
+			setTimeout(() => {
+				timers.current.delete(orderId);
+				setHighlights((prev) => {
+					if (!prev[orderId]) return prev;
+					const next = { ...prev };
+					delete next[orderId];
+					return next;
+				});
+			}, ORDER_STORE_CONSTANTS.MODIFICATION_HIGHLIGHT_MS),
+		);
+	}, []);
+
+	useEffect(
+		() => () => {
+			for (const timer of timers.current.values()) clearTimeout(timer);
+			timers.current.clear();
+		},
+		[],
+	);
 
 	useEffect(() => {
 		if (!seeded.current) {
 			for (const order of orders) {
-				snapshots.current.set(order.order_id, snapshotOf(order));
+				snapshots.current.set(order.order_id, snapshotOrder(order));
 			}
 			seeded.current = true;
 			return;
 		}
+
+		const touched = new Set<number>();
 
 		setHighlights((prev) => {
 			let changed = false;
@@ -41,21 +66,32 @@ export function useKdsModificationHighlights(
 
 			for (const order of orders) {
 				const id = order.order_id;
-				const prevSnap = snapshots.current.get(id);
-				snapshots.current.set(id, snapshotOf(order));
+				const existing = snapshots.current.get(id);
+				snapshots.current.set(id, snapshotOrder(order));
 
-				if (!prevSnap || (order.revision ?? 0) <= prevSnap.revision) continue;
+				if (!existing) {
+					if ((order.revision ?? 1) > 1) {
+						next[id] = {
+							at: Date.now(),
+							newItemIds: order.items
+								.filter(
+									(i) => i.status !== 'removed' && i.order_item_id != null,
+								)
+								.map((i) => i.order_item_id!),
+						};
+						touched.add(id);
+						changed = true;
+					}
+					continue;
+				}
 
-				const newItemIds = order.items
-					.filter(
-						(i) =>
-							i.order_item_id != null &&
-							i.status !== 'removed' &&
-							!prevSnap.itemIds.has(i.order_item_id!),
-					)
-					.map((i) => i.order_item_id!);
+				if (!isKitchenOrderModified(existing, order)) continue;
 
-				next[id] = { at: Date.now(), newItemIds };
+				next[id] = {
+					at: Date.now(),
+					newItemIds: getNewItemIds(existing, order),
+				};
+				touched.add(id);
 				changed = true;
 			}
 
@@ -66,7 +102,9 @@ export function useKdsModificationHighlights(
 
 			return changed ? next : prev;
 		});
-	}, [orders]);
+
+		for (const orderId of touched) scheduleExpiry(orderId);
+	}, [orders, scheduleExpiry]);
 
 	return highlights;
 }

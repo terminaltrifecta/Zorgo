@@ -2,19 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, MonitorPlay } from "lucide-react";
-import { API_BASE_URL, Platforms, supabase } from "@zorgo";
+import { ArrowLeft } from "lucide-react";
+import { Platforms, supabase } from "@zorgo";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
-import { Switch } from "@/components/ui/switch";
+import ToggleRow from "@/components/ToggleRow";
 import { Slider } from "@/components/ui/slider";
 import type { ManagedDevice } from "../../components/DeviceRow";
-
-async function getAccessToken(): Promise<string> {
-	const { data: { session } } = await supabase.auth.getSession();
-	const token = session?.access_token;
-	if (!token) throw new Error("You are not authenticated");
-	return token;
-}
+import { deviceTypeLabel, formatLastSeen } from "../../components/DeviceRow";
+import { confirmDeleteDevice } from "../../lib/confirmDeleteDevice";
+import { fetchManagedDevices } from "../../lib/devicesApi";
 
 export default function DeviceSettingsPage() {
 	const router = useRouter();
@@ -23,32 +19,28 @@ export default function DeviceSettingsPage() {
 
 	const [device, setDevice] = useState<ManagedDevice | null>(null);
 	const [deviceStatus, setDeviceStatus] = useState<"loading" | "ready" | "error">("loading");
+	const [deviceError, setDeviceError] = useState("");
 	const [componentTypes, setComponentTypes] = useState<{ id: number; type_name: string }[]>([]);
 	const [filterMode, setFilterMode] = useState<"include" | "exclude">("include");
 	const [localVolume, setLocalVolume] = useState<number | null>(null);
-	
+
 	const initialize = useDeviceSettingsStore((state) => state.initialize);
 	const cleanup = useDeviceSettingsStore((state) => state.cleanup);
 	const loaded = useDeviceSettingsStore((state) => state.loaded);
-	const settings = useDeviceSettingsStore((state) => state.settings) as any;
+	const settings = useDeviceSettingsStore((state) => state.settings) as Record<string, any> | null;
 	const updateSettings = useDeviceSettingsStore((state) => state.updateSettings);
-	
+
 	useEffect(() => {
 		if (!deviceId || Number.isNaN(deviceId)) return;
 
 		const fetchDevice = async () => {
 			try {
-				const token = await getAccessToken();
-				const res = await fetch(`${API_BASE_URL}/device-auth/devices`, {
-					headers: { Authorization: `Bearer ${token}` }
-				});
-				if (!res.ok) throw new Error("Failed to fetch devices");
-				const body = await res.json();
-				const found = (body.devices || []).find((d: any) => d.deviceId === deviceId);
+				const devices = await fetchManagedDevices();
+				const found = devices.find((d) => d.deviceId === deviceId);
 				if (!found) throw new Error("Device not found");
 				setDevice(found);
 				setDeviceStatus("ready");
-				
+
 				if (found.appSource === "kitchen_display") {
 					void initialize(deviceId, Platforms.KitchenDisplay);
 				} else {
@@ -57,6 +49,7 @@ export default function DeviceSettingsPage() {
 			} catch (err) {
 				console.error(err);
 				setDeviceStatus("error");
+				setDeviceError(err instanceof Error ? err.message : "Failed to load device");
 			}
 		};
 
@@ -76,19 +69,40 @@ export default function DeviceSettingsPage() {
 	}, [deviceId, initialize, cleanup]);
 
 	if (deviceStatus === "loading") {
-		return <div className="p-8 text-white/50">Loading device...</div>;
+		return (
+			<div className="min-h-screen bg-primaryBg text-white flex items-center justify-center p-6">
+				<div className="animate-pulse text-white/60">Loading device…</div>
+			</div>
+		);
 	}
 
 	if (deviceStatus === "error" || !device) {
-		return <div className="p-8 text-red-400">Failed to load device or settings are unsupported.</div>;
+		return (
+			<div className="min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6">
+				<button
+					type="button"
+					onClick={() => router.push("/devices")}
+					className="inline-flex items-center gap-2 text-sm text-white/60 transition hover:text-white"
+				>
+					<ArrowLeft className="h-4 w-4" />
+					Devices
+				</button>
+				<div className="mt-6 text-sm text-red-300 max-w-lg">
+					{deviceError || "Failed to load device or settings are unsupported."}
+				</div>
+			</div>
+		);
 	}
 
-	// KDS Settings specific UI
 	if (!loaded || !settings) {
-		return <div className="p-8 text-white/50">Loading settings...</div>;
+		return (
+			<div className="min-h-screen bg-primaryBg text-white flex items-center justify-center p-6">
+				<div className="animate-pulse text-white/60">Loading settings…</div>
+			</div>
+		);
 	}
 
-	const handleUpdate = async (patch: any) => {
+	const handleUpdate = async (patch: Record<string, unknown>) => {
 		try {
 			await updateSettings(patch);
 		} catch (err) {
@@ -97,7 +111,10 @@ export default function DeviceSettingsPage() {
 	};
 
 	const filter = settings.categoryFilter || { includeCategoryIds: [], excludeCategoryIds: [] };
-	const activeIds = filterMode === "include" ? (filter.includeCategoryIds || []) : (filter.excludeCategoryIds || []);
+	const activeIds =
+		filterMode === "include"
+			? filter.includeCategoryIds || []
+			: filter.excludeCategoryIds || [];
 
 	const toggleCategory = (categoryId: number) => {
 		const isInclude = filterMode === "include";
@@ -122,154 +139,141 @@ export default function DeviceSettingsPage() {
 		});
 	};
 
+	const label = device.deviceName || `Device ${device.deviceId}`;
+	const volume = localVolume ?? settings.sounds?.volume ?? 80;
+
 	return (
 		<div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-8">
-			{/* Header */}
-			<div className="flex items-center gap-4">
-				<button 
-					onClick={() => router.push('/devices')}
-					className="rounded-full bg-white/5 p-3 text-white/60 transition hover:bg-white/10 hover:text-white"
-				>
-					<ArrowLeft className="h-5 w-5" />
-				</button>
-				<div>
-					<div className="flex items-center gap-2">
-						<MonitorPlay className="h-5 w-5 text-white/50" />
-						<div className="text-sm font-medium uppercase tracking-wider text-white/50">
-							{device.appSource === 'kitchen_display' ? 'KDS Settings' : 'Device Settings'}
-						</div>
-					</div>
-					<h1 className="mt-1 text-3xl font-semibold tracking-tight">
-						{device.deviceName || `Device ${device.deviceId}`}
-					</h1>
+			<button
+				type="button"
+				onClick={() => router.push("/devices")}
+				className="inline-flex w-fit items-center gap-2 text-sm text-white/60 transition hover:text-white"
+			>
+				<ArrowLeft className="h-4 w-4" />
+				Devices
+			</button>
+
+			<div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+				<div className="min-w-0">
+					<h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">{label}</h1>
+					<p className="mt-1 text-sm text-white/45">
+						{deviceTypeLabel(device.appSource)} · #{device.deviceId} · Last seen{" "}
+						{formatLastSeen(device.lastSeen)}
+					</p>
 				</div>
+				<button
+					type="button"
+					onClick={() =>
+						confirmDeleteDevice(device, { onDeleted: () => router.push("/devices") })
+					}
+					className="shrink-0 self-start rounded-full border border-faintWhite/60 px-4 py-2 text-sm font-medium text-white/50 transition hover:border-red-400/40 hover:text-red-300 sm:self-auto"
+				>
+					Remove device
+				</button>
 			</div>
 
-			<div className="grid gap-6 lg:grid-cols-[1fr_400px]">
-				<div className="space-y-6">
-					
-					{/* Display Settings */}
-					<section className="rounded-3xl border border-faintWhite bg-darkerBg p-6 sm:p-8 shadow-lg">
-						<h2 className="text-xl font-semibold tracking-tight">Display</h2>
-						<p className="mt-1 text-sm text-white/50">Configure layout and rendering options.</p>
-
-						<div className="mt-6 space-y-6">
-							<div className="flex items-center justify-between">
-								<div>
-									<div className="font-medium">Two-Row Layout</div>
-									<div className="text-sm text-white/50">Display orders across two rows instead of a single scrolling row.</div>
-								</div>
-								<Switch 
-									checked={settings.display?.twoRowLayout ?? false}
-									onCheckedChange={(val) => handleUpdate({ display: { ...settings.display, twoRowLayout: val } })}
-								/>
-							</div>
-						</div>
+			<div className="rounded-2xl bg-lighterBg divide-y divide-white/5 lg:grid lg:grid-cols-2 lg:divide-y-0 lg:divide-x">
+				<div className="flex flex-col divide-y divide-white/5">
+					<section className="flex flex-col gap-4 p-5 sm:p-6">
+						<h2 className="text-xs font-medium uppercase tracking-wider text-white/45">
+							Display
+						</h2>
+						<ToggleRow
+							label="Two-row layout"
+							checked={settings.display?.twoRowLayout ?? false}
+							onChange={(val) =>
+								void handleUpdate({ display: { ...settings.display, twoRowLayout: val } })
+							}
+						/>
 					</section>
 
-					{/* Sounds Settings */}
-					<section className="rounded-3xl border border-faintWhite bg-darkerBg p-6 sm:p-8 shadow-lg">
-						<h2 className="text-xl font-semibold tracking-tight">Sounds</h2>
-						<p className="mt-1 text-sm text-white/50">Manage audio alerts and volume.</p>
-
-						<div className="mt-6 space-y-6">
-							<div className="flex items-center justify-between">
-								<div>
-									<div className="font-medium">Order Chime</div>
-									<div className="text-sm text-white/50">Play a sound when a new ticket arrives.</div>
-								</div>
-								<Switch 
-									checked={settings.sounds?.orderChimeEnabled ?? true}
-									onCheckedChange={(val) => handleUpdate({ sounds: { ...settings.sounds, orderChimeEnabled: val } })}
-								/>
-							</div>
-							
-							<hr className="border-faintWhite/50" />
-
-							<div className="flex items-center justify-between">
-								<div>
-									<div className="font-medium">Modification Chime</div>
-									<div className="text-sm text-white/50">Play a sound when an existing order is edited via POS.</div>
-								</div>
-								<Switch 
-									checked={settings.sounds?.changeMadeChimeEnabled ?? true}
-									onCheckedChange={(val) => handleUpdate({ sounds: { ...settings.sounds, changeMadeChimeEnabled: val } })}
-								/>
-							</div>
-
-							<hr className="border-faintWhite/50" />
-
-							<div className="space-y-4">
-								<div className="flex items-center justify-between">
-									<div className="font-medium">Volume</div>
-									<div className="text-sm text-white/50 tabular-nums">
-										{localVolume ?? settings.sounds?.volume ?? 80}%
-									</div>
-								</div>
-								<Slider 
-									min={0} max={100} step={1}
-									value={[localVolume ?? settings.sounds?.volume ?? 80]}
-									onValueChange={(val) => setLocalVolume(val[0])}
-									onValueCommit={(val) => {
-										void handleUpdate({ sounds: { ...settings.sounds, volume: val[0] } });
-									}}
-								/>
-							</div>
+					<section className="flex flex-col gap-4 p-5 sm:p-6">
+						<h2 className="text-xs font-medium uppercase tracking-wider text-white/45">
+							Sounds
+						</h2>
+						<ToggleRow
+							label="Order chime"
+							checked={settings.sounds?.orderChimeEnabled ?? true}
+							onChange={(val) =>
+								void handleUpdate({ sounds: { ...settings.sounds, orderChimeEnabled: val } })
+							}
+						/>
+						<ToggleRow
+							label="Modification chime"
+							checked={settings.sounds?.changeMadeChimeEnabled ?? true}
+							onChange={(val) =>
+								void handleUpdate({
+									sounds: { ...settings.sounds, changeMadeChimeEnabled: val },
+								})
+							}
+						/>
+						<div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:gap-4">
+							<span className="shrink-0 text-sm font-medium text-white/60">Volume</span>
+							<Slider
+								className="flex-1"
+								min={0}
+								max={100}
+								step={1}
+								value={[volume]}
+								onValueChange={(val) => setLocalVolume(val[0])}
+								onValueCommit={(val) => {
+									setLocalVolume(null);
+									void handleUpdate({ sounds: { ...settings.sounds, volume: val[0] } });
+								}}
+							/>
+							<span className="shrink-0 text-sm tabular-nums text-white/45 sm:w-10 sm:text-right">
+								{volume}%
+							</span>
 						</div>
 					</section>
 				</div>
-				
-				<div className="space-y-6">
-					{/* Category Filter */}
-					<section className="rounded-3xl border border-faintWhite bg-darkerBg p-6 sm:p-8 shadow-lg">
-						<h2 className="text-xl font-semibold tracking-tight">Component Categories</h2>
-						<p className="mt-1 text-sm text-white/50">Restrict which items appear on this KDS.</p>
-						<div className="mt-6 flex flex-col gap-4">
-							<div className="flex gap-2 border-b border-faintWhite pb-4">
-								{(["include", "exclude"] as const).map((mode) => (
+
+				<section className="flex flex-col gap-4 p-5 sm:p-6">
+					<h2 className="text-xs font-medium uppercase tracking-wider text-white/45">
+						Categories
+					</h2>
+					<div className="flex gap-2">
+						{(["include", "exclude"] as const).map((mode) => (
+							<button
+								key={mode}
+								type="button"
+								onClick={() => setFilterMode(mode)}
+								className={[
+									"rounded-full px-3 py-1.5 text-sm font-medium capitalize transition-colors",
+									filterMode === mode
+										? "bg-white text-primaryBg"
+										: "text-white/50 hover:text-white/80",
+								].join(" ")}
+							>
+								{mode}
+							</button>
+						))}
+					</div>
+					<div className="flex flex-wrap gap-2">
+						{componentTypes.length === 0 ? (
+							<p className="text-sm text-white/40">Loading…</p>
+						) : (
+							componentTypes.map((c) => {
+								const selected = activeIds.includes(c.id);
+								return (
 									<button
-										key={mode}
+										key={c.id}
 										type="button"
-										onClick={() => setFilterMode(mode)}
+										onClick={() => toggleCategory(c.id)}
 										className={[
-											"rounded-full px-4 py-2 text-sm font-medium capitalize transition-all",
-											filterMode === mode
-												? "bg-white text-primaryBg"
-												: "border border-white/10 text-white/60 hover:border-white/30 hover:text-white",
+											"rounded-full px-3 py-1 text-sm transition-colors",
+											selected
+												? "bg-white/15 text-white"
+												: "text-white/45 hover:text-white/70",
 										].join(" ")}
 									>
-										{mode}
+										{c.type_name}
 									</button>
-								))}
-							</div>
-							
-							<div className="flex flex-wrap gap-2">
-								{componentTypes.length === 0 ? (
-									<p className="text-sm text-white/45">Loading component categories…</p>
-								) : (
-									componentTypes.map((c) => {
-										const selected = activeIds.includes(c.id);
-										return (
-											<button
-												key={c.id}
-												type="button"
-												onClick={() => toggleCategory(c.id)}
-												className={[
-													"rounded-full px-3 py-1.5 text-sm border transition-all",
-													selected
-														? "bg-white/15 border-white/40 text-white"
-														: "border-white/10 text-white/55 hover:border-white/30 hover:text-white/80",
-												].join(" ")}
-											>
-												{c.type_name}
-											</button>
-										);
-									})
-								)}
-							</div>
-						</div>
-					</section>
-				</div>
+								);
+							})
+						)}
+					</div>
+				</section>
 			</div>
 		</div>
 	);

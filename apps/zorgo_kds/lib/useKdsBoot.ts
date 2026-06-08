@@ -149,8 +149,66 @@ export function useKdsBoot(): KdsBoot {
 		setStatus('activation_required');
 	}, [authenticateDevice]);
 
+	const completeActivationAfterApproval = useCallback(async (): Promise<boolean> => {
+		await promotePendingDeviceSecret();
+		const secret = await getDeviceSecret();
+		const androidId = androidIdRef.current;
+		if (!androidId || !secret) {
+			setError('Missing device credentials after approval');
+			return false;
+		}
+
+		try {
+			const creds = await fetchDeviceCredentials({ androidId, deviceSecret: secret });
+			const { error: authErr } = await supabase.auth.signInWithPassword({
+				email: creds.email,
+				password: creds.password,
+			});
+			if (authErr) throw authErr;
+			await syncUser();
+
+			let record = await verifyDevice();
+			if (!record) {
+				record = {
+					device_id: creds.deviceId,
+					location_id: creds.locationId,
+					android_id: androidId,
+					active: true,
+					device_type: 0,
+					device_name: DEVICE_NAME,
+					last_seen: null,
+					app_source: APP_SOURCE,
+				};
+			}
+
+			await clearStoredActivationState();
+			setActivation(null);
+			setDevice(record);
+			deviceRef.current = record;
+			setUser((await supabase.auth.getSession()).data.session?.user ?? null);
+			setStatus('authenticated');
+			setError(null);
+			return true;
+		} catch (err) {
+			const msg = err instanceof Error ? err.message : 'Failed to finish pairing';
+			console.warn('[KdsBoot] complete activation failed:', err);
+			setError(msg);
+			trackKdsSignal('activation_failed', { failureReason: msg });
+			return false;
+		}
+	}, [syncUser, verifyDevice]);
+
 	const startActivation = useCallback(async (forceNew = false): Promise<DeviceActivationState | null> => {
 		if (!forceNew && activation?.status === 'pending') return activation;
+
+		if (
+			!forceNew &&
+			(activation?.status === 'approved' || activation?.status === 'claimed')
+		) {
+			await completeActivationAfterApproval();
+			return activation;
+		}
+
 		const existing = await getDeviceSecret();
 		let secret = existing;
 		if (!secret || forceNew) {
@@ -168,7 +226,7 @@ export function useKdsBoot(): KdsBoot {
 		trackKdsSignal('activation_started', { details: { request_id: next.requestId } });
 		LogStore.getState().info(`[KDS] Activation started: ${next.activationCode}`);
 		return next;
-	}, [activation]);
+	}, [activation, completeActivationAfterApproval]);
 
 	const signOut = useCallback(async () => {
 		skipAutoReauthRef.current = true;
@@ -248,6 +306,13 @@ export function useKdsBoot(): KdsBoot {
 					setDevice(verified);
 					deviceRef.current = verified;
 					await resolveSession(verified);
+				} else if (
+					stored?.status === 'approved' ||
+					stored?.status === 'claimed'
+				) {
+					setUser(null);
+					const completed = await completeActivationAfterApproval();
+					if (!completed) setStatus('activation_required');
 				} else {
 					setUser(null);
 					setStatus('activation_required');
@@ -268,7 +333,7 @@ export function useKdsBoot(): KdsBoot {
 			cancelled = true;
 			subscription.unsubscribe();
 		};
-	}, [verifyDevice, resolveSession, authenticateDevice, syncUser]);
+	}, [verifyDevice, resolveSession, authenticateDevice, syncUser, completeActivationAfterApproval]);
 
 	// Poll whenever activation is pending (boot screen or settings re-activate).
 	useEffect(() => {
@@ -286,15 +351,7 @@ export function useKdsBoot(): KdsBoot {
 				if (next === 'approved' || next === 'claimed') {
 					trackKdsSignal('activation_approved');
 					LogStore.getState().info('[KDS] Activation approved');
-					await promotePendingDeviceSecret();
-					const verified = await verifyDevice();
-					if (verified) {
-						await clearStoredActivationState();
-						setActivation(null);
-						setDevice(verified);
-						deviceRef.current = verified;
-						await resolveSession(verified);
-					}
+					await completeActivationAfterApproval();
 				}
 				if (next === 'rejected') {
 					trackKdsSignal('activation_failed', { failureReason: 'Activation rejected' });
@@ -307,7 +364,14 @@ export function useKdsBoot(): KdsBoot {
 			}
 		}, POLL_ACTIVATION_MS);
 		return () => clearInterval(id);
-	}, [activation?.requestId, activation?.status, verifyDevice, resolveSession]);
+	}, [activation?.requestId, activation?.status, completeActivationAfterApproval]);
+
+	// Retry finishing pairing if we already know the code was approved.
+	useEffect(() => {
+		if (activation?.status !== 'approved' && activation?.status !== 'claimed') return;
+		if (status === 'authenticated') return;
+		void completeActivationAfterApproval();
+	}, [activation?.status, status, completeActivationAfterApproval]);
 
 	useEffect(() => {
 		if (status !== 'authenticated' || !device?.location_id) return;

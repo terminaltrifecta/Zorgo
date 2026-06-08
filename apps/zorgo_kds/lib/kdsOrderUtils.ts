@@ -1,6 +1,55 @@
-import type { Order } from '@zorgo';
+import type { Order, OrderItem } from '@zorgo';
 import type { ItemCompletionMap } from '@/lib/kdsComponents';
 import type { OrderModificationHighlight } from '@/lib/useKdsModificationHighlights';
+
+const selectionFingerprint = (item: OrderItem): string =>
+	(item.selections ?? [])
+		.flatMap((rule) =>
+			(rule.selections ?? []).map(
+				(sel) => `${rule.rule_id}:${sel.type}:${sel.id}:${sel.quantity}`,
+			),
+		)
+		.sort()
+		.join(',');
+
+export const itemsFingerprint = (items: OrderItem[]): string =>
+	(items ?? [])
+		.map(
+			(i) =>
+				`${i.order_item_id ?? 'new'}:${i.status ?? ''}:${i.quantity}:${i.comments ?? ''}:${selectionFingerprint(i)}`,
+		)
+		.sort()
+		.join('|');
+
+export function isKitchenOrderModified(existing: Order, incoming: Order): boolean {
+	return (
+		(incoming.revision ?? 1) > (existing.revision ?? 1) ||
+		itemsFingerprint(incoming.items) !== itemsFingerprint(existing.items)
+	);
+}
+
+export function getNewItemIds(existing: Order, incoming: Order): number[] {
+	const seen = new Set(
+		(existing.items ?? [])
+			.map((i) => i.order_item_id)
+			.filter((id): id is number => id != null),
+	);
+	return (incoming.items ?? [])
+		.filter(
+			(i) =>
+				i.status !== 'removed' &&
+				i.order_item_id != null &&
+				!seen.has(i.order_item_id),
+		)
+		.map((i) => i.order_item_id!);
+}
+
+export function snapshotOrder(order: Order): Order {
+	return {
+		...order,
+		items: order.items.map((item) => ({ ...item })),
+	};
+}
 
 export function syncCompletionMap(orders: Order[], prev: ItemCompletionMap): ItemCompletionMap {
 	const next: ItemCompletionMap = {};
