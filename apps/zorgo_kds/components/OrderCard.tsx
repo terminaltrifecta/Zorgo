@@ -12,7 +12,7 @@ import { ORDER_STORE_CONSTANTS } from '@zorgo/universal/constants';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
-import { getAllowedComponents, getComponentColor } from './ComponentsSidebar';
+import { getAllowedComponents, getComponentColorStyles } from './ComponentsSidebar';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 
 const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: 'Delivery' };
@@ -261,8 +261,6 @@ export default function OrderCard({
                   itemComponents,
                   inventoryComponents,
                 );
-                const firstComp = allowed[0]?.component;
-                const componentColor = firstComp ? getComponentColor(firstComp.id) : null;
 
                 return (
                   <div
@@ -272,7 +270,7 @@ export default function OrderCard({
                   >
                     <div className="flex justify-between items-baseline gap-3 mb-1">
                       <span
-                        className={`font-semibold text-lg ${isRemoved ? REMOVED_LINE : (componentColor ? componentColor.text : 'text-white')} ${done && !isRemoved ? 'line-through text-white/50' : ''}`}
+                        className={`font-semibold text-lg ${isRemoved ? REMOVED_LINE : 'text-white'} ${done && !isRemoved ? 'line-through text-white/50' : ''}`}
                       >
                         {item.name}
                       </span>
@@ -304,15 +302,16 @@ export default function OrderCard({
 
                     {/* Display allowed components for this item with their matching colors */}
                     {allowed.map(({ component, quantity }) => {
-                      const color = getComponentColor(component.id);
+                      const color = getComponentColorStyles(component.name, component.id);
                       return (
                         <div
                           key={component.id}
-                          className={`text-sm ${color.text} ml-2 font-medium flex items-center gap-1.5 mt-1`}
+                          className="text-sm ml-2 font-medium flex items-center gap-1.5 mt-1"
+                          style={color.text}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full ${color.bg} border ${color.border}`} />
+                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={color.dot} />
                           <span>
-                            {component.name} {quantity > 1 ? `x${quantity}` : ''}
+                            {component.name} {quantity !== 1 ? `x${Number(quantity.toFixed(2))}` : ''}
                           </span>
                         </div>
                       );
