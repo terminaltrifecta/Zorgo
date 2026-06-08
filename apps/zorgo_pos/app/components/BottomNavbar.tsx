@@ -550,14 +550,14 @@ export default function BottomNavbar() {
 						active={activePage === "/settings"}
 						onNavigate={handlePageChange}
 					/>
-					<NavbarNavLink
-						href="/"
-						label="Home"
-						icon={<Home {...NAV_ICON} />}
-						active={onHome}
-						onNavigate={handlePageChange}
-					/>
-					{/* <NavbarNavLink
+				<NavbarNavLink
+					href="/"
+					label="Home"
+					icon={<Home {...NAV_ICON} />}
+					active={onHome}
+					onNavigate={handlePageChange}
+				/>
+				{/* <NavbarNavLink
 						href="/inventory"
 						label="Prep"
 						icon={<Cutlery {...NAV_ICON} />}
