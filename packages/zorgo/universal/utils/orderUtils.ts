@@ -843,6 +843,7 @@ export function mapOrderRow(orderRow: any): Order {
 		subtotal: orderRow.subtotal ?? undefined,
 		total: orderRow.total ?? undefined,
 		tax: orderRow.tax ?? undefined,
+		order_code: orderRow.order_code ?? undefined,
 		service_fee: orderRow.service_fee ?? undefined,
 		discount: orderRow.discount ?? undefined,
 		items,

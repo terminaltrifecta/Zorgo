@@ -8,6 +8,7 @@ import {
 	ActivityIndicator,
 	Modal,
 	Alert,
+	InteractionManager,
 	type ViewStyle,
 } from "react-native";
 import { router, usePathname, type Href } from "expo-router";
@@ -489,8 +490,10 @@ const OrderPageButtons = () => {
 export default function BottomNavbar() {
 	const activePage = usePathname();
 	const editStatus = CartStore((state) => state.status);
+	// Only run the deepEqual-based check while actually editing; otherwise this
+	// selector would fire a deepEqual on every CartStore update.
 	const hasMeaningfulEditChanges = CartStore((state) =>
-		state.hasMeaningfulEditChanges(),
+		state.status === "editing" ? state.hasMeaningfulEditChanges() : false,
 	);
 
 	const handlePageChange = useCallback(
@@ -576,8 +579,13 @@ export default function BottomNavbar() {
 									"gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0 w-[150px]",
 								)}
 								onPress={() => {
-									CartStore.getState().resetOrder();
+									// Navigate first so the transition starts immediately, then
+									// run the heavy resetOrder() once the interaction settles to
+									// keep the button feeling instant on low-end devices.
 									handlePageChange("/menu");
+									InteractionManager.runAfterInteractions(() => {
+										CartStore.getState().resetOrder();
+									});
 								}}>
 								<Plus {...NAV_ICON} strokeWidth={3} />
 								<Text className="font-bold text-center text-xl text-white">

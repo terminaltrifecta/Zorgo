@@ -1,52 +1,51 @@
-// pos cart
-
 import "../../../global.css";
 import { View } from "react-native";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { MenuStore } from "@zorgo/universal";
 
 import SearchBar from "./components/Search";
 import Cart from "./components/Cart";
-import Items from "./components/Items";
+import Items, { type CategoryScrollTarget } from "./components/Items";
 
 export default function Index() {
     const categories = MenuStore((state) => state.categories);
 
+    // 0-based index into `categories` (the continuous list always renders every
+    // category; this only drives the highlighted chip + scroll sync).
     const [currentCategory, setCurrentCategory] = useState(0);
 
     const [searchText, setSearchText] = useState("");
 
-    const categoryTabs = useMemo(() => {
-        const categoryNameCounts = new Map<string, number>();
-        const duplicateCategoryNames = new Set<string>();
+    const [scrollTarget, setScrollTarget] = useState<CategoryScrollTarget | null>(
+        null,
+    );
+    const scrollNonce = useRef(0);
 
-        for (const category of categories) {
-            const count = categoryNameCounts.get(category.name) ?? 0;
-            categoryNameCounts.set(category.name, count + 1);
-            if (count > 0) {
-                duplicateCategoryNames.add(category.name);
-            }
-        }
+    const categoryTabs = useMemo(
+        () =>
+            categories.map((category) => ({
+                label: category.name,
+                key: String(category.category_id),
+            })),
+        [categories],
+    );
 
-        categoryNameCounts.clear();
+    // Tap on a chip: jump the list to that category and clear any active search.
+    const handleSelectCategory = useCallback((categoryIndex: number) => {
+        setSearchText("");
+        setCurrentCategory(categoryIndex);
+        scrollNonce.current += 1;
+        setScrollTarget({ categoryIndex, nonce: scrollNonce.current });
+    }, []);
 
-        return [
-            { label: "All", key: "All" },
-            ...categories.map((category) => {
-                const count = (categoryNameCounts.get(category.name) ?? 0) + 1;
-                categoryNameCounts.set(category.name, count);
-
-                return {
-                    label: category.name,
-                    key: duplicateCategoryNames.has(category.name)
-                        ? `${category.name}-${count}`
-                        : category.name,
-                };
-            }),
-        ];
-    }, [categories]);
+    // Scroll-driven: keep the highlighted chip in sync with the visible category.
+    const handleVisibleCategoryChange = useCallback((categoryIndex: number) => {
+        setCurrentCategory((prev) =>
+            prev === categoryIndex ? prev : categoryIndex,
+        );
+    }, []);
 
     return (
 		<View className="flex-1 flex-col bg-primaryBg">
@@ -60,7 +59,7 @@ export default function Index() {
                             searchText={searchText}
                             setSearchText={setSearchText}
                             categories={categoryTabs}
-                            setCurrentCategory={setCurrentCategory}
+                            onSelectCategory={handleSelectCategory}
                             currentCategory={currentCategory}
                         />
                     </View>
@@ -68,7 +67,8 @@ export default function Index() {
                     <View className="" style={{ flex: 1 }}>
                         <Items
                             searchText={searchText}
-                            currentCategory={currentCategory}
+                            scrollTarget={scrollTarget}
+                            onVisibleCategoryChange={handleVisibleCategoryChange}
                             onClearSearch={() => setSearchText("")}
                         />
                     </View>

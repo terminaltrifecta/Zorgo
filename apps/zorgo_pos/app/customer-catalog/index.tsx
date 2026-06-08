@@ -91,12 +91,9 @@ export default function CustomerCatalog() {
 		};
 	}, [debouncedSearchKey]);
 
-	// select phone number field on mount
-	useEffect(() => {
-		if (phoneRef.current) {
-			phoneRef.current.focus();
-		}
-	}, [phoneRef]);
+	// Phone field is auto-focused via autoFocus on the TextInput itself
+	// (see ./components/inputFields). A manual focus() on mount races the
+	// Android screen transition and the IME request gets dropped.
 
 	const clearSelection = useCallback(() => {
 		setSelected(null);
@@ -321,7 +318,7 @@ export default function CustomerCatalog() {
 
 			<ScrollView
 				className="flex-1"
-				keyboardShouldPersistTaps="never"
+				keyboardShouldPersistTaps="handled"
 				contentContainerStyle={{ flexGrow: 1 }}>
 				<View
 					className={twMerge(

@@ -71,9 +71,9 @@ All rendered by `ModalMounter` as full-screen overlays pushed onto the `ModalSto
 |---|---|
 | `menu/index.tsx` | **Menu screen layout.** Split-pane: left 3/4 is `Items` + `SearchBar`, right 1/4 is `Cart`. Owns the order-creation flow: "Add Order" (creates and returns to home) and "Continue" (creates and navigates to `/payment`). Prompts for phone number if no customer is set. |
 | `menu/old.index.tsx` | Legacy version of the menu screen. Unused. |
-| `menu/components/Items.tsx` | Renders the full menu as a `FlatList` of categories, each displayed as a 3-column grid of `MenuItem` tiles. Filters by `searchText` and `currentCategory`. Placeholder tiles fill incomplete rows. |
+| `menu/components/Items.tsx` | Renders the full menu as a single virtualized `@shopify/flash-list` of all categories (flattened into per-category headers + 3-column item rows). Filters by `searchText`. Reports the top-most visible category to the parent (scroll → strip sync) and jumps to a category header when the parent sets `scrollTarget` (strip tap → scroll). The FlashList is rendered via `React.createElement` so its `ref` survives the NativeWind JSX transform. Placeholder tiles fill incomplete rows. |
 | `menu/components/Cart.tsx` | Cart sidebar. `FlatList` of `CartItem` rows (each tappable to open `RuleComponentsModal` in edit mode). Bottom actions: customer/phone button, Dine In/To Go toggle, Continue button showing subtotal. |
-| `menu/components/Search.tsx` | Search text input + horizontal category filter pills. Calls parent's `setSearchText` and `setCurrentCategory`. |
+| `menu/components/Search.tsx` | Search text input + horizontal category filter pills. Calls parent's `setSearchText` and `onSelectCategory`. Auto-scrolls the pill strip (via a `createElement` `FlatList` ref) to keep the selected category on screen as the selection changes. |
 
 ---
 
