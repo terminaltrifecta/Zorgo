@@ -5,6 +5,8 @@ import {
 	addMinutes,
 	differenceInMinutes,
 	endOfDay,
+	isValid,
+	parseISO,
 	startOfDay,
 } from "date-fns";
 import { immer } from "zustand/middleware/immer";
@@ -26,9 +28,6 @@ import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
-import { mapOrderRow } from '../utils/orderUtils';
-
-export interface OrderModificationHighlight { at: number; newItemIds: number[] }
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
@@ -73,8 +72,6 @@ interface OrderState {
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
 	voidOrder: (orderId: number) => Promise<void>;
-	orderModifications: Record<number, OrderModificationHighlight>;
-	kitchenComplete: (orderId: number) => Promise<void>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -300,7 +297,6 @@ const useOrderStore = create<OrderState>()(
 					startDate: null,
 					endDate: null,
 					orders: [],
-					orderModifications: {},
 					orderListenerSubscribeStatus: null,
 					orderListenerSubscribeStatusAt: null,
 
@@ -310,29 +306,6 @@ const useOrderStore = create<OrderState>()(
 							const filteredOrders = orders.filter(
 								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2
 							);
-							// Track POS modifications (newer revision → highlight on KDS)
-							for (const incoming of filteredOrders) {
-								const existing = state.orders.find(o => o.order_id === incoming.order_id);
-								if (existing) {
-									console.log(`[Orders] addOrders check: incoming #${incoming.order_id} revision=${incoming.revision}, existing revision=${existing.revision}`);
-									LogStore.getState().info(`[Orders] addOrders check: incoming #${incoming.order_id} revision=${incoming.revision}, existing revision=${existing.revision}`);
-									if ((incoming.revision ?? 0) > (existing.revision ?? 0)) {
-										const prevIds = new Set(
-											existing.items.map(i => i.order_item_id).filter((id): id is number => id != null)
-										);
-										const newItems = incoming.items.filter(i => i.order_item_id != null && i.status !== 'removed' && !prevIds.has(i.order_item_id!));
-										console.log(`[Orders] Modification detected for #${incoming.order_id}. New items: ${newItems.map(i => i.order_item_id).join(',')}`);
-										LogStore.getState().info(`[Orders] Modification detected for #${incoming.order_id}. New items: ${newItems.map(i => i.order_item_id).join(',')}`);
-										state.orderModifications[incoming.order_id] = {
-											at: Date.now(),
-											newItemIds: newItems.map(i => i.order_item_id!),
-										};
-									}
-								} else {
-									console.log(`[Orders] addOrders: new order #${incoming.order_id} added (revision=${incoming.revision})`);
-									LogStore.getState().info(`[Orders] addOrders: new order #${incoming.order_id} added (revision=${incoming.revision})`);
-								}
-							}
 							const incomingIds = new Set(filteredOrders.map((o) => o.order_id));
 							state.orders = [
 								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
@@ -623,27 +596,7 @@ const useOrderStore = create<OrderState>()(
 						} catch (error) {
 							console.error(error, "error completing order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
-							// rollback
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
-						}
-					},
-
-					kitchenComplete: async (orderId: number) => {
-						set((state) => {
-							state.orders = state.orders.map((o) =>
-								o.order_id === orderId ? { ...o, order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE } : o,
-							);
-							delete state.orderModifications[orderId];
-						});
-						try {
-							await get().supabaseClient
-								.from("orders")
-								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE })
-								.eq("order_id", orderId);
-						} catch (error) {
-							console.error(error, "error bumping order from kitchen");
-							if (error instanceof Error) LogStore.getState().reportError(error);
-							get().updateOrderStatus(orderId, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
 						}
 					},
 

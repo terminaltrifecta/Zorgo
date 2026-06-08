@@ -10,23 +10,24 @@ Boot:       useKdsBoot -> verifyDevice -> resolveSession
               else fetchDeviceCredentials -> signInWithPassword
               else show <Activation /> -> poll status -> approved -> verify
 
-Live data:  OrderStore.start(locationId, "kitchen") -> postgres_changes on orders -> render
+Live data:  OrderStore.start(locationId) -> postgres_changes on orders -> render
 Heartbeat:  LogStore.startHeartbeat -> devices.last_seen every 60s
-Bump:       kitchenComplete(orderId) -> order_status = KITCHEN_DONE (9)
+Bump:       bumpKitchenOrder(orderId) -> order_status = KITCHEN_DONE (9)
 ```
 
 ## Files
 
-- `lib/deviceAuth.ts` -> localStorage binding for the universal pairing protocol.
+- `lib/deviceAuth.ts` -> Tauri plugin-store (production) or localStorage (browser dev) for device secrets.
 - `lib/useKdsBoot.ts` -> single hook that orchestrates auth + OrderStore + heartbeat.
+- `lib/kdsComponents.ts` -> component aggregation helpers shared by OrderCard and ComponentsSidebar.
 - `components/Activation.tsx` -> activation-code screen until the device pairs.
 - `components/OrderCard.tsx` -> one ticket; reads `comments` + `selections[].group_name` + `components[]` (already "No X" by OrderStore).
-- `components/ItemsSidebar.tsx` -> aggregate item counts across all visible orders.
+- `components/ComponentsSidebar.tsx` -> aggregate component counts across all visible orders.
 
 ## Schema contract
 
 - Reads orders via `@zorgo/universal/store/OrderStore` in `mode: "kitchen"`. Filter: `order_status in (PREPARING, PAID, PARTIALLY_PAID)`.
-- Writes `order_status = KITCHEN_DONE (9)` on bump. POS treats `KITCHEN_DONE` as a past order (see `apps/zorgo_pos/app/hooks/useOrderSections.ts`).
+- Writes `order_status = KITCHEN_DONE (9)` on bump via `lib/kdsBumpOrder.ts`. POS treats `KITCHEN_DONE` as a past order (see `apps/zorgo_pos/app/hooks/useOrderSections.ts`).
 - Device auth uses `app_source = "kitchen_display"` against `apps/zorgo_backend/api/main_service/src/routes/device-auth.ts`.
 
 ## Design tokens
@@ -35,14 +36,14 @@ Surfaces and palette match `apps/zorgo_site/tailwind.config.ts`:
 
 - `bg-primaryBg` (#1E1E24) - app shell
 - `bg-lighterBg` (#32323C) - cards
-- `bg-darkerBg` / `bg-backgroundBlack` (#151519) - sidebar / panels
+- `bg-darkerBg` (#151519) - sidebar / panels
 - `border-white/10` - hairline borders (matches ztech card morph)
 - `text-white/{40,60,85}` - tiered text intensity
 
 OrderCard aging tiers (border + header tint only, surface stays stable):
 
 - `<10m` fresh -> `border-white/10` + `bg-white/[0.04]` header
-- `10-20m` aging -> `border-amber-500/50` + `bg-amber-500/15` header
+- `10-20m` aging -> `border-slate-500/45` + `bg-slate-500/10` header
 - `>=20m` overdue -> `border-red-500/60` + `bg-red-500/20` header
 
 Typography: Inter via `next/font/google` (see `app/layout.tsx`), exposed as `font-sans`. Use `tabular-nums` for clocks/counts.
@@ -61,4 +62,4 @@ pnpm build        # static export to ./out (consumed by Tauri build)
 
 ## Android tablet target
 
-Tauri 2 supports Android. Current `src-tauri/tauri.conf.json` is desktop-only; run `pnpm tauri android init` to add the Android target. The static export + Android WebView combination is safe: localStorage, fetch, and Supabase realtime (WebSocket) all work. Avoid Next.js server features (API routes, middleware, server actions) — none are used today.
+Tauri 2 supports Android. Run `pnpm tauri android init` to add the Android target if needed. The static export + Android WebView combination is safe: fetch and Supabase realtime (WebSocket) work. Device secrets and settings cache use Tauri plugin-store in production. Avoid Next.js server features (API routes, middleware, server actions) — none are used today.

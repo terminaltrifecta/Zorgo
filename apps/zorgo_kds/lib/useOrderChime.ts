@@ -3,7 +3,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { Order } from '@zorgo/universal/interfaces';
+import type { Order } from '@zorgo';
 import { playOrderChime } from './playOrderChime';
 
 export function useOrderChime(orders: Order[], enabled: boolean) {

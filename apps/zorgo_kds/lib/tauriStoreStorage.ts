@@ -1,4 +1,4 @@
-// Tauri plugin-store adapter implementing universal SecureStorage.
+// Low-level Tauri plugin-store wrapper. Used by deviceAuth (secrets) and tauriPersistStorage (settings cache).
 
 'use client';
 

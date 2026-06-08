@@ -37,15 +37,6 @@ import {
 } from './deviceAuth';
 import { createTauriPersistStorage } from './tauriPersistStorage';
 
-if (typeof window !== 'undefined' && isTauri()) {
-  setDeviceSettingsPersistStorage(createTauriPersistStorage());
-}
-
-const APP_SOURCE = 'kitchen_display' as const;
-const DEVICE_NAME = 'Tauri Kitchen Display';
-const POLL_ACTIVATION_MS = 3_000;
-const SETTINGS_SYNC_MS = 3_000;
-
 export type KdsBootStatus =
 	| 'loading'
 	| 'authenticated'
@@ -64,6 +55,15 @@ export interface KdsBoot {
 	signOut: () => Promise<void>;
 	forceReauth: () => Promise<void>;
 }
+
+if (typeof window !== 'undefined' && isTauri()) {
+  setDeviceSettingsPersistStorage(createTauriPersistStorage());
+}
+
+const APP_SOURCE = 'kitchen_display' as const;
+const DEVICE_NAME = 'Tauri Kitchen Display';
+const POLL_ACTIVATION_MS = 3_000;
+const SETTINGS_SYNC_MS = 3_000;
 
 const matchesDevice = (user: { user_metadata?: { device_id?: unknown } } | null, d: DeviceRecord | null) =>
 	!!(user && d && String(user.user_metadata?.device_id ?? '') === String(d.device_id));

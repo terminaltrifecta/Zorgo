@@ -1,18 +1,13 @@
-// KDS device pairing storage — Tauri plugin-store in desktop shell, localStorage in browser dev.
+// KDS platform adapter — same shape as packages/zorgo/native/utils/deviceAuth.ts.
 //
-// getOrCreateAndroidId -> persistent UUID on first boot (devices.android_id column).
+// Layer 1: @zorgo/universal/utils/deviceAuth          (protocol — API calls, sha256Hex, types)
+// Layer 2: @zorgo/universal/utils/deviceAuthStorage   (shared secret/activation key layout)
+// Layer 3: this file                                  (Tauri plugin-store, or getStorage() in dev)
+//
+// Boot code should import device auth only from here, not from universal directly.
 
 import { isTauri } from '@tauri-apps/api/core';
-import {
-	createActivationRequest,
-	getActivationStatus,
-	fetchDeviceCredentials,
-	generateDeviceSecret,
-	sha256Hex,
-	type DeviceActivationState,
-	type DeviceActivationStatus,
-	type DeviceCredentialsResponse,
-} from '@zorgo/universal/utils/deviceAuth';
+import { getStorage } from '@zorgo/universal/utils/misc';
 import {
 	createDeviceAuthStorage,
 	type SecureStorage,
@@ -21,27 +16,27 @@ import { createTauriStoreStorage } from './tauriStoreStorage';
 
 export {
 	createActivationRequest,
-	getActivationStatus,
 	fetchDeviceCredentials,
 	generateDeviceSecret,
+	getActivationStatus,
 	sha256Hex,
 	type DeviceActivationState,
 	type DeviceActivationStatus,
 	type DeviceCredentialsResponse,
-};
+} from '@zorgo/universal/utils/deviceAuth';
 
 const DEVICE_UUID_KEY = 'zorgo.kds.device_uuid';
 const TAURI_SECRETS_PATH = 'kds-device-secrets.json';
 
 function createLocalStorageAdapter(): SecureStorage {
+	const storage = getStorage();
 	return {
-		getItem: async (key) =>
-			typeof window !== 'undefined' ? window.localStorage.getItem(key) : null,
+		getItem: async (key) => storage?.getItem(key) ?? null,
 		setItem: async (key, value) => {
-			window.localStorage.setItem(key, value);
+			storage?.setItem(key, value);
 		},
 		deleteItem: async (key) => {
-			window.localStorage.removeItem(key);
+			storage?.removeItem(key);
 		},
 	};
 }
@@ -57,8 +52,6 @@ const authStorage = createDeviceAuthStorage(createKdsSecureStorage());
 
 export const {
 	getDeviceSecret,
-	setDeviceSecret,
-	deleteDeviceSecret,
 	getPendingDeviceSecret,
 	setPendingDeviceSecret,
 	clearPendingDeviceSecret,
@@ -68,6 +61,7 @@ export const {
 	clearStoredActivationState,
 } = authStorage;
 
+/** KDS has no hardware android_id — persist a UUID as devices.android_id. POS uses DeviceInfo.getAndroidId(). */
 export async function getOrCreateAndroidId(): Promise<string> {
 	const storage = createKdsSecureStorage();
 	const existing = await storage.getItem(DEVICE_UUID_KEY);

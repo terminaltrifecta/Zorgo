@@ -1,5 +1,6 @@
-// Platform-agnostic secret + activation persistence for the device pairing protocol.
-// Hosts inject SecureStorage (expo-secure-store, Tauri plugin-store, localStorage, …).
+// Platform-agnostic secret + activation persistence for device pairing.
+// Hosts inject SecureStorage (Expo SecureStore, Tauri plugin-store, localStorage, …).
+// Keys must stay stable so activation survives app swaps — see deviceAuth.ts constants.
 
 import {
 	DEVICE_ACTIVATION_KEY,

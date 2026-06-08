@@ -1,4 +1,4 @@
-// Zustand persist adapter for Tauri (no reliable localStorage in production shell).
+// Zustand persist adapter — DeviceSettingsStore cache in Tauri (no reliable localStorage in shell).
 
 'use client';
 

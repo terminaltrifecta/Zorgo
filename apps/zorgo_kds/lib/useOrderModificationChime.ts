@@ -2,26 +2,18 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
-import type { OrderModificationHighlight } from '@zorgo/universal/store/OrderStore';
+import { useCallback } from 'react';
+import type { OrderModificationHighlight } from '@/lib/useKdsModificationHighlights';
 import { playChangeMadeChime } from './playOrderChime';
+import { useNewOrderModifications } from './useNewOrderModifications';
 
 export function useOrderModificationChime(
 	orderModifications: Record<number, OrderModificationHighlight>,
 	enabled: boolean,
 ) {
-	const prev = useRef<Record<number, number>>({});
+	const onNew = useCallback((_orderId: number, _at: number) => {
+		playChangeMadeChime();
+	}, []);
 
-	useEffect(() => {
-		if (!enabled) return;
-
-		for (const [idStr, { at }] of Object.entries(orderModifications)) {
-			const id = Number(idStr);
-			if (prev.current[id] === at) continue;
-			playChangeMadeChime();
-		}
-		prev.current = Object.fromEntries(
-			Object.entries(orderModifications).map(([id, { at }]) => [Number(id), at]),
-		);
-	}, [orderModifications, enabled]);
+	useNewOrderModifications(orderModifications, enabled, onNew);
 }

@@ -7,12 +7,12 @@
 
 'use client';
 
-import { Order } from '@zorgo';
+import type { Order } from '@zorgo';
 import { ORDER_STORE_CONSTANTS } from '@zorgo/universal/constants';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
-import { getAllowedComponents, getComponentColorStyles } from './ComponentsSidebar';
+import { getAllowedComponents, getComponentColorStyles } from '@/lib/kdsComponents';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 
 const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: 'Delivery' };
@@ -65,6 +65,7 @@ interface OrderCardProps {
   order: Order;
   onRemove: (orderId: number) => void;
   twoRowMode?: boolean;
+  itemsCompleted: Record<number, boolean>;
   toggleItemComplete: (orderItemId: number) => void;
   modifiedAt?: number;
   newItemIds?: number[];
@@ -135,6 +136,7 @@ function useModificationHighlight(modifiedAt?: number) {
 export default function OrderCard({
   order,
   toggleItemComplete,
+  itemsCompleted,
   onRemove,
   twoRowMode = false,
   modifiedAt,
@@ -156,7 +158,6 @@ export default function OrderCard({
   const minutesPast = parseInt(elapsed.split(':')[0]);
   const tier = ageTier(minutesPast);
   const allItems = order.items || [];
-  const [itemsCompleted, setItemsCompleted] = useState<Record<number, boolean>>({});
 
   const armed = bump.armed && !bump.completing;
   const wiggle = armed && !reduceMotion;
@@ -164,7 +165,6 @@ export default function OrderCard({
   const toggleItem = (orderItemId: number | undefined, isRemoved: boolean) => {
     if (isRemoved || orderItemId == null) return;
     if (bump.armed) bump.disarm();
-    setItemsCompleted((prev) => ({ ...prev, [orderItemId]: !prev[orderItemId] }));
     toggleItemComplete(orderItemId);
   };
 
@@ -172,10 +172,6 @@ export default function OrderCard({
     const interval = setInterval(() => setElapsed(getElapsedTime(order.time_placed!)), 1000);
     return () => clearInterval(interval);
   }, [order.time_placed]);
-
-  useEffect(() => {
-    setItemsCompleted({});
-  }, [order.order_id, modifiedAt]);
 
   const fullName = `${order.customer.first_name} ${order.customer.last_name}`;
 
