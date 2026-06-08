@@ -106,11 +106,15 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				},
 
 				updateSettings: async (patch) => {
-					const { deviceId, platform, supabaseClient } = get();
+					const { deviceId, platform, supabaseClient, settings } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
 					const nextPlatform = platformSchemas[
 						platform as keyof typeof platformSchemas
-					].parse(patch);
+					].parse({ ...(settings || {}), ...patch });
+					
+					// Optimistic UI update
+					set({ settings: nextPlatform, error: null });
+
 					const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
 					const saved = await updateSettingsByDeviceId(
 						deviceId,
