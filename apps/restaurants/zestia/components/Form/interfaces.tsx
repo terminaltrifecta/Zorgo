@@ -7,6 +7,7 @@ import { z } from "zod"
 // z.infer<> gives you the TypeScript type for free — no separate interface needed.
 
 export const FieldSchema = z.object({
+    inputType: z.enum(["text", "number", "date", "time"]).default("text"),
     fieldId: z.string(),
     label: z.string().optional(),
     placeholder: z.string().optional(),

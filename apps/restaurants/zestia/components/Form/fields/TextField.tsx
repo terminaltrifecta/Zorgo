@@ -51,6 +51,7 @@ export default function TextField(raw: TextFieldInput) {
         maxLength,
         validate: validateOverride,
         sanitize: sanitizeOverride,
+        inputType,
     } = TextFieldSchema.parse(raw)
 
     const sanitize = sanitizeOverride ?? ((r: string) => defaultSanitize(r, maxLength))
@@ -71,7 +72,7 @@ export default function TextField(raw: TextFieldInput) {
                 </FieldLabel>
             )}
             <input
-                type="text"
+                type={inputType}
                 ref={inputRef}
                 name={fieldId}
                 autoComplete={autoCompleteType}

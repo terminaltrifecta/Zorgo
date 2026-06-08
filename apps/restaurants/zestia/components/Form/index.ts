@@ -25,7 +25,7 @@ export { default as RadioField } from "./fields/RadioField"
 export type { RadioChoice } from "./fields/RadioField"
 export { default as TimeField } from "./fields/TimeField"
 export { default as DateField } from "./fields/DateField"
-
+export { default as DiscreteNumberField } from "./fields/DiscreteNumberField"
 // composites - groups of different fields to form a single field
 export { default as NameFields } from "./composites/NameFields"
 export { default as DateTime } from "./composites/DateTime"

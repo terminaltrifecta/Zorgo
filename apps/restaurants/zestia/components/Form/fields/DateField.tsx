@@ -1,74 +1,68 @@
-import { useRef } from "react"
-import NativeDateInput from "../primitives/DateInput"
-import useRegisterField from "../hooks/useRegisterField"
-import useField from "../hooks/useField"
-import { useFormStore } from "@zorgo/universal/store/FormStore"
-import {
-    defaultDateAndTime,
-    getMinDateString,
-    getMinTimeForDate,
-    validateDateValue,
-} from "../datetimeValidation"
-import { getTodayDateString } from "../utils"
+// Form/fields/PhoneField.tsx
+import { z } from "zod"
+import TextField from "./TextField"
+import { FieldProps, FieldSchema } from "../interfaces"
 
-export default function DateField({
-    className,
-    minimumNoticeHours,
-}: {
-    className?: string
-    minimumNoticeHours?: number | null
-}) {
-    const store = useFormStore()
-    const noticeRef = useRef(minimumNoticeHours)
-    noticeRef.current = minimumNoticeHours
 
-    const { date: defaultDate } = defaultDateAndTime(minimumNoticeHours)
-    const minDate = getMinDateString(minimumNoticeHours)
+import { format, isValid, parse, isBefore, isAfter } from "date-fns"
 
-    useRegisterField<string>({
-        name: "date",
-        required: true,
-        validate: v => validateDateValue(v, noticeRef.current),
-        defaultValue: defaultDate,
-    })
+const ISO_DATE = "yyyy-MM-dd"
 
-    const { value, setValue, error, clearError, validate } = useField<string>("date")
+function validateDate(
+    v: string,
+    min?: string,
+    max?: string,
+    unavailable?: string[],
+): string | null {
+    const d = parse(v, ISO_DATE, new Date())
+    if (!isValid(d) || format(d, ISO_DATE) !== v) return "Please enter a valid date."
+    if (min && isBefore(d, parse(min, ISO_DATE, new Date()))) return `Please choose ${min} or later.`
+    if (max && isAfter(d, parse(max, ISO_DATE, new Date()))) return `Please choose ${max} or earlier.`
+    if (unavailable?.includes(v)) return "This date is unavailable."
+    return null
+}
 
-    function resolveDate(raw: string) {
-        return raw || minDate || getTodayDateString()
-    }
+function sanitizeDate(raw: string): string {
+    return raw.replace(/[^\d-]/g, "").slice(0, 10)
+}
 
-    function applyDate(raw: string) {
-        const nextDate = resolveDate(raw)
-        setValue(nextDate)
 
-        const minTime = getMinTimeForDate(nextDate, noticeRef.current)
-        const time = store.getState().values.time as string | undefined
-        if (minTime && time && time < minTime) {
-            store.getState().setValue("time", minTime)
-        }
+const DateFieldSchema = FieldSchema.extend({
+    fieldId: z.string().default("date"),
+    label: z.string().default("Event date"),
+    autoCompleteType: z.string().default("off"),
+    inputType: z.literal("date").default("date"),
+    minimumNoticeHours: z.number().nullable().optional(),
 
-        clearError()
-        store.getState().clearError("time")
-        return nextDate
-    }
+    minDate: z.date().optional().default(new Date()),
+    maxDate: z.date().optional(),
+    unavailableDates: z.array(z.date()).optional(),
 
-    function handleBlur() {
-        const nextDate = resolveDate(value ?? "")
-        if (nextDate !== value) setValue(nextDate)
-        validate()
-        store.getState().validateField("time")
+})
+export default function DateField(raw: Partial<z.infer<typeof DateFieldSchema>>) {
+    const parsed = DateFieldSchema.parse(raw)
+    const {
+        minDate,
+        maxDate,
+        unavailableDates,
+        minimumNoticeHours, // strip — not a TextField prop
+        ...textFieldProps
+    } = parsed
+
+    const minIso = minDate ? format(minDate, ISO_DATE) : undefined
+    const maxIso = maxDate ? format(maxDate, ISO_DATE) : undefined
+    const unavailableIso = unavailableDates?.map(d => format(d, ISO_DATE))
+
+    // Same threading as PhoneField — TextField calls these with the stored string
+    function validate(v: string): string | null {
+        return validateDate(v, minIso, maxIso, unavailableIso)
     }
 
     return (
-        <NativeDateInput
-            name="date"
-            value={value ?? ""}
-            min={minDate}
-            onChange={applyDate}
-            onBlur={handleBlur}
-            hasError={!!error}
-            className={className}
+        <TextField
+            {...textFieldProps}
+            validate={validate}
+            sanitize={sanitizeDate}
         />
     )
 }

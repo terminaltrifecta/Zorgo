@@ -20,6 +20,8 @@ import {
     ConditionalRenderer,
     LocationField,
     RadioField,
+    DiscreteNumberField,
+    DateField,
 } from "@/components/Form";
 
 // shape of phone
@@ -80,6 +82,19 @@ export default function Catering() {
                     fieldClassName={inputClass}
                     showError={true}
                     showLabel={true}
+                    fieldLabelClassName={defaultLabelClassName}
+                    fieldErrorClassName={fieldErrorClass}
+                    disabled={false}
+                />
+
+                <DiscreteNumberField
+                    fieldClassName={inputClass}
+                    fieldLabelClassName={defaultLabelClassName}
+                    fieldErrorClassName={fieldErrorClass}
+                    disabled={false}
+                />
+                <DateField
+                    fieldClassName={inputClass}
                     fieldLabelClassName={defaultLabelClassName}
                     fieldErrorClassName={fieldErrorClass}
                     disabled={false}
