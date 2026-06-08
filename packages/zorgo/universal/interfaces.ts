@@ -78,6 +78,7 @@ export enum Platforms {
 	Website = "website",
 	Kiosk = "kiosk",
 	Pos = "pos",
+	KitchenDisplay = "kitchen_display",
 }
 
 export type VisibilityEffect = "include" | "exclude";
@@ -379,7 +380,7 @@ export interface MarketingConsent {
 export interface Customer {
 	customer_id?: number;
 	first_name: string;
-	last_name: string;
+	last_name?: string;
 	phone: string;
 	email?: string;
 	// Compatibility input field while checkout still uses a single opt-in control.
@@ -394,10 +395,12 @@ export interface OrderMeta {
 	is_third_party?: boolean;
 	source?: string;
 	tags?: string[];
+	name_override?: string;
 }
 
 export interface Order {
 	order_id: number;
+	order_code?: string;
 	customer: Customer;
 	location_id: number;
 	method_id: number; // kiosk, pos, etc
@@ -417,6 +420,7 @@ export interface Order {
 	meta?: OrderMeta;
 	revision?: number;
 	updated_at?: Date | string;
+	table_number?: number;
 }
 
 export interface Charge {
@@ -1049,4 +1053,11 @@ export interface PrinterActionRequest extends PrintRequest {
 	action_name: "open_register";
 	vendor: "star" | "epson";
 	requiredMode: "kitchen" | "register" | "any";
+}
+
+/** Display-agnostic viewport state for any pan/zoom canvas. Center is in world units. */
+export interface EditorView {
+	zoom: number;
+	centerX: number;
+	centerY: number;
 }

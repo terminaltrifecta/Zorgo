@@ -1,5 +1,4 @@
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { ActivityIndicator, Text } from "react-native";
+import { View, Text, ActivityIndicator } from "react-native";
 import PaymentCollection from "./PaymentCollection";
 
 export default function CollectingPayment({
@@ -7,25 +6,20 @@ export default function CollectingPayment({
 	orderId,
 	totalWithTip,
 	tipCents,
-	onCancel,
 	onSuccess,
 }: {
 	cardClientSecret: string | null;
 	orderId: number;
 	totalWithTip: number;
 	tipCents: number;
-	onCancel: () => void;
 	onSuccess: () => void;
 }) {
 	if (!cardClientSecret) {
 		return (
-			<SafeAreaProvider
-				className="flex-1 justify-center items-center gap-4"
-				style={{ backgroundColor: "#32323C" }}
-			>
+			<View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 16 }}>
 				<ActivityIndicator color="white" size="large" />
 				<Text className="text-white text-xl">Preparing card payment…</Text>
-			</SafeAreaProvider>
+			</View>
 		);
 	}
 
@@ -36,7 +30,6 @@ export default function CollectingPayment({
 			totalAmount={totalWithTip}
 			tipCents={tipCents}
 			clientSecret={cardClientSecret}
-			onCancel={onCancel}
 			onComplete={onSuccess}
 		/>
 	);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { View, Pressable, TextInput, Text, type ViewStyle } from "react-native";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import { twMerge } from "tailwind-merge";
@@ -124,21 +124,20 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 					style={CELL_STYLE}
 					onPress={() => inputRef.current?.focus()}
 				>
-					<TextInput
-						ref={inputRef}
-						className="text-white text-base font-semibold text-center w-full"
-						style={{ padding: 0, paddingHorizontal: 8, minWidth: 0 }}
-						keyboardType="decimal-pad"
-						placeholder={customFocused ? "0.00" : "Custom"}
-						placeholderTextColor="rgba(255,255,255,0.45)"
-						value={displayValue}
-						onChangeText={handleCustomChange}
-						onFocus={() => {
+					{createElement(TextInput, {
+						ref: inputRef,
+						style: { padding: 0, paddingHorizontal: 8, minWidth: 0, color: "#ffffff", fontSize: 16, fontWeight: "600", textAlign: "center", width: "100%" },
+						keyboardType: "decimal-pad",
+						placeholder: customFocused ? "0.00" : "Custom",
+						placeholderTextColor: "rgba(255,255,255,0.45)",
+						value: displayValue,
+						onChangeText: handleCustomChange,
+						onFocus: () => {
 							setCustomFocused(true);
 							setPresetKey(null);
-						}}
-						onBlur={handleCustomBlur}
-					/>
+						},
+						onBlur: handleCustomBlur,
+					})}
 				</Pressable>
 			</View>
 		</View>

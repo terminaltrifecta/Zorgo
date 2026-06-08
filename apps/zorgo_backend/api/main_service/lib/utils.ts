@@ -3,6 +3,7 @@
  * Consolidates all business logic and utility functions in one place
  */
 
+import { randomBytes } from "node:crypto";
 import Stripe from "stripe";
 import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
@@ -251,9 +252,17 @@ export function orderTimeRequestedToDbTimestamptz(
 		: requestedDate.toISOString();
 }
 
+const ORDER_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+function generateOrderCode(): string {
+	const bytes = randomBytes(3);
+	return Array.from(bytes, (b) => ORDER_CODE_CHARSET[b % ORDER_CODE_CHARSET.length]).join("");
+}
+
 export async function processNewOrder(
 	order: Order,
 	supabase: any,
+	options?: { staging?: boolean },
 ): Promise<Order> {
 	try {
 		const { total, subtotal, discount, serviceFee, tax } =
@@ -290,12 +299,13 @@ export async function processNewOrder(
 					order_method: order.method_id,
 					time_placed: timePlaced.toISOString(),
 					subtotal,
+					order_code: generateOrderCode(),
 					promo_code: order.promo_code || null,
 					time_requested: orderTimeRequestedToDbTimestamptz(
 						order.time_requested,
 						timePlaced,
 					),
-					order_status: 1,
+					order_status: options?.staging ? 10 : 1,
 					total,
 					tax,
 					service_fee: serviceFee,
@@ -315,6 +325,7 @@ export async function processNewOrder(
 		return {
 			...order,
 			order_id: orderId,
+			order_code: orderData.order_code,
 			time_placed: new Date(orderData.time_placed),
 			customer: { ...order.customer, customer_id: customerId },
 			subtotal,
@@ -733,7 +744,7 @@ export async function sendOrderConfirmation({
 			tip: charge.tip,
 			total: charge.total,
 			discount: charge.discount,
-			orderNumber: orderId.toString(),
+			orderNumber: order.order_code ?? orderId.toString(),
 		};
 
 		// Fetch item display names using base item context (single round trip group)

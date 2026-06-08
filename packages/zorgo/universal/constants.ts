@@ -43,6 +43,7 @@ export const ORDER_STORE_CONSTANTS = {
 		FUTURE_HOURS: 72 // hours into the future orders are fetched for 
 	},
 	ORDER_STATUS: {
+		STAGING: 10,
 		PREPARING: 1,
 		COMPLETED: 2,
 		CANCELLED: 4,

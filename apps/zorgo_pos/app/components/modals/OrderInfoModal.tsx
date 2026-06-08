@@ -188,14 +188,15 @@ export function OrderInfoContent({ order }: { order: Order }) {
             subtitle: `Order #${order.order_id}`,
             description: "This order will be marked as cancelled and removed from the active queue. This cannot be undone.",
             confirm: {
-                handle: () => voidOrder(order.order_id).catch(() => {}),
+                handle: () => { voidOrder(order.order_id).catch(() => {}); },
                 text: "Void Order",
-                closeAllOnPress: true,
+                variant: "destructive",
+                dismissMode: "close",
             },
             reject: {
                 handle: () => {},
                 text: "Never mind",
-                closeAllOnPress: false,
+                dismissMode: "back",
             },
         });
     };

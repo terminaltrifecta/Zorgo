@@ -1,33 +1,9 @@
-export {
-	calculateOrderSubtotal,
-	calculateOrderTotal,
-	calculateItemPrice,
-	aggergateCharges,
-	getBestPromoDiscount,
-	calculatePromoDiscount,
-	type AppliedItemPromotionDiscount,
-	classifyPromotion,
-	type PromotionClass,
-	TAX_RATE,
-	SERVICE_FEE_RATE,
-	calculateDisplayTotalBeforeTip,
-} from "./priceUtils";
+export * from "./priceUtils";
 export * from "./supabase";
 
-export {
-	getOrder,
-	getOrderCharges,
-	getOrderMethod,
-	getOrCreateCustomerID as resolveCustomerId,
-	insertOrderItems,
-	createOrderItemFromVariant,
-	isOrderItemValid,
-	getRuleSelectionMessage,
-	toggleRuleSelection,
-	toggleOrderItemComponent,
-} from "./orderUtils";
-export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
-export { localDayOrderBounds } from "./ordersTimeRange";
+export * from "./orderUtils";
+export * from "./orderPaymentUtils";
+export * from "./ordersTimeRange";
 export {
 	fitPromosToMenu,
 	getMenu,
@@ -47,16 +23,7 @@ export {
 	type MenuSlugParam,
 } from "./menuSlugs";
 
-export {
-	estimateUnit,
-	estimateServings,
-	listUnits,
-	saveItemRecipe,
-	fetchItemRecipe,
-	fetchZorgoIngredients,
-	fetchLocationIngredients,
-	fetchTrackedComponentIds,
-} from "./inventoryUtils";
+export * from "./inventoryUtils";
 
 export { default as testOrder } from "./testOrder.json";
 export { default as mockSalesResponses } from "./mockSalesResponses.json";
@@ -98,3 +65,14 @@ export {
 	summarizeVisibilityCondition,
 	validateVisibilityConditionDocument,
 } from "./visibilityConditions";
+
+export {
+	getTablesBoundingBox,
+	computeFitViewport,
+	type TablesBoundingBox,
+} from "./tableLayout";
+
+export * from "./visibilityConditions";
+export * from "./customerUtils";
+export * from "./locationUtils";
+export * from "./deviceSettingsUtils";

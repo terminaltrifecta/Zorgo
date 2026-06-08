@@ -82,9 +82,15 @@ Utils live in `packages/zorgo/universal/utils/` or in an app's local `utils/` fo
 - If you must make a utility (or set of them), check if they can sensibly fit into an existing category or if a new one is necessary.
 - Do not export utilities that are only used within another utility file.
 
-### ORGANIZATION SUGGESTIOSN
+### Organizational Improvement Suggestions
 - We are always looking for better ways to do something. If you see that we are not following a best practice or not using a tool that could make our work way easier, suggest this. 
+
 - Be skeptical! We are constantly trying to clean this codebase up from reckless programming, so if you find artifacts that should be imrpoved sometime, ALWAYS suggest that the user makes note of it. If it has a small scope, suggest taking care of it while you're there.
+
+
+### Best practices
+
+Optimize for minimal surface area. Write deep, highly cohesive modules with clean interfaces (preferrably existing interfaces, not custom ones) that handle complex logic internally while remaining widely reusable. Avoid overfitting functions to single use-cases; instead, scan existing code for utilities to reuse or extend..
 
 ## Documentation
 

@@ -1,0 +1,25 @@
+{
+  "embedding_dim": 128,
+  "metadata_dim": 256,
+  "device": "cpu",
+  "recommendation_temperature": 4.0,
+  "item_count": 208,
+  "component_count": 147,
+  "user_count": 1659,
+  "interaction_count": 8682,
+  "fndds_dimension": 63,
+  "pretrain_loss_history": [
+    187.356689453125,
+    186.81777954101562
+  ],
+  "training_loss_history": [
+    23.21272933906574,
+    22.311439394807543,
+    20.92481299543534,
+    20.00427466671558
+  ],
+  "density_loss_history": [
+    311.4463213134323,
+    290.20939931757465
+  ]
+}

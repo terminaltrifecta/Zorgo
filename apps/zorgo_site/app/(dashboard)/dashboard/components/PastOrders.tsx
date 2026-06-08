@@ -9,7 +9,6 @@ import {
 	openOrderPreviewModal,
 } from "@/components/ModalMounter";
 import { getAuthHeaders } from "@zorgo/universal/utils/misc";
-import { useModalStore } from "@zorgo";
 
 const PAGE_SIZE = 10;
 
@@ -17,22 +16,29 @@ const orderTotal = (o: Order) => o.charges.reduce((acc, c) => acc + c.total, 0);
 
 function handleRefund(orderId: number) {
 	openConfirmationModal({
-		title: "Are you sure?",
+		header: "Are you sure?",
 		description:
 			"This will refund all charges for this order. This action cannot be undone.",
-		confirmLabel: "Yes, Refund",
-		onConfirm: async () => {
-			const headers = await getAuthHeaders();
-			const res = await fetch(`${API_BASE_URL}/refund`, {
-				method: "POST",
-				headers,
-				body: JSON.stringify({ orderId }),
-			});
-			if (!res.ok) {
-				const err = await res.json();
-				throw new Error(err.error || `Refund failed: ${res.status}`);
-			}
-			useModalStore.getState().close();
+		confirm: {
+			text: "Yes, Refund",
+			variant: "destructive",
+			dismissMode: "close",
+			handle: async () => {
+				const headers = await getAuthHeaders();
+				const res = await fetch(`${API_BASE_URL}/refund`, {
+					method: "POST",
+					headers,
+					body: JSON.stringify({ orderId }),
+				});
+				if (!res.ok) {
+					const err = await res.json();
+					throw new Error(err.error || `Refund failed: ${res.status}`);
+				}
+			},
+		},
+		reject: {
+			text: "Cancel",
+			dismissMode: "close",
 		},
 	});
 }

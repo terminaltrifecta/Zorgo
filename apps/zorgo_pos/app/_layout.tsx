@@ -53,6 +53,7 @@ export default function RootLayout() {
 							navigationBarHidden: true,
 						}}>
 						<Stack.Screen name="(tabs)" />
+						<Stack.Screen name="customer-catalog" options={{ animation: 'slide_from_right' }} />
 					</Stack>
 					<Mount />
 					<ModalMounter />

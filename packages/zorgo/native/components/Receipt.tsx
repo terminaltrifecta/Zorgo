@@ -86,7 +86,7 @@ export default function Receipt({
 										: "font-normal",
 									"text-black",
 								].join(" ")}>
-								{order.order_id}
+								{order.order_code ?? order.order_id}
 							</Text>
 						)}
 						{order.items.some(i => i.status === "removed") && (
