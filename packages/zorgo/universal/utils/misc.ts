@@ -103,5 +103,5 @@ export function getRandomColor(str: string): string {
     // Use bitwise absolute value to handle negative hash results smoothly
     const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
     
-    return _RANDOM_COLOR_PALETTE[index];
+    return _RANDOM_COLOR_PALETTE[index]!;
 }
