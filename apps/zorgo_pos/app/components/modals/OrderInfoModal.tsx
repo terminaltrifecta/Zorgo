@@ -214,13 +214,13 @@ export function OrderInfoContent({ order }: { order: Order }) {
                 </View>
 
                 <OrderDetailHeaderButton
-                    onPress={() => autoPrintOrder(order)}
+                    onPress={() => printCustomerReceipt(order)}
                     icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
                     label="Customer"
                     height={contentHeight}
                 />
                 <OrderDetailHeaderButton
-                    onPress={() => printCustomerReceipt(order)}
+                    onPress={() => autoPrintOrder(order)}
                     icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
                     label="Kitchen"
                     height={contentHeight}

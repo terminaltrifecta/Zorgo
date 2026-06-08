@@ -1,4 +1,5 @@
 import { OutboundMessage } from "./messagingSchemas";
+import type { ReceiptConfig } from "./schemas";
 
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
@@ -878,11 +879,12 @@ export interface Printer {
 
 export interface PrinterInfoProperty {
 	name: string;
-	type: 'boolean' | 'number' | 'number_array' | 'readonly' | 'object';
+	type: 'boolean' | 'number' | 'number_array' | 'readonly' | 'object' | 'select';
 	value: any | null;
 	min?: number;
 	max?: number;
 	step?: number;
+	options?: string[];
 }
 
 
@@ -891,8 +893,7 @@ export interface PrinterInfo {
 	acceptsAutoPrint: PrinterInfoProperty;
 	acceptsManualPrint: PrinterInfoProperty;
 	acceptedCategoryIds: PrinterInfoProperty;
-	isRegisterPrinter: PrinterInfoProperty;
-	isKitchenPrinter: PrinterInfoProperty;
+	receiptType: PrinterInfoProperty;
 	isConnnected: PrinterInfoProperty;
 	dpi: PrinterInfoProperty;
 	verticalScale: PrinterInfoProperty;
@@ -908,8 +909,7 @@ export interface PrinterInfo {
 export type PersistedPrinterConfig = Pick<PrinterInfo,
 	| "acceptsAutoPrint"
 	| "acceptsManualPrint"
-	| "isRegisterPrinter"
-	| "isKitchenPrinter"
+	| "receiptType"
 	| "dpi"
 	| "verticalScale"
 	| "threshold"
@@ -945,41 +945,6 @@ export interface PastSessionDetails {
 	charges: Charge[];
 }
 
-export interface ReceiptStyle {
-	body: {
-		show_prices: boolean;
-		compact_view: boolean;
-		show_modifiers: boolean;
-		show_item_notes: boolean;
-	},
-	footer: {
-		show_tax: boolean;
-		show_tip: boolean;
-		show_service_fee: boolean;
-
-		custom_message: string;
-
-		show_subtotal: boolean;
-		show_grand_total: boolean;
-
-		show_suggested_tips: boolean;
-		suggested_tip_percentages: number[];
-	},
-	global: {
-		font_family: string;
-		base_font_size: "small" | "medium" | "large";
-		text_alignment: string; // left middle or right
-		// should probably add global boldness values
-	},
-	header: {
-		show_logo: boolean;
-		show_time_info: boolean;
-		show_order_number: boolean;
-		order_number_style: string;
-		show_customer_name: boolean;
-	}
-}
-
 // output of processor. one job corresponds to one printer.
 export interface PrintJob {
 	id: string; // generated on object init
@@ -991,7 +956,7 @@ export interface PrintJob {
 
 	// properties for a receipt being processed. does not apply to actions.
 	uri?: string;
-	receiptStyle?: ReceiptStyle;
+	receiptStyle?: ReceiptConfig;
 	componentLayoutCompleted?: boolean;
 }
 
