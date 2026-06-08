@@ -30,23 +30,39 @@ except ImportError:
 
 
 EMBEDDING_DIM = 128
+DEFAULT_RECOMMENDATION_TEMPERATURE_128 = 4.0
 
 
 def build_model_config_128(
     *,
     metadata_dim: int = DEFAULT_METADATA_DIM,
     device: str = "auto",
+    recommendation_temperature: float = DEFAULT_RECOMMENDATION_TEMPERATURE_128,
 ) -> ModelConfig:
     return ModelConfig(
         embedding_dim=EMBEDDING_DIM,
         metadata_dim=metadata_dim,
         device=str(resolve_device(device)),
         enable_density=True,
+        recommendation_temperature=recommendation_temperature,
     )
 
 
-def create_model_128(training_data, *, metadata_dim: int = DEFAULT_METADATA_DIM, device: str = "auto"):
-    return create_model(training_data, build_model_config_128(metadata_dim=metadata_dim, device=device))
+def create_model_128(
+    training_data,
+    *,
+    metadata_dim: int = DEFAULT_METADATA_DIM,
+    device: str = "auto",
+    recommendation_temperature: float = DEFAULT_RECOMMENDATION_TEMPERATURE_128,
+):
+    return create_model(
+        training_data,
+        build_model_config_128(
+            metadata_dim=metadata_dim,
+            device=device,
+            recommendation_temperature=recommendation_temperature,
+        ),
+    )
 
 
 def recommend_items_128(model, training_data, *, user_key: str, top_k: int = 10, candidate_item_ids: Sequence[int] | None = None):
@@ -61,4 +77,3 @@ def recommend_items_128(model, training_data, *, user_key: str, top_k: int = 10,
 
 def recommend_component_edits_128(model, training_data, *, user_key: str, item_id: int, top_k: int = 5):
     return recommend_component_edits(model, training_data, user_key=user_key, item_id=item_id, top_k=top_k)
-
