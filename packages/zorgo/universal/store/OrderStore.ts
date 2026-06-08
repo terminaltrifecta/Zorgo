@@ -5,8 +5,6 @@ import {
 	addMinutes,
 	differenceInMinutes,
 	endOfDay,
-	isValid,
-	parseISO,
 	startOfDay,
 } from "date-fns";
 import { immer } from "zustand/middleware/immer";
@@ -28,6 +26,7 @@ import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
+import { mapOrderRow } from '../utils/orderUtils';
 
 export interface OrderModificationHighlight { at: number; newItemIds: number[] }
 

@@ -45,6 +45,8 @@ import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
 import { healthRouter } from "./health";
+import { ZodError } from "zod";
+import customersRoute from "./routes/customers";
 import { devMiddleware } from "./middleware/dev";
 
 const app = express();
@@ -138,6 +140,7 @@ app.use("/component-recommendations", authMiddleware, componentRecommendationsRo
 app.use("/simultaneous-suggestions-and-component-edits", authMiddleware, simultaneousRecommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
 app.use("/pos-payment-failures", authMiddleware, posPaymentFailuresRoute);
+app.use("/customers", authMiddleware, customersRoute);
 app.use("/diagnostics", diagnosticsRoute);
 
 // dev only routes
@@ -197,13 +200,16 @@ app.use(
 		res: express.Response,
 		next: express.NextFunction,
 	) => {
+		if (error instanceof ZodError) {
+			res.status(400).json({ error: error.flatten() });
+			return;
+		}
 		console.error("❌ Server error:", error);
 		res.status(500).json({
-			error: "Internal server error",
-			message:
+			error:
 				process.env.NODE_ENV === "development"
-					? error.message
-					: "Something went wrong",
+					? error?.message ?? "Internal server error"
+					: "Internal server error",
 		});
 	},
 );

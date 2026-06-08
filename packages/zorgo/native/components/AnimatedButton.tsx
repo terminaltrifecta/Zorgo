@@ -19,6 +19,8 @@ export interface AnimatedButtonProps {
     innerStyle?: ViewStyle;
     toggled?: boolean;
     text?: string;
+    /** When true, blocks all gestures and dims the button to 40% opacity. */
+    disabled?: boolean;
 }
 
 const PRESSED_BG = "rgb(147, 51, 234)";
@@ -37,17 +39,24 @@ export default function AnimatedButton({
     innerStyle,
     toggled = false,
     text,
+    disabled = false,
 }: AnimatedButtonProps) {
     const scale = useSharedValue(toggled ? TOGGLED_SCALE : 1);
     const opacity = useSharedValue(1);
     const isToggled = useSharedValue(toggled);
+    const isDisabled = useSharedValue(disabled);
 
     useEffect(() => {
         isToggled.value = toggled;
         scale.value = withSpring(toggled ? TOGGLED_SCALE : 1, SPRING_RETURN);
     }, [toggled]);
 
+    useEffect(() => {
+        isDisabled.value = disabled;
+    }, [disabled]);
+
     const tap = Gesture.Tap()
+        .enabled(!disabled)
         .onBegin(() => {
             "worklet";
             scale.value = withSpring(PRESS_SCALE, SPRING_PRESS);
@@ -66,7 +75,7 @@ export default function AnimatedButton({
 
     const animatedStyle = useAnimatedStyle(() => ({
         transform: [{ scale: scale.value }],
-        opacity: opacity.value,
+        opacity: isDisabled.value ? 0.4 : opacity.value,
     }));
 
     // NativeWind className on Reanimated's Animated.View often does not drive layout

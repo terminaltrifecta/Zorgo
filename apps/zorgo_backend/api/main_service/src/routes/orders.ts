@@ -1,10 +1,14 @@
 import express from "express";
+import { z } from "zod";
 import {
 	Order,
 	OrderItem,
+	ORDER_STORE_CONSTANTS,
 	getOrder,
-	resolveCustomerId,
+	mapOrderRow,
 	insertOrderItems,
+	getCustomer,
+	getSiblingLocations,
 } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import {
@@ -15,8 +19,48 @@ import {
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
 import { refundChargeWithAmount } from "./refund";
+import { getLocationsForFranchise } from "@zorgo/universal";
 
 const router = express.Router();
+
+// ── GET / ─────────────────────────────────────────────────────────────────────
+// Returns recent orders for a customer, scoped to the caller's franchise.
+const GetOrdersSchema = z.object({
+	customerId: z.coerce.number().int().positive(),
+	franchiseId: z.coerce.number().int().positive(),
+	limit: z.coerce.number().int().min(1).max(50).default(3),
+});
+
+router.get(
+	"/",
+	async (req, res) => {
+		const { customerId, franchiseId, limit } = GetOrdersSchema.parse(req.query);
+		const auth = req.auth;
+
+		if (!auth.franchiseIds.includes(franchiseId)) {
+			res.status(403).json({ error: "Franchise not accessible" });
+			return;
+		}
+
+		const locationIds = await getLocationsForFranchise(franchiseId);
+		if (locationIds.length === 0) {
+			res.json({ orders: [] });
+			return;
+		}
+
+		const { data, error } = await supabase
+			.from("orders")
+			.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
+			.eq("customer_id", customerId)
+			.in("location_id", locationIds)
+			.order("time_placed", { ascending: false })
+			.limit(limit);
+
+		if (error) throw error;
+
+		res.json({ orders: (data ?? []).map(mapOrderRow) });
+	},
+);
 
 function setCors(res: express.Response) {
 	res.setHeader("Access-Control-Allow-Origin", "*");
@@ -69,7 +113,9 @@ async function processCardRefund(
 	refundAmount: number,
 ): Promise<void> {
 	let remaining = refundAmount;
-	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
+	const stripeAccountId = await getStripeAccountIdForLocation(
+		order.location_id,
+	);
 	const refundableCharges = getSettledCharges(order)
 		.filter((charge) => charge.payment_method !== "cash" && !!charge.charge_id)
 		.sort(
@@ -138,8 +184,15 @@ function selectionKey(rules: OrderItem["selections"]): string {
 			.map((r) => ({
 				rule_id: r.rule_id,
 				selections: [...(r.selections ?? [])]
-					.sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`))
-					.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge })),
+					.sort((a, b) =>
+						`${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`),
+					)
+					.map((s) => ({
+						type: s.type,
+						id: s.id,
+						quantity: s.quantity,
+						upcharge: s.upcharge,
+					})),
 			}))
 			.sort((a, b) => a.rule_id - b.rule_id),
 	);
@@ -151,13 +204,35 @@ function dbSelectionKey(
 	selectedComponents: any[],
 ): string {
 	const combined = [
-		...selectedItems.map((r) => ({ type: "item", id: r.item_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
-		...selectedComponents.map((r) => ({ type: "component", id: r.component_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
+		...selectedItems.map((r) => ({
+			type: "item",
+			id: r.item_id,
+			quantity: r.quantity,
+			upcharge: r.upcharge_price,
+			rule_id: r.rule_id,
+		})),
+		...selectedComponents.map((r) => ({
+			type: "component",
+			id: r.component_id,
+			quantity: r.quantity,
+			upcharge: r.upcharge_price,
+			rule_id: r.rule_id,
+		})),
 	];
 	return JSON.stringify(
 		combined
-			.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge, rule_id: s.rule_id }))
-			.sort((a, b) => `${a.rule_id}:${a.type}:${a.id}`.localeCompare(`${b.rule_id}:${b.type}:${b.id}`)),
+			.map((s) => ({
+				type: s.type,
+				id: s.id,
+				quantity: s.quantity,
+				upcharge: s.upcharge,
+				rule_id: s.rule_id,
+			}))
+			.sort((a, b) =>
+				`${a.rule_id}:${a.type}:${a.id}`.localeCompare(
+					`${b.rule_id}:${b.type}:${b.id}`,
+				),
+			),
 	);
 }
 
@@ -176,8 +251,13 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 		if (!incomingOrder) {
 			return res.status(400).json({ error: "Missing order payload." });
 		}
-		if (!Array.isArray(incomingOrder.items) || incomingOrder.items.length === 0) {
-			return res.status(400).json({ error: "Modified order must contain at least one item." });
+		if (
+			!Array.isArray(incomingOrder.items) ||
+			incomingOrder.items.length === 0
+		) {
+			return res
+				.status(400)
+				.json({ error: "Modified order must contain at least one item." });
 		}
 
 		const existingOrder = await getOrder(orderId, supabase);
@@ -185,31 +265,54 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 			return res.status(404).json({ error: "Order not found" });
 		}
 		if (existingOrder.method_id !== 3) {
-			return res.status(400).json({ error: "Only POS orders can be modified." });
+			return res
+				.status(400)
+				.json({ error: "Only POS orders can be modified." });
 		}
 		if (!(req as any).auth.locationIds.includes(existingOrder.location_id)) {
-			return res.status(403).json({ error: "Unauthorized to modify this order" });
+			return res
+				.status(403)
+				.json({ error: "Unauthorized to modify this order" });
 		}
 
-		const computedTotals = await calculateOrderTotal(incomingOrder, 0.06, supabase);
-		const normalizedOrder = normalizeEditedOrder(orderId, existingOrder, incomingOrder, computedTotals);
+		const computedTotals = await calculateOrderTotal(
+			incomingOrder,
+			0.06,
+			supabase,
+		);
+		const normalizedOrder = normalizeEditedOrder(
+			orderId,
+			existingOrder,
+			incomingOrder,
+			computedTotals,
+		);
 
 		// ── Diff computation ──────────────────────────────────────────────────────
 
 		const incomingWithId = incomingOrder.items.filter((i) => i.order_item_id);
-		const incomingWithoutId = incomingOrder.items.filter((i) => !i.order_item_id);
-		const incomingKeptIds = new Set(incomingWithId.map((i) => i.order_item_id!));
+		const incomingWithoutId = incomingOrder.items.filter(
+			(i) => !i.order_item_id,
+		);
+		const incomingKeptIds = new Set(
+			incomingWithId.map((i) => i.order_item_id!),
+		);
 
 		// Items in existing order that aren't in the incoming list are "removed"
 		const removedItems: OrderItem[] = (existingOrder.items ?? []).filter(
-			(i) => i.status !== "removed" && i.order_item_id && !incomingKeptIds.has(i.order_item_id!),
+			(i) =>
+				i.status !== "removed" &&
+				i.order_item_id &&
+				!incomingKeptIds.has(i.order_item_id!),
 		);
 		const removedIds = removedItems.map((i) => i.order_item_id!);
 
 		// Fetch current junction rows for all kept items so we can detect changes
-		const existingSelections = incomingWithId.length > 0
-			? await fetchExistingSelections(incomingWithId.map((i) => i.order_item_id!))
-			: { selectedItems: new Map(), selectedComponents: new Map() };
+		const existingSelections =
+			incomingWithId.length > 0
+				? await fetchExistingSelections(
+						incomingWithId.map((i) => i.order_item_id!),
+					)
+				: { selectedItems: new Map(), selectedComponents: new Map() };
 
 		const modifiedItems: OrderItem[] = [];
 		const keptItems: OrderItem[] = [];
@@ -227,16 +330,22 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 			} else {
 				// Build annotated diff item with all selections, changed ones flagged
 				const existingByKey = new Map<string, any>();
-				for (const s of dbSItems) existingByKey.set(`item:${s.rule_id}:${s.item_id}`, s);
-				for (const s of dbSComps) existingByKey.set(`component:${s.rule_id}:${s.component_id}`, s);
+				for (const s of dbSItems)
+					existingByKey.set(`item:${s.rule_id}:${s.item_id}`, s);
+				for (const s of dbSComps)
+					existingByKey.set(`component:${s.rule_id}:${s.component_id}`, s);
 
-				const annotatedSelections = (incomingItem.selections ?? []).map((rule) => ({
-					...rule,
-					selections: rule.selections.map((sel) => {
-						const key = `${sel.type}:${rule.rule_id}:${sel.id}`;
-						return existingByKey.has(key) ? sel : { ...sel, status: "added" as const };
+				const annotatedSelections = (incomingItem.selections ?? []).map(
+					(rule) => ({
+						...rule,
+						selections: rule.selections.map((sel) => {
+							const key = `${sel.type}:${rule.rule_id}:${sel.id}`;
+							return existingByKey.has(key)
+								? sel
+								: { ...sel, status: "added" as const };
+						}),
 					}),
-				}));
+				);
 
 				// Mark selections that were in DB but not in incoming as "removed"
 				const incomingKeys = new Set(
@@ -247,34 +356,79 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 				for (const s of dbSItems) {
 					const key = `item:${s.rule_id}:${s.item_id}`;
 					if (!incomingKeys.has(key)) {
-						const existingRule = annotatedSelections.find((r) => r.rule_id === s.rule_id);
+						const existingRule = annotatedSelections.find(
+							(r) => r.rule_id === s.rule_id,
+						);
 						if (existingRule) {
-							existingRule.selections.push({ type: "item", id: s.item_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" });
+							existingRule.selections.push({
+								type: "item",
+								id: s.item_id,
+								quantity: s.quantity,
+								upcharge: s.upcharge_price,
+								name: "",
+								status: "removed",
+							});
 						} else {
-							annotatedSelections.push({ rule_id: s.rule_id, selections: [{ type: "item", id: s.item_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" }] });
+							annotatedSelections.push({
+								rule_id: s.rule_id,
+								selections: [
+									{
+										type: "item",
+										id: s.item_id,
+										quantity: s.quantity,
+										upcharge: s.upcharge_price,
+										name: "",
+										status: "removed",
+									},
+								],
+							});
 						}
 					}
 				}
 				for (const s of dbSComps) {
 					const key = `component:${s.rule_id}:${s.component_id}`;
 					if (!incomingKeys.has(key)) {
-						const existingRule = annotatedSelections.find((r) => r.rule_id === s.rule_id);
+						const existingRule = annotatedSelections.find(
+							(r) => r.rule_id === s.rule_id,
+						);
 						if (existingRule) {
-							existingRule.selections.push({ type: "component", id: s.component_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" });
+							existingRule.selections.push({
+								type: "component",
+								id: s.component_id,
+								quantity: s.quantity,
+								upcharge: s.upcharge_price,
+								name: "",
+								status: "removed",
+							});
 						} else {
-							annotatedSelections.push({ rule_id: s.rule_id, selections: [{ type: "component", id: s.component_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" }] });
+							annotatedSelections.push({
+								rule_id: s.rule_id,
+								selections: [
+									{
+										type: "component",
+										id: s.component_id,
+										quantity: s.quantity,
+										upcharge: s.upcharge_price,
+										name: "",
+										status: "removed",
+									},
+								],
+							});
 						}
 					}
 				}
 
-				modifiedItems.push({ ...incomingItem, status: "modified", selections: annotatedSelections });
+				modifiedItems.push({
+					...incomingItem,
+					status: "modified",
+					selections: annotatedSelections,
+				});
 			}
 		}
 
 		// ── DB writes ─────────────────────────────────────────────────────────────
 
-		const customerId = await resolveCustomerId(normalizedOrder, supabase);
-
+		const customerId = await getCustomer(normalizedOrder.customer.phone);
 		const settledCharges = getSettledCharges(existingOrder);
 		const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
 		const nextOrderStatus =
@@ -290,7 +444,10 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 				customer_id: customerId,
 				order_type_id: normalizedOrder.type_id,
 				order_method: existingOrder.method_id,
-				time_requested: toDbTimeRequested(normalizedOrder.time_requested, new Date(existingOrder.time_placed)),
+				time_requested: toDbTimeRequested(
+					normalizedOrder.time_requested,
+					new Date(existingOrder.time_placed),
+				),
 				subtotal: computedTotals.subtotal,
 				total: computedTotals.total,
 				tax: computedTotals.tax,
@@ -304,8 +461,11 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 			.throwOnError();
 
 		if (removedIds.length > 0) {
-			await supabase.from("order_items").update({ status: "removed" })
-				.in("order_item_id", removedIds).throwOnError();
+			await supabase
+				.from("order_items")
+				.update({ status: "removed" })
+				.in("order_item_id", removedIds)
+				.throwOnError();
 		}
 
 		// Insert brand-new items
@@ -317,8 +477,16 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 		for (const modItem of modifiedItems) {
 			const oid = modItem.order_item_id!;
 			await Promise.all([
-				supabase.from("order_item_selected_items").delete().eq("order_item_id", oid).throwOnError(),
-				supabase.from("order_item_selected_components").delete().eq("order_item_id", oid).throwOnError(),
+				supabase
+					.from("order_item_selected_items")
+					.delete()
+					.eq("order_item_id", oid)
+					.throwOnError(),
+				supabase
+					.from("order_item_selected_components")
+					.delete()
+					.eq("order_item_id", oid)
+					.throwOnError(),
 			]);
 			// Re-insert using only the non-removed selections (the real desired state)
 			const cleanSelections = (modItem.selections ?? []).map((r) => ({
@@ -331,15 +499,37 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 			for (const rule of cleanSelections) {
 				for (const sel of rule.selections) {
 					if (sel.type === "item") {
-						selectedItems.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, item_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge });
+						selectedItems.push({
+							order_item_id: oid,
+							rule_id: rule.rule_id ?? 0,
+							item_id: sel.id,
+							quantity: sel.quantity,
+							upcharge_price: sel.upcharge,
+						});
 					} else {
-						selectedComponents.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, component_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge });
+						selectedComponents.push({
+							order_item_id: oid,
+							rule_id: rule.rule_id ?? 0,
+							component_id: sel.id,
+							quantity: sel.quantity,
+							upcharge_price: sel.upcharge,
+						});
 					}
 				}
 			}
 			await Promise.all([
-				selectedItems.length > 0 ? supabase.from("order_item_selected_items").insert(selectedItems).throwOnError() : Promise.resolve(),
-				selectedComponents.length > 0 ? supabase.from("order_item_selected_components").insert(selectedComponents).throwOnError() : Promise.resolve(),
+				selectedItems.length > 0
+					? supabase
+							.from("order_item_selected_items")
+							.insert(selectedItems)
+							.throwOnError()
+					: Promise.resolve(),
+				selectedComponents.length > 0
+					? supabase
+							.from("order_item_selected_components")
+							.insert(selectedComponents)
+							.throwOnError()
+					: Promise.resolve(),
 			]);
 		}
 
@@ -348,7 +538,10 @@ router.post("/:orderId/modify", async (req: any, res: any) => {
 			(c) => c.payment_method !== "cash" && !!c.charge_id,
 		);
 		if (computedTotals.total < amountAlreadyPaid && hasCardSettlement) {
-			await processCardRefund(existingOrder, amountAlreadyPaid - computedTotals.total);
+			await processCardRefund(
+				existingOrder,
+				amountAlreadyPaid - computedTotals.total,
+			);
 		}
 
 		// ── Build response ────────────────────────────────────────────────────────
@@ -403,7 +596,8 @@ router.post("/:orderId/void", async (req: any, res: any) => {
 		const settledCharges = getSettledCharges(existingOrder);
 		if (settledCharges.length > 0) {
 			return res.status(400).json({
-				error: "Cannot void an order with settled payments. Issue a refund first.",
+				error:
+					"Cannot void an order with settled payments. Issue a refund first.",
 			});
 		}
 

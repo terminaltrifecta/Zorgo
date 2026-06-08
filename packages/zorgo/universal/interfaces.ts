@@ -380,7 +380,7 @@ export interface MarketingConsent {
 export interface Customer {
 	customer_id?: number;
 	first_name: string;
-	last_name: string;
+	last_name?: string;
 	phone: string;
 	email?: string;
 	// Compatibility input field while checkout still uses a single opt-in control.
@@ -395,10 +395,12 @@ export interface OrderMeta {
 	is_third_party?: boolean;
 	source?: string;
 	tags?: string[];
+	name_override?: string;
 }
 
 export interface Order {
 	order_id: number;
+	order_code?: string;
 	customer: Customer;
 	location_id: number;
 	method_id: number; // kiosk, pos, etc

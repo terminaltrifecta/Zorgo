@@ -41,7 +41,6 @@ interface CartState {
 	) => void;
 
 	setCustomer: (customer: Customer) => void;
-	getCustomer: (phone: string) => Promise<Customer | null>;
 	createCustomer: () => Promise<Customer | null>;
 
 	setLocationId: (location_id: number) => void;
@@ -65,6 +64,8 @@ interface CartState {
 	setTip: (tip: number) => void;
 
 	getAnonCustomer: () => Customer;
+	/** Replaces the entire workingOrder. Consumer is responsible for merging any fields to preserve. */
+	setCart: (order: Order) => void;
 
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
@@ -202,25 +203,6 @@ const useCartStore = create<CartState>()(
 						state.workingOrder.customer = customer;
 					}),
 
-				// used to check if a customer exists
-				getCustomer: async (phone: string) => {
-					const { data, error } = await supabase
-						.from("customers")
-						.select("*")
-						.eq("phone_number", phone)
-						.limit(1)
-						.single();
-					if (error) {
-						console.log("Error fetching customer:", error);
-						LogStore.getState().error(
-							"[Cart] Customer lookup failed: " + error.message,
-						);
-						return null;
-					}
-
-					return data as Customer;
-				},
-
 				getAnonCustomer: () => {
 					const anon: Customer = {
 						customer_id: 0,
@@ -230,6 +212,11 @@ const useCartStore = create<CartState>()(
 					};
 					return anon;
 				},
+
+				setCart: (order: Order) =>
+					set((state) => {
+						state.workingOrder = order;
+					}),
 
 				// used to create a new customer
 				createCustomer: async () => {

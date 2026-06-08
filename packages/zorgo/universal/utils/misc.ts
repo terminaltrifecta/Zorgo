@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../constants";
 import { supabase } from "./supabase";
 
 /** Format phone for Stripe billing details: +1 for US 10-digit, + prefix for 11-digit */
@@ -16,6 +17,19 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
 			Authorization: `Bearer ${data.session.access_token}`,
 		}),
 	};
+}
+
+/**
+ * Authenticated fetch wrapper for the Zorgo API.
+ * Injects the Supabase JWT as a Bearer token. Content-Type and body are
+ * the caller's responsibility — this wrapper only handles auth.
+ */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+	const headers = await getAuthHeaders();
+	return fetch(`${API_BASE_URL}${path}`, {
+		...init,
+		headers: { ...headers, ...(init.headers as Record<string, string>) },
+	});
 }
 
 export function getStorage() {
@@ -51,4 +65,16 @@ export function getStorage() {
 
 export function csvFormat(array: any[]): string {
 	return `(${array.join(",")})`;
+}
+
+const _RANDOM_COLOR_PALETTE = ['#0097a7','#c0392b','#2e7d32','#d35400','#7b1fa2','#1565c0'] as const;
+
+/**
+ * Deterministically picks a display color from a fixed palette based on any input string.
+ * Same string always maps to the same color. Useful for avatar backgrounds.
+ */
+export function getRandomColor(str: string): string {
+	let h = 0;
+	for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+	return _RANDOM_COLOR_PALETTE[h % _RANDOM_COLOR_PALETTE.length];
 }

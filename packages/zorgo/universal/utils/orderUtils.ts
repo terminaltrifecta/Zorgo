@@ -15,6 +15,9 @@ import {
 	RuleItem,
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
+import { isValid, parseISO } from 'date-fns';
+import { ORDER_STORE_CONSTANTS } from '../constants';
+import { apiFetch } from './misc';
 
 // ─── Shared order-processing helpers ───────────────────────────────────────
 
@@ -696,4 +699,167 @@ export function groupSelectionsByName(item: OrderItem): Record<string, string> {
 		},
 		{},
 	);
+}
+
+// ─── Order row mapping helpers (shared with OrderStore) ────────────────────
+
+/** Converts various date formats to Date, or undefined if invalid. */
+export function toDate(dateValue: any): Date | undefined {
+	const parsedDate =
+		dateValue instanceof Date
+			? dateValue
+			: typeof dateValue === 'string'
+				? parseISO(dateValue)
+				: new Date(dateValue);
+	return isValid(parsedDate) ? parsedDate : undefined;
+}
+
+/** Groups flat selection rows by rule_id + group_name. */
+function groupRuleSelections(
+	selectionRows: any[] = [],
+	type: 'component' | 'item',
+): RuleSelection[] {
+	const grouped: Record<string, RuleSelection> = {};
+	selectionRows.forEach((selectionRow) => {
+		const key = `${selectionRow.rule_id ?? 0}:${selectionRow.item_rules?.group_name ?? ''}`;
+		if (!grouped[key]) {
+			grouped[key] = {
+				rule_id: selectionRow.rule_id ?? 0,
+				group_name: selectionRow.item_rules?.group_name ?? '',
+				selections: [],
+			};
+		}
+
+		const selectionData =
+			type === 'component' ? selectionRow.components : selectionRow.items;
+		if (Array.isArray(selectionData)) {
+			grouped[key].selections.push(
+				...selectionData.map((selection: any) => ({
+					type,
+					id: selection.id ?? selection.item_id,
+					quantity: selection.quantity,
+					name: selection.name,
+					upcharge: selection.upcharge,
+				})),
+			);
+		} else if (selectionData && typeof selectionData === 'object') {
+			grouped[key].selections.push({
+				type,
+				id:
+					type === 'component'
+						? (selectionData.id ?? selectionRow.component_id)
+						: (selectionData.item_id ??
+							selectionRow.item_id ??
+							selectionData.id),
+				quantity: selectionRow.quantity ?? 1,
+				name: selectionData.name ?? '',
+				upcharge: selectionRow.upcharge_price ?? 0,
+			} as Selection);
+		}
+	});
+	return Object.values(grouped);
+}
+
+/** Maps a joined order_items row (from ORDER_SELECT) to an OrderItem. */
+export function mapOrderItem(orderItemRow: any): OrderItem {
+	const itemData = Array.isArray(orderItemRow.items)
+		? orderItemRow.items[0]
+		: orderItemRow.items;
+	const baseItems = Array.isArray(itemData?.base_items)
+		? itemData?.base_items[0]
+		: itemData?.base_items;
+	const categories = Array.isArray(baseItems?.categories)
+		? baseItems?.categories[0]
+		: baseItems?.categories;
+
+	const removedComponents = (orderItemRow.order_item_components || [])
+		.filter((component: any) => component.quantity_servings === 0)
+		.map(
+			(component: any) =>
+				({
+					id: component.component_id,
+					quantity_servings: 0,
+					is_base: component.is_base,
+					name: 'No ' + (component.components?.name ?? component.name ?? ''),
+				}) as OrderComponent,
+		);
+
+	return {
+		order_item_id: orderItemRow.order_item_id,
+		item_id: orderItemRow.item_id,
+		status: orderItemRow.status ?? undefined,
+		name: itemData?.name || '',
+		price: orderItemRow.price_at_order || itemData?.price,
+		quantity: orderItemRow.quantity,
+		base_item_id: itemData.base_items.base_item_id,
+		comments: orderItemRow.comments,
+		category_id: categories?.category_id,
+		category_name: categories?.name,
+		is_catering: categories?.is_catering ?? false,
+		applied_promo_id: orderItemRow.applied_promo_id ?? undefined,
+		discount_amount: orderItemRow.discount_amount ?? 0,
+		components: removedComponents,
+		selections: [
+			...groupRuleSelections(orderItemRow.order_item_selected_components, 'component'),
+			...groupRuleSelections(orderItemRow.order_item_selected_items, 'item'),
+		],
+	} as OrderItem;
+}
+
+/** Maps a joined orders row (from ORDER_SELECT) to an Order. */
+export function mapOrderRow(orderRow: any): Order {
+	const customer = orderRow.customers;
+	const placedAt = orderRow.time_placed;
+	const items = (orderRow.order_items || []).map(mapOrderItem);
+	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
+
+	return {
+		order_id: orderRow.order_id,
+		customer: {
+			customer_id: customer?.customer_id,
+			first_name: customer?.first_name || '',
+			last_name: customer?.last_name || '',
+			phone: customer?.phone_number?.toString() || '',
+			email: customer?.email,
+		},
+		location_id: orderRow.location_id,
+		method_id: orderRow.order_method,
+		type_id: orderRow.order_type_id,
+		time_placed: placedAt ?? new Date(),
+		time_requested: orderRow.time_requested,
+		order_status: orderRow.order_status ?? 0,
+		subtotal: orderRow.subtotal ?? undefined,
+		total: orderRow.total ?? undefined,
+		tax: orderRow.tax ?? undefined,
+		service_fee: orderRow.service_fee ?? undefined,
+		discount: orderRow.discount ?? undefined,
+		items,
+		promo_code: orderRow.promo_code,
+		charges,
+		revision: orderRow.revision ?? 1,
+		updated_at: orderRow.updated_at ?? undefined,
+		table_number: orderRow.table_number ?? undefined,
+	};
+}
+
+/**
+ * Fetches recent orders for a customer via the backend API.
+ * Scoped to the authenticated device's franchise by the server.
+ * Returns an empty array on error.
+ */
+export async function getCustomerOrders(
+	customerId: number,
+	options: { franchiseId: number; limit?: number },
+): Promise<Order[]> {
+	const params = new URLSearchParams({
+		customerId: String(customerId),
+		franchiseId: String(options.franchiseId),
+	});
+	if (options.limit != null) params.set("limit", String(options.limit));
+
+	const res = await apiFetch(`/orders?${params}`);
+	if (!res.ok) return [];
+
+	const data: { orders: Order[] } = await res.json();
+	return data.orders ?? [];
 }

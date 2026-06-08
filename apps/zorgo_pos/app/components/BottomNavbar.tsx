@@ -10,7 +10,7 @@ import {
 	Alert,
 	type ViewStyle,
 } from "react-native";
-import { router, usePathname } from "expo-router";
+import { router, usePathname, type Href } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { twMerge } from "tailwind-merge";
 import {
@@ -34,15 +34,17 @@ import useCashStore from "@zorgo/native/store/CashStore";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useIsDefaultFilters, useOrderFilters } from "../hooks/useOrderFilters";
 import {
-	openPhoneInputModal,
+	openConfirmationModal,
+	openFilterResetPromptModal,
 	openOrderFilterModal,
 	openTableSelectorModal,
 } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
+import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
+import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 import type { Employee } from "@zorgo/universal/interfaces";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
-import ConfirmActionModal from "./modals/ConfirmActionModal";
 
 const NAV_ICON = {
 	color: "white" as const,
@@ -185,6 +187,9 @@ const MenuPageButtons = () => {
 	const workingOrder = CartStore((s) => s.workingOrder);
 	const customer = workingOrder.customer;
 	const editStatus = CartStore((state) => state.status);
+	const requireTableForDineIn = useDeviceSettingsStore(
+		(s) => (s.settings as PosDeviceSettings | null)?.requireTableForDineIn,
+	);
 	const selectedPromotion = CartStore((state) => state.selectedPromotion);
 	const hasMeaningfulEditChanges = CartStore((state) =>
 		state.hasMeaningfulEditChanges(),
@@ -339,17 +344,12 @@ const MenuPageButtons = () => {
 			setWaitingForDrawerSession(true);
 			return;
 		}
-		// TODO: replace with deviceSettingsStore.settings?.requireTableForDineIn once store is merged
-		const requireTableForDineIn = true;
 		if (requireTableForDineIn && orderTypeId === 1 && !tableDisplay) {
 			openTableSelectorModal(() => void handleAddOrderAndPay());
 			return;
 		}
 		if (!hasCustomer) {
-			openPhoneInputModal((c) => {
-				CartStore.getState().setCustomer(c);
-				void handleAddOrderAndPay();
-			});
+			router.push("/customer-catalog?mode=checkout" as Href);
 			return;
 		}
 		void handleAddOrderAndPay();
@@ -454,6 +454,18 @@ const MenuPageButtons = () => {
 const OrderPageButtons = () => {
 	const isDefault = useIsDefaultFilters();
 	const reset = useOrderFilters((s) => s.reset);
+	const [timerKey, setTimerKey] = useState(0);
+
+	useEffect(() => {
+		if (isDefault) return;
+		const idleTimer = setTimeout(() => {
+			openFilterResetPromptModal({
+				onDismiss: () => setTimerKey((k) => k + 1),
+				onReset: reset,
+			});
+		}, 45_000);
+		return () => clearTimeout(idleTimer);
+	}, [isDefault, timerKey, reset]);
 
 	return (
 		<View className="flex-row items-center justify-end gap-3">
@@ -475,8 +487,6 @@ const OrderPageButtons = () => {
 
 // default buttons regardless of state
 export default function BottomNavbar() {
-	const [discardEditOpen, setDiscardEditOpen] = useState(false);
-	const [pendingPage, setPendingPage] = useState<string | null>(null);
 	const activePage = usePathname();
 	const editStatus = CartStore((state) => state.status);
 	const hasMeaningfulEditChanges = CartStore((state) =>
@@ -491,8 +501,24 @@ export default function BottomNavbar() {
 				hasMeaningfulEditChanges &&
 				page !== "/menu"
 			) {
-				setPendingPage(page);
-				setDiscardEditOpen(true);
+				openConfirmationModal({
+					header: "Discard changes to this modified order?",
+					subtitle: "Changes to this order will be lost.",
+					confirm: {
+						text: "Discard",
+						variant: "destructive",
+						dismissMode: "close",
+						handle: () => {
+							CartStore.getState().cancelEdit(true);
+							router.navigate(page as any);
+						},
+					},
+					reject: {
+						text: "Keep Editing",
+						handle: () => {},
+					},
+					buttonLayout: "row",
+				});
 				return;
 			}
 			if (
@@ -507,27 +533,12 @@ export default function BottomNavbar() {
 		[activePage, editStatus, hasMeaningfulEditChanges],
 	);
 
-	const handleDiscardEditAndNavigate = useCallback(() => {
-		CartStore.getState().cancelEdit(true);
-		setDiscardEditOpen(false);
-		if (pendingPage) {
-			router.navigate(pendingPage as any);
-			setPendingPage(null);
-		}
-	}, [pendingPage]);
-
 	const onMenu = activePage === "/menu";
 	const onHome = activePage === "/";
 	const onInventory = activePage === "/inventory";
 
 	return (
 		<SafeAreaView edges={["bottom"]} className="bg-darkerBg">
-			<ConfirmActionModal
-				open={discardEditOpen}
-				setOpen={setDiscardEditOpen}
-				title="Discard changes to this modified order?"
-				onConfirm={handleDiscardEditAndNavigate}
-			/>
 
 			<View className="px-4 flex-row gap-4 p-3 md:py-6 bg-darkerBg border-t border-faintWhite">
 				<View className="flex-row items-center gap-8 ml-4 shrink-0">
