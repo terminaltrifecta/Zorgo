@@ -1,11 +1,11 @@
-# Railway config-as-code: agent_service (monorepo).
+# Railway config-as-code: zorgo_sales (monorepo).
 # Set service Root Directory to repo root `.` and config path to this file, e.g.
-# `/apps/zorgo_backend/api/agent_service/railway.toml`.
+# `/apps/zorgo_backend/api/zorgo_sales/railway.toml`.
 # Dashboard variables: PORT, NODE_ENV (optional RAILPACK_* overrides; build is set below).
 
 [build]
 builder = "RAILPACK"
-buildCommand = "pnpm turbo run build --filter=agent-service"
+buildCommand = "pnpm turbo run build --filter=zorgo_sales"
 watchPatterns = [
   "/package.json",
   "/pnpm-lock.yaml",
