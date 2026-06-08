@@ -93,8 +93,10 @@ export default function CustomerCatalog() {
 
 	// select phone number field on mount
 	useEffect(() => {
-		phoneRef.current?.focus();
-	}, []);
+		if (phoneRef.current) {
+			phoneRef.current.focus();
+		}
+	}, [phoneRef]);
 
 	const clearSelection = useCallback(() => {
 		setSelected(null);
