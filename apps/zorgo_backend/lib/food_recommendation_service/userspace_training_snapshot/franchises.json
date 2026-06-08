@@ -1,0 +1,68 @@
+[
+  {
+    "franchise_id": 1,
+    "name": "Amigos Street Tacos",
+    "manager_id": "11c5f020-1e84-4018-9168-f175f209f34d",
+    "primary_color": "#6636BF",
+    "accent_color": "#9943E9",
+    "background_color": "#FFFFFF",
+    "text_color": "#1F2937",
+    "design_id": 1,
+    "site_url": "https://amigosstreettacos.net"
+  },
+  {
+    "franchise_id": 2,
+    "name": "Frontera Grill",
+    "manager_id": "11c5f020-1e84-4018-9168-f175f209f34d",
+    "primary_color": "#6636BF",
+    "accent_color": "#9943E9",
+    "background_color": "#FFFFFF",
+    "text_color": "#1F2937",
+    "design_id": 3,
+    "site_url": "https://frontera-grill.com"
+  },
+  {
+    "franchise_id": 9,
+    "name": "Harvard Pasta",
+    "manager_id": "585f61dd-3780-470a-8e19-ae42f89df823",
+    "primary_color": "#6636BF",
+    "accent_color": "#9943E9",
+    "background_color": "#FFFFFF",
+    "text_color": "#1F2937",
+    "design_id": 2,
+    "site_url": null
+  },
+  {
+    "franchise_id": 10,
+    "name": "casey",
+    "manager_id": "585f61dd-3780-470a-8e19-ae42f89df823",
+    "primary_color": "#6636BF",
+    "accent_color": "#9943E9",
+    "background_color": "#FFFFFF",
+    "text_color": "#1F2937",
+    "design_id": 4,
+    "site_url": null
+  },
+  {
+    "franchise_id": 11,
+    "name": "Zorgo Culinary Services",
+    "manager_id": "fd082ac7-92fc-425a-9707-e8af08a9903f",
+    "primary_color": "#6636bf",
+    "accent_color": "#9943E9",
+    "background_color": "#FFFFFF",
+    "text_color": "#1F2937",
+    "design_id": 5,
+    "site_url": null
+  },
+  {
+    "franchise_id": 15,
+    "name": "Zestia Greek Street Food",
+    "manager_id": null,
+    "primary_color": "#6636BF",
+    "accent_color": "#9943E9",
+    "background_color": "#FFFFFF",
+    "text_color": "#1F2937",
+    "design_id": null,
+    "site_url": null
+  }
+]

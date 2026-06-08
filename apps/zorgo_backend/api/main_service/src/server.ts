@@ -35,6 +35,8 @@ import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
+import componentRecommendationsRoute from "./routes/component_rec";
+import simultaneousRecommendationsRoute from "./routes/simultaneous-recommendations";
 import contactRoute from "./routes/contact";
 import inventoryRoute from "./routes/inventory";
 import itemImageRoute from "./routes/item-image";
@@ -109,6 +111,8 @@ app.get("/", (req, res) => {
 			"/refund",
 			"/orders/*",
 			"/recommendations",
+			"/component-recommendations",
+			"/simultaneous-suggestions-and-component-edits",
 			"/contact",
 			"/item-image",
 			"/device-auth/*",
@@ -130,6 +134,8 @@ app.use("/refund", authMiddleware, refundRoute);
 app.use("/inventory", authMiddleware, inventoryRoute);
 app.use("/orders", authMiddleware, ordersRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
+app.use("/component-recommendations", authMiddleware, componentRecommendationsRoute);
+app.use("/simultaneous-suggestions-and-component-edits", authMiddleware, simultaneousRecommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
 app.use("/pos-payment-failures", authMiddleware, posPaymentFailuresRoute);
 app.use("/diagnostics", diagnosticsRoute);
@@ -171,6 +177,8 @@ app.use((req, res) => {
 			"/s/:slug",
 			"/orders/*",
 			"/recommendations",
+			"/component-recommendations",
+			"/simultaneous-suggestions-and-component-edits",
 			"/contact",
 			"/inventory",
 			"/item-image",

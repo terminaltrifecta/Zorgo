@@ -1,0 +1,27 @@
+meta {
+  name: 04 Frontera Customer 809
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/simultaneous-suggestions-and-component-edits
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Zorgo-Api-Key: {{zorgo_api_key}}
+}
+
+body:json {
+  {
+    "customerId": 809,
+    "locationId": 5,
+    "topK": 5,
+    "componentTopK": 3,
+    "currentModificationsByItem": {},
+    "seed": 1004
+  }
+}

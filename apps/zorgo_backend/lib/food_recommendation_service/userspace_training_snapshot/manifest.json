@@ -1,0 +1,42 @@
+{
+  "generated_at_utc": "2026-04-09T23:57:05.627716+00:00",
+  "output_dir": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot",
+  "tables": {
+    "items": {
+      "row_count": 208,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/items.json"
+    },
+    "components": {
+      "row_count": 147,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/components.json"
+    },
+    "base_items": {
+      "row_count": 197,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/base_items.json"
+    },
+    "item_components": {
+      "row_count": 671,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/item_components.json"
+    },
+    "orders": {
+      "row_count": 3344,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/orders.json"
+    },
+    "order_items": {
+      "row_count": 8682,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/order_items.json"
+    },
+    "order_item_components": {
+      "row_count": 28604,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/order_item_components.json"
+    },
+    "locations": {
+      "row_count": 9,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/locations.json"
+    },
+    "franchises": {
+      "row_count": 6,
+      "path": "/Users/rohan/Documents/GitHub/Zorgo/apps/zorgo_backend/lib/food_recommendation_service/userspace_training_snapshot/franchises.json"
+    }
+  }
+}

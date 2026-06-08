@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -22,9 +23,23 @@ def load_saved_model_artifacts_32(
     return load_trained_model_artifacts(checkpoint, device=device)
 
 
+@lru_cache(maxsize=1)
+def _location_rows() -> tuple[dict[str, Any], ...]:
+    return tuple(fetch_table_rows("locations", order="location_id.asc", allow_missing=True))
+
+
+@lru_cache(maxsize=1)
+def _base_item_rows() -> tuple[dict[str, Any], ...]:
+    return tuple(fetch_table_rows("base_items", order="base_item_id.asc", allow_missing=True))
+
+
+def clear_saved_model_static_caches_32() -> None:
+    _location_rows.cache_clear()
+    _base_item_rows.cache_clear()
+
+
 def _resolve_franchise_id_for_restaurant(restaurant_id: int) -> int:
-    location_rows = fetch_table_rows("locations", order="location_id.asc", allow_missing=True)
-    for row in location_rows:
+    for row in _location_rows():
         try:
             location_id = int(row["location_id"])
         except (KeyError, TypeError, ValueError):
@@ -47,10 +62,9 @@ def _candidate_item_ids_for_restaurant(
     restaurant_id: int,
 ) -> list[int]:
     franchise_id = _resolve_franchise_id_for_restaurant(restaurant_id)
-    base_item_rows = fetch_table_rows("base_items", order="base_item_id.asc", allow_missing=True)
 
     allowed_base_item_ids: set[int] = set()
-    for row in base_item_rows:
+    for row in _base_item_rows():
         try:
             row_franchise_id = int(row["franchise_id"])
         except (KeyError, TypeError, ValueError):
