@@ -1,13 +1,11 @@
 // Form/fields/PhoneField.tsx
+import { z } from "zod"
 import TextField from "./TextField"
-import { FieldProps } from "../interfaces"
+import { FieldProps, FieldSchema } from "../interfaces"
 
-function digitsOnly(v: string) {
-    return v.replace(/\D/g, "")
-}
 
 function validatePhone(v: string): string | null {
-    const digits = digitsOnly(v)
+    const digits = v.replace(/\D/g, "")
     const isTen = /^\d{10}$/.test(digits)
     const isElevenWithUSCode = /^1\d{10}$/.test(digits)
     return isTen || isElevenWithUSCode
@@ -16,7 +14,7 @@ function validatePhone(v: string): string | null {
 }
 
 function sanitizePhone(raw: string): string {
-    let digits = digitsOnly(raw)
+    let digits = raw.replace(/\D/g, "")
 
     // Optional leading US country code
     if (digits.startsWith("1") && digits.length > 10) {
@@ -31,35 +29,29 @@ function sanitizePhone(raw: string): string {
     return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
 }
 
-export default function PhoneField({
-    fieldClassName,
-    required = true,
-    showLabel = true,
-    showError = true,
-    containerClassName = "flex flex-col",
-    fieldLabelClassName = "flex-1",
-    fieldErrorClassName = "flex-1",
-    disabled = false,
-    label = "Phone number",
-    initialValue = "",
-    placeholder = "(586) 313-2480",
-}: FieldProps<string>) {
+const PhoneFieldSchema = FieldSchema.extend({
+    fieldId: z.string().default("phone"),
+    placeholder: z.string().default("(586) 313-2480"),
+    label: z.string().default("Phone number"),
+})
+
+export default function PhoneField(raw: Partial<z.infer<typeof PhoneFieldSchema>>) {
+
+    const parsed = PhoneFieldSchema.parse({
+        ...raw,
+    })
+
+    const {
+        placeholder,
+        ...shared
+    } = parsed
+
+
     return (
         <TextField
+            {...shared}
             fieldId="phone"
-            required={required}
-            showLabel={showLabel}
-            showError={showError}
-            containerClassName={containerClassName}
-            fieldLabelClassName={fieldLabelClassName}
-            fieldErrorClassName={fieldErrorClassName}
-            disabled={disabled}
-            autoCompleteType="tel"
-            label={label}
             placeholder={placeholder}
-            fieldAsteriskClassName="text-red-500"
-            fieldClassName={fieldClassName}
-            initialValue={initialValue}
             validate={validatePhone}
             sanitize={sanitizePhone}
         />

@@ -1,26 +1,26 @@
 // Form/fields/TextField.tsx
-import { FieldProps } from "../interfaces"
+import { z } from "zod"
+import { TextFieldSchema, TextFieldInput } from "../interfaces"
 import FieldLabel from "../primitives/FieldLabel"
+import FieldError from "../components/FieldError"
 import useField from "../hooks/useField"
 import useRegisterField from "../hooks/useRegisterField"
-import FieldError from "../components/FieldError"
 
 const ASCII_REGEX = /^[\x20-\x7E]*$/
-const MAX_LENGTH = 256
 
 function defaultSanitize(raw: string, maxLength: number): string {
-    return raw
-        .replace(/[^\x20-\x7E]/g, "")
-        .slice(0, maxLength)
+    return raw.replace(/[^\x20-\x7E]/g, "").slice(0, maxLength)
 }
 
+// validate input per max length, if the field is required or not, and if there is an
+// override validate function provided by the user, for example an email
 function buildValidate(
     maxLength: number,
     requiredText: string,
-    validateOverride?: (v: string) => string | null
+    validateOverride?: (v: string) => string | null // if user elects their own validate function
 ): (v: string) => string | null {
     return (v: string) => {
-        if (!v.trim().length) return requiredText   // required check always runs
+        if (!v.trim().length) return requiredText
         if (validateOverride) return validateOverride(v)
         if (v.length > maxLength) return `Must be ${maxLength} characters or fewer.`
         if (!ASCII_REGEX.test(v)) return "Only standard characters are allowed."
@@ -28,54 +28,42 @@ function buildValidate(
     }
 }
 
-export default function TextField({
-    fieldId,
-    label,
-    placeholder,
-    initialValue = "",
-    required,
-    showLabel,
-    showError,
-    autoCompleteType,
-    fieldClassName = "flex-1",
-    containerClassName = "flex flex-col",
-    fieldLabelClassName: labelClassName = "flex-1",
-    fieldErrorClassName: errorClassName = "flex-1",
-    fieldAsteriskClassName: asteriskClassName = "text-red-500",
-    requiredText = "Required.",
-    disabled = false,
-    maxLength = MAX_LENGTH,
-    validate: validateOverride,
-    sanitize: sanitizeOverride,
-}: FieldProps<string> & {
-    validate?: (v: string) => string | null
-    sanitize?: (v: string) => string
-    maxLength?: number
-}) {
-    const sanitize = sanitizeOverride ?? ((raw: string) => defaultSanitize(raw, maxLength))
+export default function TextField(raw: TextFieldInput) {
+    // parse fills all defaults — no destructuring defaults needed
+    const {
+        fieldId,
+        label,
+        placeholder,
+        initialValue,
+        required,
+        showLabel,
+        showError,
+        autoCompleteType,
+        fieldClassName,
+        containerClassName,
+        fieldLabelClassName,
+        fieldErrorClassName,
+        fieldAsteriskClassName,
+        requiredText,
+        disabled,
+        maxLength,
+        validate: validateOverride,
+        sanitize: sanitizeOverride,
+    } = TextFieldSchema.parse(raw)
+
+    const sanitize = sanitizeOverride ?? ((r: string) => defaultSanitize(r, maxLength))
     const validate = buildValidate(maxLength, requiredText, validateOverride)
 
-    useRegisterField<string>({
-        name: fieldId,
-        required,
-        validate,
-        initialValue,
-    })
-
+    useRegisterField<string>({ name: fieldId, required, validate, initialValue: initialValue as string })
     const { value, setValue, error, clearError, validate: validateField } = useField<string>(fieldId)
-
-    const handleChange = (raw: string) => {
-        setValue(sanitize(raw))
-        clearError()
-    }
 
     return (
         <div className={containerClassName}>
             {showLabel && (
                 <FieldLabel
                     required={required}
-                    className={labelClassName}
-                    asteriskClassName={asteriskClassName}
+                    className={fieldLabelClassName}
+                    asteriskClassName={fieldAsteriskClassName}
                 >
                     {label}
                 </FieldLabel>
@@ -86,16 +74,14 @@ export default function TextField({
                 autoComplete={autoCompleteType}
                 placeholder={placeholder}
                 value={value ?? ""}
-                onChange={e => handleChange(e.target.value)}
+                onChange={e => { setValue(sanitize(e.target.value)); clearError() }}
                 onBlur={validateField}
                 data-error={!!error || undefined}
                 className={fieldClassName}
                 disabled={disabled}
                 maxLength={maxLength}
             />
-            {showError && (
-                <FieldError name={fieldId} className={errorClassName} />
-            )}
+            {showError && <FieldError name={fieldId} className={fieldErrorClassName} />}
         </div>
     )
 }

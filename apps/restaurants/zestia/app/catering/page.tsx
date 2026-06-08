@@ -65,37 +65,16 @@ export default function Catering() {
                 <NameFields
                     fieldClassName={inputClass}
                     fieldLabelClassName={defaultLabelClassName}
-                    fieldErrorClassName={fieldErrorClass}
                     firstNamePlaceholder="First name"
-                    outerClassName="flex flex-col gap-2 md:flex-row md:justify-between"
                     lastNamePlaceholder="Last name"
-                    showError={true}
-                    showLabel={true}
-                    required={true}
-                    fieldAsteriskClassName="text-red-500"
-                    firstNameInitialValue="George"
-                    lastNameInitialValue="Bittas"
                 />
 
                 <PhoneField
                     fieldClassName={inputClass}
-                    label="Phone number"
-                    placeholder="(586) 313-2480"
-                    showError={true}
-                    showLabel={true}
-                    required={true}
                     fieldLabelClassName={defaultLabelClassName}
                     fieldErrorClassName={fieldErrorClass}
-                    fieldId="phone"
-                    containerClassName="flex flex-col"
-                    fieldAsteriskClassName="text-red-500"
                     disabled={false}
                 />
-
-
-
-
-
 
                 <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
                     <LocationField
