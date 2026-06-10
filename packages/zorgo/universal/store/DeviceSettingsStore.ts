@@ -1,8 +1,13 @@
 import { create } from "zustand";
-import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
+import {
+	createJSONStorage,
+	devtools,
+	persist,
+	type StateStorage,
+} from "zustand/middleware";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
-import { Platforms, type deviceSettingsJson } from "../interfaces";
+import { Platforms, type AppSource } from "../interfaces";
 import { supabase as universalSupabase } from "../utils/supabase";
 import { getStorage } from "../utils/misc";
 import {
@@ -61,13 +66,17 @@ interface DeviceSettingsState {
 	supabaseClient: SupabaseClient;
 	platform: Platforms | null;
 	deviceId: number | null;
-	settings: z.infer<(typeof platformSchemas)[keyof typeof platformSchemas]> | null;
+	settings: z.infer<
+		(typeof platformSchemas)[keyof typeof platformSchemas]
+	> | null;
 	loaded: boolean;
 	error: string | null;
 	initialize: (deviceId: number, platform: Platforms) => Promise<void>;
 	reloadSettings: () => Promise<void>;
 	updateSettings: (
-		patch: Partial<z.infer<(typeof platformSchemas)[keyof typeof platformSchemas]>>,
+		patch: Partial<
+			z.infer<(typeof platformSchemas)[keyof typeof platformSchemas]>
+		>,
 	) => Promise<void>;
 	cleanup: () => void;
 }
@@ -86,29 +95,33 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				reloadSettings: async () => {
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
+					const schema =
+						platformSchemas[platform as keyof typeof platformSchemas];
 					try {
 						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-						const cloud = (row?.settings ?? {}) as deviceSettingsJson;
+						const cloud = (row?.settings ?? {}) as Partial<
+							Record<AppSource, unknown>
+						>;
 						set({
-							settings: platformSchemas[
-								platform as keyof typeof platformSchemas
-							].parse(cloud[platform] ?? {}),
+							settings: schema.parse(cloud[platform] ?? {}),
 							loaded: true,
 							error: null,
 						});
 					} catch (err) {
-						set({
-							error:
-								err instanceof Error
-									? err.message
-									: "Failed to load device settings",
-							loaded: true,
-						});
+						set({ error: String(err), loaded: true });
 					}
 				},
 
 				initialize: async (deviceId, platform) => {
-					set({ deviceId, platform, error: null });
+					// Apply schema defaults synchronously so consumers never see null after init
+					set({
+						deviceId,
+						platform,
+						error: null,
+						settings: platformSchemas[
+							platform as keyof typeof platformSchemas
+						].parse({}),
+					});
 					subscribeDeviceSettings(get().supabaseClient, deviceId, () => {
 						void get().reloadSettings();
 					});
@@ -116,29 +129,28 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				},
 
 				updateSettings: async (patch) => {
-					const { deviceId, platform, supabaseClient, settings } = get();
+					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
-					const nextPlatform = platformSchemas[
-						platform as keyof typeof platformSchemas
-					].parse({ ...(settings || {}), ...patch });
-					
-					// Optimistic UI update
-					set({ settings: nextPlatform, error: null });
+					const schema =
+						platformSchemas[platform as keyof typeof platformSchemas];
+					const next = schema.parse({ ...get().settings, ...patch });
+					const previous = get().settings;
 
-					const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-					const saved = await updateSettingsByDeviceId(
-						deviceId,
-						row,
-						{ [platform]: nextPlatform },
-						supabaseClient,
-					);
-					const cloud = (saved.settings ?? {}) as deviceSettingsJson;
-					set({
-						settings: platformSchemas[
-							platform as keyof typeof platformSchemas
-						].parse(cloud[platform] ?? {}),
-						error: null,
-					});
+					// Optimistic: apply immediately
+					set({ settings: next });
+
+					try {
+						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
+						await updateSettingsByDeviceId(
+							deviceId,
+							row,
+							{ [platform]: next },
+							supabaseClient,
+						);
+					} catch (err) {
+						// Revert on failure
+						set({ settings: previous, error: String(err) });
+					}
 				},
 
 				cleanup: () => {
