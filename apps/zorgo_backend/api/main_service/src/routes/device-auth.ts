@@ -188,6 +188,14 @@ async function ensureDevicePermission(input: {
 	}
 }
 
+async function seedDeviceSettings(deviceId: number) {
+	const { error } = await supabase.from("device_settings").upsert(
+		{ device_id: deviceId, settings: {} },
+		{ onConflict: "device_id", ignoreDuplicates: true },
+	);
+	if (error) throw new Error(error.message);
+}
+
 async function rejectPendingActivationRequests(input: {
 	androidId: string;
 	appSource: string;
@@ -248,7 +256,8 @@ async function listManagedDevices(locationIds: number[]) {
 	const { data: devices, error: devicesError } = await supabase
 		.from("devices")
 		.select("device_id, device_name, active, android_id, last_seen, location_id, auth_user_id, app_source")
-		.in("auth_user_id", managedUserIds);
+		.in("auth_user_id", managedUserIds)
+		.eq("active", true);
 
 	if (devicesError) {
 		throw new Error(`Failed to load devices: ${devicesError.message}`);
@@ -391,7 +400,6 @@ router.post("/activate/request", async (req, res) => {
 
 router.post("/activate/approve", authMiddleware, async (req, res) => {
 	try {
-		console.log("[device-auth] activate/approve payload", req.body);
 		const body = approveActivationSchema.parse(req.body);
 		const auth = (req as any).auth as { userId?: string; locationIds: number[] };
 
@@ -493,6 +501,8 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 		if (deviceLinkError) {
 			throw new Error(deviceLinkError.message);
 		}
+
+		await seedDeviceSettings(device.device_id);
 
 		const { error: activationUpdateError } = await supabase
 			.from("device_activation_requests")
@@ -597,6 +607,105 @@ router.post("/devices/:deviceId/access", authMiddleware, async (req, res) => {
 		return res.status(400).json({
 			error: error instanceof Error ? error.message : "Failed to grant device access",
 		});
+	}
+});
+
+async function deleteManagedDevice(input: {
+	deviceId: number;
+	locationIds: number[];
+}) {
+	const visibleDevices = await listManagedDevices(input.locationIds);
+	if (!visibleDevices.some((device) => device.deviceId === input.deviceId)) {
+		throw new Error("Device not found");
+	}
+
+	const { data: device, error: deviceError } = await supabase
+		.from("devices")
+		.select("device_id, auth_user_id, location_id, android_id, app_source, active")
+		.eq("device_id", input.deviceId)
+		.maybeSingle();
+
+	if (deviceError || !device) {
+		throw new Error("Device not found");
+	}
+
+	const { device_id, auth_user_id, android_id, app_source } = device;
+
+	if (android_id && app_source) {
+		await rejectPendingActivationRequests({ androidId: android_id, appSource: app_source });
+	}
+
+	// Delete the device row first so a mid-flight failure cannot leave a registered device
+	// with permissions/settings already stripped.
+	const { data: deletedDevice, error: deleteError } = await supabase
+		.from("devices")
+		.delete()
+		.eq("device_id", device_id)
+		.select("device_id")
+		.maybeSingle();
+
+	if (deleteError || !deletedDevice) {
+		throw new Error(deleteError?.message ?? "Failed to delete device");
+	}
+
+	if (auth_user_id) {
+		const { error: permissionError } = await supabase
+			.from("permissions")
+			.delete()
+			.eq("user_id", auth_user_id)
+			.eq("role", "device");
+
+		if (permissionError) {
+			console.error(
+				"[device-auth] delete permissions failed after device removed",
+				device_id,
+				permissionError.message,
+			);
+		}
+	}
+
+	const { error: settingsError } = await supabase
+		.from("device_settings")
+		.delete()
+		.eq("device_id", device_id);
+
+	if (settingsError) {
+		console.error(
+			"[device-auth] delete device_settings failed after device removed",
+			device_id,
+			settingsError.message,
+		);
+	}
+
+	if (auth_user_id) {
+		const { error: authDeleteError } = await supabase.auth.admin.deleteUser(auth_user_id);
+		if (authDeleteError) {
+			throw new Error(`Failed to delete device auth user: ${authDeleteError.message}`);
+		}
+	}
+}
+
+router.delete("/devices/:deviceId", authMiddleware, async (req, res) => {
+	try {
+		const deviceId = z.coerce.number().int().positive().parse(req.params.deviceId);
+		const auth = (req as any).auth as { locationIds: number[] };
+
+		await deleteManagedDevice({ deviceId, locationIds: auth.locationIds });
+
+		return res.json({ ok: true });
+	} catch (error) {
+		const message =
+			error instanceof Error ? error.message : "Failed to delete device";
+
+		if (message === "Device not found") {
+			return res.status(404).json({ error: message });
+		}
+
+		if (message.startsWith("Failed to delete device auth user")) {
+			return res.status(500).json({ error: message });
+		}
+
+		return res.status(400).json({ error: message });
 	}
 });
 

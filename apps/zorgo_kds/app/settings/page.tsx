@@ -1,187 +1,244 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import SettingsToggle from '@/components/SettingsToggle';
-import SettingsNumberInput from '@/components/SettingsNumberInput';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
+import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
+import { defaultKdsCategoryFilter, useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
+import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import Clock from '@/components/Clock';
+import DeviceAuthSection from '@/components/DeviceAuthSection';
+import { Row, SectionCard, Toggle } from '@/components/SettingsUi';
+import { previewOrderChime } from '@/lib/playOrderChime';
 
 export default function Settings() {
-  const router = useRouter();
+	const router = useRouter();
+	const saved = useKdsDeviceSettings();
+	const loaded = DeviceSettingsStore((s) => s.loaded);
+	const storeError = DeviceSettingsStore((s) => s.error);
+	const updateSettings = DeviceSettingsStore((s) => s.updateSettings);
 
-  const [autoPrint, setAutoPrint] = useState(true);
-  const [printSize, setPrintSize] = useState(12);
+	const componentTypes = useInventoryStore((s) => s.componentTypes);
+	const loadComponents = useInventoryStore((s) => s.loadComponents);
+	useEffect(() => {
+		if (componentTypes.length === 0) void loadComponents();
+	}, [componentTypes.length, loadComponents]);
 
-  const [orderChime, setOrderChime] = useState(true);
-  const [changeMadeChime, setChangeMadeChime] = useState(true);
+	const [draft, setDraft] = useState(saved);
+	const [filterMode, setFilterMode] = useState<'include' | 'exclude'>('include');
+	const [saving, setSaving] = useState(false);
+	const [saveError, setSaveError] = useState<string | null>(null);
 
-  const [twoRowLayout, setTwoRowLayout] = useState(false);
+	const dirty = useMemo(
+		() => JSON.stringify(draft) !== JSON.stringify(saved),
+		[draft, saved],
+	);
 
-  const printers = ["Printer 1", "Printer 2", "Printer 3"];
-  const [printerIndex, setPrinterIndex] = useState(0);
+	const prevSavedRef = useRef(saved);
+	useEffect(() => {
+		const prevSaved = prevSavedRef.current;
+		prevSavedRef.current = saved;
 
-  // Load and save two-row layout setting
-  useEffect(() => {
-    const saved = localStorage.getItem('twoRowLayout');
-    if (saved !== null) {
-      setTwoRowLayout(saved === 'true');
-    }
-  }, []);
+		if (JSON.stringify(draft) === JSON.stringify(prevSaved)) {
+			setDraft(saved);
+		}
+	}, [saved, draft]);
 
-  useEffect(() => {
-    localStorage.setItem('twoRowLayout', String(twoRowLayout));
-  }, [twoRowLayout]);
+	const filter = draft.categoryFilter ?? defaultKdsCategoryFilter();
+	const activeIds =
+		filterMode === 'include' ? filter.includeCategoryIds : filter.excludeCategoryIds;
 
-  return (
-    <>
+	const patch = (next: Partial<KdsDeviceSettings>) => {
+		setDraft((prev) => ({ ...prev, ...next }));
+		setSaveError(null);
+	};
 
-    <div className="h-screen flex bg-gray-200">
-      <div className="flex-1 overflow-y-auto pb-20">
+	const toggleCategory = (categoryId: number) => {
+		const isInclude = filterMode === 'include';
+		const targetKey = isInclude ? 'includeCategoryIds' : 'excludeCategoryIds';
+		const oppositeKey = isInclude ? 'excludeCategoryIds' : 'includeCategoryIds';
 
-        <div className="flex justify-between items-center p-6 pb-4">
-            <Clock />
-            <motion.button
+		const targetList = filter[targetKey] || [];
+		const oppositeList = filter[oppositeKey] || [];
 
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
-              onClick={() => router.back()}
-              className="w-14 h-14 bg-white rounded-2xl shadow-md flex items-center justify-center"
-             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="none" stroke="rgb(75,75,100)" strokeLinecap="round" strokeWidth="3" d="M20 20L4 4m16 0L4 20"/></svg>
-             </motion.button>
-                 
-                  
-              </div>
+		const updatedTarget = targetList.includes(categoryId)
+			? targetList.filter((id) => id !== categoryId)
+			: [...targetList, categoryId];
 
-        <AnimatePresence mode="popLayout">
+		const updatedOpposite = oppositeList.filter((id) => id !== categoryId);
 
-          {/* Printing Configuration */}
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Printing Configuration</p>
-          </div>
-          
+		patch({
+			categoryFilter: {
+				...filter,
+				[targetKey]: updatedTarget,
+				[oppositeKey]: updatedOpposite,
+			},
+		});
+	};
 
-          <motion.div
+	const save = async () => {
+		setSaving(true);
+		setSaveError(null);
+		try {
+			await updateSettings(draft);
+		} catch (err) {
+			setSaveError(err instanceof Error ? err.message : 'Could not save settings');
+		} finally {
+			setSaving(false);
+		}
+	};
 
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
+	const error = saveError ?? storeError;
 
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Auto Print</p>
-              <SettingsToggle val={autoPrint} toggleValue={setAutoPrint}/>
-            </div>
+	return (
+		<div className="h-screen flex flex-col bg-primaryBg text-white">
+			<div className="flex-1 overflow-y-auto pb-28">
+				<div className="flex justify-between items-center p-6 pb-4">
+					<Clock />
+					<button
+						type="button"
+						onClick={() => router.back()}
+						className="w-12 h-12 rounded-xl bg-lighterBg border border-white/10 hover:border-white/30 flex items-center justify-center transition-colors"
+						aria-label="Close settings"
+					>
+						<X className="w-5 h-5 text-white/80" />
+					</button>
+				</div>
 
-            <div className="w-[100%] h-[2px] bg-[rgba(0,0,0,0.1)] mt-[12px] mb-[12px]"></div>
+				<DeviceAuthSection />
 
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Print Size</p>
-              <SettingsNumberInput val={printSize} updateValue={setPrintSize}/>
-            </div>
+				{!loaded ? (
+					<p className="text-center text-sm text-white/45 mt-8">Loading settings…</p>
+				) : null}
 
-          </motion.div>
+				{error && loaded ? (
+					<p className="max-w-[800px] mx-auto mt-4 px-4 text-sm text-red-300">{error}</p>
+				) : null}
 
-          {/* Select Printer */}
+				<SectionCard title="Sounds">
+					<Row
+						label="Order chime"
+						right={
+							<Toggle
+								checked={draft.sounds.orderChimeEnabled}
+								onChange={(v) => patch({ sounds: { ...draft.sounds, orderChimeEnabled: v } })}
+							/>
+						}
+					/>
+					<Row
+						label="Change chime"
+						right={
+							<Toggle
+								checked={draft.sounds.changeMadeChimeEnabled}
+								onChange={(v) =>
+									patch({ sounds: { ...draft.sounds, changeMadeChimeEnabled: v } })
+								}
+							/>
+						}
+					/>
+					<Row
+						label={`Volume (${draft.sounds.volume}%)`}
+						right={
+							<input
+								type="range"
+								min={0}
+								max={100}
+								value={draft.sounds.volume}
+								onChange={(e) => {
+									const volume = Number(e.target.value);
+									patch({ sounds: { ...draft.sounds, volume } });
+								}}
+								onPointerUp={(e) =>
+									previewOrderChime(Number((e.target as HTMLInputElement).value))
+								}
+								className="w-36 accent-white"
+							/>
+						}
+					/>
+				</SectionCard>
 
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Select Printer</p>
-          </div>
-          
+				<SectionCard title="Display">
+					<Row
+						label="Two-row layout"
+						right={
+							<Toggle
+								checked={draft.display.twoRowLayout}
+								onChange={(v) => patch({ display: { twoRowLayout: v } })}
+							/>
+						}
+					/>
+				</SectionCard>
 
-          <motion.div 
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
+				<SectionCard title="Component Categories">
+					<div className="px-5 py-4 flex gap-2 border-b border-white/5">
+						{(['include', 'exclude'] as const).map((mode) => (
+							<button
+								key={mode}
+								type="button"
+								onClick={() => setFilterMode(mode)}
+								className={[
+									'rounded-full px-4 py-2 text-sm font-medium capitalize transition',
+									filterMode === mode
+										? 'bg-white text-primaryBg'
+										: 'border border-white/10 text-white/60 hover:text-white',
+								].join(' ')}
+							>
+								{mode}
+							</button>
+						))}
+					</div>
+					<div className="px-5 py-4 flex flex-wrap gap-2">
+						{componentTypes.length === 0 ? (
+							<p className="text-sm text-white/45">
+								Loading component categories…
+							</p>
+						) : (
+							componentTypes.map((c) => {
+								const selected = activeIds.includes(c.id);
+								return (
+									<button
+										key={c.id}
+										type="button"
+										onClick={() => toggleCategory(c.id)}
+										className={[
+											'rounded-full px-3 py-1.5 text-sm border transition',
+											selected
+												? 'bg-white/15 border-white/40 text-white'
+												: 'border-white/10 text-white/55 hover:border-white/30',
+										].join(' ')}
+									>
+										{c.type_name}
+									</button>
+								);
+							})
+						)}
+					</div>
+				</SectionCard>
+			</div>
 
-            {printers.map((printer,index) => (
-              <div>
-                <div className="flex justify-between items-center">
-                  <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">{printer}</p>
-                  <p className="text-[22px] font-semibold text-[rgba(75,75,100,.5)]">{index == printerIndex?"Connected":"Not Connected"}</p>
-                </div>
-
-                {index != printers.length-1
-                ?<div className="w-[100%] h-[2px] bg-[rgba(0,0,0,0.1)] mt-[12px] mb-[12px]"></div>
-                :<></>}
-                
-              </div>
-            ))}
-
-          </motion.div>
-
-
-          {/* Sounds */}
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Sounds</p>
-          </div>
-          
-
-          <motion.div 
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Order Chime</p>
-              <SettingsToggle val={orderChime} toggleValue={setOrderChime}/>
-            </div>
-
-            <div className="w-[100%] h-[2px] bg-[rgba(0,0,0,0.1)] mt-[12px] mb-[12px]"></div>
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">Change Made Chime</p>
-              <SettingsToggle val={changeMadeChime} toggleValue={setChangeMadeChime}/>
-            </div>
-
-          </motion.div>
-
-          {/* Display */}
-          <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>
-            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-[12px]">Display</p>
-          </div>
-
-
-          <motion.div
-            layout
-            initial={{ opacity: 0, scale: 0.9, x: -20 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.9, x: -20 }}
-            transition={{
-              duration: 0.15,
-              ease: [0.16, 1, 0.3, 1],
-              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
-            }}  className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
-
-            <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">{twoRowLayout ? 'Two Row' : 'One Row'}</p>
-              <SettingsToggle val={twoRowLayout} toggleValue={setTwoRowLayout}/>
-            </div>
-
-          </motion.div>
-        </AnimatePresence>
-
-      </div>
-    </div>
-    </>
-  );
+			{dirty ? (
+				<div className="fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-primaryBg/95 backdrop-blur px-6 py-4">
+					<div className="max-w-[800px] mx-auto flex gap-3 justify-end">
+						<button
+							type="button"
+							onClick={() => setDraft(saved)}
+							disabled={saving}
+							className="px-5 py-3 rounded-xl border border-white/10 text-white/80 font-medium hover:border-white/30 disabled:opacity-50"
+						>
+							Discard
+						</button>
+						<button
+							type="button"
+							onClick={() => void save()}
+							disabled={saving}
+							className="px-6 py-3 rounded-xl bg-white text-primaryBg font-semibold hover:bg-white/90 disabled:opacity-50"
+						>
+							{saving ? 'Saving…' : 'Save'}
+						</button>
+					</div>
+				</div>
+			) : null}
+		</div>
+	);
 }

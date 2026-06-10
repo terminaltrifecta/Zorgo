@@ -3,6 +3,8 @@ import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
 	endOfDay,
+	isValid,
+	parseISO,
 	startOfDay,
 } from "date-fns";
 import { immer } from "zustand/middleware/immer";
@@ -24,7 +26,6 @@ import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
-import { mapOrderRow } from '../utils/orderUtils';
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
@@ -91,6 +92,151 @@ interface OrderState {
 }
 
 
+
+// convert various date formats to Date object or undefined
+const toDate = (dateValue: any) => {
+	const parsedDate =
+		dateValue instanceof Date
+			? dateValue
+			: typeof dateValue === "string"
+				? parseISO(dateValue)
+				: new Date(dateValue);
+	return isValid(parsedDate) ? parsedDate : undefined;
+};
+
+// group rule selections by rule_id and group_name
+const groupRuleSelections = (
+	selectionRows: any[] = [],
+	type: "component" | "item",
+): RuleSelection[] => {
+	const grouped: Record<string, RuleSelection> = {};
+	selectionRows.forEach((selectionRow) => {
+		const key = `${selectionRow.rule_id ?? 0}:${selectionRow.item_rules?.group_name ?? ""}`;
+		if (!grouped[key]) {
+			grouped[key] = {
+				rule_id: selectionRow.rule_id ?? 0,
+				group_name: selectionRow.item_rules?.group_name ?? "",
+				selections: [],
+			};
+		}
+
+		const selectionData =
+			type === "component" ? selectionRow.components : selectionRow.items;
+		if (Array.isArray(selectionData)) {
+			grouped[key].selections.push(
+				...selectionData.map((selection: any) => ({
+					type,
+					id: selection.id ?? selection.item_id,
+					quantity: selection.quantity,
+					name: selection.name,
+					upcharge: selection.upcharge,
+				})),
+			);
+		} else if (selectionData && typeof selectionData === "object") {
+			grouped[key].selections.push({
+				type,
+				id:
+					type === "component"
+						? (selectionData.id ?? selectionRow.component_id)
+						: (selectionData.item_id ??
+							selectionRow.item_id ??
+							selectionData.id),
+				quantity: selectionRow.quantity ?? 1,
+				name: selectionData.name ?? "",
+				upcharge: selectionRow.upcharge_price ?? 0,
+			} as Selection);
+		}
+	});
+	return Object.values(grouped);
+};
+
+// transform SQL order item data to OrderItem object
+const mapOrderItem = (orderItemRow: any): OrderItem => {
+	const itemData = Array.isArray(orderItemRow.items)
+		? orderItemRow.items[0]
+		: orderItemRow.items;
+	const baseItems = Array.isArray(itemData?.base_items)
+		? itemData?.base_items[0]
+		: itemData?.base_items;
+	const categories = Array.isArray(baseItems?.categories)
+		? baseItems?.categories[0]
+		: baseItems?.categories;
+
+	// components with quantity_servings of 0 are "removed" components
+	const removedComponents = (orderItemRow.order_item_components || [])
+		.filter((component: any) => component.quantity_servings === 0)
+		.map(
+			(component: any) =>
+				({
+					id: component.component_id,
+					quantity_servings: 0,
+					is_base: component.is_base,
+					name: "No " + (component.components?.name ?? component.name ?? ""),
+				}) as OrderComponent,
+		);
+
+	return {
+		order_item_id: orderItemRow.order_item_id,
+		item_id: orderItemRow.item_id,
+		status: orderItemRow.status ?? undefined,
+		name: baseItems?.name && itemData?.name && baseItems.name !== itemData.name
+			? `${baseItems.name} (${itemData.name})`
+			: baseItems?.name || itemData?.name || "",
+		price: orderItemRow.price_at_order || itemData?.price,
+		quantity: orderItemRow.quantity,
+		base_item_id: itemData.base_items.base_item_id,
+		comments: orderItemRow.comments,
+		category_id: categories?.category_id,
+		category_name: categories?.name,
+		is_catering: categories?.is_catering ?? false,
+		applied_promo_id: orderItemRow.applied_promo_id ?? undefined,
+		discount_amount: orderItemRow.discount_amount ?? 0,
+		components: removedComponents,
+		selections: [
+			...groupRuleSelections(
+				orderItemRow.order_item_selected_components,
+				"component",
+			),
+			...groupRuleSelections(orderItemRow.order_item_selected_items, "item"),
+		],
+	} as OrderItem;
+};
+
+// transform SQL order data to Order object
+const mapOrderRow = (orderRow: any): Order => {
+	const customer = orderRow.customers
+	const placedAt = orderRow.time_placed
+	const items = (orderRow.order_items || []).map(mapOrderItem);
+	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
+
+	return {
+		order_id: orderRow.order_id,
+		customer: {
+			customer_id: customer?.customer_id,
+			first_name: customer?.first_name || "",
+			last_name: customer?.last_name || "",
+			phone: customer?.phone_number?.toString() || "",
+			email: customer?.email,
+		},
+		location_id: orderRow.location_id,
+		method_id: orderRow.order_method,
+		type_id: orderRow.order_type_id,
+		time_placed: placedAt ?? new Date(),
+		time_requested: orderRow.time_requested,
+		order_status: orderRow.order_status ?? 0,
+		subtotal: orderRow.subtotal ?? undefined,
+		total: orderRow.total ?? undefined,
+		tax: orderRow.tax ?? undefined,
+		service_fee: orderRow.service_fee ?? undefined,
+		discount: orderRow.discount ?? undefined,
+		items,
+		promo_code: orderRow.promo_code,
+		charges,
+		revision: orderRow.revision ?? 1,
+		updated_at: orderRow.updated_at ?? undefined,
+		table_number: orderRow.table_number ?? undefined,
+	};
+};
 
 /**
  * Sets all occuppied tables to be in use and all available tables to be available as the statuses change.
@@ -319,12 +465,22 @@ const useOrderStore = create<OrderState>()(
 
 									if (!orderRow?.order_id) return;
 
+									console.log(`[Orders] Realtime event received: ${payload.eventType} for order #${orderRow.order_id}`);
+									LogStore.getState().info(`[Orders] Realtime event received: ${payload.eventType} for order #${orderRow.order_id}`);
+
 									try {
 										const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
-										if (!newOrder) return;
+										if (!newOrder) {
+											console.warn(`[Orders] buildOrderObjects returned null/empty for order #${orderRow.order_id}`);
+											LogStore.getState().warn(`[Orders] buildOrderObjects returned null/empty for order #${orderRow.order_id}`);
+											return;
+										}
+										console.log(`[Orders] Mapped order #${orderRow.order_id} successfully. Revision: ${newOrder.revision}`);
+										LogStore.getState().info(`[Orders] Mapped order #${orderRow.order_id} successfully. Revision: ${newOrder.revision}`);
 										get().addOrders([newOrder]);
 									} catch (error) {
-										console.error(error, `error processing order #${orderRow.order_id}`);
+										console.error(`[Orders] Error processing order #${orderRow.order_id}:`, error);
+										LogStore.getState().error(`[Orders] Error processing order #${orderRow.order_id}: ${error instanceof Error ? error.message : String(error)}`);
 									}
 								},
 							);
@@ -443,7 +599,6 @@ const useOrderStore = create<OrderState>()(
 						} catch (error) {
 							console.error(error, "error completing order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
-							// rollback
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
 						}
 					},
