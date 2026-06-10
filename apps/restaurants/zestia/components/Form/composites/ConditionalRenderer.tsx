@@ -2,6 +2,7 @@
 // Unmount strategy — children unregister automatically via
 // useRegisterField cleanup when condition is false.
 import useFormValues from "../hooks/useFormValues"
+import { normalizeConditionValues } from "../utils"
 
 export default function ConditionalRenderer({
     when,
@@ -11,6 +12,6 @@ export default function ConditionalRenderer({
     children: React.ReactNode
 }) {
     const values = useFormValues()
-    if (!when(values)) return null
+    if (!when(normalizeConditionValues(values))) return null
     return <>{children}</>
 }

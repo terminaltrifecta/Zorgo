@@ -10,5 +10,6 @@ export default function useField<T>(name: string) {
     const setValue = (next: T) => store.getState().setValue(name, next)
     const clearError = () => store.getState().clearError(name)
     const validate = () => store.getState().validateField(name)
-    return { value, error, setValue, clearError, validate }
+    const setError = (message: string) => store.getState().setFieldError(name, message)
+    return { value, error, setValue, clearError, validate, setError }
 }

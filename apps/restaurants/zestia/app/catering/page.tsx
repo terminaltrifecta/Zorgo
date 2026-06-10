@@ -19,9 +19,9 @@ import {
     DateTime,
     ConditionalRenderer,
     LocationField,
-    RadioField,
     DiscreteNumberField,
     DateField,
+    ClickableField,
 } from "@/components/Form";
 
 // shape of phone
@@ -78,14 +78,6 @@ export default function Catering() {
                     disabled={false}
                 />
 
-                <LocationField
-                    fieldClassName={inputClass}
-                    showError={true}
-                    showLabel={true}
-                    fieldLabelClassName={defaultLabelClassName}
-                    fieldErrorClassName={fieldErrorClass}
-                    disabled={false}
-                />
 
                 <DiscreteNumberField
                     fieldClassName={inputClass}
@@ -99,19 +91,45 @@ export default function Catering() {
                     fieldErrorClassName={fieldErrorClass}
                     disabled={false}
                 />
+                <ClickableField
+                    fieldId="fulfillmentOption"
+                    label="Fulfillment"
+                    maxSelections={1}
+                    minSelections={1}
+                    fieldLabelClassName={defaultLabelClassName}
+                    optionActiveClassName="border-zestia-red-500 bg-red-50"
+                    optionActiveLabelClassName="text-sm font-semibold text-zestia-red-500"
+                    inputClassName="w-4 h-4 shrink-0 accent-zestia-red-500"
+                    options={[
+                        {
+                            label: "Pickup",
+                            value: "pickup",
+                            disabled: false
+                        },
+                        {
+                            label: "Delivery",
+                            value: "delivery",
+                            disabled: false
+                        },
+                    ]}
+                />
 
-                <ConditionalRenderer when={v => v.selectedChoice === "delivery"}>
+
+
+                <ConditionalRenderer when={v => v.fulfillmentOption === "delivery"}>
+                    <LocationField
+                        fieldClassName={inputClass}
+                        showError={true}
+                        showLabel={true}
+                        fieldLabelClassName={defaultLabelClassName}
+                        fieldErrorClassName={fieldErrorClass}
+                        disabled={false}
+                    />
 
                 </ConditionalRenderer>
 
                 <SectionLabel label="About your event" />
 
-                {/*
-                    <GuestsCount
-                    min={10}
-                    max={5000}
-                    defaultValue={10} // default shouldnt actually be set, just visual
-                    */}
 
 
                 {/*

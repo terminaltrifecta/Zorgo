@@ -23,7 +23,6 @@ export const FieldSchema = z.object({
     fieldErrorClassName: z.string().default("flex-1"),
     fieldAsteriskClassName: z.string().default("text-red-500"),
     initialValue: z.unknown().optional(),
-
 })
 
 export type FieldProps<T = unknown> = Omit<z.infer<typeof FieldSchema>, "initialValue"> & {
@@ -50,6 +49,35 @@ export const TextFieldSchema = FieldSchema.extend({
     validate: z.any(),
     sanitize: z.any(),
 })
+
+export const ClickableSchema = FieldSchema.extend({
+    minSelections: z.number().default(1),
+    maxSelections: z.union([z.number(), z.literal(Infinity)]).default(1),
+    tooFewText: z.string().optional(),
+    tooManyText: z.string().optional(),
+    options: z.array(z.object({
+        label: z.string(),
+        value: z.string(),
+        sublabel: z.string().optional(),
+        disabled: z.boolean().optional().default(false),  // optional() before default()
+    })).min(1),
+    // mirrors the className pattern from FieldSchema
+    optionClassName: z.string().default(
+        "flex items-center gap-3 px-4 py-3 rounded-lg border border-stone-200 cursor-pointer select-none transition-colors duration-150 hover:border-stone-300"
+    ),
+    optionActiveClassName: z.string().default(
+        "border-blue-500 bg-blue-50"
+    ),
+    optionLabelClassName: z.string().default("text-sm font-semibold text-stone-600"),
+    optionActiveLabelClassName: z.string().default("text-sm font-semibold text-blue-500"),
+    optionSublabelClassName: z.string().default("text-sm text-stone-400 shrink-0 ml-auto"),
+    inputClassName: z.string().default("w-4 h-4 shrink-0 accent-blue-500"),
+})
+
+export type ClickableInput = Partial<z.infer<typeof ClickableSchema>> & {
+    fieldId: string
+    options: z.infer<typeof ClickableSchema>["options"]
+}
 
 export type TextFieldProps = z.infer<typeof TextFieldSchema>
 

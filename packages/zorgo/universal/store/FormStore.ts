@@ -26,10 +26,12 @@ interface FormState {
 
     registerField: (name: string, config: FieldConfig) => () => void
     setValue: (name: string, value: unknown) => void
-    clearError: (name: string) => void
-    validateField: (name: string) => string | null
     validateAll: () => Record<string, string>
     handleSubmit: (e: React.FormEvent<HTMLFormElement>) => Promise<void>
+    clearError: (name: string) => void
+    setFieldError: (name: string, message: string) => void  // add
+    validateField: (name: string) => string | null
+
 }
 
 // ─── Context ───────────────────────────────────────────────────────────────────
@@ -110,6 +112,15 @@ export default function createForm({
                     })
 
                     return error ?? null
+                },
+
+                setFieldError: (name, message) => {
+                    const config = get().fieldConfigs[name]
+                    if (!config) return  // same guard as validateField — only registered fields
+
+                    set(s => {
+                        s.fieldErrors[name] = message
+                    })
                 },
 
                 // Iterates only currently registered fields —
