@@ -55,6 +55,11 @@ export default function AnimatedButton({
         isDisabled.value = disabled;
     }, [disabled]);
 
+    // Visual feedback (scale/opacity worklets) runs on the UI thread for an
+    // instant press response; we only hop to the JS thread for the user's
+    // onPress / onPressIn callbacks via runOnJS. Do NOT set .runOnJS(true) on
+    // the whole gesture — that forces the animation worklets onto the JS thread
+    // too, which makes the press feel laggy on low-end devices.
     const tap = Gesture.Tap()
         .enabled(!disabled)
         .onBegin(() => {
@@ -68,9 +73,9 @@ export default function AnimatedButton({
             scale.value = withSpring(isToggled.value ? TOGGLED_SCALE : 1, SPRING_RETURN);
             opacity.value = withSpring(1, SPRING_RETURN);
         })
-        .runOnJS(true) // only for onPress below — worklet bodies above still run on UI thread
         .onEnd(() => {
-            onPress?.();
+            "worklet";
+            if (onPress) runOnJS(onPress)();
         });
 
     const animatedStyle = useAnimatedStyle(() => ({

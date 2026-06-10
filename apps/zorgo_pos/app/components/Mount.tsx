@@ -14,7 +14,7 @@ import {
   LocationStore,
   PromotionStore,
 } from "@zorgo/universal/store";
-import { Order, ReceiptStyle, testOrder } from "@zorgo";
+import { Order, testOrder } from "@zorgo";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
 import { usePosActivationPolling } from "../hooks/usePosActivationPolling";
 import { usePosFranchiseStores } from "../hooks/usePosFranchiseStores";

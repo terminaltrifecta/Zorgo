@@ -2341,7 +2341,28 @@ const useStripeStore = create<StripeStore>()(
 
 			onAvailableUpdate: (update: Reader.SoftwareUpdate) => {
 				set({ lastEvent: "onAvailableUpdate" });
-				//   set({ update });
+				const isRequired =
+					update.requiredAt != null &&
+					update.requiredAt < new Date().toISOString();
+				if (!isRequired) return;
+				recordReaderDiagnostic(
+					"warn",
+					"required_update_detected_while_connected",
+					"Required update detected on already-connected reader",
+					{ requiredAt: update.requiredAt ?? null },
+				);
+				if (get().isCollecting) {
+					// Defer — a payment is in flight. updateRequired flag lets the UI surface this.
+					set({ updateRequired: true });
+					recordReaderDiagnostic(
+						"warn",
+						"required_update_deferred",
+						"Payment in progress — deferring required reader update",
+					);
+					return;
+				}
+				if (!activeTerminal) return;
+				void get().updateReader(activeTerminal);
 			},
 
 			onUpdateProgress: (progress) => {
@@ -2350,8 +2371,10 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			onDidFinishInstallingUpdate: (error: any) => {
-				set({ lastEvent: "onDidFinishInstallingUpdate" });
-				set({ updateProgress: null, updateRequired: false });
+				set({ lastEvent: "onDidFinishInstallingUpdate", updateProgress: null, updateRequired: false });
+				if (!error && activeTerminal) {
+					scheduleReaderRecovery(activeTerminal, "update-finished", DISCONNECT_RECOVERY_DELAY_MS);
+				}
 			},
 
 			onDidStartInstallingUpdate: (update: Reader.SoftwareUpdate) => {

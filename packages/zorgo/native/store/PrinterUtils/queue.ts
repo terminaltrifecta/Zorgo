@@ -2,9 +2,17 @@ import { PrinterStore } from "..";
 import { PrinterActionRequest, PrintJob } from "../../../universal/interfaces";
 import { Order, PrintOrderRequest, PrintDrawerReportRequest } from "../../../universal/interfaces";
 import { Printer as PrinterDevice } from "./Printer";
+import ReceiptStore from "../../../universal/store/ReceiptStore";
+import { ReceiptConfig, ReceiptConfigSchema } from "../../../universal/schemas";
 
 
 let printJobSequence = 0;
+
+function resolveReceiptConfig(type: "customer" | "kitchen" | "merchant"): ReceiptConfig {
+  const receipts = ReceiptStore.getState().receipts;
+  const match = receipts.find((r) => r.type === type);
+  return match ? match.config : ReceiptConfigSchema.parse({});
+}
 
 function createPrintJobId(): string {
   printJobSequence += 1;
@@ -58,14 +66,7 @@ export class PrintProcessor {
       (printer: PrinterDevice) => printer.info.isConnnected.value
     );
 
-    // step 2. get available receipt styles
-    const receiptStyles = PrinterStore.getState().receiptStyles;
-
-    // guard for cases that shouldnt happen
-    if (!receiptStyles) {
-      console.error("[queue.ts] no receipt styles");
-      return [];
-    }
+    // step 2. guard for cases that shouldnt happen
     if (targetPrinters.length === 0) {
       console.error("[queue.ts] no active printers");
       return [];
@@ -86,10 +87,13 @@ export class PrintProcessor {
 
     // step 4. printer filters based on 
     switch (request.requestType) {
-      case "PrintOrderRequest": // all printers can print orders
+      case "PrintOrderRequest":
+        targetPrinters = targetPrinters.filter(
+          (p) => p.info.receiptType.value === request.requestedStyle
+        );
         break;
-      case "PrintDrawerReportRequest": // only register printers can print drawer reports
-        targetPrinters = targetPrinters.filter((p) => !p.info.isKitchenPrinter.value);
+      case "PrintDrawerReportRequest":
+        targetPrinters = targetPrinters.filter((p) => p.info.receiptType.value !== "kitchen");
         break;
       case "PrinterActionRequest":
         targetPrinters = targetPrinters.filter((p) => {
@@ -99,9 +103,9 @@ export class PrintProcessor {
 
           switch (request.requiredMode) {
             case "register":
-              return p.info.isRegisterPrinter.value;
+              return p.info.receiptType.value !== "kitchen";
             case "kitchen":
-              return p.info.isKitchenPrinter.value;
+              return p.info.receiptType.value === "kitchen";
             case "any":
               return true;
             default:
@@ -116,13 +120,6 @@ export class PrintProcessor {
       console.error("[queue.ts] no printers matched this print request");
 
     }
-
-    const receiptStyle =
-      request.requestType === "PrintOrderRequest"
-        ? PrinterStore.getState().getReceiptStyle(request.requestedStyle!)
-        : undefined;
-
-
 
     let jobs: PrintJob[] = [];
 
@@ -155,7 +152,9 @@ export class PrintProcessor {
             attempt: 0,
             status: "pending",
             error: null,
-            receiptStyle,
+            receiptStyle: resolveReceiptConfig(
+              printer.info.receiptType.value as "customer" | "kitchen" | "merchant"
+            ),
           });
           break;
         }
@@ -167,7 +166,6 @@ export class PrintProcessor {
             attempt: 0,
             status: "pending",
             error: null,
-            receiptStyle,
           });
           break;
         case "PrinterActionRequest":
