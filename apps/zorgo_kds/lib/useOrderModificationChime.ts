@@ -1,0 +1,19 @@
+// Distinct chime when an existing ticket is modified via POS (not a brand-new order).
+
+'use client';
+
+import { useCallback } from 'react';
+import type { OrderModificationHighlight } from '@/lib/useKdsModificationHighlights';
+import { playChangeMadeChime } from './playOrderChime';
+import { useNewOrderModifications } from './useNewOrderModifications';
+
+export function useOrderModificationChime(
+	orderModifications: Record<number, OrderModificationHighlight>,
+	enabled: boolean,
+) {
+	const onNew = useCallback((_orderId: number, _at: number) => {
+		playChangeMadeChime();
+	}, []);
+
+	useNewOrderModifications(orderModifications, enabled, onNew);
+}

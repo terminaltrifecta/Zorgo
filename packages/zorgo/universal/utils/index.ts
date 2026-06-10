@@ -5,6 +5,24 @@ export * from "./orderUtils";
 export * from "./orderPaymentUtils";
 export * from "./ordersTimeRange";
 export {
+	generateDeviceSecret,
+	sha256Hex,
+	createActivationRequest,
+	getActivationStatus,
+	fetchDeviceCredentials,
+	DEVICE_SECRET_KEY,
+	PENDING_DEVICE_SECRET_KEY,
+	DEVICE_ACTIVATION_KEY,
+	type DeviceActivationStatus,
+	type DeviceActivationState,
+	type DeviceCredentialsResponse,
+} from "./deviceAuth";
+export {
+	createDeviceAuthStorage,
+	type SecureStorage,
+	type DeviceAuthStorage,
+} from "./deviceAuthStorage";
+export {
 	fitPromosToMenu,
 	getMenu,
 	getMenuExclusions,

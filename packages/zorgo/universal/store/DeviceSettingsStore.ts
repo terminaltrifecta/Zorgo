@@ -1,5 +1,10 @@
 import { create } from "zustand";
-import { createJSONStorage, devtools, persist, type StateStorage } from "zustand/middleware";
+import {
+	createJSONStorage,
+	devtools,
+	persist,
+	type StateStorage,
+} from "zustand/middleware";
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { Platforms, type AppSource } from "../interfaces";
@@ -61,13 +66,17 @@ interface DeviceSettingsState {
 	supabaseClient: SupabaseClient;
 	platform: Platforms | null;
 	deviceId: number | null;
-	settings: z.infer<(typeof platformSchemas)[keyof typeof platformSchemas]> | null;
+	settings: z.infer<
+		(typeof platformSchemas)[keyof typeof platformSchemas]
+	> | null;
 	loaded: boolean;
 	error: string | null;
 	initialize: (deviceId: number, platform: Platforms) => Promise<void>;
 	reloadSettings: () => Promise<void>;
 	updateSettings: (
-		patch: Partial<z.infer<(typeof platformSchemas)[keyof typeof platformSchemas]>>,
+		patch: Partial<
+			z.infer<(typeof platformSchemas)[keyof typeof platformSchemas]>
+		>,
 	) => Promise<void>;
 	cleanup: () => void;
 }
@@ -86,11 +95,18 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				reloadSettings: async () => {
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
-					const schema = platformSchemas[platform as keyof typeof platformSchemas];
+					const schema =
+						platformSchemas[platform as keyof typeof platformSchemas];
 					try {
 						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-						const cloud = (row?.settings ?? {}) as Partial<Record<AppSource, unknown>>;
-						set({ settings: schema.parse(cloud[platform] ?? {}), loaded: true, error: null });
+						const cloud = (row?.settings ?? {}) as Partial<
+							Record<AppSource, unknown>
+						>;
+						set({
+							settings: schema.parse(cloud[platform] ?? {}),
+							loaded: true,
+							error: null,
+						});
 					} catch (err) {
 						set({ error: String(err), loaded: true });
 					}
@@ -102,7 +118,9 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 						deviceId,
 						platform,
 						error: null,
-						settings: platformSchemas[platform as keyof typeof platformSchemas].parse({}),
+						settings: platformSchemas[
+							platform as keyof typeof platformSchemas
+						].parse({}),
 					});
 					subscribeDeviceSettings(get().supabaseClient, deviceId, () => {
 						void get().reloadSettings();
@@ -113,7 +131,8 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 				updateSettings: async (patch) => {
 					const { deviceId, platform, supabaseClient } = get();
 					if (!deviceId || !platform || !(platform in platformSchemas)) return;
-					const schema = platformSchemas[platform as keyof typeof platformSchemas];
+					const schema =
+						platformSchemas[platform as keyof typeof platformSchemas];
 					const next = schema.parse({ ...get().settings, ...patch });
 					const previous = get().settings;
 
@@ -122,7 +141,12 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 
 					try {
 						const row = await fetchSettingsByDeviceId(deviceId, supabaseClient);
-						await updateSettingsByDeviceId(deviceId, row, { [platform]: next }, supabaseClient);
+						await updateSettingsByDeviceId(
+							deviceId,
+							row,
+							{ [platform]: next },
+							supabaseClient,
+						);
 					} catch (err) {
 						// Revert on failure
 						set({ settings: previous, error: String(err) });

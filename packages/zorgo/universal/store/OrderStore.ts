@@ -90,8 +90,6 @@ interface OrderState {
 	orderListenerSubscribeStatusAt: number | null;
 }
 
-
-
 /**
  * Sets all occuppied tables to be in use and all available tables to be available as the statuses change.
  * @param orders 
@@ -319,12 +317,22 @@ const useOrderStore = create<OrderState>()(
 
 									if (!orderRow?.order_id) return;
 
+									console.log(`[Orders] Realtime event received: ${payload.eventType} for order #${orderRow.order_id}`);
+									LogStore.getState().info(`[Orders] Realtime event received: ${payload.eventType} for order #${orderRow.order_id}`);
+
 									try {
 										const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
-										if (!newOrder) return;
+										if (!newOrder) {
+											console.warn(`[Orders] buildOrderObjects returned null/empty for order #${orderRow.order_id}`);
+											LogStore.getState().warn(`[Orders] buildOrderObjects returned null/empty for order #${orderRow.order_id}`);
+											return;
+										}
+										console.log(`[Orders] Mapped order #${orderRow.order_id} successfully. Revision: ${newOrder.revision}`);
+										LogStore.getState().info(`[Orders] Mapped order #${orderRow.order_id} successfully. Revision: ${newOrder.revision}`);
 										get().addOrders([newOrder]);
 									} catch (error) {
-										console.error(error, `error processing order #${orderRow.order_id}`);
+										console.error(`[Orders] Error processing order #${orderRow.order_id}:`, error);
+										LogStore.getState().error(`[Orders] Error processing order #${orderRow.order_id}: ${error instanceof Error ? error.message : String(error)}`);
 									}
 								},
 							);
@@ -443,7 +451,6 @@ const useOrderStore = create<OrderState>()(
 						} catch (error) {
 							console.error(error, "error completing order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
-							// rollback
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
 						}
 					},

@@ -191,6 +191,33 @@ export const UNIVERSAL_HEALTH_SIGNALS = {
 		updatesHealth: true,
 		nextCheckStatus: "healthy",
 	},
+	activation_started: {
+		checkKey: "device_verified",
+		sourceLocation: "kds.use_kds_boot.start_activation",
+		result: "started",
+		updatesHealth: false,
+	},
+	activation_approved: {
+		checkKey: "device_verified",
+		sourceLocation: "kds.use_kds_boot.activation_poll:approved",
+		result: "success",
+		updatesHealth: true,
+		nextCheckStatus: "healthy",
+	},
+	activation_failed: {
+		checkKey: "device_verified",
+		sourceLocation: "kds.use_kds_boot.activation",
+		result: "failure",
+		updatesHealth: true,
+		nextCheckStatus: "unhealthy",
+	},
+	device_verified: {
+		checkKey: "device_verified",
+		sourceLocation: "kds.use_kds_boot.verify_device",
+		result: "success",
+		updatesHealth: true,
+		nextCheckStatus: "healthy",
+	},
 } as const satisfies Record<string, HealthSignalDef>;
 
 export type UniversalHealthSignalKey = keyof typeof UNIVERSAL_HEALTH_SIGNALS;

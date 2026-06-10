@@ -625,6 +625,21 @@ export interface AuthContext {
 export type DeviceStatus = "online" | "offline" | "unhealthy";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
+export type JsonValue =
+	| string
+	| number
+	| boolean
+	| null
+	| JsonValue[]
+	| { [key: string]: JsonValue };
+
+export type deviceSettingsJson = Partial<Record<AppSource, JsonValue>>;
+
+export type DeviceSettings = {
+	device_id: number;
+	settings: deviceSettingsJson | null;
+};
+
 export interface DeviceRecord {
 	device_id: number;
 	device_type: number;
