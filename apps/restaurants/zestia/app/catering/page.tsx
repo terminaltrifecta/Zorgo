@@ -51,6 +51,11 @@ export default function Catering() {
 
     const fieldErrorClass = "text-xs text-zestia-red-500 mb-1 font-medium"
 
+    const activeOptionClass = "border-zestia-red-500 bg-red-50"
+    const inactiveOptionClass = "text-sm font-semibold text-zestia-red-500"
+    const clickableInputClass = "w-4 h-4 shrink-0 accent-zestia-red-500"
+
+
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
@@ -97,9 +102,9 @@ export default function Catering() {
                     maxSelections={1}
                     minSelections={1}
                     fieldLabelClassName={defaultLabelClassName}
-                    optionActiveClassName="border-zestia-red-500 bg-red-50"
-                    optionActiveLabelClassName="text-sm font-semibold text-zestia-red-500"
-                    inputClassName="w-4 h-4 shrink-0 accent-zestia-red-500"
+                    optionActiveClassName={activeOptionClass}
+                    optionActiveLabelClassName={inactiveOptionClass}
+                    inputClassName={clickableInputClass}
                     options={[
                         {
                             label: "Pickup",
@@ -128,22 +133,24 @@ export default function Catering() {
 
                 </ConditionalRenderer>
 
-                <SectionLabel label="About your event" />
 
+                <SectionLabel label="What can we get for you?" />
 
-
-                {/*
-                    <ContentLabel
-                    text={"What can we get for you?"}
-                    <
-                    */}
-
-                {/*
-                    should render a list of items that can be selected, each item should have a checkbox and a label
-                    <ItemCol preselectedIds={[id for gyro package goes here]}>
-                    
-                    
-                    */}
+                <ClickableField
+                    fieldId="cateringItemOptions"
+                    label="Package Upgrades"
+                    minSelections={0}
+                    maxSelections={Infinity}
+                    fieldLabelClassName={defaultLabelClassName}
+                    optionActiveClassName={activeOptionClass}
+                    optionActiveLabelClassName={inactiveOptionClass}
+                    inputClassName={clickableInputClass}
+                    options={cateringPerPersonItems.map(item => ({
+                        label: item.name,
+                        value: item.base_item_id.toString(),
+                        disabled: false
+                    }))}
+                />
 
 
                 {/*
