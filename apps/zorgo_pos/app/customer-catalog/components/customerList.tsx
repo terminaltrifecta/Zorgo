@@ -15,9 +15,12 @@ interface CustomerListProps {
 }
 
 function Avatar({ customer }: { customer: Customer }) {
+	
+	const bg = getRandomColor(JSON.stringify(customer.phone || customer));
+
 	const initials =
 		`${customer.first_name?.[0] ?? ""}${customer.last_name?.[0] ?? ""}`.toUpperCase();
-	const bg = getRandomColor(JSON.stringify(customer));
+		
 	return (
 		<View
 			className="w-9 h-9 rounded-full items-center justify-center"
@@ -43,11 +46,11 @@ export default function CustomerList({
 			<ScrollView
 				keyboardShouldPersistTaps="handled"
 				showsVerticalScrollIndicator={false}>
-				{customers.map((customer) => {
+				{customers.map((customer, index) => {
 					const isSelected = selected?.customer_id === customer.customer_id;
 					return (
 						<Pressable
-							key={customer.customer_id}
+							key={`${customer.customer_id}-${index}`}
 							onPress={() => (isSelected ? onDeselect() : onSelect(customer))}
 							style={{
 								backgroundColor: isSelected

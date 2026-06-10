@@ -262,6 +262,7 @@ function generateOrderCode(): string {
 export async function processNewOrder(
 	order: Order,
 	supabase: any,
+	options?: { staging?: boolean },
 ): Promise<Order> {
 	try {
 		const { total, subtotal, discount, serviceFee, tax } =
@@ -304,7 +305,7 @@ export async function processNewOrder(
 						order.time_requested,
 						timePlaced,
 					),
-					order_status: 1,
+					order_status: options?.staging ? 10 : 1,
 					total,
 					tax,
 					service_fee: serviceFee,

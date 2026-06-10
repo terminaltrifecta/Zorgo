@@ -63,6 +63,26 @@ export function getStorage() {
 	return undefined;
 }
 
+/**
+ * Retries an async function up to `attempts` times with exponential backoff.
+ * Delays: 500ms, 1000ms, 2000ms (default baseDelayMs=500, attempts=3).
+ */
+export async function withRetry<T>(
+	fn: () => Promise<T>,
+	attempts = 3,
+	baseDelayMs = 500,
+): Promise<T> {
+	for (let i = 0; i < attempts; i++) {
+		try {
+			return await fn();
+		} catch (err) {
+			if (i === attempts - 1) throw err;
+			await new Promise<void>((r) => setTimeout(r, baseDelayMs * 2 ** i));
+		}
+	}
+	throw new Error("unreachable");
+}
+
 export function csvFormat(array: any[]): string {
 	return `(${array.join(",")})`;
 }
@@ -87,7 +107,14 @@ const _RANDOM_COLOR_PALETTE = [
  * Same string always maps to the same color. Useful for avatar backgrounds.
  */
 export function getRandomColor(str: string): string {
-	let h = 0;
-	for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-	return _RANDOM_COLOR_PALETTE[h % _RANDOM_COLOR_PALETTE.length];
+    let h = 0;
+    
+    for (let i = 0; i < str.length; i++) {
+        h = (h * 31 + str.charCodeAt(i)) | 0;
+    }
+    
+    // Use bitwise absolute value to handle negative hash results smoothly
+    const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
+    
+    return _RANDOM_COLOR_PALETTE[index]!;
 }

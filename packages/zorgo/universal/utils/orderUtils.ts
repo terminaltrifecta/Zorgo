@@ -49,10 +49,10 @@ async function getGuestCustomerId(supabase: any): Promise<number> {
 	return data.customer_id;
 }
 
-function updateAllowMarketing(customer:Customer, supabase:any) {
-	
+function updateAllowMarketing(customer: Customer, supabase: any) {
+
 	if (!customer.allow_marketing) return;
-	
+
 	const { error } = supabase
 		.from("customers")
 		.update({ allow_marketing: customer.allow_marketing })
@@ -203,15 +203,15 @@ export async function insertOrderItems(
 			: Promise.resolve(),
 		selectedItems.length > 0
 			? supabase
-					.from("order_item_selected_items")
-					.insert(selectedItems)
-					.throwOnError()
+				.from("order_item_selected_items")
+				.insert(selectedItems)
+				.throwOnError()
 			: Promise.resolve(),
 		selectedComponents.length > 0
 			? supabase
-					.from("order_item_selected_components")
-					.insert(selectedComponents)
-					.throwOnError()
+				.from("order_item_selected_components")
+				.insert(selectedComponents)
+				.throwOnError()
 			: Promise.resolve(),
 	]);
 }
@@ -485,6 +485,7 @@ export async function getOrder(
 			updated_at: orderData.updated_at
 				? new Date(orderData.updated_at)
 				: undefined,
+			order_code: orderData.order_code,
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);
@@ -493,6 +494,18 @@ export async function getOrder(
 		console.error(`[ORDER] Failed to get order ${orderId}:`, error);
 		throw new Error(`Failed to retrieve order: ${error}`);
 	}
+}
+
+export async function updateOrder(
+	orderId: number,
+	fields: Partial<Order>,
+	supabase: SupabaseClient,
+): Promise<void> {
+	const { error } = await supabase
+		.from("orders")
+		.update(fields)
+		.eq("order_id", orderId);
+	if (error) throw error;
 }
 
 export async function getOrderCharges(
@@ -621,11 +634,11 @@ export function toggleRuleSelection(
 				.map((rs) =>
 					rs.rule_id === rule.rule_id
 						? {
-								...rs,
-								selections: rs.selections.filter(
-									(sel) => !(sel.id === id && sel.type === type),
-								),
-							}
+							...rs,
+							selections: rs.selections.filter(
+								(sel) => !(sel.id === id && sel.type === type),
+							),
+						}
 						: rs,
 				)
 				.filter((rs) => rs.selections.length > 0),
@@ -680,9 +693,9 @@ export function toggleOrderItemComponent(
 		components: item.components?.map((c) =>
 			c.id === componentId
 				? {
-						...c,
-						quantity_servings: c.quantity_servings > 0 ? 0 : originalQuantity,
-					}
+					...c,
+					quantity_servings: c.quantity_servings > 0 ? 0 : originalQuantity,
+				}
 				: c,
 		),
 	};

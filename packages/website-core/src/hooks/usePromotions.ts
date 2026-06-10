@@ -160,7 +160,8 @@ export function usePromotions() {
 
 	const removePromo = useCallback(() => {
 		setError(null);
-		CartStore.getState().removeOrderPromotion();
+		appliedUrlPromoRef.current = null;
+		CartStore.getState().overrideOrderPromotion(null);
 		if (typeof window !== "undefined") {
 			const url = new URL(window.location.href);
 			if (url.searchParams.has("promo")) {

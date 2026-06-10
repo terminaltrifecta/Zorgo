@@ -2,8 +2,6 @@ import { create } from "zustand";
 import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
-	addMinutes,
-	differenceInMinutes,
 	endOfDay,
 	isValid,
 	parseISO,
@@ -31,6 +29,18 @@ import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
+
+/**
+ * Single source of truth for which orders are visible in the POS.
+ * Staging orders (status=10) are always excluded — they are invisible until
+ * a payment action or explicit confirmation promotes them.
+ */
+export function isVisibleOrder(o: Order): boolean {
+	return (
+		o.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING &&
+		(o.method_id === 3 || o.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID || o.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED)
+	);
+}
 
 async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
 	const { data: { session } } = await client.auth.getSession();
@@ -72,6 +82,7 @@ interface OrderState {
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
 	voidOrder: (orderId: number) => Promise<void>;
+	confirmStagingOrder: (orderId: number) => Promise<void>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -302,10 +313,7 @@ const useOrderStore = create<OrderState>()(
 
 					addOrders: (orders: Order[]) => {
 						set((state) => {
-							// only allow pos orders of any type OR paid/completed orders of !pos types
-							const filteredOrders = orders.filter(
-								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2
-							);
+							const filteredOrders = orders.filter(isVisibleOrder);
 							const incomingIds = new Set(filteredOrders.map((o) => o.order_id));
 							state.orders = [
 								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
@@ -402,12 +410,7 @@ const useOrderStore = create<OrderState>()(
 							// Atomically replace orders in a single state update so the UI never
 							// sees an intermediate empty state (previously: clear then add).
 								set((state) => {
-									state.orders = orders.filter(
-										(o: Order) =>
-											o.method_id === 3 ||
-											o.order_status === 6 ||
-											o.order_status === 2,
-									);
+									state.orders = orders.filter(isVisibleOrder);
 								});
 								syncTableAvailability(get().orders);
 						} catch (error) {
@@ -668,38 +671,14 @@ const useOrderStore = create<OrderState>()(
 								console.log("POS Order created with ID:", orderId);
 							}
 
-							// Optimistic update: build order object and add to store immediately
-							const now = new Date();
-							const newOrder: Order = {
+							// Staging orders are invisible — write the ID back to CartStore for
+							// idempotent reuse across back/forward navigations, but do not add
+							// to the order store (isVisibleOrder would filter it out anyway).
+							useCartStore.getState().setCart({
+								...useCartStore.getState().workingOrder,
 								order_id: orderId,
-								total: charge?.total,
-								subtotal: charge?.subtotal,
-								tax: charge?.tax,
-								service_fee: charge?.service_fee,
-								discount: charge?.discount,
-								customer: cartOrder.customer,
-								location_id: locationId,
-								method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID,
-								type_id: cartOrder.type_id,
-								time_placed: now,
-								time_requested: cartOrder.time_requested,
-								order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING,
-								items: cartOrder.items,
-								promo_code: cartOrder.promo_code,
-								charges: [],
-								meta: {
-									ready_at: addMinutes(now, cartOrder.time_requested || ORDER_STORE_CONSTANTS.DEFAULTS.PREP_MINUTES),
-									requested_minutes: cartOrder.time_requested || ORDER_STORE_CONSTANTS.DEFAULTS.PREP_MINUTES,
-									is_scheduled: false,
-									is_catering: false,
-									is_third_party: false,
-									source: `Method ${ORDER_STORE_CONSTANTS.POS_METHOD_ID}`,
-									tags: [],
-								},
-							};
-
-							get().addOrders([newOrder]);
-							LogStore.getState().info(`[Orders] POS order created: ${orderId}`);
+							});
+							LogStore.getState().info(`[Orders] POS staging order created: ${orderId}`);
 							trackPosTelemetry("orders", "pos_order_created", String(orderId), {
 								location_id: locationId,
 							});
@@ -802,6 +781,22 @@ const useOrderStore = create<OrderState>()(
 							}
 							throw error;
 						}
+					},
+
+					confirmStagingOrder: async (orderId: number) => {
+						const headers = await authHeaders(get().supabaseClient);
+						const response = await fetch(
+							`${API_BASE_URL}/orders/${orderId}/confirm`,
+							{ method: "POST", headers },
+						);
+						if (!response.ok) {
+							const data = await response.json();
+							throw new Error(data.error || `Server error: ${response.status}`);
+						}
+						// Let realtime deliver the promoted order to the store; also fetch
+						// immediately so the order appears without waiting for the socket.
+						const [confirmed] = await get().buildOrderObjects([orderId]);
+						if (confirmed) get().addOrders([confirmed]);
 					},
 
 					setDateRange: (start: Date, end: Date) => {
