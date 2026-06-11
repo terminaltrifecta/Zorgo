@@ -5,8 +5,13 @@ import {
 	updateChargeStatus,
 	sendOrderConfirmation,
 	updateOrderPaymentStatus,
+	updateCharge,
 } from "../../lib/utils";
-import { getOrder } from "@zorgo/universal";
+import {
+	CHARGE_STATUSES,
+	getOrder,
+	ORDER_STORE_CONSTANTS,
+} from "@zorgo/universal";
 import { trackServerInteraction } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
@@ -61,6 +66,9 @@ router.post("/", async (req, res) => {
 			case "charge.succeeded":
 				await handleChargeSucceeded(event);
 				break;
+			case "setup_intent.succeeded":
+				await handleSetupIntentSucceeded(event);
+				break;
 			case "payment_intent.created":
 				console.log("Payment intent created:", event.data.object.id);
 				break;
@@ -112,7 +120,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 			.eq("id", chargeId)
 			.single();
 
-		if (charge?.charge_status === 1) {
+		if (charge?.charge_status === CHARGE_STATUSES.SUCCESS) {
 			console.log(
 				`[WEBHOOK] Charge ${chargeId} already processed, skipping duplicate event ${event.id}`,
 			);
@@ -120,7 +128,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		}
 
 		// 1. Update the pending charge record with Stripe charge_id
-		await updateChargeStatus(chargeId, stripeCharge, 1); // 1 = complete
+		await updateChargeStatus(chargeId, stripeCharge, CHARGE_STATUSES.SUCCESS);
 
 		// 2. Update order status based on total charges vs order total
 		const orderStatus = await updateOrderPaymentStatus(orderId);
@@ -172,9 +180,12 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 			);
 		}
 
-		if (orderStatus === 6) {
+		if (orderStatus === ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID) {
 			deductInventoryForCompletedOrder(orderId).catch((err) =>
-				console.error(`[INVENTORY] Deduction failed for order ${orderId}:`, err),
+				console.error(
+					`[INVENTORY] Deduction failed for order ${orderId}:`,
+					err,
+				),
 			);
 		}
 	} catch (error: any) {
@@ -184,6 +195,30 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		);
 		throw error; // Re-throw to trigger webhook retry
 	}
+}
+
+async function handleSetupIntentSucceeded(event: Stripe.Event) {
+	const setupIntent = event.data.object as Stripe.SetupIntent;
+	const orderId = Number(setupIntent.metadata?.order_id);
+	const chargeId = Number(setupIntent.metadata?.charge_id);
+
+	if (!orderId || !chargeId) {
+		console.warn(
+			"[WEBHOOK] setup_intent.succeeded missing order_id/charge_id metadata",
+			setupIntent.id,
+		);
+		return;
+	}
+
+	await updateCharge(chargeId, {
+		charge_status: CHARGE_STATUSES.PAYMENT_QUEUED,
+		setup_intent_id: setupIntent.id,
+		payment_method_id: setupIntent.payment_method?.toString(),
+	});
+
+	console.log(
+		`[CATERING] SetupIntent ${setupIntent.id} confirmed for order ${orderId}, charge ${chargeId} → payment_queued`,
+	);
 }
 
 // OPTIONS handler for CORS

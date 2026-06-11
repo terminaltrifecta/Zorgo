@@ -853,6 +853,7 @@ export function mapOrderRow(orderRow: any): Order {
 		revision: orderRow.revision ?? 1,
 		updated_at: orderRow.updated_at ?? undefined,
 		table_number: orderRow.table_number ?? undefined,
+		is_catering: orderRow.is_catering ?? false,
 		meta: {
 			is_catering: orderRow.is_catering ?? false,
 		},

@@ -48,6 +48,8 @@ export const TextFieldSchema = FieldSchema.extend({
     maxLength: z.number().default(256),
     validate: z.any(),
     sanitize: z.any(),
+    min: z.string().optional(),
+    max: z.string().optional(),
 })
 
 export const ClickableSchema = FieldSchema.extend({

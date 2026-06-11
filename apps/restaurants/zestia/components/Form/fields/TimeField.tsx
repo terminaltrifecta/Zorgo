@@ -1,123 +1,98 @@
-import { useRef } from "react"
-import { format, FormatOptions } from "date-fns"
-import NativeTimeInput from "../primitives/TimeInput"
-import useRegisterField from "../hooks/useRegisterField"
-import useField from "../hooks/useField"
-import { useFormStore } from "@zorgo/universal/store/FormStore"
-import { useStore } from "zustand"
-import {
-    defaultDateAndTime,
-    getMinTimeForDate,
-    validateTimeValue,
-} from "../datetimeValidation"
-import type { TimeConstraints } from "../timeConstraints"
-import { getCurrentTimeString } from "../utils"
-import { FieldProps } from "../interfaces"
+// Form/fields/TimeField.tsx
+import { z } from "zod"
+import TextField from "./TextField"
+import { FieldSchema } from "../interfaces"
+import { format, isValid, parse, isBefore, isAfter, addHours } from "date-fns"
+import { fromZonedTime, toZonedTime } from "date-fns-tz"
+import useFormValues from "../hooks/useFormValues"
 
-export interface TimeFieldProps extends FieldProps<string> {
-    displayFormat?: Parameters<typeof format>[1]
-    displayOptions?: FormatOptions
-    constraints?: TimeConstraints
-    outOfRangeMessage?: string
-    minimumNoticeHours?: number | null
-}
-export type { TimeConstraints } from "../timeConstraints"
-export { isTimeWithinInclusiveRange } from "../timeConstraints"
+const ISO_DATE = "yyyy-MM-dd"
+const ISO_TIME = "HH:mm"
 
-function renderTime(
-    isoTime: string,
-    formatString: string,
-    options?: FormatOptions
-) {
-    const trimmed = isoTime.trim()
-    const parsed = new Date(trimmed.includes("T") ? trimmed : `1970-01-01T${trimmed}`)
-    return format(parsed, formatString, options)
+export interface TimeSpan {
+    from: string
+    to: string
 }
 
-export default function TimeField({
-    className,
-    displayFormat = "h:mm a",
-    displayOptions,
-    constraints,
-    outOfRangeMessage,
-    minimumNoticeHours,
-}: {
-    className?: string
-    displayFormat?: Parameters<typeof format>[1]
-    displayOptions?: FormatOptions
-    constraints?: TimeConstraints
-    outOfRangeMessage?: string
-    minimumNoticeHours?: number | null
-}) {
-    const store = useFormStore()
-    const constraintsRef = useRef(constraints)
-    constraintsRef.current = constraints
-    const noticeRef = useRef(minimumNoticeHours)
-    noticeRef.current = minimumNoticeHours
-    const outOfRangeRef = useRef(outOfRangeMessage)
-    outOfRangeRef.current = outOfRangeMessage
-    const formatRef = useRef({ displayFormat, displayOptions })
-    formatRef.current = { displayFormat, displayOptions }
+const TimeFieldSchema = FieldSchema.extend({
+    fieldId: z.string().default("time"),
+    label: z.string().default("Start time"),
+    autoCompleteType: z.string().default("off"),
+    inputType: z.literal("time").default("time"),
+    minTime: z.string().optional(),
+    maxTime: z.string().optional(),
+    closedSpans: z.array(z.object({ from: z.string(), to: z.string() })).optional(),
+    minimumNoticeHours: z.number().nullable().optional(),
+    dateFieldId: z.string().default("date"),
+    timezone: z.string().default(
+        Intl.DateTimeFormat().resolvedOptions().timeZone
+    ),
+})
 
-    const { time: defaultTime } = defaultDateAndTime(minimumNoticeHours)
+function parseTime(t: string): Date {
+    return parse(t, ISO_TIME, new Date())
+}
 
-    useRegisterField<string>({
-        name: "time",
-        required: true,
-        validate: v => {
-            const date = store.getState().values.date as string | undefined
-            return validateTimeValue(v, date, {
-                minimumNoticeHours: noticeRef.current,
-                constraints: constraintsRef.current,
-                outOfRangeMessage: outOfRangeRef.current,
-                formatTime: tz =>
-                    renderTime(
-                        tz,
-                        formatRef.current.displayFormat,
-                        formatRef.current.displayOptions
-                    ),
-            })
-        },
-        defaultValue: defaultTime,
-    })
+function sanitizeTime(raw: string): string {
+    return raw.replace(/[^\d:]/g, "").slice(0, 5)
+}
 
-    const date = useStore(store, s => s.values.date as string | undefined)
-    const { value, setValue, error, clearError, validate } = useField<string>("time")
+export default function TimeField(raw: Partial<z.infer<typeof TimeFieldSchema>>) {
+    const {
+        minTime,
+        maxTime,
+        closedSpans,
+        minimumNoticeHours,
+        dateFieldId,
+        timezone,
+        ...textFieldProps
+    } = TimeFieldSchema.parse(raw)
 
-    const noticeMin = getMinTimeForDate(date ?? "", minimumNoticeHours)
-    const constraintMin = constraints?.startTz
-    const minTime = [noticeMin, constraintMin]
-        .filter((t): t is string => !!t)
-        .sort()
-        .at(-1)
+    // reactive — rebuilds validate whenever any form value changes
+    const values = useFormValues()
+    const dateValue = values[dateFieldId] as string | undefined
 
-    function resolveTime(raw: string) {
-        return raw || minTime || getCurrentTimeString()
-    }
+    function validate(v: string): string | null {
+        if (!/^\d{2}:\d{2}$/.test(v) || !isValid(parseTime(v)))
+            return "Please enter a valid time."
 
-    function applyTime(raw: string) {
-        setValue(resolveTime(raw))
-        clearError()
-        store.getState().clearError("date")
-    }
+        if (minTime && isBefore(parseTime(v), parseTime(minTime)))
+            return `Please choose a time after ${minTime}.`
 
-    function handleBlur() {
-        const nextTime = resolveTime(value ?? "")
-        if (nextTime !== value) setValue(nextTime)
-        validate()
-        store.getState().validateField("date")
+        if (maxTime && isAfter(parseTime(v), parseTime(maxTime)))
+            return `Please choose a time before ${maxTime}.`
+
+        if (closedSpans?.some(span =>
+            !isBefore(parseTime(v), parseTime(span.from)) &&
+            !isAfter(parseTime(v), parseTime(span.to))
+        )) return "This time is unavailable."
+
+        if (minimumNoticeHours && dateValue) {
+            const combined = parse(
+                `${dateValue} ${v}`,
+                `${ISO_DATE} ${ISO_TIME}`,
+                new Date()
+            )
+            if (!isValid(combined)) return "Please enter a valid date and time."
+
+            const selectedUtc = fromZonedTime(combined, timezone)
+            const earliestUtc = addHours(new Date(), minimumNoticeHours)
+
+            if (isBefore(selectedUtc, earliestUtc)) {
+                const earliestLocal = toZonedTime(earliestUtc, timezone)
+                const formatted = format(earliestLocal, "MMM d 'at' h:mm a")
+                return `Please select a time at least ${minimumNoticeHours} hours from now (after ${formatted}).`
+            }
+        }
+
+        return null
     }
 
     return (
-        <NativeTimeInput
-            name="time"
-            value={value ?? ""}
-            min={minTime}
-            max={constraints?.endTz ?? "23:59"}
-            onChange={applyTime}
-            onBlur={handleBlur}
-            hasError={!!error}
-            className={className}
+        <TextField
+            {...textFieldProps}
+            validate={validate}
+            sanitize={sanitizeTime}
         />
     )
 }

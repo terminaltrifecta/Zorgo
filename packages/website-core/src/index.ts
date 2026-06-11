@@ -43,6 +43,7 @@ export type {
 } from "./components/checkout/checkoutToneStyles";
 export { isLocationClosed } from "./utils/menuUtils";
 export { PaymentPage, type PaymentPageProps } from "./components/payment";
+export { PaymentProcessedPage } from "./components/payment/PaymentProcessedPage";
 
 export { useCart } from "./hooks/useCart";
 export { useMenu, useGetCateringMenu } from "./hooks/useMenu";

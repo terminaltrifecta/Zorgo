@@ -18,6 +18,7 @@ export function PaymentForm() {
 	const { selectedLocation } = useLocation();
 	const {
 		total,
+		intentType,
 		submitPayment,
 		paymentElementOptions,
 		error,
@@ -25,6 +26,8 @@ export function PaymentForm() {
 		clientSecret,
 		getReturnUrl,
 	} = usePayment();
+
+	const isCatering = intentType === "setup_intent";
 
 	const handlePaymentSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
@@ -51,6 +54,12 @@ export function PaymentForm() {
 				</div>
 			)}
 
+			{isCatering && (
+				<div className={t.paymentFormHint}>
+					Your card will be saved securely — you won't be charged until a staff member confirms your catering order.
+				</div>
+			)}
+
 			<div className={t.paymentFormHint}>
 				This order will be placed at the {selectedLocation?.name} location. If
 				you would like to change this, go back to the menu and refresh the site.
@@ -62,7 +71,11 @@ export function PaymentForm() {
 				className={isLoading ? t.paymentSubmitOff : t.paymentSubmitOn}
 				aria-busy={isLoading}
 			>
-				{isLoading ? "Processing ..." : `Pay $${((total ?? 0) / 100).toFixed(2)}`}
+				{isLoading
+					? "Processing ..."
+					: isCatering
+						? "Save Card"
+						: `Pay $${((total ?? 0) / 100).toFixed(2)}`}
 			</button>
 		</form>
 	);

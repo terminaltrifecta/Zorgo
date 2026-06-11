@@ -264,7 +264,7 @@ export interface MenuItem {
 	description?: string | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 
-	is_catering?: boolean; 
+	is_catering?: boolean;
 }
 
 // Component System
@@ -433,13 +433,17 @@ export interface Order {
 	order_id: number;
 	order_code?: string;
 	customer: Customer;
+	
 	location_id: number;
+	franchise_id?: number; // TODO: make this required + update call sites
+
 	method_id: number; // kiosk, pos, etc
 	type_id: number; // delivery, pickup, dine-in
 	time_placed: Date; // Unix timestamp
 	time_requested?: number;
 	items: OrderItem[];
 	order_status: number;
+	is_catering?: boolean;
 	promo_code?: string;
 	charges: Charge[];
 	subtotal?: number;

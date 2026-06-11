@@ -1,18 +1,15 @@
 // Form/index.ts — single import surface
 export { default as DynamicFormShell } from "./Form"
+export { default as SubmitButton } from "./components/SubmitButton"
 
 // components - things the user doesnt input
 export { default as FieldError } from "./components/FieldError"
 export { default as Header } from "./components/Header"
 export { default as SectionLabel } from "./components/SectionLabel"
-export { default as FieldLabel } from "./primitives/FieldLabel"
+export { default as PricePreview } from "./components/PricePreview"
 
 // primitives - for building fields
 // they do not register as a form field
-export { default as TextInput } from "./primitives/TextInput"
-export { default as NativeDateInput } from "./primitives/DateInput"
-export { default as NativeTimeInput } from "./primitives/TimeInput"
-export { default as NumberInput } from "./primitives/NumberInput"
 export { default as ConditionalRenderer } from "./composites/ConditionalRenderer"
 
 // fields - inputs with validation and state management
@@ -33,3 +30,4 @@ export { default as useRegisterField } from "./hooks/useRegisterField"
 export { default as useField } from "./hooks/useField"
 export { default as useFormStatus } from "./hooks/useFormStatus"
 export { default as useFormValues } from "./hooks/useFormValues"
+export { default as useFormValidity } from "./hooks/useFormValidity"

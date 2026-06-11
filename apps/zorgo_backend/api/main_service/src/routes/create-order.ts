@@ -4,7 +4,14 @@
 
 import express from "express";
 import { processNewOrder } from "../../lib/utils";
-import { Order, Charge, Platforms } from "@zorgo/universal";
+import {
+	Order,
+	Charge,
+	Platforms,
+	isCateringOrder,
+	getMenu,
+	ORDER_STORE_CONSTANTS,
+} from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
@@ -63,24 +70,14 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			const isPos = req.auth?.platform === Platforms.Pos;
+			const isPos =
+				req.auth?.platform === Platforms.Pos &&
+				order.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID;
 
-			const isCatering = isCateringOrder(order, categories);
+			const processedOrder = await processNewOrder(order, supabase, {
+				staging: isPos,
+			});
 
-			if (isCatering) {
-				notifyZorgoEvent(
-					"catering_order.requested",
-					Number(franchise_id),
-					{
-						order_id: order.order_id,
-						location_id: order.location_id,
-						franchise_id: Number(franchise_id),
-					},
-					order.location_id,
-				);
-			}
-				
-			const processedOrder = await processNewOrder(order, supabase, { staging: isPos, is_catering: isCatering });
 			const customerId = String(processedOrder.customer.customer_id);
 			const orderId = processedOrder.order_id;
 
@@ -90,10 +87,12 @@ router.post("/", async (req: any, res: any) => {
 				order.location_id,
 				Number(processedOrder.customer.customer_id),
 				new Date(processedOrder.time_placed),
-				processedOrder.subtotal
-			).catch((err => {
-				console.error(`[UPDATE_CUSTOMER_BEHAVIOR_TRAITS] Error updating customer behavior traits: ${err.message}`);
-			}))
+				processedOrder.subtotal,
+			).catch((err) => {
+				console.error(
+					`[UPDATE_CUSTOMER_BEHAVIOR_TRAITS] Error updating customer behavior traits: ${err.message}`,
+				);
+			});
 
 			// link anonymous ID to customer ID
 			// do not make this async because it will
@@ -104,12 +103,12 @@ router.post("/", async (req: any, res: any) => {
 					anonId: anonymous_id,
 					customerId: Number(customerId),
 					locationId: Number(order.location_id),
-				}).catch((err => {
-					console.error(`[LINK_ANON_TO_CUSTOMER] Error linking anonymous ID ${anonymous_id} to customer ID ${customerId}: ${err.message}`);
-				}))
+				}).catch((err) => {
+					console.error(
+						`[LINK_ANON_TO_CUSTOMER] Error linking anonymous ID ${anonymous_id} to customer ID ${customerId}: ${err.message}`,
+					);
+				});
 			}
-
-
 
 			trackServerInteraction(
 				supabase,
@@ -148,7 +147,7 @@ router.post("/", async (req: any, res: any) => {
 
 			res.json({
 				orderId: orderId,
-				isCatering,
+				isCatering: processedOrder.is_catering,
 				charge: orderCharge,
 			});
 		} catch (err: any) {

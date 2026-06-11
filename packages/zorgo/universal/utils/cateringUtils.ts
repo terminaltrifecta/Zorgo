@@ -1,36 +1,48 @@
-import { Category, Charge, Component, MenuItem, Order, OrderItem } from "../interfaces";
+import {
+	Charge,
+	Component,
+	MenuItem,
+	Order,
+	OrderComponent,
+} from "../interfaces";
+import { calculateCharges } from "./priceUtils";
 
 /**
  * Returns true if the order is a catering order by checking if any items have **is_catering** set to true.
  * @param order
  */
-export function isCateringOrder(order: Order, categories: Category[]): boolean {
-	const categoryMap = new Map<number, Category>();
-
-	for (const category of categories) {
-		categoryMap.set(category.category_id, category);
-	}
-
+export function isCateringOrder(order: Order, items: MenuItem[]): boolean {
 	// true if the cart contains any catering items
-	return order.items.some((item) => {
-		const category = categoryMap.get(item.category_id);
-		return category?.is_catering === true;
-	});
+	const itemIds = order.items.map((item) => item.item_id);
+
+	return items.some(
+		(item) => itemIds.includes(item.base_item_id) && item.is_catering === true,
+	);
 }
+/**
+ * Returns a breakdown of the order components, aggregated by component id. Primarily used for catering descriptions.
+ * @param order - The order to break down (**must** be populated with components)
+ * @returns
+ */
+export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
+	const componentMap = order.items
+		.filter((item) => item.status !== "removed")
+		.flatMap((item) =>
+			(item.components || []).map((component) => ({
+				...component,
+				quantity_servings: component.quantity_servings * item.quantity,
+			})),
+		)
+		.reduce<Map<number, OrderComponent>>((map, component) => {
+			const existing = map.get(component.id);
 
-export interface CateringOrderBreakdown {
-	components: Component[]; // total amount serving for each component (but, we need a way to add display names here!)
-	charge: Charge; // total, tax, tip, discount, etc
-	comments: string
-	promoCode: string;
+			if (existing) {
+				existing.quantity_servings += component.quantity_servings;
+			} else {
+				map.set(component.id, { ...component });
+			}
+			return map;
+		}, new Map());
 
-	// catch-all for anything we want to add in the future
-	metadata: any; 
-}
-
-export function getCateringOrderBreakdown(
-	order: Order,
-	units, // some map to bring each component to its display units?
-): CateringOrderBreakdown {
-	return {} as CateringOrderBreakdown;
+	return Array.from(componentMap.values());
 }

@@ -57,7 +57,7 @@ export function PromoCodeInput() {
 	return (
 		<div className="max-w-md w-full">
 			<div className={t.promoLabel}>Have a promo code?</div>
-			<div className="flex items-stretch gap-2">
+			<div className="flex gap-2 min-h-[4rem]">
 				<input
 					value={inputCode}
 					placeholder="ENTER PROMO CODE"

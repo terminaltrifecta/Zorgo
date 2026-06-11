@@ -19,9 +19,9 @@ import {
 	getStripeAccountIdForLocation,
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
-import { refundChargeWithAmount } from "./refund";
+import { processCardRefund } from "../../lib/refundOps";
+import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { getLocationsForFranchise } from "@zorgo/universal";
-
 const router = express.Router();
 
 // ── GET / ─────────────────────────────────────────────────────────────────────
@@ -109,38 +109,6 @@ function toDbTimeRequested(
 	return Number.isNaN(asDate.getTime()) ? null : asDate.toISOString();
 }
 
-async function processCardRefund(
-	order: Order,
-	refundAmount: number,
-): Promise<void> {
-	let remaining = refundAmount;
-	const stripeAccountId = await getStripeAccountIdForLocation(
-		order.location_id,
-	);
-	const refundableCharges = getSettledCharges(order)
-		.filter((charge) => charge.payment_method !== "cash" && !!charge.charge_id)
-		.sort(
-			(a, b) =>
-				new Date(b.created_at ?? 0).getTime() -
-				new Date(a.created_at ?? 0).getTime(),
-		);
-
-	for (const charge of refundableCharges) {
-		if (remaining <= 0) break;
-		const available = Math.max(
-			0,
-			Number(charge.total ?? 0) - Number(charge.tip ?? 0),
-		);
-		if (available <= 0 || !charge.id || !charge.charge_id) continue;
-		const amountForCharge = Math.min(available, remaining);
-		await refundChargeWithAmount(charge, stripeAccountId, amountForCharge);
-		remaining -= amountForCharge;
-	}
-
-	if (remaining > 0) {
-		throw new Error("Unable to refund the full modified-order overpayment.");
-	}
-}
 
 // Fetch existing junction rows for a set of order_item_ids
 async function fetchExistingSelections(orderItemIds: number[]): Promise<{
@@ -641,6 +609,19 @@ router.post("/:orderId/confirm", async (req: any, res: any) => {
 		}
 		if (existingOrder.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING) {
 			return res.status(200).json({ success: true }); // already promoted, no-op
+		}
+
+		if (existingOrder.meta?.is_catering) {
+			const franchiseId = req.auth?.franchiseIds?.[0];
+			if (!franchiseId) return res.status(400).json({ error: "Franchise context required to confirm catering order." });
+			
+			try {
+				const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
+				return res.status(200).json({ success: true, paymentIntentId });
+			} catch (err: any) {
+				return res.status(402).json({ error: err.message });
+			}
+			
 		}
 
 		await updateOrder(orderId, { order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING }, supabase);
