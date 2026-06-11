@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PaymentProcessedPage — State Mockup</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f0f0f0; padding: 32px 16px; }
+
+    h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em; color: #888; margin-bottom: 12px; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 900px; margin: 0 auto; }
+    .col-label { font-size: 13px; font-weight: 700; color: #444; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 2px solid #ddd; }
+
+    /* ── Page shell ── */
+    .page {
+      min-height: 340px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 24px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+    }
+
+    /* ── Card ── */
+    .card {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 16px;
+      padding: 40px 32px;
+      text-align: center;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .card.light {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.07);
+    }
+
+    .icon { font-size: 48px; margin-bottom: 16px; }
+
+    .title { font-size: 28px; font-weight: 800; margin-bottom: 12px; }
+    .subtitle { font-size: 15px; opacity: .75; line-height: 1.5; margin-bottom: 20px; }
+
+    .amount-box {
+      display: inline-block;
+      font-size: 36px;
+      font-weight: 800;
+      padding: 12px 40px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      letter-spacing: -.01em;
+    }
+
+    .notice {
+      font-size: 13px;
+      opacity: .65;
+      border-top: 1px solid rgba(128,128,128,0.2);
+      padding-top: 16px;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+
+    .btn {
+      display: inline-block;
+      margin-top: 24px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    /* ─────────── DARK BRAND (Frontera-style) ─────────── */
+    /* primary=#C0392B  background=#1a1816  text=white */
+    .dark-page { background-color: #1a1816; }
+    .dark-page .card { color: #f5f0eb; }
+    .dark-page .title { color: #fff; }
+    .dark-page .amount-box { background: #111; color: #fff; border: 1px solid rgba(255,255,255,0.15); }
+    .dark-page .btn-primary { background: #C0392B; color: #fff; }
+    .dark-page .btn-ghost { background: transparent; color: #C0392B; border: 2px solid #C0392B; margin-top: 12px; }
+
+    /* ─────────── LIGHT BRAND (Zestia-style) ─────────── */
+    /* primary=#e53e2d  background=#f8f7f4  text=black */
+    .light-page { background-color: #f8f7f4; }
+    .light-page .card.light { color: #1a1a1a; }
+    .light-page .title { color: #111; }
+    .light-page .amount-box { background: #f1ede8; color: #111; border: 1px solid #e0d8cf; }
+    .light-page .btn-primary { background: #e53e2d; color: #fff; }
+    .light-page .btn-ghost { background: transparent; color: #e53e2d; border: 2px solid #e53e2d; margin-top: 12px; }
+
+    .state-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: #999;
+      margin: 32px 0 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div style="max-width:900px;margin:0 auto 40px;">
+  <h1 style="font-size:18px;font-weight:700;color:#222;margin-bottom:4px;">PaymentProcessedPage — All States</h1>
+  <p style="font-size:13px;color:#666;">Left: dark brand (Frontera-style). Right: light brand (Zestia-style). Each state uses <code>branding.*</code> inline styles — no tone class lookup.</p>
+</div>
+
+<div class="grid">
+
+  <!-- ══════════ DARK COLUMN ══════════ -->
+  <div>
+    <div class="col-label">Dark brand · background #1a1816 · primary #C0392B</div>
+
+    <div class="state-label">① Regular order — succeeded</div>
+    <div class="page dark-page">
+      <div class="card">
+        <div class="icon">✓</div>
+        <div class="title">Thank you!</div>
+        <div class="subtitle">We've received your payment.</div>
+        <div class="amount-box">$42.50</div>
+        <div class="notice">Your order is being prepared. We'll see you soon.</div>
+        <a class="btn btn-primary" href="#">Back to menu</a>
+      </div>
+    </div>
+
+    <div class="state-label">② Catering order — card saved (setup_intent succeeded)</div>
+    <div class="page dark-page">
+      <div class="card">
+        <div class="icon">🔒</div>
+        <div class="title">You're all set!</div>
+        <div class="subtitle">Your card has been saved securely. You won't be charged until a staff member confirms your catering order.</div>
+        <div class="notice">We'll send you a confirmation once your order is reviewed. Questions? Call the number in our footer.</div>
+        <a class="btn btn-primary" href="#">Back to menu</a>
+      </div>
+    </div>
+
+    <div class="state-label">③ Payment failed</div>
+    <div class="page dark-page">
+      <div class="card">
+        <div class="icon">✕</div>
+        <div class="title">Payment failed</div>
+        <div class="subtitle">Unfortunately your payment didn't go through. No charge was made.</div>
+        <a class="btn btn-primary" href="#">Try again</a>
+      </div>
+    </div>
+
+    <div class="state-label">④ Error — no redirect_status</div>
+    <div class="page dark-page">
+      <div class="card">
+        <div class="icon">⚠</div>
+        <div class="title">Something went wrong</div>
+        <div class="subtitle">We couldn't confirm your payment status.</div>
+        <a class="btn btn-ghost" href="#">Try again</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ LIGHT COLUMN ══════════ -->
+  <div>
+    <div class="col-label">Light brand · background #f8f7f4 · primary #e53e2d</div>
+
+    <div class="state-label">① Regular order — succeeded</div>
+    <div class="page light-page">
+      <div class="card light">
+        <div class="icon">✓</div>
+        <div class="title">Thank you!</div>
+        <div class="subtitle">We've received your payment.</div>
+        <div class="amount-box">$42.50</div>
+        <div class="notice">Your order is being prepared. We'll see you soon.</div>
+        <a class="btn btn-primary" href="#">Back to menu</a>
+      </div>
+    </div>
+
+    <div class="state-label">② Catering order — card saved (setup_intent succeeded)</div>
+    <div class="page light-page">
+      <div class="card light">
+        <div class="icon">🔒</div>
+        <div class="title">You're all set!</div>
+        <div class="subtitle">Your card has been saved securely. You won't be charged until a staff member confirms your catering order.</div>
+        <div class="notice">We'll send you a confirmation once your order is reviewed. Questions? Call the number in our footer.</div>
+        <a class="btn btn-primary" href="#">Back to menu</a>
+      </div>
+    </div>
+
+    <div class="state-label">③ Payment failed</div>
+    <div class="page light-page">
+      <div class="card light">
+        <div class="icon">✕</div>
+        <div class="title">Payment failed</div>
+        <div class="subtitle">Unfortunately your payment didn't go through. No charge was made.</div>
+        <a class="btn btn-primary" href="#">Try again</a>
+      </div>
+    </div>
+
+    <div class="state-label">④ Error — no redirect_status</div>
+    <div class="page light-page">
+      <div class="card light">
+        <div class="icon">⚠</div>
+        <div class="title">Something went wrong</div>
+        <div class="subtitle">We couldn't confirm your payment status.</div>
+        <a class="btn btn-ghost" href="#">Try again</a>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
