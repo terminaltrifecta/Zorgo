@@ -170,7 +170,7 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 			promoInput:
 				"flex-grow rounded-xl border border-[#d8c2a5]/25 bg-[#1d1d1e] p-3 text-sm normal-case text-[#f7ead7] outline-none focus:ring-2 focus:ring-[#e8634d]/40",
 			promoApplyBtn:
-				"h-full rounded-xl bg-[#e8634d] px-4 py-2 font-medium text-white hover:bg-[#dc2d18] disabled:cursor-not-allowed disabled:opacity-50",
+				"flex shrink-0 items-center justify-center self-stretch rounded-xl bg-[#e8634d] px-4 font-medium text-white hover:bg-[#dc2d18] disabled:cursor-not-allowed disabled:opacity-50",
 			tipsTitle: "text-lg font-bold text-[#f7ead7]",
 			tipsClear:
 				"text-sm font-medium text-[#f7ead7]/70 underline underline-offset-2 hover:text-[#f7ead7]",
@@ -279,7 +279,7 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 		promoInput:
 			"normal-case flex-grow p-3 bg-white rounded-xl border border-slate-300 outline-none text-sm focus:ring-2 focus:ring-slate-400",
 		promoApplyBtn:
-			"h-full px-4 py-2 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed",
+			"flex shrink-0 items-center justify-center self-stretch px-4 rounded-xl bg-slate-900 text-white font-medium hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed",
 		tipsTitle: "text-lg font-bold text-gray-800",
 		tipsClear:
 			"text-sm font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900",

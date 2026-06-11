@@ -1,6 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as defaultSupabase } from "./supabase";
-import { Franchise } from "index";
+import { Franchise } from "../interfaces";
 
 export async function getFranchiseIdForLocation(
 	locationId: number,
@@ -30,3 +30,34 @@ export async function getFranchiseIdForLocation(
 
 	return franchise;
 }
+
+export async function getLocationsForFranchise(
+	franchiseId: number,
+	supabaseOverride?: SupabaseClient,
+): Promise<number[]> {
+	const supabase = supabaseOverride || defaultSupabase;
+
+	const { data: locations, error: locationsError } = await supabase
+		.from("locations")
+		.select("location_id")
+		.eq("franchise_id", franchiseId);
+
+	if (locationsError) {
+		throw new Error("Failed to fetch locations");
+	}
+
+	return locations?.map((l) => l.location_id) ?? [];
+}
+
+export async function getSiblingLocations(
+	locationId: number,
+	supabaseOverride?: SupabaseClient,
+): Promise<number[]> {
+	const supabase = supabaseOverride || defaultSupabase;
+
+	const franchise = await getFranchiseIdForLocation(locationId, supabase);
+
+	const locations = await getLocationsForFranchise(franchise.franchise_id, supabase);
+
+	return locations;
+};

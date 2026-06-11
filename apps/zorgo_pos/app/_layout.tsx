@@ -8,11 +8,9 @@ import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { StatusBar } from "expo-status-bar";
 import { ModalMounter } from "./components/ModalMounter";
 import AppStatusBar from "./components/StatusBar";
-import { IdleTimer } from "./components/IdleTimer";
 import { vars } from "nativewind";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as WebBrowser from "expo-web-browser";
-import { DebugViewport } from "./components/CustomerDisplay/Viewport";
 import CustomerDisplay from "./components/CustomerDisplay/Viewport";
 
 export const unstable_settings = {
@@ -53,6 +51,7 @@ export default function RootLayout() {
 							navigationBarHidden: true,
 						}}>
 						<Stack.Screen name="(tabs)" />
+						<Stack.Screen name="customer-catalog" options={{ animation: 'slide_from_right' }} />
 					</Stack>
 					<Mount />
 					<ModalMounter />

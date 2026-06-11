@@ -1,5 +1,6 @@
 {
 	"order_id": 1,
+	"order_code": "K7X",
 	"customer": {
 		"first_name": "John",
 		"last_name": "Doe",

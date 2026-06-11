@@ -121,12 +121,20 @@ export const OrderItemSchema = z.object({
 });
 
 export const CustomerSchema = z.object({
-	customer_id: z.number().nullish(),
-	first_name: z.string().nullish(),
+	customer_id: z.number().optional(),
+	phone: z.string(),
+	first_name: z.string(),
 	last_name: z.string().nullish(),
-	phone: z.string().nullish(),
 	email: z.string().nullish(),
-	allow_marketing: z.boolean().nullish(),
+	allow_marketing: z.boolean().default(false),
+});
+
+export const CustomerCreateSchema = z.object({
+	first_name: z.string().min(2, "Enter at least 2 characters"),
+	last_name: z.string().min(2, "Enter at least 2 characters"),
+	phone: z.string().regex(/^\d{10}$/, "Enter a 10-digit phone number"),
+	email: z.email().optional().or(z.literal("")),
+	allow_marketing: z.boolean().optional().default(false),
 });
 
 export enum ChargeStatus {
@@ -158,6 +166,7 @@ export const OrderSchema = z.object({
 	time_requested: z.coerce.date().nullish(),
 	items: z.array(OrderItemSchema),
 	order_status: z.number().nullish(),
+	order_code: z.string().optional(),
 	promo_code: z.string().nullish(),
 	charges: z.array(ChargeSchema),
 	subtotal: z.number().nullish(),
@@ -249,3 +258,35 @@ export type Interaction = z.infer<typeof InteractionSchema>;
 // =================================================================
 export * from "./metricSchemas";
 export * from "./diagnosticSchemas";
+
+// ===== TABLE LAYOUT =====
+
+export const TableSchema = z.object({
+	location_id: z.number(),
+	table_number: z.number(),
+	label: z.string().nullish(),
+	capacity: z.number(),
+	shape: z.enum(["rect", "round"]),
+	reservable: z.boolean(),
+	x: z.number(),
+	y: z.number(),
+	w: z.number(),
+	h: z.number(),
+});
+
+export type Table = z.infer<typeof TableSchema> & { available?: boolean };
+
+// =================================================================
+// Device Settings — POS
+// =================================================================
+
+export const PosSettingsSchema = z.object({
+	/**
+	 * When true, dine-in orders must have a table assigned before checkout.
+	 * The operator can assign the table at any point during the order; if
+	 * still unset when Continue is tapped, table selection is forced.
+	 */
+	requireTableForDineIn: z.boolean().default(false),
+});
+
+export type PosSettings = z.infer<typeof PosSettingsSchema>;

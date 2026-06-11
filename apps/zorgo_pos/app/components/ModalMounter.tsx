@@ -10,17 +10,14 @@ import {
 	type ModalInstance,
 } from "@zorgo/universal/store/ModalStore";
 import ItemCustomizationModal from "./modals/ItemCustomizationModal";
-import ConfirmationModal, {
-	ConfirmationModalProps,
-} from "./modals/ConfirmationModal";
+import ConfirmationModal from "./modals/ConfirmationModal";
 import PromoCatalogModal, {
 	PromoCatalogModalProps,
 } from "./modals/PromoCatalogModal";
-import { MenuItem, OrderItem, Customer, Promotion } from "@zorgo/universal/interfaces";
+import { MenuItem, OrderItem, Promotion } from "@zorgo/universal/interfaces";
+import type { ConfirmationModalProps } from "@zorgo/universal/types/props";
 import Receipt from "@zorgo/native/components/Receipt";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
-import PhoneInputModal from "./modals/PhoneInputModal";
-import NameInputModal from "./modals/NameInputModal";
 import NewOrderModal from "./modals/NewOrderModal";
 import {
 	CartStore,
@@ -31,7 +28,9 @@ import BackButton from "./BackButton";
 import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
 import OrderFilterModal from "./modals/OrderFilterModal";
 import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
+import FilterResetPromptModal from "./modals/FilterResetPromptModal";
 import { Order } from "@zorgo";
+import TableSelectorModal from "./modals/TableSelectorModal";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -109,14 +108,6 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 		title: "Enter Amount",
 		Component: CustomAmountInputModal,
 	},
-	PHONE_INPUT_MODAL: {
-		title: "Customer Phone",
-		Component: PhoneInputModal,
-	},
-	NAME_INPUT_MODAL: {
-		title: "Customer Name",
-		Component: NameInputModal,
-	},
 	ORDER_INFO: {
 		Component: OrderInfoContent,
 	},
@@ -141,6 +132,13 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	PROMO_CATALOG_MODAL: {
 		title: "Select Promotion",
 		Component: PromoCatalogModal,
+	},
+	TABLE_SELECTOR_MODAL: {
+		Component: TableSelectorModal,
+	},
+	FILTER_RESET_PROMPT: {
+		Component: FilterResetPromptModal,
+		dialogSize: "compact",
 	},
 };
 
@@ -219,16 +217,6 @@ export function openCustomAmountModal(
 	});
 }
 
-export function openPhoneInputModal(
-	onComplete: (customer: Customer) => void,
-	onClose?: () => void,
-) {
-	useModalStore.getState().openModal({
-		type: "PHONE_INPUT_MODAL",
-		props: { onComplete, onClose },
-	});
-}
-
 export function openNewOrderModal(
 	onConfirm: () => void,
 	options?: {
@@ -242,15 +230,6 @@ export function openNewOrderModal(
 	});
 }
 
-export function openNameInputModal(
-	phone: string,
-	onComplete: (customer: Customer) => void,
-) {
-	useModalStore.getState().openModal({
-		type: "NAME_INPUT_MODAL",
-		props: { phone, onComplete },
-	});
-}
 
 export function openConfirmationModal(props: ConfirmationModalProps) {
 	useModalStore.getState().openModal({
@@ -280,7 +259,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 		header: "Better offer available",
 		subtitle: promotion.name,
 		description: current ? `Replaces: ${current.name}` : undefined,
-		badge:
+		callout:
 			savingsCents > 0 ? `Save $${(savingsCents / 100).toFixed(2)}` : undefined,
 		buttonLayout: "column",
 		confirm: {
@@ -288,7 +267,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 				CartStore.getState().applyOrderPromotion(promotion);
 			},
 			text: "Apply promotion",
-			closeAllOnPress: false,
+			dismissMode: "back",
 		},
 		reject: {
 			handle: () => {
@@ -297,7 +276,7 @@ export function openPromoChangeModal(promotion: Promotion) {
 				}
 			},
 			text: "No thanks",
-			closeAllOnPress: false,
+			dismissMode: "back",
 		},
 	});
 }
@@ -315,6 +294,24 @@ export function openOrderInfoModal(order: Order) {
 		type: "ORDER_INFO",
 		props: { order },
 		displayStyle: "dialog",
+	});
+}
+
+export function openFilterResetPromptModal(props: {
+	onDismiss: () => void;
+	onReset: () => void;
+}) {
+	useModalStore.getState().openModal({
+		type: "FILTER_RESET_PROMPT",
+		props,
+		displayStyle: "dialog",
+	});
+}
+
+export function openTableSelectorModal(onComplete: () => void) {
+	useModalStore.getState().openModal({
+		type: "TABLE_SELECTOR_MODAL",
+		props: { onComplete },
 	});
 }
 

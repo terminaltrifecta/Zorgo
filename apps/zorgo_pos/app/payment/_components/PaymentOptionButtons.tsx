@@ -12,11 +12,13 @@ export default function PaymentOptionButtons({
 	onCard,
 	onSplit,
 	onPayLater,
+	disabled = false,
 }: {
 	onCash: () => void;
 	onCard: () => void;
 	onSplit?: () => void;
 	onPayLater: () => void;
+	disabled?: boolean;
 }) {
 	return (
 		<View className="w-full gap-3">
@@ -25,11 +27,13 @@ export default function PaymentOptionButtons({
 					text="Cash"
 					onPress={onCash}
 					icon={<CashSolid color="white" width={26} height={26} />}
+					disabled={disabled}
 				/>
 				<PayBtn
 					text="Card"
 					onPress={onCard}
 					icon={<CreditCardSolid color="white" width={26} height={26} />}
+					disabled={disabled}
 				/>
 			</View>
 			<View className="flex-row gap-3 w-full">
@@ -38,6 +42,7 @@ export default function PaymentOptionButtons({
 						text="Split"
 						onPress={onSplit}
 						icon={<Divide color="white" width={26} height={26} />}
+						disabled={disabled}
 					/>
 				)}
 				<PayBtn
@@ -45,6 +50,7 @@ export default function PaymentOptionButtons({
 					onPress={onPayLater}
 					icon={<SkipNext color="#32323C" width={26} height={26} />}
 					inverted
+					disabled={disabled}
 				/>
 			</View>
 		</View>
@@ -56,11 +62,13 @@ function PayBtn({
 	onPress,
 	icon,
 	inverted = false,
+	disabled = false,
 }: {
 	text: string;
 	onPress: () => void;
 	icon: React.ReactNode;
 	inverted?: boolean;
+	disabled?: boolean;
 }) {
 	const cellStyle: ViewStyle = {
 		flex: 1,
@@ -74,8 +82,10 @@ function PayBtn({
 			className={twMerge(
 				"rounded-xl p-4 border-2 border-faintWhite flex-row items-center justify-center gap-3 active:opacity-70",
 				inverted ? "bg-white border-white" : "bg-lighterBg",
+				disabled && "opacity-40",
 			)}
 			onPress={onPress}
+			disabled={disabled}
 			style={cellStyle}
 		>
 			<View className="shrink-0">{icon}</View>

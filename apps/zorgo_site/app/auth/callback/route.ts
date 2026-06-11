@@ -1,29 +1,27 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
 
-export async function GET(request: Request) {
+export async function GET(request: NextRequest) {
 	const { searchParams, origin } = new URL(request.url);
 	const code = searchParams.get("code");
 
 	if (code) {
-		const cookieStore = await cookies();
+		const response = NextResponse.redirect(`${origin}/dashboard`);
+
 		const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 			cookies: {
-				getAll: () => cookieStore.getAll(),
+				getAll: () => request.cookies.getAll(),
 				setAll: (toSet) => {
 					toSet.forEach(({ name, value, options }) =>
-						cookieStore.set(name, value, options)
+						response.cookies.set(name, value, options)
 					);
 				},
 			},
 		});
 
 		const { error } = await supabase.auth.exchangeCodeForSession(code);
-		if (!error) {
-			return NextResponse.redirect(`${origin}/dashboard`);
-		}
+		if (!error) return response;
 	}
 
 	return NextResponse.redirect(`${origin}/auth/login`);

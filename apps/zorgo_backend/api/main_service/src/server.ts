@@ -35,6 +35,8 @@ import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
+import componentRecommendationsRoute from "./routes/component_rec";
+import simultaneousRecommendationsRoute from "./routes/simultaneous-recommendations";
 import contactRoute from "./routes/contact";
 import inventoryRoute from "./routes/inventory";
 import itemImageRoute from "./routes/item-image";
@@ -43,6 +45,8 @@ import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
 import { healthRouter } from "./health";
+import { ZodError } from "zod";
+import customersRoute from "./routes/customers";
 import { devMiddleware } from "./middleware/dev";
 
 const app = express();
@@ -109,6 +113,8 @@ app.get("/", (req, res) => {
 			"/refund",
 			"/orders/*",
 			"/recommendations",
+			"/component-recommendations",
+			"/simultaneous-suggestions-and-component-edits",
 			"/contact",
 			"/item-image",
 			"/device-auth/*",
@@ -130,8 +136,11 @@ app.use("/refund", authMiddleware, refundRoute);
 app.use("/inventory", authMiddleware, inventoryRoute);
 app.use("/orders", authMiddleware, ordersRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
+app.use("/component-recommendations", authMiddleware, componentRecommendationsRoute);
+app.use("/simultaneous-suggestions-and-component-edits", authMiddleware, simultaneousRecommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
 app.use("/pos-payment-failures", authMiddleware, posPaymentFailuresRoute);
+app.use("/customers", authMiddleware, customersRoute);
 app.use("/diagnostics", diagnosticsRoute);
 
 // dev only routes
@@ -171,6 +180,8 @@ app.use((req, res) => {
 			"/s/:slug",
 			"/orders/*",
 			"/recommendations",
+			"/component-recommendations",
+			"/simultaneous-suggestions-and-component-edits",
 			"/contact",
 			"/inventory",
 			"/item-image",
@@ -189,13 +200,16 @@ app.use(
 		res: express.Response,
 		next: express.NextFunction,
 	) => {
+		if (error instanceof ZodError) {
+			res.status(400).json({ error: error.flatten() });
+			return;
+		}
 		console.error("❌ Server error:", error);
 		res.status(500).json({
-			error: "Internal server error",
-			message:
+			error:
 				process.env.NODE_ENV === "development"
-					? error.message
-					: "Something went wrong",
+					? error?.message ?? "Internal server error"
+					: "Internal server error",
 		});
 	},
 );

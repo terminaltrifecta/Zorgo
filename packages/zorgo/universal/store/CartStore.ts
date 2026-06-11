@@ -44,11 +44,11 @@ interface CartState {
 	) => void;
 
 	setCustomer: (customer: Customer) => void;
-	getCustomer: (phone: string) => Promise<Customer | null>;
 	createCustomer: () => Promise<Customer | null>;
 
 	setLocationId: (location_id: number) => void;
 	setOrderType: (type_id: number) => void;
+	setTableNumber: (n: number | undefined) => void;
 
 	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (unix sec), and optional delivery line. */
 	applyCateringPreflight: (input: {
@@ -78,6 +78,8 @@ interface CartState {
 	setTip: (tip: number) => void;
 
 	getAnonCustomer: () => Customer;
+	/** Replaces the entire workingOrder. Consumer is responsible for merging any fields to preserve. */
+	setCart: (order: Order) => void;
 
 	/** Update the computed delivery fee (call from the UI when distance is resolved). */
 	setDeliveryFee: (feeCents: number) => void;
@@ -128,6 +130,7 @@ const useCartStore = create<CartState>()(
 					items: [],
 					promo_code: undefined,
 					charges: [],
+					table_number: undefined,
 				},
 				status: "idle" as const,
 				editingSourceOrder: null,
@@ -158,6 +161,7 @@ const useCartStore = create<CartState>()(
 
 					set((state) => {
 						state.workingOrder.items.push(itemToAdd);
+						state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -170,6 +174,7 @@ const useCartStore = create<CartState>()(
 				removeItem: (index: number) => {
 					set((state) => {
 						state.workingOrder.items.splice(index, 1);
+						state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -210,6 +215,7 @@ const useCartStore = create<CartState>()(
 					}
 					set((state) => {
 						state.workingOrder.items[index] = itemToSet;
+						state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -218,25 +224,6 @@ const useCartStore = create<CartState>()(
 					set((state) => {
 						state.workingOrder.customer = customer;
 					}),
-
-				// used to check if a customer exists
-				getCustomer: async (phone: string) => {
-					const { data, error } = await supabase
-						.from("customers")
-						.select("*")
-						.eq("phone_number", phone)
-						.limit(1)
-						.single();
-					if (error) {
-						console.log("Error fetching customer:", error);
-						LogStore.getState().error(
-							"[Cart] Customer lookup failed: " + error.message,
-						);
-						return null;
-					}
-
-					return data as Customer;
-				},
 
 				getAnonCustomer: () => {
 					const anon: Customer = {
@@ -247,6 +234,11 @@ const useCartStore = create<CartState>()(
 					};
 					return anon;
 				},
+
+				setCart: (order: Order) =>
+					set((state) => {
+						state.workingOrder = order;
+					}),
 
 				// used to create a new customer
 				createCustomer: async () => {
@@ -280,6 +272,10 @@ const useCartStore = create<CartState>()(
 				setOrderType: (type_id: number) =>
 					set((state) => {
 						state.workingOrder.type_id = normalizeOrderType(type_id);
+					}),
+				setTableNumber: (n: number | undefined) =>
+					set((state) => {
+						state.workingOrder.table_number = n;
 					}),
 
 				applyCateringPreflight: (input) =>
@@ -316,6 +312,7 @@ const useCartStore = create<CartState>()(
 					set((state) => ({
 						workingOrder: {
 							...state.workingOrder,
+							order_id: 0,
 							location_id:
 								LocationStore.getState().selectedLocation?.location_id ?? 0,
 							customer: {
@@ -330,6 +327,7 @@ const useCartStore = create<CartState>()(
 							type_id: 1,
 							time_requested: 20,
 							delivery_address: undefined,
+							table_number: undefined,
 						},
 						selectedTip: undefined,
 						deliveryFeeCents: 0,
@@ -390,6 +388,7 @@ const useCartStore = create<CartState>()(
 								charges: [],
 								revision: undefined,
 								updated_at: undefined,
+								table_number: undefined,
 							};
 						}
 					}),
@@ -415,6 +414,7 @@ const useCartStore = create<CartState>()(
 							charges: [],
 							revision: undefined,
 							updated_at: undefined,
+							table_number: undefined
 						},
 						status: "idle",
 						editingSourceOrder: null,

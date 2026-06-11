@@ -1,33 +1,27 @@
-export {
-	calculateOrderSubtotal,
-	calculateOrderTotal,
-	calculateItemPrice,
-	aggergateCharges,
-	getBestPromoDiscount,
-	calculatePromoDiscount,
-	type AppliedItemPromotionDiscount,
-	classifyPromotion,
-	type PromotionClass,
-	TAX_RATE,
-	SERVICE_FEE_RATE,
-	calculateDisplayTotalBeforeTip,
-} from "./priceUtils";
+export * from "./priceUtils";
 export * from "./supabase";
 
+export * from "./orderUtils";
+export * from "./orderPaymentUtils";
+export * from "./ordersTimeRange";
 export {
-	getOrder,
-	getOrderCharges,
-	getOrderMethod,
-	getOrCreateCustomerID as resolveCustomerId,
-	insertOrderItems,
-	createOrderItemFromVariant,
-	isOrderItemValid,
-	getRuleSelectionMessage,
-	toggleRuleSelection,
-	toggleOrderItemComponent,
-} from "./orderUtils";
-export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
-export { localDayOrderBounds } from "./ordersTimeRange";
+	generateDeviceSecret,
+	sha256Hex,
+	createActivationRequest,
+	getActivationStatus,
+	fetchDeviceCredentials,
+	DEVICE_SECRET_KEY,
+	PENDING_DEVICE_SECRET_KEY,
+	DEVICE_ACTIVATION_KEY,
+	type DeviceActivationStatus,
+	type DeviceActivationState,
+	type DeviceCredentialsResponse,
+} from "./deviceAuth";
+export {
+	createDeviceAuthStorage,
+	type SecureStorage,
+	type DeviceAuthStorage,
+} from "./deviceAuthStorage";
 export {
 	fitPromosToMenu,
 	getMenu,
@@ -47,19 +41,28 @@ export {
 	type MenuSlugParam,
 } from "./menuSlugs";
 
-export {
-	estimateUnit,
-	estimateServings,
-	listUnits,
-	saveItemRecipe,
-	fetchItemRecipe,
-	fetchZorgoIngredients,
-	fetchLocationIngredients,
-	fetchTrackedComponentIds,
-} from "./inventoryUtils";
+export * from "./inventoryUtils";
 
 export { default as testOrder } from "./testOrder.json";
+export { default as mockSalesResponses } from "./mockSalesResponses.json";
 export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
+export {
+	BaseTipSchema,
+	IncentiveSchema,
+	RiskSchema,
+	TechProductSchema,
+	FranchiseEligibilitySchema,
+	scoreToLabel,
+	toDisplaySections,
+	getFranchiseRequests,
+	type BaseTip,
+	type Incentive,
+	type Risk,
+	type TechProduct,
+	type FranchiseEligibility,
+	type DisplaySection,
+	type FranchiseEligibilityQuery,
+} from "./salesUtils";
 export {
 	VisibilityConditionError,
 	createVisibilityAlwaysNode,
@@ -80,3 +83,14 @@ export {
 	summarizeVisibilityCondition,
 	validateVisibilityConditionDocument,
 } from "./visibilityConditions";
+
+export {
+	getTablesBoundingBox,
+	computeFitViewport,
+	type TablesBoundingBox,
+} from "./tableLayout";
+
+export * from "./visibilityConditions";
+export * from "./customerUtils";
+export * from "./locationUtils";
+export * from "./deviceSettingsUtils";

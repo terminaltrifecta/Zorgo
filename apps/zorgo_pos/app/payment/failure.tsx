@@ -48,8 +48,8 @@ export default function Failure() {
 		openConfirmationModal({
 			header: "Void order?",
 			description: "This will void the entire order. Continue?",
-			confirm: { handle: doCancel, text: "Void order", closeAllOnPress: true },
-			reject: { handle: () => {}, text: "Go back", closeAllOnPress: true },
+			confirm: { handle: doCancel, text: "Void order", variant: "destructive", dismissMode: "close" },
+			reject: { handle: () => {}, text: "Go back", dismissMode: "close" },
 		});
 	};
 

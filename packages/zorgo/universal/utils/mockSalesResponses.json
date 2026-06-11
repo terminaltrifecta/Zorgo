@@ -1,0 +1,302 @@
+[
+  {
+    "place_id": "ChIJN1t_tDeuEmsRUsoyG83frY4",
+    "name": "Frontera Grill",
+    "address": "445 N Clark St, Chicago, IL 60654",
+    "score": 87,
+    "owner": {
+      "name": "Rick Bayless",
+      "phone": "(312) 661-1434",
+      "intel": [
+        {
+          "title": "Active on Social",
+          "body": "Posts daily, responds to reviews within hours. High-engagement owner who cares deeply about ops.",
+          "value": 92
+        },
+        {
+          "title": "Known Tech Frustration",
+          "body": "Multiple locations run different POS systems — reconciliation across locations is a documented pain point.",
+          "value": 71
+        }
+      ]
+    },
+    "tech": {
+      "pos": {
+        "provider": "Toast",
+        "monthly_cost": "~$680/mo",
+        "zorgo_cost": "~$199/mo",
+        "monthly_savings": "~$481/mo",
+        "tips": [
+          {
+            "title": "Contract Renewal in 3 Months",
+            "body": "Toast contract ends Sept 2025 — intercept before auto-renew kicks in.",
+            "value": 68
+          }
+        ]
+      },
+      "website": {
+        "provider": "Custom (agency-built)",
+        "monthly_cost": "~$300/mo retainer",
+        "zorgo_cost": "~$49/mo",
+        "monthly_savings": "~$251/mo"
+      }
+    },
+    "incentives": [
+      {
+        "title": "~$481/mo Savings on POS Alone",
+        "body": "Toast at $680 vs Zorgo at $199. Lease savings alone pay for Zorgo 3× over.",
+        "value": 94,
+        "estimated_savings": "~$5,772/yr"
+      },
+      {
+        "title": "No Kiosk = Missed Upsell Revenue",
+        "body": "3 competing locations within 0.5mi all have kiosks. Zorgo kiosk averages +18% ticket size.",
+        "value": 78,
+        "estimated_savings": "~$2,400/yr (est.)"
+      }
+    ],
+    "talking_points": [
+      {
+        "title": "Lead With White-Labeling",
+        "body": "Rick Bayless is the brand. Open with: 'Your customers never see the word Zorgo — it's all Frontera Grill.' That clears the biggest objection before it's raised.",
+        "value": 95
+      },
+      {
+        "title": "Toast Contract Window",
+        "body": "Their Toast contract is up in 3 months. Walk in now and you're the alternative they're considering — not an interruption.",
+        "value": 88
+      }
+    ],
+    "risk": [
+      {
+        "title": "Celebrity Chef Brand — High Scrutiny",
+        "body": "Any tech touching customer UX will be intensely reviewed. Don't pitch features — pitch invisibility and reliability.",
+        "value": 85,
+        "severity": "high"
+      },
+      {
+        "title": "Enterprise Vendor Relationships",
+        "body": "Likely has preferred vendor agreements at the group level. May need VP or CFO sign-off beyond the GM.",
+        "value": 62,
+        "severity": "medium"
+      }
+    ]
+  },
+  {
+    "place_id": "ChIJAQAAFakePlaceIDLouMalnatis",
+    "name": "Lou Malnati's Pizzeria",
+    "address": "6649 N Lincoln Ave, Lincolnwood, IL 60712",
+    "score": 61,
+    "owner": {
+      "name": "Marc Malnati",
+      "phone": "(847) 673-0800",
+      "intel": [
+        {
+          "title": "Family-Operated Chain",
+          "body": "Lou Malnati's is family-run with 60+ locations. Decisions flow through a tight ownership group — not individual GMs.",
+          "value": 74
+        }
+      ]
+    },
+    "tech": {
+      "pos": {
+        "provider": "Revel Systems",
+        "monthly_cost": "~$500/mo (est.)",
+        "zorgo_cost": "~$199/mo",
+        "monthly_savings": "~$301/mo",
+        "tips": [
+          {
+            "title": "Revel is Aging",
+            "body": "Revel has been losing market share and cutting support. Owners are increasingly frustrated with update cadence.",
+            "value": 72
+          }
+        ]
+      },
+      "website": {
+        "provider": "Olo (online ordering overlay)",
+        "monthly_cost": "~6% commission per order",
+        "zorgo_cost": "Flat monthly",
+        "tips": [
+          {
+            "title": "Commission Bleed",
+            "body": "At their volume, 6% Olo commission likely costs $3k–$8k/mo. Zorgo flat-rate kills this.",
+            "value": 81
+          }
+        ]
+      }
+    },
+    "incentives": [
+      {
+        "title": "Massive Commission Savings on Online Orders",
+        "body": "Olo's 6% commission on Lou Malnati's order volume likely exceeds $5k/mo. Zorgo's flat model eliminates this entirely.",
+        "value": 88,
+        "estimated_savings": "~$60,000/yr (est.)"
+      },
+      {
+        "title": "POS Consolidation Across 60 Locations",
+        "body": "If the pitch lands at corp level, this is a 60-location deal. Frame it as enterprise infrastructure, not a single-location trial.",
+        "value": 76
+      }
+    ],
+    "talking_points": [
+      {
+        "title": "Go Corporate, Not Local",
+        "body": "Don't pitch the GM — pitch the Malnati family office. Find the CFO or VP of Ops. Individual GMs can't close this.",
+        "value": 91
+      },
+      {
+        "title": "Commission Math Does the Work",
+        "body": "Pull their Olo invoice if you can, or estimate from their delivery volume. Show the monthly bleed. Numbers close this deal, not demos.",
+        "value": 84
+      }
+    ],
+    "risk": [
+      {
+        "title": "Corp-Level Buy-In Required",
+        "body": "No GM can approve a platform switch across 60 locations. This deal lives or dies at the ownership level — hard to access.",
+        "value": 79,
+        "severity": "high"
+      },
+      {
+        "title": "Existing Olo Contract",
+        "body": "Olo deals often have multi-year lock-in. Check their contract status before pitching — switching costs could be a blocker.",
+        "value": 65,
+        "severity": "medium"
+      }
+    ]
+  },
+  {
+    "place_id": "ChIJAQAAFakePlaceIDAmigos",
+    "name": "Amigos Street Tacos",
+    "address": "2307 N Milwaukee Ave, Chicago, IL 60647",
+    "score": 79,
+    "owner": {
+      "name": "Carlos Mendez",
+      "phone": "(773) 555-0192",
+      "intel": [
+        {
+          "title": "Single-Location Owner-Operator",
+          "body": "Carlos runs the floor himself most nights. Direct decision-maker — no chain of approvals.",
+          "value": 88
+        },
+        {
+          "title": "Actively Exploring Tech",
+          "body": "Posted in a local restaurant owners Facebook group asking about POS alternatives 2 months ago.",
+          "value": 82
+        }
+      ]
+    },
+    "tech": {
+      "pos": {
+        "provider": "Square",
+        "monthly_cost": "~$60/mo + 2.6% per transaction",
+        "zorgo_cost": "~$199/mo flat",
+        "tips": [
+          {
+            "title": "Transaction Fees Are the Real Cost",
+            "body": "At their volume, Square's 2.6% per swipe likely exceeds $400/mo in fees alone. Total cost is 6–7× what it appears.",
+            "value": 77
+          }
+        ]
+      },
+      "kiosk": {
+        "provider": null,
+        "tips": [
+          {
+            "title": "No Kiosk — High Opportunity",
+            "body": "No kiosk in place. Small footprint makes a compact Zorgo kiosk a natural fit. Competition nearby has one.",
+            "value": 70
+          }
+        ]
+      }
+    },
+    "incentives": [
+      {
+        "title": "Square's Hidden Transaction Fee Cost",
+        "body": "2.6% per swipe looks small. At $15k/mo volume it's $390/mo in fees on top of the base plan. Zorgo flat-rate is cheaper and predictable.",
+        "value": 83,
+        "estimated_savings": "~$2,500/yr"
+      },
+      {
+        "title": "First Kiosk in the Neighborhood",
+        "body": "No competitors within 2 blocks have a kiosk. This is a differentiator, not just a cost play.",
+        "value": 72
+      }
+    ],
+    "talking_points": [
+      {
+        "title": "You Already Know They're Looking",
+        "body": "Carlos posted in a restaurant Facebook group asking about POS alternatives. Walk in as the answer to a question he already asked.",
+        "value": 96
+      },
+      {
+        "title": "Show the Real Square Cost",
+        "body": "Bring a printed breakdown: base fee + 2.6% × their estimated volume = their actual monthly cost. The number surprises owners every time.",
+        "value": 89
+      }
+    ],
+    "risk": [
+      {
+        "title": "Tight Margins, Price Sensitivity",
+        "body": "Single-location taco spot. Any upfront hardware cost will be scrutinized. Lead with monthly savings, offer hardware financing.",
+        "value": 61,
+        "severity": "medium"
+      }
+    ]
+  },
+  {
+    "place_id": "ChIJAQAAFakePlaceIDauCheval",
+    "name": "Au Cheval",
+    "address": "800 W Randolph St, Chicago, IL 60607",
+    "score": 28,
+    "owner": {
+      "intel": [
+        {
+          "title": "Brendan Sodikoff Group",
+          "body": "Au Cheval is part of Hogsalt Hospitality — a 15+ restaurant group with a dedicated ops team and existing enterprise tech contracts.",
+          "value": 85
+        }
+      ]
+    },
+    "tech": {
+      "pos": {
+        "provider": "Lightspeed (enterprise contract)",
+        "tips": [
+          {
+            "title": "Group-Level Enterprise Deal",
+            "body": "Hogsalt negotiated a group rate across all locations. Individual location can't switch independently even if they wanted to.",
+            "value": 80
+          }
+        ]
+      }
+    },
+    "incentives": [
+      {
+        "title": "Long-Term Play Only",
+        "body": "If Hogsalt's enterprise Lightspeed contract comes up for renewal, this becomes a multi-location pitch worth pursuing. Track the renewal cycle.",
+        "value": 60
+      }
+    ],
+    "talking_points": [
+      {
+        "title": "Don't Pitch the Location — Pitch the Group",
+        "body": "The individual GM has zero authority here. This is a no unless you're in conversation with Hogsalt's CFO or VP of Ops.",
+        "value": 70
+      }
+    ],
+    "risk": [
+      {
+        "title": "Restaurant Group Enterprise Lock-In",
+        "body": "Hogsalt Hospitality has a centralized tech stack. Switching any single location is effectively impossible without group-level buy-in.",
+        "value": 90,
+        "severity": "high"
+      },
+      {
+        "title": "No Direct Owner Access",
+        "body": "Brendan Sodikoff is not reachable at the location level. No cold walk-in will reach a decision-maker.",
+        "value": 75,
+        "severity": "high"
+      }
+    ]
+  }
+]

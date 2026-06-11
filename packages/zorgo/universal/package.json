@@ -1,0 +1,91 @@
+{
+	"name": "@zorgo/universal",
+	"version": "1.0.1",
+	"private": true,
+	"types": "./index.ts",
+	"main": "./index.ts",
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./index.ts",
+			"import": "./index.ts",
+			"require": "./index.ts"
+		},
+		"./interfaces": {
+			"types": "./interfaces.ts",
+			"import": "./interfaces.ts",
+			"require": "./interfaces.ts"
+		},
+		"./constants": {
+			"types": "./constants.ts",
+			"import": "./constants.ts",
+			"require": "./constants.ts"
+		},
+		"./schemas": {
+			"types": "./schemas/index.ts",
+			"import": "./schemas/index.ts",
+			"require": "./schemas/index.ts"
+		},
+		"./schemas/*": {
+			"types": "./schemas/*.ts",
+			"import": "./schemas/*.ts",
+			"require": "./schemas/*.ts"
+		},
+		"./store": {
+			"types": "./store/index.ts",
+			"import": "./store/index.ts",
+			"require": "./store/index.ts"
+		},
+		"./store/*": {
+			"types": "./store/*.ts",
+			"import": "./store/*.ts",
+			"require": "./store/*.ts"
+		},
+		"./utils": {
+			"types": "./utils/index.ts",
+			"import": "./utils/index.ts",
+			"require": "./utils/index.ts"
+		},
+		"./utils/*": {
+			"types": "./utils/*.ts",
+			"import": "./utils/*.ts",
+			"require": "./utils/*.ts"
+		},
+		"./components": {
+			"types": "./components/index.ts",
+			"import": "./components/index.ts",
+			"require": "./components/index.ts"
+		},
+		"./components/*": {
+			"types": "./components/*",
+			"import": "./components/*",
+			"require": "./components/*"
+		},
+		"./utils/testOrder.json": "./utils/testOrder.json",
+		"./types/*": {
+			"types": "./types/*",
+			"import": "./types/*",
+			"require": "./types/*"
+		},
+		"./messagingSchemas": {
+			"types": "./messagingSchemas.ts",
+			"import": "./messagingSchemas.ts",
+			"require": "./messagingSchemas.ts"
+		},
+		"./posHealthChecks": {
+			"types": "./posHealthChecks.ts",
+			"import": "./posHealthChecks.ts",
+			"require": "./posHealthChecks.ts"
+		},
+		"./diagnosticSchemas": {
+			"types": "./diagnosticSchemas.ts",
+			"import": "./diagnosticSchemas.ts",
+			"require": "./diagnosticSchemas.ts"
+		},
+		"./*": {
+			"types": "./*.ts",
+			"import": "./*.ts",
+			"require": "./*.ts"
+		}
+	}
+}

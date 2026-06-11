@@ -1,0 +1,1713 @@
+[
+  {
+    "id": 0,
+    "franchise_id": 11,
+    "name": "Chicken",
+    "component_type_id": 1,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 1,
+    "franchise_id": 1,
+    "name": "Seasoned Ground Beef",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "20000200": 80.0,
+      "27111400": 1.0,
+      "27120080": 1.0,
+      "54406010": 1.0,
+      "75111500": 2.0
+    }
+  },
+  {
+    "id": 2,
+    "franchise_id": 1,
+    "name": "Grilled Chicken",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "24120120": 85.0,
+      "27120080": 1.0,
+      "82101000": 3.0,
+      "89902050": 0.5
+    }
+  },
+  {
+    "id": 3,
+    "franchise_id": 1,
+    "name": "Carnitas",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "27420200": 85.0,
+      "75109550": 1.0,
+      "75111500": 3.0
+    }
+  },
+  {
+    "id": 4,
+    "franchise_id": 1,
+    "name": "Grilled Shrimp",
+    "component_type_id": 1,
+    "serving_weight": 70,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "26319110": 70.0,
+      "27120080": 1.0,
+      "61116010": 3.0,
+      "75111500": 2.0,
+      "82101000": 2.0
+    }
+  },
+  {
+    "id": 5,
+    "franchise_id": 1,
+    "name": "Carne Asada",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "21000100": 120.0,
+      "74402100": 8.0,
+      "75109550": 5.0,
+      "75117020": 25.0
+    }
+  },
+  {
+    "id": 6,
+    "franchise_id": 1,
+    "name": "Chorizo",
+    "component_type_id": 1,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "58156310": 60.0,
+      "82101000": 2.0
+    }
+  },
+  {
+    "id": 7,
+    "franchise_id": 1,
+    "name": "Bacon Bits",
+    "component_type_id": 1,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "22600100": 30.0
+    }
+  },
+  {
+    "id": 8,
+    "franchise_id": 1,
+    "name": "Scrambled Eggs",
+    "component_type_id": 1,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "31101010": 100.0,
+      "81100000": 5.0
+    }
+  },
+  {
+    "id": 9,
+    "franchise_id": 1,
+    "name": "Al Pastor",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27100100": 85.0,
+      "27120080": 1.0,
+      "75122000": 2.0,
+      "75534550": 3.0
+    }
+  },
+  {
+    "id": 10,
+    "franchise_id": 1,
+    "name": "Suadero",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "58102000": 85.0,
+      "75111500": 2.0,
+      "82101000": 3.0
+    }
+  },
+  {
+    "id": 11,
+    "franchise_id": 1,
+    "name": "Birria",
+    "component_type_id": 1,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "21000100": 90.0,
+      "75109550": 1.0,
+      "75111500": 3.0,
+      "75117020": 5.0,
+      "75121000": 2.0,
+      "75122000": 3.0
+    }
+  },
+  {
+    "id": 12,
+    "franchise_id": 1,
+    "name": "Spanish Rice",
+    "component_type_id": 5,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "56205000": 100.0,
+      "74101000": 15.0,
+      "75111500": 3.0,
+      "75117020": 8.0,
+      "82101000": 5.0
+    }
+  },
+  {
+    "id": 13,
+    "franchise_id": 1,
+    "name": "Black Beans",
+    "component_type_id": 5,
+    "serving_weight": 80,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "41102020": 75.0,
+      "75111500": 3.0,
+      "75117020": 5.0
+    }
+  },
+  {
+    "id": 14,
+    "franchise_id": 1,
+    "name": "Refried Beans",
+    "component_type_id": 5,
+    "serving_weight": 80,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "41104020": 75.0,
+      "75117020": 5.0,
+      "82101000": 3.0
+    }
+  },
+  {
+    "id": 15,
+    "franchise_id": 1,
+    "name": "French Fries",
+    "component_type_id": 5,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "71401032": 85.0
+    }
+  },
+  {
+    "id": 16,
+    "franchise_id": 1,
+    "name": "Grilled Onions",
+    "component_type_id": 2,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "75117020": 25.0,
+      "82101000": 2.0
+    }
+  },
+  {
+    "id": 17,
+    "franchise_id": 1,
+    "name": "Grilled Peppers",
+    "component_type_id": 2,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 0.5,
+      "75122000": 30.0,
+      "82101000": 2.0
+    }
+  },
+  {
+    "id": 18,
+    "franchise_id": 1,
+    "name": "Shredded Lettuce",
+    "component_type_id": 2,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "75113000": 20.0
+    }
+  },
+  {
+    "id": 19,
+    "franchise_id": 1,
+    "name": "Diced Tomatoes",
+    "component_type_id": 2,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "74101000": 25.0
+    }
+  },
+  {
+    "id": 20,
+    "franchise_id": 1,
+    "name": "Fresh Cilantro",
+    "component_type_id": 7,
+    "serving_weight": 5,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "75109550": 5.0
+    }
+  },
+  {
+    "id": 21,
+    "franchise_id": 1,
+    "name": "Diced Onions",
+    "component_type_id": 2,
+    "serving_weight": 15,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "75117020": 15.0
+    }
+  },
+  {
+    "id": 22,
+    "franchise_id": 1,
+    "name": "Pickled Jalape\u00f1os",
+    "component_type_id": 2,
+    "serving_weight": 10,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 0.5,
+      "64401000": 2.0,
+      "74402100": 8.0
+    }
+  },
+  {
+    "id": 23,
+    "franchise_id": 1,
+    "name": "Shredded Cheese",
+    "component_type_id": 4,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "14104100": 30.0
+    }
+  },
+  {
+    "id": 24,
+    "franchise_id": 1,
+    "name": "Mixed Cheese",
+    "component_type_id": 4,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "14104100": 15.0,
+      "14106200": 15.0
+    }
+  },
+  {
+    "id": 25,
+    "franchise_id": 1,
+    "name": "Queso Fresco Crumbles",
+    "component_type_id": 4,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "14133000": 25.0
+    }
+  },
+  {
+    "id": 26,
+    "franchise_id": 1,
+    "name": "Nacho Cheese Sauce",
+    "component_type_id": 4,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "11111000": 10.0,
+      "14104100": 25.0,
+      "27120080": 1.0,
+      "81100000": 5.0
+    }
+  },
+  {
+    "id": 27,
+    "franchise_id": 1,
+    "name": "Sour Cream",
+    "component_type_id": 4,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "12310100": 30.0
+    }
+  },
+  {
+    "id": 28,
+    "franchise_id": 1,
+    "name": "Pico de Gallo",
+    "component_type_id": 3,
+    "serving_weight": 40,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "61207000": 5.0,
+      "74101000": 20.0,
+      "74402100": 2.0,
+      "75109550": 3.0,
+      "75117020": 10.0
+    }
+  },
+  {
+    "id": 29,
+    "franchise_id": 1,
+    "name": "Guacamole",
+    "component_type_id": 3,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "61207000": 3.0,
+      "63105010": 50.0,
+      "75109550": 2.0,
+      "75117020": 5.0
+    }
+  },
+  {
+    "id": 30,
+    "franchise_id": 1,
+    "name": "Salsa Verde",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "74101000": 15.0,
+      "74402100": 8.0,
+      "75109550": 3.0,
+      "75111500": 2.0,
+      "75117020": 5.0
+    }
+  },
+  {
+    "id": 31,
+    "franchise_id": 1,
+    "name": "Salsa Roja",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "74101000": 20.0,
+      "74402100": 5.0,
+      "75111500": 2.0,
+      "75117020": 5.0
+    }
+  },
+  {
+    "id": 32,
+    "franchise_id": 1,
+    "name": "Ranch Dressing",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "12310100": 10.0,
+      "27120080": 1.0,
+      "54406010": 1.0,
+      "64401000": 3.0,
+      "83107000": 15.0
+    }
+  },
+  {
+    "id": 33,
+    "franchise_id": 1,
+    "name": "Mole Sauce",
+    "component_type_id": 3,
+    "serving_weight": 45,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27111400": 5.0,
+      "63148750": 20.0,
+      "74101000": 2.0,
+      "91101000": 8.0,
+      "91104100": 10.0
+    }
+  },
+  {
+    "id": 34,
+    "franchise_id": 1,
+    "name": "BBQ Sauce",
+    "component_type_id": 3,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "62114110": 2.0,
+      "64401000": 4.0,
+      "74101000": 1.0,
+      "74401010": 8.0,
+      "91101000": 5.0
+    }
+  },
+  {
+    "id": 35,
+    "franchise_id": 1,
+    "name": "Spicy Ranch",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "12310100": 8.0,
+      "27120080": 1.0,
+      "74402210": 2.0,
+      "75511010": 3.0,
+      "83107000": 15.0
+    }
+  },
+  {
+    "id": 36,
+    "franchise_id": 1,
+    "name": "Chipotle Mayo",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "61207000": 2.0,
+      "74402210": 3.0,
+      "75121000": 5.0,
+      "83107000": 20.0
+    }
+  },
+  {
+    "id": 37,
+    "franchise_id": 1,
+    "name": "Consomm\u00e9",
+    "component_type_id": 3,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "21000100": 30.0,
+      "27120080": 2.0,
+      "75109550": 2.0,
+      "75111500": 5.0,
+      "75117020": 10.0
+    }
+  },
+  {
+    "id": 38,
+    "franchise_id": 1,
+    "name": "Coleslaw",
+    "component_type_id": 2,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 39,
+    "franchise_id": 1,
+    "name": "Mexican Street Corn",
+    "component_type_id": 2,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "14134000": 5.0,
+      "61207000": 5.0,
+      "75109600": 100.0,
+      "75111500": 5.0,
+      "83107000": 10.0
+    }
+  },
+  {
+    "id": 40,
+    "franchise_id": 1,
+    "name": "Spicy Street Corn",
+    "component_type_id": 2,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "74402210": 2.0,
+      "75109600": 100.0,
+      "75111500": 2.0,
+      "83107000": 10.0
+    }
+  },
+  {
+    "id": 41,
+    "franchise_id": 1,
+    "name": "Flour Tortilla Large",
+    "component_type_id": 6,
+    "serving_weight": 60,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "52215200": 60.0
+    }
+  },
+  {
+    "id": 42,
+    "franchise_id": 1,
+    "name": "Flour Tortilla Small",
+    "component_type_id": 6,
+    "serving_weight": 35,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "52215200": 35.0
+    }
+  },
+  {
+    "id": 43,
+    "franchise_id": 1,
+    "name": "Corn Tortilla",
+    "component_type_id": 6,
+    "serving_weight": 25,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "52215100": 25.0
+    }
+  },
+  {
+    "id": 44,
+    "franchise_id": 1,
+    "name": "Corn Tostada Shell",
+    "component_type_id": 6,
+    "serving_weight": 15,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "52215300": 15.0
+    }
+  },
+  {
+    "id": 45,
+    "franchise_id": 1,
+    "name": "Hard Taco Shell",
+    "component_type_id": 6,
+    "serving_weight": 12,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "52215300": 12.0
+    }
+  },
+  {
+    "id": 46,
+    "franchise_id": 1,
+    "name": "Tortilla Chips",
+    "component_type_id": 5,
+    "serving_weight": 85,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "52215100": 80.0,
+      "82101000": 5.0
+    }
+  },
+  {
+    "id": 47,
+    "franchise_id": 1,
+    "name": "Side Spanish Rice",
+    "component_type_id": 5,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "56205000": 100.0,
+      "74101000": 15.0,
+      "75111500": 3.0,
+      "75117020": 8.0,
+      "82101000": 5.0
+    }
+  },
+  {
+    "id": 48,
+    "franchise_id": 1,
+    "name": "Side Black Beans",
+    "component_type_id": 5,
+    "serving_weight": 80,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "41102020": 75.0,
+      "75111500": 3.0,
+      "75117020": 5.0
+    }
+  },
+  {
+    "id": 49,
+    "franchise_id": 1,
+    "name": "Side Refried Beans",
+    "component_type_id": 5,
+    "serving_weight": 80,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "27120080": 1.0,
+      "41104020": 75.0,
+      "75117020": 5.0,
+      "82101000": 3.0
+    }
+  },
+  {
+    "id": 50,
+    "franchise_id": 1,
+    "name": "Horchata",
+    "component_type_id": 5,
+    "serving_weight": 250,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "11111000": 180.0,
+      "11220000": 15.0,
+      "91104100": 5.0,
+      "92610030": 50.0
+    }
+  },
+  {
+    "id": 51,
+    "franchise_id": 1,
+    "name": "Tres Leches Cake Slice",
+    "component_type_id": 5,
+    "serving_weight": 150,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "53118550": 150.0
+    }
+  },
+  {
+    "id": 52,
+    "franchise_id": 1,
+    "name": "Chocolate Cake Slice",
+    "component_type_id": 5,
+    "serving_weight": 130,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "53105270": 130.0
+    }
+  },
+  {
+    "id": 53,
+    "franchise_id": 1,
+    "name": "Cheesecake Slice",
+    "component_type_id": 5,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "53104500": 120.0
+    }
+  },
+  {
+    "id": 54,
+    "franchise_id": 1,
+    "name": "Mini Cheesecake",
+    "component_type_id": 5,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "53104500": 60.0
+    }
+  },
+  {
+    "id": 55,
+    "franchise_id": 1,
+    "name": "Tiramisu Slice",
+    "component_type_id": 5,
+    "serving_weight": 140,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "13252600": 140.0
+    }
+  },
+  {
+    "id": 56,
+    "franchise_id": 1,
+    "name": "Carrot Cake Slice",
+    "component_type_id": 5,
+    "serving_weight": 135,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "53104260": 135.0
+    }
+  },
+  {
+    "id": 57,
+    "franchise_id": 1,
+    "name": "Churro",
+    "component_type_id": 5,
+    "serving_weight": 45,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "58108050": 45.0
+    }
+  },
+  {
+    "id": 58,
+    "franchise_id": 1,
+    "name": "Rice Pudding Cup",
+    "component_type_id": 5,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "11111000": 30.0,
+      "13110100": 1.0,
+      "56205000": 60.0,
+      "91101000": 8.0,
+      "91104100": 2.0
+    }
+  },
+  {
+    "id": 59,
+    "franchise_id": 1,
+    "name": "Mangonada Cup",
+    "component_type_id": 5,
+    "serving_weight": 200,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "61207000": 10.0,
+      "63129010": 120.0,
+      "63129030": 15.0,
+      "63148750": 5.0,
+      "75111500": 3.0
+    }
+  },
+  {
+    "id": 60,
+    "franchise_id": 1,
+    "name": "Tamale",
+    "component_type_id": 5,
+    "serving_weight": 120,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "71970200": 120.0
+    }
+  },
+  {
+    "id": 200,
+    "franchise_id": 2,
+    "name": "Chicken",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 201,
+    "franchise_id": 2,
+    "name": "Steak",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 202,
+    "franchise_id": 2,
+    "name": "Ground Beef",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 203,
+    "franchise_id": 2,
+    "name": "Pork",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 204,
+    "franchise_id": 2,
+    "name": "Chorizo",
+    "component_type_id": 1,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 205,
+    "franchise_id": 2,
+    "name": "Shrimp",
+    "component_type_id": 1,
+    "serving_weight": 70,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 206,
+    "franchise_id": 2,
+    "name": "Pastor",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 207,
+    "franchise_id": 2,
+    "name": "Suadero",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 208,
+    "franchise_id": 2,
+    "name": "Bacon",
+    "component_type_id": 1,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 209,
+    "franchise_id": 2,
+    "name": "Eggs",
+    "component_type_id": 1,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 210,
+    "franchise_id": 2,
+    "name": "Carnitas",
+    "component_type_id": 1,
+    "serving_weight": 85,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 211,
+    "franchise_id": 2,
+    "name": "Beans",
+    "component_type_id": 5,
+    "serving_weight": 80,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 212,
+    "franchise_id": 2,
+    "name": "Black Beans",
+    "component_type_id": 5,
+    "serving_weight": 80,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 213,
+    "franchise_id": 2,
+    "name": "Fries",
+    "component_type_id": 5,
+    "serving_weight": 150,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 214,
+    "franchise_id": 2,
+    "name": "Hashbrowns",
+    "component_type_id": 5,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 215,
+    "franchise_id": 2,
+    "name": "Grilled Veggies",
+    "component_type_id": 2,
+    "serving_weight": 80,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 216,
+    "franchise_id": 2,
+    "name": "Consome",
+    "component_type_id": 3,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 217,
+    "franchise_id": 2,
+    "name": "Cheese",
+    "component_type_id": 4,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 218,
+    "franchise_id": 2,
+    "name": "Sour Cream",
+    "component_type_id": 4,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 219,
+    "franchise_id": 2,
+    "name": "Guacamole",
+    "component_type_id": 3,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 220,
+    "franchise_id": 2,
+    "name": "Pico de Gallo",
+    "component_type_id": 3,
+    "serving_weight": 40,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 221,
+    "franchise_id": 2,
+    "name": "Lettuce",
+    "component_type_id": 2,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 222,
+    "franchise_id": 2,
+    "name": "Tomatoes",
+    "component_type_id": 2,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 223,
+    "franchise_id": 2,
+    "name": "Onions",
+    "component_type_id": 2,
+    "serving_weight": 15,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 224,
+    "franchise_id": 2,
+    "name": "Jalapenos",
+    "component_type_id": 2,
+    "serving_weight": 10,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 225,
+    "franchise_id": 2,
+    "name": "Queso Sauce",
+    "component_type_id": 4,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 226,
+    "franchise_id": 2,
+    "name": "Salsa",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 227,
+    "franchise_id": 2,
+    "name": "Avocado",
+    "component_type_id": 2,
+    "serving_weight": 40,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 228,
+    "franchise_id": 2,
+    "name": "Mushrooms",
+    "component_type_id": 2,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 229,
+    "franchise_id": 2,
+    "name": "Flour Tortilla",
+    "component_type_id": 6,
+    "serving_weight": 40,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 230,
+    "franchise_id": 2,
+    "name": "Corn Tortilla",
+    "component_type_id": 6,
+    "serving_weight": 25,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 231,
+    "franchise_id": 2,
+    "name": "Hard Shell",
+    "component_type_id": 6,
+    "serving_weight": 15,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 232,
+    "franchise_id": 2,
+    "name": "Chips",
+    "component_type_id": 5,
+    "serving_weight": 80,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 233,
+    "franchise_id": 2,
+    "name": "Bun",
+    "component_type_id": 5,
+    "serving_weight": 60,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 234,
+    "franchise_id": 2,
+    "name": "Pita Bread",
+    "component_type_id": 5,
+    "serving_weight": 50,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 235,
+    "franchise_id": 2,
+    "name": "Ice Cream",
+    "component_type_id": 5,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 240,
+    "franchise_id": 2,
+    "name": "Rice",
+    "component_type_id": 5,
+    "serving_weight": 120,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 250,
+    "franchise_id": 2,
+    "name": "Rice & Beans Side",
+    "component_type_id": 5,
+    "serving_weight": 200,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 260,
+    "franchise_id": 2,
+    "name": "Cilantro",
+    "component_type_id": 7,
+    "serving_weight": 5,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 261,
+    "franchise_id": 2,
+    "name": "Queso Fresco",
+    "component_type_id": 4,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 262,
+    "franchise_id": 2,
+    "name": "Spinach",
+    "component_type_id": 2,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 263,
+    "franchise_id": 2,
+    "name": "Artichokes",
+    "component_type_id": 2,
+    "serving_weight": 40,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 264,
+    "franchise_id": 2,
+    "name": "Coleslaw",
+    "component_type_id": 2,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 265,
+    "franchise_id": 2,
+    "name": "Romaine Lettuce",
+    "component_type_id": 2,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 266,
+    "franchise_id": 2,
+    "name": "Feta Cheese",
+    "component_type_id": 4,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 267,
+    "franchise_id": 2,
+    "name": "Olives",
+    "component_type_id": 2,
+    "serving_weight": 15,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 268,
+    "franchise_id": 2,
+    "name": "Beets",
+    "component_type_id": 2,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 269,
+    "franchise_id": 2,
+    "name": "Cucumber",
+    "component_type_id": 2,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 270,
+    "franchise_id": 2,
+    "name": "Pepperoncini",
+    "component_type_id": 2,
+    "serving_weight": 10,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 271,
+    "franchise_id": 2,
+    "name": "Parmesan Cheese",
+    "component_type_id": 4,
+    "serving_weight": 15,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 272,
+    "franchise_id": 2,
+    "name": "Croutons",
+    "component_type_id": 5,
+    "serving_weight": 20,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 273,
+    "franchise_id": 2,
+    "name": "Boiled Egg",
+    "component_type_id": 1,
+    "serving_weight": 50,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 274,
+    "franchise_id": 2,
+    "name": "Bacon Bits",
+    "component_type_id": 1,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 275,
+    "franchise_id": 2,
+    "name": "Spicy Ranch",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 276,
+    "franchise_id": 2,
+    "name": "BBQ Sauce",
+    "component_type_id": 3,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 277,
+    "franchise_id": 2,
+    "name": "Thousand Island",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 278,
+    "franchise_id": 2,
+    "name": "Greek Dressing",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 279,
+    "franchise_id": 2,
+    "name": "Caesar Dressing",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 280,
+    "franchise_id": 2,
+    "name": "Ranch Dressing",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 281,
+    "franchise_id": 2,
+    "name": "Chipotle Sauce",
+    "component_type_id": 3,
+    "serving_weight": 25,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 282,
+    "franchise_id": 2,
+    "name": "Green Tomatillo Sauce",
+    "component_type_id": 3,
+    "serving_weight": 40,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 283,
+    "franchise_id": 2,
+    "name": "Salsa Roja",
+    "component_type_id": 3,
+    "serving_weight": 30,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 284,
+    "franchise_id": 2,
+    "name": "Beef Patty",
+    "component_type_id": 1,
+    "serving_weight": 150,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 285,
+    "franchise_id": 2,
+    "name": "Turkey Sausage",
+    "component_type_id": 1,
+    "serving_weight": 60,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 286,
+    "franchise_id": 2,
+    "name": "Cod Fish",
+    "component_type_id": 1,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 287,
+    "franchise_id": 2,
+    "name": "Birria Meat",
+    "component_type_id": 1,
+    "serving_weight": 100,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 288,
+    "franchise_id": 2,
+    "name": "Toast",
+    "component_type_id": 5,
+    "serving_weight": 40,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 289,
+    "franchise_id": 2,
+    "name": "Tostada Shell",
+    "component_type_id": 6,
+    "serving_weight": 20,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 290,
+    "franchise_id": 2,
+    "name": "Ramen Noodles",
+    "component_type_id": 5,
+    "serving_weight": 150,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 291,
+    "franchise_id": 2,
+    "name": "Enchilada Wrap",
+    "component_type_id": 6,
+    "serving_weight": 50,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 292,
+    "franchise_id": 2,
+    "name": "Fried Flour Shell",
+    "component_type_id": 6,
+    "serving_weight": 80,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 293,
+    "franchise_id": 2,
+    "name": "Pita Chips",
+    "component_type_id": 5,
+    "serving_weight": 60,
+    "in_container": false,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 294,
+    "franchise_id": 2,
+    "name": "Pickles",
+    "component_type_id": 2,
+    "serving_weight": 15,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 295,
+    "franchise_id": 2,
+    "name": "American Cheese",
+    "component_type_id": 4,
+    "serving_weight": 20,
+    "in_container": true,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 296,
+    "franchise_id": 11,
+    "name": "Beef",
+    "component_type_id": 1,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {
+      "61116010": 16.0,
+      "63105010": 80.0,
+      "75111500": 6.0
+    }
+  },
+  {
+    "id": 297,
+    "franchise_id": 11,
+    "name": "Hard Shell",
+    "component_type_id": 6,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 298,
+    "franchise_id": 11,
+    "name": "Soft shell",
+    "component_type_id": 6,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 299,
+    "franchise_id": 11,
+    "name": "Lettuce",
+    "component_type_id": 2,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 300,
+    "franchise_id": 11,
+    "name": "Tomato",
+    "component_type_id": 2,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 301,
+    "franchise_id": 11,
+    "name": "Cucumber",
+    "component_type_id": 2,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 302,
+    "franchise_id": 11,
+    "name": "Onion",
+    "component_type_id": 7,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": true,
+    "component_foodspace_vector": {}
+  },
+  {
+    "id": 308,
+    "franchise_id": 11,
+    "name": "Carne Asada Burrito",
+    "component_type_id": 1,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": false,
+    "component_foodspace_vector": null
+  },
+  {
+    "id": 309,
+    "franchise_id": 11,
+    "name": "Chicken Taco",
+    "component_type_id": 1,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": false,
+    "component_foodspace_vector": null
+  },
+  {
+    "id": 310,
+    "franchise_id": 11,
+    "name": "Burrito Bowl",
+    "component_type_id": 1,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": false,
+    "component_foodspace_vector": null
+  },
+  {
+    "id": 311,
+    "franchise_id": 11,
+    "name": "Cheese Quesadilla",
+    "component_type_id": 1,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": false,
+    "component_foodspace_vector": null
+  },
+  {
+    "id": 312,
+    "franchise_id": 11,
+    "name": "Loaded Nachos",
+    "component_type_id": 1,
+    "serving_weight": null,
+    "in_container": null,
+    "prep_ahead": false,
+    "component_foodspace_vector": null
+  }
+]

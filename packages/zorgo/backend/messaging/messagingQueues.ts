@@ -2,6 +2,8 @@ export const MessagingQueues = {
 	IMAGE_PROCESSING: "image-processing",
 	RUN_FANOUT: "personal-marketer-fanout",
 	OUTBOUND_SMS: "outbound-sms",
+	VECTOR_EMBEDDING_USER_UPDATE: "vector-embedding-user-update",
+	VECTOR_EMBEDDING_FOOD_UPDATE: "vector-embedding-food-update",
 } as const;
 
 export type MessagingQueueName = (typeof MessagingQueues)[keyof typeof MessagingQueues];

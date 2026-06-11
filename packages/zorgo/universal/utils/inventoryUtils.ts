@@ -453,23 +453,35 @@ export async function trackComponentAtLocation(params: {
 	}
 }
 
-/** Franchise-level component catalog (formerly ComponentIngredientStore.start). */
-export async function loadFranchiseComponents(
-	franchiseId: number,
-): Promise<{ components: Component[]; componentTypes: ComponentType[] }> {
-	const [{ data: components, error: cErr }, { data: types, error: tErr }] = await Promise.all([
+/** Franchise component catalog + item_components recipe rows. */
+export async function loadFranchiseComponents(franchiseId: number) {
+	const [
+		{ data: components, error: cErr },
+		{ data: types, error: tErr },
+		{ data: itemComponents, error: icErr },
+	] = await Promise.all([
 		supabase
 			.from("components")
 			.select("*")
 			.eq("franchise_id", franchiseId)
 			.order("id", { ascending: true }),
 		supabase.from("component_types").select("*").order("id", { ascending: true }),
+		supabase
+			.from("item_components")
+			.select("item_id, component_id, servings_per_item, components!inner(franchise_id)")
+			.eq("components.franchise_id", franchiseId),
 	]);
 	if (cErr) console.error("[INVENTORY] loadFranchiseComponents components error:", cErr);
 	if (tErr) console.error("[INVENTORY] loadFranchiseComponents types error:", tErr);
+	if (icErr) console.error("[INVENTORY] loadFranchiseComponents item_components error:", icErr);
 	return {
 		components: (components ?? []) as Component[],
 		componentTypes: (types ?? []) as ComponentType[],
+		itemComponents: (itemComponents ?? []).map((row: any) => ({
+			item_id: row.item_id as number,
+			component_id: row.component_id as number,
+			servings_per_item: Number(row.servings_per_item) || 1,
+		})),
 	};
 }
 

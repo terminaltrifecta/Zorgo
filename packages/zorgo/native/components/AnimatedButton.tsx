@@ -19,6 +19,8 @@ export interface AnimatedButtonProps {
     innerStyle?: ViewStyle;
     toggled?: boolean;
     text?: string;
+    /** When true, blocks all gestures and dims the button to 40% opacity. */
+    disabled?: boolean;
 }
 
 const PRESSED_BG = "rgb(147, 51, 234)";
@@ -37,17 +39,29 @@ export default function AnimatedButton({
     innerStyle,
     toggled = false,
     text,
+    disabled = false,
 }: AnimatedButtonProps) {
     const scale = useSharedValue(toggled ? TOGGLED_SCALE : 1);
     const opacity = useSharedValue(1);
     const isToggled = useSharedValue(toggled);
+    const isDisabled = useSharedValue(disabled);
 
     useEffect(() => {
         isToggled.value = toggled;
         scale.value = withSpring(toggled ? TOGGLED_SCALE : 1, SPRING_RETURN);
     }, [toggled]);
 
+    useEffect(() => {
+        isDisabled.value = disabled;
+    }, [disabled]);
+
+    // Visual feedback (scale/opacity worklets) runs on the UI thread for an
+    // instant press response; we only hop to the JS thread for the user's
+    // onPress / onPressIn callbacks via runOnJS. Do NOT set .runOnJS(true) on
+    // the whole gesture — that forces the animation worklets onto the JS thread
+    // too, which makes the press feel laggy on low-end devices.
     const tap = Gesture.Tap()
+        .enabled(!disabled)
         .onBegin(() => {
             "worklet";
             scale.value = withSpring(PRESS_SCALE, SPRING_PRESS);
@@ -59,14 +73,14 @@ export default function AnimatedButton({
             scale.value = withSpring(isToggled.value ? TOGGLED_SCALE : 1, SPRING_RETURN);
             opacity.value = withSpring(1, SPRING_RETURN);
         })
-        .runOnJS(true) // only for onPress below — worklet bodies above still run on UI thread
         .onEnd(() => {
-            onPress?.();
+            "worklet";
+            if (onPress) runOnJS(onPress)();
         });
 
     const animatedStyle = useAnimatedStyle(() => ({
         transform: [{ scale: scale.value }],
-        opacity: opacity.value,
+        opacity: isDisabled.value ? 0.4 : opacity.value,
     }));
 
     // NativeWind className on Reanimated's Animated.View often does not drive layout

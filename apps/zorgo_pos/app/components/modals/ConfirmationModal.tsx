@@ -1,56 +1,62 @@
+import { useState } from "react";
 import { View, Text } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-
-export interface ConfirmationModalProps {
-    header: string;
-    subtitle?: string;
-    description?: string;
-    /** Short pill text displayed between the description and buttons (e.g. "Save $4.80"). */
-    badge?: string;
-    /** "row" (default) = side-by-side equal buttons; "column" = stacked, confirm on top. */
-    buttonLayout?: "row" | "column";
-    
-    confirm: {
-        handle: () => void;
-        text?: string;
-        closeAllOnPress?: boolean;
-    }
-
-    reject: {
-        handle: () => void;
-        text?: string;
-        closeAllOnPress?: boolean;
-    }
-}
+import {
+    ConfirmationDismissMode,
+    ConfirmationModalProps,
+} from "@zorgo/universal/types/props";
 
 export default function ConfirmationModal({
     header,
     subtitle,
     description,
-    badge,
+    callout,
     buttonLayout = "row",
     confirm,
     reject,
 }: ConfirmationModalProps) {
     const goBack = useModalStore((state) => state.goBack);
     const close = useModalStore((state) => state.close);
+    const [loading, setLoading] = useState(false);
 
-    const handleReject = () => {
-        reject.handle?.();
-        reject.closeAllOnPress ? close() : goBack();
-    };
-
-    const handleConfirm = () => {
-        confirm.handle?.();
-        confirm.closeAllOnPress ? close() : goBack();
-    };
-
+    const confirmText = confirm.text ?? "Confirm";
+    const rejectText = reject.text ?? "Cancel";
     const isRow = buttonLayout === "row";
+    const isDestructive = (confirm.variant ?? "default") === "destructive";
+
+    const dismiss = (mode: ConfirmationDismissMode = "back") => {
+        mode === "close" ? close() : goBack();
+    };
+
+    const handleReject = async () => {
+        if (loading) return;
+        setLoading(true);
+        try {
+            await reject.handle?.();
+            dismiss(reject.dismissMode);
+        } catch (err) {
+            console.error("Confirmation reject action failed:", err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleConfirm = async () => {
+        if (loading) return;
+        setLoading(true);
+        try {
+            await confirm.handle?.();
+            dismiss(confirm.dismissMode);
+        } catch (err) {
+            console.error("Confirmation action failed:", err);
+        } finally {
+            setLoading(false);
+        }
+    };
 
     return (
         <View className="p-6 gap-5">
-            {/* Text content */}
             <View className="gap-1.5">
                 <Text className="text-white text-xl font-bold">{header}</Text>
                 {subtitle ? (
@@ -61,50 +67,35 @@ export default function ConfirmationModal({
                 ) : null}
             </View>
 
-            {/* Optional savings / highlight badge */}
-            {badge ? (
+            {callout ? (
                 <View className="self-start bg-white/10 border border-white/20 rounded-lg px-4 py-2">
-                    <Text className="text-white text-base font-semibold">{badge}</Text>
+                    <Text className="text-white text-base font-semibold">{callout}</Text>
                 </View>
             ) : null}
 
-            {/* Buttons */}
             <View className={isRow ? "flex-row gap-3" : "flex-col gap-2"}>
-                {isRow ? (
-                    <>
-                        <View className="flex-1">
-                            <AnimatedButton
-                                className="rounded-xl border-2 border-faintWhite py-4 items-center"
-                                onPress={handleReject}
-                            >
-                                <Text className="text-white/70 text-base font-semibold">{reject.text}</Text>
-                            </AnimatedButton>
-                        </View>
-                        <View className="flex-1">
-                            <AnimatedButton
-                                className="rounded-xl bg-primary py-4 items-center"
-                                onPress={handleConfirm}
-                            >
-                                <Text className="text-primaryText text-base font-semibold">{confirm.text}</Text>
-                            </AnimatedButton>
-                        </View>
-                    </>
-                ) : (
-                    <>
-                        <AnimatedButton
-                            className="rounded-xl bg-primary py-4 items-center"
-                            onPress={handleConfirm}
+                <View className={isRow ? "flex-1" : "order-2"}>
+                    <AnimatedButton
+                        className={`rounded-xl border-2 border-faintWhite items-center ${isRow ? "py-4" : "py-3"}`}
+                        onPress={handleReject}
+                    >
+                        <Text
+                            className={`font-semibold ${isRow ? "text-white/70 text-base" : "text-white/60 text-sm font-medium"}`}
                         >
-                            <Text className="text-primaryText text-base font-semibold">{confirm.text}</Text>
-                        </AnimatedButton>
-                        <AnimatedButton
-                            className="rounded-xl border-2 border-faintWhite py-3 items-center"
-                            onPress={handleReject}
-                        >
-                            <Text className="text-white/60 text-sm font-medium">{reject.text}</Text>
-                        </AnimatedButton>
-                    </>
-                )}
+                            {rejectText}
+                        </Text>
+                    </AnimatedButton>
+                </View>
+                <View className={isRow ? "flex-1" : "order-1"}>
+                    <AnimatedButton
+                        className={`rounded-xl py-4 items-center ${isDestructive ? "bg-red-500" : "bg-primary"}`}
+                        onPress={handleConfirm}
+                    >
+                        <Text className={`text-base font-semibold ${isDestructive ? "text-white" : "text-primaryText"}`}>
+                            {loading ? "Processing..." : confirmText}
+                        </Text>
+                    </AnimatedButton>
+                </View>
             </View>
         </View>
     );

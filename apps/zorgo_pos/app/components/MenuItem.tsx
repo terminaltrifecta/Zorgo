@@ -5,7 +5,6 @@ import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openItemCustomizationModal } from "./ModalMounter";
 import { InventoryStore, MenuStore } from "@zorgo/universal";
-import type { ForecastItem } from "@zorgo/universal";
 import { VariantPriceLabel } from "./VariantPriceLabel";
 
 /** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */
@@ -107,25 +106,37 @@ function MenuItem({ menuItem, onPress, placeholder }: MenuItemProps) {
 }
 
 function LowStockDot({ itemId }: { itemId: number }) {
-    const allComponents = MenuStore((s) => s.components);
-    const forecast = InventoryStore((s) => s.forecast);
+    // Subscribe only to THIS item's component names (a stable primitive), so a
+    // single dot doesn't re-render whenever any unrelated component changes.
+    const componentNames = MenuStore(
+        useCallback(
+            (s) =>
+                (s.components || [])
+                    .filter((c) => c.item_id === itemId)
+                    .map((c) => c.name.toLowerCase())
+                    .join("|"),
+            [itemId],
+        ),
+    );
 
-    const worstStatus = useMemo(() => {
-        const itemComps = (allComponents || []).filter((c) => c.item_id === itemId);
-        if (itemComps.length === 0 || forecast.length === 0) return null;
-
-        const forecastByName = new Map<string, ForecastItem>();
-        for (const f of forecast) forecastByName.set(f.name.toLowerCase(), f);
-
-        let worst: "green" | "yellow" | "red" = "green";
-        for (const comp of itemComps) {
-            const f = forecastByName.get(comp.name.toLowerCase());
-            if (!f) continue;
-            if (f.status === "red") return "red";
-            if (f.status === "yellow") worst = "yellow";
-        }
-        return worst === "green" ? null : worst;
-    }, [allComponents, forecast, itemId]);
+    // Derive the worst status inside the selector and return a primitive, so the
+    // dot only re-renders when ITS status flips — not on every forecast tick.
+    const worstStatus = InventoryStore(
+        useCallback(
+            (s): "yellow" | "red" | null => {
+                if (!componentNames) return null;
+                const wanted = new Set(componentNames.split("|"));
+                let worst: "yellow" | "red" | null = null;
+                for (const f of s.forecast) {
+                    if (!wanted.has(f.name.toLowerCase())) continue;
+                    if (f.status === "red") return "red";
+                    if (f.status === "yellow") worst = "yellow";
+                }
+                return worst;
+            },
+            [componentNames],
+        ),
+    );
 
     if (!worstStatus) return null;
 

@@ -14,10 +14,16 @@ export const AGENT_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com/agent"
 	: "https://railway.zorgotech.com/agent";
 
-export const API_BASE_URL = "https://api.zorgotech.com";
+export const SALES_API_URL = process.env.NODE_ENV === "production"
+	? "https://sales.zorgotech.com" // TODO: set production URL when deployed
+	: "http://localhost:4002";
+
+export const API_BASE_URL = process.env.NODE_ENV === "production"
+	? "https://api.zorgotech.com"
+	: "https://railway.zorgotech.com";
 
 /** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
-export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
+export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
 
 /** Metric IDs that require developer email auth (backend returns 403 otherwise). */
 export const DEVELOPER_METRIC_IDS = new Set([
@@ -37,13 +43,17 @@ export const ORDER_STORE_CONSTANTS = {
 		FUTURE_HOURS: 72 // hours into the future orders are fetched for 
 	},
 	ORDER_STATUS: {
+		STAGING: 10,
 		PREPARING: 1,
 		COMPLETED: 2,
 		CANCELLED: 4,
 		PAID: 6,
 		PARTIALLY_PAID: 7,
+		KITCHEN_DONE: 9,
 	},
 	POS_METHOD_ID: 3,
+	/** KDS edit highlight duration after a POS modification. */
+	MODIFICATION_HIGHLIGHT_MS: 8_000,
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */
 	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `
@@ -62,7 +72,7 @@ export const ORDER_STORE_CONSTANTS = {
 		items (
 			item_id, name, price,
 			base_items (
-				base_item_id, category_id,
+				base_item_id, category_id, name,
 				categories (category_id, name, is_catering)
 			)
 		),
@@ -71,7 +81,7 @@ export const ORDER_STORE_CONSTANTS = {
 			items (
 				item_id, name, price,
 				base_items (
-					base_item_id, category_id,
+					base_item_id, category_id, name,
 					categories (category_id, name, is_catering)
 				)
 			),
@@ -79,11 +89,11 @@ export const ORDER_STORE_CONSTANTS = {
 		),
 		order_item_selected_components (
 			order_item_id, rule_id, component_id, quantity, upcharge_price,
-			components (id, name), item_rules (rule_id, group_name)
+			components (id, name, component_type_id), item_rules (rule_id, group_name)
 		),
 		order_item_components (
 			order_item_id, component_id, quantity_servings, is_base,
-			components (id, name)
+			components (id, name, component_type_id)
 		)
 	)
 `,

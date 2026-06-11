@@ -1,19 +1,8 @@
-import { Redirect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-    SessionStore,
-    DeviceStore,
-} from "@zorgo/native/store";
-import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
-import useOrderStore from "@zorgo/universal/store/OrderStore";
-import {
-    LocationStore,
-} from "@zorgo/universal/store";
-import { Order, ReceiptStyle, testOrder } from "@zorgo";
+import { Order, ReceiptConfig, ReceiptConfigSchema, ReceiptType, ReceiptStore, testOrder } from "@zorgo";
 
 import { Text, View } from "react-native";
 import { Receipt } from "@zorgo/native/components";
-import PrinterStore from "@zorgo/native/store/PrinterStore";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
     runOnJS,
@@ -22,21 +11,21 @@ import Animated, {
 } from "react-native-reanimated";
 
 type ReceiptPreview = {
-    type: "customer" | "kitchen" | "merchant";
-    style: ReceiptStyle;
+    type: (typeof ReceiptType.options)[number];
+    style: ReceiptConfig;
 };
 
 export default function ReceiptDebug() {
-    const receiptStyles = PrinterStore((state) => state.receiptStyles);
+    const receipts = ReceiptStore((state) => state.receipts);
     const receiptPreviews = useMemo(
         () =>
-            (["customer", "kitchen", "merchant"] as const)
-                .map((type) => {
-                    const style = receiptStyles.get(type);
-                    return style ? { type, style } : null;
-                })
-                .filter((preview): preview is ReceiptPreview => Boolean(preview)),
-        [receiptStyles],
+            ReceiptType.options.map((type) => ({
+                type,
+                style:
+                    receipts.find((r) => r.type === type)?.config ??
+                    ReceiptConfigSchema.parse({}),
+            })),
+        [receipts],
     );
     const [receiptPreviewIndex, setReceiptPreviewIndex] = useState(0);
     const activeReceiptPreview = receiptPreviews[receiptPreviewIndex];

@@ -7,7 +7,7 @@ import {
     ActivityIndicator,
 } from "react-native";
 
-import { printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
+import { autoPrintOrder, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
 import { getOrderMethod, Order, CartStore, aggergateCharges } from "@zorgo";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
@@ -188,14 +188,15 @@ export function OrderInfoContent({ order }: { order: Order }) {
             subtitle: `Order #${order.order_id}`,
             description: "This order will be marked as cancelled and removed from the active queue. This cannot be undone.",
             confirm: {
-                handle: () => voidOrder(order.order_id).catch(() => {}),
+                handle: () => { voidOrder(order.order_id).catch(() => {}); },
                 text: "Void Order",
-                closeAllOnPress: true,
+                variant: "destructive",
+                dismissMode: "close",
             },
             reject: {
                 handle: () => {},
                 text: "Never mind",
-                closeAllOnPress: false,
+                dismissMode: "back",
             },
         });
     };
@@ -215,7 +216,13 @@ export function OrderInfoContent({ order }: { order: Order }) {
                 <OrderDetailHeaderButton
                     onPress={() => printCustomerReceipt(order)}
                     icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
-                    label="Print"
+                    label="Customer"
+                    height={contentHeight}
+                />
+                <OrderDetailHeaderButton
+                    onPress={() => autoPrintOrder(order)}
+                    icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
+                    label="Kitchen"
                     height={contentHeight}
                 />
 

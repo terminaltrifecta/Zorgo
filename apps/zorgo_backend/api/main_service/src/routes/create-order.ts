@@ -4,7 +4,7 @@
 
 import express from "express";
 import { processNewOrder } from "../../lib/utils";
-import { Order, Charge } from "@zorgo/universal";
+import { Order, Charge, Platforms } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
@@ -63,7 +63,8 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			const processedOrder = await processNewOrder(order, supabase);
+			const isPos = req.auth?.platform === Platforms.Pos;
+			const processedOrder = await processNewOrder(order, supabase, { staging: isPos });
 			const customerId = String(processedOrder.customer.customer_id);
 			const orderId = processedOrder.order_id;
 

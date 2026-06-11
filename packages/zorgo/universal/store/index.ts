@@ -74,3 +74,10 @@ export * from "./AgentSkillConfigStore";
 // Recommendation Management
 export { default as RecommendationStore } from "./RecommendationStore";
 export * from "./RecommendationStore";
+
+// Franchise Sales Intelligence
+export { default as FranchiseSalesStore } from "./FranchiseSalesStore";
+export * from "./FranchiseSalesStore";
+// Table Layout
+export { default as TableStore } from "./TableStore";
+export * from "./TableStore";

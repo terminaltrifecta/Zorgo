@@ -15,8 +15,6 @@ import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage";
 import ReaderSettingsPage from "./_components/ReaderSettingsPage";
 import CashManagementPage from "./_components/CashManagementPage";
-import { twMerge } from "tailwind-merge";
-import RevenueReportPage from "./_components/RevenueReportPage";
 
 import {
     User,
@@ -25,10 +23,12 @@ import {
     CreditCard,
     DollarCircle,
     Bug,
+    SettingsProfiles,
 } from "iconoir-react-native";
 import { LocationStore } from "@zorgo/universal/store";
 import { SessionStore } from "@zorgo/native/store";
 import DebugPage from "./_components/DebugPage";
+import PreferencesSettingsPage from "./_components/PreferencesSettingsPage";
 
 type SettingsPageId = string;
 
@@ -38,6 +38,14 @@ const SETTINGS_PAGES: Array<{
     icon: () => React.ReactElement;
     component: React.FC;
 }> = [
+        {
+            id: "preferences",
+            label: "Preferences",
+            icon: () => (
+                <SettingsProfiles color={"white"} strokeWidth={2} width={24} height={24} />
+            ),
+            component: PreferencesSettingsPage,
+        },
         {
             id: "account",
             label: "Account",
@@ -126,7 +134,7 @@ export default function Settings() {
     // Validate page param
     const initialPage = SETTINGS_PAGES.some((p) => p.id === page)
         ? (page as SettingsPageId)
-        : "account";
+        : "preferences";
 
     const [selectedId, setSelectedId] = useState<SettingsPageId>(initialPage);
 
@@ -138,7 +146,7 @@ export default function Settings() {
 
     const ActivePage =
         SETTINGS_PAGES.find((page) => page.id === selectedId)?.component ||
-        AccountSettingsPage;
+        PreferencesSettingsPage;
 
     return (
         <View className="flex flex-row h-full bg-primaryBg">
@@ -146,7 +154,7 @@ export default function Settings() {
                 {SETTINGS_PAGES.map((page) => {
                     // hide certain pages if the user isn't logged in or hasn't selected a location
                     if (
-                        ["location", "printer", "reader", "cash"].includes(
+                        ["preferences", "location", "printer", "reader", "cash"].includes(
                             page.id,
                         ) &&
                         sessionUser == null

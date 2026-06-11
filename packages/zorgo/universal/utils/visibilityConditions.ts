@@ -28,7 +28,7 @@ const DAY_LABELS: Record<VisibilityDayCode, string> = {
   su: "S",
 };
 
-const PLATFORM_LABELS: Record<Platforms, string> = {
+const PLATFORM_LABELS: Record<Exclude<Platforms, Platforms.KitchenDisplay>, string> = {
   [Platforms.Website]: "Website",
   [Platforms.Kiosk]: "Kiosk",
   [Platforms.Pos]: "POS",

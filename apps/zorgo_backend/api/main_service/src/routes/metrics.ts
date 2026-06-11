@@ -1,5 +1,4 @@
 import express from "express";
-import { Pool } from "pg";
 import {
   MetricRequestSchema,
   MetricResponseSchema,
@@ -8,26 +7,7 @@ import {
 } from "@zorgo/universal";
 import { metricsDispatcher } from "../metrics/dispatcher";
 import { supabase } from "../../lib/clients";
-
-let pool: Pool | null = null;
-
-function getPool(): Pool {
-  if (!pool) {
-    if (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "") {
-      throw new Error("POSTGRES_PASSWORD is not set");
-    }
-    pool = new Pool({
-      connectionString:
-        "postgresql://postgres.dhnpoxorllfdobwftkyb:" +
-        process.env.POSTGRES_PASSWORD +
-        "@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
-    });
-    pool.on("error", (err) => {
-      console.error("Unexpected error on idle client", err);
-    });
-  }
-  return pool;
-}
+import { getPool } from "../../lib/db";
 
 const router = express.Router();
 
