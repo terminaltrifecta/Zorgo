@@ -52,6 +52,11 @@ export const ORDER_STORE_CONSTANTS = {
 		KITCHEN_DONE: 9,
 	},
 	POS_METHOD_ID: 3,
+	ORDER_TYPE: {
+		DINE_IN: 1,
+		TAKEOUT: 2,
+		DELIVERY: 3
+	},
 	/** KDS edit highlight duration after a POS modification. */
 	MODIFICATION_HIGHLIGHT_MS: 8_000,
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */

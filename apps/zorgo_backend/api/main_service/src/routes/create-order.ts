@@ -64,7 +64,23 @@ router.post("/", async (req: any, res: any) => {
 
 		try {
 			const isPos = req.auth?.platform === Platforms.Pos;
-			const processedOrder = await processNewOrder(order, supabase, { staging: isPos });
+
+			const isCatering = isCateringOrder(order, categories);
+
+			if (isCatering) {
+				notifyZorgoEvent(
+					"catering_order.requested",
+					Number(franchise_id),
+					{
+						order_id: order.order_id,
+						location_id: order.location_id,
+						franchise_id: Number(franchise_id),
+					},
+					order.location_id,
+				);
+			}
+				
+			const processedOrder = await processNewOrder(order, supabase, { staging: isPos, is_catering: isCatering });
 			const customerId = String(processedOrder.customer.customer_id);
 			const orderId = processedOrder.order_id;
 
@@ -132,6 +148,7 @@ router.post("/", async (req: any, res: any) => {
 
 			res.json({
 				orderId: orderId,
+				isCatering,
 				charge: orderCharge,
 			});
 		} catch (err: any) {

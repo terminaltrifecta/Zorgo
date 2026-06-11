@@ -10,6 +10,9 @@ export const ZorgoEventNameSchema = z.enum([
 	"inventory.ingredient_added",
 	"inventory.component_added",
 	"inventory.stock_changed",
+	"catering_order.requested",
+	"catering_order.confirmed",
+	"catering_order.charge_failed",
 ]);
 export type ZorgoEventName = z.infer<typeof ZorgoEventNameSchema>;
 
@@ -63,6 +66,31 @@ export const ZORGO_EVENT_REGISTRY = {
 			"Fired whenever stock changes at a location (order deduction, manual correction, restock)",
 		payloadSchema: z.object({
 			location_id: z.number(),
+		}),
+	},
+	"catering_order.requested": {
+		description: "Fired when a catering order is requested by a customer",
+		payloadSchema: z.object({
+			order_id: z.number(),
+			location_id: z.number().optional(),
+			franchise_id: z.number(),
+		}),
+	},
+	"catering_order.confirmed": {
+		description: "Fired when a catering order is confirmed by staff and the off-session charge succeeds",
+		payloadSchema: z.object({
+			order_id: z.number(),
+			location_id: z.number().optional(),
+			franchise_id: z.number(),
+		}),
+	},
+	"catering_order.charge_failed": {
+		description: "Fired when the off-session charge attempt on a confirmed catering order fails; order is reverted to staging",
+		payloadSchema: z.object({
+			order_id: z.number(),
+			location_id: z.number().optional(),
+			franchise_id: z.number(),
+			charge_id: z.number(),
 		}),
 	},
 } as const satisfies Record<

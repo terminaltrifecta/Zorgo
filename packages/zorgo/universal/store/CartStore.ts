@@ -15,9 +15,7 @@ import {
 import { applyPromoToCartItems } from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
-import LogStore from "./LogStore";
-import { API_BASE_URL } from "../constants";
-import { ORDER_TYPE_DELIVERY } from "../utils/cateringCartUtils";
+import { API_BASE_URL, ORDER_STORE_CONSTANTS } from "../constants";
 import PromotionStore from "./PromotionStore";
 import deepEqual from "fast-deep-equal";
 import { useMemo } from "react";
@@ -283,7 +281,7 @@ const useCartStore = create<CartState>()(
 						state.workingOrder.type_id = input.type_id;
 						state.workingOrder.location_id = input.location_id;
 						state.workingOrder.time_requested = input.time_requested;
-						if (input.type_id === ORDER_TYPE_DELIVERY) {
+						if (input.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
 							const trimmed = input.delivery_address?.trim();
 							state.workingOrder.delivery_address =
 								trimmed && trimmed.length > 0 ? trimmed : undefined;

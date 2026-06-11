@@ -263,6 +263,8 @@ export interface MenuItem {
 	rules: Rule[];
 	description?: string | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
+
+	is_catering?: boolean; 
 }
 
 // Component System
@@ -464,13 +466,16 @@ export interface Charge {
 	discount?: number;
 	service_fee?: number;
 	charge_id?: string;
-	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
+	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided, 5 = payment_queued (catering: card saved, awaiting confirmation), 6 = failed (catering)
 	created_at?: Date;
 	payment_method?: string;
 	refund_amount?: number;
 	refunded_at?: Date | string;
 	refund_id?: string;
 	drawer_session_id?: number;
+	setup_intent_id?: string;
+	payment_method_id?: string;
+	stripe_customer_id?: string;
 }
 
 export type OrderModifyPaymentAction =

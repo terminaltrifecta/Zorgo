@@ -620,6 +620,7 @@ async function getRules(
 			rule_components (
 				component_id,
 				upcharge_price,
+				quantity,
 				components (
 					name
 				)
