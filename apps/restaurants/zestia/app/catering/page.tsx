@@ -52,6 +52,7 @@ export default function Catering() {
     const { addItem, setCustomer, applyCateringPreflight } = useCart()
     const router = useRouter()
 
+
     async function handleSubmit(raw: Record<string, unknown>) {
         const values = raw as {
             firstName: string
@@ -64,59 +65,49 @@ export default function Catering() {
             notes?: string
         }
 
-        // 1. seed customer info into cart so CartPage fields are pre-filled
+        // 1. seed CartStore — CustomerForm reads this on mount
         setCustomer({
             first_name: values.firstName,
             last_name: values.lastName,
-            phone: values.phone.replace(/\D/g, ""),  // digits only for store
+            phone: values.phone.replace(/\D/g, ""),
         })
 
-        // 2. combine date + time into unix timestamp for applyCateringPreflight
-        const localDatetime = new Date(`${values.date}T${values.time}:00`)
-        const timeRequested = Math.floor(localDatetime.getTime() / 1000)
+        // 2. build unix timestamp from date + time
+        const timeRequested = Math.floor(
+            new Date(`${values.date}T${values.time}:00`).getTime() / 1000
+        )
 
-        // 3. add each selected per-person item to the cart
-        // guest count multiplies the quantity so cart math works correctly
+        // 3. add selected items to cart
         const guestCount = values.guestCount ?? 1
 
         values.cateringItemOptions.forEach(baseItemIdStr => {
             const baseItemId = Number(baseItemIdStr)
             const isGyroBar = baseItemId === GYRO_BAR_BASE_ITEM_ID
-
-            // find the matching item from your items list to get item_id + price
             const match = cateringPerPersonItems.find(
                 i => i.base_item_id === baseItemId
             )
 
-            const itemId = isGyroBar ? GYRO_BAR_ITEM_ID : (match?.base_item_id ?? baseItemId)
-            const priceCents = isGyroBar ? GYRO_BAR_PRICE_CENTS : (match?.price_cents ?? 0)
-            const name = isGyroBar ? "Gyro Bar" : (match?.name ?? "")
-            const categoryId = isGyroBar ? GYRO_BAR_CATEGORY_ID : (match?.category_id ?? GYRO_BAR_CATEGORY_ID)
-
-            const orderItem: OrderItem = {
-                item_id: itemId,
+            addItem({
+                item_id: isGyroBar ? GYRO_BAR_ITEM_ID : (match?.base_item_id ?? baseItemId),
                 base_item_id: baseItemId,
-                name,
-                quantity: guestCount,   // one per person
-                price: priceCents,
-                category_id: categoryId,
+                name: isGyroBar ? "Gyro Bar" : (match?.name ?? ""),
+                quantity: guestCount,
+                price: isGyroBar ? GYRO_BAR_PRICE_CENTS : (match?.price_cents ?? 0),
+                category_id: isGyroBar ? GYRO_BAR_CATEGORY_ID : (match?.category_id ?? GYRO_BAR_CATEGORY_ID),
                 is_catering: true,
                 per_person: true,
                 comments: values.notes ?? undefined,
-            }
-
-            addItem(orderItem)
+            })
         })
 
-        // 4. apply catering preflight — sets type, location, and scheduled time
-        // type_id 3 = catering pickup, adjust if you have a delivery flow
+        // 4. apply catering preflight — sets type, location, scheduled time
         applyCateringPreflight({
-            type_id: 3,
-            location_id: 21,   // Zestia location id
+            type_id: 3,          // catering pickup — adjust if delivery
+            location_id: 21,
             time_requested: timeRequested,
         })
 
-        // 5. navigate to cart — customer fields will be pre-filled from step 1
+        // 5. navigate — CustomerForm will be pre-filled from step 1
         router.push("/cart")
     }
 
