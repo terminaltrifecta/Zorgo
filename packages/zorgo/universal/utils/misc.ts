@@ -24,7 +24,10 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
  * Injects the Supabase JWT as a Bearer token. Content-Type and body are
  * the caller's responsibility — this wrapper only handles auth.
  */
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(
+	path: string,
+	init: RequestInit = {},
+): Promise<Response> {
 	const headers = await getAuthHeaders();
 	return fetch(`${API_BASE_URL}${path}`, {
 		...init,
@@ -87,19 +90,17 @@ export function csvFormat(array: any[]): string {
 	return `(${array.join(",")})`;
 }
 
+/** Maps a 1–100 importance value to a color: 1 = red, 100 = green */
+export function valueToColor(value: number): string {
+	return `hsl(${value * 1.2}deg, 75%, 55%)`;
+}
 const _RANDOM_COLOR_PALETTE = [
-	'#ef4444', // red
-	'#3b82f6', // blue
-	'#22c55e', // green
-	'#eab308', // yellow
-	'#a855f7', // purple
-	'#ec4899', // pink
-	'#6366f1', // indigo
-	'#14b8a6', // teal
-	'#f97316', // orange
-	'#06b6d4', // cyan
-	'#84cc16', // lime
-	'#f43f5e', // rose
+	"#0097a7",
+	"#c0392b",
+	"#2e7d32",
+	"#d35400",
+	"#7b1fa2",
+	"#1565c0",
 ] as const;
 
 /**
@@ -107,14 +108,14 @@ const _RANDOM_COLOR_PALETTE = [
  * Same string always maps to the same color. Useful for avatar backgrounds.
  */
 export function getRandomColor(str: string): string {
-    let h = 0;
-    
-    for (let i = 0; i < str.length; i++) {
-        h = (h * 31 + str.charCodeAt(i)) | 0;
-    }
-    
-    // Use bitwise absolute value to handle negative hash results smoothly
-    const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
-    
-    return _RANDOM_COLOR_PALETTE[index]!;
+	let h = 0;
+
+	for (let i = 0; i < str.length; i++) {
+		h = (h * 31 + str.charCodeAt(i)) | 0;
+	}
+
+	// Use bitwise absolute value to handle negative hash results smoothly
+	const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
+
+	return _RANDOM_COLOR_PALETTE[index];
 }

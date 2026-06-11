@@ -1,54 +1,54 @@
 import { useState, useEffect } from "react";
 import { StepForward, StepBack, SkipBack, SkipForward } from "lucide-react";
 
+export function usePagination<T>(data: T[], pageSize: number) {
+    const [page, setPage] = useState(1);
+    const pages = Math.max(1, Math.ceil(data.length / pageSize));
+    const visible = data.slice((page - 1) * pageSize, page * pageSize);
+    useEffect(() => { setPage(1); }, [data.length]);
+    return { page, setPage, pages, visible };
+}
+
 // highest level that takes in a component and data to map over
 export default function Paginator<T>({
     IteratableComponent,
-    data
+    data,
+    pageSize
 }: {
     IteratableComponent: React.ComponentType<{ item: T }>;
     data: T[];
+    pageSize: number;
 }) {
-
-
-    const [pageSize, setPageSize] = useState(10); // number of items per page
-    const pages = Math.max(1, Math.ceil(data.length / pageSize)); // compute pages
-    const [page, setPage] = useState(1); // which page we're at
-    const visibleData = data.slice((page - 1) * pageSize, page * pageSize); // which data to show
+    const { page, setPage, pages, visible } = usePagination(data, pageSize);
 
     return (
-        <div className="h-[1200px] w-full">
-            <ControlBar setPageFunction={setPage} pages={pages} page={page} pageSize={pageSize} setPageSize={setPageSize} />
-            <div className="flex-[8] rounded-xl flex flex-col gap-2 px-4 py-2">
-                {visibleData.map((item, idx) => (
-                    <div className="h-16 gap-2" key={idx}>
+        <div className="flex flex-col gap-2 w-full">
+            <ControlBar setPageFunction={setPage} pages={pages} page={page} />
+            <div className="flex flex-col gap-2 px-4 py-2">
+                {visible.map((item, idx) => (
+                    <div key={idx}>
                         <IteratableComponent item={item} />
                     </div>
                 ))}
             </div>
-            <ControlBar setPageFunction={setPage} pages={pages} page={page} pageSize={pageSize} setPageSize={setPageSize} />
+            <ControlBar setPageFunction={setPage} pages={pages} page={page} />
         </div>
     );
 }
 
-// data coontrols
+// data controls
 function ControlBar({
     setPageFunction,
     pages,
     page,
-    pageSize,
-    setPageSize
 }: {
-    setPageFunction: React.Dispatch<React.SetStateAction<number>>,
-    pages: number,
-    page: number,
-    pageSize: number,
-    setPageSize: React.Dispatch<React.SetStateAction<number>>
+    setPageFunction: React.Dispatch<React.SetStateAction<number>>;
+    pages: number;
+    page: number;
 }) {
-
     return (
-        <div className="h-[80px] flex flex-row items-center justify-between px-4">
-            <span>Page {page} of {pages}</span>
+        <div className="h-[80px] flex flex-row items-center justify-between px-4 border-b border-white/20 last:border-b-0 last:border-t last:border-white/20">
+            <span className="text-white/60 text-sm">Page {page} of {pages}</span>
             <div className="flex flex-row gap-2 h-full items-center">
                 <PageinateButton setPageFunction={setPageFunction} pages={pages} functionType="start" />
                 <PageinateButton setPageFunction={setPageFunction} pages={pages} functionType="previous" />
@@ -66,7 +66,6 @@ function PageinateButton({
     pages,
     functionType
 }: {
-
     setPageFunction: React.Dispatch<React.SetStateAction<number>>;
     pages: number;
     functionType: "next" | "previous" | "start" | "end";
@@ -147,20 +146,3 @@ function PageInput({ page, pages, setPageFunction }: { page: number; pages: numb
         />
     );
 }
-
-/*
-too tired to implement rn
-function ResultsPerPageSelector({ pageSize, setPageSize }: { pageSize: number; setPageSize: React.Dispatch<React.SetStateAction<number>> }) {
-    const options = [10, 20, 50, 100];
-    return (
-        <div className="flex flex-row gap-2 h-full items-center">
-            <span>Results per page</span>
-            <select value={pageSize} onChange={(e) => setPageSize(parseInt(e.target.value))}>
-                {options.map((option) => (
-                    <option value={option}>{option}</option>
-                ))}
-            </select>
-        </div>
-    );
-}
-    */

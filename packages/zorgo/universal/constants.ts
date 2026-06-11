@@ -14,12 +14,16 @@ export const AGENT_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com/agent"
 	: "https://railway.zorgotech.com/agent";
 
+export const SALES_API_URL = process.env.NODE_ENV === "production"
+	? "https://sales.zorgotech.com" // TODO: set production URL when deployed
+	: "http://localhost:4002";
+
 export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
 
 /** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
-export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
+export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
 
 /** Metric IDs that require developer email auth (backend returns 403 otherwise). */
 export const DEVELOPER_METRIC_IDS = new Set([
