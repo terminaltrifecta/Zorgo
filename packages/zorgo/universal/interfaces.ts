@@ -263,6 +263,7 @@ export interface MenuItem {
 	rules: Rule[];
 	description?: string | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
+	is_catering?: boolean | null; // null signifies not a catering item
 }
 
 // Component System

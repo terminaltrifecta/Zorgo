@@ -1,37 +1,89 @@
 // Form/composites/DateTime.tsx
-import { FieldLabel, FieldError, TimeField, DateField } from ".."
-import type { CompositeProps } from "../interfaces"
-import type { TimeConstraints } from "../timeConstraints"
+import { z } from "zod"
+import { FieldSchema } from "../interfaces"
+import DateField from "../fields/DateField"
+import TimeField, { TimeSpan } from "../fields/TimeField"
 
-interface DateTimeProps extends CompositeProps {
-    constraints?: TimeConstraints
-    minimumNoticeHours?: number | null
-    dateLabel?: string
-    timeLabel?: string
-}
+const DateTimeSchema = FieldSchema.extend({
+    // override fieldId default since composite doesn't use it directly
+    fieldId: z.string().default("dateTime"),
 
-export default function DateTime({
-    containerClassName: outerClassName,
-    fieldClassName: className,
-    constraints,
-    minimumNoticeHours,
-    dateLabel = "Event date",
-    timeLabel = "Start time",
-    showError = true,
-    showLabel = true,
-    required,
-    fieldLabelClassName: labelClassName,
-    fieldErrorClassName: errorClassName,
-}: DateTimeProps) {
+    // layout
+    outerClassName: z.string().default("flex flex-col md:flex-row w-full gap-4"),
+    childClassName: z.string().default("flex flex-col w-full md:flex-1 md:min-w-0"),
+    // date-specific
+    dateLabel: z.string().default("Event date"),
+    dateFieldId: z.string().default("date"),
+    minDate: z.date().optional(),
+    maxDate: z.date().optional(),
+    unavailableDates: z.array(z.date()).optional(),
+    minimumNoticeHours: z.number().nullable().optional(),
+
+    // time-specific
+    timeLabel: z.string().default("Start time"),
+    timeFieldId: z.string().default("time"),
+    minTime: z.string().optional(),
+    maxTime: z.string().optional(),
+    closedSpans: z.array(z.object({ from: z.string(), to: z.string() })).optional(),
+    timezone: z.string().default(
+        Intl.DateTimeFormat().resolvedOptions().timeZone
+    ),
+})
+
+type DateTimeInput = Partial<z.infer<typeof DateTimeSchema>>
+
+export default function DateTime(raw: DateTimeInput) {
+    const {
+        fieldId: _fieldId,
+        outerClassName,
+        childClassName,
+        inputType: _inputType,  // strip — each child sets its own
+
+        // date-specific
+        dateLabel,
+        dateFieldId,
+        minDate,
+        maxDate,
+        unavailableDates,
+        minimumNoticeHours,
+
+        // time-specific
+        timeLabel,
+        timeFieldId,
+        minTime,
+        maxTime,
+        closedSpans,
+        timezone,
+
+        ...shared
+    } = DateTimeSchema.parse(raw)
+
     return (
         <div className={outerClassName}>
-            {showLabel && <FieldLabel required={required} className={labelClassName}>{dateLabel}</FieldLabel>}
-            {showError && <FieldError name="date" className={errorClassName} />}
-            <DateField className={className} minimumNoticeHours={minimumNoticeHours} />
-
-            {showLabel && <FieldLabel required={required} className={labelClassName}>{timeLabel}</FieldLabel>}
-            {showError && <FieldError name="time" className={errorClassName} />}
-            <TimeField className={className} constraints={constraints} minimumNoticeHours={minimumNoticeHours} />
+            <DateField
+                {...shared}
+                inputType="date"
+                fieldId={dateFieldId}
+                label={dateLabel}
+                minDate={minDate}
+                maxDate={maxDate}
+                unavailableDates={unavailableDates}
+                minimumNoticeHours={minimumNoticeHours}
+                containerClassName={childClassName}
+            />
+            <TimeField
+                {...shared}
+                inputType="time"
+                fieldId={timeFieldId}
+                label={timeLabel}
+                minTime={minTime}
+                maxTime={maxTime}
+                closedSpans={closedSpans}
+                minimumNoticeHours={minimumNoticeHours}
+                dateFieldId={dateFieldId}
+                timezone={timezone}
+                containerClassName={childClassName}
+            />
         </div>
     )
 }

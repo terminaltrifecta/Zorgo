@@ -15,12 +15,13 @@ function defaultSanitize(raw: string, maxLength: number): string {
 // validate input per max length, if the field is required or not, and if there is an
 // override validate function provided by the user, for example an email
 function buildValidate(
+    required: boolean,
     maxLength: number,
     requiredText: string,
     validateOverride?: (v: string) => string | null // if user elects their own validate function
 ): (v: string) => string | null {
     return (v: string) => {
-        if (!v.trim().length) return requiredText
+        if (!v.trim().length) return required ? requiredText : null
         if (validateOverride) return validateOverride(v)
         if (v.length > maxLength) return `Must be ${maxLength} characters or fewer.`
         if (!ASCII_REGEX.test(v)) return "Only standard characters are allowed."
@@ -52,10 +53,12 @@ export default function TextField(raw: TextFieldInput) {
         validate: validateOverride,
         sanitize: sanitizeOverride,
         inputType,
+        min,
+        max,
     } = TextFieldSchema.parse(raw)
 
     const sanitize = sanitizeOverride ?? ((r: string) => defaultSanitize(r, maxLength))
-    const validate = buildValidate(maxLength, requiredText, validateOverride)
+    const validate = buildValidate(required, maxLength, requiredText, validateOverride)
 
     useRegisterField<string>({ name: fieldId, required, validate, initialValue: initialValue as string })
     const { value, setValue, error, clearError, validate: validateField } = useField<string>(fieldId)
@@ -84,6 +87,8 @@ export default function TextField(raw: TextFieldInput) {
                 className={fieldClassName}
                 disabled={disabled}
                 maxLength={maxLength}
+                min={min}
+                max={max}
             />
             {showError && <FieldError name={fieldId} className={fieldErrorClassName} />}
         </div>

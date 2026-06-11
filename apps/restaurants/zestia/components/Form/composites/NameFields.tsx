@@ -6,11 +6,12 @@ import { TextFieldSchema } from "../interfaces"
 
 const NameFieldsSchema = TextFieldSchema.extend({
     fieldId: z.string().default("nameFields"),
-    outerClassName: z.string().default("flex flex-col md:flex-row md:flex-around md:justify-between"),
+    outerClassName: z.string().default("flex flex-col md:flex-row w-full gap-4"),
     firstNamePlaceholder: z.string().default("First name"),
     lastNamePlaceholder: z.string().default("Last name"),
-    firstNameInitialValue: z.string().default("Gio"),
-    lastNameInitialValue: z.string().default("Mandwee"),
+    firstNameInitialValue: z.string().default(""),
+    lastNameInitialValue: z.string().default(""),
+    childClassName: z.string().default("flex flex-col w-full md:flex-1 md:min-w-0"),
 })
 
 export default function NameFields(raw: Partial<z.infer<typeof NameFieldsSchema>>) {
@@ -26,6 +27,7 @@ export default function NameFields(raw: Partial<z.infer<typeof NameFieldsSchema>
         lastNamePlaceholder,
         firstNameInitialValue,
         lastNameInitialValue,
+        childClassName,
         ...shared
     } = parsed
 
@@ -38,6 +40,7 @@ export default function NameFields(raw: Partial<z.infer<typeof NameFieldsSchema>
                 placeholder={firstNamePlaceholder}
                 initialValue={firstNameInitialValue}
                 autoCompleteType="given-name"
+                containerClassName={childClassName}
             />
             <TextField
                 {...shared}
@@ -46,6 +49,7 @@ export default function NameFields(raw: Partial<z.infer<typeof NameFieldsSchema>
                 placeholder={lastNamePlaceholder}
                 initialValue={lastNameInitialValue}
                 autoCompleteType="family-name"
+                containerClassName={childClassName}
             />
         </div>
     )
