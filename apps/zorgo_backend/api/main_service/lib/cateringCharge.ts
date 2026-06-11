@@ -1,0 +1,82 @@
+import Stripe from "stripe";
+import { supabase } from "./clients";
+import { calculateApplicationFee, getStripeAccountIdForLocation } from "./utils";
+import { Order, ORDER_STORE_CONSTANTS, updateOrder } from "@zorgo/universal";
+import { notifyZorgoEvent } from "./notifyZorgoEvent";
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+
+export async function chargeCateringOrder(
+	order: Order,
+	franchiseId: number,
+): Promise<{ paymentIntentId: string }> {
+	const queuedCharge = order.charges.find((c) => c.charge_status === 5);
+
+	if (!queuedCharge?.payment_method_id || !queuedCharge?.stripe_customer_id || !queuedCharge?.id) {
+		throw new Error(
+			"Catering order has no queued payment. Customer must complete checkout before confirming.",
+		);
+	}
+
+	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
+	const applicationFeeAmount = calculateApplicationFee(queuedCharge.total, order.method_id);
+
+	let paymentIntent: Stripe.PaymentIntent;
+	try {
+		paymentIntent = await stripe.paymentIntents.create(
+			{
+				amount: Math.round(queuedCharge.total),
+				currency: "usd",
+				customer: queuedCharge.stripe_customer_id,
+				payment_method: queuedCharge.payment_method_id,
+				off_session: true,
+				confirm: true,
+				...(applicationFeeAmount > 0 ? { application_fee_amount: applicationFeeAmount } : {}),
+				metadata: {
+					order_id: order.order_id.toString(),
+					charge_id: queuedCharge.id.toString(),
+				},
+			},
+			{ stripeAccount: stripeAccountId },
+		);
+	} catch (stripeErr: any) {
+		await supabase
+			.from("charges")
+			.update({ charge_status: 6 })
+			.eq("id", queuedCharge.id)
+			.throwOnError();
+
+		notifyZorgoEvent(
+			"catering_order.charge_failed",
+			franchiseId,
+			{
+				order_id: order.order_id,
+				location_id: order.location_id,
+				franchise_id: franchiseId,
+				charge_id: queuedCharge.id,
+			},
+			order.location_id,
+		);
+
+		throw new Error(`Payment failed: ${stripeErr.message}`);
+	}
+
+	await updateOrder(
+		order.order_id,
+		{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING },
+		supabase,
+	);
+
+	notifyZorgoEvent(
+		"catering_order.confirmed",
+		franchiseId,
+		{
+			order_id: order.order_id,
+			location_id: order.location_id,
+			franchise_id: franchiseId,
+		},
+		order.location_id,
+	);
+
+	return { paymentIntentId: paymentIntent.id };
+}

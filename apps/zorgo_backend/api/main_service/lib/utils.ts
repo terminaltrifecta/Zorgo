@@ -262,7 +262,7 @@ function generateOrderCode(): string {
 export async function processNewOrder(
 	order: Order,
 	supabase: any,
-	options?: { staging?: boolean },
+	options?: { staging?: boolean; is_catering?: boolean },
 ): Promise<Order> {
 	try {
 		const { total, subtotal, discount, serviceFee, tax } =
@@ -306,6 +306,7 @@ export async function processNewOrder(
 						timePlaced,
 					),
 					order_status: options?.staging ? 10 : 1,
+					is_catering: options?.is_catering ?? false,
 					total,
 					tax,
 					service_fee: serviceFee,
@@ -363,8 +364,9 @@ export async function createCharge(
 					discount: charge.discount || 0,
 					service_fee: charge.service_fee,
 					total: charge.total,
-					charge_id: null, // Pending until webhook confirms payment
-					charge_status: 2, // 2 = pending
+					charge_id: null,
+					charge_status: charge.charge_status ?? 2,
+					stripe_customer_id: charge.stripe_customer_id ?? null,
 				},
 			])
 			.select("id")
@@ -1207,6 +1209,32 @@ export async function updateOrderStatus(
 		.update({ order_status: isFullyPaid ? 6 : 7 })
 		.eq("order_id", orderId);
 	if (error) console.error("[PAYMENT] Failed to update order status:", error);
+}
+
+export async function createSetupIntentForCatering(
+	stripeAccountId: string,
+	orderId: number,
+	chargeId: number,
+): Promise<{ setupIntent: Stripe.SetupIntent; stripeCustomerId: string }> {
+	const customer = await stripe.customers.create(
+		{ metadata: { order_id: orderId.toString() } },
+		{ stripeAccount: stripeAccountId },
+	);
+
+	const setupIntent = await stripe.setupIntents.create(
+		{
+			customer: customer.id,
+			usage: "off_session",
+			payment_method_types: ["card"],
+			metadata: {
+				order_id: orderId.toString(),
+				charge_id: chargeId.toString(),
+			},
+		},
+		{ stripeAccount: stripeAccountId },
+	);
+
+	return { setupIntent, stripeCustomerId: customer.id };
 }
 
 export async function createPaymentIntent(
