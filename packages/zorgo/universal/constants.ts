@@ -103,3 +103,12 @@ export const ORDER_STORE_CONSTANTS = {
 	)
 `,
 };
+
+export const CHARGE_STATUSES = {
+	SUCCESS: 1,
+	PENDING: 2,
+	REFUNDED: 3,
+	VOIDED: 4,
+	PAYMENT_QUEUED: 5,
+	FAILED: 6
+}

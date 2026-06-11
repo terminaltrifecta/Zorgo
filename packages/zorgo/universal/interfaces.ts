@@ -433,13 +433,17 @@ export interface Order {
 	order_id: number;
 	order_code?: string;
 	customer: Customer;
+	
 	location_id: number;
+	franchise_id?: number; // TODO: make this required + update call sites
+
 	method_id: number; // kiosk, pos, etc
 	type_id: number; // delivery, pickup, dine-in
 	time_placed: Date; // Unix timestamp
 	time_requested?: number;
 	items: OrderItem[];
 	order_status: number;
+	is_catering?: boolean;
 	promo_code?: string;
 	charges: Charge[];
 	subtotal?: number;

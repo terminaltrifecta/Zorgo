@@ -10,6 +10,7 @@ export function usePayment() {
 	const { getOrder } = useCart();
 
 	const clientSecret = PaymentStore((s) => s.clientSecret);
+	const intentType = PaymentStore((s) => s.intentType);
 	const isLoading = PaymentStore((s) => s.isLoading);
 	const error = PaymentStore((s) => s.error);
 	const stripe = PaymentStore((s) => s.stripe);
@@ -34,6 +35,7 @@ export function usePayment() {
 
 	return {
 		clientSecret,
+		intentType,
 		stripe,
 		elementOptions,
 		total: PaymentStore((s) => s.finalAmount),

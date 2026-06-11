@@ -10,12 +10,16 @@ import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
 import {
+	ChargeSchema,
 	Customer,
+	ORDER_STORE_CONSTANTS,
 	Order,
 	OrderItem,
 	Promotion,
 	calculateOrderSubtotal,
+	getMenu,
 	getOrderCharges,
+	isCateringOrder,
 } from "@zorgo/universal";
 import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
 import { resend } from "./clients";
@@ -33,6 +37,7 @@ import {
 	getFranchiseIdForLocation,
 	upsertMarketingConsent,
 } from "@zorgo/backend/messaging";
+import { notifyZorgoEvent } from "./notifyZorgoEvent";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -256,13 +261,16 @@ const ORDER_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 function generateOrderCode(): string {
 	const bytes = randomBytes(3);
-	return Array.from(bytes, (b) => ORDER_CODE_CHARSET[b % ORDER_CODE_CHARSET.length]).join("");
+	return Array.from(
+		bytes,
+		(b) => ORDER_CODE_CHARSET[b % ORDER_CODE_CHARSET.length],
+	).join("");
 }
 
 export async function processNewOrder(
 	order: Order,
 	supabase: any,
-	options?: { staging?: boolean; is_catering?: boolean },
+	options?: { staging?: boolean },
 ): Promise<Order> {
 	try {
 		const { total, subtotal, discount, serviceFee, tax } =
@@ -271,21 +279,41 @@ export async function processNewOrder(
 		const customerId = await getOrCreateCustomerID(order, supabase);
 
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
+		const franchise_id = await getFranchiseIdForLocation({
+			locationId: order.location_id,
+			supabaseClient: supabase,
+		});
+		if (!franchise_id)
+			throw new Error("Failed to get franchise ID for location");
+
 		if (shouldOptInMarketing && customerId) {
-			const franchiseId = await getFranchiseIdForLocation({
-				locationId: order.location_id,
-				supabaseClient: supabase,
-			});
-			if (!franchiseId)
-				throw new Error("Failed to get franchise ID for location");
 			await upsertMarketingConsent({
-				franchiseId,
+				franchiseId: franchise_id,
 				customerId,
 				channels: CHECKOUT_MARKETING_CHANNELS,
 				status: "subscribed",
 				consentSource: "checkout_checkbox",
 				supabaseClient: supabase,
 			});
+		}
+
+		let isCatering = false;
+		if (franchise_id) {
+			const { items } = await getMenu(supabase, Number(franchise_id));
+			isCatering = isCateringOrder(order, items);
+		}
+
+		if (isCatering) {
+			notifyZorgoEvent(
+				"catering_order.requested",
+				Number(franchise_id),
+				{
+					order_id: order.order_id,
+					location_id: order.location_id,
+					franchise_id,
+				},
+				order.location_id,
+			);
 		}
 
 		const timePlaced = new Date();
@@ -305,8 +333,11 @@ export async function processNewOrder(
 						order.time_requested,
 						timePlaced,
 					),
-					order_status: options?.staging ? 10 : 1,
-					is_catering: options?.is_catering ?? false,
+					order_status:
+						(options?.staging || isCatering) // TODO: make this cleaner
+							? ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING
+							: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING, 
+					is_catering: isCatering ?? false,
 					total,
 					tax,
 					service_fee: serviceFee,
@@ -328,6 +359,8 @@ export async function processNewOrder(
 			...order,
 			order_id: orderId,
 			order_code: orderData.order_code,
+			franchise_id: franchise_id,
+			is_catering: orderData.is_catering,
 			time_placed: new Date(orderData.time_placed),
 			customer: { ...order.customer, customer_id: customerId },
 			subtotal,
@@ -385,6 +418,26 @@ export async function createCharge(
 		console.error("[ORDER] Failed to create charge:", error);
 		throw new Error(`Database processing failed: ${error}`);
 	}
+}
+
+/**
+ * Updates charge record with specified fields
+ */
+export async function updateCharge(
+	chargeId: number,
+	charge: Partial<Charge>,
+): Promise<Charge> {
+	const { data } = await supabase
+		.from("charges")
+		.update(charge)
+		.eq("id", chargeId)
+		.throwOnError();
+
+	if (!data) {
+		throw new Error("Failed to update charge record")
+	}
+	
+	return ChargeSchema.parse(data) as Charge;
 }
 
 /**
@@ -921,17 +974,17 @@ async function getPromotionsFromOrder(
 	const [promosByIdResult, promosByCodeResult] = await Promise.all([
 		promotionIds.length > 0
 			? supabaseClient
-				.from("promotions")
-				.select("*")
-				.in("id", promotionIds)
-				.eq("is_active", true)
+					.from("promotions")
+					.select("*")
+					.in("id", promotionIds)
+					.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 		promoCode
 			? supabaseClient
-				.from("promotions")
-				.select("*")
-				.eq("promo_code", promoCode)
-				.eq("is_active", true)
+					.from("promotions")
+					.select("*")
+					.eq("promo_code", promoCode)
+					.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 	]);
 
@@ -985,7 +1038,9 @@ export async function calculateOrderTotal(
 	// if they have attached promos, resolve them
 	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
 		const promotions = await getPromotionsFromOrder(order, db);
-		const orderPromo = promotions.find((p) => String(p.id) === order.promo_code);
+		const orderPromo = promotions.find(
+			(p) => String(p.id) === order.promo_code,
+		);
 		const { discount } = resolveCartDiscount(order, orderPromo, currentDate);
 		discountedSubtotal = subtotal - discount;
 	}
@@ -1009,8 +1064,6 @@ export async function calculateOrderTotal(
 		tax,
 	};
 }
-
-
 
 /**
  * @deprecated Use the version in priceUtils.ts instead
@@ -1414,14 +1467,16 @@ export async function linkAnonToCustomer({
 	client,
 	anonId,
 	customerId,
-	locationId
+	locationId,
 }: {
-	client: SupabaseClient,
-	anonId: string,
-	customerId: number,
-	locationId: number,
+	client: SupabaseClient;
+	anonId: string;
+	customerId: number;
+	locationId: number;
 }) {
-	console.log(`[LINK_ANON_TO_CUSTOMER] Linking anon ${anonId} -> customer ${customerId}`);
+	console.log(
+		`[LINK_ANON_TO_CUSTOMER] Linking anon ${anonId} -> customer ${customerId}`,
+	);
 
 	const { error } = await client
 		.from("interactions")

@@ -154,6 +154,9 @@ export const ChargeSchema = z.object({
 	charge_id: z.string().nullish(),
 	charge_status: z.number().nullish(),
 	created_at: z.coerce.date().nullish(),
+	setup_intent_id: z.string().nullish(),
+	payment_method_id: z.string().nullish(),
+	stripe_customer_id: z.string().nullish(),
 });
 
 export const OrderSchema = z.object({

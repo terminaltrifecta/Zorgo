@@ -1,6 +1,6 @@
 export * from "./priceUtils";
 export * from "./supabase";
-
+export * from "./cateringUtils";
 export * from "./orderUtils";
 export * from "./orderPaymentUtils";
 export * from "./ordersTimeRange";

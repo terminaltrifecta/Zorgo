@@ -1,7 +1,13 @@
 import Stripe from "stripe";
 import { supabase } from "./clients";
-import { calculateApplicationFee, getStripeAccountIdForLocation } from "./utils";
-import { Order, ORDER_STORE_CONSTANTS, updateOrder } from "@zorgo/universal";
+import { getStripeAccountIdForLocation } from "./utils";
+import {
+	calculateApplicationFee,
+	CHARGE_STATUSES,
+	Order,
+	ORDER_STORE_CONSTANTS,
+	updateOrder,
+} from "@zorgo/universal";
 import { notifyZorgoEvent } from "./notifyZorgoEvent";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -10,16 +16,27 @@ export async function chargeCateringOrder(
 	order: Order,
 	franchiseId: number,
 ): Promise<{ paymentIntentId: string }> {
-	const queuedCharge = order.charges.find((c) => c.charge_status === 5);
+	const queuedCharge = order.charges.find(
+		(c) => c.charge_status === CHARGE_STATUSES.PAYMENT_QUEUED,
+	);
 
-	if (!queuedCharge?.payment_method_id || !queuedCharge?.stripe_customer_id || !queuedCharge?.id) {
+	if (
+		!queuedCharge?.payment_method_id ||
+		!queuedCharge?.stripe_customer_id ||
+		!queuedCharge?.id
+	) {
 		throw new Error(
 			"Catering order has no queued payment. Customer must complete checkout before confirming.",
 		);
 	}
 
-	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
-	const applicationFeeAmount = calculateApplicationFee(queuedCharge.total, order.method_id);
+	const stripeAccountId = await getStripeAccountIdForLocation(
+		order.location_id,
+	);
+	const applicationFeeAmount = calculateApplicationFee(
+		queuedCharge.total,
+		order.method_id,
+	);
 
 	let paymentIntent: Stripe.PaymentIntent;
 	try {
@@ -31,7 +48,7 @@ export async function chargeCateringOrder(
 				payment_method: queuedCharge.payment_method_id,
 				off_session: true,
 				confirm: true,
-				...(applicationFeeAmount > 0 ? { application_fee_amount: applicationFeeAmount } : {}),
+				application_fee_amount: applicationFeeAmount,
 				metadata: {
 					order_id: order.order_id.toString(),
 					charge_id: queuedCharge.id.toString(),
@@ -42,7 +59,7 @@ export async function chargeCateringOrder(
 	} catch (stripeErr: any) {
 		await supabase
 			.from("charges")
-			.update({ charge_status: 6 })
+			.update({ charge_status: CHARGE_STATUSES.FAILED })
 			.eq("id", queuedCharge.id)
 			.throwOnError();
 
@@ -61,6 +78,9 @@ export async function chargeCateringOrder(
 		throw new Error(`Payment failed: ${stripeErr.message}`);
 	}
 
+
+	// TODO: handle moving order status to "CONFIRMED" and only changing it to preparing when the time
+	// of the order has passed (AKA, build schedule order infrastructure!)
 	await updateOrder(
 		order.order_id,
 		{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING },

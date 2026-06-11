@@ -22,12 +22,11 @@ export interface Category {
 }
 ```
 
-- **`isCateringOrder`** — an order is catering if **any** of its items belongs to an `is_catering` category (`packages/zorgo/universal/utils/cateringUtils.ts`).
-
+- `**isCateringOrder**` — an order is catering if **any** of its items belongs to an `is_catering` category (`packages/zorgo/universal/utils/cateringUtils.ts`).
 - **Two flavors of catering item**, distinguished by `per_person`:
-  - **`per_person === true`** → `item.quantity` is the **NUMBER OF PEOPLE** being catered (e.g. quantity = 30 means "feed 30 people").
-  - **`per_person === false`** → tray-style; `item.quantity` is a count of trays/units like any normal item.
-  - **`per_person == null`** → not a catering item at all.
+  - `**per_person === true`** → `item.quantity` is the **NUMBER OF PEOPLE** being catered (e.g. quantity = 30 means "feed 30 people").
+  - `**per_person === false`** → tray-style; `item.quantity` is a count of trays/units like any normal item.
+  - `**per_person == null**` → not a catering item at all.
 
 ```255:266:packages/zorgo/universal/interfaces.ts
 export interface MenuItem {
@@ -58,10 +57,12 @@ This is the single most important thing to preserve.
 
 ### Two different "rates" — don't confuse them
 
-| Field | Lives on | Meaning |
-|---|---|---|
-| `Component.servings_per_item` | `Component` (recipe) | The **recipe rate** — how many servings the component contributes per item. **Calibrated by the ML nudgers.** |
-| `OrderComponent.quantity_servings` | `OrderComponent` (stored order line) | The **per-unit servings rate captured on the order line** at order time. |
+
+| Field                              | Lives on                             | Meaning                                                                                                       |
+| ---------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `Component.servings_per_item`      | `Component` (recipe)                 | The **recipe rate** — how many servings the component contributes per item. **Calibrated by the ML nudgers.** |
+| `OrderComponent.quantity_servings` | `OrderComponent` (stored order line) | The **per-unit servings rate captured on the order line** at order time.                                      |
+
 
 ```269:280:packages/zorgo/universal/interfaces.ts
 export interface Component {
@@ -141,13 +142,15 @@ Some components don't scale linearly with people — they scale by a **step func
 
 **Real client salad spec:**
 
-| People | Salad |
-|---|---|
-| 0–9 | none |
-| 10–14 | 10 units |
-| 15–19 | 15 units |
-| 20–24 | 20 units |
-| … | … |
+
+| People | Salad    |
+| ------ | -------- |
+| 0–9    | none     |
+| 10–14  | 10 units |
+| 15–19  | 15 units |
+| 20–24  | 20 units |
+| …      | …        |
+
 
 ### Decision: salad is **1 unit per person** (`s = 1`)
 
@@ -157,10 +160,12 @@ The "10 → 10, 15 → 15" pattern comes from **flooring people to a step, then 
 
 ### Two new nullable columns on `rule_components`
 
-| Column | Meaning | Null behavior |
-|---|---|---|
-| `min_people` | Threshold below which the component isn't offered | `null` ⇒ always offered |
-| `people_step` | Round-down increment (in people) | `null` or `1` ⇒ smooth linear |
+
+| Column        | Meaning                                           | Null behavior                 |
+| ------------- | ------------------------------------------------- | ----------------------------- |
+| `min_people`  | Threshold below which the component isn't offered | `null` ⇒ always offered       |
+| `people_step` | Round-down increment (in people)                  | `null` or `1` ⇒ smooth linear |
+
 
 **"Amount per step" is DERIVED (`people_step × s`), never stored.** Storing it would create a second source of truth that can drift from `s`.
 
@@ -173,13 +178,15 @@ total              = effectivePeople(P) × s
 
 **Worked table** (`min_people = 10`, `people_step = 5`, `s = 1`):
 
+
 | People `P` | `effectivePeople(P)` | Salad total |
-|---|---|---|
-| 9 | 0 | 0 |
-| 10 | 10 | 10 |
-| 14 | 10 | 10 |
-| 15 | 15 | 15 |
-| 23 | 20 | 20 |
+| ---------- | -------------------- | ----------- |
+| 9          | 0                    | 0           |
+| 10         | 10                   | 10          |
+| 14         | 10                   | 10          |
+| 15         | 15                   | 15          |
+| 23         | 20                   | 20          |
+
 
 ### **HARD CONSTRAINT — the anchoring rule**
 
@@ -191,7 +198,7 @@ This keeps the math trivial (`floor(P / people_step) * people_step`) and means w
 
 - **Form / input layer** — gates whether the component is **selectable/shown** (reads `min_people`). Pure UX gating.
 - **Data model** — `rule_components.min_people` + `rule_components.people_step`. The per-person rate `s` stays on the **existing `quantity` / `servings_per_item`** field (no new rate field — see §7).
-- **`getCateringOrderBreakdown`** — the **ONLY** place the step math runs, via a shared `effectivePeople` helper. It also **re-applies `min_people`** as defense-in-depth against malformed client payloads (never trust the client to have gated correctly).
+- `**getCateringOrderBreakdown**` — the **ONLY** place the step math runs, via a shared `effectivePeople` helper. It also **re-applies `min_people`** as defense-in-depth against malformed client payloads (never trust the client to have gated correctly).
 
 ---
 
@@ -232,11 +239,11 @@ Context: this is why §4 can rely on `quantity` to carry `s`. Before the fix, ev
 
 ## 6. Future work / deferred (with rationale)
 
-- **`measurement_type` / `display_unit` + `measurementUtils` formatting** — build alongside the UI that consumes the breakdown. No value adding the columns before something formats with them.
+- `**measurement_type` / `display_unit` + `measurementUtils` formatting** — build alongside the UI that consumes the breakdown. No value adding the columns before something formats with them.
 - **Catering inventory deduction of STEPPED amounts** — today inventory uses the **linear** path (`quantity_servings × quantity`). When we wire catering deduction, it must reuse the **same `effectivePeople` helper**, not the raw product. **Drift risk until then:** linear deduction over-/under-counts stepped components (e.g. it'll deduct for 23 people when only 20 effective are prepped). Acceptable short-term; fix when catering deduction is built.
 - **Optional rounding to ¼ units** at the **formatting layer** only — a consumer-driven `roundTo` option, if a client needs it. Never in stored data.
 - **Tray-style (`per_person === false`) step semantics** — validate against a real tray example before assuming `min_people` / `people_step` map cleanly. Don't assume.
-- **`step_mode` enum (round up / nearest)** — build **only** if a client ever needs non-floor behavior. Deferred; do not build speculatively.
+- `**step_mode` enum (round up / nearest)** — build **only** if a client ever needs non-floor behavior. Deferred; do not build speculatively.
 
 ---
 
@@ -254,3 +261,4 @@ export interface FranchiseCateringConfig {
 ```
 
 - **Where is the per-person rate `s` authored?** Confirm it's `RuleComponent.quantity` (§5) vs `Component.servings_per_item`. **Do not introduce a third field** — pick one and document it. (Working assumption: `RuleComponent.quantity` for rule-added components.)
+
