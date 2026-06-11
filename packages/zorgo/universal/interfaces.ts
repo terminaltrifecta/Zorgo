@@ -264,7 +264,7 @@ export interface MenuItem {
 	description?: string | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 
-	is_catering?: boolean; 
+	is_catering?: boolean;
 }
 
 // Component System

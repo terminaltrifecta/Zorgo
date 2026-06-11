@@ -1,5 +1,4 @@
 import type { MenuItem, ItemVariant, Location } from "@zorgo/universal/interfaces";
-import { isLocationClosedByWeeklySchedule } from "@zorgo/universal";
 
 /**
  * Formats a price in cents to a dollar string
@@ -57,8 +56,8 @@ export function getItemDescription(
 
 	// Use first variant's components for description
 	const firstVariant = item.variants[0];
-    if (!firstVariant) return null;
-    
+	if (!firstVariant) return null;
+
 	if (!firstVariant.components || firstVariant.components.length === 0) {
 		return null;
 	}
@@ -73,6 +72,3 @@ export function getItemDescription(
  * Returns true if the location is closed at the given instant (weekly hours + `force_close`).
  * Does not include `location_closures` — use `isLocationOrderingBlockedAt` from `@zorgo` for that.
  */
-export function isLocationClosed(time: Date, location: Location): boolean {
-	return isLocationClosedByWeeklySchedule(time, location);
-}

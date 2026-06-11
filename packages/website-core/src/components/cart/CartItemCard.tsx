@@ -55,18 +55,16 @@ function QuantityStepper({
 
 export function CartItemCard({ item, index, onEdit }: CartItemCardProps) {
 	const t = useCheckoutToneStyles();
-	const baseTotal = calculateItemPrice(item);
-	const discountAmount = item.discount_amount ?? 0;
-	const effectiveTotal = baseTotal - discountAmount;
+	const total = calculateItemPrice(item);
 	const { updateItem, removeItem } = useCart();
-	
-	const { getItemImageUrl, items: menuItems } = useMenu();
-	
+	const { items: menuItems } = useMenu();
 	const menuItem = menuItems.find((m: MenuItem) =>
 		m.variants.some((v) => v.item_id === item.item_id),
 	);
 
-	const imageUrl = getItemImageUrl?.(menuItem?.image_path);
+	const imageUrl = menuItem?.image_path
+		? `${SUPABASE_URL}/storage/v1/object/public/${menuItem.image_path}`
+		: null;
 
 	const cardRef = useRef<HTMLDivElement>(null);
 	const wrapperRef = useRef<HTMLDivElement>(null);
@@ -182,14 +180,7 @@ export function CartItemCard({ item, index, onEdit }: CartItemCardProps) {
 						<div className="flex items-start justify-between gap-2">
 							<div className="min-w-0">
 								<div className={t.itemName}>{item.name}</div>
-								<div className="flex items-baseline gap-1.5">
-									<div className={t.itemPrice}>${(effectiveTotal / 100).toFixed(2)}</div>
-									{discountAmount > 0 && (
-										<div className="text-xs line-through opacity-50">
-											${(baseTotal / 100).toFixed(2)}
-										</div>
-									)}
-								</div>
+								<div className={t.itemPrice}>${(total / 100).toFixed(2)}</div>
 							</div>
 							<div className="flex shrink-0 items-center gap-2 flex-col lg:flex-row lg:gap-x-4">
 								<QuantityStepper
