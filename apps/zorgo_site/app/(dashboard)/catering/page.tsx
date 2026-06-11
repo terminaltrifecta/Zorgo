@@ -480,78 +480,49 @@ export default function CateringPage() {
 							/>
 						</div>
 
-						{working.variants.length === 1 ? (
-							<div className="grid gap-2">
-								<label className="text-sm font-medium text-white/60">
-									Price per person ($)
-								</label>
-								<div className="flex items-center gap-3">
+						<div className="grid gap-3">
+							<label className="text-sm font-medium text-white/60">
+								Price tiers ($ per person)
+							</label>
+							{working.variants.map((variant, index) => (
+								<div
+									key={variant.item_id}
+									className="flex items-center gap-3"
+								>
 									<Input
-										key={`price-${selectedId}-${working.variants[0]!.item_id}`}
-										type="number"
-										min={0}
-										step="0.01"
-										placeholder="0.00"
-										defaultValue={
-											working.variants[0]!.price
-												? (working.variants[0]!.price / 100).toFixed(2)
-												: ""
+										value={variant.name}
+										onChange={(e) =>
+											handleVariantName(index, e.target.value)
 										}
-										onChange={(e) => handlePriceChange(0, e.target.value)}
-										className="w-full sm:w-48 rounded-xl bg-lighterBg border-2 border-transparent px-4 py-3 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+										placeholder={
+											index === 0
+												? "Tier name (e.g. Standard)"
+												: `Tier ${index + 1} name (e.g. Premium)`
+										}
+										className="flex-1 min-w-0 rounded-xl bg-lighterBg border-2 border-transparent px-4 py-2 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 									/>
-									<Button
-										onClick={handleAddVariant}
-										className="flex items-center gap-1.5 text-sm font-semibold text-white/60 hover:text-white transition-colors whitespace-nowrap"
-									>
-										<Plus className="w-4 h-4" />
-										Add price tier
-									</Button>
-								</div>
-								<p className="text-xs text-white/40">
-									Add tiers to offer the same package at different per-person
-									prices (e.g. Standard vs Premium).
-								</p>
-							</div>
-						) : (
-							<div className="grid gap-3">
-								<label className="text-sm font-medium text-white/60">
-									Price tiers ($ per person)
-								</label>
-								{working.variants.map((variant, index) => (
-									<div
-										key={variant.item_id}
-										className="flex items-center gap-3"
-									>
+									<div className="relative flex-shrink-0">
+										<span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50 text-sm">
+											$
+										</span>
 										<Input
-											value={variant.name}
-											onChange={(e) =>
-												handleVariantName(index, e.target.value)
+											key={`price-${selectedId}-${variant.item_id}`}
+											type="number"
+											min={0}
+											step="0.01"
+											placeholder="0.00"
+											defaultValue={
+												variant.price
+													? (variant.price / 100).toFixed(2)
+													: ""
 											}
-											placeholder={`Tier ${index + 1} name (e.g. Premium)`}
-											className="flex-1 min-w-0 rounded-xl bg-lighterBg border-2 border-transparent px-4 py-2 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+											onChange={(e) =>
+												handlePriceChange(index, e.target.value)
+											}
+											className="w-28 rounded-xl bg-lighterBg border-2 border-transparent py-2 pl-7 pr-2 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 										/>
-										<div className="relative flex-shrink-0">
-											<span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50 text-sm">
-												$
-											</span>
-											<Input
-												key={`price-${selectedId}-${variant.item_id}`}
-												type="number"
-												min={0}
-												step="0.01"
-												placeholder="0.00"
-												defaultValue={
-													variant.price
-														? (variant.price / 100).toFixed(2)
-														: ""
-												}
-												onChange={(e) =>
-													handlePriceChange(index, e.target.value)
-												}
-												className="w-28 rounded-xl bg-lighterBg border-2 border-transparent py-2 pl-7 pr-2 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
-											/>
-										</div>
+									</div>
+									{working.variants.length > 1 && (
 										<Button
 											onClick={() => handleRemoveVariant(index)}
 											title="Remove tier"
@@ -559,17 +530,21 @@ export default function CateringPage() {
 										>
 											<X className="w-4 h-4" />
 										</Button>
-									</div>
-								))}
-								<Button
-									onClick={handleAddVariant}
-									className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 p-3 text-sm font-semibold text-white/60 transition-colors hover:border-faintWhite hover:text-white"
-								>
-									<Plus className="w-4 h-4" />
-									Add Price Tier
-								</Button>
-							</div>
-						)}
+									)}
+								</div>
+							))}
+							<Button
+								onClick={handleAddVariant}
+								className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-white/20 p-3 text-sm font-semibold text-white/60 transition-colors hover:border-faintWhite hover:text-white"
+							>
+								<Plus className="w-4 h-4" />
+								Add Price Tier
+							</Button>
+							<p className="text-xs text-white/40">
+								Each tier offers the same package at a different per-person
+								price (e.g. Standard vs Premium).
+							</p>
+						</div>
 
 						{/* Choice groups — slim rows nested inside the item card */}
 						<div className="flex flex-col gap-3 border-t border-white/10 pt-6">
