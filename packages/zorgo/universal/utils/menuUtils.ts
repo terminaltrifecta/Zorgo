@@ -380,9 +380,9 @@ async function getMenuIds(
 	const { data: items, error: itemsError } =
 		baseItemIds.length > 0
 			? await supabase
-					.from("items")
-					.select("item_id, base_item_id")
-					.in("base_item_id", baseItemIds)
+				.from("items")
+				.select("item_id, base_item_id")
+				.in("base_item_id", baseItemIds)
 			: { data: [], error: null };
 
 	if (itemsError) {
@@ -609,33 +609,32 @@ async function getRules(
 		.from("item_rules")
 		.select(
 			`
-			rule_id,
-			category_id,
-			item_id,
-			base_item_id,
-			group_name,
-			min_selection,
-			max_selection,
-			included_quantity,
-			rule_components (
-				component_id,
-				upcharge_price,
-				quantity,
-				components (
-					name
-				)
-			),
-			rule_items (
-				item_id,
-				upcharge_price,
-				items (
-					item_id,
-					name
-				)
-			)
-		`,
+        rule_id,
+        category_id,
+        item_id,
+        base_item_id,
+        group_name,
+        min_selection,
+        max_selection,
+        included_quantity,
+        rule_components (
+            component_id,
+            upcharge_price,
+            components (
+                name
+            )
+        ),
+        rule_items (
+            item_id,
+            upcharge_price,
+            items (
+                item_id,
+                name
+            )
+        )
+    `,
 		)
-		.or(orFilter);
+		.or(orFilter)
 
 	if (rulesError) {
 		throw rulesError;
@@ -654,15 +653,15 @@ async function getRules(
 		components: (rule.rule_components ?? []).map((component: any) => ({
 			component_id: component.component_id,
 			upcharge_price: component.upcharge_price ?? 0,
-			quantity: component.quantity ?? 1,
-			name: component.components?.name ?? component.name ?? "",
+			name: component.components?.name ?? "",
+			// quantity removed
 		})),
 
 		items: (rule.rule_items ?? []).map((item: any) => ({
 			item_id: item.item_id,
-			name: item.items?.name ?? item.name ?? "",
+			name: item.items?.name ?? "",
 			upcharge_price: item.upcharge_price ?? 0,
-			quantity: item.quantity ?? 1,
+			// quantity removed
 		})),
 	}));
 }

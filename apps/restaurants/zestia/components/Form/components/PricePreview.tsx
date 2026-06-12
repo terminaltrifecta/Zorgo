@@ -8,11 +8,34 @@ interface SummaryItem {
     isBase?: boolean
 }
 
+/** Rule groups from useMenu — only the fields needed for pricing. */
+interface RuleGroupPricing {
+    ruleId: number
+    options: { value: string; label: string; upcharge: number }[]
+}
+
 interface PerPersonSummaryProps {
     items: SummaryItem[]
+    ruleGroups?: RuleGroupPricing[]
     guestCountFieldId?: string
     selectionsFieldId?: string
     className?: string
+}
+
+function selectedRuleItems(
+    values: Record<string, unknown>,
+    ruleGroups: RuleGroupPricing[],
+): SummaryItem[] {
+    return ruleGroups.flatMap(group => {
+        const selected = (values[`rule_${group.ruleId}`] as string[] | undefined) ?? []
+        return group.options
+            .filter(opt => selected.includes(opt.value) && opt.upcharge > 0)
+            .map(opt => ({
+                id: `rule_${group.ruleId}_${opt.value}`,
+                name: opt.label,
+                priceCents: opt.upcharge,
+            }))
+    })
 }
 
 type CalcRowProps = { label: string; value: string; isTotal?: boolean }
@@ -40,15 +63,19 @@ function fmt(cents: number): string {
 
 export default function PerPersonSummary({
     items,
+    ruleGroups = [],
     guestCountFieldId = "guestCount",
     selectionsFieldId = "cateringItemOptions",
     className,
 }: PerPersonSummaryProps) {
     const values = useFormValues()
     const selected = (values[selectionsFieldId] as string[] | undefined) ?? []
-    const guestCount = (values[guestCountFieldId] as number | undefined) ?? 0
+    const guestCount = Number(values[guestCountFieldId]) || 0
 
-    const activeItems = items.filter(i => i.isBase || selected.includes(i.id))
+    const activeItems = [
+        ...items.filter(i => i.isBase || selected.includes(i.id)),
+        ...selectedRuleItems(values, ruleGroups),
+    ]
     const perPersonCents = activeItems.reduce((sum, i) => sum + i.priceCents, 0)
     const totalCents = perPersonCents * guestCount
 

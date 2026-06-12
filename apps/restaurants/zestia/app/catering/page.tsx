@@ -6,7 +6,7 @@ import { CartStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
 import TextField from "@/components/Form/fields/TextField"
-import { OrderItem } from "@zorgo/universal/interfaces";
+import { OrderItem, RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
 import { GYRO_BAR_BASE_ITEM_ID, GYRO_BAR_PRICE_CENTS, GYRO_BAR_ITEM_ID, GYRO_BAR_CATEGORY_ID } from "@zorgo-website-core/src/hooks/useMenu";
 
@@ -30,6 +30,7 @@ import {
     ClickableField,
     SubmitButton,
     PricePreview,
+    useFormValues,
 } from "@/components/Form";
 import PerPersonSummary from "@/components/Form/components/PricePreview";
 
@@ -45,15 +46,19 @@ const defaultLabelClassName: string = "text-sm font-semibold"
 
 // hardcoded base item — swap for db fetch later
 
+
 export default function Catering() {
-    const { cateringPerPersonItems, cateringAddOns } = useMenu()
+    const { cateringPerPersonItems, cateringAddOns, cateringRuleGroups } = useMenu()
     const { minimum_notice_hours } = useCateringConfig()
 
     const { addItem, setCustomer, applyCateringPreflight } = useCart()
     const router = useRouter()
 
 
+
     async function handleSubmit(raw: Record<string, unknown>) {
+
+        // step 1. deconstruct raw form values we got from the submit
         const values = raw as {
             firstName: string
             lastName: string
@@ -63,41 +68,61 @@ export default function Catering() {
             guestCount: number
             cateringItemOptions: string[]
             notes?: string
+            [key: `rule_${number}`]: string[]   // one key per rule group
         }
 
-        // 1. seed CartStore — CustomerForm reads this on mount
+        console.log("values:", values)
+
+        // step 2. build rule selections
+        const ruleSelections: RuleSelection[] = cateringRuleGroups.flatMap(group => {
+            const selected = (values[`rule_${group.ruleId}`] ?? []) as string[]
+            if (!selected.length) return []
+
+            return [{
+                rule_id: group.ruleId,
+                group_name: group.groupName,
+                selections: selected.map(optValue => {
+                    const opt = group.options.find(o => o.value === optValue)!
+                    const [type, rawId] = optValue.split("::") as ["item" | "component", string]
+
+                    return {
+                        type,
+                        id: Number(rawId),
+                        quantity: 1,
+                        upcharge: opt.upcharge,
+                        name: opt.label,
+                    } satisfies Selection
+                }),
+            }]
+        })
+
+        // step 3. set the customer
         setCustomer({
             first_name: values.firstName,
             last_name: values.lastName,
             phone: values.phone.replace(/\D/g, ""),
         })
 
-        // 2. build unix timestamp from date + time
+        // step 4. build time as unix timestamp (date + time)
         const timeRequested = Math.floor(
             new Date(`${values.date}T${values.time}:00`).getTime() / 1000
         )
 
-        // 3. add selected items to cart
-        const guestCount = values.guestCount ?? 1
+        // step 5. guest count will pretty much be quantity of gyro bar
+        const guestCount = values.guestCount
 
-        values.cateringItemOptions.forEach(baseItemIdStr => {
-            const baseItemId = Number(baseItemIdStr)
-            const isGyroBar = baseItemId === GYRO_BAR_BASE_ITEM_ID
-            const match = cateringPerPersonItems.find(
-                i => i.base_item_id === baseItemId
-            )
 
-            addItem({
-                item_id: isGyroBar ? GYRO_BAR_ITEM_ID : (match?.base_item_id ?? baseItemId),
-                base_item_id: baseItemId,
-                name: isGyroBar ? "Gyro Bar" : (match?.name ?? ""),
-                quantity: guestCount,
-                price: isGyroBar ? GYRO_BAR_PRICE_CENTS : (match?.price_cents ?? 0),
-                category_id: isGyroBar ? GYRO_BAR_CATEGORY_ID : (match?.category_id ?? GYRO_BAR_CATEGORY_ID),
-                is_catering: true,
-                per_person: true,
-                comments: values.notes ?? undefined,
-            })
+        addItem({
+            item_id: GYRO_BAR_ITEM_ID,
+            base_item_id: GYRO_BAR_BASE_ITEM_ID,
+            name: "Gyro Bar",
+            quantity: guestCount,
+            price: GYRO_BAR_PRICE_CENTS,
+            category_id: GYRO_BAR_CATEGORY_ID,
+            is_catering: true,
+            per_person: true,
+            comments: values.notes ?? undefined,
+            selections: ruleSelections,
         })
 
         // 4. apply catering preflight — sets type, location, scheduled time
@@ -122,6 +147,8 @@ export default function Catering() {
     const clickableInputClass = "w-4 h-4 shrink-0 accent-zestia-red-500"
     const sectionLabelClass = "text-zestia-red-500"
 
+
+
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
@@ -140,6 +167,7 @@ export default function Catering() {
                 <NameFields
                     fieldClassName={inputClass}
                     fieldLabelClassName={defaultLabelClassName}
+                    fieldErrorClassName={fieldErrorClass}
                     firstNamePlaceholder="First name"
                     lastNamePlaceholder="Last name"
                 />
@@ -153,34 +181,33 @@ export default function Catering() {
 
 
                 <DiscreteNumberField
+                    fieldId="guestCount"
                     fieldClassName={inputClass}
                     fieldLabelClassName={defaultLabelClassName}
                     fieldErrorClassName={fieldErrorClass}
                     disabled={false}
                 />
 
+                <SectionLabel label="Fulfillment" className={sectionLabelClass} />
+
                 <ClickableField
                     fieldId="fulfillmentOption"
-                    label="Fulfillment"
-                    maxSelections={1}
+                    label="How would you like your order?"
                     minSelections={1}
+                    maxSelections={1}
+                    required={true}
                     fieldLabelClassName={defaultLabelClassName}
                     optionActiveClassName={activeOptionClass}
                     optionActiveLabelClassName={inactiveOptionClass}
+                    fieldErrorClassName={fieldErrorClass}
                     inputClassName={clickableInputClass}
                     options={[
-                        {
-                            label: "Pickup",
-                            value: "pickup",
-                            disabled: false
-                        },
-                        {
-                            label: "Delivery",
-                            value: "delivery",
-                            disabled: false
-                        },
+                        { label: "Pickup", value: "pickup", disabled: false },
+                        { label: "Delivery", value: "delivery", disabled: false },
                     ]}
                 />
+
+
 
                 <ConditionalRenderer when={v => v.fulfillmentOption === "pickup"}>
                     <DateTime
@@ -212,7 +239,6 @@ export default function Catering() {
                 </ConditionalRenderer>
 
 
-
                 <ConditionalRenderer when={v => v.fulfillmentOption === "delivery"}>
                     <LocationField
                         fieldClassName={inputClass}
@@ -230,35 +256,29 @@ export default function Catering() {
                     className={sectionLabelClass}
                     label="What can we get for you?" />
 
-                <ClickableField
-                    fieldId="cateringItemOptions"
-                    label="Package Options"
-                    minSelections={0}
-                    maxSelections={Infinity}
-                    fieldLabelClassName={defaultLabelClassName}
-                    optionActiveClassName={activeOptionClass}
-                    optionActiveLabelClassName={inactiveOptionClass}
-                    fieldErrorClassName={fieldErrorClass}
-                    required={false}
-                    inputClassName={clickableInputClass}
-                    initialValue={[GYRO_BAR_BASE_ITEM_ID.toString()]}
-                    options={[
-                        {
-                            label: "Gyro Bar",
-                            value: GYRO_BAR_BASE_ITEM_ID.toString(),
-                            sublabel: `$${(GYRO_BAR_PRICE_CENTS / 100).toFixed(2)}/person`,
-                            disabled: true,
-                        },
-                        ...cateringAddOns.map(item => ({
-                            label: item.name,
-                            value: item.base_item_id.toString(),
-                            sublabel: item.price_cents != null
-                                ? `+$${(item.price_cents / 100).toFixed(2)}/person`
-                                : undefined,
-                            disabled: false,
-                        })),
-                    ]}
-                />
+                {
+
+                    cateringRuleGroups.map(group => (
+                        <ClickableField
+                            key={group.ruleId}
+                            fieldId={`rule_${group.ruleId}`}
+                            label={group.groupName}
+                            required={group.required}
+                            minSelections={group.minSelection}
+                            maxSelections={group.maxSelection}
+                            fieldLabelClassName={defaultLabelClassName}
+                            optionActiveClassName={activeOptionClass}
+                            optionActiveLabelClassName={inactiveOptionClass}
+                            fieldErrorClassName={fieldErrorClass}
+                            inputClassName={clickableInputClass}
+                            options={group.options.map(opt => ({
+                                label: opt.label,
+                                value: opt.value,
+                                sublabel: opt.sublabel,
+                                disabled: false,
+                            }))}
+                        />
+                    ))}
 
                 <PerPersonSummary
                     items={[
@@ -274,6 +294,8 @@ export default function Catering() {
                             priceCents: item.price_cents ?? 0,
                         })),
                     ]}
+                    ruleGroups={cateringRuleGroups}
+                    guestCountFieldId="discreteNumber"
                     className="mt-4 rounded-lg bg-white p-4 shadow-sm"
                 />
 
@@ -298,30 +320,6 @@ export default function Catering() {
                     w-64 mx-auto
                     "
                 />
-
-
-                {/*
-                    label with "any specific requests?"
-
-                    <CommentBox />
-                    <FileUpload 
-                    maxFiles={5}
-                    maxFileSize={10 * 1024 * 1024} // 10MB
-                    allowedFileTypes={["image/jpeg", "image/png", "image/webp", "application/pdf"]}
-                    onChange={(files) => {
-                        console.log(files)
-                    }}
-                    /> // should allow for multiple files to be uploaded
-                    
-                    */}
-
-                {/*
-                    down here conditionally render the submit button that
-                    - adds items to cart
-                    - proceeds to payment page
-
-                    also maybe suggest if they'd like to add a la carte items
-                */}
 
 
             </DynamicFormShell>
