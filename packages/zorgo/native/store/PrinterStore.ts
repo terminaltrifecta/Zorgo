@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import {
   PrintJob,
-  ReceiptStyle,
   DrawerReportData,
   PrintOrderRequest,
   PrintDrawerReportRequest,
@@ -35,9 +34,6 @@ import type {
 } from "react-native-star-io10";
 import type { Order } from "../../universal/interfaces";
 
-import { fetchReceiptStyles } from "./PrinterUtils/fetch";
-
-
 import type { DeviceInfo, PrintersDiscovery } from "react-native-esc-pos-printer";
 import { PrintProcessor } from "./PrinterUtils/queue";
 
@@ -64,43 +60,6 @@ made with <3 from gio and casey
 */
 
 
-
-export const defaultStyle = {
-  "body": {
-    "show_prices": true,
-    "compact_view": true,
-    "show_modifiers": true,
-    "show_item_notes": true
-  },
-  "footer": {
-    "show_tax": true,
-    "show_tip": true,
-    "show_subtotal": true,
-    "custom_message": "",
-    "show_grand_total": true,
-    "show_service_fee": true,
-    "total_line_label": "Total",
-    "show_tax_breakdown": true,
-    "show_suggested_tips": false,
-    "suggested_tip_percentages": [
-      0.2,
-      0.15,
-      0.1
-    ]
-  },
-  "global": {
-    "font_family": "sans-serif",
-    "base_font_size": "large",
-    "text_alignment": "left"
-  },
-  "header": {
-    "show_logo": true,
-    "show_time_info": true,
-    "show_order_number": false,
-    "order_number_style": "bold",
-    "show_customer_name": true
-  }
-} as ReceiptStyle;
 
 export interface PrintState {
 
@@ -148,10 +107,6 @@ export interface PrintState {
   receiptRef: RefObject<ViewShot> | null;
   receiptReady: boolean;
 
-  receiptStyles: Map<"customer" | "kitchen" | "merchant", ReceiptStyle>;
-  setReceiptStyle: (type: "customer" | "kitchen" | "merchant", style: ReceiptStyle) => void;
-  getReceiptStyle: (type: "customer" | "kitchen" | "merchant") => ReceiptStyle;
-
   isProcessing: boolean;
 
   // already printed order ids
@@ -185,24 +140,8 @@ const usePrintStore = create<PrintState>()(
       // --- State ---
 
       // initializes star manager
-      initialize: async (franchiseId?: number) => {
+      initialize: async (_franchiseId?: number) => {
         enableMapSet();
-
-
-        // step 1. fetch receipt styles
-        const {
-          customerReceipt,
-          kitchenReceipt,
-          merchantReceipt
-        } = await fetchReceiptStyles(franchiseId);
-
-        // step 2. set receipt styles
-
-        set((state) => {
-          state.receiptStyles.set("customer", customerReceipt);
-          state.receiptStyles.set("kitchen", kitchenReceipt);
-          state.receiptStyles.set("merchant", merchantReceipt);
-        });
 
         const starManager = await createStarManager(get().discoveryTimeout);
         const epsonManager = await createEpsonManager();
@@ -215,7 +154,6 @@ const usePrintStore = create<PrintState>()(
         });
 
         await get().discoverPrinters();
-
       },
 
       printers: new Map<string, Printer>(),
@@ -322,32 +260,12 @@ const usePrintStore = create<PrintState>()(
 
       discoveredPrinters: { star: [], epson: [] },
 
-      receiptStyles: new Map<"customer" | "kitchen" | "merchant", ReceiptStyle>([
-        ["customer", defaultStyle],
-        ["kitchen", defaultStyle],
-        ["merchant", defaultStyle],
-      ]),
       StarManager: null,
       EpsonManager: null,
 
       discoveryTimeout: 10000,
       status: "uninitialized",
       error: null,
-
-      setReceiptStyle: (type: "customer" | "kitchen" | "merchant", style: ReceiptStyle) => {
-        console.log("function called")
-        set((state) => {
-          state.receiptStyles.set(type, style);
-        });
-      },
-
-      getReceiptStyle: (type: "customer" | "kitchen" | "merchant") => {
-        const style = get().receiptStyles.get(type);
-        if (!style) {
-          throw new Error(`Receipt style for ${type} not found`);
-        }
-        return style;
-      },
 
       currentJob: null,
 
@@ -445,7 +363,29 @@ const usePrintStore = create<PrintState>()(
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 11,
+      version: 12,
+      migrate: (persisted, fromVersion) => {
+        if (fromVersion < 12) {
+          const state = persisted as { savedPrinterConfigs?: Record<string, Record<string, unknown>> };
+          const configs = state.savedPrinterConfigs;
+          if (configs) {
+            for (const key of Object.keys(configs)) {
+              const cfg = configs[key];
+              if (!cfg) continue;
+              const isKitchenPrinter = cfg.isKitchenPrinter as { value?: boolean } | undefined;
+              cfg.receiptType = {
+                name: "receiptType",
+                type: "select",
+                value: (isKitchenPrinter?.value ?? true) ? "kitchen" : "merchant",
+                options: ["kitchen", "merchant", "customer"],
+              };
+              delete cfg.isKitchenPrinter;
+              delete cfg.isRegisterPrinter;
+            }
+          }
+        }
+        return persisted as PrintState;
+      },
       partialize: (state) => ({
         savedPrinterConfigs: state.savedPrinterConfigs,
       }),

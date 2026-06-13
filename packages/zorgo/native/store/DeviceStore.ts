@@ -7,19 +7,21 @@ import type { DeviceRecord, AppSource } from "../../universal/interfaces";
 import LogStore from "../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import {
-	clearStoredActivationState,
 	createActivationRequest,
-	clearPendingDeviceSecret,
-	deleteDeviceSecret,
 	generateDeviceSecret,
 	getActivationStatus,
+	sha256Hex,
+	type DeviceActivationState,
+} from "../../universal/utils/deviceAuth";
+import {
+	clearStoredActivationState,
+	clearPendingDeviceSecret,
+	deleteDeviceSecret,
 	getDeviceSecret,
 	getStoredActivationState,
 	promotePendingDeviceSecret,
 	setPendingDeviceSecret,
 	setStoredActivationState,
-	sha256Hex,
-	type DeviceActivationState,
 } from "../utils/deviceAuth";
 
 interface DeviceState {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Platforms, deviceSettingsJson, JsonValue } from "../interfaces";
 
 const categoryFilterSchema = z
 	.union([

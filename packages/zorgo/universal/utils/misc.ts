@@ -24,7 +24,10 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
  * Injects the Supabase JWT as a Bearer token. Content-Type and body are
  * the caller's responsibility — this wrapper only handles auth.
  */
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(
+	path: string,
+	init: RequestInit = {},
+): Promise<Response> {
 	const headers = await getAuthHeaders();
 	return fetch(`${API_BASE_URL}${path}`, {
 		...init,
@@ -91,7 +94,14 @@ export function csvFormat(array: any[]): string {
 export function valueToColor(value: number): string {
 	return `hsl(${value * 1.2}deg, 75%, 55%)`;
 }
-const _RANDOM_COLOR_PALETTE = ['#0097a7', '#c0392b', '#2e7d32', '#d35400', '#7b1fa2', '#1565c0'] as const;
+const _RANDOM_COLOR_PALETTE = [
+	"#0097a7",
+	"#c0392b",
+	"#2e7d32",
+	"#d35400",
+	"#7b1fa2",
+	"#1565c0",
+] as const;
 
 /**
  * Deterministically picks a display color from a fixed palette based on any input string.

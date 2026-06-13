@@ -96,7 +96,7 @@ export type DisplaySection = {
 };
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
-const PLATFORM_LABELS: Record<Platforms, string> = {
+const PLATFORM_LABELS: Record<Exclude<Platforms, Platforms.KitchenDisplay>, string> = {
 	[Platforms.Pos]:     "POS System",
 	[Platforms.Kiosk]:   "Kiosk",
 	[Platforms.Website]: "Website",

@@ -24,7 +24,7 @@ export default function Clock() {
   };
 
   return (
-    <div className="text-3xl font-bold text-gray-800">
+    <div className="text-3xl font-semibold text-white tabular-nums tracking-tight">
       {formatTime(time)}
     </div>
   );

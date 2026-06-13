@@ -1,4 +1,5 @@
 import type { PrinterInfo, PrinterInfo as PrinterInfoFields } from "../../../universal/interfaces";
+import { ReceiptType } from "../../../universal/schemas";
 import { Printer as EpsonSdkDevice, PrinterGetSettingsType } from "react-native-esc-pos-printer";
 import { Platform } from "react-native";
 import {
@@ -38,8 +39,7 @@ export function createDefaultPrinterInfo(model?: string): PrinterInfo {
         effectDiffussion: { name: "effectDiffussion", type: "boolean", value: null },
         acceptsAutoPrint: { name: "acceptsAutoPrint", type: "boolean", value: true },
         acceptsManualPrint: { name: "acceptsManualPrint", type: "boolean", value: true },
-        isRegisterPrinter: { name: "isRegisterPrinter", type: "boolean", value: false },
-        isKitchenPrinter: { name: "isKitchenPrinter", type: "boolean", value: true },
+        receiptType: { name: "receiptType", type: "select", value: "kitchen", options: [...ReceiptType.options] },
         isConnnected: { name: "isConnnected", type: "boolean", value: false },
         dpi: { name: "dpi", type: "number", value: profile?.printableWidthPx ?? 576, min: 100, max: profile?.printableWidthPx ?? 832, step: 8 },
         verticalScale: { name: "verticalScale", type: "number", value: 1, min: 0.1, max: 10, step: 0.1 },
@@ -166,9 +166,8 @@ abstract class PrinterDevice {
     setDPI(dpi: number): void { this.info.dpi.value = dpi; }
     setVerticalScale(scale: number): void { this.info.verticalScale.value = scale; }
     setThreshold(threshold: number): void { this.info.threshold.value = threshold; }
-    setRole(role: "register" | "kitchen", enabled: boolean): void {
-        if (role === "register") { this.info.isRegisterPrinter.value = enabled; }
-        else { this.info.isKitchenPrinter.value = enabled; }
+    setReceiptType(type: "customer" | "kitchen" | "merchant"): void {
+        this.info.receiptType.value = type;
     }
     setAutoPrint(enabled: boolean): void { this.info.acceptsAutoPrint.value = enabled; }
     setManualPrint(enabled: boolean): void { this.info.acceptsManualPrint.value = enabled; }

@@ -17,6 +17,7 @@ type PrinterInfoEntry = [keyof PrinterInfo, PrinterInfoProperty];
 
 const BASE_ROW_HEIGHT = 72;
 const NUMBER_ROW_HEIGHT = 120;
+const SELECT_ROW_HEIGHT = 110;
 const CATEGORY_CHECKBOX_ROW_HEIGHT = 68;
 const CATEGORY_LIST_GAP = 8;
 const CATEGORY_SECTION_STATIC_HEIGHT = 84;
@@ -35,6 +36,7 @@ const SPRING_CONFIG = {
 
 function getPropertyRowHeight(property: PrinterInfoProperty, numCategories: number): number {
     if (property.type === "number") return NUMBER_ROW_HEIGHT;
+    if (property.type === "select") return SELECT_ROW_HEIGHT;
     if (property.type === "number_array") {
         if (numCategories <= 0) return CATEGORY_SECTION_STATIC_HEIGHT + 26;
         return (
@@ -307,6 +309,46 @@ export default function PrinterRow({ printer }: { printer: PrinterDevice }) {
                                     onCommit={(nextValue) => onValChange(key, nextValue)}
                                     unitSuffix=""
                                 />
+                            </View>
+                        );
+                    }
+
+                    // Select — segmented control
+                    if (value.type === "select") {
+                        const options: string[] = value.options ?? [];
+                        const canReset = !NON_RESETTABLE_KEYS.has(key);
+                        return (
+                            <View
+                                key={key}
+                                style={{ minHeight: SELECT_ROW_HEIGHT }}
+                                className={`w-full px-5 py-4 ${borderTop} ${rowBg}`}
+                            >
+                                <View className="flex-row items-center justify-between mb-2">
+                                    <Text className="text-white text-lg font-semibold">
+                                        {value.name || key}
+                                    </Text>
+                                    {canReset && (
+                                        <ResetButton onPress={() => resetField(key)} />
+                                    )}
+                                </View>
+                                <View className="flex-row rounded-xl p-1 bg-white/[0.04] border border-white/10">
+                                    {options.map((opt) => {
+                                        const selected = value.value === opt;
+                                        return (
+                                            <Pressable
+                                                key={opt}
+                                                onPress={() => onValChange(key, opt)}
+                                                className={`flex-1 px-3 py-2 rounded-lg ${selected ? "bg-white" : ""}`}
+                                            >
+                                                <Text
+                                                    className={`text-center text-base font-semibold capitalize ${selected ? "text-black" : "text-white/70"}`}
+                                                >
+                                                    {opt}
+                                                </Text>
+                                            </Pressable>
+                                        );
+                                    })}
+                                </View>
                             </View>
                         );
                     }
