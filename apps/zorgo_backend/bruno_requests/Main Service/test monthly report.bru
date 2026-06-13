@@ -1,0 +1,21 @@
+meta {
+  name: Get Monthly Report
+  type: http
+  seq: 1
+}
+
+get {
+  url: http://localhost:3000/get-monthly-report
+  body: none
+  auth: none
+}
+
+params:query {
+  locationId: 1
+  startDate: 2026-06-01T00:00:00Z
+  endDate: 2026-06-30T00:00:00Z
+}
+
+headers {
+  X-Zorgo-Api-Key: {{apiKey}}
+}
