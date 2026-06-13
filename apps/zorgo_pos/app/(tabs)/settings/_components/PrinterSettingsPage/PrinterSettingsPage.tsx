@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { View, Text, TouchableOpacity, Switch, Modal, Pressable } from "react-native";
+import { useState } from "react";
+import { View, Text, TouchableOpacity, Switch, Pressable } from "react-native";
 import { Printer as PrinterIcon } from "iconoir-react-native";
 import usePrinterStore from "@zorgo/native/store/PrinterStore";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
@@ -25,66 +25,30 @@ function EmptyState({ title, description }: { title: string; description: string
     );
 }
 
-type Anchor = { top: number; left: number; width: number };
-
-function ReceiptTypeDropdown({
+function ReceiptTypeSegmentedControl({
     value,
     onChange,
 }: {
     value: string;
     onChange: (v: string) => void;
 }) {
-    const [open, setOpen] = useState(false);
-    const [anchor, setAnchor] = useState<Anchor | null>(null);
-    const btnRef = useRef<View>(null);
-
-    function handlePress() {
-        btnRef.current?.measure((_fx, _fy, width, height, px, py) => {
-            setAnchor({ top: py + height + 4, left: px, width: Math.max(width, 120) });
-            setOpen(true);
-        });
-    }
-
     return (
-        <>
-            <View ref={btnRef} collapsable={false}>
-                <TouchableOpacity
-                    onPress={handlePress}
-                    activeOpacity={0.75}
-                    className="flex-row items-center gap-2 bg-white/8 border border-white/20 rounded-lg px-3 py-1.5"
-                >
-                    <Text className="text-white text-sm font-semibold capitalize">{value}</Text>
-                    <Text className="text-white/40 text-xs">▼</Text>
-                </TouchableOpacity>
-            </View>
-
-            <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={() => setOpen(false)}>
-                <Pressable className="absolute inset-0" onPress={() => setOpen(false)} />
-                {anchor && (
-                    <View
-                        className="absolute bg-darkerBg border border-white/15 rounded-xl overflow-hidden"
-                        style={{ top: anchor.top, left: anchor.left, minWidth: anchor.width, elevation: 20, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.4, shadowRadius: 10 }}
+        <View className="flex-row rounded-xl p-0.5 bg-white/[0.04] border border-white/10">
+            {RECEIPT_OPTIONS.map((opt) => {
+                const selected = value === opt;
+                return (
+                    <Pressable
+                        key={opt}
+                        onPress={() => onChange(opt)}
+                        className={`flex-1 px-2 py-1.5 rounded-[10px] items-center ${selected ? "bg-white" : ""}`}
                     >
-                        {RECEIPT_OPTIONS.map((opt, i) => {
-                            const selected = value === opt;
-                            return (
-                                <TouchableOpacity
-                                    key={opt}
-                                    onPress={() => { onChange(opt); setOpen(false); }}
-                                    activeOpacity={0.75}
-                                    className={`flex-row items-center justify-between px-4 py-3 gap-4 ${i > 0 ? "border-t border-white/8" : ""}`}
-                                >
-                                    <Text className={`text-sm font-semibold capitalize ${selected ? "text-white" : "text-white/50"}`}>
-                                        {opt}
-                                    </Text>
-                                    {selected && <Text className="text-zirple-300 text-xs">✓</Text>}
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </View>
-                )}
-            </Modal>
-        </>
+                        <Text className={`text-xs font-bold capitalize ${selected ? "text-black" : "text-white/60"}`}>
+                            {opt}
+                        </Text>
+                    </Pressable>
+                );
+            })}
+        </View>
     );
 }
 
@@ -168,9 +132,9 @@ function HeroPrinterCard({
                         thumbColor={autoPrint ? "rgb(167,139,250)" : "rgb(229,229,229)"}
                     />
                 </View>
-                <View className="flex-1 flex-row items-center justify-between px-5 py-3">
+                <View className="flex-1 px-5 py-3 gap-2">
                     <Text className="text-white text-sm font-semibold">Receipt Type</Text>
-                    <ReceiptTypeDropdown
+                    <ReceiptTypeSegmentedControl
                         value={receiptType}
                         onChange={(v) => update("receiptType", v)}
                     />
