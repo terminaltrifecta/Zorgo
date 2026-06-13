@@ -18,7 +18,9 @@ export const SALES_API_URL = process.env.NODE_ENV === "production"
 	? "https://sales.zorgotech.com" // TODO: set production URL when deployed
 	: "http://localhost:4002";
 
-export const API_BASE_URL = "http://localhost:3000"
+export const API_BASE_URL = process.env.NODE_ENV === "production"
+	? "https://api.zorgotech.com"
+	: "https://railway.zorgotech.com";
 
 /** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
