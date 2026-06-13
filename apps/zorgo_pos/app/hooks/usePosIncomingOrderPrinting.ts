@@ -57,9 +57,8 @@ export function usePosIncomingOrderPrinting({
           }),
         );
 
-        openNewOrderModal(() => {
-          autoPrintOrder(order);
-        });
+        autoPrintOrder(order);
+        openNewOrderModal(() => {});
       }
     });
   }, [orders, timeInitialized, hasPrinters]);
