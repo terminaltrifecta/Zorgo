@@ -31,6 +31,7 @@ export function usePosIncomingOrderPrinting({
     const newOrders = orders.filter(
       (order) =>
         (order.order_status === 1 || order.order_status === 6) &&
+        (order.method_id === 1 || order.method_id === 2) &&
         new Date(order.time_placed as any).getTime() > appStartMs,
     );
 

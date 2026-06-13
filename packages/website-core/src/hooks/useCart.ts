@@ -29,7 +29,7 @@ export function useCart() {
 		removeItem: store.removeItem,
 		updateItem: store.updateItem,
 		getItemTotal: (item: OrderItem) => calculateItemPrice(item),
-		resetCart: store.resetOrder,
+		resetCart: () => { store.resetOrder(); store.setOrderType(2); },
 		setCustomer: store.setCustomer,
 		customer: workingOrder.customer,
 		setLocationId: store.setLocationId,
