@@ -282,6 +282,12 @@ export const MonthlyReportReturnSchema = z.object({
 	netRevenue: z.number().int(),
 })
 
+export type MonthlyReportData = z.infer<typeof MonthlyReportReturnSchema> & {
+	month: number; // 0-indexed
+	year: number;
+	locationName?: string;
+}
+
 
 
 

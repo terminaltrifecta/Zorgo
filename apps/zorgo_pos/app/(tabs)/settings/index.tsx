@@ -85,7 +85,7 @@ const SETTINGS_PAGES: Array<{
         },
         {
             id: "cash",
-            label: "Cash Management",
+            label: "Reports",
             icon: () => (
                 <DollarCircle
                     color={"white"}
