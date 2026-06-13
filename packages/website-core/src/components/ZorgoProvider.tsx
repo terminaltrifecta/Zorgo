@@ -53,8 +53,10 @@ export function ZorgoProvider({
   useEffect(() => {
     CartStore.getState().setOnBestPromoChange((promo) => setPendingPromo(promo));
     // Website orders use method_id 2 so promo platform checks pass.
+    // Website orders are always To Go (type_id 2); dine-in is kiosk/POS only.
     CartStore.setState((state) => {
       state.workingOrder.method_id = 2;
+      state.workingOrder.type_id = 2;
     });
   }, []);
 

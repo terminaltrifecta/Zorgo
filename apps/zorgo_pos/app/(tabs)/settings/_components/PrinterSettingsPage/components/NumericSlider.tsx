@@ -31,26 +31,23 @@ function getStepPrecision(step: number) {
     return normalized.split(".")[1]?.length ?? 0;
 }
 
-
-
-export default function NumericSlider(
-    { label,
-        min,
-        max,
-        step,
-        value,
-        onCommit,
-        unitSuffix
-    }: {
-        label: string,
-        min: number,
-        max: number,
-        step: number,
-        value: number,
-        onCommit: (value: number) => void,
-        unitSuffix: string
-    }
-) {
+export default function NumericSlider({
+    label,
+    min,
+    max,
+    step,
+    value,
+    onCommit,
+    unitSuffix,
+}: {
+    label: string;
+    min: number;
+    max: number;
+    step: number;
+    value: number;
+    onCommit: (value: number) => void;
+    unitSuffix: string;
+}) {
     const safeMin = Math.min(min, max);
     const safeMax = Math.max(min, max);
     const safeStep = step > 0 ? step : 1;
@@ -82,9 +79,7 @@ export default function NumericSlider(
 
     const setDisplayValueIfChanged = useCallback(
         (nextValue: number) => {
-            setDisplayValue((previousValue) =>
-                previousValue === nextValue ? previousValue : nextValue
-            );
+            setDisplayValue((prev) => (prev === nextValue ? prev : nextValue));
         },
         []
     );
@@ -142,7 +137,6 @@ export default function NumericSlider(
             const fromTouch = clampNumber(e.x - THUMB_SIZE / 2, 0, span);
             thumbX.value = fromTouch;
             panStartThumbX.value = fromTouch;
-
             const ratio = clampNumber(fromTouch / span, 0, 1);
             const raw = minSv.value + ratio * (maxSv.value - minSv.value);
             const nextValue = snapToStep(raw, minSv.value, maxSv.value, stepSv.value);
@@ -155,7 +149,6 @@ export default function NumericSlider(
             const span = w - THUMB_SIZE;
             const nextX = clampNumber(panStartThumbX.value + e.translationX, 0, span);
             thumbX.value = nextX;
-
             const ratio = clampNumber(nextX / span, 0, 1);
             const raw = minSv.value + ratio * (maxSv.value - minSv.value);
             const nextValue = snapToStep(raw, minSv.value, maxSv.value, stepSv.value);
@@ -172,7 +165,6 @@ export default function NumericSlider(
             const snappedRatio = (v - minSv.value) / range;
             const snappedX = snappedRatio * (w - THUMB_SIZE);
             thumbX.value = withSpring(snappedX, SLIDER_SPRING);
-
             runOnJS(setDisplayValueIfChanged)(v);
             runOnJS(commitIfChanged)(v);
         })
@@ -191,11 +183,9 @@ export default function NumericSlider(
 
     return (
         <View className="w-full py-1">
-            <View className="flex-row items-center justify-between mb-2.5">
+            <View className="flex-row items-center justify-between mb-2">
                 {label ? (
-                    <Text className="text-white text-lg font-semibold flex-1">
-                        {label}
-                    </Text>
+                    <Text className="text-white text-base font-semibold flex-1">{label}</Text>
                 ) : null}
                 <View
                     style={{
@@ -207,7 +197,7 @@ export default function NumericSlider(
                         borderColor: "rgba(196,181,253,0.3)",
                     }}
                 >
-                    <Animated.Text className="text-zirple-200 text-base font-semibold tabular-nums">
+                    <Animated.Text className="text-zirple-200 text-sm font-semibold tabular-nums">
                         {formattedDisplayValue}
                     </Animated.Text>
                 </View>
@@ -219,24 +209,15 @@ export default function NumericSlider(
                     onLayout={onTrackLayout}
                     collapsable={false}
                 >
-                    {/* Track */}
                     <View
                         className="w-full rounded-full"
-                        style={{
-                            height: TRACK_HEIGHT,
-                            backgroundColor: "rgba(255,255,255,0.12)",
-                        }}
+                        style={{ height: TRACK_HEIGHT, backgroundColor: "rgba(255,255,255,0.12)" }}
                     >
-                        {/* Fill */}
                         <Animated.View
                             className="h-full rounded-full"
-                            style={[
-                                fillStyle,
-                                { backgroundColor: "rgb(167,139,250)" },
-                            ]}
+                            style={[fillStyle, { backgroundColor: "rgb(167,139,250)" }]}
                         />
                     </View>
-                    {/* Thumb */}
                     <Animated.View
                         pointerEvents="none"
                         className="absolute left-0 top-0 bottom-0 justify-center"
