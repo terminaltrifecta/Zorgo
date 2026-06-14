@@ -1,5 +1,5 @@
 import { OutboundMessage } from "./messagingSchemas";
-import type { ReceiptConfig } from "./schemas";
+import type { MonthlyReportData, ReceiptConfig } from "./schemas";
 
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
@@ -1002,7 +1002,7 @@ export interface PastSessionDetails {
 // output of processor. one job corresponds to one printer.
 export interface PrintJob {
 	id: string; // generated on object init
-	data: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest;
+	data: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest;
 	attempt: number;
 	status: "pending" | "capturing" | "captured" | "printing" | "running" | "completed" | "failed";
 	error: string | null;
@@ -1065,7 +1065,12 @@ export interface PrintDrawerCorrectionRequest {
 
 }
 
+export type { MonthlyReportData } from "./schemas";
 
+export interface PrintMonthlyReportRequest extends PrintRequest {
+	requestType: "PrintMonthlyReportRequest";
+	report: MonthlyReportData;
+}
 
 export interface PrinterActionRequest extends PrintRequest {
 	requestType: "PrinterActionRequest";

@@ -12,7 +12,7 @@ import {
 import BackButton from "../../components/BackButton";
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
-import PrinterSettingsPage from "./_components/PrinterSettingsPage";
+import PrinterSettingsPage from "./_components/PrinterSettingsPage/PrinterSettingsPage";
 import ReaderSettingsPage from "./_components/ReaderSettingsPage";
 import CashManagementPage from "./_components/CashManagementPage";
 
@@ -85,7 +85,7 @@ const SETTINGS_PAGES: Array<{
         },
         {
             id: "cash",
-            label: "Cash Management",
+            label: "Reports",
             icon: () => (
                 <DollarCircle
                     color={"white"}

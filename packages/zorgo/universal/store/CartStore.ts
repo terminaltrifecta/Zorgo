@@ -159,7 +159,7 @@ const useCartStore = create<CartState>()(
 
 					set((state) => {
 						state.workingOrder.items.push(itemToAdd);
-						state.workingOrder.order_id = 0;
+						if (state.status !== "editing") state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -172,7 +172,7 @@ const useCartStore = create<CartState>()(
 				removeItem: (index: number) => {
 					set((state) => {
 						state.workingOrder.items.splice(index, 1);
-						state.workingOrder.order_id = 0;
+						if (state.status !== "editing") state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -213,7 +213,7 @@ const useCartStore = create<CartState>()(
 					}
 					set((state) => {
 						state.workingOrder.items[index] = itemToSet;
-						state.workingOrder.order_id = 0;
+						if (state.status !== "editing") state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},

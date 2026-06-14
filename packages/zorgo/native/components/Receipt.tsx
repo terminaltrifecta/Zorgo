@@ -197,7 +197,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 							item.components
 								?.filter(
 									(comp: any) =>
-										comp.is_base && comp.quantity_servings === 0,
+										comp.quantity_servings === 0,
 								)
 								.map((comp: any) => comp.name) || [];
 
