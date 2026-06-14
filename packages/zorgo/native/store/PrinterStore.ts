@@ -79,6 +79,8 @@ export interface PrintState {
 
   disconnectAllPrinters: () => Promise<void>;
 
+  reconcilePrinters: () => Promise<void>;
+
   updatePrinter: (printerId: string, updates: Partial<PrinterInfo>) => void;
 
   // Persisted config cache: keyed by "provider:id", holds only user-configurable fields.
@@ -188,6 +190,15 @@ const usePrintStore = create<PrintState>()(
               : String(result.error);
           state.status = result.success ? "connected" : "error";
           state.error = result.success ? null : storedPrinter.info.error.value;
+
+          if (result.success) {
+            const configKey = `${storedPrinter.provider}:${printerId}`;
+            state.savedPrinterConfigs[configKey] = {
+              ...current(state.savedPrinterConfigs[configKey] ?? {}),
+              wasConnected: true,
+              model: storedPrinter.info.model.value ? String(storedPrinter.info.model.value) : undefined,
+            };
+          }
         });
       },
 
@@ -212,6 +223,13 @@ const usePrintStore = create<PrintState>()(
               ? result.error.message
               : String(result.error);
           state.error = result.success ? state.error : storedPrinter.info.error.value;
+
+          console.log(`[PrinterStore] printer ${result.success ? "disconnected" : "failed to disconnect"}`, {
+            printerId,
+            name: storedPrinter.name,
+            provider: storedPrinter.provider,
+            error: storedPrinter.info.error.value,
+          });
         });
       },
 
@@ -227,6 +245,71 @@ const usePrintStore = create<PrintState>()(
           state.status = "initialized";
           state.error = null;
         });
+      },
+
+      reconcilePrinters: async () => {
+        // Re-discover, then compare discovered set against savedPrinterConfigs.wasConnected.
+        // Auto-connect printers that reappeared; surface an error for ones that vanished.
+        await get().discoverPrinters();
+
+        const { printers, savedPrinterConfigs } = get();
+
+        const knownConnectedKeys = new Set(
+          Object.entries(savedPrinterConfigs)
+            .filter(([, cfg]) => cfg.wasConnected)
+            .map(([key]) => key)
+        );
+
+        const discoveredKeys = new Set(
+          Array.from(printers.values()).map((p) => `${p.provider}:${p.id}`)
+        );
+
+        const reconnectTargets = Array.from(printers.values()).filter((p) => {
+          const key = `${p.provider}:${p.id}`;
+          return knownConnectedKeys.has(key) && !p.info.isConnnected.value;
+        });
+
+        const vanishedKeys = Array.from(knownConnectedKeys).filter((key) => !discoveredKeys.has(key));
+
+        // Fallback: for printers whose key vanished (e.g. Star LAN IP changed), try to match
+        // a newly discovered printer by provider + model. If found, migrate the saved config
+        // to the new key and reconnect. Ambiguous if multiple printers share the same model.
+        const modelFallbackTargets: Printer[] = [];
+        for (const vanishedKey of vanishedKeys) {
+          const cfg = savedPrinterConfigs[vanishedKey];
+          if (!cfg?.model) continue;
+          const [vanishedProvider] = vanishedKey.split(":");
+          const match = Array.from(printers.values()).find(
+            (p) =>
+              p.provider === vanishedProvider &&
+              p.info.model.value === cfg.model &&
+              !discoveredKeys.has(`${p.provider}:${p.id}`) === false && // only newly discovered
+              !knownConnectedKeys.has(`${p.provider}:${p.id}`) &&
+              !p.info.isConnnected.value
+          );
+          if (match) {
+            console.log(`[reconcilePrinters] printer identifier changed — migrating saved config`, {
+              vanishedKey,
+              newKey: `${match.provider}:${match.id}`,
+              model: cfg.model,
+            });
+            set((state) => {
+              state.savedPrinterConfigs[`${match.provider}:${match.id}`] = { ...cfg };
+              delete state.savedPrinterConfigs[vanishedKey];
+            });
+            modelFallbackTargets.push(match);
+          } else {
+            console.error(`[reconcilePrinters] previously connected printer did not appear in discovery — it may have gone offline or changed its identifier`, {
+              key: vanishedKey,
+              model: cfg.model ?? "unknown",
+            });
+          }
+        }
+
+        await Promise.allSettled([
+          ...reconnectTargets.map((p) => get().connectPrinter(p.id)),
+          ...modelFallbackTargets.map((p) => get().connectPrinter(p.id)),
+        ]);
       },
 
       updatePrinter: (printerId: string, updates: Partial<PrinterInfo>) => {
@@ -254,7 +337,12 @@ const usePrintStore = create<PrintState>()(
 
           const configKey = `${printer.provider}:${printer.id}`;
           const { isConnnected: _c, status: _s, error: _e, interfaceType: _i, model: _m, ...configurable } = nextInfo;
-          state.savedPrinterConfigs[configKey] = configurable;
+          const existing = current(state.savedPrinterConfigs[configKey]);
+          state.savedPrinterConfigs[configKey] = {
+            ...configurable,
+            wasConnected: existing?.wasConnected,
+            model: existing?.model,
+          };
         });
       },
 
@@ -314,10 +402,7 @@ const usePrintStore = create<PrintState>()(
               const configKey = `${printer.provider}:${printer.id}`;
               const saved = state.savedPrinterConfigs[configKey];
               if (saved) {
-                // current() extracts a plain snapshot — without this, spreading the immer
-                // draft proxy leaves live proxy references in printer.info that become
-                // invalid (Proxy handler is null) once the set() callback returns.
-                printer.info = { ...printer.info, ...current(saved) };
+                printer.info = { ...printer.info, ...current(saved) } as PrinterInfo;
               }
               state.printers.set(printer.id, printer);
             });
@@ -359,33 +444,42 @@ const usePrintStore = create<PrintState>()(
       queueIsProcessing: false,
 
 
-
-
     })),
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 12,
+      version: 13,
       migrate: (persisted, fromVersion) => {
-        if (fromVersion < 12) {
-          const state = persisted as { savedPrinterConfigs?: Record<string, Record<string, unknown>> };
-          const configs = state.savedPrinterConfigs;
-          if (configs) {
-            for (const key of Object.keys(configs)) {
-              const cfg = configs[key];
-              if (!cfg) continue;
-              const isKitchenPrinter = cfg.isKitchenPrinter as { value?: boolean } | undefined;
-              cfg.receiptType = {
-                name: "receiptType",
-                type: "select",
-                value: (isKitchenPrinter?.value ?? true) ? "kitchen" : "merchant",
-                options: ["kitchen", "merchant", "customer"],
-              };
-              delete cfg.isKitchenPrinter;
-              delete cfg.isRegisterPrinter;
-            }
+        const state = persisted as { savedPrinterConfigs?: Record<string, Record<string, unknown>> };
+        const configs = state.savedPrinterConfigs;
+
+        if (fromVersion < 12 && configs) {
+          for (const key of Object.keys(configs)) {
+            const cfg = configs[key];
+            if (!cfg) continue;
+            const isKitchenPrinter = cfg.isKitchenPrinter as { value?: boolean } | undefined;
+            cfg.receiptType = {
+              name: "receiptType",
+              type: "select",
+              value: (isKitchenPrinter?.value ?? true) ? "kitchen" : "merchant",
+              options: ["kitchen", "merchant", "customer"],
+            };
+            delete cfg.isKitchenPrinter;
+            delete cfg.isRegisterPrinter;
           }
         }
+
+        if (fromVersion < 13 && configs) {
+          for (const key of Object.keys(configs)) {
+            const cfg = configs[key];
+            if (!cfg) continue;
+            // Any config that existed before wasConnected was tracked was saved
+            // via updatePrinter, which only runs after a printer was interacted with.
+            // Treat all of them as previously connected.
+            cfg.wasConnected = true;
+          }
+        }
+
         return persisted as PrintState;
       },
       partialize: (state) => ({

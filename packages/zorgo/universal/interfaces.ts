@@ -930,7 +930,10 @@ export type PersistedPrinterConfig = Pick<PrinterInfo,
 	| "threshold"
 	| "effectDiffussion"
 	| "acceptedCategoryIds"
->;
+> & {
+	wasConnected?: boolean;
+	model?: string;
+};
 
 
 
