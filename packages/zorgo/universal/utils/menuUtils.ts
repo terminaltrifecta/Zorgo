@@ -684,6 +684,7 @@ function buildMenu(
 		const categoryRules = rules.filter((rule) => rule.category_id === baseItem.category_id);
 		const baseItemRules = rules.filter((rule) => rule.base_item_id === baseItem.base_item_id);
 		return {
+			is_catering: (baseItem as any).per_person !== null,
 			...baseItem,
 			variants: items
 				.filter((item) => item.base_item_id === baseItem.base_item_id)
