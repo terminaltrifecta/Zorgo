@@ -3,11 +3,12 @@ export { default as DynamicFormShell } from "./Form"
 
 // components - things the user doesnt input
 export { default as SubmitButton } from "./components/SubmitButton"
-
 export { default as FieldError } from "./components/FieldError"
 export { default as Header } from "./components/Header"
 export { default as PricePreview } from "./components/PricePreview"
 export { default as SectionLabel } from "./components/SectionLabel"
+export { default as DisclaimerText } from "./components/DisclaimerText"
+export { default as CartOrderSummary } from "./components/CartOrderSummary"
 export { default as ConditionalRenderer } from "./composites/ConditionalRenderer"
 
 // fields - inputs with validation and state management
@@ -19,10 +20,13 @@ export { default as ClickableField } from "./fields/ClickableField"
 export { default as TimeField } from "./fields/TimeField"
 export { default as DateField } from "./fields/DateField"
 export { default as DiscreteNumberField } from "./fields/DiscreteNumberField"
+export { default as CheckboxField } from "./fields/CheckboxField"
 
 // composites - groups of different fields to form a single field
 export { default as NameFields } from "./composites/NameFields"
 export { default as DateTime } from "./composites/DateTime"
+export { default as PromoCode } from "./composites/PromoCode"
+export { default as CartSubmitButton } from "./composites/CartSubmitButton"
 export type { TimeConstraints } from "./timeConstraints"
 
 // hooks — exported so users can build their own fields

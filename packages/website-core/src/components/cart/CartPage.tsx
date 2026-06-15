@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus } from "iconoir-react";
 import { useCart } from "../../hooks/useCart";
 import { useMenu } from "../../hooks/useMenu";
 import { useLocation } from "../../hooks/useLocation";
-import { usePromotions } from "../../hooks/usePromotions";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 import {
 	CheckoutToneProvider,
@@ -21,13 +20,18 @@ import type {
 import type { MenuItem, OrderItem } from "@zorgo/universal/interfaces";
 import Tips from "../tips/Tips";
 import { CartItemCard } from "./CartItemCard";
-import { CustomerForm } from "./CustomerForm";
-import type { CustomerFormValidation } from "./CustomerForm";
-import { LegalCheckboxes } from "./LegalCheckboxes";
-import { OrderSummary } from "./OrderSummary";
-import { PromoCodeInput } from "./PromoCodeInput";
 import { TimeSelector } from "./TimeSelector";
-import { calculateDisplayTotalBeforeTip } from "@zorgo/universal/utils/priceUtils";
+import {
+	DynamicFormShell,
+	NameFields,
+	PhoneField,
+	EmailField,
+	CheckboxField,
+	CartOrderSummary,
+	PromoCode,
+	CartSubmitButton,
+	DisclaimerText,
+} from "../Form";
 
 export interface CartPageProps {
 	urlResolver?: (menuItem: MenuItem) => string;
@@ -41,52 +45,26 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	const t = useCheckoutToneStyles();
 	const isDark = useCheckoutToneIsDark();
 	const router = useRouter();
-	const { items, total: cartTotal, getOrder, tip } = useCart();
+	const { items, getOrder, setCustomer } = useCart();
 	const { items: menuItems } = useMenu();
-	const { selectedLocation, locations, getIsCurrentLocationOpen } = useLocation();
-	const { appliedPromo, discountAmount: discountAmountCents } = usePromotions();
+	const { selectedLocation, locations } = useLocation();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
-	const [isTosAgreed, setIsTosAgreed] = useState(false);
-	const [formValidation, setFormValidation] = useState<CustomerFormValidation>({
-		isValid: false,
-		errors: [],
-	});
+	const customer = getOrder().customer;
 
-	const handleValidationChange = useCallback(
-		(result: CustomerFormValidation) => {
-			setFormValidation(result);
+	const handleCheckout = useCallback(
+		async (values: Record<string, unknown>) => {
+			setCustomer({
+				first_name: values.firstName as string,
+				last_name: values.lastName as string,
+				email: values.email as string,
+				phone: (values.phone as string).replace(/\D/g, ""),
+				allow_marketing: (values.smsConsent as boolean) ?? false,
+			});
+			router.push("/payment");
 		},
-		[],
+		[setCustomer, router],
 	);
-
-	const location = selectedLocation;
-	const closed = !location || !getIsCurrentLocationOpen();
-
-	const {
-		subtotalDollars,
-		discountDollars,
-		taxAndFeesDollars,
-		tipDollars,
-		totalDollars,
-	} = useMemo(() => {
-		const subtotalCents = cartTotal;
-		const discountCents = discountAmountCents;
-		const preTipTotalCents = calculateDisplayTotalBeforeTip(
-			subtotalCents,
-			discountCents,
-		);
-		const taxAndFeesCents = preTipTotalCents - subtotalCents + discountCents;
-		const tipCents = tip ?? 0;
-		const totalCents = Math.round(preTipTotalCents + tipCents);
-		return {
-			subtotalDollars: subtotalCents / 100,
-			discountDollars: discountCents / 100,
-			taxAndFeesDollars: taxAndFeesCents / 100,
-			tipDollars: tipCents / 100,
-			totalDollars: totalCents / 100,
-		};
-	}, [cartTotal, discountAmountCents, tip]);
 
 	const handleEditItem = useCallback(
 		(orderItem: OrderItem, cartIndex: number) => {
@@ -98,14 +76,6 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 		},
 		[menuItems, navigateToCustomization],
 	);
-
-	const canCheckout =
-		getIsCurrentLocationOpen() && formValidation.isValid && isTosAgreed && items.length > 0;
-
-	const handleCheckout = () => {
-		if (!canCheckout) return;
-		router.push("/payment");
-	};
 
 	const main = (
 		<div className={t.page}>
@@ -147,78 +117,108 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 				</section>
 			)}
 
-			<section className={t.checkoutPanel} aria-labelledby="checkout-heading">
-				<h2 id="checkout-heading" className="sr-only">
-					Checkout
-				</h2>
+			<DynamicFormShell onSubmit={handleCheckout} className={t.checkoutPanel}>
+				<h2 className="sr-only">Checkout</h2>
 
 				<div className={`${t.checkoutInner} space-y-6`}>
-					<OrderSummary
-						subtotalDollars={subtotalDollars}
-						discountDollars={discountDollars}
-						taxAndFeesDollars={taxAndFeesDollars}
-						tipDollars={tipDollars}
-						totalDollars={totalDollars}
-						appliedPromo={appliedPromo}
-						discountAmountCents={discountAmountCents}
-					/>
+					<CartOrderSummary />
 				</div>
 
 				<div className={t.checkoutInner}>
 					<h3 className={t.contactH3}>Contact & pickup</h3>
-					<CustomerForm onValidationChange={handleValidationChange} />
+					<div className="space-y-4">
+						<NameFields
+							fieldClassName={t.inputOk}
+							fieldLabelClassName="text-sm font-semibold"
+							fieldErrorClassName="text-xs text-red-500 mt-0.5"
+							firstNameInitialValue={customer.first_name ?? ""}
+							lastNameInitialValue={customer.last_name ?? ""}
+						/>
+						<EmailField
+							fieldClassName={t.inputOk}
+							fieldLabelClassName="text-sm font-semibold"
+							fieldErrorClassName="text-xs text-red-500 mt-0.5"
+							initialValue={customer.email ?? ""}
+						/>
+						<PhoneField
+							fieldClassName={t.inputOk}
+							fieldLabelClassName="text-sm font-semibold"
+							fieldErrorClassName="text-xs text-red-500 mt-0.5"
+							initialValue={customer.phone ?? ""}
+						/>
+					</div>
 				</div>
 
 				<div className={`${t.checkoutInner} space-y-6`}>
 					<div className="space-y-4">
 						<TimeSelector />
-						<PromoCodeInput />
+						<PromoCode />
 						<Tips />
 					</div>
-					<LegalCheckboxes
-						tosChecked={isTosAgreed}
-						onTosChange={setIsTosAgreed}
-					/>
+
+					<CheckboxField
+						fieldId="tosAgreed"
+						required
+						initialValue={false}
+						checkboxClassName={t.legalCheckbox}
+						labelClassName={t.legalLabel}
+					>
+						<strong>
+							I agree to the{" "}
+							<a
+								href="/terms"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="underline"
+							>
+								Terms of Service
+							</a>{" "}
+							and{" "}
+							<a
+								href="/privacy"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="underline"
+							>
+								Privacy Policy
+							</a>
+						</strong>{" "}
+						(required to place an order)
+					</CheckboxField>
+
+					<CheckboxField
+						fieldId="smsConsent"
+						required={false}
+						initialValue={customer.allow_marketing ?? false}
+						checkboxClassName={t.legalCheckbox}
+						labelClassName={t.legalLabel}
+					>
+						<em>(Optional)</em> Check this to receive promotions and special
+						offers via text message.{" "}
+						<a
+							href="/terms#sms-consent"
+							target="_blank"
+							rel="noopener noreferrer"
+							className="underline text-xs"
+						>
+							View details
+						</a>
+					</CheckboxField>
 
 					{locations.length > 1 && (
-						<div>
-							<p className={t.locationNotice}>
-								By placing an order, you understand and agree that you are
-								intentionally placing it at our
-								<span className={t.locationAccent}>
-									{" " + selectedLocation?.name + " "}
-								</span>
-								location. Orders placed at the wrong location cannot be
-								refunded! If you wish to change the location, please use the
-								selector at the top of the page.
-							</p>
-						</div>
+						<DisclaimerText className={t.locationNotice}>
+							By placing an order, you understand and agree that you are
+							intentionally placing it at our{" "}
+							<span className={t.locationAccent}>{selectedLocation?.name}</span>{" "}
+							location. Orders placed at the wrong location cannot be refunded!
+							If you wish to change the location, please use the selector at the
+							top of the page.
+						</DisclaimerText>
 					)}
 
-					{closed ? (
-						<button type="button" disabled className={t.btnDisabled}>
-							Not accepting orders
-						</button>
-					) : (
-						<>
-							<button
-								type="button"
-								disabled={!canCheckout}
-								onClick={handleCheckout}
-								className={canCheckout ? t.btnCheckoutOn : t.btnCheckoutOff}>
-								Checkout
-							</button>
-							{!formValidation.isValid && formValidation.errors.length > 0 && (
-								<div className={t.formErrors}>
-									{formValidation.errors.map((err, i) => (
-										<div key={i}>• {err}</div>
-									))}
-								</div>
-							)}
-						</>
-					)}
+					<CartSubmitButton />
 				</div>
-			</section>
+			</DynamicFormShell>
 		</div>
 	);
 

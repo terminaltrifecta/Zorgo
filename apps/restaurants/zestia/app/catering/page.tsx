@@ -30,17 +30,6 @@ import {
     PricePreview
 } from "@zorgo-website-core/src/components/Form";
 
-// shape of phone
-interface CateringFormValues {
-    firstName: string
-    lastName: string
-    phone: string
-    deliveryAddress?: string
-}
-
-const defaultLabelClassName: string = "text-sm font-semibold"
-
-// hardcoded base item — swap for db fetch later
 
 
 export default function Catering() {
@@ -141,18 +130,6 @@ export default function Catering() {
     }
 
 
-    const inputClass = "w-full flex-1 rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-800 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-zestia-red-500 focus:border-transparent transition"
-
-
-    const fieldErrorClass = "text-xs text-zestia-red-500 mb-1 font-medium"
-
-    const activeOptionClass = "border-zestia-red-500 bg-red-50"
-    const inactiveOptionClass = "text-sm font-semibold text-zestia-red-500"
-    const clickableInputClass = "w-4 h-4 shrink-0 accent-zestia-red-500"
-    const sectionLabelClass = "text-zestia-red-500"
-
-
-
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
@@ -165,28 +142,28 @@ export default function Catering() {
                     title="Order Catering with Zestia"
                     subtitle="Tell us more! We'll get back to you as soon as possible." />
 
-                <SectionLabel label="About you" className={sectionLabelClass} />
+                <SectionLabel label="About you" className="form-section-label" />
 
                 {/*flex row for name so they're side by side */}
                 <NameFields
-                    fieldClassName={inputClass}
-                    fieldLabelClassName={defaultLabelClassName}
-                    fieldErrorClassName={fieldErrorClass}
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
                     firstNamePlaceholder="First name"
                     lastNamePlaceholder="Last name"
                 />
 
                 <PhoneField
-                    fieldClassName={inputClass}
-                    fieldLabelClassName={defaultLabelClassName}
-                    fieldErrorClassName={fieldErrorClass}
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
                     disabled={false}
                 />
 
                 <EmailField
-                    fieldClassName={inputClass}
-                    fieldLabelClassName={defaultLabelClassName}
-                    fieldErrorClassName={fieldErrorClass}
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
                     disabled={false}
                     placeholder="info@gozestia.com"
                 />
@@ -194,13 +171,15 @@ export default function Catering() {
 
                 <DiscreteNumberField
                     fieldId="guestCount"
-                    fieldClassName={inputClass}
-                    fieldLabelClassName={defaultLabelClassName}
-                    fieldErrorClassName={fieldErrorClass}
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
                     disabled={false}
                 />
 
-                <SectionLabel label="Fulfillment" className={sectionLabelClass} />
+                <SectionLabel
+                    label="Fulfillment"
+                    className="form-section-label" />
 
                 <ClickableField
                     fieldId="fulfillmentOption"
@@ -208,11 +187,11 @@ export default function Catering() {
                     minSelections={1}
                     maxSelections={1}
                     required={true}
-                    fieldLabelClassName={defaultLabelClassName}
-                    optionActiveClassName={activeOptionClass}
-                    optionActiveLabelClassName={inactiveOptionClass}
-                    fieldErrorClassName={fieldErrorClass}
-                    inputClassName={clickableInputClass}
+                    fieldLabelClassName="form-default-label"
+                    optionActiveClassName="form-option-selected"
+                    optionActiveLabelClassName="form-option-selected-label"
+                    fieldErrorClassName="form-error"
+                    inputClassName="form-option-check"
                     options={[
                         { label: "Pickup", value: "pickup", disabled: false },
                         { label: "Delivery", value: "delivery", disabled: false },
@@ -225,15 +204,14 @@ export default function Catering() {
                     <DateTime
                         dateLabel="Pickup Date"
                         timeLabel="Pickup Time"
-                        fieldClassName={inputClass}
-                        fieldLabelClassName={defaultLabelClassName}
-                        fieldErrorClassName={fieldErrorClass}
+                        fieldClassName="form-input"
+                        fieldLabelClassName="form-default-label"
+                        fieldErrorClassName="form-error"
                         disabled={false}
                         minimumNoticeHours={100}
                         minDate={new Date()}
 
                     />
-
 
 
 
@@ -243,9 +221,9 @@ export default function Catering() {
                     <DateTime
                         dateLabel="Delivery Date"
                         timeLabel="Delivery Time"
-                        fieldClassName={inputClass}
-                        fieldLabelClassName={defaultLabelClassName}
-                        fieldErrorClassName={fieldErrorClass}
+                        fieldClassName="form-input"
+                        fieldLabelClassName="form-default-label"
+                        fieldErrorClassName="form-error"
                         disabled={false}
                         minimumNoticeHours={1000}
                         minDate={new Date()}
@@ -255,11 +233,11 @@ export default function Catering() {
 
                 <ConditionalRenderer when={v => v.fulfillmentOption === "delivery"}>
                     <LocationField
-                        fieldClassName={inputClass}
+                        fieldClassName="form-input"
                         showError={true}
                         showLabel={true}
-                        fieldLabelClassName={defaultLabelClassName}
-                        fieldErrorClassName={fieldErrorClass}
+                        fieldLabelClassName="form-default-label"
+                        fieldErrorClassName="form-error"
                         disabled={false}
                     />
 
@@ -267,7 +245,7 @@ export default function Catering() {
 
 
                 <SectionLabel
-                    className={sectionLabelClass}
+                    className="form-section-label"
                     label="What can we get for you?" />
 
                 {
@@ -280,11 +258,11 @@ export default function Catering() {
                             required={group.required}
                             minSelections={group.minSelection}
                             maxSelections={group.maxSelection}
-                            fieldLabelClassName={defaultLabelClassName}
-                            optionActiveClassName={activeOptionClass}
-                            optionActiveLabelClassName={inactiveOptionClass}
-                            fieldErrorClassName={fieldErrorClass}
-                            inputClassName={clickableInputClass}
+                            fieldLabelClassName="form-default-label"
+                            optionActiveClassName="form-option-selected"
+                            optionActiveLabelClassName="form-option-selected-label"
+                            fieldErrorClassName="form-error"
+                            inputClassName="form-option-check"
                             options={group.options.map(opt => ({
                                 label: opt.label,
                                 value: opt.value,
@@ -317,9 +295,9 @@ export default function Catering() {
                     fieldId="notes"
                     label="Comments"
                     placeholder="Any specific requests?"
-                    fieldClassName={inputClass}
-                    fieldLabelClassName={defaultLabelClassName}
-                    fieldErrorClassName={fieldErrorClass}
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
                     disabled={false}
                     required={false}
                 />
