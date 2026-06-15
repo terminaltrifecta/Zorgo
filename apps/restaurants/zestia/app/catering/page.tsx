@@ -3,7 +3,7 @@ import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import { LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
-import { useCateringConfig, useMenu } from "@zorgo-website-core";
+import { useCateringConfig, useLocation, useMenu } from "@zorgo-website-core";
 import { OrderItem, RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
 import { GYRO_BAR_BASE_ITEM_ID, GYRO_BAR_PRICE_CENTS, GYRO_BAR_ITEM_ID, GYRO_BAR_CATEGORY_ID } from "@zorgo-website-core/src/hooks/useMenu";
@@ -35,8 +35,8 @@ import {
 export default function Catering() {
     const { cateringPerPersonItems, cateringAddOns, cateringRuleGroups } = useMenu()
     const { minimum_notice_hours } = useCateringConfig()
-
-    const { addItem, setCustomer, applyCateringPreflight } = useCart()
+    const { locations } = useLocation()
+    const { addItem, setCustomer, setTimeRequested, setLocationId, setOrderType } = useCart()
     const router = useRouter()
 
 
@@ -54,10 +54,12 @@ export default function Catering() {
             guestCount: number
             cateringItemOptions: string[]
             notes?: string
+            pickupLocation: string
             [key: `rule_${number}`]: string[]   // one key per rule group
         }
 
         console.log("values:", values)
+
 
         // step 2. build rule selections
         const ruleSelections: RuleSelection[] = cateringRuleGroups.flatMap(group => {
@@ -95,9 +97,7 @@ export default function Catering() {
             new Date(`${values.date}T${values.time}:00`).getTime() / 1000
         )
 
-        // step 5. guest count will pretty much be quantity of gyro bar
         const guestCount = values.guestCount
-
 
         addItem({
             item_id: GYRO_BAR_ITEM_ID,
@@ -112,20 +112,10 @@ export default function Catering() {
             selections: ruleSelections,
         })
 
-        // 4. apply catering preflight — sets type, location, scheduled time
-        applyCateringPreflight({
-            type_id: 3,          // catering pickup — adjust if delivery
-            location_id: 21,
-            time_requested: timeRequested,
-        })
+        setTimeRequested(timeRequested)
+        setLocationId(Number(values.pickupLocation))
+        setOrderType(2)
 
-        // need to add this to the form
-        const cateringLocation = LocationStore.getState().locations.find(l => l.location_id === 21)
-        if (cateringLocation) {
-            LocationStore.getState().setSelectedLocation(cateringLocation)
-        }
-
-        // 6. navigate — CustomerForm will be pre-filled from step 1
         router.push("/cart")
     }
 
@@ -193,14 +183,35 @@ export default function Catering() {
                     fieldErrorClassName="form-error"
                     inputClassName="form-option-check"
                     options={[
-                        { label: "Pickup", value: "pickup", disabled: false },
-                        { label: "Delivery", value: "delivery", disabled: false },
+                        { label: "Pickup", value: "pickup", disabled: true },
                     ]}
+                    initialValue={["pickup"]}
+
                 />
 
 
 
                 <ConditionalRenderer when={v => v.fulfillmentOption === "pickup"}>
+
+                    <ClickableField
+                        key="pickupLocation"
+                        fieldId="pickupLocation"
+                        label="Pickup Location"
+                        required={true}
+                        minSelections={1}
+                        maxSelections={1}
+                        fieldLabelClassName="form-default-label"
+                        optionActiveClassName="form-option-selected"
+                        optionActiveLabelClassName="form-option-selected-label"
+                        fieldErrorClassName="form-error"
+                        inputClassName="form-option-check"
+                        options={locations.map(opt => ({
+                            label: opt.name,
+                            value: opt.location_id.toString(),
+                            disabled: false,
+                        }))}
+                    />
+
                     <DateTime
                         dateLabel="Pickup Date"
                         timeLabel="Pickup Time"
@@ -208,12 +219,10 @@ export default function Catering() {
                         fieldLabelClassName="form-default-label"
                         fieldErrorClassName="form-error"
                         disabled={false}
-                        minimumNoticeHours={100}
+                        minimumNoticeHours={10}
                         minDate={new Date()}
 
                     />
-
-
 
                 </ConditionalRenderer>
 
@@ -225,7 +234,7 @@ export default function Catering() {
                         fieldLabelClassName="form-default-label"
                         fieldErrorClassName="form-error"
                         disabled={false}
-                        minimumNoticeHours={1000}
+                        minimumNoticeHours={10}
                         minDate={new Date()}
                     />
                 </ConditionalRenderer>

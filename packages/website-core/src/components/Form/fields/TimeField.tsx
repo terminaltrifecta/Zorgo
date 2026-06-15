@@ -1,9 +1,9 @@
 // Form/fields/TimeField.tsx
-import { useEffect, useRef } from "react"
+import React, { useEffect, useRef } from "react"
 import { z } from "zod"
 import TextField from "./TextField"
 import { FieldSchema } from "../types"
-import { format, isValid, parse, isBefore, isAfter, addHours } from "date-fns"
+import { format, isValid, parse, isBefore, isAfter, startOfMinute, addHours, addMinutes } from "date-fns"
 import { fromZonedTime, toZonedTime } from "date-fns-tz"
 import useFormValues from "../hooks/useFormValues"
 import useField from "../hooks/useField"
@@ -61,7 +61,7 @@ export default function TimeField(raw: Partial<z.infer<typeof TimeFieldSchema>>)
     useEffect(() => {
         if (isFirstRender.current) { isFirstRender.current = false; return }
         if (timeValue) revalidateTime()
-    }, [dateValue]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [dateValue, minimumNoticeHours]) // eslint-disable-line react-hooks/exhaustive-deps
 
     function validate(v: string): string | null {
         if (!/^\d{2}:\d{2}$/.test(v) || !isValid(parseTime(v)))
@@ -87,7 +87,7 @@ export default function TimeField(raw: Partial<z.infer<typeof TimeFieldSchema>>)
             if (!isValid(combined)) return "Please enter a valid date and time."
 
             const selectedUtc = fromZonedTime(combined, timezone)
-            const earliestUtc = addHours(new Date(), minimumNoticeHours)
+            const earliestUtc = startOfMinute(addHours(new Date(), minimumNoticeHours))
 
             if (isBefore(selectedUtc, earliestUtc)) {
                 const earliestLocal = toZonedTime(earliestUtc, timezone)
@@ -99,9 +99,14 @@ export default function TimeField(raw: Partial<z.infer<typeof TimeFieldSchema>>)
         return null
     }
 
+    const derivedInitialValue = (textFieldProps.initialValue as string) ?? (
+        minimumNoticeHours ? format(addMinutes(addHours(new Date(), minimumNoticeHours), 5), ISO_TIME) : undefined
+    )
+
     return (
         <TextField
             {...textFieldProps}
+            initialValue={derivedInitialValue}
             validate={validate}
             sanitize={sanitizeTime}
         />

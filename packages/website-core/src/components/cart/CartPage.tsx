@@ -54,6 +54,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 
 	const handleCheckout = useCallback(
 		async (values: Record<string, unknown>) => {
+			console.log("values:", values)
 			setCustomer({
 				first_name: values.firstName as string,
 				last_name: values.lastName as string,

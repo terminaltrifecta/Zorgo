@@ -60,11 +60,18 @@ export default function DateField(raw: Partial<z.infer<typeof DateFieldSchema>>)
         return validateDate(v, minIso, maxIso, unavailableIso)
     }
 
+    const derivedInitialValue = (textFieldProps.initialValue as string) ?? (
+        minimumNoticeHours
+            ? format(startOfDay(addHours(new Date(), minimumNoticeHours)), ISO_DATE)
+            : minIso
+    )
+
     return (
         <TextField
             {...textFieldProps}
-            min={minIso}        // forwarded to <input min="..."> for native picker
-            max={maxIso}        // forwarded to <input max="..."> for native picker
+            initialValue={derivedInitialValue}
+            min={minIso}
+            max={maxIso}
             validate={validate}
             sanitize={sanitizeDate}
         />
