@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Settings } from 'lucide-react';
 import { setHapticsEnabled } from '@zorgo/universal/utils/haptics';
 import OrderCard from '@/components/OrderCard';
-import ComponentsSidebar from '@/components/ComponentsSidebar';
+import ItemsPane from '@/components/ItemsPane';
+import ComponentsPane from '@/components/ComponentsPane';
 import Clock from '@/components/Clock';
 import type { Order } from '@zorgo';
 import { useKdsOrders } from '@zorgo/universal/hooks/useKDSOrders';
@@ -43,6 +44,7 @@ export default function KdsBoard() {
 	const { itemsCompleted, toggleItemComplete } = useItemCompletion(orders, orderModifications, true);
 	useOrderChime(orders, true);
 	useOrderModificationChime(orderModifications, true);
+	const recentlyAddedNames = getRecentlyAddedItemNames(orders, orderModifications);
 	const [showToast, setShowToast] = useState(false);
 	const [armedOrderId, setArmedOrderId] = useState<number | null>(null);
 	// Disarm handle for whichever ticket is currently armed, so the backdrop can cancel it.
@@ -148,11 +150,18 @@ export default function KdsBoard() {
 				)}
 			</div>
 
-			<ComponentsSidebar
-				orders={orders}
-				completed={itemsCompleted}
-				recentlyAddedNames={getRecentlyAddedItemNames(orders, orderModifications)}
-			/>
+			<div className="w-1/3 shrink-0 flex">
+				<ItemsPane
+					orders={orders}
+					completed={itemsCompleted}
+					recentlyAddedNames={recentlyAddedNames}
+				/>
+				<ComponentsPane
+					orders={orders}
+					completed={itemsCompleted}
+					recentlyAddedNames={recentlyAddedNames}
+				/>
+			</div>
 
 			<AnimatePresence>
 				{showToast && (
