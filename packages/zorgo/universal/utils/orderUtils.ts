@@ -486,6 +486,7 @@ export async function getOrder(
 				? new Date(orderData.updated_at)
 				: undefined,
 			order_code: orderData.order_code,
+			is_catering: orderData.is_catering,
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);

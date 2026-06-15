@@ -12,15 +12,15 @@ import {
  */
 export function isCateringOrder(order: Order, items: MenuItem[]): boolean {
 	// true if the cart contains any catering items
-	const itemIds = order.items.map((item) => item.item_id);
-	console.log("all item ids", itemIds)
+	const itemIds = order.items.map((item) => item.base_item_id);
 
-	const cateringItems = items.filter(item => item.is_catering === true)
-	console.log("catering items", cateringItems)
+	const cateringItemIds = items
+		.filter((item) => item.is_catering === true)
+		.map((item) => item.base_item_id);
 
-	return cateringItems.some(
-		(item) => itemIds.includes(item.base_item_id),
-	);
+	const isCatering = itemIds.some((itemId) => cateringItemIds.includes(itemId));
+
+	return isCatering;
 }
 /**
  * Returns a breakdown of the order components, aggregated by component id. Primarily used for catering descriptions.

@@ -21,7 +21,7 @@ export async function chargeCateringOrder(
 	);
 
 	if (
-		!queuedCharge?.payment_method_id ||
+		!queuedCharge?.stripe_payment_method_id ||
 		!queuedCharge?.stripe_customer_id ||
 		!queuedCharge?.id
 	) {
@@ -45,7 +45,7 @@ export async function chargeCateringOrder(
 				amount: Math.round(queuedCharge.total),
 				currency: "usd",
 				customer: queuedCharge.stripe_customer_id,
-				payment_method: queuedCharge.payment_method_id,
+				payment_method: queuedCharge.stripe_payment_method_id,
 				off_session: true,
 				confirm: true,
 				application_fee_amount: applicationFeeAmount,
@@ -77,7 +77,6 @@ export async function chargeCateringOrder(
 
 		throw new Error(`Payment failed: ${stripeErr.message}`);
 	}
-
 
 	// TODO: handle moving order status to "CONFIRMED" and only changing it to preparing when the time
 	// of the order has passed (AKA, build schedule order infrastructure!)

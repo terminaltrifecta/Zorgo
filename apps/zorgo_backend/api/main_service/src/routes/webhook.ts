@@ -213,7 +213,7 @@ async function handleSetupIntentSucceeded(event: Stripe.Event) {
 	await updateCharge(chargeId, {
 		charge_status: CHARGE_STATUSES.PAYMENT_QUEUED,
 		setup_intent_id: setupIntent.id,
-		payment_method_id: setupIntent.payment_method?.toString(),
+		stripe_payment_method_id: setupIntent.payment_method?.toString(),
 	});
 
 	console.log(

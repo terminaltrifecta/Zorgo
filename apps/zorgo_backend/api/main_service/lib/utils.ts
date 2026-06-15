@@ -279,10 +279,12 @@ export async function processNewOrder(
 		const customerId = await getOrCreateCustomerID(order, supabase);
 
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
+		
 		const franchise_id = await getFranchiseIdForLocation({
 			locationId: order.location_id,
 			supabaseClient: supabase,
 		});
+		
 		if (!franchise_id)
 			throw new Error("Failed to get franchise ID for location");
 
@@ -297,11 +299,11 @@ export async function processNewOrder(
 			});
 		}
 
-		let isCatering = false;
-		if (franchise_id) {
-			const { items } = await getMenu(supabase, Number(franchise_id));
-			isCatering = isCateringOrder(order, items);
-		}
+		let isCatering = false;		
+		const { items } = await getMenu(supabase, Number(franchise_id)); // bad to put this all here
+		isCatering = isCateringOrder(order, items);
+		console.log("is catering [from the process new order]", isCatering);
+
 
 		if (isCatering) {
 			notifyZorgoEvent(
@@ -431,12 +433,10 @@ export async function updateCharge(
 		.from("charges")
 		.update(charge)
 		.eq("id", chargeId)
+		.select()
+		.single()
 		.throwOnError();
 
-	if (!data) {
-		throw new Error("Failed to update charge record")
-	}
-	
 	return ChargeSchema.parse(data) as Charge;
 }
 

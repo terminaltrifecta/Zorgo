@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as universalSupabase } from "../utils/supabase";
 import { Franchise, Location } from "../interfaces";
 import { isLocationClosedByWeeklySchedule } from "../utils/locationOrderingAvailability";
@@ -17,8 +16,8 @@ import {
 interface LocationState {
 	selectedLocation: Location | null;
 	locations: Location[];
+	franchiseId?: number;
 	franchises: Franchise[];
-	supabaseClient: SupabaseClient;
 	userId: string | null;
 	// public actions
 
@@ -63,7 +62,6 @@ export const useLocationStore = create<LocationState>()(
 	persist(
 		devtools((set, get) => ({
 			selectedLocation: null,
-
 			franchises: [],
 			locations: [],
 			supabaseClient: universalSupabase,
@@ -129,6 +127,7 @@ export const useLocationStore = create<LocationState>()(
 			// setter
 			setSelectedLocation: (location: Location) => {
 				set({ selectedLocation: location });
+				set({ franchiseId: location.franchise_id });
 			},
 			// Update a location's details
 
@@ -186,8 +185,7 @@ export const useLocationStore = create<LocationState>()(
 					selectedLocation: state.selectedLocation,
 					franchises: state.franchises,
 					locations: state.locations,
-					userId: state.userId,
-					supabaseClient: state.supabaseClient,
+					userId: state.userId
 				}
 			}
 		}

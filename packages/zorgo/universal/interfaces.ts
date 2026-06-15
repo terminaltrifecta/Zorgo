@@ -481,7 +481,7 @@ export interface Charge {
 	refund_id?: string;
 	drawer_session_id?: number;
 	setup_intent_id?: string;
-	payment_method_id?: string;
+	stripe_payment_method_id?: string;
 	stripe_customer_id?: string;
 }
 

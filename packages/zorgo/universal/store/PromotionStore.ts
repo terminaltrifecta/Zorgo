@@ -13,7 +13,6 @@ import { getAuthHeaders } from "../utils/misc";
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
 import { useLocationStore as LocationStore } from "./LocationStore";
-import { filterBySchedule } from "../utils/menuUtils";
 import {
 	getPromotions,
 	getActivePromotions,
@@ -168,7 +167,7 @@ const PromotionStore = create<PromotionState>()(
 			},
 
 			setPersonalMarketerEnabled: async (enabled: boolean) => {
-				const franchiseId = LocationStore.getState().franchiseId;
+				const franchiseId = LocationStore.getState().selectedLocation?.franchise_id;
 
 				if (!franchiseId) {
 					get().logLevel <= 2 &&
