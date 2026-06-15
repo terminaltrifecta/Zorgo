@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Catering Emails — ZOR-216 Mockup v2</title>
+  <style>
+    body { margin: 0; padding: 40px 20px; background: #e8e8e8; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+    h2 { text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #888; margin: 48px 0 16px; }
+    h2:first-of-type { margin-top: 0; }
+    .label { text-align: center; font-size: 11px; color: #aaa; margin-bottom: 32px; font-style: italic; }
+
+    .email-wrap { background: #f5f5f4; padding: 40px 0; }
+    .email-card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.06); max-width: 600px; width: 100%; margin: 0 auto; }
+
+    .email-header { padding: 28px 40px; }
+    .email-header .prefix { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.7); }
+    .email-header h1 { margin: 6px 0 0; font-size: 22px; font-weight: 700; color: #fff; }
+
+    .email-footer { background: #fafaf9; border-top: 1px solid #e7e5e4; padding: 20px 40px; text-align: center; }
+    .email-footer p { margin: 0; font-size: 12px; color: #a8a29e; }
+    .email-footer a { color: #a8a29e; font-weight: 700; text-decoration: underline; }
+
+    .spacer-lg { height: 32px; }
+
+    .section { padding: 24px 40px 0; }
+    .section-label { margin: 0 0 12px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #a8a29e; }
+    .section-table { width: 100%; border-collapse: collapse; border: 1px solid #e7e5e4; border-radius: 8px; overflow: hidden; }
+
+    .row-label { width: 35%; padding: 12px 16px; background: #fafaf9; }
+    .row-label p { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #a8a29e; }
+    .row-value { padding: 12px 16px; }
+    .row-value p { margin: 0; font-size: 14px; color: #1c1917; }
+    .row-border td { border-bottom: 1px solid #e7e5e4; }
+
+    .highlight-label { width: 35%; padding: 14px 16px; background: #f0fdf4; }
+    .highlight-label p { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #166534; }
+    .highlight-value { padding: 14px 16px; background: #f0fdf4; }
+    .highlight-value p { margin: 0; font-size: 18px; font-weight: 700; color: #16a34a; }
+
+    .cta-wrap { padding: 28px 40px 0; }
+    .cta-btn { display: block; text-align: center; padding: 16px 32px; border-radius: 8px; font-size: 16px; font-weight: 700; text-decoration: none; letter-spacing: 0.3px; }
+
+    .prose { padding: 24px 40px 0; }
+    .prose p { margin: 0 0 12px; font-size: 15px; color: #44403c; line-height: 1.6; }
+    .prose p:last-child { margin-bottom: 0; }
+
+    .badge-wrap { padding: 24px 40px 0; }
+    .badge { display: inline-block; padding: 8px 18px; border-radius: 100px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+
+    /* Component breakdown — 3-col table */
+    .comp-table { width: 100%; border-collapse: collapse; border: 1px solid #e7e5e4; border-radius: 8px; overflow: hidden; }
+    .comp-th { padding: 10px 16px; background: #fafaf9; border-bottom: 1px solid #e7e5e4; }
+    .comp-th p { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #a8a29e; }
+    .comp-td { padding: 12px 16px; }
+    .comp-td p { margin: 0; font-size: 14px; color: #1c1917; }
+    .comp-td-muted p { color: #78716c; }
+    .comp-row-border td { border-bottom: 1px solid #e7e5e4; }
+
+    /* PDF attachment notice */
+    .attachment-notice { margin: 16px 40px 0; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .attachment-notice .icon { font-size: 18px; flex-shrink: 0; }
+    .attachment-notice p { margin: 0; font-size: 13px; color: #44403c; line-height: 1.4; }
+    .attachment-notice span { font-weight: 700; color: #1c1917; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     EMAIL 1 — Restaurant Notification
+     ══════════════════════════════════════ -->
+<h2>Email 1 — Restaurant Notification</h2>
+<p class="label">Sent to franchise managers when a catering order is placed · includes confirm CTA + component breakdown</p>
+
+<div class="email-wrap">
+  <div class="email-card">
+
+    <div class="email-header" style="background:#2d7d52;">
+      <p class="prefix">New Catering Request</p>
+      <h1>Zestia Mediterranean</h1>
+    </div>
+
+    <div class="prose">
+      <p>A new catering request has been submitted. Review the details below and confirm when you're ready to proceed. A detailed order brief is attached as a PDF.</p>
+    </div>
+
+    <!-- PDF attachment hint -->
+    <div class="attachment-notice">
+      <span class="icon">📄</span>
+      <p><span>catering-brief-CAT-2841.pdf</span> — full component breakdown &amp; prep guide attached</p>
+    </div>
+
+    <!-- Customer -->
+    <div class="section">
+      <p class="section-label">Customer</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Name</p></td>
+          <td class="row-value"><p>Maria Gonzalez</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Email</p></td>
+          <td class="row-value"><p><a href="#" style="color:#2d7d52;text-decoration:none;">maria@example.com</a></p></td>
+        </tr>
+        <tr>
+          <td class="row-label"><p>Phone</p></td>
+          <td class="row-value"><p>(312) 555-0178</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Order Details -->
+    <div class="section">
+      <p class="section-label">Order Details</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Order #</p></td>
+          <td class="row-value"><p>#CAT-2841</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Event Date</p></td>
+          <td class="row-value"><p>Saturday, June 21, 2026</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Time</p></td>
+          <td class="row-value"><p>12:00 PM</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Headcount</p></td>
+          <td class="row-value"><p>35 guests</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Delivery To</p></td>
+          <td class="row-value"><p>2145 W Division St, Chicago, IL 60622</p></td>
+        </tr>
+        <tr>
+          <td class="row-label"><p>Notes</p></td>
+          <td class="row-value"><p>Please keep nut-based sauces on the side. We have two guests with severe nut allergies.</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Component Breakdown — the star of the show -->
+    <div class="section">
+      <p class="section-label">Component Breakdown</p>
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th class="comp-th" align="left"><p>Component</p></th>
+            <th class="comp-th" align="right"><p>Servings</p></th>
+            <th class="comp-th" align="right"><p>Total Qty</p></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Hummus</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>35</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">4.4 lbs</p></td>
+          </tr>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Pita Bread</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>35</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">70 pcs</p></td>
+          </tr>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Olives</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>35</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">2.2 lbs</p></td>
+          </tr>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Falafel</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>20</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">60 pcs</p></td>
+          </tr>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Tzatziki</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>35</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">3.5 lbs</p></td>
+          </tr>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Tabbouleh</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>20</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">2.5 lbs</p></td>
+          </tr>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Shawarma (Chicken)</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>15</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">3.75 lbs</p></td>
+          </tr>
+          <tr class="comp-row-border">
+            <td class="comp-td"><p>Garlic Sauce</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>15</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">0.94 lbs</p></td>
+          </tr>
+          <tr>
+            <td class="comp-td"><p>Pickles</p></td>
+            <td class="comp-td comp-td-muted" align="right"><p>15</p></td>
+            <td class="comp-td" align="right"><p style="font-weight:700;color:#1c1917;">1.0 lbs</p></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pricing -->
+    <div class="section">
+      <p class="section-label">Pricing</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Subtotal</p></td>
+          <td class="row-value"><p>$892.50</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Service Fee</p></td>
+          <td class="row-value"><p>$89.25</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Sales Tax</p></td>
+          <td class="row-value"><p>$87.26</p></td>
+        </tr>
+        <tr>
+          <td class="highlight-label"><p>Total</p></td>
+          <td class="highlight-value"><p>$1,069.01</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-wrap">
+      <a href="#" class="cta-btn" style="background:#2d7d52;color:#fff;">Confirm This Order →</a>
+    </div>
+
+    <div class="spacer-lg"></div>
+    <div class="email-footer">
+      <p>Powered by <a href="#">Zorgo</a></p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════
+     EMAIL 2 — Customer: Request Received
+     ══════════════════════════════════════ -->
+<h2>Email 2 — Customer: Order Received</h2>
+<p class="label">Sent to the customer immediately after they place a catering request</p>
+
+<div class="email-wrap">
+  <div class="email-card">
+
+    <div class="email-header" style="background:#2d7d52;">
+      <p class="prefix">Catering Request Received</p>
+      <h1>Zestia Mediterranean</h1>
+    </div>
+
+    <div class="prose">
+      <p>Hi Maria,</p>
+      <p>We've received your catering request and we're reviewing it now. You'll receive an update from us once your order is confirmed.</p>
+      <p>No payment has been collected yet — your card will only be charged upon confirmation.</p>
+    </div>
+
+    <!-- Order Summary -->
+    <div class="section">
+      <p class="section-label">Your Request</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Order #</p></td>
+          <td class="row-value"><p>#CAT-2841</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Event Date</p></td>
+          <td class="row-value"><p>Saturday, June 21, 2026 at 12:00 PM</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Guests</p></td>
+          <td class="row-value"><p>35 guests</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Delivery To</p></td>
+          <td class="row-value"><p>2145 W Division St, Chicago, IL 60622</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Notes</p></td>
+          <td class="row-value"><p>Please keep nut-based sauces on the side. We have two guests with severe nut allergies.</p></td>
+        </tr>
+        <tr>
+          <td class="highlight-label"><p>Estimated Total</p></td>
+          <td class="highlight-value"><p>$1,069.01</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Items (high-level for customer) -->
+    <div class="section">
+      <p class="section-label">Items</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Mezze Platter</p></td>
+          <td class="row-value"><p>35 servings</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Falafel Bowl</p></td>
+          <td class="row-value"><p>20 servings</p></td>
+        </tr>
+        <tr>
+          <td class="row-label"><p>Shawarma Wrap</p></td>
+          <td class="row-value"><p>15 servings</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="spacer-lg"></div>
+    <div class="email-footer">
+      <p>Questions? Reply to this email or contact us directly. · Powered by <a href="#">Zorgo</a></p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════
+     EMAIL 3 — Customer: Order Confirmed
+     ══════════════════════════════════════ -->
+<h2>Email 3 — Customer: Order Confirmed</h2>
+<p class="label">Sent after the restaurant confirms · card is charged at this moment</p>
+
+<div class="email-wrap" style="margin-bottom:0;">
+  <div class="email-card">
+
+    <div class="email-header" style="background:#2d7d52;">
+      <p class="prefix">Catering Order Confirmed</p>
+      <h1>Zestia Mediterranean</h1>
+    </div>
+
+    <div class="badge-wrap">
+      <span class="badge" style="background:#f0fdf4;color:#16a34a;">✓ Confirmed</span>
+    </div>
+
+    <div class="prose">
+      <p>Hi Maria,</p>
+      <p>Your catering order has been confirmed! We're excited to be part of your event. Your card on file has been charged for the amount below.</p>
+    </div>
+
+    <!-- Confirmed Order Details -->
+    <div class="section">
+      <p class="section-label">Order Details</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Order #</p></td>
+          <td class="row-value"><p>#CAT-2841</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Event Date</p></td>
+          <td class="row-value"><p>Saturday, June 21, 2026 at 12:00 PM</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Guests</p></td>
+          <td class="row-value"><p>35 guests</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Delivery To</p></td>
+          <td class="row-value"><p>2145 W Division St, Chicago, IL 60622</p></td>
+        </tr>
+        <tr>
+          <td class="row-label"><p>Notes</p></td>
+          <td class="row-value"><p>Please keep nut-based sauces on the side. We have two guests with severe nut allergies.</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Items -->
+    <div class="section">
+      <p class="section-label">Items</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Mezze Platter</p></td>
+          <td class="row-value"><p>35 servings</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Falafel Bowl</p></td>
+          <td class="row-value"><p>20 servings</p></td>
+        </tr>
+        <tr>
+          <td class="row-label"><p>Shawarma Wrap</p></td>
+          <td class="row-value"><p>15 servings</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <!-- Payment -->
+    <div class="section">
+      <p class="section-label">Payment</p>
+      <table class="section-table">
+        <tr class="row-border">
+          <td class="row-label"><p>Subtotal</p></td>
+          <td class="row-value"><p>$892.50</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Service Fee</p></td>
+          <td class="row-value"><p>$89.25</p></td>
+        </tr>
+        <tr class="row-border">
+          <td class="row-label"><p>Sales Tax</p></td>
+          <td class="row-value"><p>$87.26</p></td>
+        </tr>
+        <tr>
+          <td class="highlight-label"><p>Charged</p></td>
+          <td class="highlight-value"><p>$1,069.01</p></td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="spacer-lg"></div>
+    <div class="email-footer">
+      <p>Questions? Reply to this email or contact us directly. · Powered by <a href="#">Zorgo</a></p>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

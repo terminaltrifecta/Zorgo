@@ -50,6 +50,7 @@ import customersRoute from "./routes/customers";
 import { devMiddleware } from "./middleware/dev";
 import distanceMatrixRoute from "./routes/distance-matrix";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
+import cateringRoute from "./routes/catering";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -152,6 +153,7 @@ app.use("/dev/test-message-run", devMiddleware, testRunRoute);
 app.use("/dev/send-test-sms", devMiddleware, sendTestSmsRoute);
 
 // Public API Routes
+app.use("/catering", cateringRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
 app.use("/s", resolveSlugRoute);

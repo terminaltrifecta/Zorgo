@@ -34,7 +34,10 @@
       "WebSearch",
       "Bash(pnpm --filter zorgo_site exec tsc --noEmit)",
       "mcp__linear-server__list_issues",
-      "mcp__context7__query-docs"
+      "mcp__context7__query-docs",
+      "mcp__linear-server__get_issue",
+      "mcp__linear-server__list_milestones",
+      "mcp__linear-server__list_projects"
     ],
     "deny": []
   }

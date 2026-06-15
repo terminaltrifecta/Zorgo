@@ -2,7 +2,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as defaultSupabase } from "./supabase";
 import { Franchise } from "../interfaces";
 
-export async function getFranchiseIdForLocation(
+export async function getFranchiseForLocation(
 	locationId: number,
 	supabaseOverride?: SupabaseClient,
 ): Promise<Franchise> {
@@ -55,9 +55,12 @@ export async function getSiblingLocations(
 ): Promise<number[]> {
 	const supabase = supabaseOverride || defaultSupabase;
 
-	const franchise = await getFranchiseIdForLocation(locationId, supabase);
+	const franchise = await getFranchiseForLocation(locationId, supabase);
 
-	const locations = await getLocationsForFranchise(franchise.franchise_id, supabase);
+	const locations = await getLocationsForFranchise(
+		franchise.franchise_id,
+		supabase,
+	);
 
 	return locations;
-};
+}

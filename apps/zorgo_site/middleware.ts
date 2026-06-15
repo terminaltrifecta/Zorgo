@@ -14,6 +14,16 @@ const DASHBOARD_PREFIXES = [
 	"/sales",
 ];
 
+const PUBLIC_EXCEPTIONS = [
+	"/catering/confirm",
+];
+
+function isPublicException(pathname: string) {
+	return PUBLIC_EXCEPTIONS.some(
+		(p) => pathname === p || pathname.startsWith(p + "/")
+	);
+}
+
 function isDashboardRoute(pathname: string) {
 	return DASHBOARD_PREFIXES.some(
 		(p) => pathname === p || pathname.startsWith(p + "/")
@@ -58,7 +68,7 @@ export async function middleware(request: NextRequest) {
 	}
 
 	// --- Protected routes & /onboarding: require a session ---
-	if ((isProtected || isOnboarding) && !user) {
+	if ((isProtected || isOnboarding) && !isPublicException(pathname) && !user) {
 		const url = request.nextUrl.clone();
 		url.pathname = "/auth/login";
 		return NextResponse.redirect(url);

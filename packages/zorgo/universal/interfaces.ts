@@ -279,6 +279,9 @@ export interface Component {
 	name: string;
 	item_id?: number;
 	prep_ahead?: boolean;
+	
+	measurement_type?: "weight" | "count";
+	display_unit?: string;
 }
 
 export interface ComponentType {
