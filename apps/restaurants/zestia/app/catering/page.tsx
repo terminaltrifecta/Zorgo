@@ -90,10 +90,8 @@ export default function Catering() {
             email: values.email,
         })
 
-        // step 4. build time as unix timestamp (date + time)
-        const timeRequested = Math.floor(
-            new Date(`${values.date}T${values.time}:00`).getTime() / 1000
-        )
+        // step 4. build ISO timestamp from date + time
+        const timeRequested = new Date(`${values.date}T${values.time}:00`).toISOString()
 
         // step 5. guest count will pretty much be quantity of gyro bar
         const guestCount = values.guestCount

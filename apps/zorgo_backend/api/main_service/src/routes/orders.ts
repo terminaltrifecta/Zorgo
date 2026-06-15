@@ -101,13 +101,8 @@ function normalizeEditedOrder(
 function toDbTimeRequested(
 	timeRequested: Order["time_requested"],
 	placedAt: Date,
-): string | null {
-	if (timeRequested == null) return null;
-	if (typeof timeRequested === "number") {
-		return orderTimeRequestedToDbTimestamptz(timeRequested, placedAt);
-	}
-	const asDate = new Date(timeRequested as string | Date);
-	return Number.isNaN(asDate.getTime()) ? null : asDate.toISOString();
+): string {
+	return orderTimeRequestedToDbTimestamptz(timeRequested, placedAt);
 }
 
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Resend } from "resend"
 import type { Redis } from "@upstash/redis"
 import { render } from "@react-email/render"
-import type { Order } from "../universal"
+import type { Franchise, Order } from "../universal"
 import { buildCateringConfirmUrl, getOrderComponentBreakdown } from "../universal/utils/cateringUtils"
 import { generateToken } from "./tokenUtils"
 import { generateCateringOrderPdf } from "./cateringPdf"
@@ -14,18 +14,18 @@ const THIRTY_DAYS_SECONDS = 30 * 24 * 60 * 60
 
 export async function sendCateringOrderEmails(
   order: Order,
-  franchiseId: number,
-  deps: { redis: Redis; supabase: SupabaseClient; resend: Resend; siteUrl: string; fromAddress: string },
+  franchise: Franchise,
+  deps: { redis: Redis; supabase: SupabaseClient; resend: Resend; siteUrl: string },
 ): Promise<void> {
-  const { redis, supabase, resend, siteUrl, fromAddress } = deps
+  const { redis, supabase, resend, siteUrl } = deps
 
-  const [{ data: cateringConfig }, { data: franchise }, { data: branding }] = await Promise.all([
-    supabase.from("franchise_catering_config").select("notification_email").eq("franchise_id", franchiseId).single(),
-    supabase.from("franchises").select("*").eq("franchise_id", franchiseId).single(),
-    supabase.from("franchise_branding").select("primary_color").eq("franchise_id", franchiseId).single(),
-  ])
+  const { data: branding } = await supabase
+    .from("franchise_branding")
+    .select("primary_color")
+    .eq("franchise_id", franchise.franchise_id)
+    .single();
 
-  const notificationEmail = cateringConfig?.notification_email
+  const notificationEmail = "clawsorgo@gmail.com" // temporarily hardcoded: move to be from skill config.
   const franchiseName = franchise?.name ?? "Restaurant"
   const primaryColor = branding?.primary_color ?? "#1c1917"
 
@@ -42,23 +42,23 @@ export async function sendCateringOrderEmails(
         generateCateringOrderPdf(order, franchise, components),
       ]).then(([html, pdfBuffer]) =>
         resend.emails.send({
-          from: fromAddress,
+          from: "confirmation@zorgotech.com",
           to: notificationEmail,
-          subject: `New Catering Request — #CAT-${order.order_id}`,
+          subject: `New Catering Request — #${order.order_code ?? order.order_id.toString()}`,
           html,
           attachments: [{ filename: `catering-brief-${order.order_id}.pdf`, content: pdfBuffer }],
         })
       )
     )
   } else {
-    console.warn(`[sendCateringOrderEmails] No notification_email for franchise ${franchiseId} — skipping franchise email`)
+    console.warn(`[sendCateringOrderEmails] No notification_email for franchise ${franchise.franchise_id} — skipping franchise email`)
   }
 
   if (order.customer.email) {
     sends.push(
       render(CustomerCateringRequestEmail({ franchiseName, primaryColor, order })).then(html =>
         resend.emails.send({
-          from: fromAddress,
+          from: "confirmation@zorgotech.com",
           to: order.customer.email!,
           subject: `Your Catering Request — #${order.order_code ?? order.order_id.toString()}`,
           html,

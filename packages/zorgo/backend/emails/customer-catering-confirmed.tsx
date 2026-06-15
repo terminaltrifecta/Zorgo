@@ -65,7 +65,7 @@ export function CustomerCateringConfirmedEmail({
 				{time_requested ? (
 					<EmailRow
 						label="Event Date"
-						value={`${format(new Date(time_requested * 1000), "EEEE, MMMM d, yyyy")} at ${format(new Date(time_requested * 1000), "h:mm a")}`}
+						value={`${format(new Date(time_requested), "EEEE, MMMM d, yyyy")} at ${format(new Date(time_requested), "h:mm a")}`}
 					/>
 				) : null}
 				{guestCount > 0 ? (

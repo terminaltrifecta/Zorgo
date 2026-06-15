@@ -48,11 +48,11 @@ interface CartState {
 	setOrderType: (type_id: number) => void;
 	setTableNumber: (n: number | undefined) => void;
 
-	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (unix sec), and optional delivery line. */
+	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (ISO string), and optional delivery line. */
 	applyCateringPreflight: (input: {
 		type_id: number;
 		location_id: number;
-		time_requested: number;
+		time_requested: string;
 		delivery_address?: string;
 	}) => void;
 
@@ -111,7 +111,7 @@ const useCartStore = create<CartState>()(
 
 				workingOrder: {
 					time_placed: new Date(),
-					time_requested: 20,
+					time_requested: undefined,
 					customer: {
 						first_name: "",
 						last_name: "",
@@ -292,7 +292,7 @@ const useCartStore = create<CartState>()(
 
 				clearCateringSchedule: () =>
 					set((state) => {
-						state.workingOrder.time_requested = 20;
+						state.workingOrder.time_requested = undefined;
 					}),
 
 				setDeliveryFee: (feeCents: number) =>
@@ -323,7 +323,7 @@ const useCartStore = create<CartState>()(
 							items: [],
 							promo_code: undefined,
 							type_id: 1,
-							time_requested: 20,
+							time_requested: undefined,
 							delivery_address: undefined,
 							table_number: undefined,
 						},
@@ -456,7 +456,7 @@ const useCartStore = create<CartState>()(
 								order_status: 1, // preparing
 							};
 							// Ignore order's time_requested from DB; use sensible default for link flow
-							state.workingOrder.time_requested = 20;
+							state.workingOrder.time_requested = undefined;
 
 							if (!promotion_id) return;
 
