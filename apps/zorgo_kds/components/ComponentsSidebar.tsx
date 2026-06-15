@@ -99,17 +99,19 @@ export default function ComponentsSidebar({ orders, completed, recentlyAddedName
 					return (
 						<div
 							key={component.id}
-							className={`flex flex-col px-4 py-3 rounded-xl border bg-lighterBg transition-all ${
-								isRecent ? 'border-dashed border-white/20' : ''
+							className={`relative flex flex-col overflow-hidden pl-5 pr-4 py-3 rounded-xl border bg-lighterBg transition-all ${
+								isRecent ? 'border-dashed border-white/20' : 'border-white/5'
 							}`}
-							style={isRecent ? undefined : color.border}
 						>
-							<div className="flex justify-between items-center w-full">
-								<span className="font-semibold" style={color.text}>{component.name}</span>
-								<span className="font-bold tabular-nums" style={color.text}>x{Number(quantity.toFixed(2))}</span>
+							{/* Soft, on-brand color placement: whisper-thin row wash + a floating accent capsule. */}
+							<div aria-hidden className="absolute inset-0 pointer-events-none" style={color.tint} />
+							<div aria-hidden className="absolute left-2 top-2.5 bottom-2.5 w-1 rounded-full pointer-events-none" style={color.bar} />
+							<div className="relative flex justify-between items-center w-full">
+								<span className="font-semibold text-white/90">{component.name}</span>
+								<span className="font-bold tabular-nums text-white/70">x{Number(quantity.toFixed(2))}</span>
 							</div>
 							{stockText ? (
-								<div className={`text-xs mt-1 font-medium ${stockColorClass}`}>{stockText}</div>
+								<div className={`relative text-xs mt-1 font-medium ${stockColorClass}`}>{stockText}</div>
 							) : null}
 						</div>
 					);
