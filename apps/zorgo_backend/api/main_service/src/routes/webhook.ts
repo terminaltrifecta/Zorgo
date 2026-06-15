@@ -9,10 +9,14 @@ import {
 } from "../../lib/utils";
 import {
 	CHARGE_STATUSES,
+	getFranchiseForLocation,
 	getOrder,
 	ORDER_STORE_CONSTANTS,
 } from "@zorgo/universal";
-import { trackServerInteraction, sendCateringOrderEmails } from "@zorgo/backend";
+import {
+	trackServerInteraction,
+	sendCateringOrderEmails,
+} from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 
@@ -221,15 +225,23 @@ async function handleSetupIntentSucceeded(event: Stripe.Event) {
 	);
 
 	const order = await getOrder(orderId, supabase);
-	if (order?.is_catering && order.franchise_id) {
-		sendCateringOrderEmails(order, order.franchise_id, {
+
+	if (order?.is_catering) {
+		
+		const franchise = await getFranchiseForLocation(
+			order.location_id,
+			supabase,
+		);
+
+		sendCateringOrderEmails(order, franchise, {
 			redis,
 			supabase,
 			resend,
 			siteUrl: process.env.ZORGO_SITE_URL!,
-			fromAddress: process.env.CATERING_FROM_EMAIL!,
-		}).catch(err => console.error("[sendCateringOrderEmails]", err.message));
+		}).catch((err) => console.error("[sendCateringOrderEmails]", err.message));
+
 	}
+
 }
 
 // OPTIONS handler for CORS

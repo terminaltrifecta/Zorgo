@@ -443,7 +443,7 @@ export interface Order {
 	method_id: number; // kiosk, pos, etc
 	type_id: number; // delivery, pickup, dine-in
 	time_placed: Date; // Unix timestamp
-	time_requested?: number;
+	time_requested?: string;
 	items: OrderItem[];
 	order_status: number;
 	is_catering?: boolean;

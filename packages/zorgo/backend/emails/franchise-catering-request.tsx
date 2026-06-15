@@ -78,10 +78,10 @@ export function FranchiseCateringRequestEmail({
       <EmailSection label="Order Details">
         <EmailRow label="Order #" value={`#CAT-${order_id}`} />
         {time_requested ? (
-          <EmailRow label="Event Date" value={format(new Date(time_requested * 1000), "EEEE, MMMM d, yyyy")} />
+          <EmailRow label="Event Date" value={format(new Date(time_requested), "EEEE, MMMM d, yyyy")} />
         ) : null}
         {time_requested ? (
-          <EmailRow label="Time" value={format(new Date(time_requested * 1000), "h:mm a")} />
+          <EmailRow label="Time" value={format(new Date(time_requested), "h:mm a")} />
         ) : null}
         {guestCount > 0 ? (
           <EmailRow label="Headcount" value={`${guestCount} guests`} />

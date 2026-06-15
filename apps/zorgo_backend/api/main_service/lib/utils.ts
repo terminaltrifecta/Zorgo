@@ -197,64 +197,23 @@ export const createCustomer = async (
 	return customerResult.customer_id;
 };
 
-/**
- * Cart/website send prep lead time in minutes (e.g. 20, 30, 45). A true scheduled
- * pickup time is sent as Unix epoch seconds (values well above any minute count).
- */
-const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
 
-// this is a temporary slop function
-// to get rid of the 7 pm error on all
-// new orders. i know its bad but its just
-// so they stop shitting their pants complaining
 export function orderTimeRequestedToDbTimestamptz(
-	timeRequested: number | string | Date | undefined | null,
+	timeRequested: string | Date | undefined | null,
 	placedAt: Date,
-): string | null {
-	if (timeRequested == null || timeRequested === 0) {
-		return null;
-	}
-
+): string {
 	if (timeRequested instanceof Date) {
 		return Number.isNaN(timeRequested.getTime())
-			? null
+			? addMinutes(placedAt, 20).toISOString()
 			: timeRequested.toISOString();
 	}
 
-	if (typeof timeRequested === "string") {
-		const trimmed = timeRequested.trim();
-		if (!trimmed || trimmed === "0") return null;
-
-		const numericValue = Number(trimmed);
-		if (Number.isFinite(numericValue)) {
-			timeRequested = numericValue;
-		} else {
-			const parsedDate = new Date(trimmed);
-			return Number.isNaN(parsedDate.getTime())
-				? null
-				: parsedDate.toISOString();
-		}
+	if (timeRequested) {
+		const parsed = new Date(timeRequested);
+		if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
 	}
 
-	if (!Number.isFinite(timeRequested)) {
-		return null;
-	}
-
-	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
-		const requestedDate = new Date(timeRequested * 1000);
-		return Number.isNaN(requestedDate.getTime())
-			? null
-			: requestedDate.toISOString();
-	}
-
-	if (timeRequested <= 0) {
-		return null;
-	}
-
-	const requestedDate = addMinutes(placedAt, timeRequested);
-	return Number.isNaN(requestedDate.getTime())
-		? null
-		: requestedDate.toISOString();
+	return addMinutes(placedAt, 20).toISOString();
 }
 
 const ORDER_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";

@@ -80,11 +80,11 @@ function CateringOrderDocument({ order, franchise, components }: Props) {
 					? r(View, null,
 						r(View, { style: styles.row },
 							r(Text, { style: styles.label }, "Date"),
-							r(Text, null, format(new Date(time_requested * 1000), "MMMM d, yyyy")),
+							r(Text, null, format(new Date(time_requested), "MMMM d, yyyy")),
 						),
 						r(View, { style: styles.row },
 							r(Text, { style: styles.label }, "Time"),
-							r(Text, null, format(new Date(time_requested * 1000), "h:mm a")),
+							r(Text, null, format(new Date(time_requested), "h:mm a")),
 						),
 					)
 					: null,

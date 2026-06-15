@@ -14,7 +14,7 @@ export interface CateringBriefEmailProps {
 }
 
 function OrderCard({ order }: { order: Order }) {
-  const timeRequested = new Date(order.time_requested! * 1000)
+  const timeRequested = new Date(order.time_requested!)
   const dateLabel = format(timeRequested, "EEEE, MMM d 'at' h:mm a")
   const customerName =
     [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" ") || "Unknown"
