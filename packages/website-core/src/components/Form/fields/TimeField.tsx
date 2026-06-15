@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react"
 import { z } from "zod"
 import TextField from "./TextField"
-import { FieldSchema } from "../interfaces"
+import { FieldSchema } from "../types"
 import { format, isValid, parse, isBefore, isAfter, addHours } from "date-fns"
 import { fromZonedTime, toZonedTime } from "date-fns-tz"
 import useFormValues from "../hooks/useFormValues"

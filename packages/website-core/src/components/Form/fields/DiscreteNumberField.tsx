@@ -1,7 +1,7 @@
 // Form/fields/DiscreteNumberField.tsx
 import { z } from "zod"
 import TextField from "./TextField"
-import { FieldSchema } from "../interfaces"
+import { FieldSchema } from "../types"
 
 
 

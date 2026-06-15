@@ -1,7 +1,7 @@
 // Form/fields/PhoneField.tsx
 import { z } from "zod"
 import TextField from "./TextField"
-import { FieldProps, FieldSchema } from "../interfaces"
+import { FieldProps, FieldSchema } from "../types"
 
 
 function validatePhone(v: string): string | null {

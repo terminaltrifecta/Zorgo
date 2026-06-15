@@ -41,12 +41,11 @@ export type {
 	CheckoutTone,
 	CheckoutToneStyles,
 } from "./components/checkout/checkoutToneStyles";
-export { isLocationClosed } from "./utils/menuUtils";
 export { PaymentPage, type PaymentPageProps } from "./components/payment";
 export { PaymentProcessedPage } from "./components/payment/PaymentProcessedPage";
 
 export { useCart } from "./hooks/useCart";
-export { useMenu, useGetCateringMenu } from "./hooks/useMenu";
+export { useMenu } from "./hooks/useMenu";
 export { useCateringConfig } from "./hooks/useCateringConfig";
 export { useLocation } from "./hooks/useLocation";
 export { usePayment } from "./hooks/usePayment";
@@ -66,20 +65,6 @@ export {
 	type CateringPreflightModalProps,
 	type DeliveryAddressFieldProps,
 } from "./components/catering";
-export {
-	getCateringCheckoutEligibility,
-	isCateringFulfillmentComplete,
-	isLocationOrderingBlockedAt,
-	minScheduledDatetimeLocalForNotice,
-	timeMeetsMinimumNotice,
-	validateCateringPreflight,
-	ORDER_TYPE_DELIVERY,
-	ORDER_TYPE_TAKEOUT,
-	SCHEDULED_TIME_REQUESTED_MIN_UNIX_SECONDS,
-	type LocationClosure,
-	type LocationOrderingBlockedOptions,
-	type LocationOrderingKind,
-} from "@zorgo";
 
 export {
 	calculateItemPrice,

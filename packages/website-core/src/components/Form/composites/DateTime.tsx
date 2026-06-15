@@ -1,6 +1,6 @@
 // Form/composites/DateTime.tsx
 import { z } from "zod"
-import { FieldSchema } from "../interfaces"
+import { FieldSchema } from "../types"
 import DateField from "../fields/DateField"
 import TimeField, { TimeSpan } from "../fields/TimeField"
 import useField from "../hooks/useField"

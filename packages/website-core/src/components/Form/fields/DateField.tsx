@@ -1,7 +1,7 @@
 // Form/fields/DateField.tsx
 import { z } from "zod"
 import TextField from "./TextField"
-import { FieldSchema } from "../interfaces"
+import { FieldSchema } from "../types"
 import { format, isValid, parse, isBefore, isAfter, addHours, startOfDay } from "date-fns"
 
 const ISO_DATE = "yyyy-MM-dd"

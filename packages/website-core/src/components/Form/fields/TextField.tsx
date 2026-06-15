@@ -1,7 +1,7 @@
 // Form/fields/TextField.tsx
 import { z } from "zod"
-import { TextFieldSchema, TextFieldInput } from "../interfaces"
-import FieldLabel from "../primitives/FieldLabel"
+import { TextFieldSchema, TextFieldInput } from "../types"
+import FieldLabel from "./FieldLabel"
 import FieldError from "../components/FieldError"
 import useField from "../hooks/useField"
 import useRegisterField from "../hooks/useRegisterField"

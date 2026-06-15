@@ -5,7 +5,7 @@ import { FieldLabel, useField, useRegisterField } from "..";
 import ConditionalRenderer from "../composites/ConditionalRenderer";
 import FieldError from "../components/FieldError";
 import TextField from "./TextField";
-import { TextFieldSchema } from "../interfaces";
+import { TextFieldSchema } from "../types";
 import { z } from "zod";
 
 

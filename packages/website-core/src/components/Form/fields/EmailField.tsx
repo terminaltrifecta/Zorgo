@@ -1,6 +1,6 @@
 import { z } from "zod"
 import TextField from "./TextField"
-import { FieldSchema } from "../interfaces"
+import { FieldSchema } from "../types"
 
 function validateEmail(v: string): string | null {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())

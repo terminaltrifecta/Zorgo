@@ -2,10 +2,7 @@
 import { RefObject } from "react"
 import { z } from "zod"
 
-// ─── Field schema ──────────────────────────────────────────────────────────────
-// z.default() handles prop defaults at runtime.
-// z.infer<> gives you the TypeScript type for free — no separate interface needed.
-
+// every field extends field schema
 export const FieldSchema = z.object({
     inputType: z.enum(["text", "number", "date", "time"]).default("text"),
     fieldId: z.string(),
@@ -29,6 +26,7 @@ export type FieldProps<T = unknown> = Omit<z.infer<typeof FieldSchema>, "initial
     initialValue?: T
 }
 
+// number field
 export const NumberFieldSchema = FieldSchema.extend({
     min: z.number().optional(),
     max: z.number().optional(),
@@ -36,14 +34,15 @@ export const NumberFieldSchema = FieldSchema.extend({
 })
 export type NumberFieldProps = z.infer<typeof NumberFieldSchema>
 
+// time field
 export const TimeFieldSchema = FieldSchema.extend({
     min: z.string().optional(),
     max: z.string().default("23:59"),
 })
 export type TimeFieldProps = z.infer<typeof TimeFieldSchema>
 
-// Form/interfaces.ts
 
+// text field
 export const TextFieldSchema = FieldSchema.extend({
     maxLength: z.number().default(256),
     validate: z.any(),
@@ -52,6 +51,16 @@ export const TextFieldSchema = FieldSchema.extend({
     max: z.string().optional(),
 })
 
+
+export type TextFieldProps = z.infer<typeof TextFieldSchema>
+
+// fieldId omitted from the parsed type since it's always passed explicitly
+export type TextFieldInput = Partial<z.infer<typeof TextFieldSchema>> & {
+    fieldId: string
+    inputRef?: RefObject<HTMLInputElement | null>
+}
+
+// clickable field
 export const ClickableSchema = FieldSchema.extend({
     minSelections: z.number().default(1),
     maxSelections: z.union([z.number(), z.literal(Infinity)]).default(1),
@@ -63,7 +72,6 @@ export const ClickableSchema = FieldSchema.extend({
         sublabel: z.string().optional(),
         disabled: z.boolean().optional().default(false),  // optional() before default()
     })).min(1),
-    // mirrors the className pattern from FieldSchema
     optionClassName: z.string().default(
         "flex items-center gap-3 px-4 py-3 rounded-lg border border-stone-200 cursor-pointer select-none transition-colors duration-150 hover:border-stone-300"
     ),
@@ -79,12 +87,4 @@ export const ClickableSchema = FieldSchema.extend({
 export type ClickableInput = Partial<z.infer<typeof ClickableSchema>> & {
     fieldId: string
     options: z.infer<typeof ClickableSchema>["options"]
-}
-
-export type TextFieldProps = z.infer<typeof TextFieldSchema>
-
-// fieldId omitted from the parsed type since it's always passed explicitly
-export type TextFieldInput = Partial<z.infer<typeof TextFieldSchema>> & {
-    fieldId: string
-    inputRef?: RefObject<HTMLInputElement | null>
 }

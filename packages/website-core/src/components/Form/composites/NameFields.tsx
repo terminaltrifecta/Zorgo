@@ -1,7 +1,7 @@
 // Form/composites/NameFields.tsx
 import { z } from "zod"
 import TextField from "../fields/TextField"
-import { TextFieldSchema } from "../interfaces"
+import { TextFieldSchema } from "../types"
 
 
 const NameFieldsSchema = TextFieldSchema.extend({

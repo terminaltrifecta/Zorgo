@@ -13,12 +13,10 @@ export function getCurrentTimeString(now = new Date()) {
     return `${padTime(now.getHours())}:${padTime(now.getMinutes())}`
 }
 
-
 export function fmt(cents: number) {
     return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })
 }
 
-/** Unwrap single-select ClickableField values so conditions can use scalar comparisons. */
 export function normalizeConditionValues(values: Record<string, unknown>): Record<string, unknown> {
     const normalized: Record<string, unknown> = {}
 

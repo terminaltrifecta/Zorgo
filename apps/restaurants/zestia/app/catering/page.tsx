@@ -1,11 +1,9 @@
 "use client";
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
-import InquiryForm from "@/components/InquiryForm"
-import { CartStore, LocationStore } from "@zorgo/universal/store"
+import { LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
-import TextField from "@/components/Form/fields/TextField"
 import { OrderItem, RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
 import { GYRO_BAR_BASE_ITEM_ID, GYRO_BAR_PRICE_CENTS, GYRO_BAR_ITEM_ID, GYRO_BAR_CATEGORY_ID } from "@zorgo-website-core/src/hooks/useMenu";
@@ -20,6 +18,7 @@ import {
     NameFields,
     PhoneField,
     Header,
+    TextField,
     SectionLabel,
     DateTime,
     ConditionalRenderer,
@@ -28,8 +27,8 @@ import {
     ClickableField,
     SubmitButton,
     EmailField,
-} from "@/components/Form";
-import PerPersonSummary from "@/components/Form/components/PricePreview";
+    PricePreview
+} from "@zorgo-website-core/src/components/Form";
 
 // shape of phone
 interface CateringFormValues {
@@ -295,7 +294,7 @@ export default function Catering() {
                         />
                     ))}
 
-                <PerPersonSummary
+                <PricePreview
                     items={[
                         {
                             id: GYRO_BAR_BASE_ITEM_ID.toString(),
