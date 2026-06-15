@@ -356,7 +356,7 @@ function ReceiptItem({
 	// all removed components
 	const removals =
 		item.components
-			?.filter((comp) => comp.is_base && comp.quantity_servings === 0)
+			?.filter((comp) => comp.quantity_servings === 0)
 			.map((comp) => comp.name) || [];
 
 	// adds up all the prices of the item and its selections

@@ -257,7 +257,7 @@ export const InteractionSchema = z
 export type Interaction = z.infer<typeof InteractionSchema>;
 
 // =================================================================
-// Metrics
+// Metrics and backend
 // =================================================================
 export * from "./metricSchemas";
 export * from "./diagnosticSchemas";
@@ -276,6 +276,25 @@ export const TableSchema = z.object({
 	w: z.number(),
 	h: z.number(),
 });
+
+export const MonthlyReportReturnSchema = z.object({
+	salesCount: z.number().int().nonnegative(),
+	grossRevenue: z.number().int().nonnegative(),
+	totalRevenue: z.number().int().nonnegative(),
+	totalRefunds: z.number().int().nonnegative(),
+	totalDiscounts: z.number().int().nonnegative(),
+	totalTips: z.number().int().nonnegative(),
+	netRevenue: z.number().int(),
+})
+
+export type MonthlyReportData = z.infer<typeof MonthlyReportReturnSchema> & {
+	month: number; // 0-indexed
+	year: number;
+	locationName?: string;
+}
+
+
+
 
 export type Table = z.infer<typeof TableSchema> & { available?: boolean };
 

@@ -2,8 +2,10 @@ import { create } from "zustand";
 import {
   PrintJob,
   DrawerReportData,
+  MonthlyReportData,
   PrintOrderRequest,
   PrintDrawerReportRequest,
+  PrintMonthlyReportRequest,
   PrinterActionRequest,
 } from "../../universal/interfaces";
 import type { RefObject } from "react";
@@ -124,7 +126,7 @@ export interface PrintState {
 
   updateJob: (jobId: string, propertyPath: string[], newVal: unknown) => void;
 
-  requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) => void;
+  requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) => void;
 
 }
 
@@ -343,7 +345,7 @@ const usePrintStore = create<PrintState>()(
         });
       },
 
-      requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) => {
+      requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) => {
         get().processor.enqueue(request);
 
       },
@@ -395,7 +397,7 @@ const usePrintStore = create<PrintState>()(
 
 // --- Exported hooks and actions ---
 
-export const requestPrintJob = (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) =>
+export const requestPrintJob = (request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) =>
   usePrintStore.getState().requestPrinterJob(request);
 
 export function autoPrintOrder(order: Order) {
@@ -443,6 +445,14 @@ export function printDrawerReport(drawerReport: DrawerReportData) {
       source: "manual",
     }
   )
+}
+
+export function printMonthlyReport(report: MonthlyReportData) {
+  usePrintStore.getState().requestPrinterJob({
+    requestType: "PrintMonthlyReportRequest",
+    report,
+    source: "manual",
+  });
 }
 
 export function openRegister() {

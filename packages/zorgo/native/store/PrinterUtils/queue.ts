@@ -1,6 +1,6 @@
 import { PrinterStore } from "..";
 import { PrinterActionRequest, PrintJob } from "../../../universal/interfaces";
-import { Order, PrintOrderRequest, PrintDrawerReportRequest } from "../../../universal/interfaces";
+import { Order, PrintOrderRequest, PrintDrawerReportRequest, PrintMonthlyReportRequest } from "../../../universal/interfaces";
 import { Printer as PrinterDevice } from "./Printer";
 import ReceiptStore from "../../../universal/store/ReceiptStore";
 import { ReceiptConfig, ReceiptConfigSchema } from "../../../universal/schemas";
@@ -41,7 +41,7 @@ export class PrintProcessor {
    * @param request Object to be processed through all connected printers.
    * @description Transforms request into one or more jobs to be printed, or executed by printers.
    */
-  enqueue(request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) {
+  enqueue(request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) {
 
     // create a job object
     const jobs = this.buildJob(request);
@@ -58,7 +58,7 @@ export class PrintProcessor {
   }
 
   // returns array of jobs based on request conditions
-  private buildJob(request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest): PrintJob[] {
+  private buildJob(request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest): PrintJob[] {
     console.log("queue.ts: buildJob", request);
 
     // step 1. get available printers
@@ -93,6 +93,9 @@ export class PrintProcessor {
         );
         break;
       case "PrintDrawerReportRequest":
+        targetPrinters = targetPrinters.filter((p) => p.info.receiptType.value !== "kitchen");
+        break;
+      case "PrintMonthlyReportRequest":
         targetPrinters = targetPrinters.filter((p) => p.info.receiptType.value !== "kitchen");
         break;
       case "PrinterActionRequest":
@@ -159,6 +162,16 @@ export class PrintProcessor {
           break;
         }
         case "PrintDrawerReportRequest":
+          jobs.push({
+            id: createPrintJobId(),
+            data: { ...request },
+            targetPrinterId: printer.id,
+            attempt: 0,
+            status: "pending",
+            error: null,
+          });
+          break;
+        case "PrintMonthlyReportRequest":
           jobs.push({
             id: createPrintJobId(),
             data: { ...request },

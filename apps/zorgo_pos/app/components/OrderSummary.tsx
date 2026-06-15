@@ -15,7 +15,11 @@ import {
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import { format, addMinutes, isToday } from "date-fns";
-import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../hooks/useOrderFilters";
+import {
+	isOrderCancelled,
+	isOrderCompleted,
+	isOrderPaid,
+} from "../hooks/useOrderFilters";
 import { twMerge } from "tailwind-merge";
 import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
@@ -44,7 +48,7 @@ function OrderSummaryItem({
 			<View className="flex-[4]">
 				<Text className="text-base md:text-xl font-semibold text-white">{item.name}</Text>
 
-				<View>
+				<View className="gap-2 ml-2 mt-2">
 					{/* selections */}
 					{item.selections?.map((ruleSelection, ruleSelectionIndex) => {
 						const ruleString = ruleSelection.selections
@@ -53,11 +57,11 @@ function OrderSummaryItem({
 						return (
 							<View key={ruleSelectionIndex}>
 								<View className="flex-row justify-between">
-									<Text className="text-base md:text-xl font-semibold text-white opacity-75">
+									<Text className="md:text-xl font-semibold text-white">
 										{ruleSelection.group_name}:{" "}
-									</Text>
-									<Text className="text-base md:text-xl font-semibold text-white opacity-50">
-										{ruleString}
+										<Text className="md:text-xl text-white font-normal opacity-50">
+											{ruleString}
+										</Text>
 									</Text>
 								</View>
 							</View>
@@ -67,11 +71,11 @@ function OrderSummaryItem({
 					{/* removed components */}
 					{removedComponents.length > 0 && (
 						<View>
-							<Text className="text-base md:text-xl font-semibold text-white opacity-75">
+							<Text className="md:text-xl font-semibold text-white">
 								Removed Ingredients:{" "}
-							</Text>
-							<Text className="text-base md:text-xl font-semibold text-white opacity-50">
-								{removedComponents.map((c) => c.name).join(", ")}
+								<Text className="md:text-xl text-white font-normal opacity-50">
+									{removedComponents.map((c) => c.name).join(", ")}
+								</Text>
 							</Text>
 						</View>
 					)}
@@ -182,7 +186,8 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 					</View>
 
 					<Text className="text-white text-base md:text-xl opacity-75">
-						#{order.order_code ?? order.order_id} {order.type_id === 1 ? "Dine In" : "To Go"}
+						#{order.order_code ?? order.order_id}{" "}
+						{order.type_id === 1 ? "Dine In" : "To Go"}
 					</Text>
 
 					{isUnpaid && !isHistorical && (

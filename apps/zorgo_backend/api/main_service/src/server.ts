@@ -49,6 +49,9 @@ import { ZodError } from "zod";
 import customersRoute from "./routes/customers";
 import { devMiddleware } from "./middleware/dev";
 import distanceMatrixRoute from "./routes/distance-matrix";
+import getMonthlyReportRoute from "./routes/getMonthlyReport";
+import cateringRoute from "./routes/catering";
+
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
 // Middleware
@@ -120,6 +123,7 @@ app.get("/", (req, res) => {
 			"/device-auth/*",
 			"/diagnostics/*",
 			"/pos-payment-failures",
+			"/get-monthly-report",
 		],
 	});
 });
@@ -143,11 +147,13 @@ app.use("/pos-payment-failures", authMiddleware, posPaymentFailuresRoute);
 app.use("/customers", authMiddleware, customersRoute);
 app.use("/diagnostics", diagnosticsRoute);
 app.use("/distance-matrix", distanceMatrixRoute);
+app.use("/get-monthly-report", authMiddleware, getMonthlyReportRoute);
 // dev only routes
 app.use("/dev/test-message-run", devMiddleware, testRunRoute);
 app.use("/dev/send-test-sms", devMiddleware, sendTestSmsRoute);
 
 // Public API Routes
+app.use("/catering", cateringRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
 app.use("/s", resolveSlugRoute);
@@ -189,6 +195,7 @@ app.use((req, res) => {
 			"/diagnostics/*",
 			"/pos-payment-failures",
 			"/distance-matrix",
+			"/get-monthly-report",
 		],
 	});
 });
