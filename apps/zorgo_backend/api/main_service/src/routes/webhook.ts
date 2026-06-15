@@ -1,6 +1,6 @@
 import express from "express";
 import Stripe from "stripe";
-import { supabase } from "../../lib/clients";
+import { supabase, redis, resend } from "../../lib/clients";
 import {
 	updateChargeStatus,
 	sendOrderConfirmation,
@@ -12,7 +12,7 @@ import {
 	getOrder,
 	ORDER_STORE_CONSTANTS,
 } from "@zorgo/universal";
-import { trackServerInteraction } from "@zorgo/backend";
+import { trackServerInteraction, sendCateringOrderEmails } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 
@@ -135,7 +135,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 
 		// 3. Send confirmation email
 		const order = await getOrder(orderId, supabase);
-		if (order) {
+		if (order && !order.is_catering) {
 			await sendOrderConfirmation({ order, charge, orderId });
 		}
 
@@ -219,6 +219,17 @@ async function handleSetupIntentSucceeded(event: Stripe.Event) {
 	console.log(
 		`[CATERING] SetupIntent ${setupIntent.id} confirmed for order ${orderId}, charge ${chargeId} → payment_queued`,
 	);
+
+	const order = await getOrder(orderId, supabase);
+	if (order?.is_catering && order.franchise_id) {
+		sendCateringOrderEmails(order, order.franchise_id, {
+			redis,
+			supabase,
+			resend,
+			siteUrl: process.env.ZORGO_SITE_URL!,
+			fromAddress: process.env.CATERING_FROM_EMAIL!,
+		}).catch(err => console.error("[sendCateringOrderEmails]", err.message));
+	}
 }
 
 // OPTIONS handler for CORS

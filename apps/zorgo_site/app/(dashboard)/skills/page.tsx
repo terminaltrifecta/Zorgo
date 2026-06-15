@@ -4,6 +4,7 @@ import { LocationStore, AgentSkillConfigStore } from "@zorgo";
 import { Switch } from "@headlessui/react";
 import { Bot, Settings2 } from "lucide-react";
 import { Bell } from "iconoir-react";
+import { openSkillConfigModal } from "@/components/ModalMounter";
 
 export default function SkillsPage() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
@@ -152,6 +153,7 @@ export default function SkillsPage() {
 
 									<button
 										type="button"
+										onClick={() => openSkillConfigModal(skill.id, skill.name)}
 										className="p-2 rounded-full text-white/80 hover:bg-white hover:text-primaryBg transition-colors"
 									>
 										<Settings2 className="w-4 h-4" />

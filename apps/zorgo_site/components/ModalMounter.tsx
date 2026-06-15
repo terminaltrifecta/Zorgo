@@ -25,6 +25,7 @@ import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/componen
 import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthDetailModal";
 import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
+import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
 import { ConfirmationModalProps } from "@zorgo/universal/types/props";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +60,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     SYSTEM_ERROR_MODAL: SystemErrorModal,
     DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
     DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
+    SKILL_CONFIG_MODAL: SkillConfigModal,
 };
 
 export function openItemModal(
@@ -171,6 +173,13 @@ export function openOrderPreviewModal(order: Order) {
     useModalStore.getState().openModal({
         type: "ORDER_PREVIEW_MODAL",
         props: { order },
+    });
+}
+
+export function openSkillConfigModal(skillId: string, skillName: string) {
+    useModalStore.getState().openModal({
+        type: "SKILL_CONFIG_MODAL",
+        props: { skillId, skillName },
     });
 }
 
