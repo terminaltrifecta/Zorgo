@@ -28,8 +28,8 @@ const ARMED_GROW_S = 0.22;
 // Continuous rotation wiggle while the ticket is armed — runs through the grow and the whole
 // time the card stays enlarged (not a one-shot burst). Small amplitude + fast period = a steady
 // low buzz. SHAKE_DEG = how far it rocks each way, SHAKE_DURATION_S = how fast each swing.
-const SHAKE_DEG = 0.5;
-const SHAKE_DURATION_S = 0.05;
+const SHAKE_DEG = 0.2;
+const SHAKE_DURATION_S = 0.1;
 const CARD_EASE = [0.16, 1, 0.3, 1] as const;
 const BUMP_HALO_CLASS =
   'absolute -inset-2 rounded-[1.15rem] bg-emerald-400/20 blur-lg pointer-events-none';
