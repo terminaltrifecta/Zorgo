@@ -2,7 +2,7 @@
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import InquiryForm from "@/components/InquiryForm"
-import { CartStore } from "@zorgo/universal/store"
+import { CartStore, LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
 import TextField from "@/components/Form/fields/TextField"
@@ -132,7 +132,13 @@ export default function Catering() {
             time_requested: timeRequested,
         })
 
-        // 5. navigate — CustomerForm will be pre-filled from step 1
+        // need to add this to the form
+        const cateringLocation = LocationStore.getState().locations.find(l => l.location_id === 21)
+        if (cateringLocation) {
+            LocationStore.getState().setSelectedLocation(cateringLocation)
+        }
+
+        // 6. navigate — CustomerForm will be pre-filled from step 1
         router.push("/cart")
     }
 

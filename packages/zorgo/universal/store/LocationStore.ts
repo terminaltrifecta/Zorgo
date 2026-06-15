@@ -1,7 +1,11 @@
 import { create } from "zustand";
 import { User, SupabaseClient } from "@supabase/supabase-js";
 import { supabase, supabase as universalSupabase } from "../utils/supabase";
-import { DeviceRecord, Franchise, Location } from "../interfaces";
+import { DeviceRecord, Franchise, Location, LocationClosure } from "../interfaces";
+import {
+	fetchLocationClosuresForLocations,
+	isLocationOrderingBlockedAt,
+} from "../utils/locationOrderingAvailability";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
@@ -58,6 +62,13 @@ interface LocationState {
 	) => Promise<void>;
 	syncSelectedLocation: () => Promise<void>;
 
+	/** Rows from `location_closures` for current franchise locations (refetched with locations). */
+	locationClosures: LocationClosure[];
+	/** Selected location can accept standard orders at the current instant (weekly hours, force_close, closures). */
+	isOpen: boolean;
+	fetchLocationClosures: () => Promise<void>;
+	recomputeIsOpen: () => void;
+
 	getFranchises: () => Promise<void>;
 	getFranchiseFromApiKey: (apiKey: string) => Promise<void>; // used for websites
 
@@ -81,7 +92,31 @@ export const useLocationStore = create<LocationState>()(
 
 			forceClose: null,
 			locations: [],
+			locationClosures: [],
+			isOpen: false,
 			supabaseClient: universalSupabase,
+
+			fetchLocationClosures: async () => {
+				const locs = get().locations;
+				const ids = locs.map((l) => l.location_id);
+				const rows = await fetchLocationClosuresForLocations(get().supabaseClient, ids);
+				set({ locationClosures: rows });
+				get().recomputeIsOpen();
+			},
+
+			recomputeIsOpen: () => {
+				const sel = get().selectedLocation;
+				const closures = get().locationClosures;
+				if (!sel || sel.location_id === 0) {
+					set({ isOpen: false });
+					return;
+				}
+				const blocked = isLocationOrderingBlockedAt(new Date(), sel, closures, {
+					kind: "orders",
+					blockIfInPast: false,
+				});
+				set({ isOpen: !blocked });
+			},
 
 			setSupabaseClient: (client: SupabaseClient) => {
 				set({ supabaseClient: client });
@@ -130,6 +165,7 @@ export const useLocationStore = create<LocationState>()(
 				const franchiseId = get().franchiseId;
 				const user = get().user;
 
+				try {
 				// first prefer the authenticated user's permissions, including device-auth users
 				if (user) {
 					if (logLevel <= 1)
@@ -210,6 +246,9 @@ export const useLocationStore = create<LocationState>()(
 				console.warn("[LocationStore.fetchLocations] no context available, skipping");
 				set({ locations: [] });
 				return [];
+				} finally {
+					await get().fetchLocationClosures();
+				}
 			},
 
 			syncSelectedLocation: async () => {
@@ -226,6 +265,7 @@ export const useLocationStore = create<LocationState>()(
 						set({ selectedLocation: freshLocation });
 					}
 				}
+				get().recomputeIsOpen();
 			},
 
 			// requires locationId
@@ -371,6 +411,7 @@ export const useLocationStore = create<LocationState>()(
 						);
 					}
 					set({ franchiseId, selectedLocation: newLocation });
+					get().recomputeIsOpen();
 				} else {
 					set({ franchiseId });
 				}
@@ -387,6 +428,7 @@ export const useLocationStore = create<LocationState>()(
 					trackPosTelemetry("location", "selected_virtual_all", undefined, {
 						franchise_id: location.franchise_id,
 					});
+					get().recomputeIsOpen();
 					return;
 				}
 
@@ -417,6 +459,7 @@ export const useLocationStore = create<LocationState>()(
 					location_id: freshLocation.location_id,
 					franchise_id: freshLocation.franchise_id,
 				});
+				get().recomputeIsOpen();
 			},
 			// Update a location's details
 			updateLocation: async (
@@ -455,6 +498,7 @@ export const useLocationStore = create<LocationState>()(
 					set({ selectedLocation: { ...selectedLocation, ...data } });
 				}
 
+				get().recomputeIsOpen();
 				return data;
 			},
 
@@ -520,6 +564,7 @@ export const useLocationStore = create<LocationState>()(
 
 				// 4. Update local state
 				set({ locations: [...get().locations, newLocation] });
+				await get().fetchLocationClosures();
 				return newLocation;
 			},
 
@@ -573,6 +618,7 @@ export const useLocationStore = create<LocationState>()(
 					set({ selectedLocation: null });
 				}
 
+				await get().fetchLocationClosures();
 			},
 
 			grantPermission: async (

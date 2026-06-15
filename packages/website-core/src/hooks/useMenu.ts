@@ -11,7 +11,7 @@ export const GYRO_BAR_CATEGORY_ID = 231
 
 // useMenu.ts
 export const GYRO_BAR_BASE_ITEM_ID = 348   // was 498
-export const GYRO_BAR_ITEM_ID = 348   // was 542 — update once you have the real item_id
+export const GYRO_BAR_ITEM_ID = 386   // was 542 — update once you have the real item_id
 
 // a rule group ready for ClickableField
 export interface CateringRuleGroup {
