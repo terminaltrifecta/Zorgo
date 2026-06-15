@@ -155,6 +155,7 @@ export function CateringBriefEmail({
     >
       <EmailProse
         paragraphs={[
+          <>
             You have{" "}
             <strong style={{ color: "#1c1917" }}>
               {count} upcoming catering {count === 1 ? "order" : "orders"}
