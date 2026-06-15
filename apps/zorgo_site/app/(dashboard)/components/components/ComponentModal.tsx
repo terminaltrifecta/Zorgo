@@ -209,6 +209,42 @@ export function ComponentModal({ component }: { component?: Component }) {
 					</Combobox>
 				</div>
 
+				<div className="grid gap-2">
+					<div className={LABEL}>Measurement type</div>
+					<div className="grid grid-cols-2 gap-2">
+						{(["weight", "count"] as const).map((type) => (
+							<button
+								key={type}
+								type="button"
+								onClick={() => setWorkingData({ ...workingComponent, measurement_type: type })}
+								className={[
+									"rounded-xl border-2 py-3 text-sm font-medium capitalize transition-colors",
+									workingComponent.measurement_type === type
+										? "border-white bg-white text-primaryBg"
+										: "border-faintWhite bg-lighterBg text-white/60 hover:text-white",
+								].join(" ")}
+							>
+								{type}
+							</button>
+						))}
+					</div>
+				</div>
+
+				{workingComponent.measurement_type === "count" && (
+					<div className="grid gap-2">
+						<div className={LABEL}>Display unit</div>
+						<input
+							type="text"
+							placeholder='e.g. "pieces", "skewers", "portions"'
+							value={workingComponent.display_unit ?? ""}
+							onChange={(e) =>
+								setWorkingData({ ...workingComponent, display_unit: e.target.value || undefined })
+							}
+							className={FIELD}
+						/>
+					</div>
+				)}
+
 				<div className={`flex items-center justify-between ${PANEL}`}>
 					<div>
 						<p className="font-medium text-white">Prep ahead</p>

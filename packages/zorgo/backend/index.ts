@@ -48,3 +48,10 @@ export {
 	type UnitEstimate,
 	type ServingsEstimate,
 } from "./inventory/unitEstimator";
+
+export { FranchiseCateringRequestEmail, type FranchiseCateringRequestProps } from "./emails/franchise-catering-request";
+export { CustomerCateringRequestEmail, type CustomerCateringRequestProps } from "./emails/customer-catering-request";
+export { CustomerCateringConfirmedEmail, type CustomerCateringConfirmedProps } from "./emails/customer-catering-confirmed";
+export { CateringBriefEmail, type CateringBriefEmailProps } from "./emails/catering-brief";
+export { generateCateringOrderPdf } from "./cateringPdf";
+export { sendCateringOrderEmails, sendCateringConfirmedEmail } from "./backendCateringUtils";

@@ -5,9 +5,10 @@ import {
 	getOrder,
 	ORDER_STORE_CONSTANTS,
 } from "@zorgo/universal";
-import { supabase, redis } from "../../lib/clients";
+import { supabase, redis, resend } from "../../lib/clients";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { consumeToken } from "@zorgo/backend/tokenUtils";
+import { sendCateringConfirmedEmail } from "@zorgo/backend";
 
 const router = express.Router();
 
@@ -76,6 +77,13 @@ router.post("/confirm", async (req, res) => {
 		order,
 		franchise.franchise_id,
 	);
+
+	sendCateringConfirmedEmail(order, franchise.franchise_id, {
+		supabase,
+		resend,
+		fromAddress: process.env.CATERING_FROM_EMAIL!,
+	}).catch(err => console.error("[sendCateringConfirmedEmail]", err.message));
+
 	res.json({ success: true, paymentIntentId });
 });
 
