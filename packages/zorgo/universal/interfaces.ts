@@ -336,7 +336,7 @@ export interface OrderItem {
 	order_item_id?: number;
 	category_id: number;
 	category_name?: string;
-	is_catering?: boolean; // From categories.is_catering flag
+	is_catering?: boolean; // From base_items.is_catering flag
 	/** When true, each unit counts toward catering headcount minimums (menu `per_person`). */
 	per_person?: boolean | null;
 	components?: OrderComponent[]; // All components (base + selected)
