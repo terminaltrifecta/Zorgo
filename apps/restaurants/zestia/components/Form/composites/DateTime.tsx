@@ -3,6 +3,7 @@ import { z } from "zod"
 import { FieldSchema } from "../interfaces"
 import DateField from "../fields/DateField"
 import TimeField, { TimeSpan } from "../fields/TimeField"
+import useField from "../hooks/useField"
 
 const DateTimeSchema = FieldSchema.extend({
     // override fieldId default since composite doesn't use it directly
@@ -58,32 +59,43 @@ export default function DateTime(raw: DateTimeInput) {
         ...shared
     } = DateTimeSchema.parse(raw)
 
+    const { error: dateError } = useField(dateFieldId)
+    const { error: timeError } = useField(timeFieldId)
+    const compositeError = dateError ?? timeError
+
     return (
-        <div className={outerClassName}>
-            <DateField
-                {...shared}
-                inputType="date"
-                fieldId={dateFieldId}
-                label={dateLabel}
-                minDate={minDate}
-                maxDate={maxDate}
-                unavailableDates={unavailableDates}
-                minimumNoticeHours={minimumNoticeHours}
-                containerClassName={childClassName}
-            />
-            <TimeField
-                {...shared}
-                inputType="time"
-                fieldId={timeFieldId}
-                label={timeLabel}
-                minTime={minTime}
-                maxTime={maxTime}
-                closedSpans={closedSpans}
-                minimumNoticeHours={minimumNoticeHours}
-                dateFieldId={dateFieldId}
-                timezone={timezone}
-                containerClassName={childClassName}
-            />
+        <div className="flex flex-col w-full gap-1">
+            <div className={outerClassName}>
+                <DateField
+                    {...shared}
+                    inputType="date"
+                    fieldId={dateFieldId}
+                    label={dateLabel}
+                    minDate={minDate}
+                    maxDate={maxDate}
+                    unavailableDates={unavailableDates}
+                    minimumNoticeHours={minimumNoticeHours}
+                    containerClassName={childClassName}
+                    showError={false}
+                />
+                <TimeField
+                    {...shared}
+                    inputType="time"
+                    fieldId={timeFieldId}
+                    label={timeLabel}
+                    minTime={minTime}
+                    maxTime={maxTime}
+                    closedSpans={closedSpans}
+                    minimumNoticeHours={minimumNoticeHours}
+                    dateFieldId={dateFieldId}
+                    timezone={timezone}
+                    containerClassName={childClassName}
+                    showError={false}
+                />
+            </div>
+            {compositeError && (
+                <span className={shared.fieldErrorClassName}>{compositeError}</span>
+            )}
         </div>
     )
 }

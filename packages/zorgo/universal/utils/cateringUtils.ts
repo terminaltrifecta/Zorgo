@@ -14,9 +14,13 @@ import { calculateCharges } from "./priceUtils";
 export function isCateringOrder(order: Order, items: MenuItem[]): boolean {
 	// true if the cart contains any catering items
 	const itemIds = order.items.map((item) => item.item_id);
+	console.log("all item ids", itemIds)
 
-	return items.some(
-		(item) => itemIds.includes(item.base_item_id) && item.is_catering === true,
+	const cateringItems = items.filter(item => item.is_catering === true)
+	console.log("catering items", cateringItems)
+
+	return cateringItems.some(
+		(item) => itemIds.includes(item.base_item_id),
 	);
 }
 /**

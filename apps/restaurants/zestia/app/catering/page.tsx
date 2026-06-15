@@ -19,18 +19,15 @@ import {
     DynamicFormShell,
     NameFields,
     PhoneField,
-    FieldError,
     Header,
     SectionLabel,
     DateTime,
     ConditionalRenderer,
     LocationField,
     DiscreteNumberField,
-    DateField,
     ClickableField,
     SubmitButton,
-    PricePreview,
-    useFormValues,
+    EmailField,
 } from "@/components/Form";
 import PerPersonSummary from "@/components/Form/components/PricePreview";
 
@@ -63,6 +60,7 @@ export default function Catering() {
             firstName: string
             lastName: string
             phone: string
+            email: string
             date: string
             time: string
             guestCount: number
@@ -101,6 +99,7 @@ export default function Catering() {
             first_name: values.firstName,
             last_name: values.lastName,
             phone: values.phone.replace(/\D/g, ""),
+            email: values.email,
         })
 
         // step 4. build time as unix timestamp (date + time)
@@ -159,7 +158,7 @@ export default function Catering() {
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
-            <DynamicFormShell onSubmit={handleSubmit} className="w-[90vw] mx-auto flex flex-col p-2 md:p-10 space-y-6">
+            <DynamicFormShell onSubmit={handleSubmit} className="w-[90vw] mx-auto bg-white rounded-xl border border-stone-200 p-6 md:p-10 space-y-10">
 
                 <Header
                     titleClassName={"text-6xl font-extrabold"}
@@ -183,6 +182,14 @@ export default function Catering() {
                     fieldLabelClassName={defaultLabelClassName}
                     fieldErrorClassName={fieldErrorClass}
                     disabled={false}
+                />
+
+                <EmailField
+                    fieldClassName={inputClass}
+                    fieldLabelClassName={defaultLabelClassName}
+                    fieldErrorClassName={fieldErrorClass}
+                    disabled={false}
+                    placeholder="info@gozestia.com"
                 />
 
 
@@ -223,6 +230,8 @@ export default function Catering() {
                         fieldLabelClassName={defaultLabelClassName}
                         fieldErrorClassName={fieldErrorClass}
                         disabled={false}
+                        minimumNoticeHours={100}
+                        minDate={new Date()}
 
                     />
 
@@ -306,7 +315,7 @@ export default function Catering() {
                 />
 
                 <TextField
-                    fieldId="comments"
+                    fieldId="notes"
                     label="Comments"
                     placeholder="Any specific requests?"
                     fieldClassName={inputClass}

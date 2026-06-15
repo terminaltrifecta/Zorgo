@@ -1,10 +1,12 @@
 // Form/fields/TimeField.tsx
+import { useEffect, useRef } from "react"
 import { z } from "zod"
 import TextField from "./TextField"
 import { FieldSchema } from "../interfaces"
 import { format, isValid, parse, isBefore, isAfter, addHours } from "date-fns"
 import { fromZonedTime, toZonedTime } from "date-fns-tz"
 import useFormValues from "../hooks/useFormValues"
+import useField from "../hooks/useField"
 
 const ISO_DATE = "yyyy-MM-dd"
 const ISO_TIME = "HH:mm"
@@ -51,6 +53,15 @@ export default function TimeField(raw: Partial<z.infer<typeof TimeFieldSchema>>)
     // reactive — rebuilds validate whenever any form value changes
     const values = useFormValues()
     const dateValue = values[dateFieldId] as string | undefined
+
+    // When the date changes, re-validate time if the user has already entered one.
+    // The time's validate closure captures dateValue, so this picks up the new constraint.
+    const { value: timeValue, validate: revalidateTime } = useField<string>(textFieldProps.fieldId)
+    const isFirstRender = useRef(true)
+    useEffect(() => {
+        if (isFirstRender.current) { isFirstRender.current = false; return }
+        if (timeValue) revalidateTime()
+    }, [dateValue]) // eslint-disable-line react-hooks/exhaustive-deps
 
     function validate(v: string): string | null {
         if (!/^\d{2}:\d{2}$/.test(v) || !isValid(parseTime(v)))

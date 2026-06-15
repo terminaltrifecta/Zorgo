@@ -1,36 +1,27 @@
-import TextInput from "../primitives/TextInput"
-import useRegisterField from "../hooks/useRegisterField"
-import useField from "../hooks/useField"
+import { z } from "zod"
+import TextField from "./TextField"
+import { FieldSchema } from "../interfaces"
 
-function validateEmail(email: string) {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+function validateEmail(v: string): string | null {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())
+        ? null
+        : "Please enter a valid email address."
 }
 
-export default function EmailField({ className }: { className?: string }) {
-    useRegisterField<string>({
-        name: "email",
-        required: true,
-        validate: (v) => {
-            const trimmed = v.trim()
-            if (trimmed.length === 0) return "Email is required."
-            if (!validateEmail(trimmed)) return "Please enter a valid email address."
-            return null
-        },
-        defaultValue: "",
-    })
+const EmailFieldSchema = FieldSchema.extend({
+    fieldId: z.string().default("email"),
+    placeholder: z.string().default("Email"),
+    label: z.string().default("Email"),
+    autoCompleteType: z.string().default("email"),
+})
 
-    const { value, setValue, error, clearError, validate } = useField<string>("email")
+export default function EmailField(raw: Partial<z.infer<typeof EmailFieldSchema>>) {
+    const parsed = EmailFieldSchema.parse(raw)
 
     return (
-        <TextInput
-            name="email"
-            autoComplete="email"
-            placeholder="Email"
-            value={value ?? ""}
-            onChange={v => { setValue(v); clearError() }}
-            onBlur={validate}
-            hasError={!!error}
-            className={className}
+        <TextField
+            {...parsed}
+            validate={validateEmail}
         />
     )
 }
