@@ -11,7 +11,8 @@ import {
 	getSiblingLocations,
 	updateOrder,
 } from "@zorgo/universal";
-import { supabase } from "../../lib/clients";
+import { supabase, resend } from "../../lib/clients";
+import { sendCateringConfirmedEmail } from "@zorgo/backend";
 import {
 	calculateOrderTotal,
 	getAmountAlreadyPaid,
@@ -617,6 +618,11 @@ router.post("/:orderId/confirm", async (req: any, res: any) => {
 			
 			try {
 				const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
+				sendCateringConfirmedEmail(existingOrder, Number(franchiseId), {
+					supabase,
+					resend,
+					fromAddress: process.env.CATERING_FROM_EMAIL!,
+				}).catch(err => console.error("[sendCateringConfirmedEmail]", err.message));
 				return res.status(200).json({ success: true, paymentIntentId });
 			} catch (err: any) {
 				return res.status(402).json({ error: err.message });

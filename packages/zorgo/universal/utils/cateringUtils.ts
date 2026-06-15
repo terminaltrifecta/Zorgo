@@ -5,7 +5,6 @@ import {
 	Order,
 	OrderComponent,
 } from "../interfaces";
-import { calculateCharges } from "./priceUtils";
 
 /**
  * Returns true if the order is a catering order by checking if any items have **is_catering** set to true.
@@ -47,8 +46,24 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 	return Array.from(componentMap.values());
 }
 
-export function buildCateringConfirmUrl(baseUrl: string, token: string): string {
+export function buildCateringConfirmUrl(
+	baseUrl: string,
+	token: string,
+): string {
 	return `${baseUrl}/catering/confirm?token=${encodeURIComponent(token)}`;
+}
+
+export function getComponentDisplayQuantity(
+	component: OrderComponent,
+	system: MeasurementSystem = "imperial",
+): string {
+	if (component.measurement_type === "weight") {
+		return formatOrderComponentWeight(component, system);
+	} else {
+		return (
+			component.quantity_servings + " " + (component.display_unit || "units")
+		);
+	}
 }
 
 export type MeasurementSystem = "imperial" | "metric";
@@ -58,7 +73,7 @@ const OUNCES_PER_POUND = 16;
 const GRAMS_PER_KILOGRAM = 1000;
 
 /** Formats an order component's total serving weight for display. */
-export function formatOrderComponentWeight(
+function formatOrderComponentWeight(
 	component: OrderComponent,
 	system: MeasurementSystem = "imperial",
 ): string {
@@ -75,36 +90,32 @@ export function formatOrderComponentWeight(
 }
 
 function formatImperialWeight(grams: number): string {
-	const totalOunces = roundToDisplayPrecision(grams / GRAMS_PER_OUNCE);
+	const totalOunces = grams / GRAMS_PER_OUNCE;
 
 	if (totalOunces < OUNCES_PER_POUND) {
-		return `${formatDisplayNumber(totalOunces)} oz`;
+		return `${totalOunces} oz`;
 	}
 
 	let pounds = Math.floor(totalOunces / OUNCES_PER_POUND);
-	let ounces = roundToDisplayPrecision(totalOunces - pounds * OUNCES_PER_POUND);
+	let ounces = totalOunces - pounds * OUNCES_PER_POUND;
 
 	if (ounces >= OUNCES_PER_POUND) {
 		pounds += 1;
 		ounces = 0;
 	}
 
-	return ounces === 0
-		? `${pounds} lb`
-		: `${pounds} lb ${formatDisplayNumber(ounces)} oz`;
+	return ounces === 0 ? `${pounds} lb` : `${pounds} lb ${ounces} oz`;
 }
 
 function formatMetricWeight(grams: number): string {
-	const totalGrams = roundToDisplayPrecision(grams);
+	const totalGrams = grams;
 
 	if (totalGrams < GRAMS_PER_KILOGRAM) {
-		return `${formatDisplayNumber(totalGrams)} g`;
+		return `${totalGrams} g`;
 	}
 
 	let kilograms = Math.floor(totalGrams / GRAMS_PER_KILOGRAM);
-	let remainingGrams = roundToDisplayPrecision(
-		totalGrams - kilograms * GRAMS_PER_KILOGRAM,
-	);
+	let remainingGrams = totalGrams - kilograms * GRAMS_PER_KILOGRAM;
 
 	if (remainingGrams >= GRAMS_PER_KILOGRAM) {
 		kilograms += 1;
@@ -113,15 +124,5 @@ function formatMetricWeight(grams: number): string {
 
 	return remainingGrams === 0
 		? `${kilograms} kg`
-		: `${kilograms} kg ${formatDisplayNumber(remainingGrams)} g`;
-}
-
-function roundToDisplayPrecision(value: number): number {
-	return Math.round((value + Number.EPSILON) * 100) / 100;
-}
-
-function formatDisplayNumber(value: number): string {
-	return Number.isInteger(value)
-		? String(value)
-		: value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+		: `${kilograms} kg ${remainingGrams} g`;
 }
