@@ -43,7 +43,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
 	const { items: menuItems } = useMenu();
-	const { selectedLocation, locations, isOpen } = useLocation();
+	const { selectedLocation, locations, getIsCurrentLocationOpen } = useLocation();
 	const { appliedPromo, discountAmount: discountAmountCents } = usePromotions();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
@@ -61,7 +61,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	);
 
 	const location = selectedLocation;
-	const closed = !location || !isOpen;
+	const closed = !location || !getIsCurrentLocationOpen();
 
 	const {
 		subtotalDollars,
@@ -100,7 +100,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	);
 
 	const canCheckout =
-		!closed && formValidation.isValid && isTosAgreed && items.length > 0;
+		getIsCurrentLocationOpen() && formValidation.isValid && isTosAgreed && items.length > 0;
 
 	const handleCheckout = () => {
 		if (!canCheckout) return;

@@ -37,8 +37,12 @@
       "mcp__context7__query-docs",
       "mcp__linear-server__get_issue",
       "mcp__linear-server__list_milestones",
-      "mcp__linear-server__list_projects"
+      "mcp__linear-server__list_projects",
+      "mcp__supabase__list_tables"
     ],
     "deny": []
-  }
+  },
+  "enabledMcpjsonServers": [
+    "supabase"
+  ]
 }
