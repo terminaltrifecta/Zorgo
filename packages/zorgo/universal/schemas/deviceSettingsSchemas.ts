@@ -35,6 +35,11 @@ export const kdsDeviceSettingsSchema = z.object({
 			volume: z.number().int().min(0).max(100).default(80),
 		})
 		.prefault({}),
+	haptics: z
+		.object({
+			enabled: z.boolean().default(true),
+		})
+		.prefault({}),
 	display: z
 		.object({
 			twoRowLayout: z.boolean().default(false),

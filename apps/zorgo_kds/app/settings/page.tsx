@@ -11,6 +11,7 @@ import Clock from '@/components/Clock';
 import DeviceAuthSection from '@/components/DeviceAuthSection';
 import { Row, SectionCard, Toggle } from '@/components/SettingsUi';
 import { previewOrderChime } from '@/lib/playOrderChime';
+import { haptics, hapticsSupported, setHapticsEnabled } from '@zorgo/universal/utils/haptics';
 
 export default function Settings() {
 	const router = useRouter();
@@ -44,6 +45,9 @@ export default function Settings() {
 			setDraft(saved);
 		}
 	}, [saved, draft]);
+
+	// Keep live haptic feedback on this screen in step with the toggle being edited.
+	useEffect(() => setHapticsEnabled(draft.haptics.enabled), [draft.haptics.enabled]);
 
 	const filter = draft.categoryFilter ?? defaultKdsCategoryFilter();
 	const activeIds =
@@ -122,7 +126,10 @@ export default function Settings() {
 						right={
 							<Toggle
 								checked={draft.sounds.orderChimeEnabled}
-								onChange={(v) => patch({ sounds: { ...draft.sounds, orderChimeEnabled: v } })}
+								onChange={(v) => {
+									haptics.selection();
+									patch({ sounds: { ...draft.sounds, orderChimeEnabled: v } });
+								}}
 							/>
 						}
 					/>
@@ -131,9 +138,10 @@ export default function Settings() {
 						right={
 							<Toggle
 								checked={draft.sounds.changeMadeChimeEnabled}
-								onChange={(v) =>
-									patch({ sounds: { ...draft.sounds, changeMadeChimeEnabled: v } })
-								}
+								onChange={(v) => {
+									haptics.selection();
+									patch({ sounds: { ...draft.sounds, changeMadeChimeEnabled: v } });
+								}}
 							/>
 						}
 					/>
@@ -158,13 +166,32 @@ export default function Settings() {
 					/>
 				</SectionCard>
 
+				<SectionCard title="Haptics">
+					<Row
+						label={hapticsSupported() ? 'Vibration feedback' : 'Vibration feedback (unsupported on this device)'}
+						right={
+							<Toggle
+								checked={draft.haptics.enabled}
+								onChange={(v) => {
+									setHapticsEnabled(v); // apply immediately so the preview tick fires
+									if (v) haptics.selection();
+									patch({ haptics: { enabled: v } });
+								}}
+							/>
+						}
+					/>
+				</SectionCard>
+
 				<SectionCard title="Display">
 					<Row
 						label="Two-row layout"
 						right={
 							<Toggle
 								checked={draft.display.twoRowLayout}
-								onChange={(v) => patch({ display: { twoRowLayout: v } })}
+								onChange={(v) => {
+									haptics.selection();
+									patch({ display: { twoRowLayout: v } });
+								}}
 							/>
 						}
 					/>

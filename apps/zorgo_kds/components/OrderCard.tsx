@@ -9,8 +9,10 @@
 
 import type { Order } from '@zorgo';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Check } from 'lucide-react';
 import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
+import { haptics } from '@zorgo/universal/utils/haptics';
 import { getAllowedComponents, getComponentColorStyles } from '@/lib/kdsComponents';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 
@@ -18,13 +20,19 @@ const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: '
 const AGING_MIN = 10;
 const OVERDUE_MIN = 20;
 
-const BUMP_CONFIRM_MS = 2000;
-const BUMP_COMPLETE_MS = 220;
-const SHAKE_DEG = 1.5;
-const SHAKE_DURATION_S = 0.07;
+const BUMP_CONFIRM_MS = 4000;
+const BUMP_COMPLETE_MS = 300;
+const ARMED_SCALE = 1.06;
+const COMPLETE_SCALE = 0.25;
+const ARMED_GROW_S = 0.22;
+// Continuous rotation wiggle while the ticket is armed — runs through the grow and the whole
+// time the card stays enlarged (not a one-shot burst). Small amplitude + fast period = a steady
+// low buzz. SHAKE_DEG = how far it rocks each way, SHAKE_DURATION_S = how fast each swing.
+const SHAKE_DEG = 0.5;
+const SHAKE_DURATION_S = 0.05;
 const CARD_EASE = [0.16, 1, 0.3, 1] as const;
 const BUMP_HALO_CLASS =
-  'absolute -inset-1.5 rounded-[1.05rem] bg-amber-200/[0.09] blur-md pointer-events-none';
+  'absolute -inset-2 rounded-[1.15rem] bg-emerald-400/20 blur-lg pointer-events-none';
 const REMOVED_LINE = 'text-red-300/75 line-through';
 const REMOVED_QTY = 'text-red-300/55 line-through';
 
@@ -69,6 +77,8 @@ interface OrderCardProps {
   isModified?: boolean;
   modificationAt?: number;
   newItemIds?: number[];
+  /** Reports when this ticket is mid-bump (armed or completing) so the board can spotlight it. */
+  onActiveChange?: (orderId: number, active: boolean) => void;
 }
 
 function useBumpConfirm(onConfirm: () => void) {
@@ -102,10 +112,12 @@ function useBumpConfirm(onConfirm: () => void) {
       clearConfirmTimer();
       setArmed(false);
       setCompleting(true);
+      haptics.success(); // satisfying confirm as the card shrinks away
       completeTimer.current = setTimeout(onConfirm, BUMP_COMPLETE_MS);
       return;
     }
     setArmed(true);
+    haptics.impact('light'); // subtle, quick tap as the card grows + arms
     confirmTimer.current = setTimeout(disarm, BUMP_CONFIRM_MS);
   }, [armed, completing, clearConfirmTimer, disarm, onConfirm]);
 
@@ -121,10 +133,19 @@ export default function OrderCard({
   isModified = false,
   modificationAt,
   newItemIds = [],
+  onActiveChange,
 }: OrderCardProps) {
   const reduceMotion = useReducedMotion();
   const [elapsed, setElapsed] = useState(getElapsedTime(order.time_placed!));
   const bump = useBumpConfirm(() => onRemove(order.order_id));
+
+  const bumpActive = bump.armed || bump.completing;
+  useEffect(() => {
+    onActiveChange?.(order.order_id, bumpActive);
+    return () => {
+      if (bumpActive) onActiveChange?.(order.order_id, false);
+    };
+  }, [bumpActive, order.order_id, onActiveChange]);
   const newItemIdSet = new Set(newItemIds);
   const settings = useKdsDeviceSettings();
   const filter = settings.categoryFilter;
@@ -139,11 +160,12 @@ export default function OrderCard({
   const allItems = order.items || [];
 
   const armed = bump.armed && !bump.completing;
-  const wiggle = armed && !reduceMotion;
+  const shake = armed && !reduceMotion;
 
   const toggleItem = (orderItemId: number | undefined, isRemoved: boolean) => {
     if (isRemoved || orderItemId == null) return;
     if (bump.armed) bump.disarm();
+    haptics.selection(); // light tick when checking an item off
     toggleItemComplete(orderItemId);
   };
 
@@ -160,17 +182,20 @@ export default function OrderCard({
         layout={false}
         animate={
           bump.completing
-            ? { scale: 0.92, opacity: 0, rotate: 0 }
-            : wiggle
-              ? { rotate: [-SHAKE_DEG, SHAKE_DEG] }
-              : { rotate: 0, scale: 1, opacity: 1 }
+            ? { scale: COMPLETE_SCALE, opacity: 0, rotate: 0 }
+            : armed
+              ? { scale: ARMED_SCALE, opacity: 1, rotate: shake ? [-SHAKE_DEG, SHAKE_DEG] : 0 }
+              : { scale: 1, opacity: 1, rotate: 0 }
         }
         transition={
           bump.completing
             ? { duration: BUMP_COMPLETE_MS / 1000, ease: CARD_EASE }
-            : wiggle
-              ? { rotate: { repeat: Infinity, repeatType: 'mirror', duration: SHAKE_DURATION_S, ease: 'easeInOut' } }
-              : { duration: 0.15, ease: CARD_EASE }
+            : armed
+              ? {
+                  scale: { duration: ARMED_GROW_S, ease: CARD_EASE },
+                  rotate: { repeat: Infinity, repeatType: 'mirror', duration: SHAKE_DURATION_S, ease: 'easeInOut' },
+                }
+              : { duration: 0.18, ease: CARD_EASE }
         }
         className={`relative w-96 origin-center ${twoRowMode ? 'h-full flex flex-col min-h-0' : ''} ${bump.completing ? 'pointer-events-none' : ''}`}
       >
@@ -178,7 +203,7 @@ export default function OrderCard({
           aria-hidden
           className={BUMP_HALO_CLASS}
           initial={false}
-          animate={{ opacity: armed ? 1 : 0 }}
+          animate={{ opacity: armed || bump.completing ? 1 : 0 }}
           transition={{ duration: 0.22, ease: CARD_EASE }}
         />
 
@@ -287,7 +312,34 @@ export default function OrderCard({
               })}
             </div>
           </motion.div>
-          
+
+          <AnimatePresence>
+            {(armed || bump.completing) && (
+              <motion.div
+                key="bump-confirm"
+                onClick={bump.onHeaderTap}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16, ease: CARD_EASE }}
+                className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-emerald-600"
+              >
+                <div aria-hidden className="absolute h-44 w-44 rounded-full bg-white/20 blur-3xl" />
+                <motion.span
+                  initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.04 }}
+                  className="relative flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-2 ring-white/40"
+                >
+                  <Check className="h-11 w-11 text-white" strokeWidth={3} />
+                </motion.span>
+                <p className="relative text-sm font-semibold uppercase tracking-[0.18em] text-white/90">
+                  Tap again to complete
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {isModified ? (
             <motion.div
               aria-hidden

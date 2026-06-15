@@ -8,6 +8,7 @@ const CHIME_URL = '/sounds/chime.mp3';
 let audioContext: AudioContext | null = null;
 let chimeBuffer: AudioBuffer | null = null;
 let loadPromise: Promise<void> | null = null;
+let unlockBound = false;
 
 function getSoundSettings() {
 	return getKdsDeviceSettings().sounds;
@@ -76,6 +77,30 @@ export function playOrderChime(): void {
 	void playChimeWithGain(sounds.volume).catch((err) =>
 		console.warn('[KDS] chime play failed:', err),
 	);
+}
+
+/**
+ * Web Audio contexts start `suspended` until a user gesture, and they can only be resumed
+ * from inside one. A KDS sits idle between taps, so the first new-order chime would fire into
+ * a suspended context and play nothing. Prime + warm the context on the first interaction so
+ * later programmatic chimes work. Idempotent; safe to call on every board mount.
+ */
+export function setupAudioUnlock(): void {
+	if (unlockBound || typeof window === 'undefined') return;
+	unlockBound = true;
+
+	const unlock = () => {
+		const ctx = getAudioContext();
+		if (ctx.state === 'suspended') void ctx.resume();
+		void ensureChimeBuffer().catch(() => {}); // warm the decode cache
+		window.removeEventListener('pointerdown', unlock);
+		window.removeEventListener('keydown', unlock);
+		window.removeEventListener('touchstart', unlock);
+	};
+
+	window.addEventListener('pointerdown', unlock, { passive: true });
+	window.addEventListener('keydown', unlock);
+	window.addEventListener('touchstart', unlock, { passive: true });
 }
 
 /** Higher pitch — distinguish POS edits from new tickets. */

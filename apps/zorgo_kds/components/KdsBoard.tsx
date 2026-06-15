@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { Settings } from 'lucide-react';
+import { setHapticsEnabled } from '@zorgo/universal/utils/haptics';
 import OrderCard from '@/components/OrderCard';
 import ComponentsSidebar from '@/components/ComponentsSidebar';
 import Clock from '@/components/Clock';
@@ -16,6 +17,7 @@ import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
 import { useItemCompletion } from '@/lib/useItemCompletion';
 import { getRecentlyAddedItemNames } from '@/lib/kdsOrderUtils';
 import { bumpKitchenOrder } from '@/lib/kdsBumpOrder';
+import { setupAudioUnlock } from '@/lib/playOrderChime';
 
 const CARD_MOTION = {
 	initial: { opacity: 0, y: 8 },
@@ -34,10 +36,15 @@ export default function KdsBoard() {
 	const orderModifications = useKdsModificationHighlights(orders);
 	const settings = useKdsDeviceSettings();
 	const twoRowLayout = settings.display.twoRowLayout;
+	const hapticsEnabled = settings.haptics.enabled;
+
+	useEffect(() => setHapticsEnabled(hapticsEnabled), [hapticsEnabled]);
+	useEffect(() => setupAudioUnlock(), []);
 	const { itemsCompleted, toggleItemComplete } = useItemCompletion(orders, orderModifications, true);
 	useOrderChime(orders, true);
 	useOrderModificationChime(orderModifications, true);
 	const [showToast, setShowToast] = useState(false);
+	const [armedOrderId, setArmedOrderId] = useState<number | null>(null);
 
 	const handleRemoveOrder = (orderId: number) => {
 		void bumpKitchenOrder(orderId);
@@ -45,11 +52,17 @@ export default function KdsBoard() {
 		setTimeout(() => setShowToast(false), 2000);
 	};
 
+	const handleActiveChange = useCallback((orderId: number, active: boolean) => {
+		setArmedOrderId((prev) => (active ? orderId : prev === orderId ? null : prev));
+	}, []);
+
 	const renderOrderCard = (order: Order, twoRowMode = false) => (
 		<motion.div
 			key={order.order_id}
 			layout
-			className={twoRowMode ? 'h-full shrink-0' : 'shrink-0'}
+			className={`${twoRowMode ? 'h-full shrink-0' : 'shrink-0'} ${
+				armedOrderId === order.order_id ? 'relative z-30' : ''
+			}`}
 			{...CARD_MOTION}
 		>
 			<OrderCard
@@ -57,6 +70,7 @@ export default function KdsBoard() {
 				toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
 				order={order}
 				onRemove={handleRemoveOrder}
+				onActiveChange={handleActiveChange}
 				twoRowMode={twoRowMode}
 				isModified={!!orderModifications[order.order_id]}
 				modificationAt={orderModifications[order.order_id]?.at}
@@ -66,7 +80,21 @@ export default function KdsBoard() {
 	);
 
 	return (
-		<div className="h-screen flex bg-primaryBg text-white">
+		<div className="relative h-screen flex bg-primaryBg text-white">
+			<AnimatePresence>
+				{armedOrderId !== null && (
+					<motion.div
+						key="arm-scrim"
+						aria-hidden
+						initial={{ opacity: 0 }}
+						animate={{ opacity: 1 }}
+						exit={{ opacity: 0 }}
+						transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+						className="absolute inset-0 z-20 bg-black/40 pointer-events-none"
+					/>
+				)}
+			</AnimatePresence>
+
 			<div className="flex-1 flex flex-col min-w-0">
 				<div className="flex justify-between items-center p-6 pb-4">
 					<Clock />
