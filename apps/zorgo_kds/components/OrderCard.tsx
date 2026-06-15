@@ -77,8 +77,9 @@ interface OrderCardProps {
   isModified?: boolean;
   modificationAt?: number;
   newItemIds?: number[];
-  /** Reports when this ticket is mid-bump (armed or completing) so the board can spotlight it. */
-  onActiveChange?: (orderId: number, active: boolean) => void;
+  /** Reports when this ticket is mid-bump (armed or completing) so the board can spotlight it.
+   *  Passes a disarm handle while active so the board's backdrop can cancel the arm. */
+  onActiveChange?: (orderId: number, active: boolean, disarm?: () => void) => void;
 }
 
 function useBumpConfirm(onConfirm: () => void) {
@@ -141,11 +142,11 @@ export default function OrderCard({
 
   const bumpActive = bump.armed || bump.completing;
   useEffect(() => {
-    onActiveChange?.(order.order_id, bumpActive);
+    onActiveChange?.(order.order_id, bumpActive, bump.disarm);
     return () => {
       if (bumpActive) onActiveChange?.(order.order_id, false);
     };
-  }, [bumpActive, order.order_id, onActiveChange]);
+  }, [bumpActive, order.order_id, onActiveChange, bump.disarm]);
   const newItemIdSet = new Set(newItemIds);
   const settings = useKdsDeviceSettings();
   const filter = settings.categoryFilter;

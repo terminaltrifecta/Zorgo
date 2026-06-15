@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { Settings } from 'lucide-react';
@@ -45,6 +45,8 @@ export default function KdsBoard() {
 	useOrderModificationChime(orderModifications, true);
 	const [showToast, setShowToast] = useState(false);
 	const [armedOrderId, setArmedOrderId] = useState<number | null>(null);
+	// Disarm handle for whichever ticket is currently armed, so the backdrop can cancel it.
+	const armedRef = useRef<{ id: number; disarm: () => void } | null>(null);
 
 	const handleRemoveOrder = (orderId: number) => {
 		void bumpKitchenOrder(orderId);
@@ -52,9 +54,19 @@ export default function KdsBoard() {
 		setTimeout(() => setShowToast(false), 2000);
 	};
 
-	const handleActiveChange = useCallback((orderId: number, active: boolean) => {
-		setArmedOrderId((prev) => (active ? orderId : prev === orderId ? null : prev));
+	const handleActiveChange = useCallback((orderId: number, active: boolean, disarm?: () => void) => {
+		if (active) {
+			// Only one ticket may be armed: cancel any other before taking over.
+			if (armedRef.current && armedRef.current.id !== orderId) armedRef.current.disarm();
+			armedRef.current = disarm ? { id: orderId, disarm } : null;
+			setArmedOrderId(orderId);
+		} else if (armedRef.current?.id === orderId) {
+			armedRef.current = null;
+			setArmedOrderId((prev) => (prev === orderId ? null : prev));
+		}
 	}, []);
+
+	const handleBackdropTap = useCallback(() => armedRef.current?.disarm(), []);
 
 	const renderOrderCard = (order: Order, twoRowMode = false) => (
 		<motion.div
@@ -85,12 +97,12 @@ export default function KdsBoard() {
 				{armedOrderId !== null && (
 					<motion.div
 						key="arm-scrim"
-						aria-hidden
+						onClick={handleBackdropTap}
 						initial={{ opacity: 0 }}
 						animate={{ opacity: 1 }}
 						exit={{ opacity: 0 }}
 						transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-						className="absolute inset-0 z-20 bg-black/40 pointer-events-none"
+						className="absolute inset-0 z-20 bg-black/40 cursor-pointer"
 					/>
 				)}
 			</AnimatePresence>
