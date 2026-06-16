@@ -200,4 +200,66 @@
   .form-default-label {
     @apply text-sm font-semibold;
   }
+
+  /* ─── Zestia Slider ──────────────────────────────────────── */
+
+  .zestia-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .zestia-slider::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      #D91418 var(--slider-fill, 0%),
+      #e7e5e4 var(--slider-fill, 0%)
+    );
+  }
+
+  .zestia-slider::-moz-range-track {
+    height: 8px;
+    border-radius: 9999px;
+    background-color: #e7e5e4;
+  }
+
+  .zestia-slider::-moz-range-progress {
+    height: 8px;
+    border-radius: 9999px;
+    background-color: #D91418;
+  }
+
+  .zestia-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: #D91418;
+    border: 3px solid white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    margin-top: -7px;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+
+  .zestia-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    box-shadow: 0 2px 8px rgba(217, 20, 24, 0.35);
+  }
+
+  .zestia-slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px rgba(217, 20, 24, 0.25);
+  }
+
+  .zestia-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: #D91418;
+    border: 3px solid white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  }
 }

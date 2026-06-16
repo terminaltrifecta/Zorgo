@@ -9,6 +9,25 @@ import {
  * Returns true if the order is a catering order by checking if any items have **is_catering** set to true.
  * @param order
  */
+/**
+ * Logistic (sigmoid) bulk discount — returns the discount fraction (0 → maximumPercentOff)
+ * for a given guest count. Formula: max / (1 + e^(-steepness * (quantity - midpoint)))
+ */
+export function bulkPrice(
+	price: number,
+	quantity: number,
+	maxPercentOff: number,
+	fullDiscountAt: number,  // quantity where discount ≈ 99% of max
+): number {
+	const m = fullDiscountAt / 2
+	const k = Math.log(99) / (fullDiscountAt - m)
+	const raw = 1 / (1 + Math.exp(-k * (quantity - m)))
+	const min = 1 / (1 + Math.exp(k * m))
+	const normalized = (raw - min) / (1 - min)
+	return price * (1 - maxPercentOff * normalized)
+}
+
+
 export function isCateringOrder(order: Order, cateringBaseItemIds: number[]): boolean {
 	return order.items.some(
 		(item) => item.base_item_id && cateringBaseItemIds.includes(item.base_item_id),

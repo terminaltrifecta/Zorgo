@@ -90,7 +90,11 @@ export const useLocationStore = create<LocationState>()(
 				}
 
 				const availableLocations = get().locations
-				set({ selectedLocation: availableLocations[0] });
+				const defaultLocation = availableLocations[0]
+				set({
+					selectedLocation: defaultLocation,
+					...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
+				});
 
 			},
 
