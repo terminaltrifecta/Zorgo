@@ -40,7 +40,15 @@ export function aggregateOrderItems(orders: Order[], completed: ItemCompletionMa
 	return Array.from(counts.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Raw components owed right now (respecting the station's category filter). "What to pull." */
+/**
+ * Components owed right now (respecting the station's category filter). "What to pull."
+ *
+ * We count how many *dishes* on the board need each component — e.g. "Chicken ×6" = six dishes
+ * use chicken — weighted by line quantity. We deliberately do NOT use servings_per_item: that
+ * value is calibrated by inventory nudging (NNLS regression) and produces meaningless decimals
+ * on the line (×7.34). A plain occurrence count is honest, integer, and actually usable; the
+ * recipe rate stays where it belongs (deduction / prediction), not on the cook's screen.
+ */
 export function aggregateOrderComponents(
 	orders: Order[],
 	completed: ItemCompletionMap,
@@ -54,6 +62,8 @@ export function aggregateOrderComponents(
 	for (const order of orders) {
 		for (const item of order.items) {
 			if (!isLineActive(order, item, completed)) continue;
+			// getAllowedComponents gives the components present in this dish (+ category filter);
+			// we tally presence × line quantity and ignore its nudged serving amount.
 			const allowed = getAllowedComponents(
 				item,
 				includeCategoryIds,
@@ -61,10 +71,10 @@ export function aggregateOrderComponents(
 				itemComponents,
 				inventoryComponents,
 			);
-			for (const { component, quantity } of allowed) {
+			for (const { component } of allowed) {
 				const existing = counts.get(component.id);
-				if (existing) existing.quantity += quantity;
-				else counts.set(component.id, { component, quantity });
+				if (existing) existing.quantity += item.quantity;
+				else counts.set(component.id, { component, quantity: item.quantity });
 			}
 		}
 	}

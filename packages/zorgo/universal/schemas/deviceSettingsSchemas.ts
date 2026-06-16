@@ -42,7 +42,7 @@ export const kdsDeviceSettingsSchema = z.object({
 		.prefault({}),
 	display: z
 		.object({
-			twoRowLayout: z.boolean().default(false),
+			twoRowLayout: z.boolean().default(true),
 		})
 		.prefault({}),
 	categoryFilter: categoryFilterSchema,
