@@ -20,9 +20,9 @@ export function useCateringConfig() {
 		does_cater: franchiseCateringConfig.does_cater,
 
 		does_deliver: franchiseDeliveryConfig.does_deliver,
-		delivery_fee: franchiseDeliveryConfig.delivery_fee,
+		delivery_fee_cents: franchiseDeliveryConfig.delivery_fee_cents,
 		max_delivery_radius_miles: franchiseDeliveryConfig.max_delivery_radius_miles,
-		dollars_per_mile: franchiseDeliveryConfig.cents_per_mile,
+		cents_per_mile: franchiseDeliveryConfig.cents_per_mile,
 
 		maximum_percent_off: franchiseCateringBulkDiscounting.maximum_percent_off,
 		steepness: franchiseCateringBulkDiscounting.steepness,

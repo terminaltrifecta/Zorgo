@@ -74,12 +74,12 @@ export {
 	calculatePromoDiscount,
 } from "@zorgo/universal/utils/priceUtils";
 
+export type { FranchiseFeatureConfig, FranchiseFeatureId } from "@zorgo/universal";
+
 export type {
 	MenuItem,
 	ItemVariant,
 	Category,
-	FranchiseCateringConfig,
-	FranchiseDeliveryConfig,
 	OrderItem,
 	Order,
 	Customer,

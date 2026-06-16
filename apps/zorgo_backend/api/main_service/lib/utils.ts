@@ -17,7 +17,7 @@ import {
 	OrderItem,
 	Promotion,
 	calculateOrderSubtotal,
-	getMenu,
+	getCateringBaseItemIds,
 	getOrderCharges,
 	isCateringOrder,
 } from "@zorgo/universal";
@@ -260,9 +260,9 @@ export async function processNewOrder(
 			});
 		}
 
-		let isCatering = false;		
-		const { items } = await getMenu(supabase, Number(franchise_id)); // bad to put this all here
-		isCatering = isCateringOrder(order, items);
+		let isCatering = false;
+		const cateringBaseItemIds = await getCateringBaseItemIds(supabase, Number(franchise_id));
+		isCatering = isCateringOrder(order, cateringBaseItemIds);
 		console.log("is catering [from the process new order]", isCatering);
 
 

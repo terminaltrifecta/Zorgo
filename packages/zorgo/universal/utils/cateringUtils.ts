@@ -1,7 +1,6 @@
 import {
 	Charge,
 	Component,
-	MenuItem,
 	Order,
 	OrderComponent,
 } from "../interfaces";
@@ -10,17 +9,10 @@ import {
  * Returns true if the order is a catering order by checking if any items have **is_catering** set to true.
  * @param order
  */
-export function isCateringOrder(order: Order, items: MenuItem[]): boolean {
-	// true if the cart contains any catering items
-	const itemIds = order.items.map((item) => item.base_item_id);
-
-	const cateringItemIds = items
-		.filter((item) => item.is_catering === true)
-		.map((item) => item.base_item_id);
-
-	const isCatering = itemIds.some((itemId) => cateringItemIds.includes(itemId));
-
-	return isCatering;
+export function isCateringOrder(order: Order, cateringBaseItemIds: number[]): boolean {
+	return order.items.some(
+		(item) => item.base_item_id && cateringBaseItemIds.includes(item.base_item_id),
+	);
 }
 /**
  * Returns a breakdown of the order components, aggregated by component id. Primarily used for catering descriptions.

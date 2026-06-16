@@ -3,6 +3,7 @@ import type { Resend } from "resend"
 import type { Redis } from "@upstash/redis"
 import { render } from "@react-email/render"
 import type { Franchise, Order } from "../universal"
+import { getFranchiseFeatureConfig } from "../universal"
 import { buildCateringConfirmUrl, getOrderComponentBreakdown } from "../universal/utils/cateringUtils"
 import { generateToken } from "./tokenUtils"
 import { generateCateringOrderPdf } from "./cateringPdf"
@@ -25,7 +26,8 @@ export async function sendCateringOrderEmails(
     .eq("franchise_id", franchise.franchise_id)
     .single();
 
-  const notificationEmail = "clawsorgo@gmail.com" // temporarily hardcoded: move to be from skill config.
+  const cateringConfig = await getFranchiseFeatureConfig(supabase, franchise.franchise_id, "catering")
+  const notificationEmail = cateringConfig?.notification_email ?? null
   const franchiseName = franchise?.name ?? "Restaurant"
   const primaryColor = branding?.primary_color ?? "#1c1917"
 

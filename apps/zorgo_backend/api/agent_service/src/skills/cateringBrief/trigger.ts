@@ -6,6 +6,7 @@ import {
 	type Order,
 	getOrder,
 	getOrderComponentBreakdown,
+	getFranchiseFeatureConfig,
 	ORDER_STORE_CONSTANTS,
 } from "@zorgo/universal";
 import type {
@@ -23,12 +24,8 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 
 async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: number) {
-	const [{ data: cateringConfig }, { data: franchise }] = await Promise.all([
-		supabase
-			.from("franchise_catering_config")
-			.select("notification_email")
-			.eq("franchise_id", franchiseId)
-			.single(),
+	const [cateringConfig, { data: franchise }] = await Promise.all([
+		getFranchiseFeatureConfig(supabase, franchiseId, "catering"),
 		supabase
 			.from("franchises")
 			.select("franchise_id, name, design_id")
@@ -45,7 +42,7 @@ async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: numb
 		: { data: null };
 
 	return {
-		notificationEmail: cateringConfig?.notification_email as string | null | undefined,
+		notificationEmail: cateringConfig?.notification_email ?? null,
 		franchise,
 		primaryColor: (branding?.primary_color as string | null) ?? "#000000",
 	};

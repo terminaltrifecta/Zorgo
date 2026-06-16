@@ -13,25 +13,6 @@ export interface Franchise {
 	site_url?: string;
 }
 
-/** Subset of `public.franchise_catering_config` read by public checkout (minimums). */
-export interface FranchiseCateringConfig {
-	minimum_notice_hours: number | null;
-	minimum_people_required: number | null;
-	minimum_price: number | null;
-	does_cater: boolean | null;
-}
-
-/** Subset of `public.franchise_delivery_config` read by public checkout. Monetary fields are in cents. */
-export interface FranchiseDeliveryConfig {
-	does_deliver: boolean;
-	/** Base delivery fee in cents (e.g. 500 = $5.00). */
-	delivery_fee: number | null;
-	/** Maximum radius in miles included in the base fee. */
-	max_delivery_radius_miles: number | null;
-	/** Per-mile surcharge in cents for distance beyond `max_delivery_radius_miles`. */
-	dollars_per_mile: number | null;
-}
-
 // Franchise Design Interface
 export interface FranchiseBranding {
 	design_id: number;
@@ -1093,27 +1074,6 @@ export interface PrinterActionRequest extends PrintRequest {
 	requiredMode: "kitchen" | "register" | "any";
 }
 
-
-export interface DeliveryConfig {
-	does_deliver: boolean,
-	delivery_fee: number | null,
-	max_delivery_radius_miles: number | null,
-	cents_per_mile: number | null,
-}
-
-export interface CateringConfig {
-	does_cater: boolean | null,
-	minimum_notice_hours: number,
-	minimum_people_required: number | null,
-	minimum_price: number | null,
-}
-
-export interface BulkDiscountingConfig {
-	maximum_percent_off: number,
-	steepness: number,
-	midpoint: number,
-	is_active: boolean,
-}
 
 export interface DynamicFormValues {
 	firstName: string;

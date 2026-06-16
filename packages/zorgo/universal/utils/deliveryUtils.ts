@@ -1,4 +1,4 @@
-import type { FranchiseDeliveryConfig } from "../interfaces";
+import type { FranchiseFeatureConfig } from "../franchiseFeatureConfigs";
 
 const EARTH_RADIUS_MILES = 3958.8;
 
@@ -37,11 +37,11 @@ export interface DeliveryFeeBreakdown {
  */
 export function calcDeliveryFeeCents(
 	distanceMiles: number,
-	config: FranchiseDeliveryConfig,
+	config: FranchiseFeatureConfig<"delivery">,
 ): DeliveryFeeBreakdown {
-	const baseFeeCents = config.delivery_fee ?? 0;
+	const baseFeeCents = config.delivery_fee_cents ?? 0;
 	const maxRadius = config.max_delivery_radius_miles ?? Infinity;
-	const centsPerMile = config.dollars_per_mile ?? 0;
+	const centsPerMile = config.cents_per_mile ?? 0;
 
 	const excessMiles = Math.max(0, distanceMiles - maxRadius);
 	const surchargeFeeCents = Math.round(excessMiles * centsPerMile);
