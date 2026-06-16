@@ -13,7 +13,7 @@ import {
   MenuItem,
   MenuItems,
 } from "@headlessui/react";
-import { Loader2, MoreVertical, PlusIcon, Search, TrendingUp, X } from "lucide-react";
+import { Loader2, MoreVertical, PlusIcon, Search, Settings, X } from "lucide-react";
 import type { Component, ScalingBehavior } from "@zorgo";
 import { InventoryStore, useModalStore } from "@zorgo";
 import { ServingsHelpInfo } from "@/components/inventory/ServingsHelpInfo";
@@ -215,11 +215,11 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
                   <button
                     type="button"
                     onClick={() => handleScalingBehavior(component)}
-                    className="flex items-center gap-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/30 px-2.5 py-1.5 text-xs font-semibold text-indigo-300 hover:bg-indigo-500/30 transition-colors shrink-0"
-                    title="Edit scaling behavior"
+                    className="flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/10 px-2.5 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/15 hover:text-white transition-colors shrink-0"
+                    title="Edit custom scaling"
                   >
-                    <TrendingUp className="w-3.5 h-3.5" />
-                    Scales
+                    <Settings className="w-3.5 h-3.5" />
+                    Custom Scaling
                   </button>
                 ) : (
                   <div className="flex items-center gap-2 shrink-0">
@@ -251,8 +251,8 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
                         onClick={() => handleScalingBehavior(component)}
                         className="w-full flex items-center gap-3 px-4 py-3 text-white/80 hover:bg-lighterBg data-[focus]:bg-lighterBg transition-colors text-left"
                       >
-                        <TrendingUp className="w-4 h-4 shrink-0" />
-                        {hasBehavior ? "Edit Scaling Behavior" : "Add Scaling Behavior"}
+                        <Settings className="w-4 h-4 shrink-0" />
+                        {hasBehavior ? "Edit Custom Scaling" : "Add Custom Scaling"}
                       </button>
                     </MenuItem>
                     <MenuItem>

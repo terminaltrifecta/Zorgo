@@ -36,9 +36,8 @@ export function FranchiseSelector({
         }
     }, [shellOpen, onOpenChange]);
 
-    const franchises = LocationStore((state) => state.franchises);
-    const franchiseId = LocationStore((state) => state.franchiseId);
-    const fetchLocations = LocationStore((state) => state.fetchLocations);
+	const franchises = LocationStore((state) => state.franchises);
+	const franchiseId = LocationStore((state) => state.franchiseId);
 	const setFranchiseId = LocationStore((state) => state.setFranchiseId);
 
     if (!franchises || franchises.length === 0) {

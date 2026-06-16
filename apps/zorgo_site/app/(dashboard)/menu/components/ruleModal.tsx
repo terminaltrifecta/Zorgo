@@ -361,7 +361,7 @@ function OptionRow({
 						title="Edit scaling behavior"
 					>
 						<Settings className="w-3.5 h-3.5" />
-						Customer Scaling
+						Custom Scaling
 					</button>
 				) : (
 					<div className="relative">
@@ -400,7 +400,7 @@ function OptionRow({
 								className="w-full flex items-center gap-3 px-4 py-3 text-white/80 hover:bg-lighterBg data-[focus]:bg-lighterBg transition-colors text-left"
 							>
 								<Settings className="w-4 h-4 shrink-0" />
-								{behavior ? "Edit Customer Scaling" : "Add Customer Scaling"}
+								{behavior ? "Edit Custom Scaling" : "Add Custom Scaling"}
 							</button>
 						</MenuItem>
 						<MenuItem>
