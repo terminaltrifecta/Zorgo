@@ -130,7 +130,7 @@ export default function PerPersonSummary({
                 ? <CalcRow
                     isTotal
                     label="Estimated total"
-                    value={`${fmt(perPersonCents)}/person `}
+                    value={`${fmt(perPersonCents)}/person`}
                 />
                 : <CalcRow
                     isTotal

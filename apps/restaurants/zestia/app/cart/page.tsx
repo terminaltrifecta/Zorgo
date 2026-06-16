@@ -4,9 +4,7 @@ import Mission from "@/components/Mission"
 import { LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useCateringConfig, useMenu } from "@zorgo-website-core";
-import { OrderItem, RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
-import { GYRO_BAR_BASE_ITEM_ID, GYRO_BAR_PRICE_CENTS, GYRO_BAR_ITEM_ID, GYRO_BAR_CATEGORY_ID } from "@zorgo-website-core/src/hooks/useMenu";
 
 import { useCart } from "@zorgo-website-core";
 import { CartPage } from "@zorgo-website-core";
@@ -16,9 +14,7 @@ import {
 	DynamicFormShell,
 	NameFields,
 	PhoneField,
-	Header,
 	TextField,
-	SectionLabel,
 	DateTime,
 	ConditionalRenderer,
 	LocationField,

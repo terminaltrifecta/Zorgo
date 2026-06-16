@@ -42,6 +42,7 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
 
     const numericValue = Number(value) || min
     const fillPct = Math.round(((numericValue - min) / (max - min)) * 100)
+    const midValue = Math.round((min + max) / 2)
 
     return (
         <div className={containerClassName}>
@@ -51,18 +52,25 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
                 </FieldLabel>
             )}
             <div className="flex items-center gap-4">
-                <input
-                    type="range"
-                    min={min}
-                    max={max}
-                    step={step}
-                    value={numericValue}
-                    disabled={disabled}
-                    onChange={e => { setValue(e.target.value); clearError() }}
-                    onBlur={validateField}
-                    className={sliderClassName}
-                    style={{ ['--slider-fill' as string]: `${fillPct}%` }}
-                />
+                <div className={`flex flex-col ${sliderClassName}`}>
+                    <input
+                        type="range"
+                        min={min}
+                        max={max}
+                        step={step}
+                        value={numericValue}
+                        disabled={disabled}
+                        onChange={e => { setValue(e.target.value); clearError() }}
+                        onBlur={validateField}
+                        className={`w-full ${sliderClassName}`}
+                        style={{ ['--slider-fill' as string]: `${fillPct}%` }}
+                    />
+                    <div className="flex justify-between text-xs text-stone-400 mt-1 px-0.5">
+                        <span>{min}</span>
+                        <span>{midValue}</span>
+                        <span>{max}</span>
+                    </div>
+                </div>
                 <input
                     type="text"
                     inputMode="numeric"

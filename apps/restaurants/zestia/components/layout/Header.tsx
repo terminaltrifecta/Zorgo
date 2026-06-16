@@ -115,10 +115,13 @@ export default function Header() {
                 <div className="flex items-center gap-2 md:hidden ">
 
 
+                    {/*
+
                     <button onClick={() => setLocationOpen(true)}>
                         <MapPin className="text-zestia-red-500" width={32} height={32} strokeWidth={2} />
                     </button>
 
+                    */}
 
                     <button
                         onClick={() => router.push('/cart')}
@@ -127,8 +130,13 @@ export default function Header() {
                     >
                         <Cart className="text-zestia-red-500" width={32} height={32} strokeWidth={2} />
                         {itemCount > 0 && (
-                            <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-zestia-red-500 text-white text-[10px] leading-[18px] text-center font-semibold transform-gpu transition-transform duration-200 ease-out ${isCartCountAnimating ? 'scale-125' : 'scale-100'}`}>
-                                {itemCount > 99 ? '99+' : itemCount}
+                            <span className={`
+                            absolute -top-1 -right-1 min-w-[18px] h-[18px]
+                            px-1 rounded-full bg-white border-4
+                            border-zestia-red-500
+                            transform-gpu transition-transform duration-200 ease-out 
+                               ${isCartCountAnimating ? 'scale-125' : 'scale-100'}
+                               `}>
                             </span>
                         )}
                     </button>
