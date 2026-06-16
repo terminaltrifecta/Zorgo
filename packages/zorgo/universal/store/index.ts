@@ -28,6 +28,7 @@ export * from "./PaymentStore";
 // Promotion Management
 export * from "./PromotionStore";
 export { default as PromotionStore } from "./PromotionStore";
+export * from "./PromoUtils/hooks";
 
 // Franchise Design Management
 export { default as FranchiseDesignStore } from "./FranchiseDesignStore";

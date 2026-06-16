@@ -26,6 +26,7 @@ import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/c
 import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
+import { ScalingBehaviorModal, type ScalingBehaviorModalProps } from "@/components/ScalingBehaviorModal";
 import { ConfirmationModalProps } from "@zorgo/universal/types/props";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +62,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
     DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
     SKILL_CONFIG_MODAL: SkillConfigModal,
+    SCALING_BEHAVIOR_MODAL: ScalingBehaviorModal,
 };
 
 export function openItemModal(
@@ -180,6 +182,14 @@ export function openSkillConfigModal(skillId: string, skillName: string) {
     useModalStore.getState().openModal({
         type: "SKILL_CONFIG_MODAL",
         props: { skillId, skillName },
+    });
+}
+
+export function openScalingBehaviorModal(props: ScalingBehaviorModalProps) {
+    useModalStore.getState().openModal({
+        type: "SCALING_BEHAVIOR_MODAL",
+        props,
+        displayStyle: "dialog",
     });
 }
 

@@ -251,11 +251,11 @@ export interface MenuItem {
 // Component System
 
 export interface ScalingBehavior {
-	headcount_threshold: number;
-	starting_amount: number;
-	step_size: number;
-	step_interval: number;
-	maximum: number | null;
+	headcount_threshold: number; // minimum number of people until starting amount begins (0 before this, starting amount at or after this)
+	starting_amount: number; // the starting value of the component when headcount_threshold is reached
+	step_interval: number; // how many people must increase before the step_size is added
+	step_size: number; // the amount to add for each step_interval transition
+	maximum: number | null; // a cap for the amount.
 }
 
 export interface Component {

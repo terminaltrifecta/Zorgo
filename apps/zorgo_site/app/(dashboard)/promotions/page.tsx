@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
 	LocationStore,
 	PromotionStore,
+	useGetOutboundMessages,
 	useMetric,
 	type MetricRequestParams,
 } from "@zorgo";
@@ -20,7 +21,6 @@ import {
 	PromotionCards,
 } from "./components/InteractiveComponents";
 import Paginator from "@/components/Paginator";
-import { useGetOutboundMessages } from "@zorgo/universal/store/PromoUtils/hooks";
 import Header from "./components/PersonalMarketer/Header";
 import Content from "./components/PersonalMarketer/ContentBox";
 
@@ -62,14 +62,11 @@ export default function PromotionsPage() {
 
 	const { messages, loading, error } = useGetOutboundMessages(franchiseId);
 
-
 	// hooks
 	useEffect(() => {
 		if (!franchiseId) return;
 		PromotionStore.getState().getPersonalMarketerSettings();
 		PromotionStore.getState().getRecentRuns();
-
-
 	}, [franchiseId]);
 
 
