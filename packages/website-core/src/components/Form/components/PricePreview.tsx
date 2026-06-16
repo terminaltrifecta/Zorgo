@@ -1,5 +1,7 @@
 // Form/components/PerPersonSummary.tsx
 import useFormValues from "../hooks/useFormValues"
+import { bulkPrice } from "@zorgo/universal/utils"
+import React from "react"
 
 interface SummaryItem {
     id: string
@@ -8,10 +10,16 @@ interface SummaryItem {
     isBase?: boolean
 }
 
-/** Rule groups from useMenu — only the fields needed for pricing. */
 interface RuleGroupPricing {
     ruleId: number
     options: { value: string; label: string; upcharge: number }[]
+}
+
+interface BulkDiscount {
+    maximum_percent_off?: number | null
+    full_discount_at?: number | null
+    midpoint?: number | null
+    is_active?: boolean | null
 }
 
 interface PerPersonSummaryProps {
@@ -20,6 +28,7 @@ interface PerPersonSummaryProps {
     guestCountFieldId?: string
     selectionsFieldId?: string
     className?: string
+    bulkDiscount?: BulkDiscount
 }
 
 function selectedRuleItems(
@@ -38,14 +47,22 @@ function selectedRuleItems(
     })
 }
 
-type CalcRowProps = { label: string; value: string; isTotal?: boolean }
+type CalcRowProps = { label: string; value: string; isTotal?: boolean; isDiscount?: boolean }
 
-function CalcRow({ label, value, isTotal }: CalcRowProps) {
+function CalcRow({ label, value, isTotal, isDiscount }: CalcRowProps) {
     if (isTotal) {
         return (
             <div className="flex items-center justify-between pt-3 mt-1 border-t-2 border-zestia-red-500">
                 <span className="font-extrabold text-stone-800 text-base uppercase tracking-wide">Per-Person Cost</span>
                 <span className="font-extrabold text-zestia-red-500 text-xl">{value}</span>
+            </div>
+        )
+    }
+    if (isDiscount) {
+        return (
+            <div className="flex items-center justify-between py-1.5 border-b border-stone-100">
+                <span className="text-xs text-emerald-600 font-medium">{label}</span>
+                <span className="text-xs font-semibold text-emerald-600">{value}</span>
             </div>
         )
     }
@@ -67,6 +84,7 @@ export default function PerPersonSummary({
     guestCountFieldId = "guestCount",
     selectionsFieldId = "cateringItemOptions",
     className,
+    bulkDiscount,
 }: PerPersonSummaryProps) {
     const values = useFormValues()
     const selected = (values[selectionsFieldId] as string[] | undefined) ?? []
@@ -76,8 +94,27 @@ export default function PerPersonSummary({
         ...items.filter(i => i.isBase || selected.includes(i.id)),
         ...selectedRuleItems(values, ruleGroups),
     ]
-    const perPersonCents = activeItems.reduce((sum, i) => sum + i.priceCents, 0)
+    const basePerPersonCents = activeItems.reduce((sum, i) => sum + i.priceCents, 0)
+
+    const perPersonCents =
+        bulkDiscount?.is_active &&
+            guestCount > 0 &&
+            bulkDiscount.maximum_percent_off != null &&
+            bulkDiscount.full_discount_at != null
+            ? Math.round(bulkPrice(
+                basePerPersonCents,
+                guestCount,
+                bulkDiscount.maximum_percent_off,
+                bulkDiscount.full_discount_at,
+            ))
+            : basePerPersonCents
+
     const totalCents = perPersonCents * guestCount
+
+    const discountPct =
+        basePerPersonCents > 0 && perPersonCents < basePerPersonCents
+            ? (((basePerPersonCents - perPersonCents) / basePerPersonCents) * 100).toFixed(1)
+            : null
 
     return (
         <div className={className}>
@@ -88,11 +125,12 @@ export default function PerPersonSummary({
                     value={`${fmt(item.priceCents)}/person`}
                 />
             ))}
+
             {guestCount > 0
                 ? <CalcRow
                     isTotal
                     label="Estimated total"
-                    value={`${fmt(perPersonCents)}/person × ${guestCount} = ${fmt(totalCents)}`}
+                    value={`${fmt(perPersonCents)}/person `}
                 />
                 : <CalcRow
                     isTotal

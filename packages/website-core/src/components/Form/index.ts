@@ -20,11 +20,13 @@ export { default as ClickableField } from "./fields/ClickableField"
 export { default as TimeField } from "./fields/TimeField"
 export { default as DateField } from "./fields/DateField"
 export { default as DiscreteNumberField } from "./fields/DiscreteNumberField"
+export { default as SliderField } from "./fields/SliderField"
 export { default as CheckboxField } from "./fields/CheckboxField"
 
 // composites - groups of different fields to form a single field
 export { default as NameFields } from "./composites/NameFields"
 export { default as DateTime } from "./composites/DateTime"
+export { default as GuestCountField } from "./composites/GuestCountField"
 export { default as PromoCode } from "./composites/PromoCode"
 export { default as CartSubmitButton } from "./composites/CartSubmitButton"
 export type { TimeConstraints } from "./timeConstraints"

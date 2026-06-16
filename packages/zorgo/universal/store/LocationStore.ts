@@ -83,8 +83,13 @@ export const useLocationStore = create<LocationState>()(
 					set({ locations, franchises });
 				}
 
-				const availableLocations = get().locations;
-				get().setSelectedLocation(availableLocations[0]);
+				const availableLocations = get().locations
+				const defaultLocation = availableLocations[0]
+				set({
+					selectedLocation: defaultLocation,
+					...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
+				});
+
 			},
 
 			getCurrentLocation: () => {

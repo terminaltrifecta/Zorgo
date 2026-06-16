@@ -17,9 +17,8 @@ export const DeliveryConfig = z.object({
 });
 
 export const BulkDiscountConfig = z.object({
+  full_discount_at: z.number().int().nullish(),
   maximum_percent_off: z.number().nonnegative().nullish(),
-  steepness: z.number().nullish(),
-  midpoint: z.number().nullish(),
   is_active: z.boolean().nullish(),
 });
 

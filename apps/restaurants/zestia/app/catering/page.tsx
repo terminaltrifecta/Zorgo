@@ -23,7 +23,7 @@ import {
     DateTime,
     ConditionalRenderer,
     LocationField,
-    DiscreteNumberField,
+    GuestCountField,
     ClickableField,
     SubmitButton,
     EmailField,
@@ -34,12 +34,13 @@ import {
 
 export default function Catering() {
     const { cateringPerPersonItems, cateringAddOns, cateringRuleGroups } = useMenu()
-    const { minimum_notice_hours } = useCateringConfig()
+    const { minimum_notice_hours, maximum_percent_off, full_discount_at, is_active } = useCateringConfig()
     const { locations } = useLocation()
     const { addItem, setCustomer, setTimeRequested, setLocationId, setOrderType } = useCart()
     const router = useRouter()
 
 
+    console.log("bulk discount config:", maximum_percent_off, full_discount_at, is_active)
 
     async function handleSubmit(raw: Record<string, unknown>) {
 
@@ -130,40 +131,65 @@ export default function Catering() {
                     title="Order Catering with Zestia"
                     subtitle="Tell us more! We'll get back to you as soon as possible." />
 
-                <SectionLabel label="About you" className="form-section-label" />
 
-                {/*flex row for name so they're side by side */}
-                <NameFields
+                <SectionLabel
+                    className="form-section-label"
+                    label="What can we get for you?" />
+
+                {
+
+                    cateringRuleGroups.map(group => (
+                        <ClickableField
+                            key={group.ruleId}
+                            fieldId={`rule_${group.ruleId}`}
+                            label={group.groupName}
+                            required={group.required}
+                            minSelections={group.minSelection}
+                            maxSelections={group.maxSelection}
+                            fieldLabelClassName="form-default-label"
+                            optionActiveClassName="form-option-selected"
+                            optionActiveLabelClassName="form-option-selected-label"
+                            fieldErrorClassName="form-error"
+                            inputClassName="form-option-check"
+                            options={group.options.map(opt => ({
+                                label: opt.label,
+                                value: opt.value,
+                                sublabel: opt.sublabel,
+                                disabled: false,
+                            }))}
+                        />
+                    ))}
+
+                <PricePreview
+                    items={[
+                        {
+                            id: GYRO_BAR_BASE_ITEM_ID.toString(),
+                            name: "Gyro Bar",
+                            priceCents: GYRO_BAR_PRICE_CENTS,
+                            isBase: true,
+                        },
+                        ...cateringAddOns.map(item => ({
+                            id: item.base_item_id.toString(),
+                            name: item.name,
+                            priceCents: item.price_cents ?? 0,
+                        })),
+                    ]}
+                    ruleGroups={cateringRuleGroups}
+
+                    bulkDiscount={{ maximum_percent_off, full_discount_at, is_active }}
+                    className="mt-4 rounded-lg bg-white p-4 shadow-sm"
+                />
+
+                <GuestCountField
                     fieldClassName="form-input"
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
-                    firstNamePlaceholder="First name"
-                    lastNamePlaceholder="Last name"
-                />
-
-                <PhoneField
-                    fieldClassName="form-input"
-                    fieldLabelClassName="form-default-label"
-                    fieldErrorClassName="form-error"
-                    disabled={false}
-                />
-
-                <EmailField
-                    fieldClassName="form-input"
-                    fieldLabelClassName="form-default-label"
-                    fieldErrorClassName="form-error"
-                    disabled={false}
-                    placeholder="info@gozestia.com"
+                    sliderClassName="zestia-slider flex-[3]"
+                    step={10}
+                    max={500}
                 />
 
 
-                <DiscreteNumberField
-                    fieldId="guestCount"
-                    fieldClassName="form-input"
-                    fieldLabelClassName="form-default-label"
-                    fieldErrorClassName="form-error"
-                    disabled={false}
-                />
 
                 <SectionLabel
                     label="Fulfillment"
@@ -171,7 +197,7 @@ export default function Catering() {
 
                 <ClickableField
                     fieldId="fulfillmentOption"
-                    label="How would you like your order?"
+                    label="How would you like to collect your meal?"
                     minSelections={1}
                     maxSelections={1}
                     required={true}
@@ -186,7 +212,6 @@ export default function Catering() {
                     initialValue={["pickup"]}
 
                 />
-
 
 
                 <ConditionalRenderer when={v => v.fulfillmentOption === "pickup"}>
@@ -251,52 +276,39 @@ export default function Catering() {
                 </ConditionalRenderer>
 
 
-                <SectionLabel
-                    className="form-section-label"
-                    label="What can we get for you?" />
+                <SectionLabel label="About you" className="form-section-label" />
 
-                {
-
-                    cateringRuleGroups.map(group => (
-                        <ClickableField
-                            key={group.ruleId}
-                            fieldId={`rule_${group.ruleId}`}
-                            label={group.groupName}
-                            required={group.required}
-                            minSelections={group.minSelection}
-                            maxSelections={group.maxSelection}
-                            fieldLabelClassName="form-default-label"
-                            optionActiveClassName="form-option-selected"
-                            optionActiveLabelClassName="form-option-selected-label"
-                            fieldErrorClassName="form-error"
-                            inputClassName="form-option-check"
-                            options={group.options.map(opt => ({
-                                label: opt.label,
-                                value: opt.value,
-                                sublabel: opt.sublabel,
-                                disabled: false,
-                            }))}
-                        />
-                    ))}
-
-                <PricePreview
-                    items={[
-                        {
-                            id: GYRO_BAR_BASE_ITEM_ID.toString(),
-                            name: "Gyro Bar",
-                            priceCents: GYRO_BAR_PRICE_CENTS,
-                            isBase: true,
-                        },
-                        ...cateringAddOns.map(item => ({
-                            id: item.base_item_id.toString(),
-                            name: item.name,
-                            priceCents: item.price_cents ?? 0,
-                        })),
-                    ]}
-                    ruleGroups={cateringRuleGroups}
-                    guestCountFieldId="discreteNumber"
-                    className="mt-4 rounded-lg bg-white p-4 shadow-sm"
+                {/*flex row for name so they're side by side */}
+                <NameFields
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
+                    firstNamePlaceholder="First name"
+                    lastNamePlaceholder="Last name"
                 />
+
+                <PhoneField
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
+                    disabled={false}
+                />
+
+                <EmailField
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
+                    disabled={false}
+                    placeholder="info@gozestia.com"
+                />
+
+
+
+
+
+
+
+
 
                 <TextField
                     fieldId="notes"

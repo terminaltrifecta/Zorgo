@@ -135,9 +135,8 @@ const MenuStore = create<MenuState>()(
 					cents_per_mile: null,
 				},
 				franchiseCateringBulkDiscounting: {
+					full_discount_at: null,
 					maximum_percent_off: null,
-					steepness: null,
-					midpoint: null,
 					is_active: null,
 				},
 				visibilityPlatform: undefined,

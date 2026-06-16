@@ -25,8 +25,7 @@ export function useCateringConfig() {
 		cents_per_mile: franchiseDeliveryConfig.cents_per_mile,
 
 		maximum_percent_off: franchiseCateringBulkDiscounting.maximum_percent_off,
-		steepness: franchiseCateringBulkDiscounting.steepness,
-		midpoint: franchiseCateringBulkDiscounting.midpoint,
+		full_discount_at: franchiseCateringBulkDiscounting.full_discount_at,
 		is_active: franchiseCateringBulkDiscounting.is_active,
 	};
 }
