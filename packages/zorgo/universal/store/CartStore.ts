@@ -47,7 +47,7 @@ interface CartState {
 	setLocationId: (location_id: number) => void;
 	setOrderType: (type_id: number) => void;
 	setTableNumber: (n: number | undefined) => void;
-	setTimeRequested: (t: number) => void;
+	setTimeRequested: (t: string) => void;
 
 	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (ISO string), and optional delivery line. */
 	applyCateringPreflight: (input: {
@@ -277,7 +277,7 @@ const useCartStore = create<CartState>()(
 						state.workingOrder.table_number = n;
 					}),
 
-				setTimeRequested: (t: number) =>
+				setTimeRequested: (t: string) =>
 					set((state) => {
 						state.workingOrder.time_requested = t;
 					}),
