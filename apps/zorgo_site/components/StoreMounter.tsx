@@ -29,7 +29,7 @@ export function StoreMounter() {
 		if (!user) return;
 
 		if (franchiseStatus === "healthy") {
-			LocationStore.getState().initialize({ user });
+			LocationStore.getState().initialize({ userId: user?.id });
 		} else if (franchiseStatus !== "guest") {
 			OnboardingStore.getState().initialize();
 		}

@@ -9,25 +9,29 @@ export interface AppliedItemPromotionDiscount {
 	discount: number;
 }
 
-/** Same as CartPage: tax and service fee rates for display total. */
 export const TAX_RATE = 0.06;
-export const SERVICE_FEE_RATE = 0.02;
+
+// Application fee rates — what Zorgo takes via Stripe application_fee_amount
+const KIOSK_FLAT_FEE = 25;
+const WEBSITE_CATERING_APP_FEE_RATE = 0.03; // 3% to owner, no customer markup
+const WEBSITE_APP_FEE_RATE = 0.04;          // 2% customer markup + 2% to owner
+const DEFAULT_APP_FEE_RATE = 0.02;
+
+// Customer-visible service fee rate — what appears as a fee on the checkout UI
+const WEBSITE_CUSTOMER_FEE_RATE = 0.02; // 2% markup shown to customer on website
 
 /**
- * Total the customer sees before tip (discounted subtotal + service fee + tax).
- * Discount is applied first so tax and markup are on the actual sale price.
- * Use for cart display and SMS message so the number matches.
+ * Customer-visible service fee — what appears as a fee line on checkout.
+ * Website non-catering: 2% markup the customer pays.
+ * Everything else: 0 (Stripe application fee is a separate backend concern).
  */
-export function calculateDisplayTotalBeforeTip(
-	subtotalCents: number,
-	discountCents: number,
+export function calculateCustomerServiceFee(
+	amount: number,
+	methodId: number,
+	isCatering: boolean = false,
 ): number {
-	const discountedSubtotalCents = subtotalCents - discountCents;
-	const websiteMarkupCents = Math.floor(
-		discountedSubtotalCents * SERVICE_FEE_RATE,
-	);
-	const taxCents = Math.round(discountedSubtotalCents * TAX_RATE);
-	return discountedSubtotalCents + websiteMarkupCents + taxCents;
+	if (methodId !== 2) return 0;
+	return isCatering ? 0 : Math.floor(WEBSITE_CUSTOMER_FEE_RATE * amount);
 }
 
 export function calculateItemPrice(
@@ -72,18 +76,25 @@ export function calculateOrderTotal(
 ): number {
 	const subtotal = calculateOrderSubtotal({ order });
 	const tax = calculateTax(subtotal);
-	const serviceFee = calculateApplicationFee(subtotal, order.method_id);
+	const serviceFee = calculateCustomerServiceFee(subtotal, order.method_id, order.is_catering ?? false);
 	const tip = selectedTip ?? calculateTip(order);
 	return subtotal + tax + serviceFee + tip;
 }
 
-/** Computes a Charge object from a working order using local rates (no network). */
+/**
+ * Customer-facing charge breakdown. Use this as the single source of truth
+ * for what the customer sees and what gets stored on the Charge record.
+ */
 export function calculateCharges(order: Order, promotion?: Promotion): Charge {
 	const subtotal = calculateOrderSubtotal({ order });
 	const { discount } = resolveCartDiscount(order, promotion);
 	const discountedSubtotal = subtotal - discount;
 	const tax = calculateTax(discountedSubtotal);
-	const service_fee = calculateApplicationFee(discountedSubtotal, order.method_id);
+	const service_fee = calculateCustomerServiceFee(
+		discountedSubtotal,
+		order.method_id,
+		order.is_catering ?? false,
+	);
 	const total = discountedSubtotal + tax + service_fee;
 	return { subtotal, tax, service_fee, discount, total };
 }
@@ -92,16 +103,24 @@ export function calculateTip(order: Order): number {
 	return order.charges.reduce((acc, charge) => acc + (charge.tip || 0), 0);
 }
 
+/**
+ * Stripe application_fee_amount — what Zorgo takes from the restaurant's payout.
+ * Not shown to the customer; use calculateCustomerServiceFee for display.
+ */
 export function calculateApplicationFee(
 	amount: number,
 	methodId: number,
+	isCatering: boolean = false,
 ): number {
-	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
 	switch (methodId) {
-		case 1:
-			return 25;
-		default:
-			return Math.floor(0.04 * amount);
+		case 1: // Kiosk
+			return KIOSK_FLAT_FEE;
+		case 2: // Website
+			return Math.floor(
+				(isCatering ? WEBSITE_CATERING_APP_FEE_RATE : WEBSITE_APP_FEE_RATE) * amount,
+			);
+		default: // POS, etc.
+			return Math.floor(DEFAULT_APP_FEE_RATE * amount);
 	}
 }
 

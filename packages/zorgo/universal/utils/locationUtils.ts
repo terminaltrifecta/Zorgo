@@ -90,27 +90,31 @@ export async function getLocationDataByUserId(userId: string, supabaseOverride?:
 		.select("franchise_id, location_id")
 		.eq("user_id", userId);
 
-
-
 	if (permissionError) throw permissionError;
 
 	// step 2. return all franchises and locations in set
 
-	const franchiseIds = permissionData?.map((p) => p.franchise_id).filter((id): id is number => id != null) ?? [];
+	const allFranchiseIds = new Set(permissionData?.map((p) => p.franchise_id).filter((id): id is number => id != null) ?? []);
+
+	const franchiseIdsWithFullAccess = new Set(permissionData
+		?.filter((p) => p.location_id === null && p.franchise_id !== null)
+		.map((p) => p.franchise_id));
+
 	const locationIds = permissionData?.map((p) => p.location_id).filter((id): id is number => id != null) ?? [];
 
 	const { data: franchiseData, error: franchiseError } = await supabase
 		.from("franchises")
 		.select("*")
-		.in("franchise_id", franchiseIds);
+		.in("franchise_id", Array.from(allFranchiseIds));
 
 	if (franchiseError) throw franchiseError;
 
+	// gets all locations with full access or the specific locations the user has access to
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
 		.select("*")
-		.in("location_id", locationIds);
-
+		.or(`location_id.in.(${locationIds.join(",")}), franchise_id.in.(${Array.from(franchiseIdsWithFullAccess).join(",")})`);
+		
 	if (locationError) throw locationError;
 
 	return {

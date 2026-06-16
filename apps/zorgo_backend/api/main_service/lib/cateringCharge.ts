@@ -37,6 +37,7 @@ export async function chargeCateringOrder(
 	const applicationFeeAmount = calculateApplicationFee(
 		queuedCharge.total,
 		order.method_id,
+		true,
 	);
 
 	let paymentIntent: Stripe.PaymentIntent;

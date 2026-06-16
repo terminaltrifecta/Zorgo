@@ -25,7 +25,6 @@ interface LocationState {
 	getIsCurrentLocationOpen: () => boolean;
 	getAllLocations: () => Location[];
 
-
 	initialize: ({
 		userId,
 		apiKey,
@@ -34,9 +33,8 @@ interface LocationState {
 		apiKey?: string;
 	}) => Promise<void>;
 
-
 	setSelectedLocation: (location: Location) => void;
-
+	setFranchiseId: (franchiseId: number) => void;
 
 	// ztech stuff
 	setForceClose: (value: boolean, locationId: number) => Promise<void>;
@@ -46,10 +44,7 @@ interface LocationState {
 		location: Location,
 	) => Promise<void>;
 
-
-	createLocation: (
-		locationData: Partial<Location>,
-	) => Promise<Location>;
+	createLocation: (locationData: Partial<Location>) => Promise<Location>;
 	deleteLocation: (locationId: number) => Promise<void>;
 
 	updateFranchise: (
@@ -74,18 +69,17 @@ export const useLocationStore = create<LocationState>()(
 				userId?: string;
 				apiKey?: string;
 			}) => {
-
 				if (userId) {
 					set({ userId });
 				}
 
-
 				if (apiKey) {
-					const { locations, franchises } = await getLocationDataByApiKey(apiKey);
+					const { locations, franchises } =
+						await getLocationDataByApiKey(apiKey);
 					set({ locations, franchises });
-				}
-				else if (userId) {
-					const { locations, franchises } = await getLocationDataByUserId(userId);
+				} else if (userId) {
+					const { locations, franchises } =
+						await getLocationDataByUserId(userId);
 					set({ locations, franchises });
 				}
 
@@ -112,13 +106,12 @@ export const useLocationStore = create<LocationState>()(
 				return get().locations;
 			},
 
-
 			// requires locationId
 			setForceClose: async (value: boolean, locationId: number) => {
 				await setForceClose(locationId, value);
 				set((state) => ({
 					locations: state.locations.map((l) =>
-						l.location_id === locationId ? { ...l, force_close: value } : l
+						l.location_id === locationId ? { ...l, force_close: value } : l,
 					),
 					selectedLocation:
 						state.selectedLocation?.location_id === locationId
@@ -127,21 +120,36 @@ export const useLocationStore = create<LocationState>()(
 				}));
 			},
 
-
 			// setter
 			setSelectedLocation: (location: Location) => {
 				set({ selectedLocation: location });
 				set({ franchiseId: location.franchise_id });
 			},
-			// Update a location's details
 
+			setFranchiseId: (franchiseId: number) => {
+				set({ franchiseId });
+
+				if (get().selectedLocation?.franchise_id !== franchiseId) {
+					
+					// update location to be selected if it exists
+					set({
+						selectedLocation:
+							get().locations.find((l) => l.franchise_id === franchiseId) ??
+							null,
+					});
+				}
+			},
+
+			// Update a location's details
 			updateLocation: async (
 				updates: Partial<Location>,
-				location: Location
+				location: Location,
 			) => {
 				await updateLocation(updates, location);
 				set((state) => ({
-					locations: state.locations.map((l) => l.location_id === location.location_id ? { ...l, ...updates } : l),
+					locations: state.locations.map((l) =>
+						l.location_id === location.location_id ? { ...l, ...updates } : l,
+					),
 				}));
 			},
 
@@ -160,12 +168,11 @@ export const useLocationStore = create<LocationState>()(
 				await deleteLocation(locationId);
 
 				set((state) => ({
-					locations: state.locations.filter((location) => location.location_id !== locationId),
+					locations: state.locations.filter(
+						(location) => location.location_id !== locationId,
+					),
 				}));
 			},
-
-
-
 
 			updateFranchise: async (
 				originalFranchise: Franchise,
@@ -173,7 +180,11 @@ export const useLocationStore = create<LocationState>()(
 			) => {
 				const data = await updateFranchise(originalFranchise, updates);
 				set((state) => ({
-					franchises: state.franchises.map((entry) => entry.franchise_id === originalFranchise.franchise_id ? data : entry),
+					franchises: state.franchises.map((entry) =>
+						entry.franchise_id === originalFranchise.franchise_id
+							? data
+							: entry,
+					),
 				}));
 
 				return data;
@@ -189,12 +200,12 @@ export const useLocationStore = create<LocationState>()(
 					selectedLocation: state.selectedLocation,
 					franchises: state.franchises,
 					locations: state.locations,
-					userId: state.userId
-				}
-			}
-		}
+					userId: state.userId,
+				};
+			},
+		},
 	),
-)
+);
 
 function getStorage() {
 	// Check if we're in a browser environment (web)

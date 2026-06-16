@@ -6,7 +6,7 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
-	calculateApplicationFee,
+	calculateCustomerServiceFee,
 	calculateTax,
 	classifyPromotion,
 	getBestPromoDiscount,
@@ -679,9 +679,10 @@ export function useCartTotals() {
 		const { discount } = resolveCartDiscount(workingOrder, selectedPromotion);
 		const discountedSubtotal = subtotal - discount;
 		const tax = calculateTax(discountedSubtotal);
-		const serviceFee = calculateApplicationFee(
+		const serviceFee = calculateCustomerServiceFee(
 			discountedSubtotal,
 			workingOrder.method_id,
+			workingOrder.is_catering ?? false,
 		);
 		const total = discountedSubtotal + tax + serviceFee + selectedTip;
 

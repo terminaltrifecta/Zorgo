@@ -2,31 +2,29 @@
 "use client"
 import React, { useMemo } from "react"
 import { useCheckoutToneStyles } from "../../checkout/CheckoutToneContext"
-import { useCart } from "../../../hooks/useCart"
-import { usePromotions } from "../../../hooks/usePromotions"
-import { calculateDisplayTotalBeforeTip } from "@zorgo/universal/utils/priceUtils"
+import { CartStore } from "@zorgo/universal/store"
+import { calculateCharges } from "@zorgo/universal/utils/priceUtils"
 
 export default function CartOrderSummary({ className }: { className?: string }) {
     const t = useCheckoutToneStyles()
-    const { total: cartTotal, tip } = useCart()
-    const { appliedPromo, discountAmount: discountAmountCents } = usePromotions()
+    const workingOrder = CartStore((s) => s.workingOrder)
+    const selectedPromotion = CartStore((s) => s.selectedPromotion)
+    const tipCents = CartStore((s) => s.selectedTip ?? 0)
 
     const { subtotalDollars, discountDollars, taxAndFeesDollars, tipDollars, totalDollars } =
         useMemo(() => {
-            const subtotalCents = cartTotal
-            const discountCents = discountAmountCents
-            const preTipTotalCents = calculateDisplayTotalBeforeTip(subtotalCents, discountCents)
-            const taxAndFeesCents = preTipTotalCents - subtotalCents + discountCents
-            const tipCents = tip ?? 0
-            const totalCents = Math.round(preTipTotalCents + tipCents)
+            const { subtotal, discount, tax, service_fee, total } = calculateCharges(
+                workingOrder,
+                selectedPromotion ?? undefined,
+            )
             return {
-                subtotalDollars: subtotalCents / 100,
-                discountDollars: discountCents / 100,
-                taxAndFeesDollars: taxAndFeesCents / 100,
+                subtotalDollars: subtotal / 100,
+                discountDollars: discount / 100,
+                taxAndFeesDollars: (tax + service_fee) / 100,
                 tipDollars: tipCents / 100,
-                totalDollars: totalCents / 100,
+                totalDollars: (total + tipCents) / 100,
             }
-        }, [cartTotal, discountAmountCents, tip])
+        }, [workingOrder, selectedPromotion, tipCents])
 
     return (
         <div className={`space-y-1 ${className ?? ""}`}>
@@ -36,20 +34,27 @@ export default function CartOrderSummary({ className }: { className?: string }) 
                 <span>${subtotalDollars.toFixed(2)}</span>
             </div>
 
-            {appliedPromo && discountAmountCents > 0 && (
+            {selectedPromotion && discountDollars > 0 && (
                 <div className={t.orderDiscountRow}>
                     <span>
                         Discount (
-                        {appliedPromo.promo_code ? appliedPromo.promo_code : appliedPromo.name}
+                        {selectedPromotion.promo_code ? selectedPromotion.promo_code : selectedPromotion.name}
                         ):
                     </span>
                     <span>-${discountDollars.toFixed(2)}</span>
                 </div>
             )}
 
-            {appliedPromo && discountAmountCents === 0 && (
+            {!selectedPromotion && discountDollars > 0 && (
+                <div className={t.orderDiscountRow}>
+                    <span>Discount:</span>
+                    <span>-${discountDollars.toFixed(2)}</span>
+                </div>
+            )}
+
+            {selectedPromotion && discountDollars === 0 && (
                 <div className={t.orderAmberNote}>
-                    <span>Promotion &quot;{appliedPromo.name}&quot; applied (no discount)</span>
+                    <span>Promotion &quot;{selectedPromotion.name}&quot; applied (no discount)</span>
                 </div>
             )}
 

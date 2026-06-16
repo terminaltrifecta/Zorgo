@@ -93,7 +93,7 @@ export async function sendCateringConfirmedEmail(
   await resend.emails.send({
     from: fromAddress,
     to: order.customer.email,
-    subject: `Your Catering Order is Confirmed — #CAT-${order.order_id}`,
+    subject: `Your Catering Order is Confirmed — #${order.order_id}`,
     html,
   })
 }
