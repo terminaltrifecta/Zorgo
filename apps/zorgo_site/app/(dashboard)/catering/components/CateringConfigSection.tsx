@@ -7,12 +7,15 @@ export type CateringConfigSectionProps = {
     doesCater: boolean;
     onDoesCaterChange: (value: boolean) => void;
     doesCaterToggleDisabled?: boolean;
+    notificationEmail: string;
     minimumNoticeHours: string;
     minimumPeople: string;
     minimumPriceDollars: string;
+    notificationEmailError?: string;
     minimumNoticeHoursError?: string;
     minimumPeopleError?: string;
     minimumPriceDollarsError?: string;
+    onNotificationEmailChange: (value: string) => void;
     onMinimumNoticeHoursChange: (value: string) => void;
     onMinimumPeopleChange: (value: string) => void;
     onMinimumPriceDollarsChange: (value: string) => void;
@@ -25,12 +28,15 @@ export function CateringConfigSection({
     doesCater,
     onDoesCaterChange,
     doesCaterToggleDisabled,
+    notificationEmail,
     minimumNoticeHours,
     minimumPeople,
     minimumPriceDollars,
+    notificationEmailError,
     minimumNoticeHoursError,
     minimumPeopleError,
     minimumPriceDollarsError,
+    onNotificationEmailChange,
     onMinimumNoticeHoursChange,
     onMinimumPeopleChange,
     onMinimumPriceDollarsChange,
@@ -79,6 +85,24 @@ export function CateringConfigSection({
                 <p className="text-white/50 text-xs">
                     {doesCater ? "Catering is on" : "Catering is off"}
                 </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-white/60">
+                    Notification email
+                </label>
+                <Input
+                    type="email"
+                    value={notificationEmail}
+                    onChange={(e) => onNotificationEmailChange(e.target.value)}
+                    className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+                    placeholder="Leave blank to use the default"
+                />
+                {notificationEmailError && (
+                    <p className="text-red-200/90 text-sm">
+                        {notificationEmailError}
+                    </p>
+                )}
             </div>
 
             <div className="flex flex-col gap-2">

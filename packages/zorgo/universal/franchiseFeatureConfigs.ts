@@ -49,3 +49,28 @@ export async function getFranchiseFeatureConfig<T extends FranchiseFeatureId>(
   if (!data) return null;
   return franchiseFeatureConfigs[feature].parse(data.config) as FranchiseFeatureConfig<T>;
 }
+
+export async function upsertFranchiseFeatureConfig<T extends FranchiseFeatureId>(
+  supabase: SupabaseClient,
+  franchiseId: number,
+  feature: T,
+  config: FranchiseFeatureConfig<T>,
+): Promise<void> {
+  const { error } = await supabase
+    .from("franchise_feature_config")
+    .upsert({ franchise_id: franchiseId, feature, config }, { onConflict: "franchise_id,feature" });
+  if (error) throw error;
+}
+
+export async function deleteFranchiseFeatureConfig(
+  supabase: SupabaseClient,
+  franchiseId: number,
+  feature: FranchiseFeatureId,
+): Promise<void> {
+  const { error } = await supabase
+    .from("franchise_feature_config")
+    .delete()
+    .eq("franchise_id", franchiseId)
+    .eq("feature", feature);
+  if (error) throw error;
+}

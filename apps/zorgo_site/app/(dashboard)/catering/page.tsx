@@ -6,10 +6,12 @@ import {
 	ChevronDown,
 	Plus,
 	Save,
+	Settings,
 	Trash2,
 	UtensilsCrossed,
 	X,
 } from "lucide-react";
+import Link from "next/link";
 import type { MenuItem, Rule } from "@zorgo";
 import { AuthStore, InventoryStore, LocationStore, MenuStore } from "@zorgo";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
@@ -369,10 +371,19 @@ export default function CateringPage() {
 		<div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-10">
 			{/* Title — scrolls away */}
 			<div className="flex flex-col gap-3">
-				<h1 className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
-					<UtensilsCrossed className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
-					Catering
-				</h1>
+				<div className="flex items-center justify-between">
+					<h1 className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
+						<UtensilsCrossed className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
+						Catering
+					</h1>
+					<Link
+						href="/catering/settings"
+						className="flex items-center gap-2 rounded-full border border-faintWhite px-4 py-2 text-sm font-semibold text-white/70 hover:text-white hover:border-white/70 transition-colors"
+					>
+						<Settings className="w-4 h-4" />
+						Settings
+					</Link>
+				</div>
 				<p className="text-white/60">
 					Build per-person catering packages with custom choice groups —
 					proteins, sides, and extras customers pick when they order.

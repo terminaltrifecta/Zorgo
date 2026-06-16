@@ -1,8 +1,5 @@
 import { z } from "zod";
-import type {
-    CateringConfigWrite,
-    DeliveryConfigWrite,
-} from "@/stores/slices/CateringSettingsStore";
+import type { FranchiseFeatureConfig } from "@zorgo/universal/franchiseFeatureConfigs";
 import {
     parseDollarsInputToCents,
     solveMidpointAndSteepness,
@@ -233,13 +230,18 @@ export const cateringFormSchema = z
         minPriceDollars: optionalMoneyField(
             "Enter a valid dollar amount or leave blank.",
         ),
+        notificationEmail: z.preprocess(
+            (v) => (v === "" ? null : v),
+            z.string().email("Enter a valid email address or leave blank.").nullish(),
+        ),
     })
     .transform(
-        (values): Omit<CateringConfigWrite, "franchise_id"> => ({
+        (values): FranchiseFeatureConfig<"catering"> => ({
             does_cater: values.doesCater,
             minimum_notice_hours: values.noticeHours,
             minimum_people_required: values.minPeople,
             minimum_price: values.minPriceDollars,
+            notification_email: values.notificationEmail ?? null,
         }),
     );
 
@@ -252,16 +254,16 @@ export const deliveryFormSchema = z
         maxRadiusMiles: optionalIntegerField(
             "Enter a whole number of miles or leave blank.",
         ),
-        dollarsPerMileDollars: optionalMoneyField(
+        centsPerMileDollars: optionalMoneyField(
             "Enter a valid dollar amount or leave blank.",
         ),
     })
     .transform(
-        (values): Omit<DeliveryConfigWrite, "franchise_id"> => ({
+        (values): FranchiseFeatureConfig<"delivery"> => ({
             does_deliver: values.doesDeliver,
-            delivery_fee: values.deliveryFeeDollars,
+            delivery_fee_cents: values.deliveryFeeDollars,
             max_delivery_radius_miles: values.maxRadiusMiles,
-            dollars_per_mile: values.dollarsPerMileDollars,
+            cents_per_mile: values.centsPerMileDollars,
         }),
     );
 
@@ -289,10 +291,10 @@ export const bulkFormSchema = z
     );
 
 export type CateringFormValues = z.input<typeof cateringFormSchema>;
-export type CateringFormSubmit = z.output<typeof cateringFormSchema>;
+export type CateringFormSubmit = FranchiseFeatureConfig<"catering">;
 
 export type DeliveryFormValues = z.input<typeof deliveryFormSchema>;
-export type DeliveryFormSubmit = z.output<typeof deliveryFormSchema>;
+export type DeliveryFormSubmit = FranchiseFeatureConfig<"delivery">;
 
 export type BulkFormValues = z.input<typeof bulkFormSchema>;
 export type BulkFormSubmit = z.output<typeof bulkFormSchema>;
