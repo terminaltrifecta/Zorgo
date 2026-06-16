@@ -33,30 +33,28 @@ const GetOrdersSchema = z.object({
 	limit: z.coerce.number().int().min(1).max(50).default(3),
 });
 
-router.get(
-	"/",
-	async (req, res) => {
-		const { customerId, franchiseId, limit } = GetOrdersSchema.parse(req.query);
-		const auth = req.auth;
+router.get("/", async (req, res) => {
+	const { customerId, franchiseId, limit } = GetOrdersSchema.parse(req.query);
+	const auth = req.auth;
 
-		if (!auth.franchiseIds.includes(franchiseId)) {
-			res.status(403).json({ error: "Franchise not accessible" });
-			return;
-		}
+	if (!auth.franchiseIds.includes(franchiseId)) {
+		res.status(403).json({ error: "Franchise not accessible" });
+		return;
+	}
 
-		const locationIds = await getLocationsForFranchise(franchiseId);
-		if (locationIds.length === 0) {
-			res.json({ orders: [] });
-			return;
-		}
+	const locationIds = await getLocationsForFranchise(franchiseId);
+	if (locationIds.length === 0) {
+		res.json({ orders: [] });
+		return;
+	}
 
-		const { data, error } = await supabase
-			.from("orders")
-			.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
-			.eq("customer_id", customerId)
-			.in("location_id", locationIds)
-			.order("time_placed", { ascending: false })
-			.limit(limit);
+	const { data, error } = await supabase
+		.from("orders")
+		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
+		.eq("customer_id", customerId)
+		.in("location_id", locationIds)
+		.order("time_placed", { ascending: false })
+		.limit(limit);
 
 		if (error) throw error;
 
@@ -622,10 +620,13 @@ router.post("/:orderId/confirm", async (req: any, res: any) => {
 			} catch (err: any) {
 				return res.status(402).json({ error: err.message });
 			}
-			
 		}
 
-		await updateOrder(orderId, { order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING }, supabase);
+		await updateOrder(
+			orderId,
+			{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PENDING },
+			supabase,
+		);
 		return res.status(200).json({ success: true });
 	} catch (error: any) {
 		return res.status(error.statusCode ?? 500).json({

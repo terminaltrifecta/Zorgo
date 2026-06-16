@@ -8,6 +8,7 @@ import {
 	ORDER_STORE_CONSTANTS,
 	updateOrder,
 } from "@zorgo/universal";
+import { getBoss, MessagingQueues } from "@zorgo/backend/messaging";
 import { notifyZorgoEvent } from "./notifyZorgoEvent";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -78,13 +79,21 @@ export async function chargeCateringOrder(
 		throw new Error(`Payment failed: ${stripeErr.message}`);
 	}
 
-	// TODO: handle moving order status to "CONFIRMED" and only changing it to preparing when the time
-	// of the order has passed (AKA, build schedule order infrastructure!)
 	await updateOrder(
 		order.order_id,
-		{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING },
+		{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.CONFIRMED },
 		supabase,
 	);
+
+	if (order.time_requested) {
+		const boss = await getBoss();
+		await boss.sendAfter(
+			MessagingQueues.SCHEDULED_ORDER_TRANSITION,
+			{ type: "confirmed_to_preparing", orderId: order.order_id },
+			{},
+			new Date(order.time_requested),
+		);
+	}
 
 	notifyZorgoEvent(
 		"catering_order.confirmed",
