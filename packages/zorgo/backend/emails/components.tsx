@@ -20,18 +20,20 @@ import { getComponentDisplayQuantity } from "../../universal/utils/cateringUtils
 interface CateringEmailLayoutProps {
   title: string
   preview: string
-  subjectPrefix: string
+  eyebrow: string
   senderName: string
   headerColor: string
+  headerMeta?: { customerName: string; orderId: string | number }
   children: React.ReactNode
 }
 
 export function CateringEmailLayout({
   title,
   preview,
-  subjectPrefix,
+  eyebrow,
   senderName,
   headerColor,
+  headerMeta,
   children,
 }: CateringEmailLayoutProps) {
   return (
@@ -46,14 +48,36 @@ export function CateringEmailLayout({
             {/* Header */}
             <Section style={{ backgroundColor: headerColor }} className="px-10 py-7">
               <Text className="m-0 text-[11px] font-bold tracking-[2px] uppercase text-white/70">
-                {subjectPrefix}
+                {eyebrow}
               </Text>
               <Text className="m-0 mt-1.5 text-[22px] font-bold text-white">
                 {senderName}
               </Text>
+              {headerMeta && (
+                <Text className="m-0 mt-2 text-[13px] font-semibold text-white/70">
+                  {headerMeta.customerName}{" "}
+                  <span
+                    style={{
+                      display: "inline-block",
+                      fontSize: 11,
+                      fontWeight: 600,
+                      letterSpacing: 0.5,
+                      color: "rgba(255,255,255,0.55)",
+                      background: "rgba(0,0,0,0.18)",
+                      padding: "3px 9px",
+                      borderRadius: 100,
+                    }}
+                  >
+                    #{headerMeta.orderId}
+                  </span>
+                </Text>
+              )}
             </Section>
 
             {children}
+
+            {/* Consistent bottom padding before footer — individual emails don't need a trailing spacer */}
+            <Section className="h-8" />
 
             {/* Footer */}
             <Section className="bg-stone-50 border-t border-stone-200 px-10 py-5 text-center">
@@ -140,16 +164,27 @@ export function EmailRow({ label, value, last = false }: EmailRowProps) {
   )
 }
 
-export function EmailHighlightRow({ label, value }: { label: string; value: string }) {
+interface EmailHighlightRowProps {
+  label: string
+  value: string
+  variant?: "success" | "neutral"
+}
+
+export function EmailHighlightRow({ label, value, variant = "success" }: EmailHighlightRowProps) {
+  const isSuccess = variant === "success"
+  const bg = isSuccess ? "#f0fdf4" : "#fafaf9"
+  const labelColor = isSuccess ? "#15803d" : "#78716c"
+  const valueColor = isSuccess ? "#16a34a" : "#1c1917"
+
   return (
     <tr>
-      <td width="35%" style={{ padding: "14px 16px", backgroundColor: "#f0fdf4" }}>
-        <Text className="m-0 text-[11px] font-bold tracking-[1px] uppercase text-green-800">
+      <td width="35%" style={{ padding: "14px 16px", backgroundColor: bg }}>
+        <Text className="m-0 text-[11px] font-bold tracking-[1px] uppercase" style={{ color: labelColor }}>
           {label}
         </Text>
       </td>
-      <td style={{ padding: "14px 16px", backgroundColor: "#f0fdf4" }}>
-        <Text className="m-0 text-lg font-bold text-green-600">{value}</Text>
+      <td style={{ padding: "14px 16px", backgroundColor: bg }}>
+        <Text className="m-0 text-lg font-bold" style={{ color: valueColor }}>{value}</Text>
       </td>
     </tr>
   )
@@ -157,33 +192,33 @@ export function EmailHighlightRow({ label, value }: { label: string; value: stri
 
 interface EmailInvoiceRowProps {
   label: string
-  detail?: string
   amount: string
+  accent?: boolean
   last?: boolean
 }
 
-export function EmailInvoiceRow({ label, detail, amount, last = false }: EmailInvoiceRowProps) {
+export function EmailInvoiceRow({ label, amount, accent = false, last = false }: EmailInvoiceRowProps) {
   const borderStyle = last ? undefined : { borderBottom: "1px solid #e7e5e4" }
+  const labelColor = accent ? "#15803d" : undefined
+  const amountColor = accent ? "#16a34a" : undefined
+
   return (
     <tr>
       <td width="35%" style={{ padding: "12px 16px", backgroundColor: "#fafaf9", ...borderStyle }}>
-        <Text className="m-0 text-[11px] font-bold tracking-[1px] uppercase text-stone-400">
+        <Text
+          className="m-0 text-[11px] font-bold tracking-[1px] uppercase text-stone-400"
+          style={labelColor ? { color: labelColor } : undefined}
+        >
           {label}
         </Text>
       </td>
-      <td style={{ padding: "12px 16px", ...borderStyle }}>
-        <table width="100%" cellPadding={0} cellSpacing={0}>
-          <tbody>
-            <tr>
-              <td>
-                <Text className="m-0 text-sm text-stone-500">{detail || "—"}</Text>
-              </td>
-              <td align="right" style={{ whiteSpace: "nowrap" }}>
-                <Text className="m-0 text-sm font-bold text-stone-900">{amount || "—"}</Text>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <td align="right" style={{ padding: "12px 16px", ...borderStyle }}>
+        <Text
+          className="m-0 text-sm font-bold text-stone-900"
+          style={amountColor ? { color: amountColor } : undefined}
+        >
+          {amount || "—"}
+        </Text>
       </td>
     </tr>
   )
@@ -295,45 +330,3 @@ export function EmailBadge({ label }: { label: string }) {
     </Section>
   )
 }
-
-// ---------------------------------------------------------------------------
-// Attachment notice
-// ---------------------------------------------------------------------------
-
-export function EmailAttachmentNotice({ filename }: { filename: string }) {
-  return (
-    <Section className="px-10 pt-4">
-      <table
-        width="100%"
-        cellPadding={0}
-        cellSpacing={0}
-        style={{
-          backgroundColor: "#f8fafc",
-          border: "1px solid #e2e8f0",
-          borderRadius: 8,
-        }}
-      >
-        <tbody>
-          <tr>
-            <td style={{ padding: "12px 16px" }}>
-              <table cellPadding={0} cellSpacing={0}>
-                <tbody>
-                  <tr>
-                    <td style={{ paddingRight: 12, fontSize: 18 }}>📄</td>
-                    <td>
-                      <Text className="m-0 text-[13px] text-stone-600 leading-snug">
-                        <strong className="text-stone-900">{filename}</strong> — full component
-                        breakdown &amp; prep guide attached
-                      </Text>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </Section>
-  )
-}
-

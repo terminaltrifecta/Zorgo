@@ -1,11 +1,9 @@
 import * as React from "react"
-import { Link, Section, Text } from "@react-email/components"
+import { Link } from "@react-email/components"
 import type { Order } from "../../universal"
-import { getOrderComponentBreakdown } from "../../universal"
-import { fmtCents } from "./utils"
+import { getOrderComponentBreakdown, formatPrice } from "../../universal"
 import {
   CateringEmailLayout,
-  EmailAttachmentNotice,
   EmailComponentBreakdown,
   EmailCta,
   EmailHighlightRow,
@@ -29,12 +27,14 @@ export function FranchiseCateringRequestEmail({
   confirmUrl,
   order,
 }: FranchiseCateringRequestProps) {
-  const { customer, order_id, time_requested, delivery_address, subtotal, service_fee, tax, total } = order
+  const { customer, order_id, time_requested, delivery_address, subtotal, tax, total, tip, discount } = order
   const components = getOrderComponentBreakdown(order)
 
   const guestCount = order.items
     .filter((i) => i.per_person && i.status !== "removed")
     .reduce((sum, i) => sum + i.quantity, 0)
+
+  const customerName = `${customer.first_name}${customer.last_name ? ` ${customer.last_name}` : ""}`
 
   const emailLink = customer.email ? (
     <Link href={`mailto:${customer.email}`} style={{ color: primaryColor, textDecoration: "none" }}>
@@ -50,38 +50,33 @@ export function FranchiseCateringRequestEmail({
 
   return (
     <CateringEmailLayout
-      title={`New Catering Request — #CAT-${order_id}`}
-      preview={`New catering request from ${customer.first_name} ${customer.last_name ?? ""}`.trim()}
-      subjectPrefix="New Catering Request"
+      title={`New Catering Request — #${order_id}`}
+      preview={`New catering request from ${customerName}`}
+      eyebrow="New Catering Request"
       senderName={franchiseName}
       headerColor={primaryColor}
+      headerMeta={{ customerName, orderId: order_id }}
     >
-      <Section className="h-2" />
-
       <EmailProse
         paragraphs={[
-          "A new catering request has been submitted. Review the details below and confirm when you're ready to proceed. A detailed order brief is attached as a PDF.",
+          "A new catering request has been submitted. Review the details below and confirm when you're ready to proceed — the customer's card will be charged upon confirmation.",
+          "A catering preparation breakdown has been attached to this email.",
         ]}
       />
 
-      <EmailAttachmentNotice filename={`catering-brief-${order_id}.pdf`} />
-
       <EmailSection label="Customer">
-        <EmailRow
-          label="Name"
-          value={`${customer.first_name}${customer.last_name ? " " + customer.last_name : ""}`}
-        />
-        <EmailRow label="Email" value={emailLink || "—"} />
-        <EmailRow label="Phone" value={phoneLink || "—"} last />
+        <EmailRow label="Name" value={customerName} />
+        <EmailRow label="Email" value={emailLink} />
+        <EmailRow label="Phone" value={phoneLink} last />
       </EmailSection>
 
       <EmailSection label="Order Details">
-        <EmailRow label="Order #" value={`#CAT-${order_id}`} />
+        <EmailRow label="Order #" value={`#${order_id}`} />
         {time_requested ? (
-          <EmailRow label="Event Date" value={format(new Date(time_requested), "EEEE, MMMM d, yyyy")} />
-        ) : null}
-        {time_requested ? (
-          <EmailRow label="Time" value={format(new Date(time_requested), "h:mm a")} />
+          <EmailRow
+            label="Event Date"
+            value={`${format(new Date(time_requested), "EEEE, MMMM d, yyyy")} at ${format(new Date(time_requested), "h:mm a")}`}
+          />
         ) : null}
         {guestCount > 0 ? (
           <EmailRow label="Headcount" value={`${guestCount} guests`} />
@@ -95,20 +90,23 @@ export function FranchiseCateringRequestEmail({
 
       <EmailSection label="Pricing">
         {subtotal != null ? (
-          <EmailInvoiceRow label="Subtotal" detail="" amount={fmtCents(subtotal)} />
+          <EmailInvoiceRow label="Subtotal" amount={formatPrice(subtotal)} />
         ) : null}
-        {service_fee != null ? (
-          <EmailInvoiceRow label="Service Fee" detail="" amount={fmtCents(service_fee)} />
+        {discount != null ? (
+          <EmailInvoiceRow label="Discount" amount={`−${formatPrice(discount)}`} accent />
         ) : null}
         {tax != null ? (
-          <EmailInvoiceRow label="Sales Tax" detail="" amount={fmtCents(tax)} />
+          <EmailInvoiceRow label="Sales Tax" amount={formatPrice(tax)} />
         ) : null}
-        {total != null ? <EmailHighlightRow label="Total" value={fmtCents(total)} /> : null}
+        {tip != null ? (
+          <EmailInvoiceRow label="Tip" amount={formatPrice(tip)} />
+        ) : null}
+        {total != null ? (
+          <EmailHighlightRow label="Total" value={formatPrice(total)} />
+        ) : null}
       </EmailSection>
 
       <EmailCta label="Confirm This Order" href={confirmUrl} color={primaryColor} />
-
-			<Text className="h-8" />
-		</CateringEmailLayout>
-	);
+    </CateringEmailLayout>
+  )
 }

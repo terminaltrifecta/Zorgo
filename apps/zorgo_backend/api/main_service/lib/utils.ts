@@ -17,6 +17,8 @@ import {
 	OrderItem,
 	Promotion,
 	calculateOrderSubtotal,
+	calculateApplicationFee,
+	calculateCustomerServiceFee,
 	getCateringBaseItemIds,
 	getOrderCharges,
 	isCateringOrder,
@@ -862,10 +864,11 @@ export async function calculateOrderTotal(
 	const discount = subtotal - discountedSubtotal;
 	const tax = Math.round(discountedSubtotal * taxRate);
 
-	const serviceFee =
-		order.method_id === 2
-			? Math.floor(discountedSubtotal * 0.02)
-			: calculateApplicationFee(discountedSubtotal, order.method_id);
+	const serviceFee = calculateCustomerServiceFee(
+		discountedSubtotal,
+		order.method_id,
+		order.is_catering ?? false,
+	);
 
 	const total = discountedSubtotal + tax + serviceFee;
 
@@ -879,21 +882,6 @@ export async function calculateOrderTotal(
 	};
 }
 
-/**
- * @deprecated Use the version in priceUtils.ts instead
- */
-export function calculateApplicationFee(
-	amount: number,
-	methodId: number,
-): number {
-	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
-	switch (methodId) {
-		case 1:
-			return 25;
-		default:
-			return Math.floor(0.04 * amount);
-	}
-}
 
 /**
  * Allocate a charge amount to the subtotal, tax, and service fee columns.
@@ -981,12 +969,11 @@ export async function calculateCharges(
 		throw new Error("Order total must be greater than zero");
 	}
 
-	// calculate aplication fee
-	let serviceFee = calculateApplicationFee(subtotal, order.method_id);
+	// Stripe application_fee_amount (what Zorgo takes from the restaurant's payout)
+	let serviceFee = calculateApplicationFee(subtotal, order.method_id, order.is_catering ?? false);
 
-	// account for website 2% markup in service fee
-	if (order.method_id == 2) {
-		// order is on website
+	// 2% customer markup only for non-catering website orders
+	if (order.method_id == 2 && !order.is_catering) {
 		subtotal = Math.floor(subtotal * 1.02);
 	}
 

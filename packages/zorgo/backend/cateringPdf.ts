@@ -2,6 +2,7 @@ import React from "react";
 import { Document, Page, Text, View, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
 import { format } from "date-fns";
 import type { Franchise, Order, OrderComponent } from "../universal";
+import { formatPrice } from "../universal";
 
 // NOTE: This file uses React.createElement instead of JSX to avoid requiring
 // a JSX-aware tsconfig in backend consumers. kcjayd: convert to JSX during the
@@ -33,10 +34,6 @@ const styles = StyleSheet.create({
 	totalText: { fontFamily: "Helvetica-Bold", fontSize: 12 },
 });
 
-function fmtCents(cents: number): string {
-	return `$${(cents / 100).toFixed(2)}`;
-}
-
 const r = React.createElement;
 
 interface Props {
@@ -54,7 +51,7 @@ function CateringOrderDocument({ order, franchise, components }: Props) {
 	return r(Document, null,
 		r(Page, { size: "A4", style: styles.page },
 			r(Text, { style: styles.title }, "Catering Order Brief"),
-			r(Text, { style: styles.subtitle }, `${franchise.name} · #CAT-${order_id}`),
+			r(Text, { style: styles.subtitle }, `${franchise.name} · #${order_id}`),
 
 			r(View, { style: styles.section },
 				r(Text, { style: styles.sectionTitle }, "Customer"),
@@ -118,25 +115,25 @@ function CateringOrderDocument({ order, franchise, components }: Props) {
 					subtotal != null
 						? r(View, { style: styles.row },
 							r(Text, { style: styles.label }, "Subtotal"),
-							r(Text, null, fmtCents(subtotal)),
+							r(Text, null, formatPrice(subtotal)),
 						)
 						: null,
 					service_fee != null
 						? r(View, { style: styles.row },
 							r(Text, { style: styles.label }, "Service Fee"),
-							r(Text, null, fmtCents(service_fee)),
+							r(Text, null, formatPrice(service_fee)),
 						)
 						: null,
 					tax != null
 						? r(View, { style: styles.row },
 							r(Text, { style: styles.label }, "Sales Tax"),
-							r(Text, null, fmtCents(tax)),
+							r(Text, null, formatPrice(tax)),
 						)
 						: null,
 					total != null
 						? r(View, { style: styles.totalRow },
 							r(Text, { style: styles.totalText }, "Total"),
-							r(Text, { style: styles.totalText }, fmtCents(total)),
+							r(Text, { style: styles.totalText }, formatPrice(total)),
 						)
 						: null,
 				)
