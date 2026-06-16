@@ -4,6 +4,8 @@ import {
 	Customer,
 	OrderItem,
 	OrderComponent,
+	Component,
+	ScalingBehavior,
 	Selection,
 	RuleSelection,
 	Charge,
@@ -126,6 +128,69 @@ export async function getOrCreateCustomerID(
 		.single();
 	if (error) throw error;
 	return data.customer_id;
+}
+
+function computeQuantityServings(
+	itemQuantity: number,
+	servingsPerItem: number,
+	behavior: ScalingBehavior | null,
+): number {
+	if (!behavior) return servingsPerItem;
+	if (itemQuantity < behavior.headcount_threshold) return 0;
+
+	const steps = Math.floor(
+		(itemQuantity - behavior.headcount_threshold) / behavior.step_interval,
+	);
+	const total = behavior.starting_amount + steps * behavior.step_size;
+	return Math.min(total, behavior.maximum ?? Infinity) / itemQuantity;
+}
+
+/**
+ * Populates `components` on each OrderItem from the provided item component
+ * definitions. Must be called with behaviors-enriched components (via
+ * getComponents with useBehaviors=true) before insertOrderItems for catering
+ * orders, so that order_item_components rows are correctly persisted.
+ */
+export function processOrderComponents(
+	items: OrderItem[],
+	itemComponents: Component[],
+): OrderItem[] {
+	const byItemId = new Map<number, Component[]>();
+	for (const ic of itemComponents) {
+		if (ic.item_id == null) continue;
+		const list = byItemId.get(ic.item_id) ?? [];
+		list.push(ic);
+		byItemId.set(ic.item_id, list);
+	}
+
+	return items.map((item) => {
+		const removedIds = new Set(
+			(item.components ?? [])
+				.filter((c) => c.quantity_servings === 0)
+				.map((c) => c.id),
+		);
+
+		const components: OrderComponent[] = (byItemId.get(item.item_id) ?? []).map(
+			(ic) => ({
+				id: ic.id,
+				name: ic.name,
+				component_type_id: ic.component_type_id,
+				serving_weight: ic.serving_weight,
+				price_per_serving: ic.price_per_serving,
+				measurement_type: ic.measurement_type,
+				display_unit: ic.display_unit,
+				is_base: ic.is_base ?? false,
+				quantity_servings: removedIds.has(ic.id)
+					? 0
+					: computeQuantityServings(
+						item.quantity,
+						ic.servings_per_item ?? 1,
+						ic.behavior ?? null,
+					),
+			}),
+		);
+		return { ...item, components };
+	});
 }
 
 /**

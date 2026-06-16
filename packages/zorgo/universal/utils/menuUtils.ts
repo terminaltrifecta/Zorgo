@@ -41,6 +41,7 @@ export async function getMenu(
 	supabase: SupabaseClient,
 	franchiseId: number,
 	exclusions: MenuIds = emptyMenuExclusions(),
+	useBehaviors = false,
 ): Promise<Menu> {
 	const categories = await getCategories(
 		supabase,
@@ -64,8 +65,8 @@ export async function getMenu(
 	}
 
 	const items = await getItems(supabase, baseItems, exclusions.itemIds);
-	const components = await getComponents(supabase, items);
-	const rules = await getRules(supabase, baseItems, categories, items);
+	const components = await getComponents(supabase, items, useBehaviors);
+	const rules = await getRules(supabase, baseItems, categories, items, useBehaviors);
 
 	return buildMenu(items, baseItems, categories, components, rules);
 }
@@ -550,19 +551,26 @@ async function getItems(
 	return items ?? [];
 }
 
-async function getComponents(
+export async function getComponents(
 	supabase: SupabaseClient,
-	items: ItemVariant[],
+	items: ItemVariant[] | number[],
+	useBehaviors = false,
 ): Promise<Component[]> {
-	const itemIds = items.map((item) => item.item_id);
+	const itemIds = items.length > 0 && typeof items[0] === "number"
+		? (items as number[])
+		: (items as ItemVariant[]).map((item) => item.item_id);
 
 	if (itemIds.length === 0) {
 		return [];
 	}
 
+	const select = useBehaviors
+		? "components(*), item_id, servings_per_item, behavior_id, component_quantity_behaviors(headcount_threshold, starting_amount, step_size, step_interval, maximum)"
+		: "components(*), item_id, servings_per_item";
+
 	const { data: components, error: componentsError } = await supabase
 		.from("item_components")
-		.select("components(*), item_id, servings_per_item")
+		.select(select)
 		.in("item_id", itemIds);
 
 	if (componentsError) {
@@ -578,6 +586,7 @@ async function getComponents(
 		id: component.components?.id,
 		name: component.components?.name,
 		item_id: component.item_id,
+		...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
 	}));
 }
 
@@ -586,6 +595,7 @@ async function getRules(
 	baseItems?: BaseItem[],
 	categories?: Category[],
 	items?: ItemVariant[],
+	useBehaviors = false,
 ): Promise<Rule[]> {
 	const itemIds = items?.map((item) => item.item_id) ?? [];
 	const baseItemIds = baseItems?.map((baseItem) => baseItem.base_item_id) ?? [];
@@ -605,6 +615,20 @@ async function getRules(
 		`category_id.in.(${categoryIds.length > 0 ? categoryIds.join(",") : -1})`,
 	].join(",");
 
+	const behaviorSelect = useBehaviors
+		? "component_quantity_behaviors(headcount_threshold, starting_amount, step_size, step_interval, maximum)"
+		: null;
+
+	const ruleComponentsSelect = [
+		"component_id, upcharge_price, components(name)",
+		behaviorSelect,
+	].filter(Boolean).join(", ");
+
+	const ruleItemsSelect = [
+		"item_id, upcharge_price, items(item_id, name)",
+		behaviorSelect,
+	].filter(Boolean).join(", ");
+
 	const { data: ruleData, error: rulesError } = await supabase
 		.from("item_rules")
 		.select(
@@ -617,24 +641,11 @@ async function getRules(
         min_selection,
         max_selection,
         included_quantity,
-        rule_components (
-            component_id,
-            upcharge_price,
-            components (
-                name
-            )
-        ),
-        rule_items (
-            item_id,
-            upcharge_price,
-            items (
-                item_id,
-                name
-            )
-        )
+        rule_components (${ruleComponentsSelect}),
+        rule_items (${ruleItemsSelect})
     `,
 		)
-		.or(orFilter)
+		.or(orFilter);
 
 	if (rulesError) {
 		throw rulesError;
@@ -654,14 +665,14 @@ async function getRules(
 			component_id: component.component_id,
 			upcharge_price: component.upcharge_price ?? 0,
 			name: component.components?.name ?? "",
-			// quantity removed
+			...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
 		})),
 
 		items: (rule.rule_items ?? []).map((item: any) => ({
 			item_id: item.item_id,
 			name: item.items?.name ?? "",
 			upcharge_price: item.upcharge_price ?? 0,
-			// quantity removed
+			...(useBehaviors && { behavior: item.component_quantity_behaviors ?? undefined }),
 		})),
 	}));
 }

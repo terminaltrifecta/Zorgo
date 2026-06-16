@@ -30,7 +30,9 @@ import {
 	getOrderRow,
 	getOrCreateCustomerID,
 	insertOrderItems,
+	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
+import { getComponents } from "@zorgo/universal/utils/menuUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import {
 	CHECKOUT_MARKETING_CHANNELS,
@@ -311,6 +313,12 @@ export async function processNewOrder(
 
 		if (orderError) throw orderError;
 		const orderId = orderData.order_id;
+
+		if (isCatering) {
+			const itemIds = order.items.map((i) => i.item_id);
+			const itemComponents = await getComponents(supabase, itemIds, true);
+			order.items = processOrderComponents(order.items, itemComponents);
+		}
 
 		await insertOrderItems(orderId, order.items, supabase);
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);

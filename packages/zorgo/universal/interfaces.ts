@@ -268,6 +268,15 @@ export interface MenuItem {
 }
 
 // Component System
+
+export interface ScalingBehavior {
+	headcount_threshold: number;
+	starting_amount: number;
+	step_size: number;
+	step_interval: number;
+	maximum: number | null;
+}
+
 export interface Component {
 	id: number;
 	servings_per_item?: number;
@@ -279,9 +288,9 @@ export interface Component {
 	name: string;
 	item_id?: number;
 	prep_ahead?: boolean;
-	
 	measurement_type?: "weight" | "count";
 	display_unit?: string;
+	behavior?: ScalingBehavior;
 }
 
 export interface ComponentType {
@@ -316,6 +325,7 @@ export interface RuleItem {
 	name: string;
 	quantity: number;
 	upcharge_price: number; // Additional cost beyond included quantity
+	behavior?: ScalingBehavior;
 }
 
 export interface RuleComponent {
@@ -323,6 +333,7 @@ export interface RuleComponent {
 	name: string;
 	quantity: number;
 	upcharge_price: number;
+	behavior?: ScalingBehavior;
 }
 
 // Order Interfaces
