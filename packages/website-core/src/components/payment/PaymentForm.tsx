@@ -74,7 +74,7 @@ export function PaymentForm() {
 				{isLoading
 					? "Processing ..."
 					: isCatering
-						? "Save Card"
+						? "Save card & confirm order"
 						: `Pay $${((total ?? 0) / 100).toFixed(2)}`}
 			</button>
 		</form>

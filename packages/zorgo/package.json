@@ -85,11 +85,14 @@
 	},
 	"devDependencies": {
 		"@react-pdf/renderer": "^4.0.0",
+		"@react-email/ui": "latest",
 		"@types/diff": "^8.0.0",
 		"@types/pg": "^8.15.6",
 		"@types/react": "^18.x.x",
 		"@types/react-native": "^0.x.x",
 		"@upstash/redis": "^1.35.6",
+		"next": "^16",
+		"react-email": "latest",
 		"tsup": "^8.0.0",
 		"typescript": "^5.3.3"
 	},

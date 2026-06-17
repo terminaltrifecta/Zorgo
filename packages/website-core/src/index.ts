@@ -37,6 +37,8 @@ export type {
 	LocationSelectorStyles,
 } from "./components/LocationSelector";
 export { CartPage } from "./components/cart";
+export { default as CartOrderSummary } from "./components/Form/components/CartOrderSummary";
+export type { CartOrderSummaryProps } from "./components/Form/components/CartOrderSummary";
 export type {
 	CheckoutTone,
 	CheckoutToneStyles,
@@ -69,6 +71,7 @@ export {
 export {
 	calculateItemPrice,
 	calculateOrderTotal,
+	calculateCharges,
 } from "@zorgo/universal/utils/priceUtils";
 export {
 	calculatePromoDiscount,

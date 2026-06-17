@@ -30,7 +30,8 @@
 		"publish:website-core": "cd packages/website-core && pnpm run build && node ../../scripts/publish-package.mjs .",
 		"publish:typescript-config": "node scripts/publish-package.mjs packages/config/typescript-config",
 		"publish:eslint-config": "node scripts/publish-package.mjs packages/config/eslint-config",
-		"publish:all": "pnpm publish:zorgo && pnpm publish:website-core && pnpm publish:typescript-config && pnpm publish:eslint-config"
+		"publish:all": "pnpm publish:zorgo && pnpm publish:website-core && pnpm publish:typescript-config && pnpm publish:eslint-config",
+		"emails:preview": "email dev --dir packages/zorgo/backend/emails --port 3030"
 	},
 	"devDependencies": {
 		"@babel/core": "7.27.1",
@@ -83,7 +84,6 @@
 	},
 	"pnpm": {
 		"overrides": {
-			"next": "15.5.9",
 			"react": "19.1.0",
 			"react-dom": "19.1.0",
 			"@types/react": "~19.1.10",

@@ -1,5 +1,21 @@
 import * as React from "react"
 import type { Order } from "../../universal"
+
+const STUB_ORDER: Order = {
+  order_id: 1001,
+  customer: { first_name: "Jane", last_name: "Smith", email: "jane@example.com", phone: "555-867-5309" },
+  time_requested: new Date("2026-07-04T18:00:00").toISOString(),
+  delivery_address: "123 Main St, Chicago IL 60601",
+  total: 24000,
+  subtotal: 21000,
+  tax: 2100,
+  tip: 900,
+  discount: null,
+  items: [
+    { item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active" },
+    { item_id: "2", name: "Chips & Salsa", quantity: 5, per_person: false, status: "active" },
+  ],
+} as unknown as Order
 import { formatPrice } from "../../universal"
 import {
   CateringEmailLayout,
@@ -33,9 +49,9 @@ export function CustomerCateringRequestEmail({
     <CateringEmailLayout
       title={`Catering Request Received — #${order_id}`}
       preview={`We've received your catering request — #${order_id}`}
-      eyebrow="Catering Request Received"
-      senderName={franchiseName}
-      headerColor={primaryColor}
+      label="Catering Request Received"
+      franchiseName={franchiseName}
+      primaryColor={primaryColor}
     >
       <EmailProse
         paragraphs={[
@@ -76,4 +92,8 @@ export function CustomerCateringRequestEmail({
       </EmailSection>
     </CateringEmailLayout>
   )
+}
+
+export default function Preview() {
+  return <CustomerCateringRequestEmail franchiseName="Zestia" primaryColor="#e85d26" order={STUB_ORDER} />
 }

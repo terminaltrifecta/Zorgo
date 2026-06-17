@@ -1,7 +1,24 @@
 import * as React from "react"
 import { Link } from "@react-email/components"
 import type { Order } from "../../universal"
-import { getOrderComponentBreakdown, formatPrice } from "../../universal"
+
+const STUB_ORDER: Order = {
+  order_id: 1001,
+  customer: { first_name: "Jane", last_name: "Smith", email: "jane@example.com", phone: "555-867-5309" },
+  time_requested: new Date("2026-07-04T18:00:00").toISOString(),
+  delivery_address: "123 Main St, Chicago IL 60601",
+  total: 24000,
+  subtotal: 21000,
+  tax: 2100,
+  tip: 900,
+  discount: null,
+  items: [
+    { item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active" },
+    { item_id: "2", name: "Chips & Salsa", quantity: 5, per_person: false, status: "active" },
+  ],
+} as unknown as Order
+
+import { getOrderComponentBreakdown, formatPrice, formatPhone } from "../../universal"
 import {
   CateringEmailLayout,
   EmailComponentBreakdown,
@@ -34,7 +51,7 @@ export function FranchiseCateringRequestEmail({
     .filter((i) => i.per_person && i.status !== "removed")
     .reduce((sum, i) => sum + i.quantity, 0)
 
-  const customerName = `${customer.first_name}${customer.last_name ? ` ${customer.last_name}` : ""}`
+  const menuItems = order.items.filter((i) => i.status !== "removed")
 
   const emailLink = customer.email ? (
     <Link href={`mailto:${customer.email}`} style={{ color: primaryColor, textDecoration: "none" }}>
@@ -44,18 +61,18 @@ export function FranchiseCateringRequestEmail({
 
   const phoneLink = customer.phone ? (
     <Link href={`tel:${customer.phone}`} style={{ color: primaryColor, textDecoration: "none" }}>
-      {customer.phone}
+      {formatPhone(customer.phone)}
     </Link>
   ) : null
 
   return (
     <CateringEmailLayout
-      title={`New Catering Request — #${order_id}`}
-      preview={`New catering request from ${customerName}`}
-      eyebrow="New Catering Request"
-      senderName={franchiseName}
-      headerColor={primaryColor}
-      headerMeta={{ customerName, orderId: order_id }}
+      title={`New Catering Request — #${order.order_code ?? order_id}`}
+      preview={`New catering request from ${customer.first_name}${customer.last_name ? ` ${customer.last_name}` : ""}`}
+      label="New Catering Request"
+      franchiseName={franchiseName}
+      primaryColor={primaryColor}
+      order={order}
     >
       <EmailProse
         paragraphs={[
@@ -65,13 +82,12 @@ export function FranchiseCateringRequestEmail({
       />
 
       <EmailSection label="Customer">
-        <EmailRow label="Name" value={customerName} />
+        <EmailRow label="Name" value={`${customer.first_name}${customer.last_name ? ` ${customer.last_name}` : ""}`} />
         <EmailRow label="Email" value={emailLink} />
         <EmailRow label="Phone" value={phoneLink} last />
       </EmailSection>
 
       <EmailSection label="Order Details">
-        <EmailRow label="Order #" value={`#${order_id}`} />
         {time_requested ? (
           <EmailRow
             label="Event Date"
@@ -86,13 +102,26 @@ export function FranchiseCateringRequestEmail({
         ) : null}
       </EmailSection>
 
+      {menuItems.length > 0 && (
+        <EmailSection label="Items">
+          {menuItems.map((item, i) => (
+            <EmailRow
+              key={item.item_id ?? i}
+              label={item.name}
+              value={`${item.quantity} serving${item.quantity !== 1 ? "s" : ""}`}
+              last={i === menuItems.length - 1}
+            />
+          ))}
+        </EmailSection>
+      )}
+
       <EmailComponentBreakdown components={components} />
 
       <EmailSection label="Pricing">
         {subtotal != null ? (
           <EmailInvoiceRow label="Subtotal" amount={formatPrice(subtotal)} />
         ) : null}
-        {discount != null ? (
+        {discount != null && discount > 0 ? (
           <EmailInvoiceRow label="Discount" amount={`−${formatPrice(discount)}`} accent />
         ) : null}
         {tax != null ? (
@@ -108,5 +137,16 @@ export function FranchiseCateringRequestEmail({
 
       <EmailCta label="Confirm This Order" href={confirmUrl} color={primaryColor} />
     </CateringEmailLayout>
+  )
+}
+
+export default function Preview() {
+  return (
+    <FranchiseCateringRequestEmail
+      franchiseName="Zestia"
+      primaryColor="#e85d26"
+      confirmUrl="https://zorgotech.com/catering/confirm/1001"
+      order={STUB_ORDER}
+    />
   )
 }

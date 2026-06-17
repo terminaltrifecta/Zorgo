@@ -1,9 +1,65 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Zorgo is an agentic restaurant tech ecosystem — a monorepo of POS, kiosk, ordering sites, and shared packages for restaurant franchises.
+
+---
+
+## Architectural discipline (read before writing code)
+
+You have a bias toward the locally convenient choice. In this codebase the locally
+convenient choice is almost always the globally corrosive one (it duplicates, it
+drifts, it can't be found later). When a decision feels like it has an easy
+shortcut, treat that feeling as the signal to stop and do the more integrated thing.
+Optimize for whoever maintains this six months from now, not for finishing this turn.
+
+These checks fire on the ACTION, not on the plan. Run them mid-implementation every
+time, not just while planning.
+
+**Before creating ANY util, component, or type:**
+1. Search the live codebase first (grep/ls the relevant dirs). Paste what you found
+   that is adjacent to what you need — do not rely on memory or on any doc, which
+   may be stale.
+2. Default order: REUSE as-is > EXTEND an existing one to cover the new case >
+   create new (last resort). If an existing thing is one prop/param away from
+   fitting, extend it — do not fork it.
+3. If you create new anyway, justify in ONE sentence why nothing found could be
+   extended. No justification = you haven't searched hard enough.
+
+**Types:** check `packages/zorgo/universal/interfaces.ts` before writing any new
+type or interface. Fewer types is better; a slightly-broad existing type beats a
+precise new one.
+
+**Placement — route, don't guess:**
+- Shared utils used in 2+ apps → `packages/zorgo/universal/utils/` (or `/native`, `/backend`)
+- Fits an existing category file → add it there, do NOT make a new file
+- Single-app only → that app's local `utils/`
+- Only used inside one util file → keep it private, do not export
+- Web components shared across 2+ ordering sites → `packages/website-core/src/components/`
+- Cross-platform (web + native) components → `packages/zorgo/universal/components/`
+- Single-app component → that app's local `components/`
+
+**Tailwind:** use the default scale (w-4, text-sm, p-2, gap-3). Arbitrary values
+(`text-[11px]`, `w-3.5`) are a smell. Round to the nearest scale step, or flag that
+the design needs a real token we should add — never silently invent a one-off.
+
+**Libraries:** before adding a dependency, check if something we already depend on
+does it, then if an existing util does it. A new dependency clears a higher bar than
+"it would work."
+
+**Stores stay dumb:** stores live in `packages/zorgo/universal/store/` or the native
+shared package. They fetch data and keep it accurate (listeners, mutators). No
+filtering/sorting, no thin wrappers.
+
+**Utils stay pure:** keep utils deterministic — same inputs, same output, no side
+effects. Do not export a util that is only used inside its own file.
+
+If you spot existing code that violates any of the above while you're in the area,
+flag it rather than silently matching it. If the fix is small, suggest handling it
+on the spot.
+
+---
 
 ## What Zorgo Is
-Zorgo is an agentic restaurant tech ecosystem.
 
 **Mission Statement**: to make the operations of restaurant franchises of all sizes *much easier* and *much better* via an interconnected, agentic tech ecosystem.
 
@@ -19,17 +75,17 @@ This involves keeping a *reliable* product suite that is brilliantly intuitive t
 
 - Improve POS + Kiosk UX so that we can sell more products
 - Constantly improve code reusability and organization so updating logic in one place improves it for another app; this increases development speeds.
-- Improve reliability: whenever completing a task in a certain sector, any opportunities to improve reusiability, organization, or reliability should be taken advantage of. We want to reduce the amount of "garbage code."
+- Improve reliability: whenever completing a task in a certain sector, any opportunities to improve reusability, organization, or reliability should be taken advantage of. We want to reduce the amount of "garbage code."
 
 ## Branding
 
-- We are a **blank-slate platform** — every device-facing surface (POS, kiosk, ordering site) takes on the look and feel of the restaurant running it. `BrandingStore` (`packages/zorgo/universal/store/BrandingStore.ts`) pull franchise-specific branding info that we embed into tailwind/nativewind to style apps.
+- We are a **blank-slate platform** — every device-facing surface (POS, kiosk, ordering site) takes on the look and feel of the restaurant running it. `BrandingStore` (`packages/zorgo/universal/store/BrandingStore.ts`) pulls franchise-specific branding info that we embed into tailwind/nativewind to style apps.
 - Zorgo's own surfaces (the dashboard, marketing site, onboarding) use a dark, neutral aesthetic — not a product color.
 
 The design principles we value are:
 1. **Speed** — Every interaction should feel instant.
 2. **Clarity** — Visual hierarchy should always be considered so that the software is intuitive to use.
-3. **Constiency** — Across a product, consistent appearance is pivotal to customer satisfaction.
+3. **Consistency** — Across a product, consistent appearance is pivotal to customer satisfaction.
 4. **Delight in the details** — Micro-interactions, smooth transitions, and thoughtful empty states make the difference between software people tolerate and software they love.
 
 ## Monorepo Structure
@@ -58,39 +114,7 @@ Turborepo monorepo managed with pnpm. See root `package.json` for all dev/build/
 - `@zorgo/backend/*` → backend-only
 - `@zorgo/native/*` → React Native-only
 
-`universal/interfaces.ts` is the single source of truth for all primary types (`Franchise`, `Location`, `Employee`, `FranchiseBranding`, `Platforms` enum, etc.). Less types = better, so always try to reuse types when possible
-
-## How to Write Organized Code
-
-### Stores
-
-Stores live in either the universal or native shared packages. Stores should be **dumb**.
-
-*What should live in a store*:
-- Fetching data
-- Keeping the data accurate (listeners / functions that change stored data)
-
-*What should NOT live in a store*:
-- Filtering/sorting data
-- Thin wrappers (i.e., "function getCart() {return cartStore.getState().cart}")
-
-### Utils
-
-Utils live in `packages/zorgo/universal/utils/` or in an app's local `utils/` folder. Keep them **deterministic and pure** where possible — given the same inputs, return the same output with no side effects. This makes them easy to test and reason about.
-
-- Always check for an existing utilities instead of making a new one each time
-- If you must make a utility (or set of them), check if they can sensibly fit into an existing category or if a new one is necessary.
-- Do not export utilities that are only used within another utility file.
-
-### Organizational Improvement Suggestions
-- We are always looking for better ways to do something. If you see that we are not following a best practice or not using a tool that could make our work way easier, suggest this. 
-
-- Be skeptical! We are constantly trying to clean this codebase up from reckless programming, so if you find artifacts that should be imrpoved sometime, ALWAYS suggest that the user makes note of it. If it has a small scope, suggest taking care of it while you're there.
-
-
-### Best practices
-
-Optimize for minimal surface area. Write deep, highly cohesive modules with clean interfaces (preferrably existing interfaces, not custom ones) that handle complex logic internally while remaining widely reusable. Avoid overfitting functions to single use-cases; instead, scan existing code for utilities to reuse or extend..
+`universal/interfaces.ts` is the single source of truth for all primary types (`Franchise`, `Location`, `Employee`, `FranchiseBranding`, `Platforms` enum, etc.).
 
 ## Documentation
 
@@ -104,12 +128,6 @@ We use Supabase PostgreSQL. Migrations live in `supabase/migrations/` but we app
 
 ### Issue tracker
 
-Issues are tracked manually in Linear (project: Zorgo). See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Uses the five canonical label strings unchanged. See `docs/agents/triage-labels.md`.
-
-### Domain docs
+Issues are tracked in Linear (project: Zorgo). See `docs/agents/issue-tracker.md`.
 
 Multi-context layout — `CONTEXT-MAP.md` at the root points to per-area `CONTEXT.md` files under `docs/`. See `docs/agents/domain.md`.

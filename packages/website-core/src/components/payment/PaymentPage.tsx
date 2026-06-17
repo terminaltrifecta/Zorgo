@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, type ReactNode } from "react";
+import { twMerge } from "tailwind-merge";
 import { Elements } from "@stripe/react-stripe-js";
 import {
 	CheckoutToneProvider,
@@ -16,9 +17,11 @@ export interface PaymentPageProps {
 	children?: ReactNode;
 	/** Default `light` preserves existing styling for other sites. */
 	tone?: CheckoutTone;
+	/** When true, renders children before PaymentForm in DOM order (first on mobile stack, left column on desktop). */
+	reverseOrder?: boolean;
 }
 
-function PaymentPageContent({ children }: { children?: ReactNode }) {
+function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; reverseOrder?: boolean }) {
 	const t = useCheckoutToneStyles();
 	const {
 		clientSecret,
@@ -77,11 +80,11 @@ function PaymentPageContent({ children }: { children?: ReactNode }) {
 	return (
 		<div className={t.paymentShell}>
 			{hasChildren ? (
-				<div className={t.paymentGrid}>
+				<div className={twMerge(t.paymentGrid, reverseOrder && "max-w-4xl flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6")}>
 					<Elements stripe={stripe} options={elementOptions}>
 						<PaymentForm />
 					</Elements>
-					<div className="flex flex-col">{children}</div>
+					<div className={twMerge("flex flex-col", reverseOrder && "order-first")}>{children}</div>
 				</div>
 			) : (
 				<div className="w-full max-w-xl">
@@ -94,11 +97,11 @@ function PaymentPageContent({ children }: { children?: ReactNode }) {
 	);
 }
 
-export function PaymentPage({ children, tone = "light" }: PaymentPageProps) {
+export function PaymentPage({ children, tone = "light", reverseOrder }: PaymentPageProps) {
 	const isDark = tone === "dark";
 	return (
 		<CheckoutToneProvider isDark={isDark}>
-			<PaymentPageContent children={children} />
+			<PaymentPageContent reverseOrder={reverseOrder}>{children}</PaymentPageContent>
 		</CheckoutToneProvider>
 	);
 }

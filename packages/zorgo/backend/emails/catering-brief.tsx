@@ -2,6 +2,38 @@ import * as React from "react"
 import { Section, Text } from "@react-email/components"
 import { format } from "date-fns"
 import type { Order } from "../../universal"
+
+const STUB_ORDERS: Order[] = [
+  {
+    order_id: 1001,
+    customer: { first_name: "Jane", last_name: "Smith" },
+    time_requested: new Date("2026-07-04T18:00:00").toISOString(),
+    delivery_address: "123 Main St, Chicago IL 60601",
+    total: 24000,
+    subtotal: 21000,
+    tax: 2100,
+    tip: 900,
+    type_id: 2,
+    items: [
+      { item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active" },
+      { item_id: "2", name: "Chips & Salsa", quantity: 5, per_person: false, status: "active" },
+    ],
+  },
+  {
+    order_id: 1002,
+    customer: { first_name: "Bob", last_name: "Jones" },
+    time_requested: new Date("2026-07-06T12:00:00").toISOString(),
+    delivery_address: null,
+    total: 15000,
+    subtotal: 13200,
+    tax: 1320,
+    tip: 480,
+    type_id: 1,
+    items: [
+      { item_id: "3", name: "Burrito Box", quantity: 15, per_person: true, status: "active" },
+    ],
+  },
+] as unknown as Order[]
 import { ORDER_STORE_CONSTANTS, getOrderComponentBreakdown, getComponentDisplayQuantity } from "../../universal"
 import { CateringEmailLayout, EmailProse, EmailRow } from "./components"
 
@@ -78,9 +110,9 @@ export function CateringBriefEmail({
     <CateringEmailLayout
       title={`Catering Brief — ${dateRange}`}
       preview={`${count} upcoming catering ${count === 1 ? "order" : "orders"} — ${dateRange}`}
-      eyebrow={`Catering Brief · ${dateRange}`}
-      senderName={franchiseName}
-      headerColor={primaryColor}
+      label={`Catering Brief · ${dateRange}`}
+      franchiseName={franchiseName}
+      primaryColor={primaryColor}
     >
       <EmailProse
         paragraphs={[
@@ -98,5 +130,17 @@ export function CateringBriefEmail({
         <OrderCard key={order.order_id} order={order} primaryColor={primaryColor} />
       ))}
     </CateringEmailLayout>
+  )
+}
+
+export default function Preview() {
+  return (
+    <CateringBriefEmail
+      franchiseName="Zestia"
+      primaryColor="#e85d26"
+      windowStart={new Date("2026-07-01")}
+      windowEnd={new Date("2026-07-07")}
+      orders={STUB_ORDERS}
+    />
   )
 }
