@@ -530,16 +530,13 @@ export async function getComponents(
 		? "components(*), item_id, servings_per_item, behavior_id, component_quantity_behaviors(headcount_threshold, starting_amount, step_size, step_interval, maximum)"
 		: "components(*), item_id, servings_per_item";
 
-	const { data: components, error: componentsError } = await supabase
+	const { data: components } = await supabase
 		.from("item_components")
 		.select(select)
-		.in("item_id", itemIds);
+		.in("item_id", itemIds)
+		.throwOnError();
 
-	if (componentsError) {
-		throw componentsError;
-	}
-
-	return (components ?? []).map((component: any) => ({
+	return components.map((component: any) => ({
 		servings_per_item: component.servings_per_item,
 		is_base: component.components?.is_base,
 		price_per_serving: component.components?.price_per_serving,
