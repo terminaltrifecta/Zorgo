@@ -5,11 +5,8 @@ import type { Category, MenuItem, Rule, RuleItem, RuleComponent } from "@zorgo/u
 import { useMemo } from "react";
 import { getDefaultVariant } from "../utils/menuUtils";
 
-export const GYRO_BAR_PRICE_CENTS = 1499
+export const GYRO_BAR_PRICE_CENTS = 1135
 export const GYRO_BAR_CATEGORY_ID = 231
-
-
-// useMenu.ts
 export const GYRO_BAR_BASE_ITEM_ID = 348
 export const GYRO_BAR_ITEM_ID = 386
 
@@ -82,14 +79,16 @@ export function useMenu() {
 						item.variants?.some(v => v.item_id === ri.item_id)
 					)
 					const description = menuItem?.description?.trim() || undefined
+					const variant = menuItem?.variants?.find(v => v.item_id === ri.item_id)
+					const price = variant?.price || 0
 					return {
 						value: `item::${ri.item_id}`,
 						label: ri.name,
-						sublabel: ri.upcharge_price > 0
-							? `+$${(ri.upcharge_price / 100).toFixed(2)}`
+						sublabel: price > 0
+							? `+$${price.toFixed(2)}`
 							: undefined,
 						description,
-						upcharge: ri.upcharge_price,
+						upcharge: price,
 					}
 				}),
 				// rule_components — component-level choices (proteins, sauces)

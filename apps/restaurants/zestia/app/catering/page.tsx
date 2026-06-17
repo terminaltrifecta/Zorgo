@@ -278,6 +278,46 @@ function CateringForm() {
                 className="form-section-label"
                 label="What can we get for you?" />
 
+            <div className="space-y-6">
+                <ClickableField
+                    fieldId="_gyroBarBase"
+                    showLabel={false}
+                    label="Gyro Bar"
+                    minSelections={1}
+                    maxSelections={1}
+                    required={false}
+                    disabled={true}
+                    initialValue={["gyro_bar"]}
+                    fieldLabelClassName="form-default-label"
+                    optionActiveClassName="form-option-selected"
+                    optionActiveLabelClassName="form-option-selected-label"
+                    fieldErrorClassName="form-error"
+                    inputClassName="form-option-check"
+                    options={[{ label: "Gyro Bar", value: "gyro_bar", disabled: true }]}
+                />
+                <div className="pl-4 border-l-2 border-stone-200">
+                    <ClickableField
+                        fieldId="_gyroBarDefaultComponents"
+                        label="Included"
+                        minSelections={0}
+                        maxSelections={3}
+                        required={false}
+                        disabled={true}
+                        initialValue={["white_pita", "tomato", "sliced_onion"]}
+                        fieldLabelClassName="form-default-label"
+                        optionActiveClassName="form-option-selected"
+                        optionActiveLabelClassName="form-option-selected-label"
+                        fieldErrorClassName="form-error"
+                        inputClassName="form-option-check"
+                        options={[
+                            { label: "White Pita", value: "white_pita", disabled: true },
+                            { label: "Tomato", value: "tomato", disabled: true },
+                            { label: "Sliced Onion", value: "sliced_onion", disabled: true },
+                        ]}
+                    />
+                </div>
+            </div>
+
             {
                 cateringRuleGroups
                     .filter(group => !group.childOf)
