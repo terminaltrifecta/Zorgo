@@ -85,12 +85,11 @@ const CateringSettingsStore = create<CateringSettingsState>()(
         bulkConfig: null,
 
         loadAll: async (franchiseId) => {
-            const client = LocationStore.getState().supabaseClient;
             try {
                 const [catering, delivery, bulk] = await Promise.all([
-                    getFranchiseFeatureConfig(client, franchiseId, "catering"),
-                    getFranchiseFeatureConfig(client, franchiseId, "delivery"),
-                    getFranchiseFeatureConfig(client, franchiseId, "catering_bulk_discount"),
+                    getFranchiseFeatureConfig(franchiseId, "catering"),
+                    getFranchiseFeatureConfig(franchiseId, "delivery"),
+                    getFranchiseFeatureConfig(franchiseId, "catering_bulk_discount"),
                 ]);
                 _set((draft) => {
                     draft.cateringConfig = catering;
@@ -104,9 +103,8 @@ const CateringSettingsStore = create<CateringSettingsState>()(
         },
 
         upsertCateringConfig: async (franchiseId, payload) => {
-            const client = LocationStore.getState().supabaseClient;
             try {
-                await upsertFranchiseFeatureConfig(client, franchiseId, "catering", payload);
+                await upsertFranchiseFeatureConfig(franchiseId, "catering", payload);
                 _set((d) => { d.cateringConfig = payload; });
                 return { ok: true };
             } catch (e) {
@@ -115,9 +113,8 @@ const CateringSettingsStore = create<CateringSettingsState>()(
         },
 
         upsertDeliveryConfig: async (franchiseId, payload) => {
-            const client = LocationStore.getState().supabaseClient;
             try {
-                await upsertFranchiseFeatureConfig(client, franchiseId, "delivery", payload);
+                await upsertFranchiseFeatureConfig(franchiseId, "delivery", payload);
                 _set((d) => { d.deliveryConfig = payload; });
                 return { ok: true };
             } catch (e) {
@@ -126,9 +123,8 @@ const CateringSettingsStore = create<CateringSettingsState>()(
         },
 
         upsertBulkDiscount: async (franchiseId, payload) => {
-            const client = LocationStore.getState().supabaseClient;
             try {
-                await upsertFranchiseFeatureConfig(client, franchiseId, "catering_bulk_discount", payload);
+                await upsertFranchiseFeatureConfig(franchiseId, "catering_bulk_discount", payload);
                 _set((d) => { d.bulkConfig = payload; });
                 return { ok: true };
             } catch (e) {
@@ -137,9 +133,8 @@ const CateringSettingsStore = create<CateringSettingsState>()(
         },
 
         deleteBulkDiscount: async (franchiseId) => {
-            const client = LocationStore.getState().supabaseClient;
             try {
-                await deleteFranchiseFeatureConfig(client, franchiseId, "catering_bulk_discount");
+                await deleteFranchiseFeatureConfig(franchiseId, "catering_bulk_discount");
                 _set((d) => { d.bulkConfig = null; });
                 return { ok: true };
             } catch (e) {
@@ -158,9 +153,8 @@ const CateringSettingsStore = create<CateringSettingsState>()(
                 ...(isInsert && { minimum_notice_hours: 48 }),
             };
 
-            const client = LocationStore.getState().supabaseClient;
             try {
-                await upsertFranchiseFeatureConfig(client, franchiseId, "catering", merged);
+                await upsertFranchiseFeatureConfig(franchiseId, "catering", merged);
                 _set((d) => { d.cateringConfig = merged; });
                 return { ok: true, mode: isInsert ? "inserted_defaults" : "updated" };
             } catch (e) {
@@ -175,9 +169,8 @@ const CateringSettingsStore = create<CateringSettingsState>()(
             const isInsert = !current;
             const merged: FranchiseFeatureConfig<"delivery"> = { ...current, does_deliver: doesDeliver };
 
-            const client = LocationStore.getState().supabaseClient;
             try {
-                await upsertFranchiseFeatureConfig(client, franchiseId, "delivery", merged);
+                await upsertFranchiseFeatureConfig(franchiseId, "delivery", merged);
                 _set((d) => { d.deliveryConfig = merged; });
                 return { ok: true, mode: isInsert ? "inserted_defaults" : "updated" };
             } catch (e) {
@@ -201,9 +194,8 @@ const CateringSettingsStore = create<CateringSettingsState>()(
                 config = { ...current, is_active: isActive };
             }
 
-            const client = LocationStore.getState().supabaseClient;
             try {
-                await upsertFranchiseFeatureConfig(client, franchiseId, "catering_bulk_discount", config);
+                await upsertFranchiseFeatureConfig(franchiseId, "catering_bulk_discount", config);
                 _set((d) => { d.bulkConfig = config; });
                 return { ok: true, mode: isInsert ? "inserted_defaults" : "updated" };
             } catch (e) {

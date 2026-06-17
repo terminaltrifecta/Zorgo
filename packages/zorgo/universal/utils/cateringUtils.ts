@@ -1,6 +1,5 @@
 import {
-	Charge,
-	Component,
+	Ingredient,
 	Order,
 	OrderComponent,
 } from "../interfaces";
@@ -33,6 +32,7 @@ export function isCateringOrder(order: Order, cateringBaseItemIds: number[]): bo
 		(item) => item.base_item_id && cateringBaseItemIds.includes(item.base_item_id),
 	);
 }
+
 /**
  * Returns a breakdown of the order components, aggregated by component id. Primarily used for catering descriptions.
  * @param order - The order to break down (**must** be populated with components)
