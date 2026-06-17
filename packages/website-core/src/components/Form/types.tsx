@@ -70,6 +70,7 @@ export const ClickableSchema = FieldSchema.extend({
         label: z.string(),
         value: z.string(),
         sublabel: z.string().optional(),
+        description: z.string().optional(),
         disabled: z.boolean().optional().default(false),  // optional() before default()
     })).min(1),
     optionClassName: z.string().default(

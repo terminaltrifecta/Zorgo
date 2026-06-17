@@ -122,23 +122,6 @@ export default function Header() {
 
                     */}
 
-                    <button
-                        onClick={() => router.push('/cart')}
-                        className="relative"
-                        aria-label={itemCount > 0 ? `Cart with ${itemCount} items` : 'Cart'}
-                    >
-                        <Cart className="text-zestia-red-500" width={32} height={32} strokeWidth={2} />
-                        {itemCount > 0 && (
-                            <span className={`
-                            absolute -top-1 -right-1 min-w-[18px] h-[18px]
-                            px-1 rounded-full bg-white border-4
-                            border-zestia-red-500
-                            transform-gpu transition-transform duration-200 ease-out 
-                               ${isCartCountAnimating ? 'scale-125' : 'scale-100'}
-                               `}>
-                            </span>
-                        )}
-                    </button>
 
                     {locationOpen && (
                         <LocationSelectionPopup

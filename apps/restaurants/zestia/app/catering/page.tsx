@@ -34,7 +34,9 @@ import {
     PricePreview,
     CheckboxField,
     DiscreteNumberField,
+    useField,
 } from "@zorgo-website-core/src/components/Form";
+import type { CateringRuleGroup } from "@zorgo-website-core/src/hooks/useMenu";
 
 
 
@@ -111,7 +113,7 @@ function useFloatingSubmitButton() {
     return { submitSentinelRef, showSticky, stickyRect }
 }
 
-const CATERING_MIN_NOTICE_HOURS = 24
+const CATERING_MIN_NOTICE_HOURS = 48
 const CATERING_PREFERRED_TIME = "13:15:00"
 
 function getDefaultCateringDateTime() {
@@ -125,6 +127,34 @@ function getDefaultCateringDateTime() {
     }
 }
 
+
+function ChildRuleField({ parentFieldId, child }: { parentFieldId: string; child: CateringRuleGroup }) {
+    const { value } = useField<string[]>(parentFieldId)
+    if (!value?.length) return null
+    return (
+        <div className="pl-4 border-l-2 border-stone-200">
+            <ClickableField
+                fieldId={`rule_${child.ruleId}`}
+                label={child.groupName}
+                required={child.minSelection > 0}
+                minSelections={child.minSelection}
+                maxSelections={child.maxSelection}
+                fieldLabelClassName="form-default-label"
+                optionActiveClassName="form-option-selected"
+                optionActiveLabelClassName="form-option-selected-label"
+                fieldErrorClassName="form-error"
+                inputClassName="form-option-check"
+                options={child.options.map(opt => ({
+                    label: opt.label,
+                    value: opt.value,
+                    sublabel: opt.sublabel,
+                    description: opt.description,
+                    disabled: false,
+                }))}
+            />
+        </div>
+    )
+}
 
 function CateringForm() {
     const router = useRouter()
@@ -249,27 +279,42 @@ function CateringForm() {
                 label="What can we get for you?" />
 
             {
-                cateringRuleGroups.map(group => (
-                    <ClickableField
-                        key={group.ruleId}
-                        fieldId={`rule_${group.ruleId}`}
-                        label={group.groupName}
-                        required={group.required}
-                        minSelections={group.minSelection}
-                        maxSelections={group.maxSelection}
-                        fieldLabelClassName="form-default-label"
-                        optionActiveClassName="form-option-selected"
-                        optionActiveLabelClassName="form-option-selected-label"
-                        fieldErrorClassName="form-error"
-                        inputClassName="form-option-check"
-                        options={group.options.map(opt => ({
-                            label: opt.label,
-                            value: opt.value,
-                            sublabel: opt.sublabel,
-                            disabled: false,
-                        }))}
-                    />
-                ))}
+                cateringRuleGroups
+                    .filter(group => !group.childOf)
+                    .map(group => {
+                        const childGroups = cateringRuleGroups.filter(g => g.childOf === group.ruleId)
+                        return (
+                            <div key={group.ruleId} className="space-y-6">
+                                <ClickableField
+                                    fieldId={`rule_${group.ruleId}`}
+                                    label={group.groupName}
+                                    required={group.required}
+                                    minSelections={group.minSelection}
+                                    maxSelections={group.maxSelection}
+                                    fieldLabelClassName="form-default-label"
+                                    optionActiveClassName="form-option-selected"
+                                    optionActiveLabelClassName="form-option-selected-label"
+                                    fieldErrorClassName="form-error"
+                                    inputClassName="form-option-check"
+                                    options={group.options.map(opt => ({
+                                        label: opt.label,
+                                        value: opt.value,
+                                        sublabel: opt.sublabel,
+                                        description: opt.description,
+                                        disabled: false,
+                                    }))}
+                                />
+                                {childGroups.map(child => (
+                                    <ChildRuleField
+                                        key={child.ruleId}
+                                        parentFieldId={`rule_${group.ruleId}`}
+                                        child={child}
+                                    />
+                                ))}
+                            </div>
+                        )
+                    })
+            }
 
             <PricePreview
                 items={[
@@ -457,6 +502,19 @@ function CateringForm() {
             />
 
 
+            <CheckboxField
+                fieldId="tosConsent"
+                label="I agree to the Terms of Service and Privacy Policy"
+                required={true}
+                fieldLabelClassName="form-default-label"
+                fieldErrorClassName="form-error"
+                checkboxClassName="form-option-check"
+            >
+                {`By placing a catering order, I agree to the Terms of Service and Privacy Policy.`}
+                <br />
+                <a href="/terms#tos-consent" target="_blank" rel="noopener noreferrer" className="underline text-xs">View details</a>
+            </CheckboxField>
+
 
             <CheckboxField
                 fieldId="smsConsent"
@@ -479,18 +537,6 @@ function CateringForm() {
                 </a>
             </CheckboxField>
 
-            <CheckboxField
-                fieldId="tosConsent"
-                label="I agree to the Terms of Service and Privacy Policy"
-                required={true}
-                fieldLabelClassName="form-default-label"
-                fieldErrorClassName="form-error"
-                checkboxClassName="form-option-check"
-            >
-                {`By placing a catering order, I agree to the Terms of Service and Privacy Policy.`}
-                <br />
-                <a href="/terms#tos-consent" target="_blank" rel="noopener noreferrer" className="underline text-xs">View details</a>
-            </CheckboxField>
 
             <div ref={submitSentinelRef} className={showSticky ? 'invisible' : ''}>
                 <SubmitButton

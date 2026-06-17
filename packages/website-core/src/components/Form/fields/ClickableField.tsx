@@ -19,6 +19,7 @@ export default function ClickableField(raw: ClickableInput) {
     } = ClickableSchema.parse(raw)
 
     const isSingle = maxSelections === 1
+    const isOptionalSingle = isSingle && minSelections === 0
 
     function validate(current: string[]): string | null {
         if (required && current.length === 0)
@@ -46,7 +47,9 @@ export default function ClickableField(raw: ClickableInput) {
 
     function toggle(optValue: string) {
         const next = isSingle
-            ? [optValue]
+            ? selected.includes(optValue) && isOptionalSingle
+                ? []
+                : [optValue]
             : selected.includes(optValue)
                 ? selected.filter(v => v !== optValue)
                 : [...selected, optValue]
@@ -92,16 +95,21 @@ export default function ClickableField(raw: ClickableInput) {
                             className={`flex items-center gap-3 ${optionClassName} ${checked ? optionActiveClassName : ""} ${isDisabled ? "opacity-50 cursor-not-allowed" : ""}`}
                         >
                             <input
-                                type={isSingle ? "radio" : "checkbox"}
+                                type={isOptionalSingle ? "checkbox" : isSingle ? "radio" : "checkbox"}
                                 name={fieldId}
                                 checked={checked}
                                 disabled={isDisabled}
                                 onChange={() => toggle(opt.value)}
                                 className={inputClassName}
                             />
-                            <span className={checked ? optionActiveLabelClassName : optionLabelClassName}>
-                                {opt.label}
-                            </span>
+                            <div className="flex-1 min-w-0">
+                                <span className={checked ? optionActiveLabelClassName : optionLabelClassName}>
+                                    {opt.label}
+                                </span>
+                                {opt.description && (
+                                    <p className="text-xs text-stone-400 mt-0.5 leading-snug">{opt.description}</p>
+                                )}
+                            </div>
                             {opt.sublabel && (
                                 <span className={optionSublabelClassName}>{opt.sublabel}</span>
                             )}
