@@ -35,6 +35,10 @@ function parseTime(t: string): Date {
     return parse(t, ISO_TIME, new Date())
 }
 
+function formatTimeDisplay(t: string): string {
+    return format(parseTime(t), "h:mm a")
+}
+
 function sanitizeTime(raw: string): string {
     return raw.replace(/[^\d:]/g, "").slice(0, 5)
 }
@@ -61,17 +65,18 @@ export default function TimeField(raw: Partial<z.infer<typeof TimeFieldSchema>>)
     useEffect(() => {
         if (isFirstRender.current) { isFirstRender.current = false; return }
         if (timeValue) revalidateTime()
-    }, [dateValue, minimumNoticeHours]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [dateValue, minimumNoticeHours, minTime, maxTime]) // eslint-disable-line react-hooks/exhaustive-deps
 
     function validate(v: string): string | null {
+
         if (!/^\d{2}:\d{2}$/.test(v) || !isValid(parseTime(v)))
             return "Please enter a valid time."
 
         if (minTime && isBefore(parseTime(v), parseTime(minTime)))
-            return `Please choose a time after ${minTime}.`
+            return `Please choose a time after ${formatTimeDisplay(minTime)}.`
 
         if (maxTime && isAfter(parseTime(v), parseTime(maxTime)))
-            return `Please choose a time before ${maxTime}.`
+            return `Please choose a time before ${formatTimeDisplay(maxTime)}.`
 
         if (closedSpans?.some(span =>
             !isBefore(parseTime(v), parseTime(span.from)) &&

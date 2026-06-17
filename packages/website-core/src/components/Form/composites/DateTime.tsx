@@ -4,7 +4,11 @@ import { z } from "zod"
 import { FieldSchema } from "../types"
 import DateField from "../fields/DateField"
 import TimeField, { TimeSpan } from "../fields/TimeField"
-import useField from "../hooks/useField"
+import FieldError from "../components/FieldError"
+import useFormValues from "../hooks/useFormValues"
+import { normalizeConditionValues } from "../utils"
+
+type ReactiveTimeProp = string | ((values: Record<string, unknown>) => string | undefined)
 
 const DateTimeSchema = FieldSchema.extend({
     // override fieldId default since composite doesn't use it directly
@@ -24,17 +28,25 @@ const DateTimeSchema = FieldSchema.extend({
     // time-specific
     timeLabel: z.string().default("Start time"),
     timeFieldId: z.string().default("time"),
-    minTime: z.string().optional(),
-    maxTime: z.string().optional(),
     closedSpans: z.array(z.object({ from: z.string(), to: z.string() })).optional(),
     timezone: z.string().default(
         Intl.DateTimeFormat().resolvedOptions().timeZone
     ),
+
+    // per-field seed overrides
+    dateInitialValue: z.string().optional(),
+    timeInitialValue: z.string().optional(),
 })
 
-type DateTimeInput = Partial<z.infer<typeof DateTimeSchema>>
+type DateTimeInput = Omit<Partial<z.infer<typeof DateTimeSchema>>, "minTime" | "maxTime"> & {
+    minTime?: ReactiveTimeProp
+    maxTime?: ReactiveTimeProp
+    timeBounds?: (values: Record<string, unknown>) => { min?: string; max?: string }
+}
 
-export default function DateTime(raw: DateTimeInput) {
+export default function DateTime(rawInput: DateTimeInput) {
+    const { minTime: minTimeProp, maxTime: maxTimeProp, timeBounds, ...raw } = rawInput
+
     const {
         fieldId: _fieldId,
         outerClassName,
@@ -52,17 +64,20 @@ export default function DateTime(raw: DateTimeInput) {
         // time-specific
         timeLabel,
         timeFieldId,
-        minTime,
-        maxTime,
         closedSpans,
         timezone,
+
+        // per-field seed overrides
+        dateInitialValue,
+        timeInitialValue,
 
         ...shared
     } = DateTimeSchema.parse(raw)
 
-    const { error: dateError } = useField(dateFieldId)
-    const { error: timeError } = useField(timeFieldId)
-    const compositeError = dateError ?? timeError
+    const formValues = normalizeConditionValues(useFormValues())
+    const bounds = timeBounds ? timeBounds(formValues) : undefined
+    const minTime = bounds?.min ?? (typeof minTimeProp === "function" ? minTimeProp(formValues) : minTimeProp)
+    const maxTime = bounds?.max ?? (typeof maxTimeProp === "function" ? maxTimeProp(formValues) : maxTimeProp)
 
     return (
         <div className="flex flex-col w-full gap-1">
@@ -78,6 +93,7 @@ export default function DateTime(raw: DateTimeInput) {
                     minimumNoticeHours={minimumNoticeHours}
                     containerClassName={childClassName}
                     showError={false}
+                    initialValue={dateInitialValue ?? shared.initialValue}
                 />
                 <TimeField
                     {...shared}
@@ -92,11 +108,11 @@ export default function DateTime(raw: DateTimeInput) {
                     timezone={timezone}
                     containerClassName={childClassName}
                     showError={false}
+                    initialValue={timeInitialValue ?? shared.initialValue}
                 />
             </div>
-            {compositeError && (
-                <span className={shared.fieldErrorClassName}>{compositeError}</span>
-            )}
+            <FieldError name={dateFieldId} className={shared.fieldErrorClassName} />
+            <FieldError name={timeFieldId} className={shared.fieldErrorClassName} />
         </div>
     )
 }

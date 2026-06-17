@@ -114,7 +114,7 @@ export async function getLocationDataByUserId(userId: string, supabaseOverride?:
 		.from("locations")
 		.select("*")
 		.or(`location_id.in.(${locationIds.join(",")}), franchise_id.in.(${Array.from(franchiseIdsWithFullAccess).join(",")})`);
-		
+
 	if (locationError) throw locationError;
 
 	return {
@@ -309,4 +309,57 @@ export function isLocationOpen(location: Location, now: Date): boolean {
 	const closeTime = toDate(`${todayStr}T${stripTz(closeRaw)}`, { timeZone: LOCATION_ORDERING_TIMEZONE });
 
 	return now >= openTime && now < closeTime;
+}
+
+export function isLocationOpenAtTime(location: Location, time: Date): boolean {
+	const dayName = DAYS[time.getDay()];
+	const openRaw = location[`${dayName}_open` as keyof Location] as string | undefined;
+	const closeRaw = location[`${dayName}_close` as keyof Location] as string | undefined;
+
+	if (!openRaw || !closeRaw) return false;
+
+	const todayStr = formatInTimeZone(time, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd");
+	const stripTz = (t: string) => t.replace(/[+-].*$/, "").trim();
+	const openTime = toDate(`${todayStr}T${stripTz(openRaw)}`, { timeZone: LOCATION_ORDERING_TIMEZONE });
+	const closeTime = toDate(`${todayStr}T${stripTz(closeRaw)}`, { timeZone: LOCATION_ORDERING_TIMEZONE });
+
+	return time >= openTime && time < closeTime;
+}
+
+
+// returns the open/close times (HH:mm) for a location on a given date string (yyyy-MM-dd in LOCATION_ORDERING_TIMEZONE)
+// returns null for either value if the location has no hours configured for that day
+export function getLocationHoursForDate(
+	location: Location,
+	dateStr: string,
+): { open: string | null; close: string | null } {
+	const date = toDate(`${dateStr}T00:00:00`, { timeZone: LOCATION_ORDERING_TIMEZONE });
+	const dayName = DAYS[date.getDay()];
+	const openRaw = location[`${dayName}_open` as keyof Location] as string | undefined;
+	const closeRaw = location[`${dayName}_close` as keyof Location] as string | undefined;
+	const stripTz = (t: string) => t.replace(/[+-].*$/, "").trim().slice(0, 5);
+	return {
+		open: openRaw ? stripTz(openRaw) : null,
+		close: closeRaw ? stripTz(closeRaw) : null,
+	};
+}
+
+// returns nearest preferred catering time given a clock time, and minimum notice hours
+// if it is currently 7pm june 16, and the preferred time is 1 PM, and min notice hours is 48 hours,
+// return timestamp of june 19 1 PM
+export function getNearestPreferredTime(minimumNoticeHours: number, preferredTime: Date, now: Date): Date {
+	const minimumTime = new Date(now.getTime() + minimumNoticeHours * 60 * 60 * 1000);
+
+	const preferredTimeStr = formatInTimeZone(preferredTime, LOCATION_ORDERING_TIMEZONE, "HH:mm:ss");
+
+	const minimumDateStr = formatInTimeZone(minimumTime, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd");
+	let candidate = toDate(`${minimumDateStr}T${preferredTimeStr}`, { timeZone: LOCATION_ORDERING_TIMEZONE });
+
+	if (candidate < minimumTime) {
+		const nextDay = new Date(minimumTime.getTime() + 24 * 60 * 60 * 1000);
+		const nextDateStr = formatInTimeZone(nextDay, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd");
+		candidate = toDate(`${nextDateStr}T${preferredTimeStr}`, { timeZone: LOCATION_ORDERING_TIMEZONE });
+	}
+
+	return candidate;
 }

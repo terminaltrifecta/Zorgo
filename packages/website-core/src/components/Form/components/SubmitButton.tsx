@@ -1,9 +1,10 @@
 // Form/components/SubmitButton.tsx
-import React from "react"
+import React, { useRef } from "react"
 import { z } from "zod"
 import useFormStatus from "../hooks/useFormStatus"
 import useFormValidity from "../hooks/useFormValidity"
 import useFormValues from "../hooks/useFormValues"
+import { useFormStore } from "@zorgo/universal/store/FormStore"
 
 const SubmitButtonSchema = z.object({
     label: z.string().default("Submit"),
@@ -21,17 +22,37 @@ export default function SubmitButton(props: SubmitButtonProps) {
     const isValid = useFormValidity()
     const { isSubmitting, isSubmitted } = useFormStatus()
     const values = useFormValues()
+    const store = useFormStore()
+    const buttonRef = useRef<HTMLButtonElement>(null)
     const isDisabled = !isValid || isSubmitting || isSubmitted
 
     const displayLabel = labelFn ? labelFn(values) : label
 
+    function handleOverlayClick() {
+        store.getState().validateAll()
+        setTimeout(() => {
+            const form = buttonRef.current?.form
+            form?.querySelector('[data-field-error]')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }, 50)
+    }
+
     return (
-        <button
-            type="submit"
-            disabled={isDisabled}
-            className={className}
-        >
-            {isSubmitting ? loadingLabel : displayLabel}
-        </button>
+        <div style={{ position: 'relative' }}>
+            <button
+                ref={buttonRef}
+                type="submit"
+                disabled={isDisabled}
+                className={className}
+            >
+                {isSubmitting ? loadingLabel : displayLabel}
+            </button>
+            {isDisabled && (
+                <div
+                    onClick={handleOverlayClick}
+                    style={{ position: 'absolute', inset: 0, cursor: 'pointer' }}
+                />
+            )}
+        </div>
     )
 }

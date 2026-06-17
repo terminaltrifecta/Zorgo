@@ -4,7 +4,7 @@ import Footer from '@/components/layout/Footer'
 import './globals.css'
 import { ZorgoProvider } from '@/app/providers'
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   metadataBase: new URL('https://gozestia.com'),
   title: 'Best Greek Food in Metro Detroit | Zestia Greek Street Food',
   description:

@@ -105,14 +105,8 @@ export function useMenu() {
 		[gyroBarRules])
 
 
-	console.log("all rules:", rules)
-	console.log("gyroBar match:", rules.filter(r =>
-		r.base_item_id === GYRO_BAR_BASE_ITEM_ID ||
-		r.category_id === GYRO_BAR_CATEGORY_ID ||
-		r.item_id === GYRO_BAR_ITEM_ID
-	))
 
-	console.log("cateringRuleGroups:", cateringRuleGroups)
+
 
 	return {
 		items: nonCateringItems,

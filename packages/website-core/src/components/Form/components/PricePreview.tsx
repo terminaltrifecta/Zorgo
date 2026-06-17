@@ -1,5 +1,6 @@
 // Form/components/PerPersonSummary.tsx
 import useFormValues from "../hooks/useFormValues"
+import useField from "../hooks/useField"
 import { bulkPrice } from "@zorgo/universal/utils"
 import React from "react"
 
@@ -53,8 +54,7 @@ function CalcRow({ label, value, isTotal, isDiscount }: CalcRowProps) {
     if (isTotal) {
         return (
             <div className="flex items-center justify-between pt-3 mt-1 border-t-2 border-zestia-red-500">
-                <span className="font-extrabold text-stone-800 text-base uppercase tracking-wide">Per-Person Cost</span>
-                <span className="font-extrabold text-zestia-red-500 text-xl">{value}</span>
+                <span className="font-extrabold text-end text-zestia-red-500 text-xl">{value}</span>
             </div>
         )
     }
@@ -88,7 +88,8 @@ export default function PerPersonSummary({
 }: PerPersonSummaryProps) {
     const values = useFormValues()
     const selected = (values[selectionsFieldId] as string[] | undefined) ?? []
-    const guestCount = Number(values[guestCountFieldId]) || 0
+    const { value: rawGuestCount } = useField<string>(guestCountFieldId)
+    const guestCount = Number(rawGuestCount) || 0
 
     const activeItems = [
         ...items.filter(i => i.isBase || selected.includes(i.id)),
@@ -126,18 +127,19 @@ export default function PerPersonSummary({
                 />
             ))}
 
-            {guestCount > 0
-                ? <CalcRow
-                    isTotal
-                    label="Estimated total"
-                    value={`${fmt(perPersonCents)}/person`}
+            {discountPct && (
+                <CalcRow
+                    isDiscount
+                    label={`Bulk discount (${discountPct}% off)`}
+                    value={`-${fmt(basePerPersonCents - perPersonCents)}/person`}
                 />
-                : <CalcRow
-                    isTotal
-                    label="Per person"
-                    value={`${fmt(perPersonCents)}/person`}
-                />
-            }
+            )}
+
+            <CalcRow
+                isTotal
+                label="Per-Person Cost"
+                value={`${fmt(perPersonCents)}/person`}
+            />
         </div>
     )
 }

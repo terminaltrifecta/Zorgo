@@ -5,9 +5,12 @@ import { LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useRef, useEffect, useState } from "react"
 import { useCateringConfig, useLocation, useMenu } from "@zorgo-website-core";
-import { OrderItem, RuleSelection, Selection } from "@zorgo/universal/interfaces";
+import { RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
 import { GYRO_BAR_BASE_ITEM_ID, GYRO_BAR_PRICE_CENTS, GYRO_BAR_ITEM_ID, GYRO_BAR_CATEGORY_ID } from "@zorgo-website-core/src/hooks/useMenu";
+import { getNearestPreferredTime, getLocationHoursForDate } from "@zorgo/universal/utils/locationUtils";
+import { formatInTimeZone, toDate } from "date-fns-tz";
+import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
 
 import { useCart } from "@zorgo-website-core";
 
@@ -29,7 +32,8 @@ import {
     SubmitButton,
     EmailField,
     PricePreview,
-    CheckboxField
+    CheckboxField,
+    DiscreteNumberField,
 } from "@zorgo-website-core/src/components/Form";
 
 
@@ -37,19 +41,13 @@ import {
 function getCateringButtonLabel(values: Record<string, unknown>): string {
     if (!values.guestCount) return "How many guests?"
 
-    const pickupLocation = values.pickupLocation as string[] | undefined
-    if (!pickupLocation?.length) return "Which store?"
 
-    if (!values.date) return "What day?"
-    if (!values.time) return "What time?"
 
-    if (!values.firstName) return "First name?"
-    if (!values.lastName) return "Last name?"
 
-    if (!values.phone) return "Phone number?"
-    if (!values.email) return "Email address?"
+    if (!values.lastName) return "Hungry yet?"
 
-    if (!values.tosConsent) return "Do you agree to terms?"
+
+    if (!values.tosConsent) return "Almost there..."
 
     return "Next"
 }
@@ -65,14 +63,14 @@ function DetailCard(
     }) {
     return (
 
-        <div className="w-[90vw] mx-auto space-y-4">
+        <div className="w-full space-y-4">
             <p className="text-xs font-semibold uppercase tracking-widest text-stone-400">
                 {header}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {items.map(i => (
+                {items.map((i, index) => (
 
-                    <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
+                    <div key={index} className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
                         <p className="font-bold text-stone-800">{i.itemHeader}</p>
                         <p className="text-sm text-stone-500 leading-relaxed">
                             {i.itemDescription}
@@ -97,7 +95,7 @@ function useFloatingSubmitButton() {
         const btn = submitSentinelRef.current?.querySelector('button')
         if (!btn) return
         const { left, width, bottom } = btn.getBoundingClientRect()
-        setStickyRect({ left, width })
+        setStickyRect(prev => (prev?.left === left && prev?.width === width ? prev : { left, width }))
         setShowSticky(bottom > window.innerHeight - STICKY_BOTTOM_PX)
     }
 
@@ -113,6 +111,21 @@ function useFloatingSubmitButton() {
 
     return { submitSentinelRef, showSticky, stickyRect }
 }
+
+const CATERING_MIN_NOTICE_HOURS = 24
+const CATERING_PREFERRED_TIME = "13:15:00"
+
+function getDefaultCateringDateTime() {
+    const now = new Date()
+    const todayStr = formatInTimeZone(now, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd")
+    const preferredTimeDate = toDate(`${todayStr}T${CATERING_PREFERRED_TIME}`, { timeZone: LOCATION_ORDERING_TIMEZONE })
+    const nearest = getNearestPreferredTime(CATERING_MIN_NOTICE_HOURS, preferredTimeDate, now)
+    return {
+        date: formatInTimeZone(nearest, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd"),
+        time: formatInTimeZone(nearest, LOCATION_ORDERING_TIMEZONE, "HH:mm"),
+    }
+}
+
 
 function CateringForm() {
     const router = useRouter()
@@ -139,6 +152,8 @@ function CateringForm() {
         setOrderType
     } = useCart()
 
+
+    const { date: defaultDate, time: defaultTime } = getDefaultCateringDateTime()
 
     // for the floating button
     const {
@@ -217,7 +232,7 @@ function CateringForm() {
             selections: ruleSelections,
         })
 
-        setTimeRequested(new Date(timeRequested).getTime())
+        setTimeRequested(timeRequested)
         setLocationId(Number(values.pickupLocation))
         setOrderType(2)
 
@@ -226,13 +241,8 @@ function CateringForm() {
     }
 
     return (
-        <DynamicFormShell onSubmit={handleSubmit} className="w-[90vw] mx-auto bg-white rounded-xl border border-stone-200 p-6 md:p-10 space-y-10">
+        <DynamicFormShell onSubmit={handleSubmit} className="w-full bg-white rounded-xl border border-stone-200 p-6 md:p-10 space-y-10">
 
-            <Header
-                titleClassName={"text-4xl font-extrabold"}
-                subtitleClassName={"text-zestia-gray-500 text-lg font-bold"}
-                title="Order Catering with Zestia"
-                subtitle="Tell us more! We'll get back to you as soon as possible." />
 
 
             <SectionLabel
@@ -282,14 +292,32 @@ function CateringForm() {
                 className="mt-4 rounded-lg bg-white p-4 shadow-sm"
             />
 
-            <GuestCountField
-                fieldClassName="form-input"
-                fieldLabelClassName="form-default-label"
-                fieldErrorClassName="form-error"
-                sliderClassName="zestia-slider flex-[3]"
-                step={10}
-                max={500}
-            />
+
+            <ConditionalRenderer whenMediaQuery="(max-width: 768px)">
+
+
+
+                <GuestCountField
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
+                    sliderClassName="zestia-slider flex-[3]"
+                    step={10}
+                    max={750}
+                />
+            </ConditionalRenderer>
+
+            <ConditionalRenderer whenMediaQuery="(min-width: 768px)">
+
+                <DiscreteNumberField
+                    fieldClassName="form-input"
+                    fieldLabelClassName="form-default-label"
+                    fieldErrorClassName="form-error"
+                    disabled={false}
+                    step={10}
+                    max={750}
+                />
+            </ConditionalRenderer>
 
 
 
@@ -316,26 +344,28 @@ function CateringForm() {
             />
 
 
-            <ConditionalRenderer when={v => v.fulfillmentOption === "pickup"}>
+            <ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "pickup"}>
 
-                <ClickableField
-                    key="pickupLocation"
-                    fieldId="pickupLocation"
-                    label="Pickup Location"
-                    required={true}
-                    minSelections={1}
-                    maxSelections={1}
-                    fieldLabelClassName="form-default-label"
-                    optionActiveClassName="form-option-selected"
-                    optionActiveLabelClassName="form-option-selected-label"
-                    fieldErrorClassName="form-error"
-                    inputClassName="form-option-check"
-                    options={locations.map(opt => ({
-                        label: opt.name,
-                        value: opt.location_id.toString(),
-                        disabled: false,
-                    }))}
-                />
+                {locations.length > 0 && (
+                    <ClickableField
+                        key="pickupLocation"
+                        fieldId="pickupLocation"
+                        label="Pickup Location"
+                        required={true}
+                        minSelections={1}
+                        maxSelections={1}
+                        fieldLabelClassName="form-default-label"
+                        optionActiveClassName="form-option-selected"
+                        optionActiveLabelClassName="form-option-selected-label"
+                        fieldErrorClassName="form-error"
+                        inputClassName="form-option-check"
+                        options={locations.map(opt => ({
+                            label: opt.name,
+                            value: opt.location_id.toString(),
+                            disabled: false,
+                        }))}
+                    />
+                )}
 
                 <DateTime
                     dateLabel="Pickup Date"
@@ -344,14 +374,24 @@ function CateringForm() {
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     disabled={false}
-                    minimumNoticeHours={10}
+                    minimumNoticeHours={CATERING_MIN_NOTICE_HOURS}
                     minDate={new Date()}
-
+                    dateInitialValue={defaultDate}
+                    timeInitialValue={defaultTime}
+                    timeBounds={(values) => {
+                        const locationId = values["pickupLocation"] as string | undefined
+                        const date = values["date"] as string | undefined
+                        if (!locationId || !date) return {}
+                        const loc = locations.find(l => l.location_id.toString() === locationId)
+                        if (!loc) return {}
+                        const { open, close } = getLocationHoursForDate(loc, date)
+                        return { min: open ?? undefined, max: close ?? undefined }
+                    }}
                 />
 
             </ConditionalRenderer>
 
-            <ConditionalRenderer when={v => v.fulfillmentOption === "delivery"}>
+            <ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "delivery"}>
                 <DateTime
                     dateLabel="Delivery Date"
                     timeLabel="Delivery Time"
@@ -359,13 +399,14 @@ function CateringForm() {
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     disabled={false}
-                    minimumNoticeHours={10}
+                    minimumNoticeHours={CATERING_MIN_NOTICE_HOURS}
                     minDate={new Date()}
+                    initialValue={{ date: defaultDate, time: defaultTime }}
                 />
             </ConditionalRenderer>
 
 
-            <ConditionalRenderer when={v => v.fulfillmentOption === "delivery"}>
+            <ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "delivery"}>
                 <LocationField
                     fieldClassName="form-input"
                     showError={true}
@@ -424,10 +465,10 @@ function CateringForm() {
                 fieldLabelClassName="form-default-label"
                 fieldErrorClassName="form-error"
                 checkboxClassName="form-option-check"
-                labelClassName="form-option-selected-label"
             >
-                {` `} Check this to receive promotions and special
-                offers via text message.{" "}
+                <em>{`(Optional) `}</em>
+                {`Check this to receive promotions and special offers via text message.`}
+                <br />
                 <a
                     href="/terms#sms-consent"
                     target="_blank"
@@ -445,18 +486,10 @@ function CateringForm() {
                 fieldLabelClassName="form-default-label"
                 fieldErrorClassName="form-error"
                 checkboxClassName="form-option-check"
-                labelClassName="form-option-selected-label"
             >
-                <em>({`Required`})</em>  {` `}
                 {`By placing a catering order, I agree to the Terms of Service and Privacy Policy.`}
-                <a
-                    href="/terms#tos-consent"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline text-xs"
-                >
-                    View details
-                </a>
+                <br />
+                <a href="/terms#tos-consent" target="_blank" rel="noopener noreferrer" className="underline text-xs">View details</a>
             </CheckboxField>
 
             <div ref={submitSentinelRef} className={showSticky ? 'invisible' : ''}>
@@ -468,7 +501,7 @@ function CateringForm() {
                     bg-zestia-red-500 text-white rounded-xl px-4 py-3 text-base font-semibold
                     hover:enabled:bg-zestia-red-600
                     disabled:bg-stone-300 disabled:text-stone-500 disabled:cursor-not-allowed
-                    w-64 mx-auto
+                    w-full md:w-64 mx-auto
                     "
                 />
             </div>
@@ -505,16 +538,43 @@ export default function Catering() {
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering_header.jpg" />
 
-            <div className="space-y-2 pt-4">
+            <div className="space-y-8 pt-4 w-[90vw] mx-auto max-w-[800px]">
+
+
+                <div className="pt-4">
+                    <Header
+                        titleClassName={"text-5xl font-extrabold"}
+                        subtitleClassName={"text-zestia-gray-500 text-lg font-bold"}
+                        title="Order Catering with Zestia"
+                        subtitle="Tell us more! We'll process your order as soon as we recieve it."
+                    />
+
+                </div>
+
 
 
                 <DetailCard
 
-                    header="By default, a catering order includes"
+                    header="What comes with a Zestia catering order?"
                     items={[
-                        { itemHeader: "Aiden", itemDescription: "Hand-cut Alazo wrapped in hand-pressed golden pita, topped with vegetables and house-made YCG." },
-                        { itemHeader: "Bowls", itemDescription: "Served on a golden bed of seasoned rice pilaf. Same great flavors without the mess." },
-                        { itemHeader: "French Fries", itemDescription: "Crispy, golden, and crunchy. No Greek meal is complete without them." },
+                        {
+                            itemHeader: "Gyro Bar",
+                            itemDescription:
+                                `A gyro bar is a self-serve station with 
+                                a variety of toppings and sauces.`
+                        },
+                        {
+                            itemHeader: "Add-ons",
+                            itemDescription:
+                                `Customize what comes with your gyro 
+                                bar to your heart's desire!`
+                        },
+                        {
+                            itemHeader: "Utensils",
+                            itemDescription:
+                                `Forks, knives, napkins and more are
+                                provided upon request.`
+                        },
                     ]}
                 />
                 <CateringForm />
