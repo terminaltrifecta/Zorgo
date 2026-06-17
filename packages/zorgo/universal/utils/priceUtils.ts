@@ -17,12 +17,14 @@ const WEBSITE_CATERING_APP_FEE_RATE = 0.03; // 3% to owner, no customer markup
 const WEBSITE_APP_FEE_RATE = 0.04;          // 2% customer markup + 2% to owner
 const DEFAULT_APP_FEE_RATE = 0.02;
 
-// Customer-visible service fee rate — what appears as a fee on the checkout UI
-const WEBSITE_CUSTOMER_FEE_RATE = 0.02; // 2% markup shown to customer on website
+// Customer-visible service fee rates — what appears as a fee on the checkout UI
+const WEBSITE_CUSTOMER_FEE_RATE = 0.02;         // 2% markup shown to customer on non-catering website orders
+const WEBSITE_CATERING_CUSTOMER_FEE_RATE = 0.015; // 1.5% of the 3% catering fee borne by the customer
 
 /**
  * Customer-visible service fee — what appears as a fee line on checkout.
  * Website non-catering: 2% markup the customer pays.
+ * Website catering: 1.5% (half of the 3% catering application fee).
  * Everything else: 0 (Stripe application fee is a separate backend concern).
  */
 export function calculateCustomerServiceFee(
@@ -31,7 +33,9 @@ export function calculateCustomerServiceFee(
 	isCatering: boolean = false,
 ): number {
 	if (methodId !== 2) return 0;
-	return isCatering ? 0 : Math.floor(WEBSITE_CUSTOMER_FEE_RATE * amount);
+	return isCatering
+		? Math.floor(WEBSITE_CATERING_CUSTOMER_FEE_RATE * amount)
+		: Math.floor(WEBSITE_CUSTOMER_FEE_RATE * amount);
 }
 
 export function calculateItemPrice(

@@ -972,9 +972,11 @@ export async function calculateCharges(
 	// Stripe application_fee_amount (what Zorgo takes from the restaurant's payout)
 	let serviceFee = calculateApplicationFee(subtotal, order.method_id, order.is_catering ?? false);
 
-	// 2% customer markup only for non-catering website orders
+	// customer markup: 2% for non-catering website orders, 1.5% for catering
 	if (order.method_id == 2 && !order.is_catering) {
 		subtotal = Math.floor(subtotal * 1.02);
+	} else if (order.method_id == 2 && order.is_catering) {
+		subtotal = Math.floor(subtotal * 1.015);
 	}
 
 	// calculate the tax on the order
