@@ -13,8 +13,8 @@ const GuestCountFieldSchema = FieldSchema.extend({
     min: z.number().default(10),
     max: z.number().default(5000),
     step: z.number().default(1),
-    minErrorText: z.string().default("Must be at least 10."),
-    maxErrorText: z.string().default("Must be 5000 or fewer."),
+    minErrorText: z.string().optional(),
+    maxErrorText: z.string().optional(),
     sliderClassName: z.string().default("flex-[3]"),
 })
 
@@ -32,8 +32,8 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
         if (!v?.trim()) return required ? requiredText : null
         const n = Number(v)
         if (Number.isNaN(n)) return "Please enter a valid number."
-        if (n < min) return minErrorText
-        if (n > max) return maxErrorText
+        if (n < min) return minErrorText ?? `Must be at least ${min}.`
+        if (n > max) return maxErrorText ?? `Must be ${max} or fewer.`
         return null
     }
 

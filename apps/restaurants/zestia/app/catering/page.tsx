@@ -39,7 +39,6 @@ import {
 
 
 function getCateringButtonLabel(values: Record<string, unknown>): string {
-    if (!values.guestCount) return "How many guests?"
 
 
 
@@ -217,7 +216,7 @@ function CateringForm() {
         // step 4. build ISO timestamp from date + time
         const timeRequested = new Date(`${values.date}T${values.time}:00`).toISOString()
 
-        const guestCount = values.guestCount
+        const guestCount = Number(values.guestCount)
 
         addItem({
             item_id: GYRO_BAR_ITEM_ID,
@@ -310,6 +309,7 @@ function CateringForm() {
             <ConditionalRenderer whenMediaQuery="(min-width: 768px)">
 
                 <DiscreteNumberField
+                    fieldId="guestCount"
                     fieldClassName="form-input"
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"

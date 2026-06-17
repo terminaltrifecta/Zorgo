@@ -653,6 +653,7 @@ const useCartStore = create<CartState>()(
 		),
 		{
 			name: "cart",
+			version: 1,
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => ({
 				editingSourceOrder: state.editingSourceOrder,

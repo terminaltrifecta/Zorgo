@@ -9,7 +9,7 @@ import {
 import type { CheckoutTone } from "../checkout/checkoutToneStyles";
 import { usePayment } from "../../hooks/usePayment";
 import { PaymentForm } from "./PaymentForm";
-import { CartStore, LocationStore } from "@zorgo/universal/store";
+import { CartStore, LocationStore, PaymentStore } from "@zorgo/universal/store";
 
 export interface PaymentPageProps {
 	/** Optional sidebar content (e.g. image, promo) shown next to the form on large screens */
@@ -29,6 +29,10 @@ function PaymentPageContent({ children }: { children?: ReactNode }) {
 		isReady,
 		startCheckout,
 	} = usePayment();
+
+	useEffect(() => {
+		PaymentStore.getState().reset();
+	}, []);
 
 	useEffect(() => {
 		const workingOrder = CartStore.getState().workingOrder;

@@ -15,8 +15,8 @@ const DiscreteNumberFieldSchema = FieldSchema.extend({
     label: z.string().default("Number of guests"),
     min: z.number().default(10),
     max: z.number().default(5000),
-    minErrorText: z.string().default("Must be at least 10."),
-    maxErrorText: z.string().default("Must be 5000 or fewer."),
+    minErrorText: z.string().optional(),
+    maxErrorText: z.string().optional(),
     step: z.number().default(1),
 })
 function buildValidateDiscreteNumber(

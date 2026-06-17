@@ -1,15 +1,23 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
+import { PaymentStore, CartStore } from "@zorgo/universal/store";
 
 function PaymentProcessedContent() {
 	const searchParams = useSearchParams();
 	const redirectStatus = searchParams.get("redirect_status");
 	const isCatering = searchParams.get("setup_intent") !== null;
 	const amount = searchParams.get("amount");
+
+	useEffect(() => {
+		if (redirectStatus === "succeeded") {
+			PaymentStore.getState().reset();
+			CartStore.getState().resetOrder();
+		}
+	}, [redirectStatus]);
 
 	const branding = useBrandingStore((state) => state.branding);
 

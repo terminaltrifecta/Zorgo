@@ -8,7 +8,7 @@ import Button from '../Button'
 import LocationSelectionPopup from '../LocationSelectionPopup'
 import { Location } from '@zorgo/universal/interfaces'
 import { useLocation } from '@zorgo-website-core'
-import { MapPin, Cart } from "iconoir-react";
+import { Cart } from "iconoir-react";
 import { useRouter } from 'next/navigation';
 /*
     { label: 'Food Truck', href: '/food-truck/' },
@@ -103,7 +103,6 @@ export default function Header() {
                 </nav>
 
                 <div className="hidden md:flex items-center justify-end gap-3 flex-shrink-0 md:w-[25vw] lg:w-[16vw] min-w-[140px] [&>*]:whitespace-nowrap">
-                    <LocationSelector className="shrink-0" />
                     <Button
                         text="Order online"
                         url="https://zestia.craverapp.com/"

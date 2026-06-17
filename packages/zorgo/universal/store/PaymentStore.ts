@@ -55,6 +55,11 @@ const initialState = {
 	finalAmount: null as number | null,
 };
 
+// Outside the store so PaymentStore.reset() cannot clear it.
+// Prevents double order creation when React StrictMode unmounts/remounts the payment page
+// mid-flight and the mount reset clears isLoading before the first beginCheckout finishes.
+let beginCheckoutInFlight = false;
+
 const PaymentStore = create<PaymentState>()(
 	devtools(
 		(set, get) => ({
@@ -229,9 +234,10 @@ const PaymentStore = create<PaymentState>()(
 
 			beginCheckout: async (
 			) => {
-				if (get().isLoading) {
+				if (get().isLoading || beginCheckoutInFlight) {
 					return;
 				}
+				beginCheckoutInFlight = true;
 				set({
 					isLoading: true,
 					error: null,
@@ -283,6 +289,8 @@ const PaymentStore = create<PaymentState>()(
 						error: message,
 					});
 					throw err;
+				} finally {
+					beginCheckoutInFlight = false;
 				}
 			},
 

@@ -56,7 +56,7 @@ export function PaymentForm() {
 
 			{isCatering && (
 				<div className={t.paymentFormHint}>
-					Your card will be saved securely — you won't be charged until a staff member confirms your catering order.
+					Your card will be saved securely; you won&apos;t be charged until a staff member confirms your catering order.
 				</div>
 			)}
 
