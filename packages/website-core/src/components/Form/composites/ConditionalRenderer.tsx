@@ -1,17 +1,42 @@
 // Form/components/ConditionalRenderer.tsx
 // Unmount strategy — children unregister automatically via
 // useRegisterField cleanup when condition is false.
+import React, { useState, useEffect } from "react"
 import useFormValues from "../hooks/useFormValues"
 import { normalizeConditionValues } from "../utils"
 
 export default function ConditionalRenderer({
-    when,
+    whenFormVal,
+    whenFunction,
+    whenMediaQuery,
     children,
 }: {
-    when: (values: Record<string, unknown>) => boolean
+    whenFormVal?: (values: Record<string, unknown>) => boolean
+    whenFunction?: () => boolean
+    whenMediaQuery?: string
     children: React.ReactNode
 }) {
     const values = useFormValues()
-    if (!when(normalizeConditionValues(values))) return null
+    const [mediaMatches, setMediaMatches] = useState(() =>
+        whenMediaQuery && typeof window !== "undefined"
+            ? window.matchMedia(whenMediaQuery).matches
+            : false
+    )
+
+    useEffect(() => {
+        if (!whenMediaQuery) return
+        const mq = window.matchMedia(whenMediaQuery)
+        setMediaMatches(mq.matches)
+        const handler = (e: MediaQueryListEvent) => setMediaMatches(e.matches)
+        mq.addEventListener("change", handler)
+        return () => mq.removeEventListener("change", handler)
+    }, [whenMediaQuery])
+
+    const met =
+        (whenFormVal ? whenFormVal(normalizeConditionValues(values)) : false) ||
+        (whenFunction ? whenFunction() : false) ||
+        (whenMediaQuery ? mediaMatches : false)
+
+    if (!met) return null
     return <>{children}</>
 }

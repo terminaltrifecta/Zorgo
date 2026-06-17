@@ -4,7 +4,7 @@ import FieldLabel from "../fields/FieldLabel"
 import FieldError from "../components/FieldError"
 import useField from "../hooks/useField"
 import useRegisterField from "../hooks/useRegisterField"
-import React from "react"
+import React, { useRef, useEffect } from "react"
 
 const GuestCountFieldSchema = FieldSchema.extend({
     fieldId: z.string().default("guestCount"),
@@ -37,12 +37,65 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
         return null
     }
 
-    useRegisterField<string>({ name: fieldId, required, validate, initialValue: initialValue as string })
+    useRegisterField<string>({ name: fieldId, required, validate, initialValue: (initialValue as string) ?? String(min) })
     const { value, setValue, error, clearError, validate: validateField } = useField<string>(fieldId)
 
+    // Stable refs so the touch useEffect closure doesn't go stale
+    const setValueRef = useRef(setValue)
+    const clearErrorRef = useRef(clearError)
+    const validateFieldRef = useRef(validateField)
+    useEffect(() => { setValueRef.current = setValue }, [setValue])
+    useEffect(() => { clearErrorRef.current = clearError }, [clearError])
+    useEffect(() => { validateFieldRef.current = validateField }, [validateField])
+
     const numericValue = Number(value) || min
-    const fillPct = Math.round(((numericValue - min) / (max - min)) * 100)
-    const midValue = Math.round((min + max) / 2)
+    const fillPct = Math.max(0, Math.min(100, ((numericValue - min) / (max - min)) * 100))
+
+    const inputRef = useRef<HTMLInputElement>(null)
+
+    useEffect(() => {
+        const input = inputRef.current
+        if (!input) return
+
+        let startX = 0
+        let startY = 0
+
+        function valueAt(clientX: number): string {
+            const { left, width } = input!.getBoundingClientRect()
+            const ratio = Math.max(0, Math.min(1, (clientX - left) / width))
+            const raw = min + (max - min) * ratio
+            return String(Math.max(min, Math.min(max, Math.round(raw / step) * step)))
+        }
+
+        function onTouchStart(e: TouchEvent) {
+            startX = e.changedTouches[0].clientX
+            startY = e.changedTouches[0].clientY
+            setValueRef.current(valueAt(startX))
+            clearErrorRef.current()
+        }
+
+        function onTouchMove(e: TouchEvent) {
+            const dx = Math.abs(e.changedTouches[0].clientX - startX)
+            const dy = Math.abs(e.changedTouches[0].clientY - startY)
+            if (dx > dy) e.preventDefault()
+            setValueRef.current(valueAt(e.changedTouches[0].clientX))
+            clearErrorRef.current()
+        }
+
+        function onTouchEnd() {
+            validateFieldRef.current()
+        }
+
+        input.addEventListener('touchstart', onTouchStart, { passive: true })
+        input.addEventListener('touchmove', onTouchMove, { passive: false })
+        input.addEventListener('touchend', onTouchEnd, { passive: true })
+
+        return () => {
+            input.removeEventListener('touchstart', onTouchStart)
+            input.removeEventListener('touchmove', onTouchMove)
+            input.removeEventListener('touchend', onTouchEnd)
+        }
+    }, []) // min/max/step/fieldId are fixed per instance; callbacks accessed via refs
 
     return (
         <div className={containerClassName}>
@@ -52,8 +105,9 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
                 </FieldLabel>
             )}
             <div className="flex items-center gap-4">
-                <div className={`flex flex-col ${sliderClassName}`}>
+                <div className={`flex flex-[6] flex-col ${sliderClassName}`}>
                     <input
+                        ref={inputRef}
                         type="range"
                         min={min}
                         max={max}
@@ -65,9 +119,8 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
                         className={`w-full ${sliderClassName}`}
                         style={{ ['--slider-fill' as string]: `${fillPct}%` }}
                     />
-                    <div className="flex justify-between text-xs text-stone-400 mt-1 px-0.5">
+                    <div className="flex justify-between text-xs text-stone-400 mt-2 px-0.5">
                         <span>{min}</span>
-                        <span>{midValue}</span>
                         <span>{max}</span>
                     </div>
                 </div>
@@ -80,7 +133,7 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
                     onChange={e => { setValue(e.target.value.replace(/[^0-9]/g, "").slice(0, 5)); clearError() }}
                     onBlur={validateField}
                     data-error={!!error || undefined}
-                    className={`w-20 text-center ${fieldClassName}`}
+                    className={`flex-1 text-center ${fieldClassName}`}
                 />
             </div>
             {showError && <FieldError name={fieldId} className={fieldErrorClassName} />}

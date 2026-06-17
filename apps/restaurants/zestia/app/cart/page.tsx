@@ -108,7 +108,7 @@ function CartForm() {
 
 
 
-			<ConditionalRenderer when={v => v.fulfillmentOption === "pickup"}>
+			<ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "pickup"}>
 				<DateTime
 					dateLabel="Pickup Date"
 					timeLabel="Pickup Time"
@@ -125,7 +125,7 @@ function CartForm() {
 
 			</ConditionalRenderer>
 
-			<ConditionalRenderer when={v => v.fulfillmentOption === "delivery"}>
+			<ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "delivery"}>
 				<DateTime
 					dateLabel="Delivery Date"
 					timeLabel="Delivery Time"
@@ -139,7 +139,7 @@ function CartForm() {
 			</ConditionalRenderer>
 
 
-			<ConditionalRenderer when={v => v.fulfillmentOption === "delivery"}>
+			<ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "delivery"}>
 				<LocationField
 					fieldClassName="form-input"
 					showError={true}
