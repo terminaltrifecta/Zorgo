@@ -24,11 +24,17 @@ export const VOID_ANNOUNCE_MS = 1200;
 export const VOID_SHAKE = [0, -1.2, 1.1, -0.9, 0.7, -0.5, 0.3, -0.15, 0];
 export const VOID_SHAKE_S = 0.5;
 
-/** Mount/unmount + layout shuffle for a card on the board. */
+/** Mount/unmount + layout shuffle for a card on the board. A leaving card — whether bumped
+ *  complete or a cleared void — shrinks + fades with the same timing as the bump-complete
+ *  motion so every disappearance looks identical. */
 export const CARD_ENTRANCE = {
 	initial: { opacity: 0, y: 8 },
 	animate: { opacity: 1, y: 0 },
-	exit: { opacity: 0, y: 8 },
+	exit: {
+		opacity: 0,
+		scale: COMPLETE_SCALE,
+		transition: { duration: BUMP_COMPLETE_MS / 1000, ease: CARD_EASE },
+	},
 	transition: {
 		duration: 0.18,
 		ease: CARD_EASE,
@@ -40,23 +46,30 @@ export const CARD_ENTRANCE = {
 export type CardMotionState = 'idle' | 'armed' | 'announcing' | 'completing';
 
 /** Target transform for the card wrapper. `reduceMotion` flattens the rotation buzz.
- *  `nudgeY` optionally shifts the card vertically when armed/announcing (two-row: push
- *  top-row cards down, bottom-row cards up so the scaled-up state stays fully visible). */
-export function cardAnimate(state: CardMotionState, reduceMotion: boolean, nudgeY = 0): TargetAndTransition {
+ *  `nudgeY` shifts the card vertically when armed/announcing (two-row: push top-row cards
+ *  down, bottom-row cards up). `nudgeX` shifts it horizontally so a corner card scaling up
+ *  stays clear of the board edge. Both keep the scaled-up state fully visible. */
+export function cardAnimate(
+	state: CardMotionState,
+	reduceMotion: boolean,
+	nudgeY = 0,
+	nudgeX = 0,
+): TargetAndTransition {
 	switch (state) {
 		case 'completing':
-			return { scale: COMPLETE_SCALE, opacity: 0, rotate: 0, y: 0 };
+			return { scale: COMPLETE_SCALE, opacity: 0, rotate: 0, y: 0, x: 0 };
 		case 'announcing':
-			return { scale: ARMED_SCALE, opacity: 1, rotate: reduceMotion ? 0 : VOID_SHAKE, y: nudgeY };
+			return { scale: ARMED_SCALE, opacity: 1, rotate: reduceMotion ? 0 : VOID_SHAKE, y: nudgeY, x: nudgeX };
 		case 'armed':
 			return {
 				scale: ARMED_SCALE,
 				opacity: 1,
 				rotate: reduceMotion ? 0 : [-ARM_SHAKE_DEG, ARM_SHAKE_DEG],
 				y: nudgeY,
+				x: nudgeX,
 			};
 		default:
-			return { scale: 1, opacity: 1, rotate: 0, y: 0 };
+			return { scale: 1, opacity: 1, rotate: 0, y: 0, x: 0 };
 	}
 }
 

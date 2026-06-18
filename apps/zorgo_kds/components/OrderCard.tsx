@@ -97,6 +97,9 @@ interface OrderCardProps {
   /** Subtle Y offset (px) applied when armed/announcing so the scaled card stays visible
    *  (top-row nudges down, bottom-row nudges up in two-row layout). */
   armedNudgeY?: number;
+  /** Subtle X offset (px) applied when armed/announcing so a corner card scaling up stays
+   *  clear of the board's left edge. */
+  armedNudgeX?: number;
 }
 
 function useBumpConfirm(onConfirm: () => void) {
@@ -195,6 +198,7 @@ export default function OrderCard({
   voidedAt,
   onClearVoid,
   armedNudgeY = 0,
+  armedNudgeX = 0,
 }: OrderCardProps) {
   const reduceMotion = useReducedMotion();
   const [elapsed, setElapsed] = useState(getElapsedTime(order.time_placed!));
@@ -263,7 +267,7 @@ export default function OrderCard({
     <div className="shrink-0 px-1 py-1 h-full flex flex-col min-h-0">
       <motion.div
         layout={false}
-        animate={cardAnimate(motionState, !!reduceMotion, armedNudgeY)}
+        animate={cardAnimate(motionState, !!reduceMotion, armedNudgeY, armedNudgeX)}
         transition={cardTransition(motionState)}
         className={`relative w-80 origin-center h-full flex flex-col min-h-0 ${bump.completing ? 'pointer-events-none' : ''}`}
       >

@@ -49,8 +49,11 @@ function BoardCard({
 	onClearVoid,
 }: BoardCardProps) {
 	// Two-row grid fills top→bottom then left→right, so even index = top row, odd = bottom.
-	// A small nudge keeps the 1.06× armed scale fully visible at the board edge.
+	// A small nudge keeps the 1.06× armed scale fully visible at the board edge: vertically for
+	// each row, and rightward for the leftmost column so a corner card clears the screen edge.
 	const nudgeY = twoRowMode ? (index % 2 === 0 ? 10 : -10) : 0;
+	const isLeftCorner = twoRowMode ? index <= 1 : index === 0;
+	const nudgeX = isLeftCorner ? 12 : 0;
 	return (
 		<motion.div
 			layout
@@ -70,6 +73,7 @@ function BoardCard({
 				modificationAt={modification?.at}
 				newItemIds={modification?.newItemIds}
 				armedNudgeY={nudgeY}
+				armedNudgeX={nudgeX}
 			/>
 		</motion.div>
 	);
