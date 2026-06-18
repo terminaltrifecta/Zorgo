@@ -80,6 +80,14 @@ export async function chargeCateringOrder(
 		throw new Error(`Payment failed: ${stripeErr.message}`);
 	}
 
+	// Immediately move charge out of PAYMENT_QUEUED so a re-entrant confirm call
+	// (e.g. duplicate email link, slow webhook) finds no queued charge to re-charge.
+	await supabase
+		.from("charges")
+		.update({ charge_status: CHARGE_STATUSES.PENDING })
+		.eq("id", queuedCharge.id)
+		.throwOnError();
+
 	await updateOrder(
 		order.order_id,
 		{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.CONFIRMED },

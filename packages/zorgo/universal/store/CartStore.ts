@@ -330,6 +330,7 @@ const useCartStore = create<CartState>()(
 							items: [],
 							promo_code: undefined,
 							type_id: 1,
+							is_catering: false,
 							time_requested: undefined,
 							delivery_address: undefined,
 							table_number: undefined,

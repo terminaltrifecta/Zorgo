@@ -228,11 +228,19 @@ async function handleSetupIntentSucceeded(event: Stripe.Event) {
 	const order = await getOrder(orderId, supabase);
 
 	if (order?.is_catering) {
-		
 		const franchise = await getFranchiseForLocation(
 			order.location_id,
 			supabase,
 		);
+
+		if (!franchise) {
+			// TODO: replace with a durable alert (e.g. PagerDuty, Slack) so the team
+			// can manually resend. Returning without throwing keeps Stripe from retrying.
+			console.error(
+				`[CATERING] Cannot send catering emails for order ${order.order_id} — no franchise found for location ${order.location_id}`,
+			);
+			return;
+		}
 
 		sendCateringOrderEmails(order, franchise, {
 			redis,
@@ -240,7 +248,6 @@ async function handleSetupIntentSucceeded(event: Stripe.Event) {
 			resend,
 			siteUrl: process.env.ZORGO_SITE_URL!,
 		}).catch((err) => console.error("[sendCateringOrderEmails]", err.message));
-
 	}
 
 }

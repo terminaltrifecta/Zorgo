@@ -11,7 +11,7 @@ import { getNearestPreferredTime, getLocationHoursForDate } from "@zorgo/univers
 import { formatInTimeZone, toDate } from "date-fns-tz";
 import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
 
-import { useCart } from "@zorgo-website-core";
+import { useCart, useCateringConfig } from "@zorgo-website-core";
 
 // known base item
 
@@ -38,6 +38,19 @@ import {
 import type { CateringRuleGroup } from "@zorgo-website-core/src/hooks/useMenu";
 
 
+
+/**
+ * Distributes `total` portions across `count` selections as evenly as possible.
+ * Remainder goes to the first slots in array order.
+ * e.g. distributePortions(7, 4) → [2, 2, 2, 1]
+ *
+ * TODO: replace with frontend quantity selectors once the rule system supports it.
+ */
+function distributePortions(total: number, count: number): number[] {
+    const base = Math.floor(total / count)
+    const remainder = total % count
+    return Array.from({ length: count }, (_, i) => base + (i < remainder ? 1 : 0))
+}
 
 function getCateringButtonLabel(values: Record<string, unknown>): string {
 
@@ -137,6 +150,9 @@ function CateringForm() {
         cateringPerPersonItems,
     } = useMenu()
 
+    const { minimum_people_required } = useCateringConfig()
+    const minGuests = minimum_people_required ?? 10
+
     const gyroBarItem = cateringPerPersonItems.find(i => i.base_item_id === GYRO_BAR_BASE_ITEM_ID)
 
     const { locations } = useLocation()
@@ -177,22 +193,19 @@ function CateringForm() {
             const selected = (values[`rule_${group.ruleId}`] ?? []) as string[]
             if (!selected.length) return []
 
-            // Spread included_quantity evenly across chosen options so total portions stay constant.
-            // e.g. included_quantity=2, 1 selected → qty 2; 2 selected → qty 1 each.
-            const perSelectionQty = group.includedQuantity / selected.length
-            const spreadQty = Number.isInteger(perSelectionQty) ? perSelectionQty : 1
+            const quantities = distributePortions(group.includedQuantity, selected.length)
 
             return [{
                 rule_id: group.ruleId,
                 group_name: group.groupName,
-                selections: selected.map(optValue => {
+                selections: selected.map((optValue, i) => {
                     const opt = group.options.find(o => o.value === optValue)!
                     const [type, rawId] = optValue.split("::") as ["item" | "component", string]
 
                     return {
                         type,
                         id: Number(rawId),
-                        quantity: spreadQty,
+                        quantity: quantities[i]!,
                         upcharge: opt.upcharge,
                         name: opt.label,
                     } satisfies Selection
@@ -350,6 +363,7 @@ function CateringForm() {
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     sliderClassName="zestia-slider flex-[3]"
+                    min={minGuests}
                     step={10}
                     max={750}
                 />
@@ -363,6 +377,7 @@ function CateringForm() {
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     disabled={false}
+                    min={minGuests}
                     step={10}
                     max={750}
                 />
@@ -440,6 +455,8 @@ function CateringForm() {
 
             </ConditionalRenderer>
 
+            {/* TODO: wire delivery path — add "Delivery" option to fulfillmentOption above,
+                setOrderType(3), validate delivery_address, connect delivery fee from useCateringConfig */}
             <ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "delivery"}>
                 <DateTime
                     dateLabel="Delivery Date"
@@ -522,14 +539,14 @@ function CateringForm() {
 
             <CheckboxField
                 fieldId="smsConsent"
-                label={`I agree to receive marketing emails from Zestia`}
+                label={`I agree to receive marketing communications from Zestia`}
                 required={false}
                 fieldLabelClassName="form-default-label"
                 fieldErrorClassName="form-error"
                 checkboxClassName="form-option-check"
             >
                 <em>{`(Optional) `}</em>
-                {`Check this to receive promotions and special offers via text message.`}
+                {`Check this to receive promotions and special offers via email and text message.`}
                 <br />
                 <a
                     href="/terms#sms-consent"
