@@ -85,7 +85,7 @@ export function useMenu() {
 						value: `item::${ri.item_id}`,
 						label: ri.name,
 						sublabel: price > 0
-							? `+$${price.toFixed(2)}`
+							? `+$${(price/100).toFixed(2)}`
 							: undefined,
 						description,
 						upcharge: price,
