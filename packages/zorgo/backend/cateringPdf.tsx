@@ -112,6 +112,21 @@ const styles = StyleSheet.create({
 		borderTopColor: "#ccc",
 	},
 	totalText: { fontFamily: "Helvetica-Bold", fontSize: 12 },
+	twoColumn: {
+		flexDirection: "row",
+		marginBottom: 20,
+	},
+	column: {
+		flex: 1,
+	},
+	columnLeft: {
+		flex: 1,
+		marginRight: 8,
+	},
+	columnRight: {
+		flex: 1,
+		marginLeft: 8,
+	},
 });
 
 interface Props {
@@ -127,18 +142,19 @@ export function CateringOrderDocument({
 	components,
 	showPrices = false
 }: Props) {
-	const { customer, order_id, time_requested, subtotal, service_fee, tax, total } = order;
+	const { customer, order_id, order_code, time_requested, subtotal, service_fee, tax, total } = order;
+	const activeItems = order.items.filter((i) => i.status !== "removed");
 
 	// Aggregate selection quantities across all items: item.quantity × selection.quantity
 	const selectionTotals = new Map<string, Map<string, number>>();
-	for (const item of order.items.filter((i) => i.status !== "removed")) {
+	for (const item of activeItems) {
 		for (const group of item.selections ?? []) {
 			if (!selectionTotals.has(group.group_name ?? "")) {
 				selectionTotals.set(group.group_name ?? "", new Map());
 			}
 			const groupMap = selectionTotals.get(group.group_name ?? "")!;
-			for (const sel of group.selections.filter((s) => s.status !== "removed")) {
-				groupMap.set(sel.name, (groupMap.get(sel.name) ?? 0) + item.quantity * sel.quantity);
+			for (const sel of group.selections.filter((s) => s.status !== "removed" && s.quantity > 0)) {
+				groupMap.set(sel.name, (groupMap.get(sel.name) ?? 0) + sel.quantity);
 			}
 		}
 	}
@@ -147,7 +163,7 @@ export function CateringOrderDocument({
 		<Document>
 			<Page size="A4" style={styles.page}>
 				<Text style={styles.title}>Catering Order Brief</Text>
-				<Text style={styles.subtitle}>{franchise.name} · #{order_id}</Text>
+				<Text style={styles.subtitle}>{franchise.name} · {order_code ?? `#${order_id}`}</Text>
 
 				<View style={styles.section}>
 					<Text style={styles.sectionTitle}>Event Details</Text>
@@ -172,6 +188,12 @@ export function CateringOrderDocument({
 							<Text style={styles.tableLabelCell}>Pickup Time</Text>
 							<Text style={styles.tableValueCell}>{format(new Date(time_requested!), "h:mm a")}</Text>
 						</View>
+						{order.location_name && (
+							<View style={styles.tableRow}>
+								<Text style={styles.tableLabelCell}>Location</Text>
+								<Text style={styles.tableValueCell}>{order.location_name}</Text>
+							</View>
+						)}
 						<View style={styles.tableRow}>
 							<Text style={styles.tableLabelCell}>Utensils Needed?</Text>
 							<Text style={styles.tableValueCell}>Yes</Text>
@@ -179,44 +201,62 @@ export function CateringOrderDocument({
 					</View>
 				</View>
 
-				{selectionTotals.size > 0 && (
-					<View style={styles.section}>
-						<Text style={styles.sectionTitle}>Add-Ons</Text>
-						<View style={styles.table}>
-							<View style={styles.tableHeaderRow}>
-								<Text style={styles.tableHeaderCell}>Add-On</Text>
-								<Text style={styles.tableHeaderCellRight}>Quantity</Text>
-							</View>
-							{Array.from(selectionTotals.entries()).map(([groupName, selMap]) => (
-								<React.Fragment key={groupName}>
-									<View style={styles.tableGroupRow}>
-										<Text style={styles.tableGroupCell}>{groupName}</Text>
-									</View>
-									{Array.from(selMap.entries()).map(([name, qty]) => (
-										<View key={name} style={styles.tableRow}>
-											<Text style={styles.tableNameCell}>{name}</Text>
-											<Text style={styles.tableQtyCell}>{qty} {qty === 1 ? "person" : "people"}</Text>
-										</View>
-									))}
-								</React.Fragment>
-							))}
-						</View>
-					</View>
-				)}
-
 				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Components</Text>
+					<Text style={styles.sectionTitle}>Items Ordered</Text>
 					<View style={styles.table}>
 						<View style={styles.tableHeaderRow}>
-							<Text style={styles.tableHeaderCell}>Component</Text>
-							<Text style={styles.tableHeaderCellRight}>Quantity</Text>
+							<Text style={styles.tableHeaderCell}>Item</Text>
+							<Text style={styles.tableHeaderCellRight}>Guests</Text>
 						</View>
-						{components.map((c) => (
-							<View key={String(c.id)} style={styles.tableRow}>
-								<Text style={styles.tableNameCell}>{c.name}</Text>
-								<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
+						{activeItems.map((item) => (
+							<View key={String(item.order_item_id)} style={styles.tableRow}>
+								<Text style={styles.tableNameCell}>{item.name}</Text>
+								<Text style={styles.tableQtyCell}>{item.quantity}</Text>
 							</View>
 						))}
+					</View>
+				</View>
+
+				<View style={styles.twoColumn}>
+					{selectionTotals.size > 0 && (
+						<View style={styles.columnLeft}>
+							<Text style={styles.sectionTitle}>Add-Ons</Text>
+							<View style={styles.table}>
+								<View style={styles.tableHeaderRow}>
+									<Text style={styles.tableHeaderCell}>Add-On</Text>
+									<Text style={styles.tableHeaderCellRight}>Qty</Text>
+								</View>
+								{Array.from(selectionTotals.entries()).map(([groupName, selMap]) => (
+									<React.Fragment key={groupName}>
+										<View style={styles.tableGroupRow}>
+											<Text style={styles.tableGroupCell}>{groupName}</Text>
+										</View>
+										{Array.from(selMap.entries()).map(([name, qty]) => (
+											<View key={name} style={styles.tableRow}>
+												<Text style={styles.tableNameCell}>{name}</Text>
+												<Text style={styles.tableQtyCell}>{qty}</Text>
+											</View>
+										))}
+									</React.Fragment>
+								))}
+							</View>
+						</View>
+					)}
+
+					<View style={selectionTotals.size > 0 ? styles.columnRight : styles.column}>
+						<Text style={styles.sectionTitle}>Components</Text>
+						<View style={styles.table}>
+							<View style={styles.tableHeaderRow}>
+								<Text style={styles.tableHeaderCell}>Component</Text>
+								<Text style={styles.tableHeaderCellRight}>Quantity</Text>
+							</View>
+							{components.map((c) => (
+								<View key={String(c.id)} style={styles.tableRow}>
+									<Text style={styles.tableNameCell}>{c.name}</Text>
+									<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
+								</View>
+							))}
+						</View>
 					</View>
 				</View>
 

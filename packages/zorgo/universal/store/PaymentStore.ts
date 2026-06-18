@@ -94,7 +94,6 @@ const PaymentStore = create<PaymentState>()(
 
 				const orderData = {
 					...order,
-					location_id: location.location_id,
 					method_id: 2, // website
 				};
 

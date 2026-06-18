@@ -1,9 +1,10 @@
 "use client";
+import { Fragment, useMemo } from "react"
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import { useRouter } from "next/navigation"
 import { useLocation, useMenu, useCateringConfig } from "@zorgo-website-core";
-import type { Rule, RuleSelection, Selection } from "@zorgo/universal/interfaces";
+import type { Rule, RuleSelection, Selection, MenuItem } from "@zorgo/universal/interfaces";
 
 import { getNearestPreferredTime, getLocationHoursForDate } from "@zorgo/universal/utils/locationUtils";
 import { formatInTimeZone, toDate } from "date-fns-tz";
@@ -131,6 +132,35 @@ function sortCateringRules(rules: Rule[]) {
         })
 }
 
+type SubRuleGroup = { subRule: Rule; parentRuleId: number; triggerItemIds: number[] }
+
+function buildSubRuleGroups(primaryRules: Rule[], allMenuItems: MenuItem[]): SubRuleGroup[] {
+    const seen = new Set<number>()
+    const result: SubRuleGroup[] = []
+
+    for (const rule of primaryRules) {
+        const baseItemToItemIds = new Map<number, number[]>()
+        for (const ri of rule.items ?? []) {
+            const menuItem = allMenuItems.find(mi => mi.variants.some(v => v.item_id === ri.item_id))
+            if (!menuItem) continue
+            const bid = menuItem.base_item_id
+            const group = baseItemToItemIds.get(bid) ?? []
+            group.push(ri.item_id)
+            baseItemToItemIds.set(bid, group)
+        }
+        for (const [, itemIds] of baseItemToItemIds) {
+            const menuItem = allMenuItems.find(mi => mi.variants.some(v => itemIds.includes(v.item_id)))
+            if (!menuItem?.rules?.length) continue
+            for (const subRule of menuItem.rules) {
+                if (subRule.rule_id == null || seen.has(subRule.rule_id)) continue
+                seen.add(subRule.rule_id)
+                result.push({ subRule, parentRuleId: rule.rule_id!, triggerItemIds: itemIds })
+            }
+        }
+    }
+    return result
+}
+
 function CateringForm() {
     const router = useRouter()
 
@@ -144,6 +174,10 @@ function CateringForm() {
     const { date: defaultDate, time: defaultTime } = getDefaultCateringDateTime(noticeHours)
 
     const sortedRules = sortCateringRules(cateringPrimaryItem?.rules ?? [])
+    const subRuleGroups = useMemo(
+        () => buildSubRuleGroups(cateringPrimaryItem?.rules ?? [], allMenuItems as MenuItem[]),
+        [cateringPrimaryItem, allMenuItems],
+    )
 
     async function handleSubmit(raw: Record<string, unknown>) {
         const values = raw as {
@@ -161,31 +195,40 @@ function CateringForm() {
 
         console.log("values:", values)
 
-        const ruleSelections: RuleSelection[] = (cateringPrimaryItem?.rules ?? [])
-            .filter(rule => (rule.items?.length ?? 0) + (rule.components?.length ?? 0) > 0)
-            .flatMap(rule => {
-                const selected = (values[`rule_${rule.rule_id}`] ?? []) as string[]
-                if (!selected.length) return []
+        function buildRuleSelections(rules: Rule[]): RuleSelection[] {
+            return rules
+                .filter(rule => (rule.items?.length ?? 0) + (rule.components?.length ?? 0) > 0)
+                .flatMap(rule => {
+                    const selected = (values[`rule_${rule.rule_id}`] ?? []) as string[]
+                    if (!selected.length) return []
 
-                const quantities = distributePortions(rule.included_quantity, selected.length)
+                    const quantities = rule.included_quantity > 1
+                        ? distributePortions(rule.included_quantity, selected.length)
+                        : selected.map(() => 1)
 
-                return [{
-                    rule_id: rule.rule_id!,
-                    group_name: rule.group_name,
-                    selections: selected.map((optValue, i) => {
-                        const [type, rawId] = optValue.split("::") as ["item" | "component", string]
-                        const id = Number(rawId)
-                        if (type === "item") {
-                            const ri = rule.items?.find(item => item.item_id === id)
-                            const variant = allMenuItems.flatMap(mi => mi.variants).find(v => v.item_id === id)
-                            const upcharge = variant?.price ?? ri?.upcharge_price ?? 0
-                            return { type, id, quantity: quantities[i]!, upcharge, name: ri?.name ?? "" } satisfies Selection
-                        }
-                        const rc = rule.components?.find(c => c.component_id === id)
-                        return { type, id, quantity: quantities[i]!, upcharge: rc?.upcharge_price ?? 0, name: rc?.name ?? "" } satisfies Selection
-                    }),
-                }]
-            })
+                    return [{
+                        rule_id: rule.rule_id!,
+                        group_name: rule.group_name,
+                        selections: selected.map((optValue, i) => {
+                            const [type, rawId] = optValue.split("::") as ["item" | "component", string]
+                            const id = Number(rawId)
+                            if (type === "item") {
+                                const ri = rule.items?.find(item => item.item_id === id)
+                                const variant = allMenuItems.flatMap(mi => mi.variants).find(v => v.item_id === id)
+                                const upcharge = variant?.price ?? ri?.upcharge_price ?? 0
+                                return { type, id, quantity: quantities[i]!, upcharge, name: ri?.name ?? "" } satisfies Selection
+                            }
+                            const rc = rule.components?.find(c => c.component_id === id)
+                            return { type, id, quantity: quantities[i]!, upcharge: rc?.upcharge_price ?? 0, name: rc?.name ?? "" } satisfies Selection
+                        }),
+                    }]
+                })
+        }
+
+        const ruleSelections: RuleSelection[] = [
+            ...buildRuleSelections(cateringPrimaryItem?.rules ?? []),
+            ...buildRuleSelections(subRuleGroups.map(g => g.subRule)),
+        ]
 
         setCustomer({
             first_name: values.firstName,
@@ -265,20 +308,48 @@ function CateringForm() {
             </div>
 
             {sortedRules.map(rule => (
-                <ClickableField
-                    key={rule.rule_id}
-                    fieldId={`rule_${rule.rule_id}`}
-                    label={rule.group_name}
-                    required={rule.min_selection > 0}
-                    minSelections={rule.min_selection}
-                    maxSelections={rule.max_selection ?? Infinity}
-                    fieldLabelClassName="form-default-label"
-                    optionActiveClassName="form-option-selected"
-                    optionActiveLabelClassName="form-option-selected-label"
-                    fieldErrorClassName="form-error"
-                    inputClassName="form-option-check"
-                    options={buildRuleOptions(rule, allMenuItems)}
-                />
+                <Fragment key={rule.rule_id}>
+                    <ClickableField
+                        fieldId={`rule_${rule.rule_id}`}
+                        label={rule.group_name}
+                        required={rule.min_selection > 0}
+                        minSelections={rule.min_selection}
+                        maxSelections={rule.max_selection ?? Infinity}
+                        fieldLabelClassName="form-default-label"
+                        optionActiveClassName="form-option-selected"
+                        optionActiveLabelClassName="form-option-selected-label"
+                        fieldErrorClassName="form-error"
+                        inputClassName="form-option-check"
+                        options={buildRuleOptions(rule, allMenuItems)}
+                    />
+                    {subRuleGroups
+                        .filter(g => g.parentRuleId === rule.rule_id)
+                        .map(({ subRule, triggerItemIds }) => (
+                            <ConditionalRenderer
+                                key={subRule.rule_id}
+                                whenFormVal={v => {
+                                    const raw = v[`rule_${rule.rule_id}`]
+                                    const selected = Array.isArray(raw) ? raw : raw != null ? [raw as string] : []
+                                    return selected.some(s => triggerItemIds.some(id => s === `item::${id}`))
+                                }}
+                            >
+                                <ClickableField
+                                    fieldId={`rule_${subRule.rule_id}`}
+                                    label={subRule.group_name}
+                                    required={subRule.min_selection > 0}
+                                    minSelections={subRule.min_selection}
+                                    maxSelections={subRule.max_selection ?? Infinity}
+                                    fieldLabelClassName="form-default-label"
+                                    optionActiveClassName="form-option-selected"
+                                    optionActiveLabelClassName="form-option-selected-label"
+                                    fieldErrorClassName="form-error"
+                                    inputClassName="form-option-check"
+                                    options={buildRuleOptions(subRule, allMenuItems)}
+                                />
+                            </ConditionalRenderer>
+                        ))
+                    }
+                </Fragment>
             ))}
 
             <PricePreview

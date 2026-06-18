@@ -436,6 +436,7 @@ export interface Order {
 	customer: Customer;
 	
 	location_id: number;
+	location_name?: string;
 	franchise_id?: number; // TODO: make this required + update call sites
 
 	method_id: number; // kiosk, pos, etc

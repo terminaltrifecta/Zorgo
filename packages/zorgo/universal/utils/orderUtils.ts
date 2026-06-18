@@ -136,21 +136,24 @@ function computeQuantityServings(
 	behavior: ScalingBehavior | null,
 ): number {
 	if (!behavior) return servingsPerItem;
-	if (itemQuantity < behavior.headcount_threshold) return 0;
+	const headcountThreshold = Number(behavior.headcount_threshold ?? 0);
+	const stepInterval = Number(behavior.step_interval ?? 1);
+	const startingAmount = Number(behavior.starting_amount ?? 0);
+	const stepSize = Number(behavior.step_size ?? 0);
+	const maximum =
+		behavior.maximum == null ? Infinity : Number(behavior.maximum);
+
+	if (itemQuantity < headcountThreshold) return 0;
+	if (!Number.isFinite(stepInterval) || stepInterval <= 0) return servingsPerItem;
 
 	const steps = Math.floor(
-		(itemQuantity - behavior.headcount_threshold) / behavior.step_interval,
+		(itemQuantity - headcountThreshold) / stepInterval,
 	);
-	const total = behavior.starting_amount + steps * behavior.step_size;
-	return Math.min(total, behavior.maximum ?? Infinity) / itemQuantity;
+	const total = startingAmount + steps * stepSize;
+	return Math.min(total, maximum) / itemQuantity;
 }
 
-/**
- * Populates `components` on each OrderItem from the provided item component
- * definitions. Must be called with behaviors-enriched components (via
- * getComponents with useBehaviors=true) before insertOrderItems for catering
- * orders, so that order_item_components rows are correctly persisted.
- */
+
 export function processOrderComponents(
 	items: OrderItem[],
 	itemComponents: Component[],
@@ -329,7 +332,7 @@ export async function getOrder(
 		// 1. Fetch the main order
 		const { data: orderData, error: orderError } = await supabase
 			.from("orders")
-			.select("*")
+			.select("*, locations(name)")
 			.eq("order_id", orderId)
 			.single();
 
@@ -389,7 +392,7 @@ export async function getOrder(
 					.in("order_item_id", orderItemIds),
 				supabase
 					.from("order_item_selected_items")
-					.select("*, items(name), item_rules(group_name)")
+					.select("*, items(name, item_components(servings_per_item, behavior_id, component_quantity_behaviors(headcount_threshold, starting_amount, step_size, step_interval, maximum), components(id, name, component_type_id, serving_weight, measurement_type, display_unit))), item_rules(group_name)")
 					.in("order_item_id", orderItemIds),
 				supabase
 					.from("order_item_selected_components")
@@ -429,7 +432,7 @@ export async function getOrder(
 
 			// Build components array
 			const componentsRaw = componentsByOrderItem.get(orderItemId) || [];
-			const components: OrderComponent[] = componentsRaw.map((comp: any) => ({
+			const directComponents: OrderComponent[] = componentsRaw.map((comp: any) => ({
 				id: comp.component_id,
 				name: comp.components?.name || "",
 				component_type_id: comp.components?.component_type_id || 0,
@@ -443,6 +446,39 @@ export async function getOrder(
 
 			// Build selections from selected items and components
 			const selectedItems = selectedItemsByOrderItem.get(orderItemId) || [];
+
+			// Merge in components contributed by item-type selections (e.g. Greek Salad → Greek Dressing).
+			// quantity_servings is stored as a per-selection-unit amount so getOrderComponentBreakdown
+			// can multiply by item.quantity (guest count) to get the total, same as direct components.
+			const fromSelectedItems: OrderComponent[] = selectedItems.flatMap((si: any) =>
+				(si.items?.item_components ?? []).map((ic: any) => ({
+					id: ic.components?.id,
+					name: ic.components?.name || "",
+					component_type_id: ic.components?.component_type_id || 0,
+					serving_weight: ic.components?.serving_weight,
+					measurement_type: ic.components?.measurement_type,
+					display_unit: ic.components?.display_unit,
+					quantity_servings:
+						(si.quantity ?? 1) *
+						computeQuantityServings(
+							item.quantity,
+							ic.servings_per_item ?? 1,
+							ic.component_quantity_behaviors ?? null,
+						),
+					is_base: false,
+				})),
+			);
+
+			const mergedComponentMap = new Map<number, OrderComponent>();
+			for (const c of [...directComponents, ...fromSelectedItems]) {
+				const existing = mergedComponentMap.get(c.id);
+				if (existing) {
+					existing.quantity_servings += c.quantity_servings;
+				} else {
+					mergedComponentMap.set(c.id, { ...c });
+				}
+			}
+			const components = Array.from(mergedComponentMap.values());
 			const selectedComponents =
 				selectedComponentsByOrderItem.get(orderItemId) || [];
 
@@ -539,6 +575,7 @@ export async function getOrder(
 			order_id: orderData.order_id,
 			customer,
 			location_id: orderData.location_id,
+			location_name: orderData.locations?.name,
 			method_id: orderData.order_method,
 			type_id: orderData.order_type_id,
 			time_placed: new Date(orderData.time_placed),

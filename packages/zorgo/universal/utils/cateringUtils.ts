@@ -26,7 +26,7 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 
 			const fromSelections = (item.selections ?? []).flatMap((group) =>
 				group.selections
-					.filter((sel) => sel.type === "component" && sel.status !== "removed")
+					.filter((sel) => sel.type === "component" && sel.status !== "removed" && sel.quantity > 0)
 					.map((sel) => ({
 						id: sel.id,
 						name: sel.name,
@@ -50,7 +50,8 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 			return map;
 		}, new Map());
 
-	return Array.from(componentMap.values());
+	const breakdown = Array.from(componentMap.values());
+	return breakdown;
 }
 
 export function buildCateringConfirmUrl(
@@ -64,7 +65,11 @@ export function getComponentDisplayQuantity(
 	component: OrderComponent,
 	system: MeasurementSystem = "imperial",
 ): string {
-	if (component.measurement_type === "weight") {
+	const hasValidServingWeight =
+		typeof component.serving_weight === "number" &&
+		component.serving_weight > 0;
+
+	if (component.measurement_type === "weight" && hasValidServingWeight) {
 		return formatOrderComponentWeight(component, system);
 	} else {
 		return (
