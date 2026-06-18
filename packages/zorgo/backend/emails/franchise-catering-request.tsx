@@ -13,12 +13,14 @@ const STUB_ORDER: Order = {
   tip: 900,
   discount: null,
   items: [
-    { item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active", comments: "No shellfish, one guest has a nut allergy", components: [
+    {
+      item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active", comments: "No shellfish, one guest has a nut allergy", components: [
         { id: 1, name: "Chicken", quantity_servings: 2, price_per_serving: 1000, measurement_type: "weight", serving_weight: 4.25 },
         { id: 2, name: "Rice", quantity_servings: 2, price_per_serving: 1000, measurement_type: "weight", serving_weight: 2 },
         { id: 3, name: "Chips", quantity_servings: 2, price_per_serving: 1000, measurement_type: "units", serving_weight: 2 },
         { id: 4, name: "Salsa", quantity_servings: 2, price_per_serving: 1000, measurement_type: "units", display_unit: "Cups", serving_weight: 2 },
-    ] },
+      ]
+    },
     { item_id: "2", name: "Chips & Salsa", quantity: 5, per_person: false, status: "active" },
   ],
 } as unknown as Order
@@ -51,6 +53,9 @@ export function FranchiseCateringRequestEmail({
 }: FranchiseCateringRequestProps) {
   const { customer, order_id, time_requested, delivery_address, subtotal, tax, total, tip, discount } = order
   const components = getOrderComponentBreakdown(order)
+
+  console.log("order", order)
+  console.log("order stub", STUB_ORDER)
 
   const guestCount = order.items
     .filter((i) => i.per_person && i.status !== "removed")

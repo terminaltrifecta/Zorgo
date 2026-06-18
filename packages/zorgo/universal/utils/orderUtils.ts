@@ -385,7 +385,7 @@ export async function getOrder(
 			await Promise.all([
 				supabase
 					.from("order_item_components")
-					.select("*, components(id, name, component_type_id, serving_weight)")
+					.select("*, components(id, name, component_type_id, serving_weight, measurement_type, display_unit)")
 					.in("order_item_id", orderItemIds),
 				supabase
 					.from("order_item_selected_items")
@@ -435,6 +435,8 @@ export async function getOrder(
 				component_type_id: comp.components?.component_type_id || 0,
 				price_per_serving: comp.components?.price_per_serving,
 				serving_weight: comp.components?.serving_weight,
+				measurement_type: comp.components?.measurement_type,
+				display_unit: comp.components?.display_unit,
 				quantity_servings: comp.quantity_servings,
 				is_base: comp.is_base,
 			}));
