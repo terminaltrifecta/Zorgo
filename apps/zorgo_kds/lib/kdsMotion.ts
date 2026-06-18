@@ -19,6 +19,14 @@ export const BUMP_CONFIRM_MS = 4000;
 export const ARM_SHAKE_DEG = 0.2;
 export const ARM_SHAKE_DURATION_S = 0.1;
 
+/** The one "card is leaving" animation — shared by a bump-complete and a cleared void so every
+ *  disappearance is defined once. */
+export const CARD_LEAVE = { opacity: 0, scale: COMPLETE_SCALE } as const;
+export const CARD_LEAVE_TRANSITION: Transition = {
+	duration: BUMP_COMPLETE_MS / 1000,
+	ease: CARD_EASE,
+};
+
 /** Void announce: one-shot enlarge + finite self-damping shake burst, then settle. */
 export const VOID_ANNOUNCE_MS = 1200;
 export const VOID_SHAKE = [0, -1.2, 1.1, -0.9, 0.7, -0.5, 0.3, -0.15, 0];
@@ -30,11 +38,7 @@ export const VOID_SHAKE_S = 0.5;
 export const CARD_ENTRANCE = {
 	initial: { opacity: 0, y: 8 },
 	animate: { opacity: 1, y: 0 },
-	exit: {
-		opacity: 0,
-		scale: COMPLETE_SCALE,
-		transition: { duration: BUMP_COMPLETE_MS / 1000, ease: CARD_EASE },
-	},
+	exit: { ...CARD_LEAVE, transition: CARD_LEAVE_TRANSITION },
 	transition: {
 		duration: 0.18,
 		ease: CARD_EASE,
@@ -57,7 +61,7 @@ export function cardAnimate(
 ): TargetAndTransition {
 	switch (state) {
 		case 'completing':
-			return { scale: COMPLETE_SCALE, opacity: 0, rotate: 0, y: 0, x: 0 };
+			return { ...CARD_LEAVE, rotate: 0, y: 0, x: 0 };
 		case 'announcing':
 			return { scale: ARMED_SCALE, opacity: 1, rotate: reduceMotion ? 0 : VOID_SHAKE, y: nudgeY, x: nudgeX };
 		case 'armed':
@@ -77,7 +81,7 @@ export function cardAnimate(
 export function cardTransition(state: CardMotionState): Transition {
 	switch (state) {
 		case 'completing':
-			return { duration: BUMP_COMPLETE_MS / 1000, ease: CARD_EASE };
+			return CARD_LEAVE_TRANSITION;
 		case 'announcing':
 			return {
 				scale: { duration: ARMED_GROW_S, ease: CARD_EASE },
