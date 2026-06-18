@@ -30,7 +30,7 @@ function isDashboardRoute(pathname: string) {
 	);
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
 	const { pathname } = request.nextUrl;
 
 	// Build a Supabase server client that reads/writes cookies on the response

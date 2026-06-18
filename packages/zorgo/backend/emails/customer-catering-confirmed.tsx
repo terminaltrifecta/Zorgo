@@ -27,7 +27,6 @@ const STUB_ORDER: Order = {
 import { formatPrice } from "../../universal"
 import {
   CateringEmailLayout,
-  EmailBadge,
   EmailHighlightRow,
   EmailInvoiceRow,
   EmailProse,
@@ -73,8 +72,8 @@ export function CustomerCateringConfirmedEmail({
       label="Catering Order Confirmed"
       franchiseName={franchiseName}
       primaryColor={primaryColor}
+      subheader="Your order has been confirmed!"
     >
-      <EmailBadge label="Confirmed" />
 
       <EmailProse
         paragraphs={[
