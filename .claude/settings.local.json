@@ -49,7 +49,11 @@
       "Bash(node *)",
       "Bash(xargs -I{} git show {}:apps/restaurants/zestia/package.json)",
       "Bash(sed -i '9d' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)",
-      "Bash(sed -i '/^\\\\/\\\\/ known base item$/,/^$/{/^\\\\/\\\\/ known base item$/d; /^$/d}' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)"
+      "Bash(sed -i '/^\\\\/\\\\/ known base item$/,/^$/{/^\\\\/\\\\/ known base item$/d; /^$/d}' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)",
+      "Bash(awk 'NR<=5 || /438/{print NR\": \"$0}')",
+      "Bash(git *)",
+      "mcp__supabase__apply_migration",
+      "mcp__supabase__get_logs"
     ],
     "deny": []
   },
