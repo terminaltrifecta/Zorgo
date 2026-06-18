@@ -16,6 +16,7 @@ export interface CateringRuleGroup {
 	groupName: string
 	minSelection: number
 	maxSelection: number
+	includedQuantity: number
 	required: boolean
 	/** When set, this group is a child of the rule with this id — only shown when that rule has selections. */
 	childOf?: number
@@ -112,6 +113,7 @@ export function useMenu() {
 				groupName: rule.group_name,
 				minSelection: rule.min_selection,
 				maxSelection: rule.max_selection ?? Infinity,
+				includedQuantity: rule.included_quantity,
 				required: rule.min_selection > 0,
 				childOf,
 				options,

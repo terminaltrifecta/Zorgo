@@ -393,7 +393,7 @@ export async function getOrder(
 					.in("order_item_id", orderItemIds),
 				supabase
 					.from("order_item_selected_components")
-					.select("*, components(id, name), item_rules(group_name)")
+					.select("*, components(id, name, component_type_id, serving_weight, measurement_type, display_unit), item_rules(group_name)")
 					.in("order_item_id", orderItemIds),
 			]);
 
@@ -483,6 +483,10 @@ export async function getOrder(
 					quantity: selComp.quantity,
 					upcharge: selComp.upcharge_price || 0,
 					name: selComp.components?.name || "",
+					component_type_id: selComp.components?.component_type_id,
+					serving_weight: selComp.components?.serving_weight,
+					measurement_type: selComp.components?.measurement_type,
+					display_unit: selComp.components?.display_unit,
 				});
 			}
 

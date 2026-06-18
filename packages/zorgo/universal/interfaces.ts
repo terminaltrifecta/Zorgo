@@ -360,9 +360,12 @@ export interface Selection {
 	upcharge: number; // Track individual upcharges
 	serving_price?: number;
 	name: string;
-
 	status?: "removed" | "modified" | "added";
-
+	// Component metadata — only populated when type === "component"
+	component_type_id?: number;
+	serving_weight?: number;
+	measurement_type?: "weight" | "count";
+	display_unit?: string;
 }
 
 export interface SelectedItem {

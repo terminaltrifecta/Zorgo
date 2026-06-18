@@ -18,15 +18,30 @@ export function isCateringOrder(
 export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 	const componentMap = order.items
 		.filter((item) => item.status !== "removed")
-		.flatMap((item) =>
-			(item.components || []).map((component) => ({
+		.flatMap((item) => {
+			const base = (item.components || []).map((component) => ({
 				...component,
 				quantity_servings: component.quantity_servings * item.quantity,
-			})),
-		)
+			}));
+
+			const fromSelections = (item.selections ?? []).flatMap((group) =>
+				group.selections
+					.filter((sel) => sel.type === "component" && sel.status !== "removed")
+					.map((sel) => ({
+						id: sel.id,
+						name: sel.name,
+						component_type_id: sel.component_type_id ?? 0,
+						serving_weight: sel.serving_weight,
+						measurement_type: sel.measurement_type,
+						display_unit: sel.display_unit,
+						quantity_servings: sel.quantity * item.quantity,
+					})),
+			);
+
+			return [...base, ...fromSelections];
+		})
 		.reduce<Map<number, OrderComponent>>((map, component) => {
 			const existing = map.get(component.id);
-
 			if (existing) {
 				existing.quantity_servings += component.quantity_servings;
 			} else {

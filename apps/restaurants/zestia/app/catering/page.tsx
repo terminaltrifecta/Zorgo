@@ -177,6 +177,11 @@ function CateringForm() {
             const selected = (values[`rule_${group.ruleId}`] ?? []) as string[]
             if (!selected.length) return []
 
+            // Spread included_quantity evenly across chosen options so total portions stay constant.
+            // e.g. included_quantity=2, 1 selected → qty 2; 2 selected → qty 1 each.
+            const perSelectionQty = group.includedQuantity / selected.length
+            const spreadQty = Number.isInteger(perSelectionQty) ? perSelectionQty : 1
+
             return [{
                 rule_id: group.ruleId,
                 group_name: group.groupName,
@@ -187,7 +192,7 @@ function CateringForm() {
                     return {
                         type,
                         id: Number(rawId),
-                        quantity: 1,
+                        quantity: spreadQty,
                         upcharge: opt.upcharge,
                         name: opt.label,
                     } satisfies Selection

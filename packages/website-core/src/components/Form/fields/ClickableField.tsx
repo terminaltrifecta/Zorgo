@@ -1,5 +1,5 @@
 // Form/fields/ClickableField.tsx
-
+import React from "react"
 import { ClickableSchema, ClickableInput } from "../types"
 import FieldLabel from "./FieldLabel"
 import FieldError from "../components/FieldError"
