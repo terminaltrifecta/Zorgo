@@ -12,10 +12,10 @@ import cateringBrief from "../skills/cateringBrief/skill";
 export const skills: Map<string, SkillDefinition> = new Map([
 	[personalMarketer.skillId, personalMarketer],
 	[agentTest.skillId, agentTest],
-	[inventoryAlert.skillId, inventoryAlert],
-	[ingredientUnitSetup.skillId, ingredientUnitSetup],
-	[componentUnitSetup.skillId, componentUnitSetup],
 	[cateringBrief.skillId, cateringBrief],
+	// [inventoryAlert.skillId, inventoryAlert],
+	// [ingredientUnitSetup.skillId, ingredientUnitSetup],
+	// [componentUnitSetup.skillId, componentUnitSetup],
 ]);
 
 export function getSkillsByEvent(eventName: string): SkillDefinition[] {
