@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
-import { defaultKdsCategoryFilter, useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
+import { defaultKdsCategoryFilter, useKdsDeviceSettings } from '@/hooks/useKdsDeviceSettings';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import Clock from '@/components/Clock';
 import DeviceAuthSection from '@/components/DeviceAuthSection';
@@ -20,11 +20,11 @@ export default function Settings() {
 	const storeError = DeviceSettingsStore((s) => s.error);
 	const updateSettings = DeviceSettingsStore((s) => s.updateSettings);
 
-	const componentTypes = useInventoryStore((s) => s.componentTypes);
-	const loadComponents = useInventoryStore((s) => s.loadComponents);
+	const categories = useInventoryStore((s) => s.categories);
+	const loadCategories = useInventoryStore((s) => s.loadCategories);
 	useEffect(() => {
-		if (componentTypes.length === 0) void loadComponents();
-	}, [componentTypes.length, loadComponents]);
+		if (categories.length === 0) void loadCategories();
+	}, [categories.length, loadCategories]);
 
 	const [draft, setDraft] = useState(saved);
 	const [filterMode, setFilterMode] = useState<'include' | 'exclude'>('include');
@@ -197,7 +197,7 @@ export default function Settings() {
 					/>
 				</SectionCard>
 
-				<SectionCard title="Component Categories">
+				<SectionCard title="Item Categories">
 					<div className="px-5 py-4 flex gap-2 border-b border-white/5">
 						{(['include', 'exclude'] as const).map((mode) => (
 							<button
@@ -216,18 +216,16 @@ export default function Settings() {
 						))}
 					</div>
 					<div className="px-5 py-4 flex flex-wrap gap-2">
-						{componentTypes.length === 0 ? (
-							<p className="text-sm text-white/45">
-								Loading component categories…
-							</p>
+						{categories.length === 0 ? (
+							<p className="text-sm text-white/45">No item categories found.</p>
 						) : (
-							componentTypes.map((c) => {
-								const selected = activeIds.includes(c.id);
+							categories.map((c) => {
+								const selected = activeIds.includes(c.category_id);
 								return (
 									<button
-										key={c.id}
+										key={c.category_id}
 										type="button"
-										onClick={() => toggleCategory(c.id)}
+										onClick={() => toggleCategory(c.category_id)}
 										className={[
 											'rounded-full px-3 py-1.5 text-sm border transition',
 											selected
@@ -235,7 +233,7 @@ export default function Settings() {
 												: 'border-white/10 text-white/55 hover:border-white/30',
 										].join(' ')}
 									>
-										{c.type_name}
+										{c.name}
 									</button>
 								);
 							})

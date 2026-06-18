@@ -1,10 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import type { KdsBoot } from '@/lib/useKdsBoot';
+import useKdsDeviceStore from '@/store/kdsDeviceStore';
 
-export default function SignedOutScreen({ boot }: { boot: KdsBoot }) {
+export default function SignedOutScreen() {
 	const router = useRouter();
+	const reauthPending = useKdsDeviceStore((s) => s.reauthPending);
+	const error = useKdsDeviceStore((s) => s.error);
+	const forceReauth = useKdsDeviceStore((s) => s.forceReauth);
 
 	return (
 		<div className="min-h-screen flex items-center justify-center bg-primaryBg p-8">
@@ -16,11 +19,11 @@ export default function SignedOutScreen({ boot }: { boot: KdsBoot }) {
 				<div className="flex flex-col gap-3">
 					<button
 						type="button"
-						onClick={() => void boot.forceReauth()}
-						disabled={boot.reauthPending}
+						onClick={() => void forceReauth()}
+						disabled={reauthPending}
 						className="px-5 py-3 rounded-xl bg-white text-primaryBg font-semibold hover:bg-white/90 transition-colors disabled:opacity-50"
 					>
-						{boot.reauthPending ? 'Reconnecting…' : 'Force re-auth'}
+						{reauthPending ? 'Reconnecting…' : 'Force re-auth'}
 					</button>
 					<button
 						type="button"
@@ -30,7 +33,7 @@ export default function SignedOutScreen({ boot }: { boot: KdsBoot }) {
 						Settings
 					</button>
 				</div>
-				{boot.error ? <p className="text-red-400 text-sm mt-4">{boot.error}</p> : null}
+				{error ? <p className="text-red-400 text-sm mt-4">{error}</p> : null}
 			</div>
 		</div>
 	);

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Order } from '@zorgo';
 import type { ItemCompletionMap } from '@/lib/kdsComponents';
 import { syncCompletionMap } from '@/lib/kdsOrderUtils';
-import type { OrderModificationHighlight } from '@/lib/useKdsModificationHighlights';
-import { useNewOrderModifications } from '@/lib/useNewOrderModifications';
+import type { OrderModificationHighlight } from '@/hooks/useKdsModificationHighlights';
+import { useNewOrderModifications } from '@/hooks/useNewOrderModifications';
 
 /** Local cook checklist per line item. Resets when POS edits a ticket. */
 export function useItemCompletion(

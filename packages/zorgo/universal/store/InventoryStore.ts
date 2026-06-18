@@ -3,6 +3,7 @@ import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import type {
 	AnalyticsData,
+	Category,
 	Component,
 	ComponentType,
 	ForecastItem,
@@ -17,6 +18,7 @@ import {
 	deleteLocationItem as deleteLocationItemApi,
 	deleteUnit as deleteUnitApi,
 	fetchAnalyticsData,
+	fetchFranchiseCategories,
 	fetchForecastData,
 	fetchStockRows,
 	fetchTransactionRows,
@@ -50,6 +52,7 @@ interface InventoryState {
 	componentListVersion: number;
 	components: Component[];
 	componentTypes: ComponentType[];
+	categories: Category[];
 	itemComponents: { item_id: number; component_id: number; servings_per_item: number }[];
 	componentsLoaded: boolean;
 	logLevel: number;
@@ -120,6 +123,7 @@ interface InventoryState {
 	}) => Promise<{ ok: boolean; error?: string }>;
 
 	loadComponents: () => Promise<void>;
+	loadCategories: () => Promise<void>;
 	addComponent: (component: Component) => Promise<Component | null>;
 	updateComponent: (component: Component) => Promise<Component | null>;
 	deleteComponent: (componentId: number) => Promise<boolean>;
@@ -137,6 +141,7 @@ const useInventoryStore = create<InventoryState>()(
 			componentListVersion: 0,
 			components: [],
 			componentTypes: [],
+			categories: [],
 			itemComponents: [],
 			componentsLoaded: false,
 			logLevel: 3, // 1 = info, 2 = warnings, 3 = errors
@@ -284,6 +289,12 @@ const useInventoryStore = create<InventoryState>()(
 					s.itemComponents = itemComponents;
 					s.componentsLoaded = true;
 				}, false, "loadComponents/end");
+			},
+
+			loadCategories: async () => {
+				const franchiseId = useLocationStore.getState().franchiseId!;
+				const categories = await fetchFranchiseCategories(franchiseId);
+				set((s) => { s.categories = categories; }, false, "loadCategories");
 			},
 
 			addComponent: async (component) => {

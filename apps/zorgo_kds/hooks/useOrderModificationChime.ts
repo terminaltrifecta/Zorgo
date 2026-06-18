@@ -3,8 +3,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import type { OrderModificationHighlight } from '@/lib/useKdsModificationHighlights';
-import { playChangeMadeChime } from './playOrderChime';
+import type { OrderModificationHighlight } from '@/hooks/useKdsModificationHighlights';
+import { playChangeMadeChime } from '@/lib/playOrderChime';
 import { useNewOrderModifications } from './useNewOrderModifications';
 
 export function useOrderModificationChime(

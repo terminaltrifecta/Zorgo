@@ -17,6 +17,10 @@ import {
 	getDeviceSecret,
 	type DeviceCredentialsResponse,
 } from "../utils/deviceAuth";
+import {
+	isCurrentDeviceUser as isBoundDeviceUser,
+	resolveDeviceCredentialSession,
+} from "../../universal/utils/deviceSession";
 
 const EMPLOYEE_SELECT_COLUMNS =
 	"employee_id, first_name, last_name, phone_number, pin, display_name, franchise_id, email, config, user_id, pay_rate";
@@ -465,51 +469,39 @@ export const useSessionStore = create<SessionState>()(
 
 			resolveDeviceSession: async (device) => {
 				const timestamp = new Date().toISOString();
-				const { data, error } = await supabase.auth.getSession();
+				const currentDevice = device ?? DeviceStore.getState().device;
 
-				if (error) {
-					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-					LogStore.getState().error("[Session] Recovery failed: " + error.message);
-					set({
-						user: null,
-						activeEmployee: null,
-						employees: [],
-						employeeFranchiseId: null,
-					});
-				} else {
-					const user = data.session?.user ?? null;
-					set({ user });
-
-					if (user && get().isCurrentDeviceUser(user, device)) {
-						console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
-						LogStore.getState().info("[Session] Recovered: " + user.email);
-						trackPosTelemetry("session", "recovered", undefined, {
-							user_id: user.id,
-						});
-						set({ authBootstrapStatus: "authenticated" });
-						return;
-					}
-
-					if (user) {
-						await supabase.auth.signOut({ scope: "local" });
+				const result = await resolveDeviceCredentialSession({
+					supabase,
+					device: currentDevice,
+					authenticateDevice: get().authenticateDevice,
+					onSessionError: (error) => {
+						console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
+						LogStore.getState().error("[Session] Recovery failed: " + error.message);
 						set({
 							user: null,
 							activeEmployee: null,
 							employees: [],
 							employeeFranchiseId: null,
 						});
-					}
+					},
+					onReauthError: (authError) => {
+						console.warn("[SessionStore] Device credential sign-in failed:", authError);
+					},
+				});
+
+				if (result.status === "recovered") {
+					set({ user: result.user });
+					console.log(`[SessionStore] Session recovered for ${result.user.email} at ${timestamp}`);
+					LogStore.getState().info("[Session] Recovered: " + result.user.email);
+					trackPosTelemetry("session", "recovered", undefined, {
+						user_id: result.user.id,
+					});
+					set({ authBootstrapStatus: "authenticated" });
+					return;
 				}
 
-				const currentDevice = device ?? DeviceStore.getState().device;
-				if (currentDevice?.active) {
-					try {
-						await get().authenticateDevice(currentDevice);
-						return;
-					} catch (authError) {
-						console.warn("[SessionStore] Device credential sign-in failed:", authError);
-					}
-				}
+				if (result.status === "reauthenticated") return;
 
 				set({
 					user: null,
@@ -520,13 +512,7 @@ export const useSessionStore = create<SessionState>()(
 				});
 			},
 
-			isCurrentDeviceUser: (user, device) => {
-				if (!user || !device) {
-					return false;
-				}
-
-				return String(user.user_metadata?.device_id ?? "") === String(device.device_id);
-			},
+			isCurrentDeviceUser: (user, device) => isBoundDeviceUser(user, device),
 
 			// no dependencies
 			extractTokensFromUrl: (url: string) => {

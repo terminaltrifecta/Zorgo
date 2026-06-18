@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from 'react';
 import type { Order } from '@zorgo';
-import { playOrderChime } from './playOrderChime';
+import { playOrderChime } from '@/lib/playOrderChime';
 
 export function useOrderChime(orders: Order[], enabled: boolean) {
 	const bootAt = useRef<number | null>(null);

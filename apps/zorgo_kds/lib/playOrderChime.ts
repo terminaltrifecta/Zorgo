@@ -1,7 +1,7 @@
 // Same chime as POS (apps/zorgo_pos/assets/sounds/chime.mp3).
 // Web Audio gain — HTMLAudioElement.volume is ignored on most Android WebViews.
 
-import { getKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
+import { getKdsDeviceSettings } from '@/hooks/useKdsDeviceSettings';
 
 const CHIME_URL = '/sounds/chime.mp3';
 

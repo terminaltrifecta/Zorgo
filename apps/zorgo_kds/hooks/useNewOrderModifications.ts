@@ -4,7 +4,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { OrderModificationHighlight } from '@/lib/useKdsModificationHighlights';
+import type { OrderModificationHighlight } from '@/hooks/useKdsModificationHighlights';
 
 export function useNewOrderModifications(
 	orderModifications: Record<number, OrderModificationHighlight>,

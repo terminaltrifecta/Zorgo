@@ -14,9 +14,9 @@ import type { Order } from '@zorgo';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
-import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
 import { haptics } from '@zorgo/universal/utils/haptics';
-import { getAllowedComponents, getComponentColorStyles } from '@/lib/kdsComponents';
+import { getAllowedComponents } from '@/lib/kdsComponents';
+import { getRandomColor } from '@zorgo/universal/utils/misc';
 import {
   CARD_EASE,
   BUMP_CONFIRM_MS,
@@ -142,6 +142,46 @@ function useBumpConfirm(onConfirm: () => void) {
   return { armed, completing, disarm, onHeaderTap };
 }
 
+// Two-tap confirm overlay: green panel + checkmark that says "tap again to complete".
+function BumpConfirmOverlay({ reduceMotion, onTap }: { reduceMotion: boolean; onTap: () => void }) {
+  return (
+    <motion.div
+      onClick={onTap}
+      initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16, ease: CARD_EASE }}
+      className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-emerald-600"
+    >
+      <div aria-hidden className="absolute h-44 w-44 rounded-full bg-white/20 blur-3xl" />
+      <motion.span
+        initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.04 }}
+        className="relative flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-2 ring-white/40"
+      >
+        <Check className="h-11 w-11 text-white" strokeWidth={3} />
+      </motion.span>
+      <p className="relative text-sm font-semibold uppercase tracking-[0.18em] text-white/90">
+        Tap again to complete
+      </p>
+    </motion.div>
+  );
+}
+
+// Dashed overlay ring — red for a voided ticket, white for a POS-modified one.
+function DashedRing({ voided, reduceMotion }: { voided: boolean; reduceMotion: boolean }) {
+  return (
+    <motion.div
+      aria-hidden
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25, ease: CARD_EASE }}
+      className={voided ? VOID_RING_CLASS : MOD_RING_CLASS}
+    />
+  );
+}
+
 export default function OrderCard({
   order,
   toggleItemComplete,
@@ -188,11 +228,6 @@ export default function OrderCard({
     };
   }, [focusActive, order.order_id, onActiveChange, bump.disarm]);
   const newItemIdSet = new Set(newItemIds);
-  const settings = useKdsDeviceSettings();
-  const filter = settings.categoryFilter;
-  const includeCategoryIds = filter?.includeCategoryIds ?? [];
-  const excludeCategoryIds = filter?.excludeCategoryIds ?? [];
-
   const inventoryComponents = useInventoryStore((state) => state.components);
   const itemComponents = useInventoryStore((state) => state.itemComponents);
 
@@ -286,8 +321,6 @@ export default function OrderCard({
 
                 const allowed = getAllowedComponents(
                   item,
-                  includeCategoryIds,
-                  excludeCategoryIds,
                   itemComponents,
                   inventoryComponents,
                 );
@@ -303,7 +336,7 @@ export default function OrderCard({
                         className={`font-semibold text-lg ${isRemoved ? REMOVED_LINE : 'text-white'} ${(voided || done) && !isRemoved ? 'line-through text-white/50' : ''}`}
                         style={
                           !isRemoved && !voided && !done
-                            ? getComponentColorStyles(item.name).text
+                            ? { color: getRandomColor(item.name) }
                             : undefined
                         }
                       >
@@ -359,40 +392,12 @@ export default function OrderCard({
 
           <AnimatePresence>
             {(armed || bump.completing) && !voided && (
-              <motion.div
-                key="bump-confirm"
-                onClick={bump.onHeaderTap}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.16, ease: CARD_EASE }}
-                className="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-emerald-600"
-              >
-                <div aria-hidden className="absolute h-44 w-44 rounded-full bg-white/20 blur-3xl" />
-                <motion.span
-                  initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 420, damping: 18, delay: 0.04 }}
-                  className="relative flex h-20 w-20 items-center justify-center rounded-full bg-white/15 ring-2 ring-white/40"
-                >
-                  <Check className="h-11 w-11 text-white" strokeWidth={3} />
-                </motion.span>
-                <p className="relative text-sm font-semibold uppercase tracking-[0.18em] text-white/90">
-                  Tap again to complete
-                </p>
-              </motion.div>
+              <BumpConfirmOverlay key="bump-confirm" reduceMotion={!!reduceMotion} onTap={bump.onHeaderTap} />
             )}
           </AnimatePresence>
 
           {voided || isModified ? (
-            <motion.div
-              aria-hidden
-              key={voided ? 'voided' : modificationAt}
-              initial={reduceMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.25, ease: CARD_EASE }}
-              className={voided ? VOID_RING_CLASS : MOD_RING_CLASS}
-            />
+            <DashedRing key={voided ? 'voided' : modificationAt} voided={voided} reduceMotion={!!reduceMotion} />
           ) : null}
         </div>
       </motion.div>

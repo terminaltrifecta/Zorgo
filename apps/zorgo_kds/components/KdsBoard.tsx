@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { setHapticsEnabled } from '@zorgo/universal/utils/haptics';
@@ -9,24 +9,89 @@ import ItemsPane from '@/components/ItemsPane';
 import type { Order } from '@zorgo';
 import { useKdsOrders } from '@zorgo/universal/hooks/useKDSOrders';
 import useOrderStore from '@zorgo/universal/store/OrderStore';
-import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
-import { useKdsModificationHighlights } from '@/lib/useKdsModificationHighlights';
-import { useKdsVoidedOrders } from '@/lib/useKdsVoidedOrders';
-import { useOrderChime } from '@/lib/useOrderChime';
-import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
-import { useItemCompletion } from '@/lib/useItemCompletion';
+import { useKdsDeviceSettings } from '@/hooks/useKdsDeviceSettings';
+import { useKdsModificationHighlights, type OrderModificationHighlight } from '@/hooks/useKdsModificationHighlights';
+import { useKdsVoidedOrders } from '@/hooks/useKdsVoidedOrders';
+import { useOrderChime } from '@/hooks/useOrderChime';
+import { useOrderModificationChime } from '@/hooks/useOrderModificationChime';
+import { useItemCompletion } from '@/hooks/useItemCompletion';
 import { getRecentlyAddedItemNames } from '@/lib/kdsOrderUtils';
-import { bumpKitchenOrder } from '@/lib/kdsBumpOrder';
+import { filterOrdersByItemCategory } from '@/lib/kdsCategoryFilter';
 import { setupAudioUnlock } from '@/lib/playOrderChime';
 import { CARD_ENTRANCE, CARD_EASE } from '@/lib/kdsMotion';
 
+interface BoardCardProps {
+	order: Order;
+	twoRowMode: boolean;
+	index: number;
+	focused: boolean;
+	voidedAt?: number;
+	modification?: OrderModificationHighlight;
+	itemsCompleted: Record<number, boolean>;
+	onToggleItem: (orderId: number, orderItemId: number) => void;
+	onRemove: (orderId: number) => void;
+	onActiveChange: (orderId: number, active: boolean, disarm?: () => void) => void;
+	onClearVoid: (orderId: number) => void;
+}
+
+/** One ticket slot on the board: entrance/layout animation wrapper around an OrderCard. */
+function BoardCard({
+	order,
+	twoRowMode,
+	index,
+	focused,
+	voidedAt,
+	modification,
+	itemsCompleted,
+	onToggleItem,
+	onRemove,
+	onActiveChange,
+	onClearVoid,
+}: BoardCardProps) {
+	// Two-row grid fills top→bottom then left→right, so even index = top row, odd = bottom.
+	// A small nudge keeps the 1.06× armed scale fully visible at the board edge.
+	const nudgeY = twoRowMode ? (index % 2 === 0 ? 10 : -10) : 0;
+	return (
+		<motion.div
+			layout
+			className={`h-full shrink-0 ${focused ? 'relative z-30' : ''}`}
+			{...CARD_ENTRANCE}
+		>
+			<OrderCard
+				order={order}
+				itemsCompleted={itemsCompleted}
+				toggleItemComplete={(orderItemId) => onToggleItem(order.order_id, orderItemId)}
+				onRemove={onRemove}
+				onActiveChange={onActiveChange}
+				voidedAt={voidedAt}
+				onClearVoid={onClearVoid}
+				twoRowMode={twoRowMode}
+				isModified={!!modification}
+				modificationAt={modification?.at}
+				newItemIds={modification?.newItemIds}
+				armedNudgeY={nudgeY}
+			/>
+		</motion.div>
+	);
+}
+
 export default function KdsBoard() {
 	const router = useRouter();
-	const orders = useKdsOrders();
+	const kitchenOrders = useKdsOrders();
 	const allOrders = useOrderStore((s) => s.orders);
+	const settings = useKdsDeviceSettings();
+	const filter = settings.categoryFilter;
+	const orders = useMemo(
+		() =>
+			filterOrdersByItemCategory(
+				kitchenOrders,
+				filter?.includeCategoryIds ?? [],
+				filter?.excludeCategoryIds ?? [],
+			),
+		[kitchenOrders, filter?.includeCategoryIds, filter?.excludeCategoryIds],
+	);
 	const { voided, clearVoid } = useKdsVoidedOrders(allOrders);
 	const orderModifications = useKdsModificationHighlights(orders);
-	const settings = useKdsDeviceSettings();
 	const twoRowLayout = settings.display.twoRowLayout;
 	const hapticsEnabled = settings.haptics.enabled;
 
@@ -54,7 +119,7 @@ export default function KdsBoard() {
 	const focusedRef = useRef<{ id: number; disarm: () => void } | null>(null);
 
 	const handleRemoveOrder = (orderId: number) => {
-		void bumpKitchenOrder(orderId);
+		void useOrderStore.getState().bumpKitchenOrder(orderId);
 		setShowToast(true);
 		setTimeout(() => setShowToast(false), 2000);
 	};
@@ -73,37 +138,22 @@ export default function KdsBoard() {
 
 	const handleBackdropTap = useCallback(() => focusedRef.current?.disarm(), []);
 
-	const renderOrderCard = (order: Order, twoRowMode = false, index = 0) => {
-		// In two-row mode the grid fills top→bottom then left→right, so even indices
-		// land in the top row and odd in the bottom row. A subtle 6px nudge keeps the
-		// 1.06× armed scale fully visible.
-		const nudgeY = twoRowMode ? (index % 2 === 0 ? 10 : -10) : 0;
-		return (
-		<motion.div
+	const boardCard = (order: Order, twoRowMode: boolean, index: number) => (
+		<BoardCard
 			key={order.order_id}
-			layout
-			className={`h-full shrink-0 ${
-				focusedOrderId === order.order_id ? 'relative z-30' : ''
-			}`}
-			{...CARD_ENTRANCE}
-		>
-			<OrderCard
-				itemsCompleted={itemsCompleted[order.order_id] ?? {}}
-				toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
-				order={order}
-				onRemove={handleRemoveOrder}
-				onActiveChange={handleActiveChange}
-				voidedAt={voided[order.order_id]?.at}
-				onClearVoid={clearVoid}
-				twoRowMode={twoRowMode}
-				isModified={!!orderModifications[order.order_id]}
-				modificationAt={orderModifications[order.order_id]?.at}
-				newItemIds={orderModifications[order.order_id]?.newItemIds}
-				armedNudgeY={nudgeY}
-			/>
-		</motion.div>
-		);
-	};
+			order={order}
+			twoRowMode={twoRowMode}
+			index={index}
+			focused={focusedOrderId === order.order_id}
+			voidedAt={voided[order.order_id]?.at}
+			modification={orderModifications[order.order_id]}
+			itemsCompleted={itemsCompleted[order.order_id] ?? {}}
+			onToggleItem={toggleItemComplete}
+			onRemove={handleRemoveOrder}
+			onActiveChange={handleActiveChange}
+			onClearVoid={clearVoid}
+		/>
+	);
 
 	return (
 		<div className="relative h-screen flex bg-primaryBg text-white overflow-hidden">
@@ -127,13 +177,13 @@ export default function KdsBoard() {
 					{twoRowLayout ? (
 						<div className="grid grid-rows-2 grid-flow-col auto-cols-max gap-3 h-full">
 							<AnimatePresence mode="popLayout">
-								{displayOrders.map((order, idx) => renderOrderCard(order, true, idx))}
+								{displayOrders.map((order, idx) => boardCard(order, true, idx))}
 							</AnimatePresence>
 						</div>
 					) : (
 						<div className="flex gap-3 h-full items-stretch">
 							<AnimatePresence mode="popLayout">
-								{displayOrders.map((order) => renderOrderCard(order))}
+								{displayOrders.map((order, idx) => boardCard(order, false, idx))}
 							</AnimatePresence>
 						</div>
 					)}

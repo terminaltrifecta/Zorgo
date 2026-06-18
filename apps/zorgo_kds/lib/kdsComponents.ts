@@ -1,37 +1,22 @@
 import type { Component, OrderItem } from '@zorgo';
-import { getRandomColor } from '@zorgo/universal/utils/misc';
-
-function hexToRgba(hex: string, alpha: number): string {
-	const h = hex.replace('#', '');
-	const r = parseInt(h.slice(0, 2), 16);
-	const g = parseInt(h.slice(2, 4), 16);
-	const b = parseInt(h.slice(4, 6), 16);
-	return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-export function getComponentColorStyles(name: string, id?: number) {
-	const hex = getRandomColor(name || String(id ?? 0));
-	return {
-		hex,
-		text: { color: hex },
-		bar: { backgroundColor: hexToRgba(hex, 0.5) },
-		tint: { backgroundColor: hexToRgba(hex, 0.06) },
-	};
-}
 
 /** order_id → order_item_id → done */
 export type ItemCompletionMap = Record<number, Record<number, boolean>>;
 
+/** A component required by an item, with its summed quantity for that line. */
+export interface AllowedComponent {
+	component: Component;
+	quantity: number;
+}
+
 export function getAllowedComponents(
 	item: OrderItem,
-	includeCategoryIds: number[],
-	excludeCategoryIds: number[],
 	itemComponents: { item_id: number; component_id: number; servings_per_item: number }[],
 	inventoryComponents: Component[],
-): Array<{ component: Component; quantity: number }> {
+): AllowedComponent[] {
 	if (item.status === 'removed' || item.order_item_id == null) return [];
 
-	const componentMap = new Map<number, { component: Component; quantity: number }>();
+	const componentMap = new Map<number, AllowedComponent>();
 
 	const removedIds = new Set(
 		(item.components || [])
@@ -65,18 +50,9 @@ export function getAllowedComponents(
 		}
 	}
 
-	const result: Array<{ component: Component; quantity: number }> = [];
+	const result: AllowedComponent[] = [];
 	componentMap.forEach(({ component, quantity }) => {
-		const typeId = component.component_type_id;
-		let allowed = true;
-		if (includeCategoryIds.length > 0) {
-			allowed = includeCategoryIds.includes(typeId);
-		} else if (excludeCategoryIds.length > 0) {
-			allowed = !excludeCategoryIds.includes(typeId);
-		}
-		if (allowed) {
-			result.push({ component, quantity: quantity * item.quantity });
-		}
+		result.push({ component, quantity: quantity * item.quantity });
 	});
 
 	return result;

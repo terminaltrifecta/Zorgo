@@ -15,13 +15,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Order } from '@zorgo';
 import { ORDER_STORE_CONSTANTS } from '@zorgo/universal/constants';
+import { KITCHEN_STATUSES } from '@zorgo/universal/hooks/useKDSOrders';
 import { snapshotOrder } from '@/lib/kdsOrderUtils';
 
 /** How long a voided ticket lingers before auto-fading (longer than the 8s edit highlight). */
 export const VOID_DISPLAY_MS = 20_000;
 
-const { PREPARING, PAID, PARTIALLY_PAID, CANCELLED } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
-const KITCHEN_STATUSES = new Set([PREPARING, PAID, PARTIALLY_PAID]);
+const { CANCELLED } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
 
 export interface VoidedOrder {
 	at: number;
