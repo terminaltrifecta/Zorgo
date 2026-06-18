@@ -1,12 +1,12 @@
-import {
-	Ingredient,
-	Order,
-	OrderComponent,
-} from "../interfaces";
+import { Ingredient, Order, OrderComponent } from "../interfaces";
 
-export function isCateringOrder(order: Order, cateringBaseItemIds: number[]): boolean {
+export function isCateringOrder(
+	order: Order,
+	cateringBaseItemIds: number[],
+): boolean {
 	return order.items.some(
-		(item) => item.base_item_id && cateringBaseItemIds.includes(item.base_item_id),
+		(item) =>
+			item.base_item_id && cateringBaseItemIds.includes(item.base_item_id),
 	);
 }
 
@@ -81,33 +81,31 @@ function formatOrderComponentWeight(
 		: formatImperialWeight(totalGrams);
 }
 
-function r2(n: number): number {
-	return Math.round(n * 100) / 100;
-}
-
 function formatImperialWeight(totalOunces: number): string {
-    if (totalOunces < OUNCES_PER_POUND) {
-        return `${r2(totalOunces)} oz`;
-    }
+	if (totalOunces < OUNCES_PER_POUND) {
+		return `${totalOunces.toFixed(2)} oz`;
+	}
 
-    let pounds = Math.floor(totalOunces / OUNCES_PER_POUND);
-    let ounces = r2(totalOunces - pounds * OUNCES_PER_POUND);
+	let pounds = Math.floor(totalOunces / OUNCES_PER_POUND);
+	let ounces = totalOunces - pounds * OUNCES_PER_POUND;
 
-    if (ounces >= OUNCES_PER_POUND) {
-        pounds += 1;
-        ounces = 0;
-    }
+	if (ounces >= OUNCES_PER_POUND) {
+		pounds += 1;
+		ounces = 0;
+	}
 
-    return ounces === 0 ? `${pounds} lb` : `${pounds} lb ${ounces} oz`;
+	return ounces === 0
+		? `${pounds.toFixed(2)} lb`
+		: `${pounds.toFixed(2)} lb ${ounces.toFixed(2)} oz`;
 }
 
 function formatMetricWeight(grams: number): string {
 	if (grams < GRAMS_PER_KILOGRAM) {
-		return `${r2(grams)} g`;
+		return `${grams.toFixed(2)} g`;
 	}
 
 	let kilograms = Math.floor(grams / GRAMS_PER_KILOGRAM);
-	let remainingGrams = r2(grams - kilograms * GRAMS_PER_KILOGRAM);
+	let remainingGrams = grams - kilograms * GRAMS_PER_KILOGRAM;
 
 	if (remainingGrams >= GRAMS_PER_KILOGRAM) {
 		kilograms += 1;
@@ -115,6 +113,6 @@ function formatMetricWeight(grams: number): string {
 	}
 
 	return remainingGrams === 0
-		? `${kilograms} kg`
-		: `${kilograms} kg ${remainingGrams} g`;
+		? `${kilograms.toFixed(2)} kg`
+		: `${kilograms.toFixed(2)} kg ${remainingGrams.toFixed(2)} g`;
 }
