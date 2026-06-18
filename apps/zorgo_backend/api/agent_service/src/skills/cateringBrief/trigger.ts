@@ -25,7 +25,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 
 async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: number) {
 	const [cateringConfig, { data: franchise }] = await Promise.all([
-		getFranchiseFeatureConfig(supabase, franchiseId, "catering"),
+		getFranchiseFeatureConfig(franchiseId, "catering"),
 		supabase
 			.from("franchises")
 			.select("franchise_id, name, design_id")
@@ -51,10 +51,7 @@ async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: numb
 export async function onTrigger(
 	context: SkillTriggerContext,
 ): Promise<SkillTriggerOutput[]> {
-	if (context.invokedBy.type === "cron") {
-		return handleCronDigest(context);
-	}
-	return [];
+	return handleCronDigest(context);
 }
 
 async function handleCronDigest(
@@ -71,18 +68,21 @@ async function handleCronDigest(
 		return [];
 	}
 
-	// Cadence skip logic: "daily" always sends, "weekly" only sends on the configured day
-	const cadence = (skillConfig.cadence as string) ?? "daily";
-	if (cadence === "weekly") {
-		const dayOfWeek = (skillConfig.day_of_week as number) ?? 1; // 0=Sun, 1=Mon
-		if (new Date().getDay() !== dayOfWeek) return [];
-	}
-
-	const windowDays = (skillConfig.window_days as number) ?? 7;
 	const now = new Date();
-	const windowEnd = new Date(now.getTime() + windowDays * 24 * 60 * 60 * 1000);
 
-	const { data: upcomingRows } = await supabase
+	// Skip schedule checks when invoked via event (e.g. agent.test)
+	if (context.invokedBy.type === "cron") {
+		const sendHour = (skillConfig.send_hour as number) ?? 7;
+		const dayOfWeek = (skillConfig.day_of_week as number) ?? 1; // 0=Sun, 1=Mon
+		const etFormatter = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false, weekday: "short" });
+		const parts = etFormatter.formatToParts(now);
+		const etHour = parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10);
+		const etDow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.find((p) => p.type === "weekday")?.value ?? "");
+		if (etHour !== sendHour || etDow !== dayOfWeek) return [];
+	}
+	const windowEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+	const { data: upcomingRows, error: ordersError } = await supabase
 		.from("orders")
 		.select("order_id, locations!inner(franchise_id)")
 		.eq("locations.franchise_id", franchiseId)
@@ -96,16 +96,20 @@ async function handleCronDigest(
 		.lte("time_requested", windowEnd.toISOString())
 		.order("time_requested", { ascending: true });
 
-	if (!upcomingRows?.length) {
-		console.log(
-			`[CATERING_BRIEF] No upcoming catering orders for franchise ${franchiseId}`,
-		);
+	if (ordersError) {
+		console.error(`[CATERING_BRIEF] Orders query failed:`, ordersError);
 		return [];
 	}
 
-	const orders = await Promise.all(
+	if (!upcomingRows?.length) {
+		console.log(`[CATERING_BRIEF] No upcoming catering orders for franchise ${franchiseId}`);
+		return [];
+	}
+
+	const orderResults = await Promise.all(
 		upcomingRows.map((r: any) => getOrder(r.order_id as number, supabase)),
-	) as Order[];
+	);
+	const orders = orderResults.filter((o): o is Order => o !== null);
 
 	if (!franchise) {
 		console.error(`[CATERING_BRIEF] Franchise ${franchiseId} not found`);

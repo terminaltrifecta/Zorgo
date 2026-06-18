@@ -61,7 +61,7 @@ export function CateringBriefConfigBody({ config, onChange }: Props) {
 			</div>
 
 			<div className="flex flex-col gap-2">
-				<p className="text-sm text-white/60">What time should it send? (UTC)</p>
+				<p className="text-sm text-white/60">What time should it send? (Eastern Time)</p>
 				<div className="relative">
 					<Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40 pointer-events-none" />
 					<input
