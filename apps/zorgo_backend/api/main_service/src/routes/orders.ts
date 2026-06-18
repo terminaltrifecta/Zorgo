@@ -614,7 +614,6 @@ router.post("/:orderId/confirm", async (req: any, res: any) => {
 				sendCateringConfirmedEmail(existingOrder, Number(franchiseId), {
 					supabase,
 					resend,
-					fromAddress: process.env.CATERING_FROM_EMAIL!,
 				}).catch(err => console.error("[sendCateringConfirmedEmail]", err.message));
 				return res.status(200).json({ success: true, paymentIntentId });
 			} catch (err: any) {

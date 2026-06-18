@@ -1,14 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { LocationSelector, useCart } from '@zorgo-website-core'
 import Button from '../Button'
 import LocationSelectionPopup from '../LocationSelectionPopup'
 import { Location } from '@zorgo/universal/interfaces'
 import { useLocation } from '@zorgo-website-core'
-import { Cart } from "iconoir-react";
 import { useRouter } from 'next/navigation';
 /*
     { label: 'Food Truck', href: '/food-truck/' },
@@ -33,31 +31,10 @@ const mobileNavItemClass = `block w-full px-[5%] py-5 ${navItemClass}`
 export default function Header() {
     const [menuOpen, setMenuOpen] = useState(false)
     const [locationOpen, setLocationOpen] = useState(false)
-    const [isCartCountAnimating, setIsCartCountAnimating] = useState(false)
-    const { itemCount } = useCart()
     const { locations, setSelectedLocation } = useLocation(false)
-    const previousItemCountRef = useRef(itemCount)
     const router = useRouter();
 
-    useEffect(() => {
-        if (previousItemCountRef.current !== itemCount && itemCount > 0) {
-            setIsCartCountAnimating(true)
-            const timeoutId = window.setTimeout(() => {
-                setIsCartCountAnimating(false)
-            }, 180)
-            previousItemCountRef.current = itemCount
-            return () => window.clearTimeout(timeoutId)
-        }
-
-        previousItemCountRef.current = itemCount
-    }, [itemCount])
-
-
-
-    const navLinks = [
-        ...baseNavLinks,
-        { label: itemCount > 0 ? `Cart (${itemCount})` : 'Cart', href: '/cart/' },
-    ]
+    const navLinks = baseNavLinks
 
     return (
         <header className="sticky top-0 z-50 bg-white shadow-sm h-[12vh]">
@@ -102,7 +79,7 @@ export default function Header() {
 
                 </nav>
 
-                <div className="hidden md:flex items-center justify-end gap-3 flex-shrink-0 md:w-[25vw] lg:w-[16vw] min-w-[140px] [&>*]:whitespace-nowrap">
+                <div className="hidden lg:flex items-center justify-end gap-3 flex-shrink-0 lg:w-[16vw] min-w-[140px] [&>*]:whitespace-nowrap">
                     <Button
                         text="Order online"
                         url="https://zestia.craverapp.com/"
@@ -111,7 +88,7 @@ export default function Header() {
                 </div>
 
                 {/* Mobile nav buttons */}
-                <div className="flex items-center gap-2 md:hidden ">
+                <div className="flex items-center gap-2 lg:hidden">
 
 
                     {/*
@@ -154,7 +131,7 @@ export default function Header() {
             {/* Mobile dropdown — absolute so it floats over page content */}
             {
                 menuOpen && (
-                    <nav aria-label="Mobile navigation" className="md:hidden absolute top-full left-0 right-0 z-50 border-t border-gray-100 shadow-md">
+                    <nav aria-label="Mobile navigation" className="lg:hidden absolute top-full left-0 right-0 z-50 border-t border-gray-100 shadow-md">
                         <ul>
                             {navLinks.map((link) => (
                                 <li

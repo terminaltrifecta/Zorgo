@@ -95,7 +95,7 @@ export function CateringEmailLayout({
 						)}
 
 						{/* Body sections rendered with consistent top padding */}
-						<Section className="px-10 pt-8 flex flex-col gap-6">
+						<Section className="px-10 pt-8">
 							{children}
 						</Section>
 

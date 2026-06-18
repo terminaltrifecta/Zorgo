@@ -4,6 +4,7 @@ import React, { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
+import { Check, Lock } from "iconoir-react";
 import { PaymentStore, CartStore } from "@zorgo/universal/store";
 
 function PaymentProcessedContent() {
@@ -52,7 +53,9 @@ function PaymentProcessedContent() {
 			<div style={cardStyle} className="w-full max-w-md rounded-2xl px-8 py-12 text-center">
 				{succeeded ? (
 					<>
-						<div className="mb-4 text-4xl">{isCatering ? "🔒" : "✓"}</div>
+						<div className="mb-4 text-2xl justify-center w-full flex ">
+							{isCatering ? <Lock strokeWidth={2} width={40} height={40} color={branding.primary_color} /> : <Check strokeWidth={2} width={40} height={40} color={branding.primary_color} />}
+						</div>
 						<h1 className="mb-3 text-2xl font-extrabold">
 							{isCatering ? "You're all set!" : "Thank you!"}
 						</h1>
@@ -71,11 +74,11 @@ function PaymentProcessedContent() {
 						)}
 						<p className="mb-8 text-xs leading-relaxed opacity-50">
 							{isCatering
-								? "We'll be in touch once your order is reviewed."
+								? "We'll be in touch to confirm the details of your order."
 								: "Your order is being prepared. We'll see you soon."}
 						</p>
-						<Link href="/menu" style={btnStyle} className="inline-block rounded-xl px-6 py-3 text-sm font-bold">
-							Back to menu
+						<Link href={isCatering ? "/" : "/menu"} style={btnStyle} className="inline-block rounded-xl px-6 py-3 text-sm font-bold">
+							{isCatering ? "Back to home" : "Back to menu"}
 						</Link>
 					</>
 				) : (

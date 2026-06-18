@@ -3,7 +3,6 @@ import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import { LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
-import { useRef, useEffect, useState } from "react"
 import { useLocation, useMenu } from "@zorgo-website-core";
 import { RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
@@ -85,34 +84,6 @@ function DetailCard(
     )
 }
 
-function useFloatingSubmitButton() {
-
-    const submitSentinelRef = useRef<HTMLDivElement>(null)
-    const [showSticky, setShowSticky] = useState(false)
-    const [stickyRect, setStickyRect] = useState<{ left: number; width: number } | null>(null)
-    const STICKY_BOTTOM_PX = 24
-
-    function updateStickyState() {
-        const btn = submitSentinelRef.current?.querySelector('button')
-        if (!btn) return
-        const { left, width, bottom } = btn.getBoundingClientRect()
-        setStickyRect(prev => (prev?.left === left && prev?.width === width ? prev : { left, width }))
-        setShowSticky(bottom > window.innerHeight - STICKY_BOTTOM_PX)
-    }
-
-    useEffect(() => {
-        updateStickyState()
-        window.addEventListener('scroll', updateStickyState, { passive: true })
-        window.addEventListener('resize', updateStickyState)
-        return () => {
-            window.removeEventListener('scroll', updateStickyState)
-            window.removeEventListener('resize', updateStickyState)
-        }
-    }, [])
-
-    return { submitSentinelRef, showSticky, stickyRect }
-}
-
 const CATERING_MIN_NOTICE_HOURS = 48
 const CATERING_PREFERRED_TIME = "13:15:00"
 
@@ -180,14 +151,6 @@ function CateringForm() {
 
 
     const { date: defaultDate, time: defaultTime } = getDefaultCateringDateTime()
-
-    // for the floating button
-    const {
-        submitSentinelRef,
-        showSticky,
-        stickyRect
-    } = useFloatingSubmitButton()
-
 
     async function handleSubmit(raw: Record<string, unknown>) {
 
@@ -574,37 +537,18 @@ function CateringForm() {
             </CheckboxField>
 
 
-            <div ref={submitSentinelRef} className={showSticky ? 'invisible' : ''}>
+            <div className="sticky w-full bottom-6 z-50 drop-shadow-xl">
                 <SubmitButton
                     label="Proceed to Payment"
                     labelFn={getCateringButtonLabel}
                     loadingLabel="Submitting..."
                     className="
-                    bg-zestia-red-500 text-white rounded-xl px-4 py-3 text-base font-semibold
+                    w-full bg-zestia-red-500 text-white rounded-xl px-4 py-3 text-base font-semibold
                     hover:enabled:bg-zestia-red-600
                     disabled:bg-stone-300 disabled:text-stone-500 disabled:cursor-not-allowed
-                    w-full md:w-64 mx-auto
                     "
                 />
             </div>
-
-            {showSticky && stickyRect && (
-                <div
-                    className="fixed z-50 bottom-6 drop-shadow-xl"
-                    style={{ left: stickyRect.left, width: stickyRect.width }}
-                >
-                    <SubmitButton
-                        label="Proceed to Payment"
-                        labelFn={getCateringButtonLabel}
-                        loadingLabel="Submitting..."
-                        className="
-                        w-full bg-zestia-red-500 text-white rounded-xl px-4 py-3 text-base font-semibold
-                        hover:enabled:bg-zestia-red-600
-                        disabled:bg-stone-300 disabled:text-stone-500 disabled:cursor-not-allowed
-                        "
-                    />
-                </div>
-            )}
 
 
         </DynamicFormShell>
@@ -623,12 +567,12 @@ export default function Catering() {
             <div className="space-y-8 pt-4 w-[90vw] mx-auto max-w-[800px]">
 
 
-                <div className="pt-4">
+                <div className="pt-8">
                     <Header
                         titleClassName={"text-5xl font-extrabold"}
                         subtitleClassName={"text-zestia-gray-500 text-lg font-bold"}
                         title="Order Catering with Zestia"
-                        subtitle="Tell us more! We'll process your order as soon as we recieve it."
+                        subtitle="Place a catering order in minutes directly from our site!"
                     />
 
                 </div>
@@ -642,8 +586,8 @@ export default function Catering() {
                         {
                             itemHeader: "Gyro Bar",
                             itemDescription:
-                                `A gyro bar is a self-serve station with 
-                                a variety of toppings and sauces.`
+                                `The perfect way to feed a crowd. A self-serve 
+                                station with everything you need!`
                         },
                         {
                             itemHeader: "Add-ons",
@@ -654,8 +598,7 @@ export default function Catering() {
                         {
                             itemHeader: "Utensils",
                             itemDescription:
-                                `Forks, knives, napkins and more are
-                                provided upon request.`
+                                `Forks, knives, napkins and more!`
                         },
                     ]}
                 />

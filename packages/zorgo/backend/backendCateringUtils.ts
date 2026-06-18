@@ -75,9 +75,9 @@ export async function sendCateringOrderEmails(
 export async function sendCateringConfirmedEmail(
   order: Order,
   franchiseId: number,
-  deps: { supabase: SupabaseClient; resend: Resend; fromAddress: string },
+  deps: { supabase: SupabaseClient; resend: Resend },
 ): Promise<void> {
-  const { supabase, resend, fromAddress } = deps
+  const { supabase, resend } = deps
 
   const [{ data: franchise }, { data: branding }] = await Promise.all([
     supabase.from("franchises").select("name").eq("franchise_id", franchiseId).single(),
@@ -91,9 +91,9 @@ export async function sendCateringConfirmedEmail(
 
   const html = await render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor, order }))
   await resend.emails.send({
-    from: fromAddress,
+    from: "confirmation@zorgotech.com",
     to: order.customer.email,
-    subject: `Your Catering Order is Confirmed — #${order.order_id}`,
+    subject: `Your Catering Order is Confirmed — #${order.order_code ?? order.order_id}`,
     html,
   })
 }

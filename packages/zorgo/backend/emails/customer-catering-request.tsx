@@ -45,7 +45,8 @@ export function CustomerCateringRequestEmail({
   primaryColor,
   order,
 }: CustomerCateringRequestProps) {
-  const { customer, order_id, time_requested, delivery_address, total, items } = order
+  const { customer, order_id, order_code, time_requested, delivery_address, total, items } = order
+  const orderRef = order_code ?? order_id
 
   const guestCount = items
     .filter((i) => i.per_person && i.status !== "removed")
@@ -55,8 +56,8 @@ export function CustomerCateringRequestEmail({
 
   return (
     <CateringEmailLayout
-      title={`Catering Request Received — #${order_id}`}
-      preview={`We've received your catering request — #${order_id}`}
+      title={`Catering Request Received — #${orderRef}`}
+      preview={`We've received your catering request — #${orderRef}`}
       label="Catering Request Received"
       franchiseName={franchiseName}
       primaryColor={primaryColor}
@@ -70,7 +71,7 @@ export function CustomerCateringRequestEmail({
       />
 
       <EmailSection label="Your Request">
-        <EmailRow label="Order #" value={`#${order_id}`} />
+        <EmailRow label="Order #" value={`#${orderRef}`} />
         {time_requested ? (
           <EmailRow
             label="Event Date"
