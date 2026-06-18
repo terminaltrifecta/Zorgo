@@ -1,7 +1,7 @@
 // Form/components/CartOrderSummary.tsx
 "use client"
-import React, { useMemo } from "react"
-import { InfoCircle } from "iconoir-react"
+import React, { useMemo, useState } from "react"
+import { InfoCircle, NavArrowDown } from "iconoir-react"
 import { useCheckoutToneStyles } from "../../checkout/CheckoutToneContext"
 import { CartStore } from "@zorgo/universal/store"
 import { calculateCharges, calculateItemPrice } from "@zorgo/universal/utils/priceUtils"
@@ -15,51 +15,102 @@ export interface CartOrderSummaryProps {
     feeNote?: string
     /** Skips rendering the "Order summary" h3 heading. */
     hideHeading?: boolean
+    /** Extra classes applied to the items scroll container (only when showItems). */
+    itemsClassName?: string
+    /** Extra classes applied to the totals wrapper div (only when showItems). */
+    totalsClassName?: string
 }
 
 function ItemRow({ item }: { item: OrderItem }) {
+    const [open, setOpen] = useState(false)
+
     const totalCents = calculateItemPrice(item)
     const isCateringPerPerson = item.per_person === true
     const isCateringAddon = item.per_person === false
 
     if (isCateringAddon && totalCents === 0) return null
 
+    // Sum selection upcharges to compute the true per-person rate
+    const selectionsTotal =
+        item.selections?.reduce(
+            (ruleSum, rs) => ruleSum + rs.selections.reduce((s, sel) => s + sel.upcharge, 0),
+            0,
+        ) ?? 0
+
     const sublabel = isCateringPerPerson
-        ? `${item.quantity} guests × $${(item.price / 100).toFixed(2)}/person`
+        ? `${item.quantity} guests × $${((item.price + selectionsTotal) / 100).toFixed(2)}/person`
         : isCateringAddon
             ? "Add-on"
             : item.quantity > 1
                 ? `×${item.quantity}`
                 : undefined
 
-    const selectionLines = item.selections
-        ?.map((rs) => {
-            const names = rs.selections.map((s) => s.name).join(", ")
-            return rs.group_name ? `${rs.group_name}: ${names}` : names
-        })
-        .filter(Boolean) ?? []
+    const hasSelections =
+        (item.selections?.some((rs) => rs.selections.length > 0) ?? false)
 
     return (
         <div className="py-2 border-b border-slate-100 last:border-b-0">
-            <div className="flex justify-between items-start gap-2">
-                <div className="min-w-0">
+            {/* Row header — clickable on mobile to toggle selections */}
+            <div
+                className={`flex justify-between items-start gap-2 ${hasSelections ? "cursor-pointer lg:cursor-default" : ""}`}
+                onClick={hasSelections ? () => setOpen((o) => !o) : undefined}
+            >
+                <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-slate-800">{item.name}</p>
                     {sublabel && <p className="text-xs text-slate-400 mt-1">{sublabel}</p>}
                 </div>
-                <span className="text-sm font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                    ${(totalCents / 100).toFixed(2)}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-sm font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                        ${(totalCents / 100).toFixed(2)}
+                    </span>
+                    {hasSelections && (
+                        <NavArrowDown
+                            className={`w-4 h-4 text-slate-300 transition-transform lg:hidden ${open ? "rotate-180" : ""}`}
+                            strokeWidth={2.5}
+                        />
+                    )}
+                </div>
             </div>
-            {selectionLines.length > 0 && (
-                <p className="text-xs text-slate-400 pl-2 border-l-2 border-slate-200 mt-2 leading-relaxed">
-                    {selectionLines.join(" · ")}
-                </p>
+
+            {/* Selections — always visible on lg+, toggle on mobile */}
+            {hasSelections && (
+                <div className={`mt-2 space-y-2 ${open ? "" : "hidden lg:block"}`}>
+                    {item.selections?.map((rs, rsIdx) => (
+                        <div key={rsIdx}>
+                            {rs.group_name && (
+                                <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                                    {rs.group_name}
+                                </p>
+                            )}
+                            {rs.selections.map((s, sIdx) => (
+                                <div key={sIdx} className="flex justify-between items-baseline gap-2">
+                                    <span className="text-xs text-slate-500">{s.name}</span>
+                                    {s.upcharge > 0 ? (
+                                        <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
+                                            +${(s.upcharge / 100).toFixed(2)}
+                                            {isCateringPerPerson ? "/person" : ""}
+                                        </span>
+                                    ) : isCateringPerPerson || isCateringAddon ? (
+                                        <span className="text-xs text-slate-300">included</span>
+                                    ) : null}
+                                </div>
+                            ))}
+                        </div>
+                    ))}
+                </div>
             )}
         </div>
     )
 }
 
-export default function CartOrderSummary({ className, showItems, feeNote, hideHeading }: CartOrderSummaryProps) {
+export default function CartOrderSummary({
+    className,
+    showItems,
+    feeNote,
+    hideHeading,
+    itemsClassName,
+    totalsClassName,
+}: CartOrderSummaryProps) {
     const t = useCheckoutToneStyles()
     const workingOrder = CartStore((s) => s.workingOrder)
     const selectedPromotion = CartStore((s) => s.selectedPromotion)
@@ -84,22 +135,8 @@ export default function CartOrderSummary({ className, showItems, feeNote, hideHe
     const cateringItems = activeItems.filter((item) => item.per_person !== null && item.per_person !== undefined)
     const regularItems = activeItems.filter((item) => item.per_person === null || item.per_person === undefined)
 
-    return (
-        <div className={`space-y-1 ${className ?? ""}`}>
-            {!hideHeading && <h3 className={t.orderSummaryH3}>Order summary</h3>}
-
-            {showItems && activeItems.length > 0 && (
-                <div className="mb-3">
-                    {cateringItems.map((item, i) => (
-                        <ItemRow key={`catering-${i}`} item={item} />
-                    ))}
-                    {regularItems.map((item, i) => (
-                        <ItemRow key={`regular-${i}`} item={item} />
-                    ))}
-                    <div className="border-t border-slate-200 mt-2 pt-1" />
-                </div>
-            )}
-
+    const totalsContent = (
+        <>
             <div className={t.orderRow}>
                 <span>Subtotal:</span>
                 <span>${subtotalDollars.toFixed(2)}</span>
@@ -154,6 +191,39 @@ export default function CartOrderSummary({ className, showItems, feeNote, hideHe
             <div className={t.orderTotalRow}>
                 <span>Total:</span>
                 <span>${totalDollars.toFixed(2)}</span>
+            </div>
+        </>
+    )
+
+    // When showItems: flex column so items grow and totals sit at the bottom
+    if (showItems) {
+        return (
+            <div className={`flex flex-col h-full ${className ?? ""}`}>
+                {!hideHeading && <h3 className={t.orderSummaryH3}>Order summary</h3>}
+
+                {activeItems.length > 0 && (
+                    <div className={`flex-1 overflow-y-auto ${itemsClassName ?? ""}`}>
+                        {cateringItems.map((item, i) => (
+                            <ItemRow key={`catering-${i}`} item={item} />
+                        ))}
+                        {regularItems.map((item, i) => (
+                            <ItemRow key={`regular-${i}`} item={item} />
+                        ))}
+                    </div>
+                )}
+
+                <div className={`space-y-1 ${totalsClassName ?? ""}`}>
+                    {totalsContent}
+                </div>
+            </div>
+        )
+    }
+
+    return (
+        <div className={`space-y-1 ${className ?? ""}`}>
+            {!hideHeading && <h3 className={t.orderSummaryH3}>Order summary</h3>}
+            <div className={`space-y-1 ${totalsClassName ?? ""}`}>
+                {totalsContent}
             </div>
         </div>
     )
