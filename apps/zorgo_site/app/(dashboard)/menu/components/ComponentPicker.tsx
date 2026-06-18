@@ -14,9 +14,8 @@ import {
   MenuItems,
 } from "@headlessui/react";
 import { Loader2, MoreVertical, PlusIcon, Search, Settings, X } from "lucide-react";
-import type { Component, ScalingBehavior } from "@zorgo";
+import type { Component } from "@zorgo";
 import { InventoryStore, useModalStore } from "@zorgo";
-import { ServingsHelpInfo } from "@/components/inventory/ServingsHelpInfo";
 import { openScalingBehaviorModal } from "@/components/ModalMounter";
 
 /* -------------------------------------------------------------------------- */
@@ -44,6 +43,7 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
   const componentTypes = InventoryStore((state) => state.componentTypes);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [rawServings, setRawServings] = useState<Record<number, string>>({});
 
   const filteredComponents = useMemo(() => {
     const alreadyAdded = new Set(components.map((c) => c.id));
@@ -51,8 +51,8 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
       query === ""
         ? allComponents
         : allComponents.filter((c) =>
-            c.name.toLowerCase().includes(query.toLowerCase()),
-          );
+          c.name.toLowerCase().includes(query.toLowerCase()),
+        );
     return pool.filter((c) => !alreadyAdded.has(c.id));
   }, [allComponents, components, query]);
 
@@ -91,41 +91,40 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
     onChange(components.filter((c) => c.id !== id));
   };
 
-  const handleServings = (id: number, value: string) => {
-    const num = parseFloat(value);
-    if (isNaN(num) || num <= 0) return;
-    onChange(
-      components.map((c) =>
-        c.id === id ? { ...c, servings_per_item: num } : c,
-      ),
-    );
+  const handleServings = (id: number, raw: string) => {
+    const filtered = raw.replace(/[^0-9.]/g, "").replace(/(\.\d*)\..*/, "$1");
+    setRawServings((prev) => ({ ...prev, [id]: filtered }));
+    const num = parseFloat(filtered);
+    if (!isNaN(num) && num > 0) {
+      onChange(components.map((c) => (c.id === id ? { ...c, servings_per_item: num } : c)));
+    }
   };
 
   const handleScalingBehavior = (component: Component) => {
     openScalingBehaviorModal({
       behavior: component.behavior ?? null,
       label: component.name,
-      onSave: (behavior: ScalingBehavior | null) => {
+      measurementType: component.measurement_type ?? "count",
+      displayUnit: component.display_unit ?? "",
+      servingWeight: component.serving_weight,
+      onSave: ({ behavior, measurementType, displayUnit, servingWeight }) => {
         const store = useModalStore.getState();
         // At call time, ScalingBehaviorModal is still on the stack at index 0;
         // index 1 is the parent modal (ItemVariantModal) whose workingData we update.
         const parentVariant = store.getWorkingData(1) as { components?: Component[] } | undefined;
+        const patch = {
+          behavior: behavior ?? undefined,
+          ...(measurementType !== undefined && { measurement_type: measurementType }),
+          ...(displayUnit !== undefined && { display_unit: displayUnit }),
+          ...(servingWeight !== undefined && { serving_weight: servingWeight }),
+        };
         if (parentVariant) {
           const updatedComponents = (parentVariant.components ?? []).map((c) =>
-            c.id === component.id
-              ? { ...c, behavior: behavior ?? undefined }
-              : c,
+            c.id === component.id ? { ...c, ...patch } : c,
           );
           store.setWorkingData({ ...parentVariant, components: updatedComponents }, 1);
         } else {
-          // Fallback: update via the local onChange prop (non-modal contexts)
-          onChange(
-            components.map((c) =>
-              c.id === component.id
-                ? { ...c, behavior: behavior ?? undefined }
-                : c,
-            ),
-          );
+          onChange(components.map((c) => (c.id === component.id ? { ...c, ...patch } : c)));
         }
       },
     });
@@ -197,11 +196,15 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
         <p className="text-white/40 text-sm">No components added yet.</p>
       ) : (
         <div className="grid gap-2">
-          <div className="flex items-center justify-end gap-2 pr-12">
-            <ServingsHelpInfo variant="dark" />
-          </div>
           {components.map((component) => {
             const hasBehavior = !!component.behavior;
+            const unitLabel = (() => {
+              if (component.measurement_type === "weight") {
+                const total = Number(component.serving_weight ?? 0) * (component.servings_per_item ?? 1);
+                return `${Number.isInteger(total) ? total : total.toFixed(1)} oz`;
+              }
+              return component.display_unit || "servings";
+            })();
             return (
               <div
                 key={component.id}
@@ -211,28 +214,27 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
                   {component.name}
                 </div>
 
-                {hasBehavior ? (
-                  <button
-                    type="button"
-                    onClick={() => handleScalingBehavior(component)}
-                    className="flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/10 px-2.5 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/15 hover:text-white transition-colors shrink-0"
-                    title="Edit custom scaling"
-                  >
-                    <Settings className="w-3.5 h-3.5" />
-                    Custom Scaling
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Input
-                      type="number"
-                      min="0.1"
-                      step="0.5"
-                      value={component.servings_per_item ?? 1}
-                      onChange={(e) => handleServings(component.id, e.target.value)}
-                      className="w-20 rounded-lg bg-primaryBg border-2 border-transparent p-2 text-white text-center outline-none focus:border-faintWhite transition-colors"
-                    />
-                  </div>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    value={rawServings[component.id] ?? String(component.servings_per_item ?? 1)}
+                    onChange={(e) => handleServings(component.id, e.target.value)}
+                    className="w-20 rounded-lg bg-primaryBg border-2 border-transparent p-2 text-white text-center outline-none focus:border-faintWhite transition-colors"
+                  />
+                  <span className="text-sm text-white/50 min-w-[3rem]">{unitLabel}</span>
+                  {hasBehavior && (
+                    <button
+                      type="button"
+                      onClick={() => handleScalingBehavior(component)}
+                      className="flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/10 px-2.5 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/15 hover:text-white transition-colors"
+                      title="Edit component settings"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      Scaling
+                    </button>
+                  )}
+                </div>
 
                 <Menu as="div" className="relative">
                   <MenuButton
@@ -252,7 +254,7 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
                         className="w-full flex items-center gap-3 px-4 py-3 text-white/80 hover:bg-lighterBg data-[focus]:bg-lighterBg transition-colors text-left"
                       >
                         <Settings className="w-4 h-4 shrink-0" />
-                        {hasBehavior ? "Edit Custom Scaling" : "Add Custom Scaling"}
+                        Edit Component Settings
                       </button>
                     </MenuItem>
                     <MenuItem>

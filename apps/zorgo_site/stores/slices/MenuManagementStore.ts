@@ -742,6 +742,20 @@ const MenuManagementStore = create<MenuManagementState>()(
           console.error("[MENU MANAGEMENT] Failed to sync item_components:", error);
           return;
         }
+
+        // Persist measurement metadata on the component records
+        for (const c of components) {
+          if (c.measurement_type !== undefined) {
+            await supabase
+              .from("components")
+              .update({
+                measurement_type: c.measurement_type,
+                display_unit: c.display_unit ?? null,
+                serving_weight: c.serving_weight ?? null,
+              })
+              .eq("id", c.id);
+          }
+        }
       }
 
       // Reflect the updated components in local state

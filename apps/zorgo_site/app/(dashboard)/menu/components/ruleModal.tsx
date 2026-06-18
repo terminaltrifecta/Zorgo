@@ -155,7 +155,7 @@ export function RuleModal({
 		openScalingBehaviorModal({
 			behavior: currentBehavior,
 			label,
-			onSave: (behavior: ScalingBehavior | null) => {
+			onSave: ({ behavior }) => {
 				// ScalingBehaviorModal is still on the stack at this point (index 0).
 				// RuleModal is at index 1. We write directly to the store to update it.
 				const store = useModalStore.getState();

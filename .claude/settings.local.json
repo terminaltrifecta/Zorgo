@@ -38,7 +38,14 @@
       "mcp__linear-server__get_issue",
       "mcp__linear-server__list_milestones",
       "mcp__linear-server__list_projects",
-      "mcp__supabase__list_tables"
+      "mcp__supabase__list_tables",
+      "Bash(pnpm *)",
+      "Bash(npm info *)",
+      "Bash(node -e \"const v=require\\('fs'\\).readFileSync\\('/dev/stdin','utf8'\\); const arr=JSON.parse\\(v\\); console.log\\(arr.filter\\(x=>x.startsWith\\('4.'\\)\\).slice\\(-5\\).join\\('\\\\n'\\)\\)\")",
+      "Bash(node -e \"console.log\\(require\\('/home/casey/Documents/GitHub/Zorgo/node_modules/pdfjs-dist/package.json'\\).version\\)\")",
+      "mcp__supabase__execute_sql",
+      "Bash(python3 *)",
+      "Bash(git -C /home/casey/Documents/GitHub/Zorgo diff HEAD -- packages/zorgo/universal/ packages/website-core/ apps/restaurants/zestia/app/payment/)"
     ],
     "deny": []
   },
