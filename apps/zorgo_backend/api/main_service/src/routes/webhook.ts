@@ -140,6 +140,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		// 3. Send confirmation email
 		const order = await getOrder(orderId, supabase);
 		if (order && !order.is_catering) {
+			console.log("Sending order confirmation email for order", JSON.stringify(order, null, 2));
 			await sendOrderConfirmation({ order, charge, orderId });
 		}
 
