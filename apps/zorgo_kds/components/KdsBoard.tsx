@@ -57,7 +57,7 @@ function BoardCard({
 	return (
 		<motion.div
 			layout
-			className={`h-full shrink-0 ${focused ? 'relative z-30' : ''}`}
+			className={`shrink-0 ${twoRowMode ? 'h-full' : 'max-h-full'} ${focused ? 'relative z-30' : ''}`}
 			{...CARD_ENTRANCE}
 		>
 			<OrderCard
@@ -185,7 +185,7 @@ export default function KdsBoard() {
 							</AnimatePresence>
 						</div>
 					) : (
-						<div className="flex gap-3 h-full items-stretch">
+						<div className="flex gap-3 h-full items-start">
 							<AnimatePresence mode="popLayout">
 								{displayOrders.map((order, idx) => boardCard(order, false, idx))}
 							</AnimatePresence>

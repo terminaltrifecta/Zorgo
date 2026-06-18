@@ -264,12 +264,12 @@ export default function OrderCard({
   const fullName = `${order.customer.first_name} ${order.customer.last_name}`;
 
   return (
-    <div className="shrink-0 px-1 py-1 h-full flex flex-col min-h-0">
+    <div className={`shrink-0 px-1 py-1 flex flex-col min-h-0 ${twoRowMode ? 'h-full' : 'max-h-full'}`}>
       <motion.div
         layout={false}
         animate={cardAnimate(motionState, !!reduceMotion, armedNudgeY, armedNudgeX)}
         transition={cardTransition(motionState)}
-        className={`relative w-80 origin-center h-full flex flex-col min-h-0 ${bump.completing ? 'pointer-events-none' : ''}`}
+        className={`relative w-80 flex flex-col min-h-0 ${twoRowMode ? 'h-full origin-center' : 'max-h-full origin-top'} ${bump.completing ? 'pointer-events-none' : ''}`}
       >
         <motion.div
           aria-hidden
@@ -286,7 +286,7 @@ export default function OrderCard({
             animate={{ opacity: 1 }}
             transition={{ duration: 0.45, ease: CARD_EASE }}
             onClick={voided ? () => onClearVoid?.(order.order_id) : undefined}
-            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg h-full min-h-0 ${voided ? VOID_BORDER : TIER_BORDER[tier]}`}
+            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg min-h-0 ${twoRowMode ? 'h-full' : 'max-h-full'} ${voided ? VOID_BORDER : TIER_BORDER[tier]}`}
           >
             {voided ? <div aria-hidden className={VOID_WASH_CLASS} /> : null}
             <div
@@ -312,7 +312,7 @@ export default function OrderCard({
               )}
             </div>
 
-            <div className="relative z-[2] px-5 py-4 space-y-4 overflow-y-auto flex-1 min-h-0">
+            <div className={`relative z-[2] px-5 py-4 space-y-4 overflow-y-auto min-h-0 ${twoRowMode ? 'flex-1' : ''}`}>
                {allItems.map((item, idx) => {
                 const noComponents = (item.components || []).filter((c) => c.name?.startsWith('No '));
                 const isLast = idx === allItems.length - 1;
