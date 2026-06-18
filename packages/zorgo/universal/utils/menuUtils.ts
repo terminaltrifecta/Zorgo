@@ -590,12 +590,12 @@ async function getRules(
 		: null;
 
 	const ruleComponentsSelect = [
-		"component_id, upcharge_price, components(name)",
+		"component_id, upcharge_price, components(name, description)",
 		behaviorSelect,
 	].filter(Boolean).join(", ");
 
 	const ruleItemsSelect = [
-		"item_id, upcharge_price, items(item_id, name)",
+		"item_id, upcharge_price, items(item_id, name, description)",
 		behaviorSelect,
 	].filter(Boolean).join(", ");
 
@@ -635,12 +635,14 @@ async function getRules(
 			component_id: component.component_id,
 			upcharge_price: component.upcharge_price ?? 0,
 			name: component.components?.name ?? "",
+			description: component.components?.description ?? undefined,
 			...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
 		})),
 
 		items: (rule.rule_items ?? []).map((item: any) => ({
 			item_id: item.item_id,
 			name: item.items?.name ?? "",
+			description: item.items?.description ?? undefined,
 			upcharge_price: item.upcharge_price ?? 0,
 			...(useBehaviors && { behavior: item.component_quantity_behaviors ?? undefined }),
 		})),

@@ -231,6 +231,7 @@ export interface BaseItem {
 	franchise_id: number;
 	name: string;
 	image_path?: string | null;
+	description?: string | null;
 }
 
 export interface MenuItem {
@@ -306,6 +307,7 @@ export interface RuleItem {
 	name: string;
 	quantity: number;
 	upcharge_price: number; // Additional cost beyond included quantity
+	description?: string | null;
 	behavior?: ScalingBehavior;
 }
 
@@ -314,6 +316,7 @@ export interface RuleComponent {
 	name: string;
 	quantity: number;
 	upcharge_price: number;
+	description?: string | null;
 	behavior?: ScalingBehavior;
 }
 

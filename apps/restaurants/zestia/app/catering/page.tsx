@@ -1,20 +1,15 @@
 "use client";
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
-import { LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
-import { useLocation, useMenu } from "@zorgo-website-core";
-import { RuleSelection, Selection } from "@zorgo/universal/interfaces";
+import { useLocation, useMenu, useCateringConfig } from "@zorgo-website-core";
+import type { Rule, RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
-import { GYRO_BAR_BASE_ITEM_ID, GYRO_BAR_PRICE_CENTS, GYRO_BAR_ITEM_ID, GYRO_BAR_CATEGORY_ID } from "@zorgo-website-core/src/hooks/useMenu";
 import { getNearestPreferredTime, getLocationHoursForDate } from "@zorgo/universal/utils/locationUtils";
 import { formatInTimeZone, toDate } from "date-fns-tz";
 import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
 
-import { useCart, useCateringConfig } from "@zorgo-website-core";
-
-// known base item
-
+import { useCart } from "@zorgo-website-core";
 
 import {
     DynamicFormShell,
@@ -33,9 +28,7 @@ import {
     PricePreview,
     CheckboxField,
     DiscreteNumberField,
-    useField,
 } from "@zorgo-website-core/src/components/Form";
-import type { CateringRuleGroup } from "@zorgo-website-core/src/hooks/useMenu";
 
 
 
@@ -53,15 +46,8 @@ function distributePortions(total: number, count: number): number[] {
 }
 
 function getCateringButtonLabel(values: Record<string, unknown>): string {
-
-
-
-
     if (!values.lastName) return "Hungry yet?"
-
-
     if (!values.tosConsent) return "Almost there..."
-
     return "Next"
 }
 
@@ -75,102 +61,91 @@ function DetailCard(
         items: { itemHeader: string, itemDescription: string }[]
     }) {
     return (
-
         <div className="w-full space-y-4">
             <p className="text-xs font-semibold uppercase tracking-widest text-stone-400">
                 {header}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {items.map((i, index) => (
-
                     <div key={index} className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
                         <p className="font-bold text-stone-800">{i.itemHeader}</p>
                         <p className="text-sm text-stone-500 leading-relaxed">
                             {i.itemDescription}
                         </p>
                     </div>
-
                 ))}
-
             </div>
         </div>
     )
 }
 
-const CATERING_MIN_NOTICE_HOURS = 48
 const CATERING_PREFERRED_TIME = "13:15:00"
 
-function getDefaultCateringDateTime() {
+function getDefaultCateringDateTime(minimumNoticeHours: number) {
     const now = new Date()
     const todayStr = formatInTimeZone(now, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd")
     const preferredTimeDate = toDate(`${todayStr}T${CATERING_PREFERRED_TIME}`, { timeZone: LOCATION_ORDERING_TIMEZONE })
-    const nearest = getNearestPreferredTime(CATERING_MIN_NOTICE_HOURS, preferredTimeDate, now)
+    const nearest = getNearestPreferredTime(minimumNoticeHours, preferredTimeDate, now)
     return {
         date: formatInTimeZone(nearest, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd"),
         time: formatInTimeZone(nearest, LOCATION_ORDERING_TIMEZONE, "HH:mm"),
     }
 }
 
+function buildRuleOptions(
+    rule: Rule,
+    allMenuItems: Array<{ variants: Array<{ item_id: number; price: number }>; description?: string | null }> = [],
+) {
+    return [
+        ...(rule.items ?? []).map(ri => {
+            const menuItem = allMenuItems.find(mi => mi.variants.some(v => v.item_id === ri.item_id))
+            const variant = menuItem?.variants.find(v => v.item_id === ri.item_id)
+            const price = variant?.price ?? ri.upcharge_price ?? 0
+            return {
+                label: ri.name,
+                value: `item::${ri.item_id}`,
+                sublabel: price > 0 ? `$${(price / 100).toFixed(2)}/person` : undefined,
+                description: ri.description ?? menuItem?.description ?? undefined,
+                upcharge: price,
+                disabled: false as const,
+            }
+        }),
+        ...(rule.components ?? []).map(rc => ({
+            label: rc.name,
+            value: `component::${rc.component_id}`,
+            sublabel: rc.upcharge_price > 0 ? `+$${(rc.upcharge_price / 100).toFixed(2)}` : undefined,
+            description: rc.description ?? undefined,
+            upcharge: rc.upcharge_price,
+            disabled: false as const,
+        })),
+    ]
+}
 
-function ChildRuleField({ parentFieldId, child }: { parentFieldId: string; child: CateringRuleGroup }) {
-    const { value } = useField<string[]>(parentFieldId)
-    if (!value?.length) return null
-    return (
-        <div className="pl-4 border-l-2 border-stone-200">
-            <ClickableField
-                fieldId={`rule_${child.ruleId}`}
-                label={child.groupName}
-                required={child.minSelection > 0}
-                minSelections={child.minSelection}
-                maxSelections={child.maxSelection}
-                fieldLabelClassName="form-default-label"
-                optionActiveClassName="form-option-selected"
-                optionActiveLabelClassName="form-option-selected-label"
-                fieldErrorClassName="form-error"
-                inputClassName="form-option-check"
-                options={child.options.map(opt => ({
-                    label: opt.label,
-                    value: opt.value,
-                    sublabel: opt.sublabel,
-                    description: opt.description,
-                    disabled: false,
-                }))}
-            />
-        </div>
-    )
+function sortCateringRules(rules: Rule[]) {
+    return rules
+        .filter(r => (r.items?.length ?? 0) + (r.components?.length ?? 0) > 0)
+        .sort((a, b) => {
+            const aIsComp = !a.items?.length && !!a.components?.length
+            const bIsComp = !b.items?.length && !!b.components?.length
+            return (aIsComp ? 0 : 1) - (bIsComp ? 0 : 1)
+        })
 }
 
 function CateringForm() {
     const router = useRouter()
 
-    // data population
-    const {
-        cateringAddOns,
-        cateringRuleGroups,
-        cateringPerPersonItems,
-    } = useMenu()
-
-    const { minimum_people_required } = useCateringConfig()
-    const minGuests = minimum_people_required ?? 10
-
-    const gyroBarItem = cateringPerPersonItems.find(i => i.base_item_id === GYRO_BAR_BASE_ITEM_ID)
-
+    const { cateringAddOns, cateringPrimaryItem, allItems: allMenuItems } = useMenu()
     const { locations } = useLocation()
+    const { addItem, setCustomer, setTimeRequested, setLocationId, setOrderType } = useCart()
+    const { minimum_notice_hours, minimum_people_required } = useCateringConfig()
 
-    const {
-        addItem,
-        setCustomer,
-        setTimeRequested,
-        setLocationId,
-        setOrderType
-    } = useCart()
+    const noticeHours = minimum_notice_hours ?? 48
+    const minPeople = minimum_people_required ?? 10
+    const { date: defaultDate, time: defaultTime } = getDefaultCateringDateTime(noticeHours)
 
-
-    const { date: defaultDate, time: defaultTime } = getDefaultCateringDateTime()
+    const sortedRules = sortCateringRules(cateringPrimaryItem?.rules ?? [])
 
     async function handleSubmit(raw: Record<string, unknown>) {
-
-        // step 1. deconstruct raw form values we got from the submit
         const values = raw as {
             firstName: string
             lastName: string
@@ -179,41 +154,39 @@ function CateringForm() {
             date: string
             time: string
             guestCount: number
-            cateringItemOptions: string[]
             notes?: string
             pickupLocation: string
-            [key: `rule_${number}`]: string[]   // one key per rule group
+            [key: `rule_${number}`]: string[]
         }
 
         console.log("values:", values)
 
+        const ruleSelections: RuleSelection[] = (cateringPrimaryItem?.rules ?? [])
+            .filter(rule => (rule.items?.length ?? 0) + (rule.components?.length ?? 0) > 0)
+            .flatMap(rule => {
+                const selected = (values[`rule_${rule.rule_id}`] ?? []) as string[]
+                if (!selected.length) return []
 
-        // step 2. build rule selections
-        const ruleSelections: RuleSelection[] = cateringRuleGroups.flatMap(group => {
-            const selected = (values[`rule_${group.ruleId}`] ?? []) as string[]
-            if (!selected.length) return []
+                const quantities = distributePortions(rule.included_quantity, selected.length)
 
-            const quantities = distributePortions(group.includedQuantity, selected.length)
+                return [{
+                    rule_id: rule.rule_id!,
+                    group_name: rule.group_name,
+                    selections: selected.map((optValue, i) => {
+                        const [type, rawId] = optValue.split("::") as ["item" | "component", string]
+                        const id = Number(rawId)
+                        if (type === "item") {
+                            const ri = rule.items?.find(item => item.item_id === id)
+                            const variant = allMenuItems.flatMap(mi => mi.variants).find(v => v.item_id === id)
+                            const upcharge = variant?.price ?? ri?.upcharge_price ?? 0
+                            return { type, id, quantity: quantities[i]!, upcharge, name: ri?.name ?? "" } satisfies Selection
+                        }
+                        const rc = rule.components?.find(c => c.component_id === id)
+                        return { type, id, quantity: quantities[i]!, upcharge: rc?.upcharge_price ?? 0, name: rc?.name ?? "" } satisfies Selection
+                    }),
+                }]
+            })
 
-            return [{
-                rule_id: group.ruleId,
-                group_name: group.groupName,
-                selections: selected.map((optValue, i) => {
-                    const opt = group.options.find(o => o.value === optValue)!
-                    const [type, rawId] = optValue.split("::") as ["item" | "component", string]
-
-                    return {
-                        type,
-                        id: Number(rawId),
-                        quantity: quantities[i]!,
-                        upcharge: opt.upcharge,
-                        name: opt.label,
-                    } satisfies Selection
-                }),
-            }]
-        })
-
-        // step 3. set the customer
         setCustomer({
             first_name: values.firstName,
             last_name: values.lastName,
@@ -221,18 +194,16 @@ function CateringForm() {
             email: values.email,
         })
 
-        // step 4. build ISO timestamp from date + time
         const timeRequested = new Date(`${values.date}T${values.time}:00`).toISOString()
-
         const guestCount = Number(values.guestCount)
 
         addItem({
-            item_id: GYRO_BAR_ITEM_ID,
-            base_item_id: GYRO_BAR_BASE_ITEM_ID,
-            name: "Gyro Bar",
+            item_id: cateringPrimaryItem?.variants[0]?.item_id ?? 0,
+            base_item_id: cateringPrimaryItem?.base_item_id ?? 0,
+            name: cateringPrimaryItem?.name ?? "",
             quantity: guestCount,
-            price: GYRO_BAR_PRICE_CENTS,
-            category_id: GYRO_BAR_CATEGORY_ID,
+            price: cateringPrimaryItem?.price_cents ?? 0,
+            category_id: cateringPrimaryItem?.category_id ?? 0,
             is_catering: true,
             per_person: true,
             comments: values.notes ?? undefined,
@@ -244,13 +215,10 @@ function CateringForm() {
         setOrderType(2)
 
         router.push("/payment");
-
     }
 
     return (
         <DynamicFormShell onSubmit={handleSubmit} className="w-full bg-white rounded-xl border border-stone-200 p-6 md:p-10 space-y-10">
-
-
 
             <SectionLabel
                 className="form-section-label"
@@ -296,94 +264,64 @@ function CateringForm() {
                 </div>
             </div>
 
-            {
-                cateringRuleGroups
-                    .filter(group => !group.childOf)
-                    .map(group => {
-                        const childGroups = cateringRuleGroups.filter(g => g.childOf === group.ruleId)
-                        return (
-                            <div key={group.ruleId} className="space-y-6">
-                                <ClickableField
-                                    fieldId={`rule_${group.ruleId}`}
-                                    label={group.groupName}
-                                    required={group.required}
-                                    minSelections={group.minSelection}
-                                    maxSelections={group.maxSelection}
-                                    fieldLabelClassName="form-default-label"
-                                    optionActiveClassName="form-option-selected"
-                                    optionActiveLabelClassName="form-option-selected-label"
-                                    fieldErrorClassName="form-error"
-                                    inputClassName="form-option-check"
-                                    options={group.options.map(opt => ({
-                                        label: opt.label,
-                                        value: opt.value,
-                                        sublabel: opt.sublabel,
-                                        description: opt.description,
-                                        disabled: false,
-                                    }))}
-                                />
-                                {childGroups.map(child => (
-                                    <ChildRuleField
-                                        key={child.ruleId}
-                                        parentFieldId={`rule_${group.ruleId}`}
-                                        child={child}
-                                    />
-                                ))}
-                            </div>
-                        )
-                    })
-            }
+            {sortedRules.map(rule => (
+                <ClickableField
+                    key={rule.rule_id}
+                    fieldId={`rule_${rule.rule_id}`}
+                    label={rule.group_name}
+                    required={rule.min_selection > 0}
+                    minSelections={rule.min_selection}
+                    maxSelections={rule.max_selection ?? Infinity}
+                    fieldLabelClassName="form-default-label"
+                    optionActiveClassName="form-option-selected"
+                    optionActiveLabelClassName="form-option-selected-label"
+                    fieldErrorClassName="form-error"
+                    inputClassName="form-option-check"
+                    options={buildRuleOptions(rule, allMenuItems)}
+                />
+            ))}
 
             <PricePreview
                 items={[
                     {
-                        id: GYRO_BAR_BASE_ITEM_ID.toString(),
-                        name: "Gyro Bar",
-                        priceCents: GYRO_BAR_PRICE_CENTS,
+                        id: (cateringPrimaryItem?.base_item_id ?? 0).toString(),
+                        name: cateringPrimaryItem?.name ?? "",
+                        priceCents: cateringPrimaryItem?.price_cents ?? 0,
                         isBase: true,
-                        active_promo_id: gyroBarItem?.active_promo_id,
+                        active_promo_id: cateringPrimaryItem?.active_promo_id,
                     },
-                    ...cateringAddOns.map(item => ({
-                        id: item.base_item_id.toString(),
-                        name: item.name,
-                        priceCents: item.price_cents ?? 0,
-                    })),
                 ]}
-                ruleGroups={cateringRuleGroups}
+                ruleGroups={sortedRules.map(rule => ({
+                    ruleId: rule.rule_id!,
+                    options: buildRuleOptions(rule, allMenuItems),
+                }))}
                 className="mt-4 rounded-lg bg-white p-4 shadow-sm"
             />
 
-
             <ConditionalRenderer whenMediaQuery="(max-width: 768px)">
-
-
-
                 <GuestCountField
                     fieldClassName="form-input"
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     sliderClassName="zestia-slider flex-[3]"
-                    min={minGuests}
+                    min={minPeople}
                     step={10}
                     max={750}
                 />
             </ConditionalRenderer>
 
             <ConditionalRenderer whenMediaQuery="(min-width: 768px)">
-
                 <DiscreteNumberField
                     fieldId="guestCount"
                     fieldClassName="form-input"
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     disabled={false}
-                    min={minGuests}
+                    min={minPeople}
                     step={10}
                     max={750}
                 />
             </ConditionalRenderer>
-
-
 
             <SectionLabel
                 label="Fulfillment"
@@ -404,12 +342,9 @@ function CateringForm() {
                     { label: "Pickup", value: "pickup", disabled: true },
                 ]}
                 initialValue={["pickup"]}
-
             />
 
-
             <ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "pickup"}>
-
                 {locations.length > 0 && (
                     <ClickableField
                         key="pickupLocation"
@@ -438,7 +373,7 @@ function CateringForm() {
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     disabled={false}
-                    minimumNoticeHours={CATERING_MIN_NOTICE_HOURS}
+                    minimumNoticeHours={noticeHours}
                     minDate={new Date()}
                     dateInitialValue={defaultDate}
                     timeInitialValue={defaultTime}
@@ -452,7 +387,6 @@ function CateringForm() {
                         return { min: open ?? undefined, max: close ?? undefined }
                     }}
                 />
-
             </ConditionalRenderer>
 
             {/* TODO: wire delivery path — add "Delivery" option to fulfillmentOption above,
@@ -465,12 +399,11 @@ function CateringForm() {
                     fieldLabelClassName="form-default-label"
                     fieldErrorClassName="form-error"
                     disabled={false}
-                    minimumNoticeHours={CATERING_MIN_NOTICE_HOURS}
+                    minimumNoticeHours={noticeHours}
                     minDate={new Date()}
                     initialValue={{ date: defaultDate, time: defaultTime }}
                 />
             </ConditionalRenderer>
-
 
             <ConditionalRenderer whenFormVal={v => v.fulfillmentOption === "delivery"}>
                 <LocationField
@@ -481,13 +414,10 @@ function CateringForm() {
                     fieldErrorClassName="form-error"
                     disabled={false}
                 />
-
             </ConditionalRenderer>
-
 
             <SectionLabel label="About you" className="form-section-label" />
 
-            {/*flex row for name so they're side by side */}
             <NameFields
                 fieldClassName="form-input"
                 fieldLabelClassName="form-default-label"
@@ -522,7 +452,6 @@ function CateringForm() {
                 required={false}
             />
 
-
             <CheckboxField
                 fieldId="tosConsent"
                 label="I agree to the Terms of Service and Privacy Policy"
@@ -535,7 +464,6 @@ function CateringForm() {
                 <br />
                 <a href="/terms#tos-consent" target="_blank" rel="noopener noreferrer" className="underline text-xs">View details</a>
             </CheckboxField>
-
 
             <CheckboxField
                 fieldId="smsConsent"
@@ -558,7 +486,6 @@ function CateringForm() {
                 </a>
             </CheckboxField>
 
-
             <div className="sticky w-full bottom-6 z-50 drop-shadow-xl">
                 <SubmitButton
                     label="Proceed to Payment"
@@ -572,22 +499,17 @@ function CateringForm() {
                 />
             </div>
 
-
         </DynamicFormShell>
-
     )
 }
 
 
 export default function Catering() {
-
-
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering_header.jpg" />
 
             <div className="space-y-8 pt-4 w-[90vw] mx-auto max-w-[800px]">
-
 
                 <div className="pt-8">
                     <Header
@@ -596,25 +518,21 @@ export default function Catering() {
                         title="Order Catering with Zestia"
                         subtitle="Place a catering order in minutes directly from our site!"
                     />
-
                 </div>
 
-
-
                 <DetailCard
-
                     header="What comes with a Zestia catering order?"
                     items={[
                         {
                             itemHeader: "Gyro Bar",
                             itemDescription:
-                                `The perfect way to feed a crowd. A self-serve 
+                                `The perfect way to feed a crowd. A self-serve
                                 station with everything you need!`
                         },
                         {
                             itemHeader: "Add-ons",
                             itemDescription:
-                                `Customize what comes with your gyro 
+                                `Customize what comes with your gyro
                                 bar to your heart's desire!`
                         },
                         {
@@ -626,11 +544,7 @@ export default function Catering() {
                 />
                 <CateringForm />
 
-
             </div>
-
-
-
 
         </div>
     )

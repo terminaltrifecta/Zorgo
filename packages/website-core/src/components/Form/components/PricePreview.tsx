@@ -22,7 +22,6 @@ interface PerPersonSummaryProps {
     items: SummaryItem[]
     ruleGroups?: RuleGroupPricing[]
     guestCountFieldId?: string
-    selectionsFieldId?: string
     className?: string
 }
 
@@ -76,18 +75,16 @@ export default function PerPersonSummary({
     items,
     ruleGroups = [],
     guestCountFieldId = "guestCount",
-    selectionsFieldId = "cateringItemOptions",
     className,
 }: PerPersonSummaryProps) {
     const values = useFormValues()
-    const selected = (values[selectionsFieldId] as string[] | undefined) ?? []
     const { value: rawGuestCount } = useField<string>(guestCountFieldId)
     const guestCount = Number(rawGuestCount) || 0
 
     const allPromotions = PromotionStore((s) => s.allPromotions)
 
     const activeItems = [
-        ...items.filter(i => i.isBase || selected.includes(i.id)),
+        ...items,
         ...selectedRuleItems(values, ruleGroups),
     ]
     const basePerPersonCents = activeItems.reduce((sum, i) => sum + i.priceCents, 0)

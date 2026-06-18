@@ -47,7 +47,9 @@
       "Bash(python3 *)",
       "Bash(git -C /home/casey/Documents/GitHub/Zorgo diff HEAD -- packages/zorgo/universal/ packages/website-core/ apps/restaurants/zestia/app/payment/)",
       "Bash(node *)",
-      "Bash(xargs -I{} git show {}:apps/restaurants/zestia/package.json)"
+      "Bash(xargs -I{} git show {}:apps/restaurants/zestia/package.json)",
+      "Bash(sed -i '9d' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)",
+      "Bash(sed -i '/^\\\\/\\\\/ known base item$/,/^$/{/^\\\\/\\\\/ known base item$/d; /^$/d}' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)"
     ],
     "deny": []
   },
