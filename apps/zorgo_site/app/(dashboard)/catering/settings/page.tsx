@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { LocationStore } from "@zorgo";
@@ -8,21 +8,12 @@ import CateringSettingsStore from "@/stores/slices/CateringSettingsStore";
 import {
     cateringFormSchema,
     deliveryFormSchema,
-    bulkFormSchema,
-    parseBulkInputs,
     type CateringFormValues,
     type DeliveryFormValues,
-    type BulkFormValues,
 } from "@/lib/catering/cateringSettingsSchemas";
-import {
-    sampleCurve,
-    approximateHeadcountAnchors,
-    formatCentsAsDollars,
-} from "@/lib/catering/logisticBulkDiscount";
+import { formatCentsAsDollars } from "@/lib/catering/logisticBulkDiscount";
 import { CateringConfigSection } from "../components/CateringConfigSection";
 import { DeliveryConfigSection } from "../components/DeliveryConfigSection";
-import { BulkDiscountConfigSection } from "../components/BulkDiscountConfigSection";
-import type { BulkDiscountChartPoint } from "../components/BulkDiscountCurveChart";
 import type { FranchiseFeatureConfig } from "@zorgo/universal/franchiseFeatureConfigs";
 
 function centsToDisplay(cents: number | null | undefined): string {
@@ -49,24 +40,6 @@ function initDeliveryForm(config: FranchiseFeatureConfig<"delivery"> | null): De
     };
 }
 
-function initBulkForm(config: FranchiseFeatureConfig<"catering_bulk_discount"> | null): BulkFormValues {
-    if (!config?.steepness || !config?.midpoint || !config?.maximum_percent_off) {
-        return { bulkEnabled: false, maxPctOff: "", nStart: "", nEnd: "", previewBasePriceDollars: "" };
-    }
-    const anchors = approximateHeadcountAnchors({
-        m: 1 - config.maximum_percent_off,
-        r: config.steepness,
-        t: config.midpoint,
-    });
-    return {
-        bulkEnabled: config.is_active ?? false,
-        maxPctOff: Math.round(config.maximum_percent_off * 100).toString(),
-        nStart: anchors?.nStart.toString() ?? "",
-        nEnd: anchors?.nEnd.toString() ?? "",
-        previewBasePriceDollars: "",
-    };
-}
-
 type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 export default function CateringSettingsPage() {
@@ -87,11 +60,6 @@ export default function CateringSettingsPage() {
     const [deliveryErrors, setDeliveryErrors] = useState<FieldErrors<DeliveryFormValues>>({});
     const [deliverySaving, setDeliverySaving] = useState(false);
 
-    const [bulkForm, setBulkForm] = useState<BulkFormValues>(initBulkForm(null));
-    const [bulkSaved, setBulkSaved] = useState<BulkFormValues>(initBulkForm(null));
-    const [bulkErrors, setBulkErrors] = useState<FieldErrors<BulkFormValues>>({});
-    const [bulkSaving, setBulkSaving] = useState(false);
-
     useEffect(() => {
         if (!franchiseId) return;
         store.loadAll(franchiseId).then((result) => {
@@ -101,34 +69,16 @@ export default function CateringSettingsPage() {
             }
             const catering = initCateringForm(result.data.catering);
             const delivery = initDeliveryForm(result.data.delivery);
-            const bulk = initBulkForm(result.data.bulk);
             setCateringForm(catering);
             setCateringSaved(catering);
             setDeliveryForm(delivery);
             setDeliverySaved(delivery);
-            setBulkForm(bulk);
-            setBulkSaved(bulk);
             setLoaded(true);
         });
     }, [franchiseId]);
 
     const cateringDirty = JSON.stringify(cateringForm) !== JSON.stringify(cateringSaved);
     const deliveryDirty = JSON.stringify(deliveryForm) !== JSON.stringify(deliverySaved);
-    const bulkDirty = JSON.stringify(bulkForm) !== JSON.stringify(bulkSaved);
-
-    const chartSeries = useMemo<BulkDiscountChartPoint[]>(() => {
-        if (!bulkForm.bulkEnabled) return [];
-        const parsed = parseBulkInputs(bulkForm);
-        if (!parsed.ok || !parsed.data.bulkEnabled) return [];
-        const { steepness, midpoint, maximum_percent_off, previewBaseCents, nStart, nEnd } = parsed.data;
-        return sampleCurve(
-            previewBaseCents,
-            { m: 1 - maximum_percent_off, r: steepness, t: midpoint },
-            1,
-            Math.max(nEnd * 1.5, 100),
-            Math.max(1, Math.floor((nEnd * 1.5) / 40)),
-        );
-    }, [bulkForm]);
 
     const handleCateringSave = async () => {
         if (!franchiseId) return;
@@ -168,36 +118,6 @@ export default function CateringSettingsPage() {
         if (op.ok) setDeliverySaved(deliveryForm);
     };
 
-    const handleBulkSave = async () => {
-        if (!franchiseId) return;
-        const result = bulkFormSchema.safeParse(bulkForm);
-        if (!result.success) {
-            const errs: FieldErrors<BulkFormValues> = {};
-            for (const issue of result.error.issues) {
-                const key = issue.path[0] as keyof BulkFormValues;
-                if (key) errs[key] = issue.message;
-            }
-            setBulkErrors(errs);
-            return;
-        }
-        setBulkErrors({});
-        setBulkSaving(true);
-        const data = result.data;
-        let op;
-        if (!data.bulkEnabled) {
-            op = await store.deleteBulkDiscount(franchiseId);
-        } else {
-            op = await store.upsertBulkDiscount(franchiseId, {
-                maximum_percent_off: data.maximum_percent_off,
-                steepness: data.steepness,
-                midpoint: data.midpoint,
-                is_active: true,
-            });
-        }
-        setBulkSaving(false);
-        if (op.ok) setBulkSaved(bulkForm);
-    };
-
     if (!franchiseId || !loaded) {
         return (
             <div className="w-full min-h-screen bg-primaryBg text-white flex items-center justify-center p-6">
@@ -224,7 +144,7 @@ export default function CateringSettingsPage() {
                     Catering settings
                 </h1>
                 <p className="text-white/60">
-                    Configure catering rules, delivery options, and volume discounting for this franchise.
+                    Configure catering rules and delivery options for this franchise.
                 </p>
             </div>
 
@@ -234,7 +154,7 @@ export default function CateringSettingsPage() {
                     setCateringForm((f) => ({ ...f, doesCater: v }));
                     if (franchiseId) await store.patchCateringDoesCater(franchiseId, v);
                 }}
-                notificationEmail={cateringForm.notificationEmail}
+                notificationEmail={(cateringForm.notificationEmail as string) ?? ""}
                 onNotificationEmailChange={(v) => setCateringForm((f) => ({ ...f, notificationEmail: v }))}
                 notificationEmailError={cateringErrors.notificationEmail}
                 minimumNoticeHours={cateringForm.noticeHours}
@@ -269,31 +189,6 @@ export default function CateringSettingsPage() {
                 onSave={handleDeliverySave}
                 saving={deliverySaving}
                 canSave={deliveryDirty}
-            />
-
-            <BulkDiscountConfigSection
-                bulkEnabled={bulkForm.bulkEnabled}
-                onBulkEnabledChange={async (v) => {
-                    setBulkForm((f) => ({ ...f, bulkEnabled: v }));
-                    if (franchiseId) await store.setBulkDiscountIsActive(franchiseId, v);
-                }}
-                maxPercentOff={bulkForm.maxPctOff}
-                onMaxPercentOffChange={(v) => setBulkForm((f) => ({ ...f, maxPctOff: v }))}
-                maxPercentOffError={bulkErrors.maxPctOff}
-                nStart={bulkForm.nStart}
-                onNStartChange={(v) => setBulkForm((f) => ({ ...f, nStart: v }))}
-                nStartError={bulkErrors.nStart}
-                nEnd={bulkForm.nEnd}
-                onNEndChange={(v) => setBulkForm((f) => ({ ...f, nEnd: v }))}
-                nEndError={bulkErrors.nEnd}
-                previewBasePriceDollars={bulkForm.previewBasePriceDollars}
-                onPreviewBasePriceDollarsChange={(v) => setBulkForm((f) => ({ ...f, previewBasePriceDollars: v }))}
-                previewBasePriceDollarsError={bulkErrors.previewBasePriceDollars}
-                chartSeries={chartSeries}
-                formatPriceCents={(cents) => `$${formatCentsAsDollars(cents)}`}
-                onSave={handleBulkSave}
-                saving={bulkSaving}
-                canSave={bulkDirty}
             />
         </div>
     );

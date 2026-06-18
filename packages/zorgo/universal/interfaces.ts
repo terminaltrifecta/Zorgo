@@ -540,6 +540,8 @@ export interface Promotion {
 	discount_target_type: "category" | "item" | "item_variant" | null;
 	discount_target_ids?: number[];
 	is_active: boolean;
+	/** When true, only applies to catering orders. Uses sigmoid bulk discount when min_purchase_quantity is set. */
+	is_catering_only?: boolean | null;
 }
 
 export interface PromotionScheduleDetails {

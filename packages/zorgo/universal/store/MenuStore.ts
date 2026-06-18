@@ -63,7 +63,6 @@ export interface MenuState {
 	franchiseId?: number;
 	franchiseCateringConfig: FranchiseFeatureConfig<"catering">;
 	franchiseDeliveryConfig: FranchiseFeatureConfig<"delivery">;
-	franchiseCateringBulkDiscounting: FranchiseFeatureConfig<"catering_bulk_discount">;
 	remoteMenuLastUpdated: () => Promise<Date>;
 
 	// functions
@@ -133,11 +132,6 @@ const MenuStore = create<MenuState>()(
 					delivery_fee_cents: null,
 					max_delivery_radius_miles: null,
 					cents_per_mile: null,
-				},
-				franchiseCateringBulkDiscounting: {
-					full_discount_at: null,
-					maximum_percent_off: null,
-					is_active: null,
 				},
 				visibilityPlatform: undefined,
 				visibilityMode: "editor",
@@ -370,11 +364,10 @@ const MenuStore = create<MenuState>()(
 					);
 					PromotionStore.setState({ activePromotions: nowActive });
 
-					const [menu, cateringConfig, deliveryConfig, bulkDiscountConfig] = await Promise.all([
+					const [menu, cateringConfig, deliveryConfig] = await Promise.all([
 						getMenu(supabase, franchiseId, exclusions),
-						getFranchiseFeatureConfig(supabase, franchiseId, "catering"),
-						getFranchiseFeatureConfig(supabase, franchiseId, "delivery"),
-						getFranchiseFeatureConfig(supabase, franchiseId, "catering_bulk_discount"),
+						getFranchiseFeatureConfig(franchiseId, "catering"),
+						getFranchiseFeatureConfig(franchiseId, "delivery"),
 					]);
 
 					const { items, categories, rules, components } = fitPromosToMenu(
@@ -390,7 +383,6 @@ const MenuStore = create<MenuState>()(
 							components,
 							franchiseCateringConfig: cateringConfig ?? {},
 							franchiseDeliveryConfig: deliveryConfig ?? {},
-							franchiseCateringBulkDiscounting: bulkDiscountConfig ?? {},
 						},
 						false,
 						"refreshLocalMenu",

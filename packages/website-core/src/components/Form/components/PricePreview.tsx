@@ -1,26 +1,21 @@
 // Form/components/PerPersonSummary.tsx
 import useFormValues from "../hooks/useFormValues"
 import useField from "../hooks/useField"
-import { bulkPrice } from "@zorgo/universal/utils"
-import React from "react"
+import { calculateBulkDiscount } from "@zorgo/universal/utils/priceUtils"
+import { PromotionStore } from "@zorgo/universal/store"
+import React, { useMemo } from "react"
 
 interface SummaryItem {
     id: string
     name: string
     priceCents: number
     isBase?: boolean
+    active_promo_id?: number
 }
 
 interface RuleGroupPricing {
     ruleId: number
     options: { value: string; label: string; upcharge: number }[]
-}
-
-interface BulkDiscount {
-    maximum_percent_off?: number | null
-    full_discount_at?: number | null
-    midpoint?: number | null
-    is_active?: boolean | null
 }
 
 interface PerPersonSummaryProps {
@@ -29,7 +24,6 @@ interface PerPersonSummaryProps {
     guestCountFieldId?: string
     selectionsFieldId?: string
     className?: string
-    bulkDiscount?: BulkDiscount
 }
 
 function selectedRuleItems(
@@ -84,12 +78,13 @@ export default function PerPersonSummary({
     guestCountFieldId = "guestCount",
     selectionsFieldId = "cateringItemOptions",
     className,
-    bulkDiscount,
 }: PerPersonSummaryProps) {
     const values = useFormValues()
     const selected = (values[selectionsFieldId] as string[] | undefined) ?? []
     const { value: rawGuestCount } = useField<string>(guestCountFieldId)
     const guestCount = Number(rawGuestCount) || 0
+
+    const allPromotions = PromotionStore((s) => s.allPromotions)
 
     const activeItems = [
         ...items.filter(i => i.isBase || selected.includes(i.id)),
@@ -97,18 +92,21 @@ export default function PerPersonSummary({
     ]
     const basePerPersonCents = activeItems.reduce((sum, i) => sum + i.priceCents, 0)
 
-    const perPersonCents =
-        bulkDiscount?.is_active &&
-            guestCount > 0 &&
-            bulkDiscount.maximum_percent_off != null &&
-            bulkDiscount.full_discount_at != null
-            ? Math.round(bulkPrice(
-                basePerPersonCents,
-                guestCount,
-                bulkDiscount.maximum_percent_off,
-                bulkDiscount.full_discount_at,
-            ))
-            : basePerPersonCents
+    const bulkPromo = useMemo(() => {
+        const baseItem = items.find(i => i.isBase)
+        if (!baseItem?.active_promo_id) return undefined
+        return allPromotions.find(p => p.id === baseItem.active_promo_id && p.min_purchase_quantity)
+    }, [items, allPromotions])
+
+    const perPersonCents = useMemo(() => {
+        if (!bulkPromo || guestCount <= 0) return basePerPersonCents
+        return Math.round(calculateBulkDiscount(
+            basePerPersonCents,
+            guestCount,
+            bulkPromo.discount_value / 100,
+            bulkPromo.min_purchase_quantity!,
+        ))
+    }, [bulkPromo, guestCount, basePerPersonCents])
 
     const totalCents = perPersonCents * guestCount
 

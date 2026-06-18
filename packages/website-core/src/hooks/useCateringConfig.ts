@@ -9,9 +9,6 @@ export function useCateringConfig() {
 	const franchiseDeliveryConfig = MenuStore(
 		(state) => state.franchiseDeliveryConfig,
 	);
-	const franchiseCateringBulkDiscounting = MenuStore(
-		(state) => state.franchiseCateringBulkDiscounting,
-	);
 
 	return {
 		minimum_notice_hours: franchiseCateringConfig.minimum_notice_hours,
@@ -23,9 +20,5 @@ export function useCateringConfig() {
 		delivery_fee_cents: franchiseDeliveryConfig.delivery_fee_cents,
 		max_delivery_radius_miles: franchiseDeliveryConfig.max_delivery_radius_miles,
 		cents_per_mile: franchiseDeliveryConfig.cents_per_mile,
-
-		maximum_percent_off: franchiseCateringBulkDiscounting.maximum_percent_off,
-		full_discount_at: franchiseCateringBulkDiscounting.full_discount_at,
-		is_active: franchiseCateringBulkDiscounting.is_active,
 	};
 }

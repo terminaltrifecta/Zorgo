@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "./utils";
 
 export const CateringConfig = z.object({
-  notification_email: z.string().email().nullish(),
+  notification_email: z.email().nullish(),
   minimum_notice_hours: z.number().int().nullish(),
   minimum_people_required: z.number().int().positive().nullish(),
   minimum_price: z.number().nonnegative().nullish(),
@@ -16,16 +17,9 @@ export const DeliveryConfig = z.object({
   cents_per_mile: z.number().int().nullish(),
 });
 
-export const BulkDiscountConfig = z.object({
-  full_discount_at: z.number().int().nullish(),
-  maximum_percent_off: z.number().nonnegative().nullish(),
-  is_active: z.boolean().nullish(),
-});
-
 export const franchiseFeatureConfigs = {
   catering: CateringConfig,
   delivery: DeliveryConfig,
-  catering_bulk_discount: BulkDiscountConfig,
 } as const;
 
 export type FranchiseFeatureId = keyof typeof franchiseFeatureConfigs;
@@ -34,7 +28,6 @@ export type FranchiseFeatureConfig<T extends FranchiseFeatureId> = z.infer<
 >;
 
 export async function getFranchiseFeatureConfig<T extends FranchiseFeatureId>(
-  supabase: SupabaseClient,
   franchiseId: number,
   feature: T,
 ): Promise<FranchiseFeatureConfig<T> | null> {
@@ -50,7 +43,6 @@ export async function getFranchiseFeatureConfig<T extends FranchiseFeatureId>(
 }
 
 export async function upsertFranchiseFeatureConfig<T extends FranchiseFeatureId>(
-  supabase: SupabaseClient,
   franchiseId: number,
   feature: T,
   config: FranchiseFeatureConfig<T>,
@@ -62,7 +54,6 @@ export async function upsertFranchiseFeatureConfig<T extends FranchiseFeatureId>
 }
 
 export async function deleteFranchiseFeatureConfig(
-  supabase: SupabaseClient,
   franchiseId: number,
   feature: FranchiseFeatureId,
 ): Promise<void> {

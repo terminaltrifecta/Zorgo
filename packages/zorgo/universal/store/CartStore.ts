@@ -160,6 +160,7 @@ const useCartStore = create<CartState>()(
 
 					set((state) => {
 						state.workingOrder.items.push(itemToAdd);
+						if (itemToAdd.is_catering) state.workingOrder.is_catering = true;
 						if (state.status !== "editing") state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();

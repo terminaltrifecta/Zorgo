@@ -1,38 +1,15 @@
 import {
-	Charge,
-	Component,
+	Ingredient,
 	Order,
 	OrderComponent,
 } from "../interfaces";
-
-/**
- * Returns true if the order is a catering order by checking if any items have **is_catering** set to true.
- * @param order
- */
-/**
- * Logistic (sigmoid) bulk discount — returns the discount fraction (0 → maximumPercentOff)
- * for a given guest count. Formula: max / (1 + e^(-steepness * (quantity - midpoint)))
- */
-export function bulkPrice(
-	price: number,
-	quantity: number,
-	maxPercentOff: number,
-	fullDiscountAt: number,  // quantity where discount ≈ 99% of max
-): number {
-	const m = fullDiscountAt / 2
-	const k = Math.log(99) / (fullDiscountAt - m)
-	const raw = 1 / (1 + Math.exp(-k * (quantity - m)))
-	const min = 1 / (1 + Math.exp(k * m))
-	const normalized = (raw - min) / (1 - min)
-	return price * (1 - maxPercentOff * normalized)
-}
-
 
 export function isCateringOrder(order: Order, cateringBaseItemIds: number[]): boolean {
 	return order.items.some(
 		(item) => item.base_item_id && cateringBaseItemIds.includes(item.base_item_id),
 	);
 }
+
 /**
  * Returns a breakdown of the order components, aggregated by component id. Primarily used for catering descriptions.
  * @param order - The order to break down (**must** be populated with components)
@@ -104,33 +81,33 @@ function formatOrderComponentWeight(
 		: formatImperialWeight(totalGrams);
 }
 
-function formatImperialWeight(grams: number): string {
-	const totalOunces = grams / GRAMS_PER_OUNCE;
+function r2(n: number): number {
+	return Math.round(n * 100) / 100;
+}
 
-	if (totalOunces < OUNCES_PER_POUND) {
-		return `${totalOunces} oz`;
-	}
+function formatImperialWeight(totalOunces: number): string {
+    if (totalOunces < OUNCES_PER_POUND) {
+        return `${r2(totalOunces)} oz`;
+    }
 
-	let pounds = Math.floor(totalOunces / OUNCES_PER_POUND);
-	let ounces = totalOunces - pounds * OUNCES_PER_POUND;
+    let pounds = Math.floor(totalOunces / OUNCES_PER_POUND);
+    let ounces = r2(totalOunces - pounds * OUNCES_PER_POUND);
 
-	if (ounces >= OUNCES_PER_POUND) {
-		pounds += 1;
-		ounces = 0;
-	}
+    if (ounces >= OUNCES_PER_POUND) {
+        pounds += 1;
+        ounces = 0;
+    }
 
-	return ounces === 0 ? `${pounds} lb` : `${pounds} lb ${ounces} oz`;
+    return ounces === 0 ? `${pounds} lb` : `${pounds} lb ${ounces} oz`;
 }
 
 function formatMetricWeight(grams: number): string {
-	const totalGrams = grams;
-
-	if (totalGrams < GRAMS_PER_KILOGRAM) {
-		return `${totalGrams} g`;
+	if (grams < GRAMS_PER_KILOGRAM) {
+		return `${r2(grams)} g`;
 	}
 
-	let kilograms = Math.floor(totalGrams / GRAMS_PER_KILOGRAM);
-	let remainingGrams = totalGrams - kilograms * GRAMS_PER_KILOGRAM;
+	let kilograms = Math.floor(grams / GRAMS_PER_KILOGRAM);
+	let remainingGrams = r2(grams - kilograms * GRAMS_PER_KILOGRAM);
 
 	if (remainingGrams >= GRAMS_PER_KILOGRAM) {
 		kilograms += 1;

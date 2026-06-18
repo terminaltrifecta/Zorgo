@@ -4,7 +4,7 @@ import Mission from "@/components/Mission"
 import { LocationStore } from "@zorgo/universal/store"
 import { useRouter } from "next/navigation"
 import { useRef, useEffect, useState } from "react"
-import { useCateringConfig, useLocation, useMenu } from "@zorgo-website-core";
+import { useLocation, useMenu } from "@zorgo-website-core";
 import { RuleSelection, Selection } from "@zorgo/universal/interfaces";
 
 import { GYRO_BAR_BASE_ITEM_ID, GYRO_BAR_PRICE_CENTS, GYRO_BAR_ITEM_ID, GYRO_BAR_CATEGORY_ID } from "@zorgo-website-core/src/hooks/useMenu";
@@ -162,14 +162,11 @@ function CateringForm() {
     // data population
     const {
         cateringAddOns,
-        cateringRuleGroups
+        cateringRuleGroups,
+        cateringPerPersonItems,
     } = useMenu()
 
-    const {
-        maximum_percent_off,
-        full_discount_at,
-        is_active
-    } = useCateringConfig()
+    const gyroBarItem = cateringPerPersonItems.find(i => i.base_item_id === GYRO_BAR_BASE_ITEM_ID)
 
     const { locations } = useLocation()
 
@@ -363,6 +360,7 @@ function CateringForm() {
                         name: "Gyro Bar",
                         priceCents: GYRO_BAR_PRICE_CENTS,
                         isBase: true,
+                        active_promo_id: gyroBarItem?.active_promo_id,
                     },
                     ...cateringAddOns.map(item => ({
                         id: item.base_item_id.toString(),
@@ -371,8 +369,6 @@ function CateringForm() {
                     })),
                 ]}
                 ruleGroups={cateringRuleGroups}
-
-                bulkDiscount={{ maximum_percent_off, full_discount_at, is_active }}
                 className="mt-4 rounded-lg bg-white p-4 shadow-sm"
             />
 
