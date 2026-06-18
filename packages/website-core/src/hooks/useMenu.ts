@@ -23,8 +23,6 @@ export function useMenu() {
 		return { ...item, price_cents: variant?.price ?? null }
 	}, [items])
 
-	// Add-ons: items in a catering category that aren't the primary per-person item.
-	// per_person=null means a flat catering add-on (not billed per-person by the primary item count).
 	const cateringAddOns = useMemo(() =>
 		items
 			.filter((item: MenuItem) => {
