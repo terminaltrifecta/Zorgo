@@ -15,7 +15,7 @@ import {
 } from "@headlessui/react";
 import { Loader2, MoreVertical, PlusIcon, Search, Settings, X } from "lucide-react";
 import type { Component } from "@zorgo";
-import { InventoryStore, useModalStore } from "@zorgo";
+import { InventoryStore } from "@zorgo";
 import { openScalingBehaviorModal } from "@/components/ModalMounter";
 
 /* -------------------------------------------------------------------------- */
@@ -56,8 +56,7 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
     return pool.filter((c) => !alreadyAdded.has(c.id));
   }, [allComponents, components, query]);
 
-  const showCreate =
-    query.trim().length > 0 && filteredComponents.length === 0;
+  const showCreate = query.trim().length > 0;
 
   const handleSelect = async (option: PickerOption | null) => {
     if (!option) return;
@@ -108,24 +107,13 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
       displayUnit: component.display_unit ?? "",
       servingWeight: component.serving_weight,
       onSave: ({ behavior, measurementType, displayUnit, servingWeight }) => {
-        const store = useModalStore.getState();
-        // At call time, ScalingBehaviorModal is still on the stack at index 0;
-        // index 1 is the parent modal (ItemVariantModal) whose workingData we update.
-        const parentVariant = store.getWorkingData(1) as { components?: Component[] } | undefined;
         const patch = {
           behavior: behavior ?? undefined,
           ...(measurementType !== undefined && { measurement_type: measurementType }),
           ...(displayUnit !== undefined && { display_unit: displayUnit }),
           ...(servingWeight !== undefined && { serving_weight: servingWeight }),
         };
-        if (parentVariant) {
-          const updatedComponents = (parentVariant.components ?? []).map((c) =>
-            c.id === component.id ? { ...c, ...patch } : c,
-          );
-          store.setWorkingData({ ...parentVariant, components: updatedComponents }, 1);
-        } else {
-          onChange(components.map((c) => (c.id === component.id ? { ...c, ...patch } : c)));
-        }
+        onChange(components.map((c) => (c.id === component.id ? { ...c, ...patch } : c)));
       },
     });
   };

@@ -12,6 +12,7 @@ export interface ScalingBehaviorModalProps {
 	measurementType?: "weight" | "count";
 	displayUnit?: string;
 	servingWeight?: number;
+	showScaling?: boolean;
 	onSave: (result: {
 		behavior: ScalingBehavior | null;
 		measurementType?: "weight" | "count";
@@ -31,7 +32,7 @@ function filterNumeric(value: string): string {
 	return dot === -1 ? cleaned : cleaned.slice(0, dot + 1) + cleaned.slice(dot + 1).replace(/\./g, "");
 }
 
-export function ScalingBehaviorModal({ behavior, label, measurementType, displayUnit, servingWeight, onSave }: ScalingBehaviorModalProps) {
+export function ScalingBehaviorModal({ behavior, label, measurementType, displayUnit, servingWeight, showScaling = true, onSave }: ScalingBehaviorModalProps) {
 	const goBack = useModalStore((state) => state.goBack);
 
 	const [threshold, setThreshold] = useState(String(behavior?.headcount_threshold ?? 1));
@@ -58,7 +59,7 @@ export function ScalingBehaviorModal({ behavior, label, measurementType, display
 
 	const handleSave = () => {
 		onSave({
-			behavior: enableScaling
+			behavior: showScaling && enableScaling
 				? {
 						headcount_threshold: parseFloat(threshold) || 0,
 						starting_amount: parseFloat(starting) || 0,
@@ -128,7 +129,7 @@ export function ScalingBehaviorModal({ behavior, label, measurementType, display
 				)}
 
 				{/* Scaling section */}
-				<div className="flex flex-col gap-4">
+				{showScaling && <div className="flex flex-col gap-4">
 					<div className="flex items-center justify-between">
 						<div className={SECTION_HEADER}>Scaling Behavior</div>
 						<label className="flex items-center gap-2 cursor-pointer select-none">
@@ -219,7 +220,7 @@ export function ScalingBehaviorModal({ behavior, label, measurementType, display
 							<p className={HINT}>Leave blank for no limit.</p>
 						</div>
 					</div>
-				</div>
+				</div>}
 			</div>
 		</ModalBase>
 	);

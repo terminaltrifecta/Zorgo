@@ -11,7 +11,7 @@ import {
 } from "@headlessui/react";
 import { MoreVertical, Settings, Trash, X } from "lucide-react";
 import type { Rule, RuleItem, RuleComponent, MenuItem as MenuItemType, ScalingBehavior } from "@zorgo";
-import { MenuStore, useModalStore } from "@zorgo";
+import { MenuStore, useModalStore, InventoryStore } from "@zorgo";
 import SelectionSearch from "./selectionSearch";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/ModalBase";
@@ -152,10 +152,20 @@ export function RuleModal({
 				? (workingRule!.items?.[index]?.name ?? "")
 				: (workingRule!.components?.[index]?.name ?? "");
 
+		const ruleComponent = type === "component" ? workingRule!.components?.[index] : null;
+		const fullComponent = ruleComponent
+			? InventoryStore.getState().components.find((c) => c.id === ruleComponent.component_id)
+			: null;
+
 		openScalingBehaviorModal({
 			behavior: currentBehavior,
 			label,
-			onSave: ({ behavior }) => {
+			...(fullComponent && {
+				measurementType: fullComponent.measurement_type ?? "count",
+				displayUnit: fullComponent.display_unit ?? "",
+				servingWeight: fullComponent.serving_weight,
+			}),
+			onSave: ({ behavior, measurementType, displayUnit, servingWeight }) => {
 				// ScalingBehaviorModal is still on the stack at this point (index 0).
 				// RuleModal is at index 1. We write directly to the store to update it.
 				const store = useModalStore.getState();
@@ -180,6 +190,14 @@ export function RuleModal({
 						},
 						1,
 					);
+					if (fullComponent && measurementType !== undefined) {
+						InventoryStore.getState().updateComponent({
+							...fullComponent,
+							measurement_type: measurementType,
+							display_unit: displayUnit,
+							serving_weight: servingWeight,
+						});
+					}
 				}
 			},
 		});
@@ -267,6 +285,22 @@ export function RuleModal({
 									setWorkingData({
 										...workingRule,
 										max_selection: parseInt(e.target.value) || 0,
+									})
+								}
+								className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+							/>
+						</div>
+						<div className="grid gap-2 flex-1">
+							<div className="text-white/60">Included Selections</div>
+							<Input
+								type="number"
+								min={0}
+								placeholder="0"
+								value={workingRule.included_quantity ?? 0}
+								onChange={(e) =>
+									setWorkingData({
+										...workingRule,
+										included_quantity: parseInt(e.target.value) || 0,
 									})
 								}
 								className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"

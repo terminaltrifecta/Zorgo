@@ -9,9 +9,10 @@ import {
     ComboboxOptions,
     Input,
 } from "@headlessui/react";
-import { ChevronDown, ArrowUp, RotateCcw, MapPin } from "lucide-react";
+import { ChevronDown, ArrowUp, RotateCcw, MapPin, Settings } from "lucide-react";
 import type { Component } from "@zorgo";
-import { useModalStore, InventoryStore, LocationStore, supabase, type ForecastItem } from "@zorgo";
+import { useModalStore, InventoryStore, LocationStore, MenuStore, supabase, type ForecastItem } from "@zorgo";
+import { openScalingBehaviorModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { UnitsManager } from "@/components/inventory/UnitsManager";
@@ -55,8 +56,32 @@ export function ComponentModal({ component }: { component?: Component }) {
     ) as Component | undefined;
 
 	const componentTypes = InventoryStore((state) => state.componentTypes);
+	const items = MenuStore((state) => state.items);
 	const [query, setQuery] = useState("");
+	const [rawServingsMap, setRawServingsMap] = useState<Record<number, string>>({});
 	const isNew = !component;
+
+	const usedInVariants = useMemo(() => {
+		if (isNew || !workingComponent) return [];
+		const result: Array<{ itemName: string; variantName: string; variantItemId: number; servings: number }> = [];
+		for (const item of items) {
+			for (const variant of item.variants ?? []) {
+				const comp = (variant.components ?? []).find((c) => c.id === workingComponent.id);
+				if (comp) result.push({ itemName: item.name, variantName: variant.name, variantItemId: variant.item_id, servings: comp.servings_per_item ?? 1 });
+			}
+		}
+		return result;
+	}, [isNew, workingComponent?.id, items]);
+
+	const measurementSummary = useMemo(() => {
+		if (!workingComponent) return "";
+		if (workingComponent.measurement_type === "weight") {
+			return workingComponent.serving_weight
+				? `Weight · ${workingComponent.serving_weight} oz/serving`
+				: "Weight · no weight set";
+		}
+		return workingComponent.display_unit ? `Count · ${workingComponent.display_unit}` : "Count · servings";
+	}, [workingComponent]);
 
 	// Initialize workingData when stack has no working data yet
 	useEffect(() => {
@@ -147,6 +172,28 @@ export function ComponentModal({ component }: { component?: Component }) {
 		goBack();
 	};
 
+	const handleServingsChange = async (variantItemId: number, rawValue: string) => {
+		const filtered = rawValue.replace(/[^0-9.]/g, "").replace(/(\.\d*)\..*/, "$1");
+		setRawServingsMap((prev) => ({ ...prev, [variantItemId]: filtered }));
+		const num = parseFloat(filtered);
+		if (isNaN(num) || num <= 0 || !workingComponent) return;
+		await supabase
+			.from("item_components")
+			.update({ servings_per_item: num })
+			.eq("item_id", variantItemId)
+			.eq("component_id", workingComponent.id);
+		const ms = MenuStore.getState();
+		const base = ms.items.find((i) => i.variants.some((v) => v.item_id === variantItemId));
+		if (base) {
+			const updatedVariants = base.variants.map((v) =>
+				v.item_id === variantItemId
+					? { ...v, components: (v.components ?? []).map((c) => c.id === workingComponent.id ? { ...c, servings_per_item: num } : c) }
+					: v,
+			);
+			ms.updateItem({ ...base, variants: updatedVariants });
+		}
+	};
+
     if (!workingComponent) return null;
 
 	return (
@@ -209,41 +256,39 @@ export function ComponentModal({ component }: { component?: Component }) {
 					</Combobox>
 				</div>
 
-				<div className="grid gap-2">
-					<div className={LABEL}>Measurement type</div>
-					<div className="grid grid-cols-2 gap-2">
-						{(["weight", "count"] as const).map((type) => (
-							<button
-								key={type}
-								type="button"
-								onClick={() => setWorkingData({ ...workingComponent, measurement_type: type })}
-								className={[
-									"rounded-xl border-2 py-3 text-sm font-medium capitalize transition-colors",
-									workingComponent.measurement_type === type
-										? "border-white bg-white text-primaryBg"
-										: "border-faintWhite bg-lighterBg text-white/60 hover:text-white",
-								].join(" ")}
-							>
-								{type}
-							</button>
-						))}
+				<div className={`flex items-center justify-between ${PANEL}`}>
+					<div>
+						<p className="font-medium text-white">Component Settings</p>
+						<p className="text-sm text-white/60">{measurementSummary}</p>
 					</div>
+					<button
+						type="button"
+						onClick={() =>
+							openScalingBehaviorModal({
+								behavior: null,
+								showScaling: false,
+								label: workingComponent.name || "Component",
+								measurementType: workingComponent.measurement_type ?? "count",
+								displayUnit: workingComponent.display_unit ?? "",
+								servingWeight: workingComponent.serving_weight,
+								onSave: ({ measurementType, displayUnit, servingWeight }) => {
+									const store = useModalStore.getState();
+									const parent = store.getWorkingData(1) as Component | undefined;
+									if (parent) {
+										store.setWorkingData(
+											{ ...parent, measurement_type: measurementType, display_unit: displayUnit, serving_weight: servingWeight },
+											1,
+										);
+									}
+								},
+							})
+						}
+						className="rounded-xl border border-faintWhite px-3 py-2 text-sm font-medium text-white/70 hover:text-white hover:bg-lighterBg transition-colors flex items-center gap-2 shrink-0"
+					>
+						<Settings className="w-4 h-4" />
+						Edit
+					</button>
 				</div>
-
-				{workingComponent.measurement_type === "count" && (
-					<div className="grid gap-2">
-						<div className={LABEL}>Display unit</div>
-						<input
-							type="text"
-							placeholder='e.g. "pieces", "skewers", "portions"'
-							value={workingComponent.display_unit ?? ""}
-							onChange={(e) =>
-								setWorkingData({ ...workingComponent, display_unit: e.target.value || undefined })
-							}
-							className={FIELD}
-						/>
-					</div>
-				)}
 
 				<div className={`flex items-center justify-between ${PANEL}`}>
 					<div>
@@ -294,6 +339,46 @@ export function ComponentModal({ component }: { component?: Component }) {
 							componentName={workingComponent.name}
 							franchiseId={Number(franchiseId)}
 						/>
+					</div>
+				)}
+
+				{usedInVariants.length > 0 && (
+					<div className="grid gap-3">
+						<div className={LABEL}>Used in variants</div>
+						<div className="grid gap-2">
+							{usedInVariants.map(({ itemName, variantName, variantItemId, servings }) => {
+								const sw = Number(workingComponent.measurement_type === "weight" ? (workingComponent.serving_weight ?? 0) : 0);
+								const rawStr = rawServingsMap[variantItemId];
+								const parsedRaw = rawStr !== undefined ? parseFloat(rawStr) : NaN;
+								const effectiveServings = !isNaN(parsedRaw) ? parsedRaw : servings;
+								const unitLabel =
+									workingComponent.measurement_type === "weight"
+										? (() => {
+												const total = sw * effectiveServings;
+												return `${Number.isInteger(total) ? total : total.toFixed(1)} oz`;
+											})()
+										: (workingComponent.display_unit || "servings");
+								return (
+									<div key={variantItemId} className="flex items-center gap-3 rounded-xl bg-lighterBg/60 px-4 py-3">
+										<div className="flex-1 min-w-0">
+											<p className="text-white font-medium truncate">
+												{variantName} {itemName}
+											</p>
+										</div>
+										<div className="flex items-center gap-2 shrink-0">
+											<input
+												type="text"
+												inputMode="decimal"
+												value={rawServingsMap[variantItemId] ?? String(servings)}
+												onChange={(e) => handleServingsChange(variantItemId, e.target.value)}
+												className="w-20 rounded-lg bg-primaryBg border-2 border-transparent p-2 text-white text-center outline-none focus:border-faintWhite transition-colors text-sm"
+											/>
+											<span className="text-sm text-white/50 min-w-12">{unitLabel}</span>
+										</div>
+									</div>
+								);
+							})}
+						</div>
 					</div>
 				)}
 			</div>
