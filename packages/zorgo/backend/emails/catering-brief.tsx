@@ -15,7 +15,15 @@ const STUB_ORDERS: Order[] = [
     tip: 900,
     type_id: 2,
     items: [
-      { item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active" },
+      {
+        item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active",
+        components: [
+          { id: 1, name: "Chicken", quantity_servings: 2, price_per_serving: 1000, measurement_type: "weight", serving_weight: 4 },
+          { id: 2, name: "Rice", quantity_servings: 2, price_per_serving: 1000, measurement_type: "weight", serving_weight: 2 },
+          { id: 3, name: "Chips", quantity_servings: 2, price_per_serving: 1000, measurement_type: "units", serving_weight: 2 },
+          { id: 4, name: "Salsa", quantity_servings: 2, price_per_serving: 1000, measurement_type: "units", display_unit: "Cups", serving_weight: 2 },
+        ],
+      },
       { item_id: "2", name: "Chips & Salsa", quantity: 5, per_person: false, status: "active" },
     ],
   },
@@ -30,7 +38,14 @@ const STUB_ORDERS: Order[] = [
     tip: 480,
     type_id: 1,
     items: [
-      { item_id: "3", name: "Burrito Box", quantity: 15, per_person: true, status: "active" },
+      {
+        item_id: "3", name: "Burrito Box", quantity: 15, per_person: true, status: "active",
+        components: [
+          { id: 5, name: "Beef", quantity_servings: 1, price_per_serving: 1200, measurement_type: "weight", serving_weight: 6 },
+          { id: 6, name: "Beans", quantity_servings: 1, price_per_serving: 600, measurement_type: "weight", serving_weight: 3 },
+          { id: 7, name: "Cheese", quantity_servings: 1, price_per_serving: 400, measurement_type: "weight", serving_weight: 2 },
+        ],
+      },
     ],
   },
 ] as unknown as Order[]

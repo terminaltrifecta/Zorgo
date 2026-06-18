@@ -261,7 +261,9 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 
                     <div className="grid gap-2">
                         <div className="text-white/60">
-                            What are the details for this promotion's discount?
+                            {workingPromotion.is_catering_only && workingPromotion.min_purchase_quantity
+                                ? `Best Promotion Value (At ${workingPromotion.min_purchase_quantity} guests)`
+                                : "What are the details for this promotion's discount?"}
                         </div>
                         <div className="flex items-center gap-2">
                             <Input
@@ -284,6 +286,28 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
                             </span>
                         </div>
                     </div>
+
+                    {workingPromotion.is_catering_only && (
+                        <div className="grid gap-2">
+                            <div className="text-white/60">Bulk Discount — At what guest count should the best value kick in?</div>
+                            <div className="flex items-center gap-2">
+                                <Input
+                                    placeholder="100"
+                                    onChange={(e) =>
+                                        setWorkingData({
+                                            ...workingPromotion,
+                                            min_purchase_quantity:
+                                                parseInt(e.target.value) || null,
+                                        })
+                                    }
+                                    value={workingPromotion.min_purchase_quantity ?? ""}
+                                    type="number"
+                                    className="w-24 rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+                                />
+                                <span className="text-white/60">guests</span>
+                            </div>
+                        </div>
+                    )}
 
                     <div className="grid gap-2">
 						<div className="text-white/60">What does this apply to?</div>
@@ -454,6 +478,34 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
                             />
                         </Switch>
                         <div className="text-white/60">Code Required?</div>
+                    </div>
+
+                    <div className="flex gap-4 items-center">
+                        <Switch
+                            checked={!!workingPromotion.is_catering_only}
+                            onChange={(checked) =>
+                                setWorkingData({
+                                    ...workingPromotion,
+                                    is_catering_only: checked,
+                                })
+                            }
+                            className={twMerge(
+                                "relative inline-flex h-7 w-12 items-center rounded-full transition-colors border border-white/10",
+                                workingPromotion.is_catering_only
+                                    ? "bg-white/20"
+                                    : "bg-lighterBg/60",
+                            )}
+                        >
+                            <span
+                                className={twMerge(
+                                    "inline-block h-5 w-5 transform rounded-full transition-transform",
+                                    workingPromotion.is_catering_only
+                                        ? "translate-x-6 bg-white"
+                                        : "translate-x-1 bg-white/60",
+                                )}
+                            />
+                        </Switch>
+                        <div className="text-white/60">Catering Orders Only?</div>
                     </div>
 
                     {!workingPromotion.is_automatic && (
@@ -819,6 +871,7 @@ function createDefaultPromotion(franchiseId?: number): Promotion {
         },
         is_automatic: true,
         is_active: true,
+        is_catering_only: false,
         franchise_id: franchiseId,
         location_id: null,
         promo_code: null,

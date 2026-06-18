@@ -4,15 +4,12 @@ import { LocationStore } from "@zorgo";
 import {
     getFranchiseFeatureConfig,
     upsertFranchiseFeatureConfig,
-    deleteFranchiseFeatureConfig,
     type FranchiseFeatureConfig,
 } from "@zorgo/universal/franchiseFeatureConfigs";
-import { solveMidpointAndSteepness } from "@/lib/catering/logisticBulkDiscount";
 
 export type CateringSettingsLoadData = {
     catering: FranchiseFeatureConfig<"catering"> | null;
     delivery: FranchiseFeatureConfig<"delivery"> | null;
-    bulk: FranchiseFeatureConfig<"catering_bulk_discount"> | null;
 };
 
 export type CateringSettingsOpResult =
@@ -26,7 +23,6 @@ export type ToggleConfigResult =
 interface CateringSettingsState {
     cateringConfig: FranchiseFeatureConfig<"catering"> | null;
     deliveryConfig: FranchiseFeatureConfig<"delivery"> | null;
-    bulkConfig: FranchiseFeatureConfig<"catering_bulk_discount"> | null;
 
     loadAll: (
         franchiseId: number,
@@ -44,13 +40,6 @@ interface CateringSettingsState {
         payload: FranchiseFeatureConfig<"delivery">,
     ) => Promise<CateringSettingsOpResult>;
 
-    upsertBulkDiscount: (
-        franchiseId: number,
-        payload: FranchiseFeatureConfig<"catering_bulk_discount">,
-    ) => Promise<CateringSettingsOpResult>;
-
-    deleteBulkDiscount: (franchiseId: number) => Promise<CateringSettingsOpResult>;
-
     patchCateringDoesCater: (
         franchiseId: number,
         doesCater: boolean,
@@ -60,43 +49,24 @@ interface CateringSettingsState {
         franchiseId: number,
         doesDeliver: boolean,
     ) => Promise<ToggleConfigResult>;
-
-    setBulkDiscountIsActive: (
-        franchiseId: number,
-        isActive: boolean,
-    ) => Promise<ToggleConfigResult>;
-}
-
-function getDefaultBulkInsertValues() {
-    const maximum_percent_off = 0.25;
-    const solved = solveMidpointAndSteepness({
-        m: 1 - maximum_percent_off,
-        nStart: 20,
-        nEnd: 80,
-    });
-    if (!solved) return null;
-    return { maximum_percent_off, steepness: solved.r, midpoint: Math.round(solved.t) };
 }
 
 const CateringSettingsStore = create<CateringSettingsState>()(
     immer((_set, get) => ({
         cateringConfig: null,
         deliveryConfig: null,
-        bulkConfig: null,
 
         loadAll: async (franchiseId) => {
             try {
-                const [catering, delivery, bulk] = await Promise.all([
+                const [catering, delivery] = await Promise.all([
                     getFranchiseFeatureConfig(franchiseId, "catering"),
                     getFranchiseFeatureConfig(franchiseId, "delivery"),
-                    getFranchiseFeatureConfig(franchiseId, "catering_bulk_discount"),
                 ]);
                 _set((draft) => {
                     draft.cateringConfig = catering;
                     draft.deliveryConfig = delivery;
-                    draft.bulkConfig = bulk;
                 });
-                return { ok: true as const, data: { catering, delivery, bulk } };
+                return { ok: true as const, data: { catering, delivery } };
             } catch (e) {
                 return { ok: false as const, error: String(e) };
             }
@@ -116,26 +86,6 @@ const CateringSettingsStore = create<CateringSettingsState>()(
             try {
                 await upsertFranchiseFeatureConfig(franchiseId, "delivery", payload);
                 _set((d) => { d.deliveryConfig = payload; });
-                return { ok: true };
-            } catch (e) {
-                return { ok: false, error: String(e) };
-            }
-        },
-
-        upsertBulkDiscount: async (franchiseId, payload) => {
-            try {
-                await upsertFranchiseFeatureConfig(franchiseId, "catering_bulk_discount", payload);
-                _set((d) => { d.bulkConfig = payload; });
-                return { ok: true };
-            } catch (e) {
-                return { ok: false, error: String(e) };
-            }
-        },
-
-        deleteBulkDiscount: async (franchiseId) => {
-            try {
-                await deleteFranchiseFeatureConfig(franchiseId, "catering_bulk_discount");
-                _set((d) => { d.bulkConfig = null; });
                 return { ok: true };
             } catch (e) {
                 return { ok: false, error: String(e) };
@@ -172,31 +122,6 @@ const CateringSettingsStore = create<CateringSettingsState>()(
             try {
                 await upsertFranchiseFeatureConfig(franchiseId, "delivery", merged);
                 _set((d) => { d.deliveryConfig = merged; });
-                return { ok: true, mode: isInsert ? "inserted_defaults" : "updated" };
-            } catch (e) {
-                return { ok: false, error: String(e) };
-            }
-        },
-
-        setBulkDiscountIsActive: async (franchiseId, isActive) => {
-            const current = get().bulkConfig;
-            if (!isActive && !current) return { ok: true, mode: "noop" };
-
-            let config: FranchiseFeatureConfig<"catering_bulk_discount">;
-            let isInsert = false;
-
-            if (!current) {
-                const defaults = getDefaultBulkInsertValues();
-                if (!defaults) return { ok: false, error: "Could not build default volume discount settings." };
-                config = { ...defaults, is_active: true };
-                isInsert = true;
-            } else {
-                config = { ...current, is_active: isActive };
-            }
-
-            try {
-                await upsertFranchiseFeatureConfig(franchiseId, "catering_bulk_discount", config);
-                _set((d) => { d.bulkConfig = config; });
                 return { ok: true, mode: isInsert ? "inserted_defaults" : "updated" };
             } catch (e) {
                 return { ok: false, error: String(e) };

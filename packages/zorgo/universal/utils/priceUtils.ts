@@ -2,6 +2,25 @@ import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
 import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
 import { getOrderMethod } from "./orderUtils";
 
+/**
+ * Sigmoid bulk discount — returns the discounted price for a given quantity.
+ * Formula: max / (1 + e^(-steepness * (quantity - midpoint)))
+ * At fullDiscountAt, the discount is ~99% of maxPercentOff.
+ */
+export function calculateBulkDiscount(
+	price: number,
+	quantity: number,
+	maxPercentOff: number,
+	fullDiscountAt: number,
+): number {
+	const m = fullDiscountAt / 2;
+	const k = Math.log(99) / (fullDiscountAt - m);
+	const raw = 1 / (1 + Math.exp(-k * (quantity - m)));
+	const min = 1 / (1 + Math.exp(k * m));
+	const normalized = (raw - min) / (1 - min);
+	return price * (1 - maxPercentOff * normalized);
+}
+
 export interface AppliedItemPromotionDiscount {
 	itemIndex: number;
 	itemId: number;
@@ -229,6 +248,10 @@ export function calculatePromoDiscount(
 		}
 	}
 
+	// Catering-only gate
+	const orderIsCatering = order.is_catering || order.items.some((i) => i.is_catering);
+	if (promo.is_catering_only && !orderIsCatering) return 0;
+
 	// 2. Validate Order-Level Minimums
 	const cartSubtotal = calculateOrderSubtotal({ order });
 	if (promo.min_purchase_amount && cartSubtotal < promo.min_purchase_amount)
@@ -238,10 +261,9 @@ export function calculatePromoDiscount(
 		(sum, item) => sum + item.quantity,
 		0,
 	);
-	if (
-		promo.min_purchase_quantity &&
-		cartQuantity < promo.min_purchase_quantity
-	) {
+	// Catering bulk discount promos use sigmoid across all quantities — skip hard gate
+	const isBulkDiscount = promo.is_catering_only && promo.min_purchase_quantity;
+	if (!isBulkDiscount && promo.min_purchase_quantity && cartQuantity < promo.min_purchase_quantity) {
 		return 0;
 	}
 
@@ -274,7 +296,17 @@ export function calculatePromoDiscount(
 
 	// 3. Calculate Discount Value
 	let discount = 0;
-	if (promo.promotion_type_id === 1) {
+	if (isBulkDiscount && promo.promotion_type_id === 1) {
+		// Catering bulk discount: sigmoid curve where min_purchase_quantity is the fullDiscountAt param
+		const eligibleQuantity = eligibleItems.reduce((sum, item) => sum + item.quantity, 0);
+		const discountedTotal = calculateBulkDiscount(
+			targetSubtotal,
+			eligibleQuantity,
+			promo.discount_value / 100,
+			promo.min_purchase_quantity!,
+		);
+		discount = targetSubtotal - discountedTotal;
+	} else if (promo.promotion_type_id === 1) {
 		// Percent Off
 		discount = targetSubtotal * (promo.discount_value / 100);
 	} else if (promo.promotion_type_id === 2) {

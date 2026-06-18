@@ -104,7 +104,17 @@ export function fitPromosToMenu(
 	};
 
 	const items = menu.items.map((item) => {
-		let itemPromoId: number | undefined;
+		// Bulk discount promos (quantity-dependent sigmoid) attach to the item but never set a fixed display_price
+		const bulkPromo = activePromotions.find((promo) => {
+			if (!promo.is_active || promo.id == null || !promo.discount_target_ids?.length || !promo.min_purchase_quantity) return false;
+			const targets = promo.discount_target_ids;
+			return (
+				(promo.discount_target_type === "category" && targets.includes(item.category_id)) ||
+				(promo.discount_target_type === "item" && targets.includes(item.base_item_id))
+			);
+		});
+
+		let itemPromoId: number | undefined = bulkPromo?.id;
 
 		const variants = item.variants.map((variant) => {
 			let bestPromo: Promotion | undefined;
@@ -115,7 +125,8 @@ export function fitPromosToMenu(
 					!promo.is_active ||
 					promo.id == null ||
 					!promo.discount_target_ids?.length ||
-					promo.min_purchase_amount  // order-level threshold — shown via modal, not baked into menu price
+					promo.min_purchase_amount ||   // order-level threshold — shown via modal, not baked into menu price
+					promo.min_purchase_quantity    // quantity-dependent — handled above, no fixed display_price
 				) {
 					continue;
 				}

@@ -107,7 +107,7 @@ export function CateringEmailLayout({
 
 export function EmailProse({ paragraphs }: { paragraphs: (string | React.ReactNode)[] }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" style={{ marginBottom: 24 }}>
       {paragraphs.map((p, i) => (
         <Text key={i} className="m-0 text-base text-stone-600 leading-relaxed">
           {p}
@@ -128,7 +128,7 @@ interface EmailSectionProps {
 
 export function EmailSection({ label, children }: EmailSectionProps) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" style={{ marginBottom: 24 }}>
       <Text className="m-0 text-xs font-bold tracking-widest uppercase text-stone-400">
         {label}
       </Text>
@@ -151,10 +151,11 @@ export function EmailSection({ label, children }: EmailSectionProps) {
 interface EmailRowProps {
   label: string
   value: React.ReactNode
+  note?: string
   last?: boolean
 }
 
-export function EmailRow({ label, value, last = false }: EmailRowProps) {
+export function EmailRow({ label, value, note, last = false }: EmailRowProps) {
   const border = last ? undefined : { borderBottom: "1px solid #e7e5e4" }
   return (
     <tr>
@@ -165,6 +166,9 @@ export function EmailRow({ label, value, last = false }: EmailRowProps) {
       </td>
       <td className="px-4 py-3" style={border}>
         <Text className="m-0 text-sm text-stone-900">{value || "—"}</Text>
+        {note ? (
+          <Text className="m-0 mt-1 text-xs text-stone-400 italic">{note}</Text>
+        ) : null}
       </td>
     </tr>
   )
@@ -177,20 +181,16 @@ interface EmailHighlightRowProps {
 }
 
 export function EmailHighlightRow({ label, value, variant = "success" }: EmailHighlightRowProps) {
-  const isSuccess = variant === "success"
-  const bg = isSuccess ? "#f0fdf4" : "#fafaf9"
-  const labelColor = isSuccess ? "#15803d" : "#78716c"
-  const valueColor = isSuccess ? "#16a34a" : "#1c1917"
-
+  const muted = variant === "neutral"
   return (
-    <tr>
-      <td width="30%" className="px-4 py-4" style={{ backgroundColor: bg }}>
-        <Text className="m-0 text-xs font-bold tracking-wide uppercase" style={{ color: labelColor }}>
+    <tr style={{ borderTop: "2px solid #e7e5e4" }}>
+      <td width="30%" className="px-4 py-4 bg-stone-50">
+        <Text className="m-0 text-xs font-bold tracking-wide uppercase" style={{ color: muted ? "#a8a29e" : "#57534e" }}>
           {label}
         </Text>
       </td>
-      <td align="right" className="px-4 py-4" style={{ backgroundColor: bg }}>
-        <Text className="m-0 text-lg font-bold" style={{ color: valueColor }}>{value}</Text>
+      <td align="right" className="px-4 py-4">
+        <Text className="m-0 text-lg font-bold" style={{ color: muted ? "#78716c" : "#1c1917" }}>{value}</Text>
       </td>
     </tr>
   )
@@ -236,7 +236,7 @@ export function EmailInvoiceRow({ label, amount, accent = false, last = false }:
 
 export function EmailComponentBreakdown({ components }: { components: OrderComponent[] }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" style={{ marginBottom: 24 }}>
       <Text className="m-0 text-xs font-bold tracking-widest uppercase text-stone-400">
         Component Breakdown
       </Text>
@@ -319,7 +319,7 @@ export function EmailCta({ label, href, color }: EmailCtaProps) {
 
 export function EmailBadge({ label }: { label: string }) {
   return (
-    <span className="inline-block text-xs font-bold tracking-widest uppercase bg-green-50 text-green-600 px-4 py-2 rounded-full">
+    <span className="inline-block text-xs font-bold tracking-widest uppercase bg-green-50 text-green-600 px-4 py-2 rounded-full" style={{ marginBottom: 16 }}>
       {label}
     </span>
   )

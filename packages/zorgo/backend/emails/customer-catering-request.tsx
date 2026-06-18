@@ -12,7 +12,15 @@ const STUB_ORDER: Order = {
   tip: 900,
   discount: null,
   items: [
-    { item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active" },
+    {
+      item_id: "1", name: "Taco Platter", quantity: 20, per_person: true, status: "active", comments: "No shellfish, one guest has a nut allergy",
+      components: [
+        { id: 1, name: "Chicken", quantity_servings: 2, price_per_serving: 1000, measurement_type: "weight", serving_weight: 4 },
+        { id: 2, name: "Rice", quantity_servings: 2, price_per_serving: 1000, measurement_type: "weight", serving_weight: 2 },
+        { id: 3, name: "Chips", quantity_servings: 2, price_per_serving: 1000, measurement_type: "units", serving_weight: 2 },
+        { id: 4, name: "Salsa", quantity_servings: 2, price_per_serving: 1000, measurement_type: "units", display_unit: "Cups", serving_weight: 2 },
+      ],
+    },
     { item_id: "2", name: "Chips & Salsa", quantity: 5, per_person: false, status: "active" },
   ],
 } as unknown as Order
@@ -86,6 +94,7 @@ export function CustomerCateringRequestEmail({
             key={item.item_id ?? i}
             label={item.name}
             value={`${item.quantity} serving${item.quantity !== 1 ? "s" : ""}`}
+            note={item.comments || undefined}
             last={i === menuItems.length - 1}
           />
         ))}

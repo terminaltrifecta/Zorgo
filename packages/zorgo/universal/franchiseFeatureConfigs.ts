@@ -17,16 +17,9 @@ export const DeliveryConfig = z.object({
   cents_per_mile: z.number().int().nullish(),
 });
 
-export const BulkDiscountConfig = z.object({
-  full_discount_at: z.number().int().nullish(),
-  maximum_percent_off: z.number().nonnegative().nullish(),
-  is_active: z.boolean().nullish(),
-});
-
 export const franchiseFeatureConfigs = {
   catering: CateringConfig,
   delivery: DeliveryConfig,
-  catering_bulk_discount: BulkDiscountConfig,
 } as const;
 
 export type FranchiseFeatureId = keyof typeof franchiseFeatureConfigs;

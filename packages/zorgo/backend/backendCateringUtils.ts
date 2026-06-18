@@ -26,7 +26,7 @@ export async function sendCateringOrderEmails(
     .eq("franchise_id", franchise.franchise_id)
     .single();
 
-  const cateringConfig = await getFranchiseFeatureConfig(supabase, franchise.franchise_id, "catering")
+  const cateringConfig = await getFranchiseFeatureConfig(franchise.franchise_id, "catering")
   const notificationEmail = cateringConfig?.notification_email ?? null
   const franchiseName = franchise?.name ?? "Restaurant"
   const primaryColor = branding?.primary_color ?? "#1c1917"
