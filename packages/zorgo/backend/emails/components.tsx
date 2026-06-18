@@ -1,11 +1,13 @@
 import * as React from "react";
 import {
 	Body,
+	Column,
 	Container,
 	Head,
 	Html,
 	Link,
 	Preview,
+	Row,
 	Section,
 	Tailwind,
 	Text,
@@ -96,7 +98,11 @@ export function CateringEmailLayout({
 
 						{/* Body sections rendered with consistent top padding */}
 						<Section className="px-10 pt-8">
-							{children}
+							<Row>
+								<Column>
+									{children}
+								</Column>
+							</Row>
 						</Section>
 
 						<Section className="h-8" />
@@ -129,13 +135,15 @@ export function EmailProse({
 	paragraphs: (string | React.ReactNode)[];
 }) {
 	return (
-		<div className="flex flex-col gap-2 mb-6">
-			{paragraphs.map((p, i) => (
-				<Text key={i} className="m-0 text-base text-stone-600 leading-relaxed">
-					{p}
-				</Text>
-			))}
-		</div>
+		<Row>
+			<Column className="mb-6">
+				{paragraphs.map((p, i) => (
+					<Text key={i} className="mt-0 mb-3 text-base text-stone-600 leading-relaxed">
+						{p}
+					</Text>
+				))}
+			</Column>
+		</Row>
 	);
 }
 
@@ -150,22 +158,30 @@ interface EmailSectionProps {
 
 export function EmailSection({ label, children }: EmailSectionProps) {
 	return (
-		<div className="flex flex-col gap-2 mb-6">
-			<Text className="m-0 text-xs font-bold tracking-widest uppercase text-stone-400">
-				{label}
-			</Text>
-			<table
-				width="100%"
-				cellPadding={0}
-				cellSpacing={0}
-				style={{
-					border: "1px solid #e7e5e4",
-					borderRadius: 8,
-					overflow: "hidden",
-				}}>
-				<tbody>{children}</tbody>
-			</table>
-		</div>
+		<>
+			<Row>
+				<Column>
+					<Text className="mt-0 mb-2 text-xs font-bold tracking-widest uppercase text-stone-400">
+						{label}
+					</Text>
+				</Column>
+			</Row>
+			<Row className="mb-6">
+				<Column>
+					<table
+						width="100%"
+						cellPadding={0}
+						cellSpacing={0}
+						style={{
+							border: "1px solid #e7e5e4",
+							borderRadius: 8,
+							overflow: "hidden",
+						}}>
+						<tbody>{children}</tbody>
+					</table>
+				</Column>
+			</Row>
+		</>
 	);
 }
 
@@ -278,10 +294,16 @@ export function EmailComponentBreakdown({
 	components: OrderComponent[];
 }) {
 	return (
-		<div className="flex flex-col gap-2 mb-6">
-			<Text className="m-0 text-xs font-bold tracking-widest uppercase text-stone-400">
-				Component Breakdown
-			</Text>
+		<>
+			<Row>
+				<Column>
+					<Text className="mt-0 mb-2 text-xs font-bold tracking-widest uppercase text-stone-400">
+						Component Breakdown
+					</Text>
+				</Column>
+			</Row>
+			<Row className="mb-6">
+			<Column>
 			<table
 				width="100%"
 				cellPadding={0}
@@ -336,7 +358,9 @@ export function EmailComponentBreakdown({
 					})}
 				</tbody>
 			</table>
-		</div>
+			</Column>
+			</Row>
+		</>
 	);
 }
 
