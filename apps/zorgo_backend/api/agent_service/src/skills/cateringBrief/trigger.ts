@@ -17,7 +17,7 @@ import type {
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const triggerConfig: SkillTriggerConfig = {
-	cron: "0 7 * * *",
+	cron: "0 * * * *",
 };
 
 const resend = new Resend(process.env.RESEND_API_KEY);
