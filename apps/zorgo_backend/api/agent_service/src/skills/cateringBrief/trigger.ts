@@ -87,7 +87,11 @@ async function handleCronDigest(
 		.select("order_id, locations!inner(franchise_id)")
 		.eq("locations.franchise_id", franchiseId)
 		.eq("is_catering", true)
-		.neq("order_status", ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED)
+		.in("order_status", [
+			ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID,
+			ORDER_STORE_CONSTANTS.ORDER_STATUS.PARTIALLY_PAID,
+			ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING,
+		])
 		.gte("time_requested", now.toISOString())
 		.lte("time_requested", windowEnd.toISOString())
 		.order("time_requested", { ascending: true });

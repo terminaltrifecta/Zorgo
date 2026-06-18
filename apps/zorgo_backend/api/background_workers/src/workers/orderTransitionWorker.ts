@@ -26,12 +26,18 @@ export async function registerOrderTransitionWorker() {
 
 async function handleOrderTransition(payload: OrderTransitionJob) {
 	if (payload.type === "confirmed_to_preparing") {
-		await supabase
+		const { data } = await supabase
 			.from("orders")
 			.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING })
 			.eq("order_id", payload.orderId)
-			.throwOnError();
+			.eq("order_status", ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID)
+			.select("order_id")
+			.maybeSingle();
 
-		console.log(`[ORDER_TRANSITION] Order ${payload.orderId} → PREPARING`);
+		if (data) {
+			console.log(`[ORDER_TRANSITION] Order ${payload.orderId} → PREPARING`);
+		} else {
+			console.warn(`[ORDER_TRANSITION] Order ${payload.orderId} skipped — not in PAID status`);
+		}
 	}
 }
