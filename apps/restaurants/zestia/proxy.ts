@@ -13,7 +13,7 @@ function spamQueryParams(search: string): boolean {
 }
 
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
     const { pathname, search } = request.nextUrl
 
     // Allow known valid paths regardless of query params
