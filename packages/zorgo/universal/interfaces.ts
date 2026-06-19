@@ -318,6 +318,7 @@ export interface RuleComponent {
 	upcharge_price: number;
 	description?: string | null;
 	behavior?: ScalingBehavior;
+	serving_weight?: number;
 }
 
 // Order Interfaces

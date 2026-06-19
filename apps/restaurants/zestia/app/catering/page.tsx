@@ -165,7 +165,7 @@ function CateringForm() {
     const router = useRouter()
 
     const { cateringAddOns, cateringPrimaryItem, allItems: allMenuItems } = useMenu()
-    const { locations } = useLocation()
+    const { locations, setSelectedLocation } = useLocation()
     const { addItem, setCustomer, setTimeRequested, setLocationId, setOrderType } = useCart()
     const { minimum_notice_hours, minimum_people_required } = useCateringConfig()
 
@@ -219,7 +219,11 @@ function CateringForm() {
                                 return { type, id, quantity: quantities[i]!, upcharge, name: ri?.name ?? "" } satisfies Selection
                             }
                             const rc = rule.components?.find(c => c.component_id === id)
-                            return { type, id, quantity: quantities[i]!, upcharge: rc?.upcharge_price ?? 0, name: rc?.name ?? "" } satisfies Selection
+                            const componentCount = selected.filter(s => s.startsWith("component::")).length
+                            const serving_weight = rc?.serving_weight != null
+                                ? rc.serving_weight / componentCount
+                                : undefined
+                            return { type, id, quantity: 1, upcharge: rc?.upcharge_price ?? 0, name: rc?.name ?? "", serving_weight } satisfies Selection
                         }),
                     }]
                 })
@@ -254,7 +258,10 @@ function CateringForm() {
         })
 
         setTimeRequested(timeRequested)
-        setLocationId(Number(values.pickupLocation))
+        const pickedLocationId = Number(values.pickupLocation)
+        setLocationId(pickedLocationId)
+        const pickedLocation = locations.find(l => l.location_id === pickedLocationId)
+        if (pickedLocation) setSelectedLocation(pickedLocation)
         setOrderType(2)
 
         router.push("/payment");
@@ -376,8 +383,8 @@ function CateringForm() {
                     fieldErrorClassName="form-error"
                     sliderClassName="zestia-slider flex-[3]"
                     min={minPeople}
-                    step={10}
-                    max={750}
+                    step={5}
+                    max={200}
                 />
             </ConditionalRenderer>
 
@@ -389,8 +396,8 @@ function CateringForm() {
                     fieldErrorClassName="form-error"
                     disabled={false}
                     min={minPeople}
-                    step={10}
-                    max={750}
+                    step={5}
+                    max={200}
                 />
             </ConditionalRenderer>
 

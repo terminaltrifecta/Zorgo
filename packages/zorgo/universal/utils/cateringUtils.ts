@@ -24,19 +24,25 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 				quantity_servings: component.quantity_servings * item.quantity,
 			}));
 
-			const fromSelections = (item.selections ?? []).flatMap((group) =>
-				group.selections
-					.filter((sel) => sel.type === "component" && sel.status !== "removed" && sel.quantity > 0)
-					.map((sel) => ({
-						id: sel.id,
-						name: sel.name,
-						component_type_id: sel.component_type_id ?? 0,
-						serving_weight: sel.serving_weight,
-						measurement_type: sel.measurement_type,
-						display_unit: sel.display_unit,
-						quantity_servings: sel.quantity * item.quantity,
-					})),
-			);
+			const fromSelections = (item.selections ?? []).flatMap((group) => {
+				const componentSels = group.selections.filter(
+					(sel) => sel.type === "component" && sel.status !== "removed" && sel.quantity > 0,
+				);
+				const componentCount = componentSels.length;
+				return componentSels.map((sel) => ({
+					id: sel.id,
+					name: sel.name,
+					component_type_id: sel.component_type_id ?? 0,
+					serving_weight: sel.serving_weight != null && componentCount > 1
+						? sel.serving_weight / componentCount
+						: sel.serving_weight,
+					measurement_type: sel.measurement_type,
+					display_unit: sel.display_unit,
+					quantity_servings: sel.serving_weight != null
+						? item.quantity
+						: sel.quantity * item.quantity,
+				}));
+			});
 
 			return [...base, ...fromSelections];
 		})
@@ -73,7 +79,7 @@ export function getComponentDisplayQuantity(
 		return formatOrderComponentWeight(component, system);
 	} else {
 		return (
-			component.quantity_servings + " " + (component.display_unit || "units")
+			parseFloat(component.quantity_servings.toPrecision(10)) + " " + (component.display_unit || "units")
 		);
 	}
 }

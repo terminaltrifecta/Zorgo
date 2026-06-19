@@ -590,7 +590,7 @@ async function getRules(
 		: null;
 
 	const ruleComponentsSelect = [
-		"component_id, upcharge_price, components(name, description)",
+		"component_id, upcharge_price, components(name, description, serving_weight)",
 		behaviorSelect,
 	].filter(Boolean).join(", ");
 
@@ -636,6 +636,7 @@ async function getRules(
 			upcharge_price: component.upcharge_price ?? 0,
 			name: component.components?.name ?? "",
 			description: component.components?.description ?? undefined,
+			serving_weight: component.components?.serving_weight ?? undefined,
 			...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
 		})),
 

@@ -150,7 +150,7 @@ function computeQuantityServings(
 		(itemQuantity - headcountThreshold) / stepInterval,
 	);
 	const total = startingAmount + steps * stepSize;
-	return Math.min(total, maximum) / itemQuantity;
+	return parseFloat((Math.min(total, maximum) / itemQuantity).toPrecision(10));
 }
 
 
