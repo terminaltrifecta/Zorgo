@@ -345,7 +345,7 @@ export function EmailComponentBreakdown({
 								</td>
 								<td align="right" className="px-4 py-3" style={border}>
 									<Text className="m-0 text-sm text-stone-500">
-										{c.quantity_servings}
+										{parseFloat(c.quantity_servings.toFixed(2))}
 									</Text>
 								</td>
 								<td align="right" className="px-4 py-3" style={border}>

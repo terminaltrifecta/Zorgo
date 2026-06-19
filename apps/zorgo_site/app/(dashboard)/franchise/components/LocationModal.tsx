@@ -80,7 +80,6 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 	const updateLocation = LocationStore((state) => state.updateLocation);
 	const createLocation = LocationStore((state) => state.createLocation);
 	const deleteLocation = LocationStore((state) => state.deleteLocation);
-	const getLocationsByFranchise = LocationStore((state) => state.getLocationsByFranchise);
 	
 	const close = useModalStore((state) => state.close);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
@@ -147,10 +146,10 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 			});
 
 			if (isNew && franchiseId) {
-				await createLocation(franchiseId, { ...normalizedLocation, name: locationName });
-			} else if (locationId) {
+				await createLocation({ ...normalizedLocation, franchise_id: franchiseId, name: locationName });
+			} else if (locationId && originalLocation) {
 				const { name, address, force_close, ...hours } = normalizedLocation;
-				await updateLocation(locationId, { name: locationName, address, force_close, ...hours });
+				await updateLocation({ name: locationName, address, force_close, ...hours }, originalLocation);
 			}
 			close();
 		} catch (error) {
@@ -169,7 +168,6 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 		setDeleteError(null);
 		try {
 			await deleteLocation(locationId);
-			if (workingLocation?.franchise_id) await getLocationsByFranchise(workingLocation.franchise_id);
 			close();
 		} catch (error) {
 			setDeleteError(error instanceof Error ? error.message : "An unknown error occurred.");

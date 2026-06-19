@@ -68,17 +68,17 @@ export default function GuestCountField(raw: GuestCountFieldInput) {
         }
 
         function onTouchStart(e: TouchEvent) {
-            startX = e.changedTouches[0].clientX
-            startY = e.changedTouches[0].clientY
+            startX = e.changedTouches[0]!.clientX
+            startY = e.changedTouches[0]!.clientY
             setValueRef.current(valueAt(startX))
             clearErrorRef.current()
         }
 
         function onTouchMove(e: TouchEvent) {
-            const dx = Math.abs(e.changedTouches[0].clientX - startX)
-            const dy = Math.abs(e.changedTouches[0].clientY - startY)
+            const dx = Math.abs(e.changedTouches[0]!.clientX - startX)
+            const dy = Math.abs(e.changedTouches[0]!.clientY - startY)
             if (dx > dy) e.preventDefault()
-            setValueRef.current(valueAt(e.changedTouches[0].clientX))
+            setValueRef.current(valueAt(e.changedTouches[0]!.clientX))
             clearErrorRef.current()
         }
 

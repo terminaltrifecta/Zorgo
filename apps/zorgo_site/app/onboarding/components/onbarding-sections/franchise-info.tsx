@@ -43,7 +43,8 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
     useEffect(() => {
         setSaveHandler(async () => {
             if (!franchiseId) return;
-            await LocationStore.getState().updateFranchise(franchiseId, { name: franchiseName });
+            const franchise = LocationStore.getState().franchises.find(f => f.franchise_id === franchiseId);
+            if (franchise) await LocationStore.getState().updateFranchise(franchise, { name: franchiseName });
             await FranchiseDesignStore.getState().updateDesign(franchiseId, {
                 primary_color: primaryColor,
                 accent_color: secondaryColor,

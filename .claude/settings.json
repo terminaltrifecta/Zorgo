@@ -7,7 +7,10 @@
       "linear": {
         "command": "npx",
         "args": ["-y", "mcp-remote", "https://mcp.linear.app/mcp"]
+      },
+      "supabase": {
+        "type": "http",
+        "url": "https://mcp.supabase.com/mcp"
       }
-  
     }
   }  

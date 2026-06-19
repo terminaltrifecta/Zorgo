@@ -43,7 +43,6 @@
       "Bash(npm info *)",
       "Bash(node -e \"const v=require\\('fs'\\).readFileSync\\('/dev/stdin','utf8'\\); const arr=JSON.parse\\(v\\); console.log\\(arr.filter\\(x=>x.startsWith\\('4.'\\)\\).slice\\(-5\\).join\\('\\\\n'\\)\\)\")",
       "Bash(node -e \"console.log\\(require\\('/home/casey/Documents/GitHub/Zorgo/node_modules/pdfjs-dist/package.json'\\).version\\)\")",
-      "mcp__supabase__execute_sql",
       "Bash(python3 *)",
       "Bash(git -C /home/casey/Documents/GitHub/Zorgo diff HEAD -- packages/zorgo/universal/ packages/website-core/ apps/restaurants/zestia/app/payment/)",
       "Bash(node *)",
@@ -52,7 +51,6 @@
       "Bash(sed -i '/^\\\\/\\\\/ known base item$/,/^$/{/^\\\\/\\\\/ known base item$/d; /^$/d}' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)",
       "Bash(awk 'NR<=5 || /438/{print NR\": \"$0}')",
       "Bash(git *)",
-      "mcp__supabase__apply_migration",
       "mcp__supabase__get_logs"
     ],
     "deny": []

@@ -5,7 +5,6 @@ import FoodTruckQuoteForm from "./components/FoodTruckQuoteForm";
 import GoogleMapsScript from "./components/GoogleMapsScript";
 import { foodTruckBase, foodTruckInfo } from "@/lib/foodTruck";
 import type { MenuItem } from "@zorgo-website-core";
-import { DynamicForm } from "@zorgo-website-core/src/components/Form";
 
 const foodTruckAddOnItems: MenuItem[] = foodTruckInfo.addOns.map((addOn, index) => ({
     base_item_id: index + 1,

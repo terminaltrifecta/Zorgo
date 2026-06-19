@@ -107,6 +107,11 @@
 			"import": "./universal/index.ts",
 			"require": "./universal/index.ts"
 		},
+		"./universal/schemas": {
+			"types": "./universal/schemas.ts",
+			"import": "./universal/schemas.ts",
+			"require": "./universal/schemas.ts"
+		},
 		"./universal/*": {
 			"types": "./universal/*.ts",
 			"import": "./universal/*.ts",

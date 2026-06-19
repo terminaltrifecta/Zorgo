@@ -1,7 +1,8 @@
 import useGooglePlacesAutocomplete from "../hooks/useGooglePlaces";
 import { useRef } from "react";
-import GoogleMapsScript from "@/app/food-truck/components/GoogleMapsScript";
-import { FieldLabel, useField, useRegisterField } from "..";
+import GoogleMapsScript from "../components/GoogleMapsScript";
+import FieldLabel from "./FieldLabel";
+import { useField, useRegisterField } from "..";
 import ConditionalRenderer from "../composites/ConditionalRenderer";
 import FieldError from "../components/FieldError";
 import TextField from "./TextField";

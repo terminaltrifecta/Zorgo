@@ -18,11 +18,14 @@ export function useLocation(requireLocation: boolean = true) {
 			return locations.filter((l) => franchises.find((f) => f.franchise_id === l.franchise_id));
 		}, [franchises, locations]);
 
+	const shouldShowLocationModal = requireLocation && !selectedLocation;
+
 	return {
 		locations: filteredLocations,
 		selectedLocation,
 		setSelectedLocation,
 		getIsCurrentLocationOpen,
 		requireLocation,
+		shouldShowLocationModal,
 	};
 }

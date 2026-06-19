@@ -261,6 +261,7 @@ export type Interaction = z.infer<typeof InteractionSchema>;
 // =================================================================
 export * from "./metricSchemas";
 export * from "./diagnosticSchemas";
+export * from "./schemas/deviceSettingsSchemas";
 
 // ===== TABLE LAYOUT =====
 

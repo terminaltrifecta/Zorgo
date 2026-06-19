@@ -44,13 +44,9 @@ export default function FranchisePage() {
                 (f) => f.franchise_id === state.franchiseId,
             ) ?? null,
     );
-    const getFranchises = LocationStore((state) => state.getFranchises);
     const updateFranchise = LocationStore((state) => state.updateFranchise);
 
     const locations = LocationStore((state) => state.locations);
-    const getLocationsByFranchise = LocationStore(
-        (state) => state.getLocationsByFranchise,
-    );
 
     const fetchDesignForFranchise = FranchiseDesignStore(
         (state) => state.fetchDesignForFranchise,
@@ -71,19 +67,10 @@ export default function FranchisePage() {
     useEffect(() => {
         if (!franchiseId) return;
         setDesignLoading(true);
-        Promise.all([
-            getFranchises(),
-            fetchDesignForFranchise(franchiseId),
-            getLocationsByFranchise(franchiseId),
-        ])
+        fetchDesignForFranchise(franchiseId)
             .catch(console.error)
             .finally(() => setDesignLoading(false));
-    }, [
-        franchiseId,
-        getFranchises,
-        fetchDesignForFranchise,
-        getLocationsByFranchise,
-    ]);
+    }, [franchiseId, fetchDesignForFranchise]);
 
     // Sync local state with franchise and design data
     useEffect(() => {
@@ -126,12 +113,12 @@ export default function FranchisePage() {
     ]);
 
     const handleSave = async () => {
-        if (!hasChanges || !franchiseId) return;
+        if (!hasChanges || !franchiseId || !franchise) return;
         setSaving(true);
         try {
             // Update franchise name if changed
             if (franchiseName !== (franchise?.name || "")) {
-                await updateFranchise(franchiseId, { name: franchiseName });
+                await updateFranchise(franchise, { name: franchiseName });
             }
 
             // Update design colors
@@ -141,8 +128,6 @@ export default function FranchisePage() {
                 background_color: backgroundColor,
             });
 
-            // Refetch to update store and reset hasChanges
-            await getFranchises();
             await fetchDesignForFranchise(franchiseId);
         } catch (error) {
             console.error("Error saving franchise:", error);

@@ -605,7 +605,7 @@ router.post("/:orderId/confirm", async (req: any, res: any) => {
 			return res.status(200).json({ success: true }); // already promoted, no-op
 		}
 
-		if (existingOrder.meta?.is_catering) {
+		if (existingOrder.is_catering) {
 			const franchiseId = req.auth?.franchiseIds?.[0];
 			if (!franchiseId) return res.status(400).json({ error: "Franchise context required to confirm catering order." });
 			

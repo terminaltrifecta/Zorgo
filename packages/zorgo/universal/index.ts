@@ -17,6 +17,7 @@ export * from "./constants";
 // Types & Interfaces
 // =================================================================
 export * from "./interfaces";
+export * from "./types/props";
 
 // =================================================================
 // Stores (Zustand)

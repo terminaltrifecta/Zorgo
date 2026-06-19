@@ -2,7 +2,7 @@
 
 import ModalBase from "@/components/ModalBase";
 import { Order, OrderConfig, ReceiptConfigSchema } from "@zorgo";
-import Receipt from "@zorgo/universal/components/Receipt";
+import { Receipt } from "@zorgo/universal/components";
 
 interface OrderPreviewModalProps {
 	order: Order;

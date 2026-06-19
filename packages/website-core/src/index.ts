@@ -15,7 +15,6 @@ export { ItemCustomizationModal } from "./components/itemCustomizationModal/Item
 export {
 	ItemCustomizationView,
 	type ItemCustomizationTone,
-	type ItemCustomizationViewClassNames,
 	type ItemCustomizationViewProps,
 	itemMetadata,
 	generateItemMetadata,
@@ -61,10 +60,7 @@ export {
 } from "./hooks/useItemCustomization";
 
 export {
-	CateringPreflightModal,
 	DeliveryAddressField,
-	formatDatetimeLocalValue,
-	type CateringPreflightModalProps,
 	type DeliveryAddressFieldProps,
 } from "./components/catering";
 

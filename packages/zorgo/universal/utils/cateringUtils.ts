@@ -108,8 +108,10 @@ function formatOrderComponentWeight(
 }
 
 function formatImperialWeight(totalOunces: number): string {
+	const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ""));
+
 	if (totalOunces < OUNCES_PER_POUND) {
-		return `${totalOunces.toFixed(2)} oz`;
+		return `${fmt(totalOunces)} oz`;
 	}
 
 	let pounds = Math.floor(totalOunces / OUNCES_PER_POUND);
@@ -121,8 +123,8 @@ function formatImperialWeight(totalOunces: number): string {
 	}
 
 	return ounces === 0
-		? `${pounds.toFixed(2)} lb`
-		: `${pounds.toFixed(2)} lb ${ounces.toFixed(2)} oz`;
+		? `${fmt(pounds)} lb`
+		: `${fmt(pounds)} lb ${fmt(ounces)} oz`;
 }
 
 function formatMetricWeight(grams: number): string {

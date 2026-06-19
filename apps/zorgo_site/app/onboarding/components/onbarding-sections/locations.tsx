@@ -52,7 +52,8 @@ export default function LocationSection({ setCanProceed, setSaveHandler }: Props
         setSaveHandler(async () => {
             if (!franchiseId) return;
             for (const loc of locations) {
-                await LocationStore.getState().createLocation(franchiseId, {
+                await LocationStore.getState().createLocation({
+                    franchise_id: franchiseId,
                     name: loc.name,
                     address: loc.address,
                 });

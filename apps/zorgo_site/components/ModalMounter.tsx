@@ -27,7 +27,7 @@ import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/c
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
 import { ScalingBehaviorModal, type ScalingBehaviorModalProps } from "@/components/ScalingBehaviorModal";
-import { ConfirmationModalProps } from "@zorgo/universal/types/props";
+import { ConfirmationModalProps } from "@zorgo/universal";
 import { cn } from "@/lib/utils";
 
 interface RuleModalProps {

@@ -1,1 +1,1 @@
-export * from "./deviceSettingsSchemas"
+export * from "../schemas";

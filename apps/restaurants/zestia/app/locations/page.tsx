@@ -1,7 +1,7 @@
 import Title from "@/components/layout/Title"
 import Image from "next/image"
 import Button from "@/components/Button"
-import Form from "../../components/Form"
+import Form from "../../components/InquiryForm"
 
 function LocationCard({ name, address, phone, iframe, alignment, image }) {
     return (
