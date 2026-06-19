@@ -7,6 +7,7 @@ const STUB_ORDERS: Order[] = [
   {
     order_id: 1001,
     customer: { first_name: "Jane", last_name: "Smith" },
+    location_name: "Downtown",
     time_requested: new Date("2026-07-04T18:00:00").toISOString(),
     delivery_address: "123 Main St, Chicago IL 60601",
     total: 24000,
@@ -30,6 +31,7 @@ const STUB_ORDERS: Order[] = [
   {
     order_id: 1002,
     customer: { first_name: "Bob", last_name: "Jones" },
+    location_name: "Wicker Park",
     time_requested: new Date("2026-07-06T12:00:00").toISOString(),
     delivery_address: null,
     total: 15000,
@@ -50,7 +52,7 @@ const STUB_ORDERS: Order[] = [
   },
 ] as unknown as Order[]
 import { ORDER_STORE_CONSTANTS, getOrderComponentBreakdown, getComponentDisplayQuantity } from "../../universal"
-import { CateringEmailLayout, EmailProse, EmailRow } from "./components"
+import { CateringEmailLayout, EmailProse, EmailRow, EmailSectionHeader } from "./components"
 
 export interface CateringBriefEmailProps {
   franchiseName: string
@@ -141,9 +143,23 @@ export function CateringBriefEmail({
         ]}
       />
 
-      {orders.map((order) => (
-        <OrderCard key={order.order_id} order={order} primaryColor={primaryColor} />
-      ))}
+      {(() => {
+        const groups: { locationName: string; orders: Order[] }[] = []
+        for (const order of orders) {
+          const locationName = order.location_name ?? `Location ${order.location_id}`
+          const existing = groups.find((g) => g.locationName === locationName)
+          if (existing) existing.orders.push(order)
+          else groups.push({ locationName, orders: [order] })
+        }
+        return groups.map(({ locationName, orders: locationOrders }) => (
+          <React.Fragment key={locationName}>
+            <EmailSectionHeader label={locationName} />
+            {locationOrders.map((order) => (
+              <OrderCard key={order.order_id} order={order} primaryColor={primaryColor} />
+            ))}
+          </React.Fragment>
+        ))
+      })()}
     </CateringEmailLayout>
   )
 }

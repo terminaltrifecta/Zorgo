@@ -46,7 +46,7 @@ export async function sendCateringOrderEmails(
         resend.emails.send({
           from: "confirmation@zorgotech.com",
           to: notificationEmail,
-          subject: `New Catering Request — #${order.order_code ?? order.order_id.toString()}`,
+          subject: `New ${franchiseName} Catering Request — #${order.order_code ?? order.order_id.toString()}`,
           html,
           attachments: [{ filename: `catering-brief-${order.order_id}.pdf`, content: pdfBuffer }],
         })
@@ -62,7 +62,7 @@ export async function sendCateringOrderEmails(
         resend.emails.send({
           from: "confirmation@zorgotech.com",
           to: order.customer.email!,
-          subject: `Your Catering Request — #${order.order_code ?? order.order_id.toString()}`,
+          subject: `Your ${franchiseName} Catering Request — #${order.order_code ?? order.order_id.toString()}`,
           html,
         })
       )
@@ -93,7 +93,7 @@ export async function sendCateringConfirmedEmail(
   await resend.emails.send({
     from: "confirmation@zorgotech.com",
     to: order.customer.email,
-    subject: `Your Catering Order is Confirmed — #${order.order_code ?? order.order_id}`,
+    subject: `Your ${franchiseName} Catering Order is Confirmed — #${order.order_code ?? order.order_id}`,
     html,
   })
 }

@@ -365,6 +365,20 @@ export function EmailComponentBreakdown({
 }
 
 // ---------------------------------------------------------------------------
+// Location group header (used in catering brief)
+// ---------------------------------------------------------------------------
+
+export function EmailSectionHeader({ label }: { label: string }) {
+	return (
+		<Section className="px-10 pt-8 pb-0">
+			<Text className="m-0 text-xs font-bold tracking-widest uppercase text-stone-400">
+				{label}
+			</Text>
+		</Section>
+	)
+}
+
+// ---------------------------------------------------------------------------
 // CTA button
 // ---------------------------------------------------------------------------
 
