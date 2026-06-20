@@ -25,10 +25,6 @@ enabled = true
 enabled = true
 invocation_logs = true
 
-[build]
-command = "npx opennextjs-cloudflare@latest build"
-cwd = "apps/restaurants/zestia"
-
 [[routes]]
 pattern = "gozestia.com"
 custom_domain = true

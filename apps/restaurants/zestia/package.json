@@ -7,7 +7,7 @@
     "dev": "next dev -p 3002",
     "build": "next build",
     "build:worker": "next build",
-    "build:worker-zestia": "wrangler deploy",
+    "build:worker-zestia": "opennextjs-cloudflare build && wrangler deploy",
     "start": "next start",
     "lint": "next lint",
     "check-types": "tsc --noEmit",
