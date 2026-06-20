@@ -18,7 +18,7 @@
 		"@cloudflare/kv-asset-handler": "^0.4.0",
 		"@googlemaps/js-api-loader": "^2.1.0",
 		"@headlessui/react": "^2.2.9",
-		"@opennextjs/cloudflare": "^1.11.0",
+		"@opennextjs/cloudflare": "^1.19.0",
 		"@radix-ui/react-accordion": "^1.2.11",
 		"@radix-ui/react-alert-dialog": "^1.1.14",
 		"@radix-ui/react-aspect-ratio": "^1.1.7",

@@ -15,6 +15,7 @@ NEXT_PUBLIC_ZORGO_API_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_FRANCHISE_ID = "1"
 NEXT_PUBLIC_SITE_URL = "https://amigosstreettacos.net"
 NEXT_PUBLIC_BASE_URL = "https://amigosstreettacos.net"
+NEXT_PUBLIC_ZORGO_API_KEY = ""
 
 
 [observability]
