@@ -46,12 +46,13 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 
 			return [...base, ...fromSelections];
 		})
-		.reduce<Map<number, OrderComponent>>((map, component) => {
-			const existing = map.get(component.id);
+		.reduce<Map<number, OrderComponent>>((map, c) => {
+			const value = (c.serving_weight ?? 1) * c.quantity_servings;
+			const existing = map.get(c.id);
 			if (existing) {
-				existing.quantity_servings += component.quantity_servings;
+				existing.quantity_servings += value;
 			} else {
-				map.set(component.id, { ...component });
+				map.set(c.id, { ...c, serving_weight: 1, quantity_servings: value });
 			}
 			return map;
 		}, new Map());
@@ -108,6 +109,7 @@ function formatOrderComponentWeight(
 }
 
 function formatImperialWeight(totalOunces: number): string {
+	totalOunces = parseFloat(totalOunces.toFixed(2));
 	const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ""));
 
 	if (totalOunces < OUNCES_PER_POUND) {
