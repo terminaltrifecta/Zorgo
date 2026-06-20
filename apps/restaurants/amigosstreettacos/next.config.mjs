@@ -11,8 +11,6 @@ const nextConfig = {
     "fast-equals",
     "@zorgo",
     "@zorgo-website-core",
-    "react-native-web",
-    "react-native",
   ],
   turbopack: {},
   webpack: (config) => {
