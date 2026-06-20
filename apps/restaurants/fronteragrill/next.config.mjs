@@ -14,6 +14,7 @@ const nextConfig = {
     "react-native-web",
     "react-native",
   ],
+  turbopack: {},
   webpack: (config) => {
     config.resolve = config.resolve || {};
     config.resolve.symlinks = true;

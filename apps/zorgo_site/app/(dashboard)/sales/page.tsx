@@ -2,7 +2,13 @@
 
 import { useState, useEffect } from "react";
 import { ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
-import { PlacesAutocomplete, type PlaceSelection } from "./components/PlacesAutocomplete";
+import dynamic from "next/dynamic";
+import type { PlaceSelection } from "./components/PlacesAutocomplete";
+
+const PlacesAutocomplete = dynamic(
+    () => import("./components/PlacesAutocomplete").then((m) => m.PlacesAutocomplete),
+    { ssr: false }
+);
 import {
     scoreToLabel,
     toDisplaySections,
