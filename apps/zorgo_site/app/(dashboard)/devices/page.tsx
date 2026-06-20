@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@headlessui/react";
 import { RefreshCw, TabletSmartphone } from "lucide-react";
-import { API_BASE_URL, AuthStore, LocationStore } from "@zorgo";
+import { API_BASE_URL, AuthStore, LocationStore, getLocationDisplayName } from "@zorgo";
 import DeviceActivationPanel from "./components/DeviceActivationPanel";
 import DeviceRow from "./components/DeviceRow";
 import DeviceAccessModal from "./components/DeviceAccessModal";
@@ -15,6 +15,9 @@ export default function DevicesPage() {
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 	const locations = LocationStore((state) => state.locations);
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	const locationId = selectedLocation?.location_id;
+	const hasValidLocation = locationId != null && locationId > 0;
 
 	const [devices, setDevices] = useState<ManagedDevice[]>([]);
 	const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -51,7 +54,14 @@ export default function DevicesPage() {
 
 	useEffect(() => {
 		if (user) void loadDevices();
-	}, [user, loadDevices]);
+	}, [user, loadDevices, locationId]);
+
+	const locationDevices = useMemo(() => {
+		if (!hasValidLocation || !locationId) return [];
+		return devices.filter((device) =>
+			device.accessLocations.some((loc) => loc.location_id === locationId),
+		);
+	}, [devices, hasValidLocation, locationId]);
 
 	const handleApprove = async (input: {
 		activationCode: string;
@@ -136,8 +146,9 @@ export default function DevicesPage() {
 						Devices
 					</div>
 					<p className="text-white/60 max-w-2xl">
-						Your registered POS, kiosk, and kitchen displays. Configure KDS settings
-						remotely or manage location access per device.
+						{hasValidLocation
+							? `POS, kiosk, and kitchen displays with access to ${getLocationDisplayName(selectedLocation!)}.`
+							: "Select a location to view and manage its devices."}
 					</p>
 				</div>
 
@@ -157,7 +168,8 @@ export default function DevicesPage() {
 						Your devices
 					</h2>
 					<span className="text-sm text-white/45 tabular-nums">
-						{devices.length} {devices.length === 1 ? "device" : "devices"}
+						{locationDevices.length}{" "}
+						{locationDevices.length === 1 ? "device" : "devices"}
 					</span>
 				</div>
 
@@ -167,24 +179,33 @@ export default function DevicesPage() {
 					</div>
 				) : null}
 
-				{status === "loading" && devices.length === 0 ? (
+				{!hasValidLocation ? (
+					<div className="rounded-xl border border-dashed border-faintWhite bg-darkerBg/40 p-8 text-center">
+						<p className="text-white/60">No location selected.</p>
+						<p className="mt-2 text-sm text-white/40">
+							Choose a location from the locations page to manage its devices.
+						</p>
+					</div>
+				) : null}
+
+				{hasValidLocation && status === "loading" && locationDevices.length === 0 ? (
 					<div className="rounded-xl border border-faintWhite bg-darkerBg/60 p-6 text-white/55">
 						Loading devices…
 					</div>
 				) : null}
 
-				{status !== "loading" && devices.length === 0 ? (
+				{hasValidLocation && status !== "loading" && locationDevices.length === 0 ? (
 					<div className="rounded-xl border border-dashed border-faintWhite bg-darkerBg/40 p-8 text-center">
-						<p className="text-white/60">No devices yet.</p>
+						<p className="text-white/60">No devices at this location yet.</p>
 						<p className="mt-2 text-sm text-white/40">
 							Pair a device using the section below, then it will appear here.
 						</p>
 					</div>
 				) : null}
 
-				{devices.length > 0 ? (
+				{hasValidLocation && locationDevices.length > 0 ? (
 					<div className="flex flex-col gap-3">
-						{devices.map((device) => (
+						{locationDevices.map((device) => (
 							<DeviceRow
 								key={device.deviceId}
 								device={device}
@@ -198,7 +219,9 @@ export default function DevicesPage() {
 				) : null}
 			</section>
 
-			<DeviceActivationPanel onApprove={handleApprove} />
+			{hasValidLocation ? (
+				<DeviceActivationPanel onApprove={handleApprove} />
+			) : null}
 
 			<DeviceAccessModal
 				device={modalDevice}

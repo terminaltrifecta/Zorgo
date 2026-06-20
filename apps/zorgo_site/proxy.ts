@@ -3,11 +3,14 @@ import { FranchiseStatus, FranchiseStatusSchema, SUPABASE_ANON_KEY, SUPABASE_URL
 import { NextResponse, type NextRequest } from "next/server";
 
 const DASHBOARD_PREFIXES = [
-	"/dashboard",
+	"/performance",
 	"/menu",
 	"/promotions",
 	"/components",
-	"/franchise",
+	"/franchise-details",
+	"/franchises",
+	"/locations",
+	"/configure-location",
 	"/receipts",
 	"/ingredients",
 	"/catering",
@@ -32,6 +35,18 @@ function isDashboardRoute(pathname: string) {
 
 export async function proxy(request: NextRequest) {
 	const { pathname } = request.nextUrl;
+
+	// Legacy route redirects
+	if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
+		const url = request.nextUrl.clone();
+		url.pathname = pathname.replace(/^\/dashboard/, "/performance");
+		return NextResponse.redirect(url);
+	}
+	if (pathname === "/franchise" || pathname.startsWith("/franchise/")) {
+		const url = request.nextUrl.clone();
+		url.pathname = pathname.replace(/^\/franchise/, "/franchise-details");
+		return NextResponse.redirect(url);
+	}
 
 	// Build a Supabase server client that reads/writes cookies on the response
 	let supabaseResponse = NextResponse.next({ request });
@@ -63,7 +78,7 @@ export async function proxy(request: NextRequest) {
 	// --- /auth/login: redirect away if already logged in ---
 	if (isLogin && user) {
 		const url = request.nextUrl.clone();
-		url.pathname = "/dashboard";
+		url.pathname = "/franchises";
 		return NextResponse.redirect(url);
 	}
 
@@ -86,7 +101,7 @@ export async function proxy(request: NextRequest) {
 
 		if (isOnboarding && status === "healthy") {
 			const url = request.nextUrl.clone();
-			url.pathname = "/dashboard";
+			url.pathname = "/franchises";
 			return NextResponse.redirect(url);
 		}
 	}

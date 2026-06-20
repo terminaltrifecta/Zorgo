@@ -84,7 +84,7 @@ export default function DeveloperDashboardPage() {
 
 	useEffect(() => {
 		if (user !== undefined && !isDev) {
-            router.replace("/dashboard");
+            router.replace("/performance");
         }
     }, [user, isDev, router]);
 
@@ -223,7 +223,7 @@ export default function DeveloperDashboardPage() {
             <header className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <Link
-                        href="/dashboard"
+                        href="/performance"
                         className="text-white/75 hover:text-white transition-colors"
                     >
                         ← Overview
