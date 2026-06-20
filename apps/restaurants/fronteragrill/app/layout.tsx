@@ -49,7 +49,7 @@ export default function RootLayout({
 		>
 			<head></head>
 			<body>
-				<ZorgoProvider>
+				<ZorgoProvider apiKey={process.env.NEXT_PUBLIC_ZORGO_API_KEY}>
 					<Navbar />
 					<main className="site-shell">{children}</main>
 				</ZorgoProvider>
