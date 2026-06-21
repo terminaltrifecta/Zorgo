@@ -1,7 +1,6 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import { createProxyMiddleware } from "http-proxy-middleware";
 import { startBoss } from "@zorgo/backend/messaging";
 
 // Load environment variables FIRST
@@ -54,29 +53,8 @@ import cateringRoute from "./routes/catering";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
-// Middleware
 app.use(cors());
-
-// Reverse-proxy /agent/* → agent service (strip the /agent prefix).
-// Mounted before body parsers so the raw request streams through.
-const AGENT_SERVICE_URL =
-	process.env.AGENT_SERVICE_URL || "http://localhost:3001";
-app.use(
-	"/agent",
-	createProxyMiddleware({
-		target: AGENT_SERVICE_URL,
-		changeOrigin: true,
-		pathRewrite: { "^/agent": "" },
-		on: {
-			error: (err, _req, res) => {
-				console.error("[PROXY] Agent service proxy error:", err.message);
-				(res as express.Response).status(502).json({
-					error: "Agent service unavailable",
-				});
-			},
-		},
-	}),
-);
+app.use(authMiddleware);
 
 app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
@@ -129,25 +107,25 @@ app.get("/", (req, res) => {
 });
 
 // Protected API Routes (require JWT or API key)
-app.use("/connection-token", authMiddleware, connectionTokenRoute);
-app.use("/create-order", authMiddleware, createOrderRoute);
-app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
-app.use("/cash-charge", authMiddleware, cashChargeRoute);
-app.use("/print-receipt", authMiddleware, printReceiptRoute);
-app.use("/send-receipt", authMiddleware, sendReceiptRoute);
-app.use("/marketing", authMiddleware, marketingRoute);
-app.use("/refund", authMiddleware, refundRoute);
-app.use("/inventory", authMiddleware, inventoryRoute);
-app.use("/orders", authMiddleware, ordersRoute);
-app.use("/recommendations", authMiddleware, recommendationsRoute);
-app.use("/component-recommendations", authMiddleware, componentRecommendationsRoute);
-app.use("/simultaneous-suggestions-and-component-edits", authMiddleware, simultaneousRecommendationsRoute);
-app.use("/item-image", authMiddleware, itemImageRoute);
-app.use("/pos-payment-failures", authMiddleware, posPaymentFailuresRoute);
-app.use("/customers", authMiddleware, customersRoute);
+app.use("/connection-token", connectionTokenRoute);
+app.use("/create-order", createOrderRoute);
+app.use("/create-payment-intent", createPaymentIntentRoute);
+app.use("/cash-charge", cashChargeRoute);
+app.use("/print-receipt", printReceiptRoute);
+app.use("/send-receipt", sendReceiptRoute);
+app.use("/marketing", marketingRoute);
+app.use("/refund", refundRoute);
+app.use("/inventory", inventoryRoute);
+app.use("/orders", ordersRoute);
+app.use("/recommendations", recommendationsRoute);
+app.use("/component-recommendations", componentRecommendationsRoute);
+app.use("/simultaneous-suggestions-and-component-edits", simultaneousRecommendationsRoute);
+app.use("/item-image", itemImageRoute);
+app.use("/pos-payment-failures", posPaymentFailuresRoute);
+app.use("/customers", customersRoute);
 app.use("/diagnostics", diagnosticsRoute);
 app.use("/distance-matrix", distanceMatrixRoute);
-app.use("/get-monthly-report", authMiddleware, getMonthlyReportRoute);
+app.use("/get-monthly-report", getMonthlyReportRoute);
 // dev only routes
 app.use("/dev/test-message-run", devMiddleware, testRunRoute);
 app.use("/dev/send-test-sms", devMiddleware, sendTestSmsRoute);
