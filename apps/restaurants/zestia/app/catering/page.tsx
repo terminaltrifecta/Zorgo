@@ -166,7 +166,7 @@ function CateringForm() {
 
     const { cateringAddOns, cateringPrimaryItem, allItems: allMenuItems } = useMenu()
     const { locations, setSelectedLocation } = useLocation()
-    const { addItem, setCustomer, setTimeRequested, setLocationId, setOrderType } = useCart()
+    const { addItem, resetCart, setCustomer, setTimeRequested, setLocationId, setOrderType } = useCart()
     const { minimum_notice_hours, minimum_people_required } = useCateringConfig()
 
     const noticeHours = minimum_notice_hours ?? 48
@@ -193,7 +193,7 @@ function CateringForm() {
             [key: `rule_${number}`]: string[]
         }
 
-        console.log("values:", values)
+        resetCart()
 
         function buildRuleSelections(rules: Rule[]): RuleSelection[] {
             return rules
