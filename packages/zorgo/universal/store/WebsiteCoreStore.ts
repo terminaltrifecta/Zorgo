@@ -21,9 +21,9 @@ interface WebsiteCoreState {
 	logLevel: number;
 
 	apiKey?: string;
+	token?: string;
 	config: ZorgoConfig;
 
-	// primarily used by premade website-core components to improve experience
 	sessionData: Record<string, unknown>;
 
 	consentGiven: boolean;
@@ -37,7 +37,7 @@ interface WebsiteCoreState {
 	setConsent: (granted: boolean) => void;
 
 	mergeSessionData: (partial: Record<string, unknown>) => void;
-	initialize: (params: { apiKey?: string; config?: ZorgoConfig }) => void;
+	initialize: (params: { apiKey?: string; token?: string; config?: ZorgoConfig }) => void;
 }
 
 const websiteCoreStore = create<WebsiteCoreState>()(
@@ -51,16 +51,18 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 			anonymousId: getCookie("zorgo_anon_id"),
 
 			getAuthHeaders: () => {
-				if (!get().apiKey) {
-					get().logLevel <= 3 &&
-						console.error("Cannot get auth headers without an API key");
-					return;
+				const token = get().token;
+				const apiKey = get().apiKey;
+				if (token) {
+					const h: Record<string, string> = { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
+					return h;
 				}
-
-				return {
-					"Content-Type": "application/json",
-					"X-Zorgo-Api-Key": get().apiKey!,
-				};
+				if (apiKey) {
+					const h: Record<string, string> = { "Content-Type": "application/json", "X-Zorgo-Api-Key": apiKey };
+					return h;
+				}
+				get().logLevel <= 3 && console.error("Cannot get auth headers: no token or API key");
+				return undefined;
 			},
 
 			getSiteUrl: () => {
@@ -115,11 +117,12 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 				}
 			},
 
-			initialize: ({ apiKey, config }: { apiKey?: string; config?: ZorgoConfig }) => {
+			initialize: ({ apiKey, token, config }: { apiKey?: string; token?: string; config?: ZorgoConfig }) => {
 				const parsedConfig = ZorgoConfigSchema.parse(config || {});
 
 				set({
 					apiKey,
+					token,
 					config: parsedConfig,
 					consentGiven: getCookie("zorgo_consent") === "1",
 					consentAnswered: getCookie("zorgo_consent") !== null,

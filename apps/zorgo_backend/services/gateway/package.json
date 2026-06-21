@@ -8,12 +8,14 @@
 		"start": "node dist/index.js"
 	},
 	"dependencies": {
+		"@hono/node-server": "^1.13.7",
+		"@supabase/supabase-js": "^2.49.4",
 		"@upstash/ratelimit": "^2.0.5",
 		"@upstash/redis": "^1.35.6",
 		"@zorgo": "workspace:*",
 		"dotenv": "^16.5.0",
 		"hono": "^4.7.11",
-		"@hono/node-server": "^1.13.7"
+		"jose": "^5.10.0"
 	},
 	"devDependencies": {
 		"@types/node": "^20.5.0",

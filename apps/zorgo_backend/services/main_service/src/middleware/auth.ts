@@ -1,22 +1,16 @@
-/**
- * Simple Authentication Middleware for Zorgo Backend
- *
- * Two auth methods:
- * 1. JWT (kiosk/POS) - Authorization: Bearer <token>
- * 2. API Key (websites) - X-Zorgo-Api-Key: <key>
- */
-
+import { createHmac } from "node:crypto";
 import { Request, Response, NextFunction } from "express";
 import { supabase } from "../../lib/clients";
 import { z } from "zod";
 import { Platforms } from "@zorgo/universal";
 
 export const authContext = z.object({
-	type: z.enum(["jwt", "api_key"]),
+	type: z.enum(["jwt", "api_key", "site", "device"]),
 	userId: z.string().optional(),
 	franchiseIds: z.array(z.number()),
 	locationIds: z.array(z.number()),
-	platform: z.nativeEnum(Platforms).optional(),
+	deviceId: z.number().optional(),
+	platform: z.string().optional(),
 });
 
 
@@ -39,6 +33,27 @@ export async function authMiddleware(
 	res: Response,
 	next: NextFunction,
 ): Promise<void> {
+	// Gateway path: trust signed auth context forwarded by the gateway
+	const gatewayCtx = req.headers["x-zorgo-auth-context"] as string | undefined;
+	const gatewaySig = req.headers["x-zorgo-auth-sig"] as string | undefined;
+	if (gatewayCtx) {
+		const expected = createHmac("sha256", process.env.GATEWAY_SECRET!)
+			.update(gatewayCtx)
+			.digest("hex");
+		if (!gatewaySig || gatewaySig !== expected) {
+			res.status(401).json({ error: "Invalid gateway signature" });
+			return;
+		}
+		try {
+			const ctx = JSON.parse(Buffer.from(gatewayCtx, "base64").toString("utf8"));
+			req.auth = authContext.parse(ctx);
+			return next();
+		} catch {
+			res.status(401).json({ error: "Invalid auth context" });
+			return;
+		}
+	}
+
 	const authHeader = req.headers.authorization;
 	const apiKey = req.headers["x-zorgo-api-key"] as string | undefined;
 

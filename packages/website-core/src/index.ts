@@ -1,4 +1,5 @@
 export { ZorgoProvider } from "./components/ZorgoProvider";
+export { fetchSiteToken } from "./utils/fetchSiteToken";
 
 export {
 	Menu,

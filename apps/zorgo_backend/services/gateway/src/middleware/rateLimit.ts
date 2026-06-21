@@ -11,9 +11,8 @@ function getRatelimit() {
 }
 
 export const rateLimit: MiddlewareHandler = async (c, next) => {
-	// ponytail: IP fallback while auth is stubbed; becomes franchiseId once wired
 	const key =
-		c.get("auth")?.franchiseId?.toString() ??
+		c.req.header("authorization") ??
 		c.req.header("x-forwarded-for") ??
 		"unknown";
 

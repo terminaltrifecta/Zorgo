@@ -659,11 +659,11 @@ export interface RawStats {
 	count: number;
 }
 export interface AuthContext {
-	type: "jwt" | "api_key";
-	userId?: string;
-	franchiseId?: number;
-	locationIds: number[]; // Empty array = all locations in franchise
-	role?: string;
+	type: "site" | "device";
+	franchiseIds: number[];
+	locationIds: number[];
+	deviceId?: number;
+	platform?: string;
 }
 
 // Device Health & Error Logging

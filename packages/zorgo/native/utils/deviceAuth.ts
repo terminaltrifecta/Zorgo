@@ -6,12 +6,15 @@ export {
 	sha256Hex,
 	createActivationRequest,
 	getActivationStatus,
+	fetchDeviceToken,
+	fetchRefreshDeviceToken,
 	fetchDeviceCredentials,
 	DEVICE_SECRET_KEY,
 	PENDING_DEVICE_SECRET_KEY,
 	DEVICE_ACTIVATION_KEY,
 	type DeviceActivationStatus,
 	type DeviceActivationState,
+	type DeviceTokenResponse,
 	type DeviceCredentialsResponse,
 } from "../../universal/utils/deviceAuth";
 

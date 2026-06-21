@@ -7,6 +7,7 @@ import {
 	createLocation,
 	deleteLocation,
 	getLocationDataByApiKey,
+	getLocationDataByFranchiseId,
 	getLocationDataByUserId,
 	setForceClose,
 	updateLocation,
@@ -28,9 +29,11 @@ interface LocationState {
 	initialize: ({
 		userId,
 		apiKey,
+		token,
 	}: {
 		userId?: string;
 		apiKey?: string;
+		token?: string;
 	}) => Promise<void>;
 
 	setSelectedLocation: (location: Location) => void;
@@ -65,15 +68,22 @@ export const useLocationStore = create<LocationState>()(
 			initialize: async ({
 				userId,
 				apiKey,
+				token,
 			}: {
 				userId?: string;
 				apiKey?: string;
+				token?: string;
 			}) => {
 				if (userId) {
 					set({ userId });
 				}
 
-				if (apiKey) {
+				if (token) {
+					// Decode JWT payload (base64) to extract franchise_id — no sig verification needed client-side
+					const payload = JSON.parse(atob(token.split(".")[1]));
+					const { locations, franchises } = await getLocationDataByFranchiseId(payload.franchise_id);
+					set({ locations, franchises });
+				} else if (apiKey) {
 					const { locations, franchises } =
 						await getLocationDataByApiKey(apiKey);
 					set({ locations, franchises });

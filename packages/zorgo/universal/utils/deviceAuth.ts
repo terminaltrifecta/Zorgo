@@ -31,9 +31,17 @@ export interface DeviceActivationState {
 	status: DeviceActivationStatus;
 }
 
+/** @deprecated Use DeviceTokenResponse and fetchDeviceToken instead */
 export interface DeviceCredentialsResponse {
 	email: string;
 	password: string;
+	deviceId: number;
+	locationId: number;
+}
+
+export interface DeviceTokenResponse {
+	token: string;
+	refreshToken: string;
 	deviceId: number;
 	locationId: number;
 }
@@ -82,7 +90,36 @@ export async function getActivationStatus(requestId: string): Promise<DeviceActi
 	return body.status as DeviceActivationStatus;
 }
 
-// POST /device-auth/credentials -> server validates secret hash, returns Supabase login creds.
+// POST /auth/device-token -> gateway validates secret hash, returns signed JWT.
+export async function fetchDeviceToken(input: {
+	androidId: string;
+	deviceSecret: string;
+}): Promise<DeviceTokenResponse> {
+	const response = await fetch(`${API_BASE_URL}/auth/device-token`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(input),
+	});
+	const body = await response.json();
+	if (!response.ok) throw new Error(body.error ?? "Failed to fetch device token");
+	return body as DeviceTokenResponse;
+}
+
+// POST /auth/refresh-device-token -> rotate access + refresh tokens without re-submitting device secret.
+export async function fetchRefreshDeviceToken(input: {
+	refreshToken: string;
+}): Promise<{ token: string; refreshToken: string }> {
+	const response = await fetch(`${API_BASE_URL}/auth/refresh-device-token`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(input),
+	});
+	const body = await response.json();
+	if (!response.ok) throw new Error(body.error ?? "Failed to refresh device token");
+	return body as { token: string; refreshToken: string };
+}
+
+/** @deprecated Use fetchDeviceToken instead */
 export async function fetchDeviceCredentials(input: {
 	androidId: string;
 	deviceSecret: string;

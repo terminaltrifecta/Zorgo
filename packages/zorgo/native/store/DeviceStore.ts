@@ -2,12 +2,13 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DeviceInfo from "react-native-device-info";
-import { supabase } from "../utils/supabase";
 import type { DeviceRecord, AppSource } from "../../universal/interfaces";
 import LogStore from "../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import {
 	createActivationRequest,
+	fetchDeviceToken,
+	fetchRefreshDeviceToken,
 	generateDeviceSecret,
 	getActivationStatus,
 	sha256Hex,
@@ -32,12 +33,16 @@ interface DeviceState {
 	status: "idle" | "loading" | "verified" | "unverified" | "error";
 	error: string | null;
 	activation: DeviceActivationState | null;
+	deviceToken: string | null;
+	deviceRefreshToken: string | null;
 
 	initialize: (appSource: AppSource) => Promise<void>;
 	verifyDevice: () => Promise<boolean>;
+	refreshDeviceToken: () => Promise<boolean>;
 	startActivation: (forceNew?: boolean) => Promise<DeviceActivationState | null>;
 	refreshActivationStatus: () => Promise<DeviceActivationState | null>;
 	clearActivation: (dropSecret?: boolean) => Promise<void>;
+	clearDeviceToken: () => void;
 }
 
 
@@ -60,6 +65,8 @@ const useDeviceStore = create<DeviceState>()(
 			status: "idle",
 			error: null,
 			activation: null,
+			deviceToken: null,
+			deviceRefreshToken: null,
 
 			initialize: async (appSource) => {
 				set({ status: "loading", appSource, error: null });
@@ -99,40 +106,64 @@ const useDeviceStore = create<DeviceState>()(
 			},
 
 			verifyDevice: async () => {
-				const androidId = get().androidId;
+				const { androidId, appSource } = get();
 
 				if (!androidId) {
 					set({ status: "error", error: "No Android ID" });
 					return false;
 				}
 
-				const { data, error } = await supabase
-					.from("devices")
-					.select("*")
-					.eq("android_id", androidId)
-					.maybeSingle();
-
-				if (error) {
-					console.error("[DeviceStore] Query failed:", error.message);
-					set({ status: "error", error: error.message });
-					return false;
-				}
-
-				if (!data) {
+				const deviceSecret = await getDeviceSecret();
+				if (!deviceSecret) {
 					set({ device: null, status: "unverified" });
 					return false;
 				}
 
-				await clearStoredActivationState();
-				set({ device: data, status: "verified", error: null });
-				console.log("[DeviceStore] Verified:", data.device_id);
-				LogStore.getState().info("[Device] Verified: " + data.device_id);
-				trackPosTelemetry("device", "verified", undefined, {
-					device_id: data.device_id,
-				});
-				set({ activation: null });
-				return true;
+				try {
+					const { token, refreshToken, deviceId, locationId } = await fetchDeviceToken({
+						androidId,
+						deviceSecret,
+					});
+
+					await clearStoredActivationState();
+
+					const device: DeviceRecord = {
+						device_id: deviceId,
+						location_id: locationId,
+						android_id: androidId,
+						app_source: appSource,
+						active: true,
+						device_type: 0,
+						device_name: null,
+						last_seen: null,
+					};
+
+					set({ device, deviceToken: token, deviceRefreshToken: refreshToken, status: "verified", error: null, activation: null });
+					LogStore.getState().info("[Device] Verified: " + deviceId);
+					trackPosTelemetry("device", "verified", undefined, { device_id: deviceId });
+					return true;
+				} catch (err) {
+					const message = err instanceof Error ? err.message : "Unknown error";
+					console.warn("[DeviceStore] verifyDevice failed:", message);
+					set({ device: null, status: "unverified" });
+					return false;
+				}
 			},
+
+			refreshDeviceToken: async () => {
+				const storedRefreshToken = get().deviceRefreshToken;
+				if (!storedRefreshToken) return false;
+				try {
+					const { token, refreshToken } = await fetchRefreshDeviceToken({ refreshToken: storedRefreshToken });
+					set({ deviceToken: token, deviceRefreshToken: refreshToken });
+					return true;
+				} catch {
+					set({ deviceToken: null, deviceRefreshToken: null, status: "unverified" });
+					return false;
+				}
+			},
+
+			clearDeviceToken: () => set({ deviceToken: null, deviceRefreshToken: null }),
 
 			startActivation: async (forceNew = false) => {
 				const { androidId, appSource, activation } = get();
@@ -202,6 +233,8 @@ const useDeviceStore = create<DeviceState>()(
 				androidId: state.androidId,
 				appSource: state.appSource,
 				activation: state.activation,
+				deviceToken: state.deviceToken,
+				deviceRefreshToken: state.deviceRefreshToken,
 			}),
 		},
 	),

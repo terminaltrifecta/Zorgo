@@ -33,20 +33,23 @@ function TrackingWithSearchParams() {
  */
 export function ZorgoProvider({
   apiKey,
+  token,
   configProp,
   children,
 }: {
   apiKey?: string;
+  token?: string;
   configProp?: ZorgoConfig;
   children: React.ReactNode;
 }) {
-  const resolvedApiKey = (apiKey || process.env.NEXT_PUBLIC_ZORGO_API_KEY) ?? "";
+  const resolvedToken = token;
+  const resolvedApiKey = apiKey || (resolvedToken ? undefined : process.env.NEXT_PUBLIC_ZORGO_API_KEY);
 
   const franchiseId = LocationStore((state) => state.franchiseId);
 
   useEffect(() => {
-    if (!resolvedApiKey) {
-      throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
+    if (!resolvedToken && !resolvedApiKey) {
+      throw new Error("ZorgoProvider requires a token or NEXT_PUBLIC_ZORGO_API_KEY");
     }
   }, []);
   const [trackingReady, setTrackingReady] = useState(false);
@@ -63,9 +66,9 @@ export function ZorgoProvider({
   }, []);
 
   useEffect(() => {
-    LocationStore.getState().initialize({ apiKey: resolvedApiKey });
-    WebsiteCoreStore.getState().initialize({ apiKey: resolvedApiKey, config: configProp });
-  }, [resolvedApiKey]);
+    LocationStore.getState().initialize({ apiKey: resolvedApiKey, token: resolvedToken });
+    WebsiteCoreStore.getState().initialize({ apiKey: resolvedApiKey, token: resolvedToken, config: configProp });
+  }, [resolvedApiKey, resolvedToken]);
 
   // Mount tracking only after franchise ID is resolved so every event is
   // correctly attributed. Fall back after 2 s in case the lookup fails.
@@ -91,7 +94,7 @@ export function ZorgoProvider({
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   useEffect(() => {
     if (!selectedLocation) return;
-    PaymentStore.getState().start(resolvedApiKey);
+    PaymentStore.getState().start(resolvedToken ?? resolvedApiKey ?? "");
   }, [selectedLocation]);
 
   useEffect(() => {

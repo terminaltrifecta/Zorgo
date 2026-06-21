@@ -7,6 +7,7 @@ import type { AuthContext } from "@zorgo/universal";
 import { auth } from "./middleware/auth";
 import { rateLimit } from "./middleware/rateLimit";
 import { forward } from "./middleware/forward";
+import { authRoutes } from "./routes/auth";
 
 type Variables = { auth: AuthContext | null };
 const app = new Hono<{ Variables: Variables }>();
@@ -15,6 +16,7 @@ app.use(requestId());
 app.use(cors());
 
 // Public routes — resolved before auth middleware fires
+app.route("/auth", authRoutes);
 app.all("/webhook/*", forward("main"));
 app.all("/stripe-config", forward("main"));
 app.all("/metrics", forward("main"));

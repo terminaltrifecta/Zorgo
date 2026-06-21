@@ -13,9 +13,7 @@ import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import { DeviceRecord, Employee } from "../../universal/interfaces";
 import DeviceStore from "./DeviceStore";
 import {
-	fetchDeviceCredentials,
 	getDeviceSecret,
-	type DeviceCredentialsResponse,
 } from "../utils/deviceAuth";
 
 const EMPLOYEE_SELECT_COLUMNS =
@@ -80,7 +78,6 @@ interface SessionState {
 
 	resetSession: () => void;
 	resolveDeviceSession: (device?: DeviceRecord | null) => Promise<void>;
-	isCurrentDeviceUser: (user: User | null, device?: DeviceRecord | null) => boolean;
 }
 
 export const useSessionStore = create<SessionState>()(
@@ -128,57 +125,36 @@ export const useSessionStore = create<SessionState>()(
 			},
 
 			getAuthHeaders: async (): Promise<Record<string, string>> => {
-				const { data: { session } } = await supabase.auth.getSession();
-				const token = session?.access_token;
-				if (!token) {
-					throw new Error("No token found");
+				let deviceToken = DeviceStore.getState().deviceToken;
+				if (deviceToken) {
+					try {
+						const b64 = deviceToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+						const pad = b64.length % 4 ? "=".repeat(4 - b64.length % 4) : "";
+						const { exp } = JSON.parse(atob(b64 + pad)) as { exp: number };
+						if (exp * 1000 < Date.now() + 60_000) {
+							await DeviceStore.getState().refreshDeviceToken();
+							deviceToken = DeviceStore.getState().deviceToken;
+						}
+					} catch { /* malformed — proceed, gateway will reject if truly invalid */ }
+					if (deviceToken) return { "Content-Type": "application/json", "Authorization": `Bearer ${deviceToken}` };
 				}
-				return {
-					"Content-Type": "application/json",
-					"Authorization": `Bearer ${token}`,
-				};
+				// Employee path: Supabase session (Google OAuth)
+				const { data: { session } } = await supabase.auth.getSession();
+				if (!session?.access_token) throw new Error("No token found");
+				return { "Content-Type": "application/json", "Authorization": `Bearer ${session.access_token}` };
 			},
 
 			authenticateDevice: async (device) => {
-				const androidId = device.android_id;
-				const deviceSecret = await getDeviceSecret();
-
-				console.log("device secret", deviceSecret);
-				console.log("androidId", androidId);
-
-				if (!androidId || !deviceSecret) {
-					throw new Error("Missing device auth secret or androidId");
+				// Delegate to DeviceStore.verifyDevice which calls the gateway
+				const verified = await DeviceStore.getState().verifyDevice();
+				if (!verified) {
+					trackPosTelemetry("auth", "device_credentials_failed", "gateway rejected");
+					throw new Error("Device authentication failed");
 				}
-
-				get().logLevel <= 1 &&
-					console.log(
-						"[SessionStore] authenticateDevice: requesting credentials for androidId:",
-						androidId,
-					);
-
-				const { email, password }: DeviceCredentialsResponse =
-					await fetchDeviceCredentials({
-						androidId,
-						deviceSecret,
-					});
-
-				const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-
-				if (error) {
-					console.error("[SessionStore] authenticateDevice: signInWithPassword failed:", error.message);
-					trackPosTelemetry("auth", "device_credentials_failed", error.message);
-					throw error;
-				}
-
-				get().logLevel <= 1 &&
-					console.log(
-						"[SessionStore] authenticateDevice: success for",
-						data.user?.email,
-					);
 				trackPosTelemetry("auth", "device_credentials_sign_in", undefined, {
-					user_id: data.user?.id ?? "unknown",
+					device_id: device.device_id,
 				});
-				set({ user: data.user, authBootstrapStatus: "authenticated" });
+				set({ authBootstrapStatus: "authenticated" });
 			},
 
 			// no dependencies
@@ -419,9 +395,9 @@ export const useSessionStore = create<SessionState>()(
 				}
 			},
 
-			// no dependencies
 			signOut: async () => {
 				set({ manualSignOutInFlight: true });
+				DeviceStore.getState().clearDeviceToken();
 				try {
 					const {
 						data: { session },
@@ -465,49 +441,35 @@ export const useSessionStore = create<SessionState>()(
 
 			resolveDeviceSession: async (device) => {
 				const timestamp = new Date().toISOString();
-				const { data, error } = await supabase.auth.getSession();
 
-				if (error) {
-					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-					LogStore.getState().error("[Session] Recovery failed: " + error.message);
-					set({
-						user: null,
-						activeEmployee: null,
-						employees: [],
-						employeeFranchiseId: null,
-					});
-				} else {
+				// Device JWT path: if stored token exists, trust it (401 on first API call will re-auth)
+				const deviceToken = DeviceStore.getState().deviceToken;
+				if (deviceToken) {
+					console.log(`[SessionStore] Device token found at ${timestamp}`);
+					LogStore.getState().info("[Session] Device token recovered");
+					set({ authBootstrapStatus: "authenticated" });
+					return;
+				}
+
+				// Employee path: try Supabase session (Google OAuth for managers/staff)
+				const { data, error } = await supabase.auth.getSession();
+				if (!error) {
 					const user = data.session?.user ?? null;
 					set({ user });
-
-					if (user && get().isCurrentDeviceUser(user, device)) {
-						console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
-						LogStore.getState().info("[Session] Recovered: " + user.email);
-						trackPosTelemetry("session", "recovered", undefined, {
-							user_id: user.id,
-						});
+					if (user) {
 						set({ authBootstrapStatus: "authenticated" });
 						return;
 					}
-
-					if (user) {
-						await supabase.auth.signOut({ scope: "local" });
-						set({
-							user: null,
-							activeEmployee: null,
-							employees: [],
-							employeeFranchiseId: null,
-						});
-					}
 				}
 
+				// Try gateway device auth
 				const currentDevice = device ?? DeviceStore.getState().device;
 				if (currentDevice?.active) {
 					try {
 						await get().authenticateDevice(currentDevice);
 						return;
 					} catch (authError) {
-						console.warn("[SessionStore] Device credential sign-in failed:", authError);
+						console.warn("[SessionStore] Device auth failed:", authError);
 					}
 				}
 
@@ -518,14 +480,6 @@ export const useSessionStore = create<SessionState>()(
 					employeeFranchiseId: null,
 					authBootstrapStatus: "activation_required",
 				});
-			},
-
-			isCurrentDeviceUser: (user, device) => {
-				if (!user || !device) {
-					return false;
-				}
-
-				return String(user.user_metadata?.device_id ?? "") === String(device.device_id);
 			},
 
 			// no dependencies
@@ -640,8 +594,11 @@ export const useSessionStore = create<SessionState>()(
 							const device = DeviceStore.getState().device;
 							if (device?.active) {
 								try {
-									await get().authenticateDevice(device);
-									break;
+									await DeviceStore.getState().verifyDevice();
+									if (DeviceStore.getState().deviceToken) {
+										set({ authBootstrapStatus: "authenticated" });
+										break;
+									}
 								} catch (reauthError) {
 									console.warn("[SessionStore] Automatic re-auth failed:", reauthError);
 								}
