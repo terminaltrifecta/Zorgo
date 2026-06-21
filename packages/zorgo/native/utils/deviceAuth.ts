@@ -16,7 +16,7 @@ export {
 	type DeviceActivationState,
 	type DeviceTokenResponse,
 	type DeviceCredentialsResponse,
-} from "../../universal/utils/deviceAuth";
+} from "../../universal/utils/authUtils";
 
 const storage = createDeviceAuthStorage({
 	getItem: (key) => SecureStore.getItemAsync(key),

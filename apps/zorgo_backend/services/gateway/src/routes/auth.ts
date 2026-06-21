@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { createClient } from "@supabase/supabase-js";
-import { SignJWT, jwtVerify } from "jose";
+import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 
 function getSupabase() {
 	return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -9,6 +9,38 @@ function getSupabase() {
 
 function getJwtSecret() {
 	return new TextEncoder().encode(process.env.GATEWAY_JWT_SECRET!);
+}
+
+function signJWT(payload: JWTPayload, expiry: string, secret: Uint8Array) {
+	new SignJWT(payload)
+		.setProtectedHeader({ alg: "HS256" })
+		.setIssuer("zorgo-gateway")
+		.setExpirationTime(expiry)
+		.sign(secret);
+}
+
+async function issueDeviceTokenPair(
+	supabase: ReturnType<typeof getSupabase>,
+	device: { device_id: number; location_id: number; app_source: string | null },
+	platform: string,
+	secret: Uint8Array,
+) {
+	const [{ data: location }, { data: deviceLocations }] = await Promise.all([
+		supabase.from("locations").select("franchise_id").eq("location_id", device.location_id).maybeSingle(),
+		supabase.from("device_locations").select("location_id").eq("device_id", device.device_id),
+	]);
+
+	if (!location) throw Object.assign(new Error("Device location not found"), { status: 403 });
+
+	const locationIds: number[] = (deviceLocations ?? []).map((dl: { location_id: number }) => dl.location_id);
+	if (!locationIds.includes(device.location_id)) locationIds.push(device.location_id);
+
+	const [token, refreshToken] = await Promise.all([
+		signJWT({ type: "device", device_id: device.device_id, franchise_id: location.franchise_id, location_id: device.location_id, location_ids: locationIds, platform }, "8h", secret),
+		signJWT({ type: "device-refresh", device_id: device.device_id, platform }, "30d", secret),
+	]);
+
+	return { token, refreshToken, locationIds, franchiseId: location.franchise_id };
 }
 
 export const authRoutes = new Hono();
@@ -49,15 +81,7 @@ authRoutes.post("/site-token", async (c) => {
 
 	const locationIds = (locations ?? []).map((l: { location_id: number }) => l.location_id);
 
-	const token = await new SignJWT({
-		type: "site",
-		franchise_id: data.franchise_id,
-		location_ids: locationIds,
-	})
-		.setProtectedHeader({ alg: "HS256" })
-		.setIssuer("zorgo-gateway")
-		.setExpirationTime("4h")
-		.sign(getJwtSecret());
+	const token = await signJWT({ type: "site", franchise_id: data.franchise_id, location_ids: locationIds }, "4h", getJwtSecret());
 
 	return c.json({ token });
 });
@@ -92,43 +116,21 @@ authRoutes.post("/device-token", async (c) => {
 		return c.json({ error: "Invalid device secret" }, 403);
 	}
 
-	const { data: location } = await supabase
-		.from("locations")
-		.select("franchise_id")
-		.eq("location_id", device.location_id)
-		.maybeSingle();
-
-	if (!location) return c.json({ error: "Device location not found" }, 403);
-
-	const { data: deviceLocations } = await supabase
-		.from("device_locations")
-		.select("location_id")
-		.eq("device_id", device.device_id);
-
-	const locationIds: number[] = (deviceLocations ?? []).map(
-		(dl: { location_id: number }) => dl.location_id,
-	);
-	if (!locationIds.includes(device.location_id)) {
-		locationIds.push(device.location_id);
-	}
-
-	await supabase
-		.from("device_activation_requests")
-		.update({ status: "claimed" })
-		.eq("android_id", androidId)
-		.eq("status", "approved");
-
-	const secret = getJwtSecret();
 	const platform = device.app_source ?? "unknown";
 
-	const [token, refreshToken] = await Promise.all([
-		new SignJWT({ type: "device", device_id: device.device_id, franchise_id: location.franchise_id, location_id: device.location_id, location_ids: locationIds, platform })
-			.setProtectedHeader({ alg: "HS256" }).setIssuer("zorgo-gateway").setExpirationTime("8h").sign(secret),
-		new SignJWT({ type: "device-refresh", device_id: device.device_id, platform })
-			.setProtectedHeader({ alg: "HS256" }).setIssuer("zorgo-gateway").setExpirationTime("30d").sign(secret),
-	]);
+	try {
+		const { token, refreshToken, locationIds } = await issueDeviceTokenPair(supabase, device, platform, getJwtSecret());
 
-	return c.json({ token, refreshToken, deviceId: device.device_id, locationId: device.location_id });
+		await supabase
+			.from("device_activation_requests")
+			.update({ status: "claimed" })
+			.eq("android_id", androidId)
+			.eq("status", "approved");
+
+		return c.json({ token, refreshToken, deviceId: device.device_id, locationId: device.location_id });
+	} catch (e: any) {
+		return c.json({ error: e.message }, e.status ?? 500);
+	}
 });
 
 authRoutes.post("/refresh-device-token", async (c) => {
@@ -154,23 +156,12 @@ authRoutes.post("/refresh-device-token", async (c) => {
 
 	if (!device?.active) return c.json({ error: "Device inactive" }, 403);
 
-	const [{ data: location }, { data: deviceLocations }] = await Promise.all([
-		supabase.from("locations").select("franchise_id").eq("location_id", device.location_id).maybeSingle(),
-		supabase.from("device_locations").select("location_id").eq("device_id", device.device_id),
-	]);
-
-	if (!location) return c.json({ error: "Device location not found" }, 403);
-
-	const locationIds: number[] = (deviceLocations ?? []).map((dl: { location_id: number }) => dl.location_id);
-	if (!locationIds.includes(device.location_id)) locationIds.push(device.location_id);
-
 	const platform = (payload.platform as string | undefined) ?? device.app_source ?? "unknown";
-	const [token, refreshToken] = await Promise.all([
-		new SignJWT({ type: "device", device_id: device.device_id, franchise_id: location.franchise_id, location_id: device.location_id, location_ids: locationIds, platform })
-			.setProtectedHeader({ alg: "HS256" }).setIssuer("zorgo-gateway").setExpirationTime("8h").sign(secret),
-		new SignJWT({ type: "device-refresh", device_id: device.device_id, platform })
-			.setProtectedHeader({ alg: "HS256" }).setIssuer("zorgo-gateway").setExpirationTime("30d").sign(secret),
-	]);
 
-	return c.json({ token, refreshToken });
+	try {
+		const { token, refreshToken } = await issueDeviceTokenPair(supabase, device, platform, secret);
+		return c.json({ token, refreshToken });
+	} catch (e: any) {
+		return c.json({ error: e.message }, e.status ?? 500);
+	}
 });
