@@ -57,5 +57,8 @@
   },
   "enabledMcpjsonServers": [
     "supabase"
-  ]
+  ],
+  "enabledPlugins": {
+    "ponytail@ponytail": true
+  }
 }

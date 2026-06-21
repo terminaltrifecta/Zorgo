@@ -1,0 +1,18 @@
+[build]
+builder = "RAILPACK"
+buildCommand = "pnpm turbo run build --filter=gateway"
+watchPatterns = [
+  "/package.json",
+  "/pnpm-lock.yaml",
+  "/pnpm-workspace.yaml",
+  "/turbo.json",
+  "/apps/zorgo_backend/services/gateway/**",
+  "/packages/zorgo/**",
+]
+
+[deploy]
+startCommand = "cd apps/zorgo_backend/services/gateway && pnpm start"
+healthcheckPath = "/health"
+healthcheckTimeout = 10
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3

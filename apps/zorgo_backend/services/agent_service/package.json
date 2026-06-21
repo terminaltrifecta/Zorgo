@@ -5,10 +5,10 @@
   "main": "dist/server.js",
   "scripts": {
     "start": "node -r dotenv/config dist/server.js",
-    "dev": "node -r ts-node/register src/server.ts",
+    "dev": "tsx watch src/server.ts",
     "build": "node ../../../../node_modules/tsup/dist/cli-default.js",
     "smoke": "node scripts/smoke-dist.mjs",
-    "demo:alerts": "ts-node src/scripts/alertDemo.ts",
+    "demo:alerts": "tsx src/scripts/alertDemo.ts",
     "test": "vitest run"
   },
   "dependencies": {
@@ -32,7 +32,7 @@
     "@types/express": "^5.0.0",
     "@types/node": "^22.10.2",
     "@types/react": "^18.0.0",
-    "ts-node": "^10.9.2",
+    "tsx": "^4.19.4",
     "tsup": "^8.3.5",
     "typescript": "^5.6.3",
     "vitest": "^3.2.4"

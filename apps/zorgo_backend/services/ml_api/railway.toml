@@ -1,11 +1,11 @@
 # Railway config-as-code: ml_api_service.
-# Typical Root Directory: apps/zorgo_backend/api/ml_api (railway.toml is picked up automatically).
+# Typical Root Directory: apps/zorgo_backend/services/ml_api (railway.toml is picked up automatically).
 # Dashboard variables: PORT, PYTHON_VERSION.
 
 [build]
 builder = "NIXPACKS"
 watchPatterns = [
-  "apps/zorgo_backend/api/ml_api/**",
+  "apps/zorgo_backend/services/ml_api/**",
 ]
 
 [deploy]

@@ -5,8 +5,8 @@
   "main": "dist/server.js",
   "scripts": {
     "start": "node -r dotenv/config dist/server.js",
-    "dev": "nodemon src/server.ts",
-    "dev:inventory-workers": "ts-node src/workers/runInventoryWorkers",
+    "dev": "tsx watch src/server.ts",
+    "dev:inventory-workers": "tsx src/workers/runInventoryWorkers",
     "build": "tsup",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
@@ -52,8 +52,7 @@
     "@types/react-dom": "^19.2.1",
     "@types/redis": "^4.0.0",
     "@types/uuid": "^9.0.0",
-    "nodemon": "^3.1.10",
-    "ts-node": "^10.9.1",
+    "tsx": "^4.19.4",
     "typescript": "^5.1.6"
   },
   "engines": {
