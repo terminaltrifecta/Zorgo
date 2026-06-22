@@ -1,9 +1,11 @@
-import express from "express";
+import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
 const PosPaymentFailureSchema = z.object({
 	message: z.string().min(1),
@@ -25,14 +27,10 @@ const PosPaymentFailureSchema = z.object({
 	raw: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
-router.post("/", async (req: any, res) => {
-	const parsed = PosPaymentFailureSchema.safeParse(req.body);
+app.post("/", async (c) => {
+	const parsed = PosPaymentFailureSchema.safeParse(await c.req.json());
 	if (!parsed.success) {
-		res.status(400).json({
-			error: "Invalid POS payment failure payload",
-			details: parsed.error.flatten(),
-		});
-		return;
+		return c.json({ error: "Invalid POS payment failure payload", details: parsed.error.flatten() }, 400);
 	}
 
 	const payload = parsed.data;
@@ -47,34 +45,21 @@ router.post("/", async (req: any, res) => {
 			.maybeSingle();
 
 		if (orderError) {
-			console.error("[POS_PAYMENT_FAILURE] Failed to load order context:", {
-				orderId: payload.orderId,
-				error: orderError.message,
-			});
+			log.error({ orderId: payload.orderId, err: orderError }, "[POS_PAYMENT_FAILURE] Failed to load order context");
 		} else {
-			customerId =
-				orderRow?.customer_id != null ? String(orderRow.customer_id) : undefined;
+			customerId = orderRow?.customer_id != null ? String(orderRow.customer_id) : undefined;
 			locationId = orderRow?.location_id ?? undefined;
 		}
 	}
 
-	console.error("[POS_PAYMENT_FAILURE]", {
-		auth: (req as any).auth ?? null,
-		...payload,
+	log.error({ auth: c.get("auth") ?? null, ...payload }, "[POS_PAYMENT_FAILURE]");
+
+	trackServerInteraction(supabase, "pos_payment_failed", "pos", payload, {
+		customer_id: customerId,
+		location_id: locationId,
 	});
 
-	trackServerInteraction(
-		supabase,
-		"pos_payment_failed",
-		"pos",
-		payload,
-		{
-			customer_id: customerId,
-			location_id: locationId,
-		},
-	);
-
-	res.status(204).end();
+	return c.body(null, 204);
 });
 
-export default router;
+export default app;

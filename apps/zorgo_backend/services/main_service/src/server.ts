@@ -1,21 +1,36 @@
 import "dotenv/config";
-import express from "express";
-import cors from "cors";
+import { Hono } from "hono";
+import { serve } from "@hono/node-server";
+import { cors } from "hono/cors";
+import { logger } from "hono/logger";
+import pino from "pino";
+import { z, ZodError } from "zod";
 import { startBoss } from "@zorgo/backend/messaging";
+import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
+import { devMiddleware } from "./middleware/dev";
+import { healthApp } from "./health";
 
-// Load environment variables FIRST
-console.log(
-	"[BOOT] Loaded env vars. WEBHOOK_SECRET prefix:",
-	process.env.WEBHOOK_SECRET
-		? process.env.WEBHOOK_SECRET.slice(0, 20) + "…"
-		: "(missing)",
-);
+// Pattern 1: env validation at boot — crash immediately with a clear error if missing
+const env = z.object({
+	PORT: z.coerce.number().default(3000),
+	GATEWAY_SECRET: z.string().min(1),
+	WEBHOOK_SECRET: z.string().min(1),
+	STRIPE_SECRET_KEY: z.string().min(1),
+	SUPABASE_URL: z.string().url(),
+	SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+	RESEND_API_KEY: z.string().optional(),
+	NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+}).parse(process.env);
 
-startBoss().catch((err) => {
-	console.error("[BOOT] Failed to start pg-boss:", err);
+// Pattern 2: pino logger — exported for use in route files
+export const log = pino({
+	level: process.env.LOG_LEVEL ?? "info",
+	...(env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
 });
 
-// Import route handlers (after env vars are loaded)
+startBoss().catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"));
+
+// Import route handlers after env validation
 import connectionTokenRoute from "./routes/connection-token";
 import createOrderRoute from "./routes/create-order";
 import createPaymentIntentRoute from "./routes/create-payment-intent";
@@ -31,7 +46,6 @@ import twilioOptOutRoute from "./routes/twilio-opt-out";
 import marketingRoute from "./routes/marketing";
 import testRunRoute from "./routes/test-message-run";
 import sendTestSmsRoute from "./routes/send-test-sms";
-import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
 import componentRecommendationsRoute from "./routes/component_rec";
@@ -43,166 +57,69 @@ import deviceAuthRoute from "./routes/device-auth";
 import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
-import { healthRouter } from "./health";
-import { ZodError } from "zod";
 import customersRoute from "./routes/customers";
-import { devMiddleware } from "./middleware/dev";
 import distanceMatrixRoute from "./routes/distance-matrix";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
 import cateringRoute from "./routes/catering";
 
-const app = express();
-const PORT = parseInt(process.env.PORT || "3000", 10);
+const app = new Hono<AppEnv>();
+
 app.use(cors());
-app.use(authMiddleware);
+app.use(logger());
 
-app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
+// Public routes — registered before auth middleware
+app.route("/", healthApp);
+app.route("/webhook", webhookRoute);
+app.route("/stripe-config", stripeConfigRoute);
+app.route("/metrics", metricsRoute);
+app.route("/s", resolveSlugRoute);
+app.route("/catering", cateringRoute);
+app.route("/contact", contactRoute);
+app.route("/device-auth", deviceAuthRoute);
+app.route("/test-service", testServiceRoute);
+app.route("/twilio/opt-out", twilioOptOutRoute);
 
-// Parse JSON for all routes except webhook (which needs raw body)
-app.use(express.json());
-// Twilio posts urlencoded bodies; scope it to this route only
-app.use(
-	"/twilio/opt-out",
-	express.urlencoded({ extended: false }),
-	twilioOptOutRoute,
-);
+// Auth middleware — all routes below require valid gateway auth context
+app.use(createAuthMiddleware(env.GATEWAY_SECRET));
 
-app.use(healthRouter);
+// Protected routes
+app.route("/connection-token", connectionTokenRoute);
+app.route("/create-order", createOrderRoute);
+app.route("/create-payment-intent", createPaymentIntentRoute);
+app.route("/cash-charge", cashChargeRoute);
+app.route("/print-receipt", printReceiptRoute);
+app.route("/send-receipt", sendReceiptRoute);
+app.route("/marketing", marketingRoute);
+app.route("/refund", refundRoute);
+app.route("/inventory", inventoryRoute);
+app.route("/orders", ordersRoute);
+app.route("/recommendations", recommendationsRoute);
+app.route("/component-recommendations", componentRecommendationsRoute);
+app.route("/simultaneous-suggestions-and-component-edits", simultaneousRecommendationsRoute);
+app.route("/item-image", itemImageRoute);
+app.route("/pos-payment-failures", posPaymentFailuresRoute);
+app.route("/customers", customersRoute);
+app.route("/diagnostics", diagnosticsRoute);
+app.route("/distance-matrix", distanceMatrixRoute);
+app.route("/get-monthly-report", getMonthlyReportRoute);
 
-// Root endpoint
-app.get("/", (req, res) => {
-	res.json({
-		message: "Zorgo Backend API - Main Service",
-		version: "1.0.0",
-		endpoints: [
-			"/health",
-			"/agent/* (proxy → agent service)",
-			"/connection-token",
-			"/create-order",
-			"/create-payment-intent",
-			"/cash-charge",
-			"/print-receipt",
-			"/send-receipt",
-			"/send-sms",
-			"/test-service",
-			"/stripe-config",
-			"/webhook",
-			"/metrics",
-			"/marketing",
-			"/twilio/opt-out",
-			"/s/:slug",
-			"/refund",
-			"/orders/*",
-			"/recommendations",
-			"/component-recommendations",
-			"/simultaneous-suggestions-and-component-edits",
-			"/contact",
-			"/item-image",
-			"/device-auth/*",
-			"/diagnostics/*",
-			"/pos-payment-failures",
-			"/get-monthly-report",
-		],
-	});
+// Dev-only routes
+app.use("/dev/*", devMiddleware);
+app.route("/dev/test-message-run", testRunRoute);
+app.route("/dev/send-test-sms", sendTestSmsRoute);
+
+// Global error handler
+app.onError((err, c) => {
+	if (err instanceof ZodError) {
+		return c.json({ error: err.flatten() }, 400);
+	}
+	log.error(err);
+	return c.json(
+		{ error: env.NODE_ENV === "development" ? err.message : "Internal server error" },
+		500,
+	);
 });
 
-// Protected API Routes (require JWT or API key)
-app.use("/connection-token", connectionTokenRoute);
-app.use("/create-order", createOrderRoute);
-app.use("/create-payment-intent", createPaymentIntentRoute);
-app.use("/cash-charge", cashChargeRoute);
-app.use("/print-receipt", printReceiptRoute);
-app.use("/send-receipt", sendReceiptRoute);
-app.use("/marketing", marketingRoute);
-app.use("/refund", refundRoute);
-app.use("/inventory", inventoryRoute);
-app.use("/orders", ordersRoute);
-app.use("/recommendations", recommendationsRoute);
-app.use("/component-recommendations", componentRecommendationsRoute);
-app.use("/simultaneous-suggestions-and-component-edits", simultaneousRecommendationsRoute);
-app.use("/item-image", itemImageRoute);
-app.use("/pos-payment-failures", posPaymentFailuresRoute);
-app.use("/customers", customersRoute);
-app.use("/diagnostics", diagnosticsRoute);
-app.use("/distance-matrix", distanceMatrixRoute);
-app.use("/get-monthly-report", getMonthlyReportRoute);
-// dev only routes
-app.use("/dev/test-message-run", devMiddleware, testRunRoute);
-app.use("/dev/send-test-sms", devMiddleware, sendTestSmsRoute);
-
-// Public API Routes
-app.use("/catering", cateringRoute);
-app.use("/stripe-config", stripeConfigRoute);
-app.use("/metrics", metricsRoute);
-app.use("/s", resolveSlugRoute);
-app.use("/test-service", testServiceRoute);
-app.use("/contact", contactRoute)
-app.use("/device-auth", deviceAuthRoute);
-
-// Handle 404 - use proper Express syntax without problematic wildcard
-app.use((req, res) => {
-	res.status(404).json({
-		error: "Route not found",
-		service: "main-api-service",
-		path: req.path,
-		method: req.method,
-		availableEndpoints: [
-			"/health",
-			"/agent/* (proxy → agent service)",
-			"/connection-token",
-			"/create-order",
-			"/create-payment-intent",
-			"/cash-charge",
-			"/print-receipt",
-			"/send-receipt",
-			"/test-service",
-			"/stripe-config",
-			"/webhook",
-			"/metrics",
-			"/marketing",
-			"/twilio/opt-out",
-			"/s/:slug",
-			"/orders/*",
-			"/recommendations",
-			"/component-recommendations",
-			"/simultaneous-suggestions-and-component-edits",
-			"/contact",
-			"/inventory",
-			"/item-image",
-			"/device-auth/*",
-			"/diagnostics/*",
-			"/pos-payment-failures",
-			"/distance-matrix",
-			"/get-monthly-report",
-		],
-	});
-});
-
-// Error handling middleware
-app.use(
-	(
-		error: any,
-		req: express.Request,
-		res: express.Response,
-		next: express.NextFunction,
-	) => {
-		if (error instanceof ZodError) {
-			res.status(400).json({ error: error.flatten() });
-			return;
-		}
-		console.error("❌ Server error:", error);
-		res.status(500).json({
-			error:
-				process.env.NODE_ENV === "development"
-					? error?.message ?? "Internal server error"
-					: "Internal server error",
-		});
-	},
-);
-
-// Start server
-app.listen(PORT, "0.0.0.0", () => {
-	console.log(`🚀 Main API Service running on port ${PORT}`);
-	console.log(`📋 Health check: http://localhost:${PORT}/health`);
-	console.log(`🌐 Environment: ${process.env.NODE_ENV || "development"}`);
+serve({ fetch: app.fetch, port: env.PORT }, () => {
+	log.info(`main-service running on port ${env.PORT}`);
 });

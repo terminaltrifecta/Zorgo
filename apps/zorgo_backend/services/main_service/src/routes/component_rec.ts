@@ -1,9 +1,11 @@
-import express from "express";
+import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
 import { resolveRecommendationIdentity } from "@zorgo/backend";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
 const MAX_TOP_K = 3;
 
@@ -64,11 +66,6 @@ const mlComponentRecommendationSchema = z.object({
 	source: z.string().optional(),
 });
 
-const mlMetadataSchema = z
-	.record(z.string(), z.unknown())
-	.nullable()
-	.optional();
-
 const mlComponentResponseSchema = z.object({
 	status: z.string().optional(),
 	model: z.string().optional(),
@@ -77,7 +74,7 @@ const mlComponentResponseSchema = z.object({
 	item_id: z.number().int().positive().optional(),
 	top_k: z.number().int().positive().optional(),
 	recommendations: z.array(mlComponentRecommendationSchema),
-	metadata: mlMetadataSchema,
+	metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 	error: z.string().nullable().optional(),
 });
 
@@ -89,22 +86,15 @@ function resolveComponentRecommendationServiceUrl(model: "32d" | "128d") {
 	const baseUrl = process.env.PYTHON_ML_API_URL || "http://localhost:8000";
 	const explicitPath = process.env.PYTHON_ML_COMPONENT_RECOMMENDATIONS_PATH;
 	const defaultPath =
-		model === "128d"
-			? "/component-recommendations/128"
-			: "/component-recommendations/32";
-
+		model === "128d" ? "/component-recommendations/128" : "/component-recommendations/32";
 	return `${baseUrl.replace(/\/+$/, "")}${normalizePath(explicitPath || defaultPath)}`;
 }
 
 async function assertLocationAccess(
 	locationId: number,
-	auth:
-		| { franchiseIds?: number[]; locationIds?: number[] }
-		| undefined,
+	auth: { franchiseIds?: number[]; locationIds?: number[] } | undefined,
 ) {
-	if (!auth) {
-		return { ok: false as const, status: 401, error: "Authentication context missing" };
-	}
+	if (!auth) return { ok: false as const, status: 401, error: "Authentication context missing" };
 
 	const hasDirectLocationAccess = auth.locationIds?.includes(locationId) ?? false;
 	let hasFranchiseAccess = false;
@@ -116,11 +106,7 @@ async function assertLocationAccess(
 			.eq("location_id", locationId)
 			.maybeSingle();
 
-		if (locationError) {
-			throw new Error(
-				`Failed to resolve franchise access for location ${locationId}: ${locationError.message}`,
-			);
-		}
+		if (locationError) throw new Error(`Failed to resolve franchise access: ${locationError.message}`);
 
 		hasFranchiseAccess =
 			typeof locationRow?.franchise_id === "number" &&
@@ -128,11 +114,7 @@ async function assertLocationAccess(
 	}
 
 	if (!hasDirectLocationAccess && !hasFranchiseAccess) {
-		return {
-			ok: false as const,
-			status: 403,
-			error: "Requested location is not accessible for this credential",
-		};
+		return { ok: false as const, status: 403, error: "Requested location is not accessible for this credential" };
 	}
 
 	return { ok: true as const };
@@ -143,9 +125,7 @@ async function enrichComponentRecommendations(
 ) {
 	if (recommendations.length === 0) return [];
 
-	const componentIds = Array.from(
-		new Set(recommendations.map((row) => row.component_id)),
-	);
+	const componentIds = Array.from(new Set(recommendations.map((row) => row.component_id)));
 	const ruleIds = Array.from(
 		new Set(
 			recommendations
@@ -168,15 +148,10 @@ async function enrichComponentRecommendations(
 	]);
 
 	if (componentsResult.error || !componentsResult.data) {
-		throw new Error(
-			`Failed to enrich component recommendations: ${componentsResult.error?.message ?? "components query failed"}`,
-		);
+		throw new Error(`Failed to enrich component recommendations: ${componentsResult.error?.message}`);
 	}
-
 	if (rulesResult.error || !rulesResult.data) {
-		throw new Error(
-			`Failed to enrich component recommendations: ${rulesResult.error?.message ?? "item_rules query failed"}`,
-		);
+		throw new Error(`Failed to enrich component recommendations: ${rulesResult.error?.message}`);
 	}
 
 	const componentMap = new Map<number, any>(
@@ -189,7 +164,6 @@ async function enrichComponentRecommendations(
 	return recommendations.map((rec) => {
 		const component = componentMap.get(rec.component_id);
 		const rule = typeof rec.rule_id === "number" ? ruleMap.get(rec.rule_id) : null;
-
 		return {
 			rank: rec.rank,
 			action: rec.action,
@@ -225,126 +199,84 @@ async function enrichComponentRecommendations(
 	});
 }
 
-router.get("/health", (_req, res) => {
-	res.json({
-		status: "healthy",
-		service: "component_recommendations",
-		timestamp: new Date().toISOString(),
+app.post("/", async (c) => {
+	const parsedRequest = componentRecommendationRequestSchema.safeParse(await c.req.json());
+
+	if (!parsedRequest.success) {
+		return c.json({
+			error: "Invalid component recommendation request",
+			details: parsedRequest.error.flatten(),
+		}, 400);
+	}
+
+	const request = parsedRequest.data;
+	if (!request.userKey && request.customerId === undefined) {
+		return c.json({ error: "Either userKey or customerId is required" }, 400);
+	}
+
+	const access = await assertLocationAccess(request.locationId, c.get("auth"));
+	if (!access.ok) return c.json({ error: access.error }, access.status as any);
+
+	const requestedUserKey = request.userKey ?? `customer:${String(request.customerId).trim()}`;
+	const resolvedIdentity = await resolveRecommendationIdentity(supabase, {
+		userKey: requestedUserKey,
+		locationId: request.locationId,
+	});
+
+	const model = request.model ?? "32d";
+	const topK = Math.min(MAX_TOP_K, Math.max(1, Math.trunc(request.topK ?? MAX_TOP_K)));
+	const url = resolveComponentRecommendationServiceUrl(model);
+
+	const upstreamBody = {
+		customer_id: resolvedIdentity.effectiveUserKey,
+		location_id: request.locationId,
+		item: request.itemId,
+		current_modifications: request.currentModifications ?? {},
+		top_k: topK,
+		model,
+	};
+
+	const response = await fetch(url, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(upstreamBody),
+	});
+
+	const rawPayload = await response.json().catch(() => null);
+
+	if (!response.ok) {
+		const parsedError = z
+			.object({ error: z.string().optional(), detail: z.string().optional() })
+			.safeParse(rawPayload);
+		const message = parsedError.success
+			? (parsedError.data.error ?? parsedError.data.detail)
+			: `Component recommendation service returned ${response.status}`;
+		throw new Error(message ?? `Component recommendation service returned ${response.status}`);
+	}
+
+	const parsed = mlComponentResponseSchema.safeParse(rawPayload);
+	if (!parsed.success) throw new Error("Component recommendation service returned an invalid payload");
+	if (parsed.data.status === "error" || parsed.data.error) {
+		throw new Error(parsed.data.error ?? "Component recommendation service failed");
+	}
+
+	const recommendations = await enrichComponentRecommendations(parsed.data.recommendations);
+
+	return c.json({
+		ok: true,
+		model: parsed.data.model ?? model,
+		locationId: parsed.data.location_id ?? request.locationId,
+		itemId: parsed.data.item_id ?? request.itemId,
+		topK,
+		recommendations,
+		metadata: {
+			...(parsed.data.metadata ?? {}),
+			requestedUserKey: resolvedIdentity.requestedUserKey,
+			effectiveUserKey: resolvedIdentity.effectiveUserKey,
+			resolvedUserKey: resolvedIdentity.resolvedUserKey ?? null,
+			resolutionSource: resolvedIdentity.resolutionSource,
+		},
 	});
 });
 
-router.post("/", async (req, res) => {
-	try {
-		const parsedRequest = componentRecommendationRequestSchema.safeParse(req.body);
-
-		if (!parsedRequest.success) {
-			res.status(400).json({
-				error: "Invalid component recommendation request",
-				details: parsedRequest.error.flatten(),
-			});
-			return;
-		}
-
-		const request = parsedRequest.data;
-		if (!request.userKey && request.customerId === undefined) {
-			res.status(400).json({
-				error: "Either userKey or customerId is required",
-			});
-			return;
-		}
-
-		const access = await assertLocationAccess(
-			request.locationId,
-			(req as any).auth as
-				| { franchiseIds?: number[]; locationIds?: number[] }
-				| undefined,
-		);
-
-		if (!access.ok) {
-			res.status(access.status).json({ error: access.error });
-			return;
-		}
-
-		const requestedUserKey =
-			request.userKey ?? `customer:${String(request.customerId).trim()}`;
-		const resolvedIdentity = await resolveRecommendationIdentity(supabase, {
-			userKey: requestedUserKey,
-			locationId: request.locationId,
-		});
-
-		const model = request.model ?? "32d";
-		const topK = Math.min(MAX_TOP_K, Math.max(1, Math.trunc(request.topK ?? MAX_TOP_K)));
-		const url = resolveComponentRecommendationServiceUrl(model);
-
-		const upstreamBody = {
-			customer_id: resolvedIdentity.effectiveUserKey,
-			location_id: request.locationId,
-			item: request.itemId,
-			current_modifications: request.currentModifications ?? {},
-			top_k: topK,
-			model,
-		};
-
-		const response = await fetch(url, {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(upstreamBody),
-		});
-
-		const rawPayload = await response.json().catch(() => null);
-
-		if (!response.ok) {
-			const parsedError = z
-				.object({
-					error: z.string().optional(),
-					detail: z.string().optional(),
-				})
-				.safeParse(rawPayload);
-			const message = parsedError.success
-				? (parsedError.data.error ?? parsedError.data.detail)
-				: `Component recommendation service returned ${response.status}`;
-
-			throw new Error(
-				message ?? `Component recommendation service returned ${response.status}`,
-			);
-		}
-
-		const parsed = mlComponentResponseSchema.safeParse(rawPayload);
-		if (!parsed.success) {
-			throw new Error("Component recommendation service returned an invalid payload");
-		}
-
-		if (parsed.data.status === "error" || parsed.data.error) {
-			throw new Error(parsed.data.error ?? "Component recommendation service failed");
-		}
-
-		const recommendations = await enrichComponentRecommendations(
-			parsed.data.recommendations,
-		);
-
-		res.json({
-			ok: true,
-			model: parsed.data.model ?? model,
-			locationId: parsed.data.location_id ?? request.locationId,
-			itemId: parsed.data.item_id ?? request.itemId,
-			topK,
-			recommendations,
-			metadata: {
-				...(parsed.data.metadata ?? {}),
-				requestedUserKey: resolvedIdentity.requestedUserKey,
-				effectiveUserKey: resolvedIdentity.effectiveUserKey,
-				resolvedUserKey: resolvedIdentity.resolvedUserKey ?? null,
-				resolutionSource: resolvedIdentity.resolutionSource,
-			},
-		});
-	} catch (error: any) {
-		console.error("[COMPONENT_RECOMMENDATIONS] Error:", error);
-		res.status(502).json({
-			error: error?.message ?? "Failed to fetch component recommendations",
-		});
-	}
-});
-
-export default router;
+export default app;

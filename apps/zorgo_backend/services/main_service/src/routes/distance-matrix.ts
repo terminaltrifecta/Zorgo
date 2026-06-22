@@ -1,35 +1,29 @@
-import express from "express";
+import { Hono } from "hono";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
-router.get("/", async (req, res) => {
-    const { origins, destination } = req.query;
+app.get("/", async (c) => {
+	const { origins, destination } = c.req.query();
 
-    if (!origins || !destination) {
-        return res.status(400).json({ error: "Missing origins or destination" });
-    }
+	if (!origins || !destination) {
+		return c.json({ error: "Missing origins or destination" }, 400);
+	}
 
-    const url = new URL("https://maps.googleapis.com/maps/api/distancematrix/json");
-    url.searchParams.set("origins", origins as string);
-    url.searchParams.set("destinations", destination as string);
-    url.searchParams.set("units", "imperial");
-    url.searchParams.set("key", process.env.GOOGLE_MAPS_API_KEY!);
+	const url = new URL("https://maps.googleapis.com/maps/api/distancematrix/json");
+	url.searchParams.set("origins", origins);
+	url.searchParams.set("destinations", destination);
+	url.searchParams.set("units", "imperial");
+	url.searchParams.set("key", process.env.GOOGLE_MAPS_API_KEY!);
 
-    const response = await fetch(url.toString());
-    const data = await response.json();
+	const response = await fetch(url.toString());
+	const data = await response.json();
 
-    if (data.status !== "OK") {
-        return res.status(502).json({ error: "Distance Matrix error", details: data.status });
-    }
+	if (data.status !== "OK") {
+		return c.json({ error: "Distance Matrix error", details: data.status }, 502);
+	}
 
-    res.json(data);
+	return c.json(data);
 });
 
-router.options("/", (req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-    res.status(200).end();
-});
-
-export default router;
+export default app;

@@ -1,10 +1,11 @@
 import crypto from "crypto";
-import express from "express";
+import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
-import { authMiddleware } from "../middleware/auth";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
 const activationStatuses = ["pending", "approved", "rejected", "claimed"] as const;
 
@@ -43,10 +44,7 @@ async function findDeviceTypeId(appSource: string): Promise<number> {
 		.ilike("device_type_name", appSource)
 		.maybeSingle();
 
-	if (error || !data) {
-		throw new Error(`No device_type found for ${appSource}`);
-	}
-
+	if (error || !data) throw new Error(`No device_type found for ${appSource}`);
 	return data.device_type_id;
 }
 
@@ -55,16 +53,13 @@ async function ensureDeviceLocation(deviceId: number, locationId: number) {
 		.from("device_locations")
 		.upsert({ device_id: deviceId, location_id: locationId }, { onConflict: "device_id,location_id", ignoreDuplicates: true });
 
-	if (error) {
-		throw new Error(`Failed to upsert device location: ${error.message}`);
-	}
+	if (error) throw new Error(`Failed to upsert device location: ${error.message}`);
 }
 
 async function seedDeviceSettings(deviceId: number) {
-	const { error } = await supabase.from("device_settings").upsert(
-		{ device_id: deviceId, settings: {} },
-		{ onConflict: "device_id", ignoreDuplicates: true },
-	);
+	const { error } = await supabase
+		.from("device_settings")
+		.upsert({ device_id: deviceId, settings: {} }, { onConflict: "device_id", ignoreDuplicates: true });
 	if (error) throw new Error(error.message);
 }
 
@@ -80,44 +75,21 @@ async function rejectPendingActivationRequests(input: {
 		.eq("app_source", input.appSource)
 		.eq("status", "pending");
 
-	if (input.excludeRequestId) {
-		query = query.neq("request_id", input.excludeRequestId);
-	}
+	if (input.excludeRequestId) query = query.neq("request_id", input.excludeRequestId);
 
 	const { error } = await query;
-	if (error) {
-		throw new Error(`Failed to clear stale activation requests: ${error.message}`);
-	}
-}
-
-async function getLocationFranchiseId(locationId: number): Promise<number> {
-	const { data: location, error } = await supabase
-		.from("locations")
-		.select("franchise_id")
-		.eq("location_id", locationId)
-		.maybeSingle();
-
-	if (error || !location) {
-		throw new Error(error?.message ?? "Failed to resolve location franchise");
-	}
-
-	return location.franchise_id;
+	if (error) throw new Error(`Failed to clear stale activation requests: ${error.message}`);
 }
 
 async function listManagedDevices(locationIds: number[]) {
-	if (locationIds.length === 0) {
-		return [];
-	}
+	if (locationIds.length === 0) return [];
 
-	// Get device_ids visible from any of the caller's locations
 	const { data: visibleLinks, error: linksError } = await supabase
 		.from("device_locations")
 		.select("device_id")
 		.in("location_id", locationIds);
 
-	if (linksError) {
-		throw new Error(`Failed to load device locations: ${linksError.message}`);
-	}
+	if (linksError) throw new Error(`Failed to load device locations: ${linksError.message}`);
 
 	const deviceIds = [...new Set((visibleLinks ?? []).map((r) => r.device_id))];
 	if (deviceIds.length === 0) return [];
@@ -128,19 +100,14 @@ async function listManagedDevices(locationIds: number[]) {
 		.in("device_id", deviceIds)
 		.eq("active", true);
 
-	if (devicesError) {
-		throw new Error(`Failed to load devices: ${devicesError.message}`);
-	}
+	if (devicesError) throw new Error(`Failed to load devices: ${devicesError.message}`);
 
-	// Get all authorized locations for each device
 	const { data: allLinks, error: allLinksError } = await supabase
 		.from("device_locations")
 		.select("device_id, location_id")
 		.in("device_id", deviceIds);
 
-	if (allLinksError) {
-		throw new Error(`Failed to load device access: ${allLinksError.message}`);
-	}
+	if (allLinksError) throw new Error(`Failed to load device access: ${allLinksError.message}`);
 
 	const accessibleLocationIds = [
 		...new Set([
@@ -154,13 +121,9 @@ async function listManagedDevices(locationIds: number[]) {
 		.select("location_id, franchise_id, name")
 		.in("location_id", accessibleLocationIds);
 
-	if (locationsError) {
-		throw new Error(`Failed to load location details: ${locationsError.message}`);
-	}
+	if (locationsError) throw new Error(`Failed to load location details: ${locationsError.message}`);
 
-	const locationMap = new Map(
-		(locations ?? []).map((loc) => [loc.location_id, loc]),
-	);
+	const locationMap = new Map((locations ?? []).map((loc) => [loc.location_id, loc]));
 	const linksByDevice = new Map<number, number[]>();
 	for (const link of allLinks ?? []) {
 		const existing = linksByDevice.get(link.device_id) ?? [];
@@ -196,16 +159,14 @@ function resolveDeviceHomeLocationId(input: {
 	return input.existingDevice?.location_id ?? input.approvedLocationId;
 }
 
-router.post("/activate/request", async (req, res) => {
+// Public — no auth required
+app.post("/activate/request", async (c) => {
 	try {
-		const body = requestActivationSchema.parse(req.body);
+		const body = requestActivationSchema.parse(await c.req.json());
 		const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 		let lastErrorMessage: string | null = null;
 
-		await rejectPendingActivationRequests({
-			androidId: body.androidId,
-			appSource: body.appSource,
-		});
+		await rejectPendingActivationRequests({ androidId: body.androidId, appSource: body.appSource });
 
 		for (let attempt = 0; attempt < 5; attempt += 1) {
 			const activationCode = createActivationCode();
@@ -224,73 +185,36 @@ router.post("/activate/request", async (req, res) => {
 				.single();
 
 			if (!error && data) {
-				return res.json({
-					requestId: data.request_id,
-					activationCode,
-					expiresAt,
-				});
+				return c.json({ requestId: data.request_id, activationCode, expiresAt });
 			}
 
-			lastErrorMessage =
-				error?.message ??
-				error?.details ??
-				error?.hint ??
-				"Unknown activation insert failure";
-			console.error("[device-auth] activate/request insert failed", {
-				attempt: attempt + 1,
-				activationCode,
-				androidId: body.androidId,
-				appSource: body.appSource,
-				error,
-			});
+			lastErrorMessage = error?.message ?? error?.details ?? "Unknown activation insert failure";
+			log.error({ attempt: attempt + 1, activationCode, androidId: body.androidId, error }, "[device-auth] activate/request insert failed");
 		}
 
-		return res.status(500).json({
-			error: lastErrorMessage ?? "Failed to allocate activation code",
-		});
+		return c.json({ error: lastErrorMessage ?? "Failed to allocate activation code" }, 500);
 	} catch (error) {
-		console.error("[device-auth] activate/request failed", error);
-		return res.status(400).json({
-			error: error instanceof Error ? error.message : "Invalid activation request",
-		});
+		return c.json({ error: error instanceof Error ? error.message : "Invalid activation request" }, 400);
 	}
 });
 
-router.post("/activate/approve", authMiddleware, async (req, res) => {
+app.post("/activate/approve", async (c) => {
 	try {
-		const body = approveActivationSchema.parse(req.body);
-		const auth = (req as any).auth as { userId?: string; locationIds: number[] };
-
-		if (!auth.locationIds.includes(body.locationId)) {
-			return res.status(403).json({ error: "Not authorized for this location" });
+		const body = approveActivationSchema.parse(await c.req.json());
+		const auth = c.get("auth");
+		if (!auth?.locationIds.includes(body.locationId)) {
+			return c.json({ error: "Not authorized for this location" }, 403);
 		}
 
-		const activationLookup =
-			body.requestId
-				? supabase
-						.from("device_activation_requests")
-						.select("*")
-						.eq("request_id", body.requestId)
-						.maybeSingle()
-				: supabase
-						.from("device_activation_requests")
-						.select("*")
-						.eq("activation_code", body.activationCode!.trim().toUpperCase())
-						.maybeSingle();
+		const activationLookup = body.requestId
+			? supabase.from("device_activation_requests").select("*").eq("request_id", body.requestId).maybeSingle()
+			: supabase.from("device_activation_requests").select("*").eq("activation_code", body.activationCode!.trim().toUpperCase()).maybeSingle();
 
 		const { data: activation, error: activationError } = await activationLookup;
 
-		if (activationError || !activation) {
-			return res.status(404).json({ error: "Activation request not found" });
-		}
-
-		if (activation.status !== "pending") {
-			return res.status(409).json({ error: `Activation already ${activation.status}` });
-		}
-
-		if (new Date(activation.expires_at).getTime() < Date.now()) {
-			return res.status(410).json({ error: "Activation request expired" });
-		}
+		if (activationError || !activation) return c.json({ error: "Activation request not found" }, 404);
+		if (activation.status !== "pending") return c.json({ error: `Activation already ${activation.status}` }, 409);
+		if (new Date(activation.expires_at).getTime() < Date.now()) return c.json({ error: "Activation request expired" }, 410);
 
 		const deviceTypeId = await findDeviceTypeId(activation.app_source);
 		const { data: existingDevice, error: existingDeviceError } = await supabase
@@ -299,14 +223,9 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 			.eq("android_id", activation.android_id)
 			.maybeSingle();
 
-		if (existingDeviceError) {
-			throw new Error(existingDeviceError.message);
-		}
+		if (existingDeviceError) throw new Error(existingDeviceError.message);
 
-		const homeLocationId = resolveDeviceHomeLocationId({
-			existingDevice,
-			approvedLocationId: body.locationId,
-		});
+		const homeLocationId = resolveDeviceHomeLocationId({ existingDevice, approvedLocationId: body.locationId });
 
 		const devicePayload = {
 			android_id: activation.android_id,
@@ -319,18 +238,11 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 		};
 
 		const deviceWrite = existingDevice
-			? supabase
-					.from("devices")
-					.update(devicePayload)
-					.eq("device_id", existingDevice.device_id)
-					.select("*")
-					.single()
+			? supabase.from("devices").update(devicePayload).eq("device_id", existingDevice.device_id).select("*").single()
 			: supabase.from("devices").insert(devicePayload).select("*").single();
 
 		const { data: device, error: deviceError } = await deviceWrite;
-		if (deviceError || !device) {
-			throw new Error(deviceError?.message ?? "Failed to upsert device");
-		}
+		if (deviceError || !device) throw new Error(deviceError?.message ?? "Failed to upsert device");
 
 		await ensureDeviceLocation(device.device_id, body.locationId);
 		await seedDeviceSettings(device.device_id);
@@ -345,9 +257,7 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 			})
 			.eq("request_id", activation.request_id);
 
-		if (activationUpdateError) {
-			throw new Error(activationUpdateError.message);
-		}
+		if (activationUpdateError) throw new Error(activationUpdateError.message);
 
 		await rejectPendingActivationRequests({
 			androidId: activation.android_id,
@@ -355,64 +265,48 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 			excludeRequestId: activation.request_id,
 		});
 
-		return res.json({
-			ok: true,
-			deviceId: device.device_id,
-			locationId: body.locationId,
-			homeLocationId,
-		});
+		return c.json({ ok: true, deviceId: device.device_id, locationId: body.locationId, homeLocationId });
 	} catch (error) {
-		console.error("[device-auth] activate/approve failed", error);
-		if (error instanceof z.ZodError) {
-			return res.status(400).json({ error: error.issues });
-		}
-		return res.status(400).json({
-			error: error instanceof Error ? error.message : "Failed to approve activation",
-		});
+		if (error instanceof z.ZodError) return c.json({ error: error.issues }, 400);
+		return c.json({ error: error instanceof Error ? error.message : "Failed to approve activation" }, 400);
 	}
 });
 
-router.get("/activate/status/:requestId", async (req, res) => {
+app.get("/activate/status/:requestId", async (c) => {
 	try {
-		const requestId = z.string().uuid().parse(req.params.requestId);
+		const requestId = z.string().uuid().parse(c.req.param("requestId"));
 		const { data, error } = await supabase
 			.from("device_activation_requests")
 			.select("status")
 			.eq("request_id", requestId)
 			.maybeSingle();
 
-		if (error || !data) {
-			return res.status(404).json({ error: "Activation request not found" });
-		}
+		if (error || !data) return c.json({ error: "Activation request not found" }, 404);
 
-		return res.json({ status: data.status as ActivationStatus });
+		return c.json({ status: data.status as ActivationStatus });
 	} catch (error) {
-		return res.status(400).json({
-			error: error instanceof Error ? error.message : "Invalid activation request id",
-		});
+		return c.json({ error: error instanceof Error ? error.message : "Invalid activation request id" }, 400);
 	}
 });
 
-router.get("/devices", authMiddleware, async (req, res) => {
+app.get("/devices", async (c) => {
 	try {
-		const auth = (req as any).auth as { locationIds: number[] };
-		const devices = await listManagedDevices(auth.locationIds);
-		return res.json({ devices });
+		const auth = c.get("auth");
+		const devices = await listManagedDevices(auth!.locationIds);
+		return c.json({ devices });
 	} catch (error) {
-		return res.status(400).json({
-			error: error instanceof Error ? error.message : "Failed to list devices",
-		});
+		return c.json({ error: error instanceof Error ? error.message : "Failed to list devices" }, 400);
 	}
 });
 
-router.post("/devices/:deviceId/access", authMiddleware, async (req, res) => {
+app.post("/devices/:deviceId/access", async (c) => {
 	try {
-		const deviceId = z.coerce.number().int().positive().parse(req.params.deviceId);
-		const body = updateDeviceAccessSchema.parse(req.body);
-		const auth = (req as any).auth as { locationIds: number[] };
+		const deviceId = z.coerce.number().int().positive().parse(c.req.param("deviceId"));
+		const body = updateDeviceAccessSchema.parse(await c.req.json());
+		const auth = c.get("auth");
 
-		if (!auth.locationIds.includes(body.locationId)) {
-			return res.status(403).json({ error: "Not authorized for this location" });
+		if (!auth?.locationIds.includes(body.locationId)) {
+			return c.json({ error: "Not authorized for this location" }, 403);
 		}
 
 		const { data: device, error: deviceError } = await supabase
@@ -422,88 +316,63 @@ router.post("/devices/:deviceId/access", authMiddleware, async (req, res) => {
 			.eq("active", true)
 			.maybeSingle();
 
-		if (deviceError || !device) {
-			return res.status(404).json({ error: "Device not found" });
-		}
+		if (deviceError || !device) return c.json({ error: "Device not found" }, 404);
 
 		await ensureDeviceLocation(deviceId, body.locationId);
-
-		return res.json({ ok: true });
+		return c.json({ ok: true });
 	} catch (error) {
-		return res.status(400).json({
-			error: error instanceof Error ? error.message : "Failed to grant device access",
-		});
+		return c.json({ error: error instanceof Error ? error.message : "Failed to grant device access" }, 400);
 	}
 });
 
-async function deleteManagedDevice(input: {
-	deviceId: number;
-	locationIds: number[];
-}) {
-	const visibleDevices = await listManagedDevices(input.locationIds);
-	if (!visibleDevices.some((device) => device.deviceId === input.deviceId)) {
-		throw new Error("Device not found");
-	}
-
-	const { data: device, error: deviceError } = await supabase
-		.from("devices")
-		.select("device_id, android_id, app_source")
-		.eq("device_id", input.deviceId)
-		.maybeSingle();
-
-	if (deviceError || !device) {
-		throw new Error("Device not found");
-	}
-
-	if (device.android_id && device.app_source) {
-		await rejectPendingActivationRequests({
-			androidId: device.android_id,
-			appSource: device.app_source,
-		});
-	}
-
-	const { data: deletedDevice, error: deleteError } = await supabase
-		.from("devices")
-		.delete()
-		.eq("device_id", device.device_id)
-		.select("device_id")
-		.maybeSingle();
-
-	if (deleteError || !deletedDevice) {
-		throw new Error(deleteError?.message ?? "Failed to delete device");
-	}
-
-	// device_locations and device_settings cascade on device delete via FK
-}
-
-router.delete("/devices/:deviceId", authMiddleware, async (req, res) => {
+app.delete("/devices/:deviceId", async (c) => {
 	try {
-		const deviceId = z.coerce.number().int().positive().parse(req.params.deviceId);
-		const auth = (req as any).auth as { locationIds: number[] };
+		const deviceId = z.coerce.number().int().positive().parse(c.req.param("deviceId"));
+		const auth = c.get("auth");
 
-		await deleteManagedDevice({ deviceId, locationIds: auth.locationIds });
-
-		return res.json({ ok: true });
-	} catch (error) {
-		const message =
-			error instanceof Error ? error.message : "Failed to delete device";
-
-		if (message === "Device not found") {
-			return res.status(404).json({ error: message });
+		const visibleDevices = await listManagedDevices(auth!.locationIds);
+		if (!visibleDevices.some((d) => d.deviceId === deviceId)) {
+			return c.json({ error: "Device not found" }, 404);
 		}
 
-		return res.status(400).json({ error: message });
+		const { data: device, error: deviceError } = await supabase
+			.from("devices")
+			.select("device_id, android_id, app_source")
+			.eq("device_id", deviceId)
+			.maybeSingle();
+
+		if (deviceError || !device) return c.json({ error: "Device not found" }, 404);
+
+		if (device.android_id && device.app_source) {
+			await rejectPendingActivationRequests({ androidId: device.android_id, appSource: device.app_source });
+		}
+
+		const { data: deletedDevice, error: deleteError } = await supabase
+			.from("devices")
+			.delete()
+			.eq("device_id", device.device_id)
+			.select("device_id")
+			.maybeSingle();
+
+		if (deleteError || !deletedDevice) {
+			throw new Error(deleteError?.message ?? "Failed to delete device");
+		}
+
+		return c.json({ ok: true });
+	} catch (error) {
+		const message = error instanceof Error ? error.message : "Failed to delete device";
+		return c.json({ error: message }, message === "Device not found" ? 404 : 400);
 	}
 });
 
-router.delete("/devices/:deviceId/access/:locationId", authMiddleware, async (req, res) => {
+app.delete("/devices/:deviceId/access/:locationId", async (c) => {
 	try {
-		const deviceId = z.coerce.number().int().positive().parse(req.params.deviceId);
-		const locationId = z.coerce.number().int().positive().parse(req.params.locationId);
-		const auth = (req as any).auth as { locationIds: number[] };
+		const deviceId = z.coerce.number().int().positive().parse(c.req.param("deviceId"));
+		const locationId = z.coerce.number().int().positive().parse(c.req.param("locationId"));
+		const auth = c.get("auth");
 
-		if (!auth.locationIds.includes(locationId)) {
-			return res.status(403).json({ error: "Not authorized for this location" });
+		if (!auth?.locationIds.includes(locationId)) {
+			return c.json({ error: "Not authorized for this location" }, 403);
 		}
 
 		const { data: device, error: deviceError } = await supabase
@@ -513,13 +382,8 @@ router.delete("/devices/:deviceId/access/:locationId", authMiddleware, async (re
 			.eq("active", true)
 			.maybeSingle();
 
-		if (deviceError || !device) {
-			return res.status(404).json({ error: "Device not found" });
-		}
-
-		if (device.location_id === locationId) {
-			return res.status(409).json({ error: "Cannot remove the device home location" });
-		}
+		if (deviceError || !device) return c.json({ error: "Device not found" }, 404);
+		if (device.location_id === locationId) return c.json({ error: "Cannot remove the device home location" }, 409);
 
 		const { error: deleteError } = await supabase
 			.from("device_locations")
@@ -527,16 +391,12 @@ router.delete("/devices/:deviceId/access/:locationId", authMiddleware, async (re
 			.eq("device_id", deviceId)
 			.eq("location_id", locationId);
 
-		if (deleteError) {
-			throw new Error(deleteError.message);
-		}
+		if (deleteError) throw new Error(deleteError.message);
 
-		return res.json({ ok: true });
+		return c.json({ ok: true });
 	} catch (error) {
-		return res.status(400).json({
-			error: error instanceof Error ? error.message : "Failed to revoke device access",
-		});
+		return c.json({ error: error instanceof Error ? error.message : "Failed to revoke device access" }, 400);
 	}
 });
 
-export default router;
+export default app;

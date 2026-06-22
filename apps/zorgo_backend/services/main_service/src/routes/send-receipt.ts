@@ -1,70 +1,28 @@
-import express from 'express';
-import { supabase } from '../../lib/clients';
+import { Hono } from "hono";
+import { supabase } from "../../lib/clients";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
-// Health check for this specific route
-router.get('/health', (req, res) => {
-  res.json({
-    status: 'healthy',
-    service: 'send-receipt',
-    timestamp: new Date().toISOString()
-  });
+app.post("/", async (c) => {
+	const { orderId } = await c.req.json();
+	if (!orderId) return c.json({ error: "Missing orderId in request body" }, 400);
+
+	const { data: orderData, error: orderError } = await supabase
+		.from("orders")
+		.select("order_id, customers (*), locations (*)")
+		.eq("order_id", orderId)
+		.single();
+
+	if (orderError || !orderData) {
+		throw new Error(`Order not found: ${orderError?.message}`);
+	}
+
+	// TODO: Implement email sending logic here
+	log.info({ orderId }, "Email receipt functionality — implementation needed");
+
+	return c.json({ success: true, message: "Receipt sent successfully", orderId });
 });
 
-// Send receipt endpoint  
-router.post('/', async (req, res) => {
-  // CORS handling
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-
-  try {
-    const { orderId } = req.body;
-
-    if (!orderId) {
-      res.status(400).json({ error: "Missing orderId in request body" });
-      return;
-    }
-
-    // Get order details
-    const { data: orderData, error: orderError } = await supabase
-      .from("orders")
-      .select(`
-        order_id,
-        customers (*),
-        locations (*)
-      `)
-      .eq("order_id", orderId)
-      .single();
-
-    if (orderError || !orderData) {
-      throw new Error(`Order not found: ${orderError?.message}`);
-    }
-
-    // TODO: Implement email sending logic here
-    console.log("Email receipt functionality - implementation needed");
-
-    res.json({
-      success: true,
-      message: "Receipt sent successfully",
-      orderId: orderId
-    });
-  } catch (error: any) {
-    console.error("Send receipt error:", error.message);
-    res.status(500).json({
-      error: "Failed to send receipt",
-      details: error.message
-    });
-  }
-});
-
-// OPTIONS handler for CORS
-router.options('/', (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  res.status(200).end();
-});
-
-export default router;
+export default app;

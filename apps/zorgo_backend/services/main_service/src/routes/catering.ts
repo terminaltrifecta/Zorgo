@@ -1,16 +1,15 @@
-import express from "express";
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import {
-	getFranchiseForLocation,
-	getOrder,
-	ORDER_STORE_CONSTANTS,
-} from "@zorgo/universal";
+import { getFranchiseForLocation, getOrder, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
 import { supabase, redis, resend } from "../../lib/clients";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { consumeToken } from "@zorgo/backend/tokenUtils";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
 const CATERING_CONFIRM_PURPOSE = "catering_confirm";
 const RATE_LIMIT_MAX = 10;
@@ -23,67 +22,38 @@ async function isRateLimited(ip: string): Promise<boolean> {
 	return count > RATE_LIMIT_MAX;
 }
 
-router.post("/confirm", async (req, res) => {
-	const ip = req.ip ?? "unknown";
-	if (await isRateLimited(ip)) {
-		res.status(429).json({ error: "Too many requests" });
-		return;
-	}
+app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })), async (c) => {
+	const ip = c.req.header("x-forwarded-for") ?? "unknown";
+	if (await isRateLimited(ip)) return c.json({ error: "Too many requests" }, 429);
 
-	const { token } = z.object({ token: z.string().min(1) }).parse(req.body);
+	const { token } = c.req.valid("json");
 
-	const payload = await consumeToken<{ orderId: number }>(
-		redis,
-		token,
-		CATERING_CONFIRM_PURPOSE,
-	);
-	if (!payload) {
-		res.status(401).json({ error: "Invalid or expired confirmation link" });
-		return;
-	}
+	const payload = await consumeToken<{ orderId: number }>(redis, token, CATERING_CONFIRM_PURPOSE);
+	if (!payload) return c.json({ error: "Invalid or expired confirmation link" }, 401);
 
 	const order = await getOrder(payload.orderId, supabase);
-
-	if (!order) {
-		res
-			.status(401)
-			.json({ error: "The provided order is invalid or does not exist." });
-		return;
-	}
+	if (!order) return c.json({ error: "The provided order is invalid or does not exist." }, 401);
 
 	if (
 		order.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED ||
 		order.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED
 	) {
-		res
-			.status(400)
-			.json({ error: "Cannot confirm a cancelled or completed order" });
-		return;
+		return c.json({ error: "Cannot confirm a cancelled or completed order" }, 400);
 	}
 
 	if (order.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING) {
-		res.status(200).json({ success: true });
-		return;
+		return c.json({ success: true });
 	}
 
 	const franchise = await getFranchiseForLocation(order.location_id, supabase);
+	if (!franchise) return c.json({ error: "Franchise not found" }, 400);
 
-	if (!franchise) {
-		res.status(400).json({ error: "Franchise not found" });
-		return;
-	}
+	const { paymentIntentId } = await chargeCateringOrder(order, franchise.franchise_id);
 
-	const { paymentIntentId } = await chargeCateringOrder(
-		order,
-		franchise.franchise_id,
-	);
+	sendCateringConfirmedEmail(order, franchise.franchise_id, { supabase, resend })
+		.catch((err) => log.error(err, "[sendCateringConfirmedEmail]"));
 
-	sendCateringConfirmedEmail(order, franchise.franchise_id, {
-		supabase,
-		resend,
-	}).catch(err => console.error("[sendCateringConfirmedEmail]", err.message));
-
-	res.json({ success: true, paymentIntentId });
+	return c.json({ success: true, paymentIntentId });
 });
 
-export default router;
+export default app;

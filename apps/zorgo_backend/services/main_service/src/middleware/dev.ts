@@ -1,11 +1,9 @@
-import { NextFunction, Request, Response } from "express";
+import type { MiddlewareHandler } from "hono";
+import type { AppEnv } from "./auth";
 
-export async function devMiddleware(req: Request, res: Response, next: NextFunction) {
-    if (process.env.NODE_ENV !== "development") {
-        res.status(403).json({
-            error: "This endpoint is only available in development mode",
-        });
-        return;
-    }
-    next();
-}
+export const devMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
+	if (process.env.NODE_ENV !== "development") {
+		return c.json({ error: "This endpoint is only available in development mode" }, 403);
+	}
+	await next();
+};

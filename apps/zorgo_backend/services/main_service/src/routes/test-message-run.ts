@@ -1,4 +1,5 @@
-import * as express from "express";
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import {
 	CreateMarketerRunBodySchema,
@@ -6,47 +7,25 @@ import {
 	getBoss,
 } from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
 const TestRunQuerySchema = z.object({
 	franchiseId: z.coerce.number().int().positive(),
 });
 
-/**
- * POST /dev/test-run?franchiseId=123
- *
- * Development-only endpoint for kicking off a personal marketer run
- * without JWT authentication. Only available when NODE_ENV=development.
- *
- * Body: same shape as `CreateMarketerRunBodySchema` minus `franchiseId`,
- * which comes from the query string. All fields are optional and have
- * sensible defaults.
- */
-router.post("/", async (req, res) => {
-	try {
-		const { franchiseId } = TestRunQuerySchema.parse(req.query);
-		const body = CreateMarketerRunBodySchema.parse(req.body ?? {});
+// Dev-only: kick off a personal marketer run without full JWT authentication
+app.post("/", zValidator("query", TestRunQuerySchema), async (c) => {
+	const { franchiseId } = c.req.valid("query");
+	const body = CreateMarketerRunBodySchema.parse(await c.req.json() ?? {});
 
-		const { run, jobId } = await createPersonalMarketerRun(
-			{ supabase, getBoss },
-			{ ...body, franchiseId },
-		);
+	const { run, jobId } = await createPersonalMarketerRun(
+		{ supabase, getBoss },
+		{ ...body, franchiseId },
+	);
 
-		res.status(201).json({
-			ok: true,
-			runId: run.id,
-			jobId,
-			run,
-		});
-	} catch (error: any) {
-		console.error("[DEV_TEST_RUN] Error creating run:", error);
-		res.status(400).json({
-			ok: false,
-			error: "Failed to create test marketer run",
-			details: error?.message ?? String(error),
-		});
-	}
+	return c.json({ ok: true, runId: run.id, jobId, run }, 201);
 });
 
-export default router;
+export default app;

@@ -1,26 +1,27 @@
-import express from "express";
+import { Hono } from "hono";
 import { supabase } from "../../lib/clients";
 import { getOrder } from "@zorgo/universal";
 import { allocateChargeLegs, trackOrderCompleted, getChargeAmount, getRemainingBalance, getAmountAlreadyPaid, getSettledCharges, updateOrderStatus } from "../../lib/utils";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
-// cash-charge.ts
-router.post("/", async (req, res) => {
-	const { orderId, amount, tipAmount = 0, sessionId } = req.body;
-	if (!orderId) return res.status(400).json({ error: "Missing orderId" });
+app.post("/", async (c) => {
+	const { orderId, amount, tipAmount = 0, sessionId } = await c.req.json();
+	if (!orderId) return c.json({ error: "Missing orderId" }, 400);
 
 	const order = await getOrder(orderId, supabase);
-	if (!order) return res.status(404).json({ error: "Order not found" });
+	if (!order) return c.json({ error: "Order not found" }, 404);
 
 	const settledCharges = getSettledCharges(order);
 	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
 	const remainingBalance = getRemainingBalance(order, amountAlreadyPaid);
-	if (remainingBalance <= 0) return res.status(400).json({ error: "Order is already paid in full." });
+	if (remainingBalance <= 0) return c.json({ error: "Order is already paid in full." }, 400);
 
 	const chargeAmount = getChargeAmount(amount, remainingBalance);
-	if (chargeAmount <= 0) return res.status(400).json({ error: "Invalid payment amount." });
+	if (chargeAmount <= 0) return c.json({ error: "Invalid payment amount." }, 400);
 
 	const { chargeSubtotal, chargeTax, chargeFee } = allocateChargeLegs(chargeAmount, order, settledCharges);
 	const chargeTotal = chargeAmount + tipAmount;
@@ -51,11 +52,11 @@ router.post("/", async (req, res) => {
 	if (isFullyPaid) {
 		await trackOrderCompleted(supabase, orderId, "cash");
 		deductInventoryForCompletedOrder(orderId).catch((err) =>
-			console.error(`[INVENTORY] Deduction failed for order ${orderId}:`, err),
+			log.error(err, `[INVENTORY] Deduction failed for order ${orderId}`),
 		);
 	}
 
-	res.json({
+	return c.json({
 		success: true,
 		charge: chargeData,
 		amount: chargeTotal,
@@ -64,11 +65,4 @@ router.post("/", async (req, res) => {
 	});
 });
 
-router.options("/", (req, res) => {
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-	res.status(200).end();
-});
-
-export default router;
+export default app;

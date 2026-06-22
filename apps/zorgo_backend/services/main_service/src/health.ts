@@ -1,4 +1,4 @@
-import express from "express";
+import { Hono } from "hono";
 import {
 	runHealthChecks,
 	checkEnvVars,
@@ -6,6 +6,7 @@ import {
 	type HealthCheckDef,
 } from "@zorgo/backend";
 import { supabase } from "../lib/clients";
+import type { AppEnv } from "./middleware/auth";
 
 const healthChecks: HealthCheckDef[] = [
 	{
@@ -19,10 +20,7 @@ const healthChecks: HealthCheckDef[] = [
 		name: "supabase",
 		critical: true,
 		check: async () => {
-			const { error } = await supabase
-				.from("locations")
-				.select("location_id")
-				.limit(1);
+			const { error } = await supabase.from("locations").select("location_id").limit(1);
 			if (error) throw error;
 		},
 	},
@@ -43,13 +41,13 @@ const healthChecks: HealthCheckDef[] = [
 	},
 ];
 
-export const healthRouter = express.Router();
+export const healthApp = new Hono<AppEnv>();
 
-healthRouter.get("/health", async (_req, res) => {
+healthApp.get("/health", async (c) => {
 	const { httpStatus, body } = await runHealthChecks(
 		"main-api-service",
 		healthChecks,
 		{ agent_service: process.env.AGENT_SERVICE_URL },
 	);
-	res.status(httpStatus).json(body);
+	return c.json(body, httpStatus as any);
 });

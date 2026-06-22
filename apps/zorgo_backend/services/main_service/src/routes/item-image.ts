@@ -1,86 +1,61 @@
-import express from "express";
-import multer from "multer";
+import { Hono } from "hono";
 import { randomUUID } from "crypto";
-import type { Request, Response } from "express";
 import { getBoss, MessagingQueues as Queues } from "@zorgo/backend/messaging";
-
 import { supabase } from "../../lib/clients";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const allowed = ["image/jpeg", "image/png", "image/webp"];
-    allowed.includes(file.mimetype) ? cb(null, true) : cb(new Error("Only JPEG, PNG, and WebP images are allowed"));
-  },
-});
+const app = new Hono<AppEnv>();
 
 const STAGING_BUCKET = "product-images";
+const MAX_FILE_SIZE = 15 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-router.post(
-  "/:baseItemId",
-  upload.single("file") as any,
-  async (req: Request, res: Response) => {
-    const { baseItemId } = req.params;
+app.post("/:baseItemId", async (c) => {
+	const baseItemId = c.req.param("baseItemId");
+	if (!baseItemId || Number.isNaN(Number(baseItemId))) {
+		return c.json({ error: "Invalid or missing baseItemId" }, 400);
+	}
 
-    if (!baseItemId || Number.isNaN(Number(baseItemId))) {
-      return res.status(400).json({ error: "Invalid or missing baseItemId" });
-    }
+	const body = await c.req.parseBody();
+	const file = body["file"] as File | undefined;
 
-    const file = (req as any).file as
-      | { buffer: Buffer; originalname: string; mimetype: string }
-      | undefined;
-    if (!file) {
-      return res.status(400).json({ error: "No file uploaded. Expected field name 'file'" });
-    }
+	if (!file || !(file instanceof File)) {
+		return c.json({ error: "No file uploaded. Expected field name 'file'" }, 400);
+	}
+	if (!ALLOWED_TYPES.includes(file.type)) {
+		return c.json({ error: "Only JPEG, PNG, and WebP images are allowed" }, 400);
+	}
+	if (file.size > MAX_FILE_SIZE) {
+		return c.json({ error: "File too large (max 15MB)" }, 400);
+	}
 
-    try {
-      const numericBaseItemId = Number(baseItemId);
-      const ext = file.originalname.split(".").pop() || "png";
-      const stagingPath = `staging/${randomUUID()}.${ext}`;
+	const numericBaseItemId = Number(baseItemId);
+	const ext = file.name.split(".").pop() || "png";
+	const stagingPath = `staging/${randomUUID()}.${ext}`;
 
-      const { error: uploadError } = await supabase.storage
-        .from(STAGING_BUCKET)
-        .upload(stagingPath, file.buffer, {
-          contentType: file.mimetype,
-          upsert: false,
-        });
+	const { error: uploadError } = await supabase.storage
+		.from(STAGING_BUCKET)
+		.upload(stagingPath, Buffer.from(await file.arrayBuffer()), {
+			contentType: file.type,
+			upsert: false,
+		});
 
-      if (uploadError) {
-        console.error("[ITEM_IMAGE] Failed to upload to staging", uploadError);
-        return res.status(500).json({ error: "Failed to stage image for processing" });
-      }
+	if (uploadError) {
+		log.error({ uploadError }, "[ITEM_IMAGE] Failed to upload to staging");
+		return c.json({ error: "Failed to stage image for processing" }, 500);
+	}
 
-      const boss = await getBoss();
-      const jobId = await boss.send(Queues.IMAGE_PROCESSING, {
-        baseItemId: numericBaseItemId,
-        stagingPath,
-        originalFilename: file.originalname,
-      });
+	const boss = await getBoss();
+	const jobId = await boss.send(Queues.IMAGE_PROCESSING, {
+		baseItemId: numericBaseItemId,
+		stagingPath,
+		originalFilename: file.name,
+	});
 
-      console.log("[ITEM_IMAGE] Enqueued image processing job", {
-        jobId,
-        baseItemId: numericBaseItemId,
-        stagingPath,
-      });
+	log.info({ jobId, baseItemId: numericBaseItemId, stagingPath }, "[ITEM_IMAGE] Enqueued image processing job");
 
-      return res.status(202).json({
-        status: "queued",
-        jobId,
-        baseItemId: numericBaseItemId,
-      });
-    } catch (error: any) {
-      console.error("[ITEM_IMAGE] Failed to enqueue image processing", {
-        error: error?.message || error,
-      });
-      return res.status(500).json({
-        error: "Failed to queue image for processing",
-        message: error?.message || String(error),
-      });
-    }
-  }
-);
+	return c.json({ status: "queued", jobId, baseItemId: numericBaseItemId }, 202);
+});
 
-export default router;
+export default app;

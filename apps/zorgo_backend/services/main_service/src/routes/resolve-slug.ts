@@ -1,24 +1,14 @@
-import * as express from "express";
+import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { ShortenedUrlMetadataSchema } from "@zorgo/universal";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
-const ParamsSchema = z.object({
-	slug: z.string().min(6).max(32),
-});
+const ParamsSchema = z.object({ slug: z.string().min(6).max(32) });
 
-const HeadersSchema = z.object({
-	referrer: z.string().optional(),
-});
-
-/**
- * Subset of `shortened_urls` we read for slug resolution + the joined
- * `outbound_messages` row (so we can grab `strategy_id` and
- * `strategy_variant_id` without duplicating them onto the URL metadata).
- */
 const SlugRowSchema = z.object({
 	cart_data: z.unknown().nullable(),
 	promotion_id: z.number().int().nullable(),
@@ -35,87 +25,53 @@ const SlugRowSchema = z.object({
 		.nullable(),
 });
 
-/**
- * GET /s/:slug
- *
- * Resolves a shortened URL slug and returns the pre-serialized cart data.
- * Public by design: the unguessable slug is the bearer token for SMS links.
- */
-router.get("/:slug", async (req, res) => {
-	try {
-		const { slug } = ParamsSchema.parse(req.params);
-		const { referrer: rawReferrer } = HeadersSchema.parse({
-			referrer:
-				(req.headers.referer as string | undefined) ??
-				(req.headers.referrer as string | undefined),
-		});
+app.get("/:slug", async (c) => {
+	const { slug } = ParamsSchema.parse({ slug: c.req.param("slug") });
+	const rawReferrer =
+		(c.req.header("referer") as string | undefined) ??
+		(c.req.header("referrer") as string | undefined);
 
-		const { data, error } = await supabase
-			.from("shortened_urls")
-			.select(
-				"cart_data, promotion_id, is_active, expires_at, metadata, run_id, outbound_message_id, outbound_messages(strategy_id, strategy_variant_id)",
-			)
-			.eq("slug", slug)
-			.eq("is_active", true)
-			.single();
+	const { data, error } = await supabase
+		.from("shortened_urls")
+		.select(
+			"cart_data, promotion_id, is_active, expires_at, metadata, run_id, outbound_message_id, outbound_messages(strategy_id, strategy_variant_id)",
+		)
+		.eq("slug", slug)
+		.eq("is_active", true)
+		.single();
 
-		if (error || !data) {
-			res.status(404).json({ ok: false, error: "Not found" });
-			return;
-		}
+	if (error || !data) return c.json({ ok: false, error: "Not found" }, 404);
 
-		const row = SlugRowSchema.parse(data);
+	const row = SlugRowSchema.parse(data);
 
-		if (new Date(row.expires_at) < new Date()) {
-			res.status(410).json({ ok: false, error: "Link expired" });
-			return;
-		}
-
-		const metadata = ShortenedUrlMetadataSchema.parse(row.metadata ?? {});
-		const strategyId = row.outbound_messages?.strategy_id ?? undefined;
-		const strategyVariantId =
-			row.outbound_messages?.strategy_variant_id ?? undefined;
-
-		const eventBase = {
-			slug,
-			run_id: row.run_id ?? undefined,
-			outbound_message_id: row.outbound_message_id ?? undefined,
-			strategy_id: strategyId,
-			strategy_variant_id: strategyVariantId,
-		};
-		const tags = {
-			franchise_id: undefined as string | undefined,
-		};
-
-		trackServerInteraction(
-			supabase,
-			"short_url_click",
-			"website",
-			{ ...eventBase, referrer: rawReferrer, dry_run: metadata.dryRun },
-			tags,
-		);
-
-		// Mirror as a dedicated marketer-attribution event when this click
-		// can be traced back to an outbound marketer message.
-		if (row.run_id || row.outbound_message_id) {
-			trackServerInteraction(
-				supabase,
-				"marketing_message_clicked",
-				"marketer",
-				eventBase,
-				tags,
-			);
-		}
-
-		res.json({
-			ok: true,
-			cart_data: row.cart_data,
-			promotion_id: row.promotion_id,
-		});
-	} catch (err: any) {
-		console.error("[RESOLVE_SLUG] Error:", err);
-		res.status(500).json({ ok: false, error: err?.message ?? String(err) });
+	if (new Date(row.expires_at) < new Date()) {
+		return c.json({ ok: false, error: "Link expired" }, 410);
 	}
+
+	const metadata = ShortenedUrlMetadataSchema.parse(row.metadata ?? {});
+	const strategyId = row.outbound_messages?.strategy_id ?? undefined;
+	const strategyVariantId = row.outbound_messages?.strategy_variant_id ?? undefined;
+
+	const eventBase = {
+		slug,
+		run_id: row.run_id ?? undefined,
+		outbound_message_id: row.outbound_message_id ?? undefined,
+		strategy_id: strategyId,
+		strategy_variant_id: strategyVariantId,
+	};
+	const tags = { franchise_id: undefined as string | undefined };
+
+	trackServerInteraction(supabase, "short_url_click", "website", {
+		...eventBase,
+		referrer: rawReferrer,
+		dry_run: metadata.dryRun,
+	}, tags);
+
+	if (row.run_id || row.outbound_message_id) {
+		trackServerInteraction(supabase, "marketing_message_clicked", "marketer", eventBase, tags);
+	}
+
+	return c.json({ ok: true, cart_data: row.cart_data, promotion_id: row.promotion_id });
 });
 
-export default router;
+export default app;

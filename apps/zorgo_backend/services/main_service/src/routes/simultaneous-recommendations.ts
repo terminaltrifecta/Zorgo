@@ -1,9 +1,11 @@
-import express from "express";
+import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
 import { resolveRecommendationIdentity } from "@zorgo/backend";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
 const MAX_ITEM_COUNT = 5;
 const MAX_COMPONENT_COUNT = 3;
@@ -81,13 +83,9 @@ function resolveSimultaneousRecommendationServiceUrl() {
 
 async function assertLocationAccess(
 	locationId: number,
-	auth:
-		| { franchiseIds?: number[]; locationIds?: number[] }
-		| undefined,
+	auth: { franchiseIds?: number[]; locationIds?: number[] } | undefined,
 ) {
-	if (!auth) {
-		return { ok: false as const, status: 401, error: "Authentication context missing" };
-	}
+	if (!auth) return { ok: false as const, status: 401, error: "Authentication context missing" };
 
 	const hasDirectLocationAccess = auth.locationIds?.includes(locationId) ?? false;
 	let hasFranchiseAccess = false;
@@ -99,11 +97,7 @@ async function assertLocationAccess(
 			.eq("location_id", locationId)
 			.maybeSingle();
 
-		if (locationError) {
-			throw new Error(
-				`Failed to resolve franchise access for location ${locationId}: ${locationError.message}`,
-			);
-		}
+		if (locationError) throw new Error(`Failed to resolve franchise access: ${locationError.message}`);
 
 		hasFranchiseAccess =
 			typeof locationRow?.franchise_id === "number" &&
@@ -111,11 +105,7 @@ async function assertLocationAccess(
 	}
 
 	if (!hasDirectLocationAccess && !hasFranchiseAccess) {
-		return {
-			ok: false as const,
-			status: 403,
-			error: "Requested location is not accessible for this credential",
-		};
+		return { ok: false as const, status: 403, error: "Requested location is not accessible for this credential" };
 	}
 
 	return { ok: true as const };
@@ -135,50 +125,23 @@ async function enrichItems(rawItems: z.infer<typeof mlItemRecommendationSchema>[
 
 	const [itemsResult, componentsResult, rulesResult] = await Promise.all([
 		itemIds.length > 0
-			? supabase
-					.from("items")
-					.select("item_id, name, price, base_item_id")
-					.in("item_id", itemIds)
+			? supabase.from("items").select("item_id, name, price, base_item_id").in("item_id", itemIds)
 			: Promise.resolve({ data: [], error: null }),
 		componentIds.length > 0
-			? supabase
-					.from("components")
-					.select("id, name, serving_weight, component_type_id")
-					.in("id", componentIds)
+			? supabase.from("components").select("id, name, serving_weight, component_type_id").in("id", componentIds)
 			: Promise.resolve({ data: [], error: null }),
 		ruleIds.length > 0
-			? supabase
-					.from("item_rules")
-					.select("rule_id, group_name, min_selection, max_selection, included_quantity")
-					.in("rule_id", ruleIds)
+			? supabase.from("item_rules").select("rule_id, group_name, min_selection, max_selection, included_quantity").in("rule_id", ruleIds)
 			: Promise.resolve({ data: [], error: null }),
 	]);
 
-	if (itemsResult.error || !itemsResult.data) {
-		throw new Error(
-			`Failed to enrich simultaneous recommendations: ${itemsResult.error?.message ?? "items query failed"}`,
-		);
-	}
-	if (componentsResult.error || !componentsResult.data) {
-		throw new Error(
-			`Failed to enrich simultaneous recommendations: ${componentsResult.error?.message ?? "components query failed"}`,
-		);
-	}
-	if (rulesResult.error || !rulesResult.data) {
-		throw new Error(
-			`Failed to enrich simultaneous recommendations: ${rulesResult.error?.message ?? "item_rules query failed"}`,
-		);
-	}
+	if (itemsResult.error || !itemsResult.data) throw new Error(`enrichItems: items query failed`);
+	if (componentsResult.error || !componentsResult.data) throw new Error(`enrichItems: components query failed`);
+	if (rulesResult.error || !rulesResult.data) throw new Error(`enrichItems: item_rules query failed`);
 
-	const itemMap = new Map<number, any>(
-		itemsResult.data.map((row: any) => [row.item_id, row] as const),
-	);
-	const componentMap = new Map<number, any>(
-		componentsResult.data.map((row: any) => [row.id, row] as const),
-	);
-	const ruleMap = new Map<number, any>(
-		rulesResult.data.map((row: any) => [row.rule_id, row] as const),
-	);
+	const itemMap = new Map<number, any>(itemsResult.data.map((row: any) => [row.item_id, row] as [number, any]));
+	const componentMap = new Map<number, any>(componentsResult.data.map((row: any) => [row.id, row] as [number, any]));
+	const ruleMap = new Map<number, any>(rulesResult.data.map((row: any) => [row.rule_id, row] as [number, any]));
 
 	return rawItems.map((item) => {
 		const itemRow = itemMap.get(item.item_id);
@@ -195,7 +158,6 @@ async function enrichItems(rawItems: z.infer<typeof mlItemRecommendationSchema>[
 			componentRecommendations: (item.component_recommendations ?? []).map((rec) => {
 				const component = componentMap.get(rec.component_id);
 				const rule = typeof rec.rule_id === "number" ? ruleMap.get(rec.rule_id) : null;
-
 				return {
 					rank: rec.rank,
 					action: rec.action,
@@ -248,124 +210,89 @@ function bucketItems(items: Awaited<ReturnType<typeof enrichItems>>) {
 	};
 }
 
-router.get("/health", (_req, res) => {
-	res.json({
-		status: "healthy",
-		service: "simultaneous_recommendations",
-		timestamp: new Date().toISOString(),
-	});
-});
-
-router.post("/", async (req, res) => {
-	try {
-		const parsedRequest = simultaneousRecommendationRequestSchema.safeParse(req.body);
-		if (!parsedRequest.success) {
-			res.status(400).json({
-				error: "Invalid simultaneous recommendation request",
-				details: parsedRequest.error.flatten(),
-			});
-			return;
-		}
-
-		const request = parsedRequest.data;
-		if (!request.userKey && request.customerId === undefined) {
-			res.status(400).json({ error: "Either userKey or customerId is required" });
-			return;
-		}
-
-		const access = await assertLocationAccess(
-			request.locationId,
-			(req as any).auth as
-				| { franchiseIds?: number[]; locationIds?: number[] }
-				| undefined,
-		);
-		if (!access.ok) {
-			res.status(access.status).json({ error: access.error });
-			return;
-		}
-
-		const requestedUserKey =
-			request.userKey ?? `customer:${String(request.customerId).trim()}`;
-		const resolvedIdentity = await resolveRecommendationIdentity(supabase, {
-			userKey: requestedUserKey,
-			locationId: request.locationId,
-		});
-
-		const upstreamBody = {
-			customer_id: resolvedIdentity.effectiveUserKey,
-			location_id: request.locationId,
-			top_k: request.topK ?? MAX_ITEM_COUNT,
-			component_top_k: request.componentTopK ?? MAX_COMPONENT_COUNT,
-			current_modifications_by_item: request.currentModificationsByItem ?? {},
-			seed: request.seed,
-		};
-
-		const upstreamStartedAt = Date.now();
-		const response = await fetch(resolveSimultaneousRecommendationServiceUrl(), {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(upstreamBody),
-		});
-		const rawPayload = await response.json().catch(() => null);
-		const upstreamMs = Date.now() - upstreamStartedAt;
-
-		if (!response.ok) {
-			const parsedError = z
-				.object({
-					error: z.string().optional(),
-					detail: z.string().optional(),
-				})
-				.safeParse(rawPayload);
-			const message = parsedError.success
-				? (parsedError.data.error ?? parsedError.data.detail)
-				: `Simultaneous recommendation service returned ${response.status}`;
-			throw new Error(
-				message ?? `Simultaneous recommendation service returned ${response.status}`,
-			);
-		}
-
-		const parsed = mlResponseSchema.safeParse(rawPayload);
-		if (!parsed.success) {
-			throw new Error("Simultaneous recommendation service returned an invalid payload");
-		}
-		if (parsed.data.status === "error" || parsed.data.error) {
-			throw new Error(parsed.data.error ?? "Simultaneous recommendation service failed");
-		}
-
-		const enrichmentStartedAt = Date.now();
-		const items = await enrichItems(parsed.data.items);
-		const enrichmentMs = Date.now() - enrichmentStartedAt;
-		const metadata: Record<string, unknown> = {
-			...(parsed.data.metadata ?? {}),
-			requestedUserKey: resolvedIdentity.requestedUserKey,
-			effectiveUserKey: resolvedIdentity.effectiveUserKey,
-			resolvedUserKey: resolvedIdentity.resolvedUserKey ?? null,
-			resolutionSource: resolvedIdentity.resolutionSource,
-			nodeTimingsMs: {
-				upstream: upstreamMs,
-				enrichment: enrichmentMs,
-			},
-		};
-		const payload = {
-			ok: true,
-			foodspaceDim: parsed.data.foodspace_dim,
-			locationId: parsed.data.location_id,
-			topK: parsed.data.top_k,
-			componentTopK: parsed.data.component_top_k,
-			recommendations: bucketItems(items),
-			items,
-			metadata,
-		};
-
-		const estimatedResponseBytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
-		metadata.estimatedResponseBytes = estimatedResponseBytes;
-		res.json(payload);
-	} catch (error: any) {
-		console.error("[SIMULTANEOUS_RECOMMENDATIONS] Error:", error);
-		res.status(502).json({
-			error: error?.message ?? "Failed to fetch simultaneous recommendations",
-		});
+app.post("/", async (c) => {
+	const parsedRequest = simultaneousRecommendationRequestSchema.safeParse(await c.req.json());
+	if (!parsedRequest.success) {
+		return c.json({
+			error: "Invalid simultaneous recommendation request",
+			details: parsedRequest.error.flatten(),
+		}, 400);
 	}
+
+	const request = parsedRequest.data;
+	if (!request.userKey && request.customerId === undefined) {
+		return c.json({ error: "Either userKey or customerId is required" }, 400);
+	}
+
+	const access = await assertLocationAccess(request.locationId, c.get("auth"));
+	if (!access.ok) return c.json({ error: access.error }, access.status as any);
+
+	const requestedUserKey = request.userKey ?? `customer:${String(request.customerId).trim()}`;
+	const resolvedIdentity = await resolveRecommendationIdentity(supabase, {
+		userKey: requestedUserKey,
+		locationId: request.locationId,
+	});
+
+	const upstreamBody = {
+		customer_id: resolvedIdentity.effectiveUserKey,
+		location_id: request.locationId,
+		top_k: request.topK ?? MAX_ITEM_COUNT,
+		component_top_k: request.componentTopK ?? MAX_COMPONENT_COUNT,
+		current_modifications_by_item: request.currentModificationsByItem ?? {},
+		seed: request.seed,
+	};
+
+	const upstreamStartedAt = Date.now();
+	const response = await fetch(resolveSimultaneousRecommendationServiceUrl(), {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(upstreamBody),
+	});
+	const rawPayload = await response.json().catch(() => null);
+	const upstreamMs = Date.now() - upstreamStartedAt;
+
+	if (!response.ok) {
+		const parsedError = z
+			.object({ error: z.string().optional(), detail: z.string().optional() })
+			.safeParse(rawPayload);
+		const message = parsedError.success
+			? (parsedError.data.error ?? parsedError.data.detail)
+			: `Simultaneous recommendation service returned ${response.status}`;
+		throw new Error(message ?? `Simultaneous recommendation service returned ${response.status}`);
+	}
+
+	const parsed = mlResponseSchema.safeParse(rawPayload);
+	if (!parsed.success) throw new Error("Simultaneous recommendation service returned an invalid payload");
+	if (parsed.data.status === "error" || parsed.data.error) {
+		throw new Error(parsed.data.error ?? "Simultaneous recommendation service failed");
+	}
+
+	const enrichmentStartedAt = Date.now();
+	const items = await enrichItems(parsed.data.items);
+	const enrichmentMs = Date.now() - enrichmentStartedAt;
+
+	const metadata: Record<string, unknown> = {
+		...(parsed.data.metadata ?? {}),
+		requestedUserKey: resolvedIdentity.requestedUserKey,
+		effectiveUserKey: resolvedIdentity.effectiveUserKey,
+		resolvedUserKey: resolvedIdentity.resolvedUserKey ?? null,
+		resolutionSource: resolvedIdentity.resolutionSource,
+		nodeTimingsMs: { upstream: upstreamMs, enrichment: enrichmentMs },
+	};
+
+	const payload = {
+		ok: true,
+		foodspaceDim: parsed.data.foodspace_dim,
+		locationId: parsed.data.location_id,
+		topK: parsed.data.top_k,
+		componentTopK: parsed.data.component_top_k,
+		recommendations: bucketItems(items),
+		items,
+		metadata,
+	};
+
+	metadata.estimatedResponseBytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
+	return c.json(payload);
 });
 
-export default router;
+export default app;

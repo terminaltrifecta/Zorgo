@@ -1,164 +1,90 @@
-import * as express from "express";
+import { Hono } from "hono";
+import { z } from "zod";
 import {
 	CreateMarketerRunBodySchema,
 	createPersonalMarketerRun,
 	getBoss,
 } from "@zorgo/backend/messaging";
-import { authContext } from "../middleware/auth";
 import { supabase } from "../../lib/clients";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
 
-const router = express.Router();
+const app = new Hono<AppEnv>();
 
-router.get("/health", (req, res) => {
-	res.json({
-		status: "healthy",
-		service: "marketing",
-		timestamp: new Date().toISOString(),
-	});
-});
+app.post("/create-run", async (c) => {
+	const auth = c.get("auth");
+	if (!auth) return c.json({ ok: false, error: "Unauthorized" }, 401);
 
-/**
- * POST /marketing/create-run
- *
- * Single creation surface for personal marketer runs.
- * Used by:
- *   - the scheduled agent trigger (source='agent')
- *   - future manual UI flows  (source='manual')
- *
- * Idempotent enough for retries via pg-boss singleton on the run id.
- */
-router.post("/create-run", async (req, res) => {
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+	const body = CreateMarketerRunBodySchema.parse(await c.req.json() ?? {});
 
-	try {
-		const auth = authContext.parse((req as any).auth);
-		const body = CreateMarketerRunBodySchema.parse(req.body ?? {});
-
-		if (!auth.franchiseIds || !auth.franchiseIds.includes(body.franchiseId)) {
-			res
-				.status(403)
-				.json({ ok: false, error: "No permission for this franchise" });
-			return;
-		}
-
-		const { run, jobId } = await createPersonalMarketerRun(
-			{ supabase, getBoss },
-			{ ...body },
-			auth.userId,
-		);
-
-		res.status(201).json({
-			ok: true,
-			runId: run.id,
-			jobId,
-			run,
-		});
-	} catch (error: any) {
-		console.error("[MARKETING] Error creating personal marketer run:", error);
-		res.status(400).json({
-			ok: false,
-			error: "Failed to create personal marketer run",
-			details: error?.message ?? String(error),
-		});
+	if (!auth.franchiseIds || !auth.franchiseIds.includes(body.franchiseId)) {
+		return c.json({ ok: false, error: "No permission for this franchise" }, 403);
 	}
+
+	const { run, jobId } = await createPersonalMarketerRun(
+		{ supabase, getBoss },
+		{ ...body },
+		auth.userId,
+	);
+
+	return c.json({ ok: true, runId: run.id, jobId, run }, 201);
 });
 
-router.get("/runs", async (req, res) => {
-	try {
-		const auth = authContext.parse((req as any).auth);
-		if (!auth.franchiseIds) {
-			res.status(403).json({ error: "No franchise permission found" });
-			return;
-		}
+app.get("/runs", async (c) => {
+	const auth = c.get("auth");
+	if (!auth?.franchiseIds) return c.json({ error: "No franchise permission found" }, 403);
 
-		const limit = Math.max(1, Number(req.query.limit || 50)); // defaults to 50
+	const limit = Math.max(1, Number(c.req.query("limit") || 50));
 
-		const { data, error } = await supabase
-			.from("personal_marketer_runs")
-			.select("*")
-			.in("franchise_id", auth.franchiseIds)
-			.order("created_at", { ascending: false })
-			.limit(limit);
+	const { data, error } = await supabase
+		.from("personal_marketer_runs")
+		.select("*")
+		.in("franchise_id", auth.franchiseIds)
+		.order("created_at", { ascending: false })
+		.limit(limit);
 
-		if (error) {
-			res.status(500).json({ ok: false, error: error.message });
-			return;
-		}
+	if (error) return c.json({ ok: false, error: error.message }, 500);
 
-		res.json({ ok: true, runs: data ?? [] });
-	} catch (err: any) {
-		res.status(500).json({ ok: false, error: err?.message ?? String(err) });
-	}
+	return c.json({ ok: true, runs: data ?? [] });
 });
 
-router.get("/outbound", async (req, res) => {
-	try {
-		const auth = authContext.parse((req as any).auth);
+app.get("/outbound", async (c) => {
+	const auth = c.get("auth");
+	if (!auth?.franchiseIds) return c.json({ error: "No franchise permission found" }, 403);
 
-		if (!auth.franchiseIds) {
-			res.status(403).json({ error: "No franchise permission found" });
-			return;
-		}
+	const limit = Math.max(1, Number(c.req.query("limit") || 100));
+	const runId = c.req.query("runId") ?? null;
 
-		const limit = Math.max(1, Number(req.query.limit || 100)); // defaults to 100
-		const runId = req.query.runId ? String(req.query.runId) : null;
+	let query = supabase
+		.from("outbound_messages")
+		.select("*")
+		.in("franchise_id", auth.franchiseIds)
+		.order("created_at", { ascending: false })
+		.limit(limit);
 
-		let query = supabase
-			.from("outbound_messages")
-			.select("*")
-			.in("franchise_id", auth.franchiseIds)
-			.order("created_at", { ascending: false })
-			.limit(limit);
+	if (runId) query = query.eq("run_id", runId);
 
-		if (runId) query = query.eq("run_id", runId);
+	const { data, error } = await query;
+	if (error) return c.json({ ok: false, error: error.message }, 500);
 
-		const { data, error } = await query;
-
-		if (error) {
-			res.status(500).json({ ok: false, error: error.message });
-			return;
-		}
-
-		res.json({ ok: true, messages: data ?? [] });
-	} catch (err: any) {
-		res.status(500).json({ ok: false, error: err?.message ?? String(err) });
-	}
+	return c.json({ ok: true, messages: data ?? [] });
 });
 
-router.get("/runs/:runId", async (req, res) => {
-	try {
-		const auth = authContext.parse((req as any).auth);
-		if (!auth.franchiseIds) {
-			res.status(403).json({ error: "No franchise permission found" });
-			return;
-		}
+app.get("/runs/:runId", async (c) => {
+	const auth = c.get("auth");
+	if (!auth?.franchiseIds) return c.json({ error: "No franchise permission found" }, 403);
 
-		const { runId } = req.params;
-		const { data, error } = await supabase
-			.from("personal_marketer_runs")
-			.select("*")
-			.eq("id", runId)
-			.in("franchise_id", auth.franchiseIds)
-			.single();
+	const runId = c.req.param("runId");
+	const { data, error } = await supabase
+		.from("personal_marketer_runs")
+		.select("*")
+		.eq("id", runId)
+		.in("franchise_id", auth.franchiseIds)
+		.single();
 
-		if (error) {
-			res.status(404).json({ error: "Run not found", details: error.message });
-			return;
-		}
+	if (error) return c.json({ error: "Run not found", details: error.message }, 404);
 
-		res.json({ ok: true, run: data });
-	} catch (err: any) {
-		res.status(500).json({ ok: false, error: err?.message ?? String(err) });
-	}
+	return c.json({ ok: true, run: data });
 });
 
-router.options("/create-run", (req, res) => {
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-	res.status(200).end();
-});
-
-export default router;
+export default app;
