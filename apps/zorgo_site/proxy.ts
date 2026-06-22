@@ -1,6 +1,18 @@
 import { createServerClient } from "@supabase/ssr";
-import { FranchiseStatus, FranchiseStatusSchema, SUPABASE_ANON_KEY, SUPABASE_URL } from "@zorgo/universal";
+import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
+
+const FranchiseStatusSchema = z
+	.enum([
+		"guest",
+		"requested_access",
+		"action_required",
+		"pending_approval",
+		"healthy",
+	])
+	.default("guest");
+
+type FranchiseStatus = z.infer<typeof FranchiseStatusSchema>;
 
 const DASHBOARD_PREFIXES = [
 	"/dashboard",
@@ -14,9 +26,7 @@ const DASHBOARD_PREFIXES = [
 	"/sales",
 ];
 
-const PUBLIC_EXCEPTIONS = [
-	"/catering/confirm",
-];
+const PUBLIC_EXCEPTIONS = ["/catering/confirm"];
 
 function isPublicException(pathname: string) {
 	return PUBLIC_EXCEPTIONS.some(
@@ -33,48 +43,48 @@ function isDashboardRoute(pathname: string) {
 export async function proxy(request: NextRequest) {
 	const { pathname } = request.nextUrl;
 
-	// Build a Supabase server client that reads/writes cookies on the response
 	let supabaseResponse = NextResponse.next({ request });
 
-	const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-		cookies: {
-			getAll: () => request.cookies.getAll(),
-			setAll: (cookiesToSet) => {
-				cookiesToSet.forEach(({ name, value }) =>
-					request.cookies.set(name, value)
-				);
-				supabaseResponse = NextResponse.next({ request });
-				cookiesToSet.forEach(({ name, value, options }) =>
-					supabaseResponse.cookies.set(name, value, options)
-				);
+	const supabase = createServerClient(
+		process.env.NEXT_PUBLIC_SUPABASE_URL!,
+		process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+		{
+			cookies: {
+				getAll: () => request.cookies.getAll(),
+				setAll: (cookiesToSet) => {
+					cookiesToSet.forEach(({ name, value }) =>
+						request.cookies.set(name, value)
+					);
+					supabaseResponse = NextResponse.next({ request });
+					cookiesToSet.forEach(({ name, value, options }) =>
+						supabaseResponse.cookies.set(name, value, options)
+					);
+				},
 			},
-		},
-	});
+		}
+	);
 
-	// Refresh the session (important — keeps cookies alive)
 	const {
 		data: { user },
 	} = await supabase.auth.getUser();
 
 	const isProtected = isDashboardRoute(pathname);
-	const isOnboarding = pathname === "/onboarding" || pathname.startsWith("/onboarding/");
+	const isOnboarding =
+		pathname === "/onboarding" || pathname.startsWith("/onboarding/");
 	const isLogin = pathname === "/auth/login";
 
-	// --- /auth/login: redirect away if already logged in ---
 	if (isLogin && user) {
 		const url = request.nextUrl.clone();
 		url.pathname = "/dashboard";
 		return NextResponse.redirect(url);
 	}
 
-	// --- Protected routes & /onboarding: require a session ---
 	if ((isProtected || isOnboarding) && !isPublicException(pathname) && !user) {
 		const url = request.nextUrl.clone();
 		url.pathname = "/auth/login";
 		return NextResponse.redirect(url);
 	}
 
-	// --- For dashboard and onboarding routes, resolve franchise status ---
 	if (user && (isProtected || isOnboarding)) {
 		const status = await resolveFranchiseStatus(supabase, user.id);
 

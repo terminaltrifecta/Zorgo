@@ -26,7 +26,7 @@ export default function RootLayout({
 		<html className={`${oswald.variable}`} lang="en">
 			<head></head>
 			<body>
-				<ZorgoProvider>
+				<ZorgoProvider apiKey={process.env.NEXT_PUBLIC_ZORGO_API_KEY}>
 					<Navbar />
 					<div className="spacer" />
 

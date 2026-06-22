@@ -9,11 +9,6 @@ export type PlaceSelection = {
     address: string;
 };
 
-setOptions({
-    key: process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY!,
-    v: "weekly",
-});
-
 export function PlacesAutocomplete({
     onSelect,
 }: {
@@ -25,6 +20,11 @@ export function PlacesAutocomplete({
 
     useEffect(() => {
         if (!containerRef.current) return;
+
+        setOptions({
+            key: process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY!,
+            v: "weekly",
+        });
 
         let element: google.maps.places.PlaceAutocompleteElement | null = null;
 
