@@ -19,7 +19,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 import DashboardFilters from "./components/DashboardFilters";
-import { devShellClass, devSectionClass } from "./developer/devMetricsUi";
+import { devSectionClass } from "./developer/devMetricsUi";
 import PastOrders from "./components/PastOrders";
 import { MetricCard, gridSpanClass } from "./components/MetricCard";
 import { TimeseriesSummary } from "./components/metricTypes/summary/TimeseriesSummary";
@@ -216,8 +216,7 @@ export default function DashboardPage() {
         <>
             <div
                 className={cn(
-                    "max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen",
-                    devShellClass,
+                    "max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen bg-primaryBg text-white [&_a]:text-white/90 [&_a:hover]:text-white",
                 )}
             >
                 <header className="mb-5 flex items-center justify-between gap-4">
@@ -226,7 +225,7 @@ export default function DashboardPage() {
                     </h1>
                     {showDevLink && (
                         <Link
-                            href="/dashboard/developer"
+                            href="/performance/developer"
                             className="text-sm text-white/75 hover:text-white transition-colors"
                         >
                             Developer metrics
@@ -235,7 +234,7 @@ export default function DashboardPage() {
                 </header>
 
                 <main className="flex-1 flex flex-col gap-6">
-                    <div className="sticky top-0 z-10 bg-backgroundBlack py-2 md:static md:py-0">
+                    <div className="sticky top-0 z-10 bg-primaryBg py-2 md:static md:py-0">
                         <DashboardFilters
                             variant="developer"
                             initialStartDate={startDate}
