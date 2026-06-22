@@ -33,13 +33,7 @@ import {
 
 
 
-/**
- * Distributes `total` portions across `count` selections as evenly as possible.
- * Remainder goes to the first slots in array order.
- * e.g. distributePortions(7, 4) → [2, 2, 2, 1]
- *
- * TODO: replace with frontend quantity selectors once the rule system supports it.
- */
+
 function distributePortions(total: number, count: number): number[] {
     const base = Math.floor(total / count)
     const remainder = total % count
@@ -52,7 +46,6 @@ function getCateringButtonLabel(values: Record<string, unknown>): string {
     return "Next"
 }
 
-// todo: get food truck to use dis
 function DetailCard(
     {
         header,
