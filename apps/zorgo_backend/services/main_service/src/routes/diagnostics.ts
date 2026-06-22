@@ -63,7 +63,7 @@ function getPool(): Pool {
 
 async function getAuthorizedDeveloper(c: AppContext) {
 	const auth = c.get("auth");
-	if (!auth || auth.type !== "jwt" || !auth.userId) {
+	if (!auth || auth.type !== "dashboard" || !auth.userId) {
 		throw new Error("Developer access required");
 	}
 	const { data: { user }, error } = await supabase.auth.admin.getUserById(auth.userId);

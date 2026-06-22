@@ -7,6 +7,9 @@ import type { AppEnv } from "../middleware/auth";
 const app = new Hono<AppEnv>();
 
 app.post("/", async (c) => {
+	const auth = c.get("auth");
+	if (auth?.type !== "device") return c.json({ error: "Device authentication required" }, 403);
+
 	const { locationId } = await c.req.json();
 	if (!locationId) return c.json({ error: "Missing locationId in request body" }, 400);
 

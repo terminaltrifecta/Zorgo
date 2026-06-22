@@ -10,9 +10,9 @@ const UPSTREAMS = {
 export function forward(upstream: keyof typeof UPSTREAMS): MiddlewareHandler {
 	return async (c) => {
 		const auth = c.get("auth") ?? {};
-		const ctx = JSON.stringify(auth);
+		const b64 = Buffer.from(JSON.stringify(auth)).toString("base64");
 		const sig = createHmac("sha256", process.env.GATEWAY_SECRET!)
-			.update(ctx)
+			.update(b64)
 			.digest("hex");
 
 		const target = new URL(c.req.path, UPSTREAMS[upstream]);
@@ -20,7 +20,7 @@ export function forward(upstream: keyof typeof UPSTREAMS): MiddlewareHandler {
 
 		const headers = new Headers(c.req.raw.headers);
 		headers.set("authorization", ""); // strip original
-		headers.set("x-zorgo-auth-context", Buffer.from(ctx).toString("base64"));
+		headers.set("x-zorgo-auth-context", b64);
 		headers.set("x-zorgo-auth-sig", sig);
 		headers.set("x-request-id", c.var.requestId);
 

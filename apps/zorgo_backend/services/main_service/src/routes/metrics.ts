@@ -31,7 +31,7 @@ app.post("/", async (c) => {
 	// Developer metrics require a verified developer JWT
 	if (DEVELOPER_METRIC_IDS.has(params.metricId)) {
 		const auth = c.get("auth");
-		if (!auth || auth.type !== "jwt" || !auth.userId) {
+		if (!auth || auth.type !== "dashboard" || !auth.userId) {
 			return c.json({ error: "Developer metrics require authentication" }, 403);
 		}
 		const { data: { user }, error: userError } = await supabase.auth.admin.getUserById(auth.userId);

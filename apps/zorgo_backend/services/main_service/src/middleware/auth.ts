@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { MiddlewareHandler, Context } from "hono";
 
 export const authContext = z.object({
-	type: z.enum(["jwt", "api_key", "site", "device"]),
+	type: z.enum(["device", "site", "dashboard"]),
 	userId: z.string().optional(),
 	franchiseIds: z.array(z.number()),
 	locationIds: z.array(z.number()),

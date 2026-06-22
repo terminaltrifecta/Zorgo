@@ -617,55 +617,6 @@ export async function updateOrder(
 	if (error) throw error;
 }
 
-export async function getOrderCharges(
-	orderId: number,
-	supabaseOverride?: SupabaseClient,
-): Promise<Charge[]> {
-	try {
-		const supabase = supabaseOverride || defaultSupabase;
-
-		const { data: chargesData, error: chargesError } = await supabase
-			.from("charges")
-			.select("*")
-			.eq("order_id", orderId);
-
-		if (chargesError) {
-			console.error("[ORDER] Failed to fetch charges:", chargesError);
-			throw chargesError;
-		}
-
-		return chargesData || [];
-	} catch (error) {
-		console.error("[ORDER] Failed to get charges:", error);
-		throw new Error(`Failed to retrieve charges: ${error}`);
-	}
-}
-
-export async function getOrderRow(
-	orderId: number,
-	supabaseOverride?: SupabaseClient,
-): Promise<Order> {
-	try {
-		const supabase = supabaseOverride || defaultSupabase;
-
-		const { data: orderData, error: orderError } = await supabase
-			.from("orders")
-			.select("*")
-			.eq("order_id", orderId)
-			.single();
-
-		if (orderError) {
-			console.error("[ORDER] Failed to fetch order row:", orderError);
-			throw orderError;
-		}
-
-		return orderData;
-	} catch (error) {
-		console.error("[ORDER] Failed to get order row:", error);
-		throw new Error(`Failed to retrieve order row: ${error}`);
-	}
-}
-
 export function createOrderItemFromVariant(
 	variant: ItemVariant,
 	parent: MenuItem,

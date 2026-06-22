@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
+import { fetchLocation } from "./locations";
 import {
 	ChargeSchema,
 	Customer,
@@ -46,52 +47,12 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 // === DATABASE OPERATIONS ===
 
-export async function getStripeAccountIdForLocation(
-	locationId: number,
-): Promise<string> {
-	try {
-		console.log(
-			`[STRIPE] Fetching Stripe account for location ID: ${locationId}`,
-		);
-
-		const { data: locationData, error: locationError } = await supabase
-			.from("locations")
-			.select("stripe_account_id")
-			.eq("location_id", locationId)
-			.single();
-
-		if (locationError) {
-			console.error(`[STRIPE] Database error:`, locationError);
-			throw locationError;
-		}
-
-		if (!locationData) {
-			console.error(`[STRIPE] No location found with ID: ${locationId}`);
-			throw new Error(
-				`Location not found for ID: ${locationId}. Please check if this location exists in the database.`,
-			);
-		}
-
-		if (!locationData.stripe_account_id) {
-			console.error(
-				`[STRIPE] Location ${locationId} exists but has no stripe_account_id`,
-			);
-			throw new Error(
-				`Location ${locationId} exists but has no Stripe account configured. Please set up the Stripe account for this location.`,
-			);
-		}
-
-		console.log(
-			`[STRIPE] Found Stripe account ID: ${locationData.stripe_account_id}`,
-		);
-		return locationData.stripe_account_id;
-	} catch (err: any) {
-		console.error(
-			`[STRIPE] Error fetching Stripe Account ID for location ${locationId}:`,
-			err.message,
-		);
-		throw new Error(`Failed to fetch Stripe account ID - ${err.message}`);
+export async function getStripeAccountIdForLocation(locationId: number): Promise<string> {
+	const location = await fetchLocation(locationId);
+	if (!location?.stripe_account_id) {
+		throw new Error(`Location ${locationId} has no Stripe account configured.`);
 	}
+	return location.stripe_account_id;
 }
 
 // === REDIS OPERATIONS ===

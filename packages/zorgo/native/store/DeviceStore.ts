@@ -24,6 +24,7 @@ import {
 	setPendingDeviceSecret,
 	setStoredActivationState,
 } from "../utils/deviceAuth";
+import { supabase } from "../utils/supabase";
 
 interface DeviceState {
 	device: DeviceRecord | null;
@@ -145,6 +146,7 @@ const useDeviceStore = create<DeviceState>()(
 						error: null,
 						activation: null,
 					});
+					await supabase.auth.setSession({ access_token: token, refresh_token: refreshToken });
 					LogStore.getState().info("[Device] Verified: " + deviceId);
 					trackPosTelemetry("device", "verified", undefined, {
 						device_id: deviceId,

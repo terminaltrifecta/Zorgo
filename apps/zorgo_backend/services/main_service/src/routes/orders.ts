@@ -7,11 +7,11 @@ import {
 	ORDER_STORE_CONSTANTS,
 	mapOrderRow,
 	insertOrderItems,
-	getCustomer,
 	getSiblingLocations,
 	updateOrder,
 	getLocationsForFranchise,
 } from "@zorgo/universal";
+import { fetchCustomer } from "../../lib/customers";
 import { fetchOrder } from "../../lib/orders";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
@@ -153,7 +153,7 @@ function dbSelectionKey(selectedItems: any[], selectedComponents: any[]): string
 
 app.post("/:orderId/modify", async (c) => {
 	const auth = c.get("auth");
-	if (auth?.type !== "jwt") return c.json({ error: "POS authentication required" }, 403);
+	if (auth?.type !== "device") return c.json({ error: "POS authentication required" }, 403);
 
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
@@ -248,7 +248,7 @@ app.post("/:orderId/modify", async (c) => {
 		}
 	}
 
-	const customerId = await getCustomer(normalizedOrder.customer.phone);
+	const customerId = await fetchCustomer(normalizedOrder.customer.phone);
 	const settledCharges = getSettledCharges(existingOrder);
 	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
 	const nextOrderStatus =
@@ -333,7 +333,7 @@ app.post("/:orderId/modify", async (c) => {
 
 app.post("/:orderId/void", async (c) => {
 	const auth = c.get("auth");
-	if (auth?.type !== "jwt") return c.json({ error: "POS authentication required" }, 403);
+	if (auth?.type !== "device") return c.json({ error: "POS authentication required" }, 403);
 
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
@@ -357,7 +357,7 @@ app.post("/:orderId/void", async (c) => {
 
 app.post("/:orderId/confirm", async (c) => {
 	const auth = c.get("auth");
-	if (auth?.type !== "jwt") return c.json({ error: "POS authentication required" }, 403);
+	if (auth?.type !== "device") return c.json({ error: "POS authentication required" }, 403);
 
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
