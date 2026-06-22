@@ -264,18 +264,13 @@ export default function Sidebar({ children }: SidebarProps) {
         }
     };
 
-    return (
-        <div className="flex h-screen w-full overflow-hidden">
-            {/* Sidebar, hidden on mobile*/}
-            <div
-                ref={sidebarRef}
-                className="fixed bg-darkerBg left-0 top-0 shadow-lg z-50 flex flex-col h-screen hidden lg:flex p-3"
-            >
-                {/* Logo 
-
+    // content of the menu, same for desktop and mobile
+    const menuContent = (
+        <>
+            {sidebarLevel === "Account" ? (
                 <Button
                     onClick={() => router.push("/")}
-                    className="justify-start flex p-2"
+                    className="flex justify-center items-center gap-3 my-5 mb-8 opacity-75"
                 >
                     <Image
                         src="/branding/zurger-white.png"
@@ -284,197 +279,94 @@ export default function Sidebar({ children }: SidebarProps) {
                         height={128}
                         className="aspect-square size-6"
                     />
-                </Button>*/}
-
+                    <p className="text-white text-lg font-semibold">
+                        Dashboard
+                    </p>
+                </Button>
+            ) : (
                 <button
-                    className="flex items-center gap-1 p-2 pl-0 rounded-sm hover:bg-white/5 transition-all duration-200 mt-5 mb-5"
+                    className="flex items-center gap-1 p-2 pl-0 rounded-sm hover:bg-white/5 transition-all duration-200 my-5"
                     onClick={goBack}
                 >
                     <ChevronLeft size={24} aria-hidden="true" />
                     <p className="font-semibold">{goBackText}</p>
                 </button>
+            )}
 
-                {/* Menu Items */}
-                <div className="flex flex-1 min-h-0 flex-col overflow-y-auto gap-1">
-                    {sidebarOrganization[sidebarLevel].map((item, index) => {
-                        // sepearators
-                        if (item === "|") {
-                            return (
-                                <div
-                                    key={index}
-                                    className="w-full h-px bg-white/15 my-2"
-                                ></div>
-                            );
-                        }
-                        // links
-                        const menuItem = getMenuItem(item);
-
-                        if (!menuItem) {
-                            return null;
-                        }
-                        if (
-                            "developerOnly" in menuItem &&
-                            menuItem.developerOnly &&
-                            !isDeveloperEmail(userEmail)
-                        ) {
-                            return null;
-                        }
-                        const isActive =
-                            pathname === menuItem.route ||
-                            pathname.startsWith(menuItem.route + "/");
-                        const IconComponent = menuItem.icon;
+            {/* Menu Items */}
+            <div className="flex flex-1 min-h-0 flex-col overflow-y-auto gap-1">
+                {sidebarOrganization[sidebarLevel].map((item, index) => {
+                    // sepearators
+                    if (item === "|") {
                         return (
-                            <button
+                            <div
                                 key={index}
-                                className={twMerge(
-                                    "flex items-center gap-3 p-2 px-3 rounded-sm opacity-50 hover:opacity-100 hover:bg-white/5 transition-all duration-200",
-                                    isActive
-                                        ? "opacity-100 bg-white/10 hover:bg-white/10"
-                                        : "",
-                                )}
-                                onClick={() => setSelectedTab(menuItem.route)}
-                            >
-                                <IconComponent size={24} aria-hidden="true" />
-                                <p>{item}</p>
-                            </button>
+                                className="w-full h-px bg-white/15 my-2"
+                            ></div>
                         );
-                    })}
-                </div>
-
-                {/* Menu Items 
-                <div
-                    className="flex flex-1 min-h-0 flex-col overflow-y-auto gap-2"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) {
-                            setIsPinned((prev) => !prev);
-                        }
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={
-                        isPinned ? "Collapse sidebar" : "Expand sidebar"
                     }
-                    onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                            setIsPinned((prev) => !prev);
-                        }
-                    }}
-                >
-                    {visibleMenuItems.map((item) => {
-                        const IconComponent = item.icon;
-                        const isActive =
-                            pathname === item.route ||
-                            pathname.startsWith(item.route + "/");
+                    // links
+                    const menuItem = getMenuItem(item);
 
-                        return (
-                            <button
-                                key={item.route}
-                                onClick={() => setSelectedTab(item.route)}
-                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white flex-shrink-0 ${
-                                    isActive
-                                        ? "bg-lighterBg"
-                                        : "hover:bg-lighterBg"
-                                }`}
-                            >
-                                <div className="w-4 h-4 rounded-lg flex items-center justify-center flex-shrink-0">
-                                    <IconComponent
-                                        size={18}
-                                        aria-hidden="true"
-                                        className={isActive ? "" : "opacity-50"}
-                                    />
-                                </div>
+                    if (!menuItem) {
+                        return null;
+                    }
+                    if (
+                        "developerOnly" in menuItem &&
+                        menuItem.developerOnly &&
+                        !isDeveloperEmail(userEmail)
+                    ) {
+                        return null;
+                    }
+                    const isActive =
+                        pathname === menuItem.route ||
+                        pathname.startsWith(menuItem.route + "/");
+                    const IconComponent = menuItem.icon;
+                    return (
+                        <button
+                            key={index}
+                            className={twMerge(
+                                "flex items-center gap-3 p-2 px-3 rounded-sm opacity-50 hover:opacity-100 hover:bg-white/5 transition-all duration-200",
+                                isActive
+                                    ? "opacity-100 bg-white/10 hover:bg-white/10"
+                                    : "",
+                            )}
+                            onClick={() => {
+                                setMobileExpanded(false);
+                                setSelectedTab(menuItem.route);
+                            }}
+                        >
+                            <IconComponent size={24} aria-hidden="true" />
+                            <p>{item}</p>
+                        </button>
+                    );
+                })}
+            </div>
+        </>
+    );
 
-                                <span
-                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-                                        isExpanded
-                                            ? isActive
-                                                ? "opacity-100"
-                                                : "opacity-50"
-                                            : "opacity-0"
-                                    } `}
-                                >
-                                    {item.title}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>*/}
-
-                {/* Location + Franchise selectors - bottom of sidebar 
-                <div className="flex flex-col gap-1.5 border-t border-faintWhite pt-3 pb-3 flex-shrink-0">
-                    {/* <LocationSelector
-                        isExpanded={isExpanded}
-                        shellOpen={mobileExpanded}
-                        onOpenChange={setLocationSelectOpen}
-                    /> 
-                    <FranchiseSelector
-                        isExpanded={isExpanded}
-                        onOpenChange={setFranchiseSelectOpen}
-                    />
-                </div>
-                */}
+    return (
+        <div className="flex h-screen w-full overflow-hidden">
+            {/* Sidebar, hidden on mobile*/}
+            <div
+                ref={sidebarRef}
+                className="fixed bg-darkerBg left-0 top-0 shadow-lg z-50 flex flex-col h-screen hidden lg:flex p-3"
+            >
+                {menuContent}
             </div>
 
             {/* Mobile menu */}
             <div
                 className={twMerge(
-                    "fixed bottom-0 left-0 right-0 bg-darkerBg w-full h-full z-50 flex min-h-0 flex-col transition-all duration-200 lg:hidden",
+                    "fixed bottom-0 left-0 right-0 bg-darkerBg w-full h-full z-[100] flex min-h-0 flex-col p-[10%] transition-all duration-200 lg:hidden",
                     mobileExpanded ? "translate-y-0" : "translate-y-full",
                 )}
             >
-                <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto">
-                    {visibleMenuItems.map((item) => {
-                        const IconComponent = item.icon;
-                        const isActive =
-                            pathname === item.route ||
-                            pathname.startsWith(item.route + "/");
-
-                        return (
-                            <button
-                                key={item.route}
-                                onClick={() => {
-                                    setSelectedTab(item.route);
-                                    setMobileExpanded(false);
-                                }}
-                                className={`w-full flex items-center px-3 py-4 transition-colors group relative text-white ${
-                                    isActive ? "bg-lighterBg" : ""
-                                }`}
-                            >
-                                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
-                                    <IconComponent
-                                        size={20}
-                                        aria-hidden="true"
-                                        className={isActive ? "" : "opacity-50"}
-                                    />
-                                </div>
-
-                                <span
-                                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-                                        isActive ? "opacity-100" : "opacity-50"
-                                    } `}
-                                >
-                                    {item.title}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
-                <div className="flex flex-col gap-2 border-t border-faintWhite pt-3 pb-6">
-                    <LocationSelector
-                        isExpanded={true}
-                        shellOpen={mobileExpanded}
-                        onOpenChange={setLocationSelectOpen}
-                    />
-                    <FranchiseSelector
-                        isExpanded={true}
-                        shellOpen={mobileExpanded}
-                        onOpenChange={setFranchiseSelectOpen}
-                    />
-                </div>
+                {menuContent}
             </div>
             {/* Mobile menu toggle button */}
             <button
-                className="fixed bottom-4 right-4 z-[70] bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border border-faintWhite lg:hidden "
+                className="fixed bottom-4 right-4 z-[110] bg-darkerBg w-12 h-12 rounded-full flex items-center justify-center border-2 border-faintWhite lg:hidden "
                 onClick={() => setMobileExpanded(!mobileExpanded)}
             >
                 {mobileExpanded ? (
