@@ -5,7 +5,6 @@ import {
 	Order,
 	OrderItem,
 	ORDER_STORE_CONSTANTS,
-	getOrder,
 	mapOrderRow,
 	insertOrderItems,
 	getCustomer,
@@ -13,6 +12,7 @@ import {
 	updateOrder,
 	getLocationsForFranchise,
 } from "@zorgo/universal";
+import { fetchOrder } from "../../lib/orders";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
 import {
@@ -166,7 +166,7 @@ app.post("/:orderId/modify", async (c) => {
 		return c.json({ error: "Modified order must contain at least one item." }, 400);
 	}
 
-	const existingOrder = await getOrder(orderId, supabase);
+	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 	if (existingOrder.method_id !== 3) return c.json({ error: "Only POS orders can be modified." }, 400);
 	if (!auth.locationIds.includes(existingOrder.location_id)) {
@@ -317,7 +317,7 @@ app.post("/:orderId/modify", async (c) => {
 		await processCardRefund(existingOrder, amountAlreadyPaid - computedTotals.total);
 	}
 
-	const afterOrder = await getOrder(orderId, supabase);
+	const afterOrder = await fetchOrder(orderId);
 	if (!afterOrder) throw new Error("Modified order could not be reloaded.");
 
 	const diffItems: OrderItem[] = [
@@ -338,7 +338,7 @@ app.post("/:orderId/void", async (c) => {
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
 
-	const existingOrder = await getOrder(orderId, supabase);
+	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 	if (!auth.locationIds.includes(existingOrder.location_id)) {
 		return c.json({ error: "Unauthorized to void this order" }, 403);
@@ -362,7 +362,7 @@ app.post("/:orderId/confirm", async (c) => {
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
 
-	const existingOrder = await getOrder(orderId, supabase);
+	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 	if (!auth.locationIds.includes(existingOrder.location_id)) {
 		return c.json({ error: "Unauthorized" }, 403);

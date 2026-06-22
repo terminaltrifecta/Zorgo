@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { getFranchiseForLocation, getOrder, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
+import { getFranchiseForLocation, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
+import { fetchOrder } from "../../lib/orders";
 import { supabase, redis, resend } from "../../lib/clients";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { consumeToken } from "@zorgo/backend/tokenUtils";
@@ -31,7 +32,7 @@ app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })),
 	const payload = await consumeToken<{ orderId: number }>(redis, token, CATERING_CONFIRM_PURPOSE);
 	if (!payload) return c.json({ error: "Invalid or expired confirmation link" }, 401);
 
-	const order = await getOrder(payload.orderId, supabase);
+	const order = await fetchOrder(payload.orderId);
 	if (!order) return c.json({ error: "The provided order is invalid or does not exist." }, 401);
 
 	if (

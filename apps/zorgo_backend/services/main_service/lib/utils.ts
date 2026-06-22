@@ -20,7 +20,6 @@ import {
 	calculateApplicationFee,
 	calculateCustomerServiceFee,
 	getCateringBaseItemIds,
-	getOrderCharges,
 	isCateringOrder,
 } from "@zorgo/universal";
 import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
@@ -29,11 +28,11 @@ import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
 import { Charge } from "@zorgo/universal/interfaces";
 import {
-	getOrderRow,
 	getOrCreateCustomerID,
 	insertOrderItems,
 	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
+import { fetchOrder } from "./orders";
 import { getComponents } from "@zorgo/universal/utils/menuUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import {
@@ -468,17 +467,16 @@ export async function updateOrderPaymentStatus(
 
 	// check payment status
 	try {
-		const [charges, orderRow] = await Promise.all([
-			getOrderCharges(orderId, supabase),
-			getOrderRow(orderId, supabase),
-		]);
+		const order = await fetchOrder(orderId);
+		if (!order) throw new Error(`Order ${orderId} not found`);
 
 		// Coerce DB/JSON types: PostgREST may return bigint/numeric as strings; strict
 		// `=== 1` would drop every charge and leave amountPaid=0 → false "partially paid".
+		const charges = order.charges ?? [];
 		const amountPaid = charges
 			.filter((charge) => Number(charge.charge_status) === 1)
 			.reduce((sum, charge) => sum + Number(charge.total ?? 0), 0);
-		const orderTotal = Number(orderRow.total ?? 0);
+		const orderTotal = Number(order.total ?? 0);
 		const isFullyPaid = amountPaid >= orderTotal;
 
 		const orderStatus = isFullyPaid ? 6 : 7;

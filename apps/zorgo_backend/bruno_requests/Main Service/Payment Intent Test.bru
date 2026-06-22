@@ -5,13 +5,13 @@ meta {
 }
 
 post {
-  url: https://railway.zorgotech.com/create-payment-intent
+  url: {{base_url}}/create-payment-intent
   body: json
-  auth: none
+  auth: bearer
 }
 
-headers {
-  Content-Type: application/json
+auth:bearer {
+  token: {{device_token}}
 }
 
 body:json {
@@ -58,4 +58,8 @@ body:json {
       "requested_time": 1640995200
     }
   }
+}
+
+docs {
+  Run "Get Device Token" first to populate {{device_token}}.
 }

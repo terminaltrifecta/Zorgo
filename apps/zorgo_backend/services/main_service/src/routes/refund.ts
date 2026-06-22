@@ -2,15 +2,12 @@ import { Hono } from "hono";
 import { supabase } from "../../lib/clients";
 import { log } from "../server";
 import {
-	getOrderCharges,
-	getOrderRow,
-} from "@zorgo/universal/utils/orderUtils";
-import {
 	getStripeAccountIdForLocation,
 	updateOrderStatusRefund,
 	getSettledCharges,
 	getAmountAlreadyPaid,
 } from "../../lib/utils";
+import { fetchOrder } from "../../lib/orders";
 import { refundChargeWithAmount } from "../../lib/refundOps";
 import type { AppEnv } from "../middleware/auth";
 
@@ -21,7 +18,7 @@ app.post("/", async (c) => {
 	const auth = c.get("auth");
 	const { locationIds, franchiseIds } = auth!;
 
-	const order = await getOrderRow(orderId, supabase);
+	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
 
 	// Overcharge refund: refund (amount_paid - amount_due) across settled card charges
@@ -30,7 +27,7 @@ app.post("/", async (c) => {
 			return c.json({ error: "Unauthorized to refund this order" }, 403);
 		}
 
-		const charges = await getOrderCharges(orderId, supabase);
+		const charges = order.charges ?? [];
 		const settledCharges = getSettledCharges({ charges } as any);
 		const amountPaid = getAmountAlreadyPaid(settledCharges);
 		const amountDue = Number(order.total ?? 0);
@@ -71,7 +68,7 @@ app.post("/", async (c) => {
 			return c.json({ error: "Unauthorized to refund this order" }, 403);
 		}
 
-		const charges = await getOrderCharges(orderId, supabase);
+		const charges = order.charges ?? [];
 		const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
 
 		try {
@@ -91,7 +88,7 @@ app.post("/", async (c) => {
 
 		const targetCharge =
 			charge ??
-			(await getOrderCharges(orderId, supabase)).find(
+			(order.charges ?? []).find(
 				(rc: any) =>
 					String(rc.id) === String(chargeId) ||
 					String(rc.charge_id) === String(chargeId),

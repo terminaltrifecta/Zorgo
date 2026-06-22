@@ -17,7 +17,7 @@ const env = z.object({
 	WEBHOOK_SECRET: z.string().min(1),
 	STRIPE_SECRET_KEY: z.string().min(1),
 	SUPABASE_URL: z.string().url(),
-	SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+	SUPABASE_SECRET_KEY: z.string().min(1),
 	RESEND_API_KEY: z.string().optional(),
 	NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 }).parse(process.env);
@@ -61,6 +61,7 @@ import customersRoute from "./routes/customers";
 import distanceMatrixRoute from "./routes/distance-matrix";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
 import cateringRoute from "./routes/catering";
+import menuRoute from "./routes/menu";
 
 const app = new Hono<AppEnv>();
 
@@ -102,6 +103,7 @@ app.route("/customers", customersRoute);
 app.route("/diagnostics", diagnosticsRoute);
 app.route("/distance-matrix", distanceMatrixRoute);
 app.route("/get-monthly-report", getMonthlyReportRoute);
+app.route("/menu", menuRoute);
 
 // Dev-only routes
 app.use("/dev/*", devMiddleware);

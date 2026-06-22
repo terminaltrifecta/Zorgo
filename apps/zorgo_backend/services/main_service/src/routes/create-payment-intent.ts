@@ -13,7 +13,7 @@ import {
 	getStripeAccountIdForLocation,
 	updateCharge,
 } from "../../lib/utils";
-import { getOrder } from "@zorgo/universal";
+import { fetchOrder } from "../../lib/orders";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -22,7 +22,7 @@ app.post("/", async (c) => {
 	const { orderId, amount, tipAmount } = await c.req.json();
 	if (!orderId) return c.json({ error: "Missing orderId" }, 400);
 
-	const order = await getOrder(orderId, supabase);
+	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
 
 	const settledCharges = getSettledCharges(order);

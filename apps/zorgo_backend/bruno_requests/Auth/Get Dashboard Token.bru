@@ -1,0 +1,33 @@
+meta {
+  name: Get Dashboard Token
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/auth/dashboard-token
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{supabase_access_token}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("dashboard_token", res.body.token);
+  }
+}
+
+docs {
+  # Get Dashboard Token
+
+  Exchanges a Supabase access token for a gateway JWT enriched with franchise/location claims.
+  Token is auto-stored in `dashboard_token` for use in subsequent requests.
+
+  ## Flow
+  Run "Sign In" first — it auto-populates `supabase_access_token`, which this request uses.
+
+  Test account: test@zorgotech.com — franchise 11, full access (location_id null = all locations).
+}

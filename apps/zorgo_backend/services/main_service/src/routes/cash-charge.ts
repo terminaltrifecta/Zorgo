@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { supabase } from "../../lib/clients";
-import { getOrder } from "@zorgo/universal";
+import { fetchOrder } from "../../lib/orders";
 import { allocateChargeLegs, trackOrderCompleted, getChargeAmount, getRemainingBalance, getAmountAlreadyPaid, getSettledCharges, updateOrderStatus } from "../../lib/utils";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 import { log } from "../server";
@@ -12,7 +12,7 @@ app.post("/", async (c) => {
 	const { orderId, amount, tipAmount = 0, sessionId } = await c.req.json();
 	if (!orderId) return c.json({ error: "Missing orderId" }, 400);
 
-	const order = await getOrder(orderId, supabase);
+	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
 
 	const settledCharges = getSettledCharges(order);

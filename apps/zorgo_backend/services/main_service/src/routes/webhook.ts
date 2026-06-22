@@ -10,9 +10,9 @@ import {
 import {
 	CHARGE_STATUSES,
 	getFranchiseForLocation,
-	getOrder,
 	ORDER_STORE_CONSTANTS,
 } from "@zorgo/universal";
+import { fetchOrder } from "../../lib/orders";
 import {
 	trackServerInteraction,
 	sendCateringOrderEmails,
@@ -88,7 +88,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 	await updateChargeStatus(chargeId, stripeCharge, CHARGE_STATUSES.SUCCESS);
 	const orderStatus = await updateOrderPaymentStatus(orderId);
 
-	const order = await getOrder(orderId, supabase);
+	const order = await fetchOrder(orderId);
 	if (order && !order.is_catering) {
 		await sendOrderConfirmation({ order, charge, orderId });
 	}
@@ -152,7 +152,7 @@ async function handleSetupIntentSucceeded(event: Stripe.Event) {
 		stripe_payment_method_id: setupIntent.payment_method?.toString(),
 	});
 
-	const order = await getOrder(orderId, supabase);
+	const order = await fetchOrder(orderId);
 
 	if (order?.is_catering) {
 		const franchise = await getFranchiseForLocation(order.location_id, supabase);

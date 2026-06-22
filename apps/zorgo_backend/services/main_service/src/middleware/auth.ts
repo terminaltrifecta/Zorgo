@@ -29,15 +29,13 @@ export function createAuthMiddleware(gatewaySecret: string): MiddlewareHandler<A
 
 		const expected = createHmac("sha256", gatewaySecret).update(ctx).digest("hex");
 		if (!sig || sig !== expected) {
-			c.json({ error: "Invalid gateway signature" }, 401);
-			return;
+			return c.json({ error: "Invalid gateway signature" }, 401);
 		}
 
 		try {
 			c.set("auth", authContext.parse(JSON.parse(Buffer.from(ctx, "base64").toString("utf8"))));
 		} catch {
-			c.json({ error: "Invalid auth context" }, 401);
-			return;
+			return c.json({ error: "Invalid auth context" }, 401);
 		}
 
 		await next();

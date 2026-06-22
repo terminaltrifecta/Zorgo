@@ -4,15 +4,15 @@ import { createClient } from "@supabase/supabase-js";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 
 function getSupabase() {
-	return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+	return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!);
 }
 
 function getJwtSecret() {
-	return new TextEncoder().encode(process.env.GATEWAY_JWT_SECRET!);
+	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);
 }
 
-function signJWT(payload: JWTPayload, expiry: string, secret: Uint8Array) {
-	new SignJWT(payload)
+async function signJWT(payload: JWTPayload, expiry: string, secret: Uint8Array) {
+	return new SignJWT(payload)
 		.setProtectedHeader({ alg: "HS256" })
 		.setIssuer("zorgo-gateway")
 		.setExpirationTime(expiry)
@@ -21,7 +21,7 @@ function signJWT(payload: JWTPayload, expiry: string, secret: Uint8Array) {
 
 async function issueDeviceTokenPair(
 	supabase: ReturnType<typeof getSupabase>,
-	device: { device_id: number; location_id: number; app_source: string | null },
+	device: { device_id: number; location_id: number; app_source: string | null; uuid: string },
 	platform: string,
 	secret: Uint8Array,
 ) {
@@ -35,9 +35,11 @@ async function issueDeviceTokenPair(
 	const locationIds: number[] = (deviceLocations ?? []).map((dl: { location_id: number }) => dl.location_id);
 	if (!locationIds.includes(device.location_id)) locationIds.push(device.location_id);
 
+	const franchiseIds = [location.franchise_id];
+
 	const [token, refreshToken] = await Promise.all([
-		signJWT({ type: "device", device_id: device.device_id, franchise_id: location.franchise_id, location_id: device.location_id, location_ids: locationIds, platform }, "8h", secret),
-		signJWT({ type: "device-refresh", device_id: device.device_id, platform }, "30d", secret),
+		signJWT({ sub: device.uuid, type: "device", device_id: device.device_id, franchise_ids: franchiseIds, location_ids: locationIds, platform, role: "authenticated" }, "8h", secret),
+		signJWT({ sub: device.uuid, type: "device-refresh", device_id: device.device_id, platform }, "30d", secret),
 	]);
 
 	return { token, refreshToken, locationIds, franchiseId: location.franchise_id };
@@ -81,7 +83,11 @@ authRoutes.post("/site-token", async (c) => {
 
 	const locationIds = (locations ?? []).map((l: { location_id: number }) => l.location_id);
 
-	const token = await signJWT({ type: "site", franchise_id: data.franchise_id, location_ids: locationIds }, "4h", getJwtSecret());
+	const token = await signJWT(
+		{ sub: `site:${data.franchise_id}`, type: "site", franchise_ids: [data.franchise_id], location_ids: locationIds, role: "authenticated" },
+		"4h",
+		getJwtSecret(),
+	);
 
 	return c.json({ token });
 });
@@ -104,7 +110,7 @@ authRoutes.post("/device-token", async (c) => {
 
 	const { data: device, error } = await supabase
 		.from("devices")
-		.select("device_id, location_id, app_source, auth_secret_hash, active")
+		.select("device_id, location_id, app_source, auth_secret_hash, active, uuid")
 		.eq("android_id", androidId)
 		.maybeSingle();
 
@@ -119,7 +125,7 @@ authRoutes.post("/device-token", async (c) => {
 	const platform = device.app_source ?? "unknown";
 
 	try {
-		const { token, refreshToken, locationIds } = await issueDeviceTokenPair(supabase, device, platform, getJwtSecret());
+		const { token, refreshToken } = await issueDeviceTokenPair(supabase, device, platform, getJwtSecret());
 
 		await supabase
 			.from("device_activation_requests")
@@ -150,7 +156,7 @@ authRoutes.post("/refresh-device-token", async (c) => {
 	const supabase = getSupabase();
 	const { data: device } = await supabase
 		.from("devices")
-		.select("device_id, location_id, app_source, active")
+		.select("device_id, location_id, app_source, active, uuid")
 		.eq("device_id", payload.device_id)
 		.maybeSingle();
 
@@ -164,4 +170,51 @@ authRoutes.post("/refresh-device-token", async (c) => {
 	} catch (e: any) {
 		return c.json({ error: e.message }, e.status ?? 500);
 	}
+});
+
+authRoutes.post("/dashboard-token", async (c) => {
+	const bearerToken = c.req.header("Authorization")?.replace("Bearer ", "");
+	if (!bearerToken) return c.json({ error: "Missing Authorization header" }, 401);
+
+	const supabase = getSupabase();
+	const { data: { user }, error } = await supabase.auth.getUser(bearerToken);
+	if (error || !user) return c.json({ error: "Invalid token" }, 401);
+
+	const { data: perms } = await supabase
+		.from("permissions")
+		.select("franchise_id, location_id")
+		.eq("user_id", user.id);
+
+	const franchiseIds = [...new Set(
+		(perms ?? []).map((p: { franchise_id: number }) => p.franchise_id).filter(Boolean)
+	)] as number[];
+
+	// Rows with location_id = null mean full-franchise access — expand to all locations.
+	const explicitLocationIds = (perms ?? [])
+		.map((p: { location_id: number | null }) => p.location_id)
+		.filter((id): id is number => id !== null);
+
+	const fullAccessFranchiseIds = (perms ?? [])
+		.filter((p: { location_id: number | null }) => p.location_id === null)
+		.map((p: { franchise_id: number }) => p.franchise_id);
+
+	let locationIds = [...explicitLocationIds];
+
+	if (fullAccessFranchiseIds.length > 0) {
+		const { data: allLocations } = await supabase
+			.from("locations")
+			.select("location_id")
+			.in("franchise_id", fullAccessFranchiseIds);
+
+		const expanded = (allLocations ?? []).map((l: { location_id: number }) => l.location_id);
+		locationIds = [...new Set([...locationIds, ...expanded])];
+	}
+
+	const token = await signJWT(
+		{ sub: user.id, type: "dashboard", user_id: user.id, franchise_ids: franchiseIds, location_ids: locationIds, role: "authenticated" },
+		"8h",
+		getJwtSecret(),
+	);
+
+	return c.json({ token });
 });

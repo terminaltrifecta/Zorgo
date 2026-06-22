@@ -20,6 +20,7 @@
 		"backend:build": "cd apps/zorgo_backend/services/main_service && pnpm run build",
 		"backend:build:workers": "cd apps/zorgo_backend/services/background_workers && pnpm run build",
 		"backend:start": "cd apps/zorgo_backend/services/main_service && pnpm run dev",
+		"backend:gateway:start": "cd apps/zorgo_backend/services/gateway && pnpm run dev",
 		"backend:machine-learning": "cd apps/zorgo_backend/services/ml_api && .venv/bin/python -m uvicorn app.simple_main:app --reload",
 
 		"restaurant:amigos:start": "cd apps/restaurants/amigosstreettacos && pnpm dev",

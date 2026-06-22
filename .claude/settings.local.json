@@ -51,12 +51,19 @@
       "Bash(sed -i '/^\\\\/\\\\/ known base item$/,/^$/{/^\\\\/\\\\/ known base item$/d; /^$/d}' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)",
       "Bash(awk 'NR<=5 || /438/{print NR\": \"$0}')",
       "Bash(git *)",
-      "mcp__supabase__get_logs"
+      "mcp__supabase__get_logs",
+      "mcp__plan__get-plan-blocks",
+      "mcp__plan__create-visual-recap",
+      "mcp__plan__update-visual-plan",
+      "mcp__plan__create-visual-plan"
     ],
     "deny": []
   },
   "enabledMcpjsonServers": [
     "supabase"
+  ],
+  "disabledMcpjsonServers": [
+    "plan"
   ],
   "enabledPlugins": {
     "ponytail@ponytail": true
