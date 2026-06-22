@@ -1,5 +1,4 @@
-export { ZorgoProvider } from "./components/ZorgoProvider";
-
+export { default as ZorgoProvider } from "./components/ZorgoProvider";
 export {
 	Menu,
 	type MenuProps,

@@ -12,7 +12,9 @@
     "lint": "next lint",
     "check-types": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && wrangler dev",
+    "preview:staging": "opennextjs-cloudflare build && wrangler dev --env staging",
     "cf-deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "cf-deploy:staging": "opennextjs-cloudflare build && wrangler deploy --env staging",
     "upload": "opennextjs-cloudflare build && wrangler publish",
     "dev:worker": "wrangler dev",
     "prepare-standalone": "node scripts/prepare-standalone.mjs"
