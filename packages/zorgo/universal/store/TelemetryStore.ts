@@ -8,8 +8,7 @@ import type {
 	InteractionsMetricRequest,
 } from "../schemas";
 import { MetricResponseSchema } from "../schemas";
-import { API_BASE_URL } from "../constants";
-import { getAuthHeaders } from "../utils/misc";
+import { apiFetch } from "../utils/api";
 
 export type MetricRequestParams = Omit<
 	InteractionsMetricRequest,
@@ -63,10 +62,8 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
 			set((s) => ({ loading: { ...s.loading, [key]: true } }));
 
 			try {
-				const authHeaders = await getAuthHeaders();
-				const res = await fetch(`${API_BASE_URL}/metrics`, {
+				const res = await apiFetch(`/metrics`, {
 					method: "POST",
-					headers: authHeaders,
 					body: JSON.stringify({
 						request: {
 							metricId: params.metricId,

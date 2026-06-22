@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@headlessui/react";
 import { Loader2, PlusIcon, Trash2 } from "lucide-react";
-import { API_BASE_URL, supabase } from "@zorgo";
-import { getAuthHeaders } from "@zorgo/universal/utils/misc";
+import { supabase } from "@zorgo";
+import { apiFetch } from "@zorgo/universal/utils/api";
 import {
 	Select,
 	SelectContent,
@@ -120,10 +120,8 @@ export function ComponentRecipeEditor({ componentId, componentName, franchiseId 
 		setSaving(true);
 		setError(null);
 		try {
-			const headers = await getAuthHeaders();
-			const res = await fetch(`${API_BASE_URL}/inventory/component-ingredients`, {
+			const res = await apiFetch(`/inventory/component-ingredients`, {
 				method: "POST",
-				headers: { ...headers, "Content-Type": "application/json" },
 				body: JSON.stringify({
 					franchiseId,
 					componentId,

@@ -7,14 +7,13 @@ import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import { openConfirmationModal } from "../components/ModalMounter";
 import useCashStore from "@zorgo/native/store/CashStore";
-import useSessionStore from "@zorgo/native/store/SessionStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
 import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 import { openRegister, printCustomerBill } from "@zorgo/native/store/PrinterStore";
-import { API_BASE_URL } from "@zorgo/universal/constants";
 import { calculateCharges } from "@zorgo/universal/utils/priceUtils";
 import { withRetry } from "@zorgo/universal/utils/misc";
+import { apiFetch } from "@zorgo/universal/utils/api";
 
 export type PaymentStep =
 	| { step: "main" }
@@ -223,10 +222,8 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		// Capture orderId before potential unmount (navigateHome replaces the screen)
 		const capturedOrderId = orderId;
 		void withRetry(async () => {
-			const headers = await useSessionStore.getState().getAuthHeaders();
-			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
+			const res = await apiFetch(`/cash-charge`, {
 				method: "POST",
-				headers,
 				body: JSON.stringify({
 					orderId: capturedOrderId,
 					amount: chargeAmount,

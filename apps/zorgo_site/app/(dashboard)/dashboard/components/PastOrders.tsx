@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { Order, API_BASE_URL } from "@zorgo";
+import { Order } from "@zorgo";
 import { cn } from "@/lib/utils";
 import { formatRelative } from "date-fns";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
@@ -8,7 +8,7 @@ import {
 	openConfirmationModal,
 	openOrderPreviewModal,
 } from "@/components/ModalMounter";
-import { getAuthHeaders } from "@zorgo/universal/utils/misc";
+import { apiFetch } from "@zorgo/universal/utils/api";
 
 const PAGE_SIZE = 10;
 
@@ -24,10 +24,8 @@ function handleRefund(orderId: number) {
 			variant: "destructive",
 			dismissMode: "close",
 			handle: async () => {
-				const headers = await getAuthHeaders();
-				const res = await fetch(`${API_BASE_URL}/refund`, {
+				const res = await apiFetch(`/refund`, {
 					method: "POST",
-					headers,
 					body: JSON.stringify({ orderId }),
 				});
 				if (!res.ok) {

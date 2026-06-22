@@ -40,6 +40,7 @@ interface DeviceState {
 	initialize: (appSource: AppSource) => Promise<void>;
 	verifyDevice: () => Promise<boolean>;
 	refreshDeviceToken: () => Promise<boolean>;
+	getToken: () => Promise<string | null>;
 	startActivation: (
 		forceNew?: boolean,
 	) => Promise<DeviceActivationState | null>;
@@ -177,6 +178,25 @@ const useDeviceStore = create<DeviceState>()(
 					});
 					return false;
 				}
+			},
+
+			getToken: async () => {
+				let token = get().deviceToken;
+				if (token) {
+					try {
+						const b64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+						const pad = b64.length % 4 ? "=".repeat(4 - b64.length % 4) : "";
+						const { exp } = JSON.parse(atob(b64 + pad)) as { exp: number };
+						if (exp * 1000 < Date.now() + 60_000) {
+							await get().refreshDeviceToken();
+							token = get().deviceToken;
+						}
+					} catch { /* malformed — gateway will reject if truly invalid */ }
+					if (token) return token;
+				}
+				// Employee OAuth path
+				const { data: { session } } = await supabase.auth.getSession();
+				return session?.access_token ?? null;
 			},
 
 			clearDeviceToken: () =>

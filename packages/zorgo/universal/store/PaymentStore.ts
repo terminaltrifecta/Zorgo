@@ -2,8 +2,8 @@ import { loadStripe, Stripe } from "@stripe/stripe-js";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { Order, Location, Customer } from "../interfaces";
-import { API_BASE_URL } from "../constants";
 import { formatPhoneForStripe } from "../utils/misc";
+import { apiFetch } from "../utils/api";
 import { CartStore, LocationStore } from "./";
 import websiteCoreStore from "./WebsiteCoreStore";
 
@@ -98,9 +98,8 @@ const PaymentStore = create<PaymentState>()(
 				};
 
 				const { franchiseId } = websiteCoreStore.getState().config;
-				const response = await fetch(`${API_BASE_URL}/create-order`, {
+				const response = await apiFetch(`/create-order`, {
 					method: "POST",
-					headers: websiteCoreStore.getState().getAuthHeaders(),
 					body: JSON.stringify({
 						order: orderData,
 						anonymous_id: websiteCoreStore.getState().getAnonymousId(),
@@ -122,9 +121,8 @@ const PaymentStore = create<PaymentState>()(
 			tipAmount: number | undefined,
 			deliveryFeeCents?: number,
 		) => {
-			const response = await fetch(`${API_BASE_URL}/create-payment-intent`, {
+			const response = await apiFetch(`/create-payment-intent`, {
 				method: "POST",
-				headers: websiteCoreStore.getState().getAuthHeaders(),
 				body: JSON.stringify({ orderId, tipAmount, deliveryFeeCents: deliveryFeeCents || 0 }),
 			});
 

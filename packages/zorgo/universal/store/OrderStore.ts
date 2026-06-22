@@ -16,7 +16,7 @@ import {
 	Charge,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
-import { getAuthHeaders } from "../utils/misc";
+import { apiFetch } from "../utils/api";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
@@ -471,10 +471,8 @@ const useOrderStore = create<OrderState>()(
 							},
 						));
 
-							const headers = await getAuthHeaders();
-							const response = await fetch(`${API_BASE_URL}/create-order`, {
+							const response = await apiFetch(`/create-order`, {
 								method: "POST",
-								headers,
 								body: JSON.stringify({
 									order: {
 										...cartOrder,
@@ -549,12 +547,10 @@ const useOrderStore = create<OrderState>()(
 							throw new Error("No source order selected for modification.");
 						}
 
-						const headers = await getAuthHeaders();
-						const response = await fetch(
-							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
+						const response = await apiFetch(
+							`/orders/${cartOrder.order_id}/modify`,
 							{
 								method: "POST",
-								headers,
 								body: JSON.stringify({ order: cartOrder }),
 							},
 						);
@@ -572,13 +568,11 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					refundOrder: async (orderId: number, amount?: number) => {
-						const headers = await getAuthHeaders();
 						const body: Record<string, unknown> = { orderId };
 						if (typeof amount === "number") body.amount = amount;
 
-						const response = await fetch(`${API_BASE_URL}/refund`, {
+						const response = await apiFetch(`/refund`, {
 							method: "POST",
-							headers,
 							body: JSON.stringify(body),
 						});
 
@@ -606,10 +600,9 @@ const useOrderStore = create<OrderState>()(
 						get().updateOrderStatus(orderId, 4);
 
 						try {
-							const headers = await getAuthHeaders();
-							const response = await fetch(
-								`${API_BASE_URL}/orders/${orderId}/void`,
-								{ method: "POST", headers },
+							const response = await apiFetch(
+								`/orders/${orderId}/void`,
+								{ method: "POST" },
 							);
 
 							if (!response.ok) {
@@ -626,10 +619,9 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					confirmStagingOrder: async (orderId: number) => {
-						const headers = await getAuthHeaders();
-						const response = await fetch(
-							`${API_BASE_URL}/orders/${orderId}/confirm`,
-							{ method: "POST", headers },
+						const response = await apiFetch(
+							`/orders/${orderId}/confirm`,
+							{ method: "POST" },
 						);
 						if (!response.ok) {
 							const data = await response.json();

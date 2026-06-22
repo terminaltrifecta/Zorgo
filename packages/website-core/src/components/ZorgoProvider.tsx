@@ -14,6 +14,7 @@ import {
   Platforms,
   calculatePromoDiscount,
 } from "@zorgo/universal";
+import { registerTokenProvider } from "@zorgo/universal/utils/api";
 import type { Promotion } from "@zorgo/universal/interfaces";
 import { useTracking } from "../hooks/useTracking";
 import { CookieConsent } from "./CookieConsent";
@@ -68,6 +69,7 @@ export function ZorgoProvider({
   useEffect(() => {
     LocationStore.getState().initialize({ apiKey: resolvedApiKey, token: resolvedToken });
     WebsiteCoreStore.getState().initialize({ apiKey: resolvedApiKey, token: resolvedToken, config: configProp });
+    registerTokenProvider(() => Promise.resolve(WebsiteCoreStore.getState().token ?? null));
   }, [resolvedApiKey, resolvedToken]);
 
   // Mount tracking only after franchise ID is resolved so every event is

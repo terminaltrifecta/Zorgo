@@ -74,8 +74,6 @@ interface SessionState {
 	authStateChangeHandler: () => void;
 	cleanup: () => void;
 
-	getAuthHeaders: () => Promise<Record<string, string>>;
-
 	resetSession: () => void;
 	resolveDeviceSession: (device?: DeviceRecord | null) => Promise<void>;
 }
@@ -122,26 +120,6 @@ export const useSessionStore = create<SessionState>()(
 						authBootstrapStatus: "error",
 					});
 				}
-			},
-
-			getAuthHeaders: async (): Promise<Record<string, string>> => {
-				let deviceToken = DeviceStore.getState().deviceToken;
-				if (deviceToken) {
-					try {
-						const b64 = deviceToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-						const pad = b64.length % 4 ? "=".repeat(4 - b64.length % 4) : "";
-						const { exp } = JSON.parse(atob(b64 + pad)) as { exp: number };
-						if (exp * 1000 < Date.now() + 60_000) {
-							await DeviceStore.getState().refreshDeviceToken();
-							deviceToken = DeviceStore.getState().deviceToken;
-						}
-					} catch { /* malformed — proceed, gateway will reject if truly invalid */ }
-					if (deviceToken) return { "Content-Type": "application/json", "Authorization": `Bearer ${deviceToken}` };
-				}
-				// Employee path: Supabase session (Google OAuth)
-				const { data: { session } } = await supabase.auth.getSession();
-				if (!session?.access_token) throw new Error("No token found");
-				return { "Content-Type": "application/json", "Authorization": `Bearer ${session.access_token}` };
 			},
 
 			authenticateDevice: async (device) => {

@@ -7,7 +7,7 @@ import type {
 	RecommendationResult,
 	RecommendationStrategy,
 } from "../interfaces";
-import { API_BASE_URL } from "../constants";
+import { apiFetch } from "../utils/api";
 import WebsiteCoreStore from "./WebsiteCoreStore";
 import LogStore from "./LogStore";
 
@@ -39,14 +39,8 @@ const RecommendationStore = create<RecommendationState>()(
 				});
 
 				try {
-					const headers = WebsiteCoreStore.getState().getAuthHeaders();
-
-					const response = await fetch(`${API_BASE_URL}/recommendations`, {
+					const response = await apiFetch(`/recommendations`, {
 						method: "POST",
-						headers: {
-							"Content-Type": "application/json",
-							...headers,
-						},
 						body: JSON.stringify(request),
 					});
 

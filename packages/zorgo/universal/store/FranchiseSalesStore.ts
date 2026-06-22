@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { FranchiseEligibilitySchema, type FranchiseEligibility, getFranchiseRequests } from "../utils/salesUtils";
-import { getAuthHeaders } from "../utils/misc";
+import { getToken } from "../utils/api";
 import { SALES_API_URL } from "../constants";
 
 export type SalesRecord = FranchiseEligibility & {
@@ -41,10 +41,10 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 				});
 
 				try {
-					const headers = await getAuthHeaders();
+					const token = await getToken();
 					const res = await fetch(`${SALES_API_URL}/eligibility`, {
 						method: "POST",
-						headers,
+						headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
 						body: JSON.stringify({ place_id }),
 					});
 

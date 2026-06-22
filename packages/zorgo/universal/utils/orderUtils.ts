@@ -19,7 +19,7 @@ import {
 import { supabase as defaultSupabase } from "./supabase";
 import { isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
-import { apiFetch } from './misc';
+import { apiFetch } from './api';
 
 // ─── Shared order-processing helpers ───────────────────────────────────────
 

@@ -1,4 +1,4 @@
-import { SessionStore } from "@zorgo/native/store";
+import { apiFetch } from "@zorgo/universal/utils/api";
 import { printMonthlyReport } from "@zorgo/native/store/PrinterStore";
 import { LocationStore } from "@zorgo/universal/store";
 import React, { useEffect, useState } from "react";
@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import { MonthlyReportReturnSchema } from "@zorgo/universal";
 import { z } from "zod";
-import { API_BASE_URL } from "@zorgo/universal";
 import { formatCents } from "./cash/cashHelpers";
 
 type ReportType = z.infer<typeof MonthlyReportReturnSchema>;
@@ -69,9 +68,7 @@ const MonthlyReportPage = () => {
         setData(null);
 
         const fetchReport = async () => {
-            const headers = await SessionStore.getState().getAuthHeaders();
-
-            const res = await fetch(`${API_BASE_URL}/get-monthly-report?${params}`, { headers });
+            const res = await apiFetch(`/get-monthly-report?${params}`);
             const json = await res.json();
 
             if (json.error) throw new Error(JSON.stringify(json.error));

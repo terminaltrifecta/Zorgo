@@ -30,7 +30,6 @@ interface WebsiteCoreState {
 	consentAnswered: boolean;
 	anonymousId: string | null;
 
-	getAuthHeaders: () => Record<string, string> | undefined;
 	getSiteUrl: () => string | undefined;
 	getAnonymousId: () => string | null;
 
@@ -49,21 +48,6 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 			consentGiven: getCookie("zorgo_consent") === "1",
 			consentAnswered: getCookie("zorgo_consent") !== null,
 			anonymousId: getCookie("zorgo_anon_id"),
-
-			getAuthHeaders: () => {
-				const token = get().token;
-				const apiKey = get().apiKey;
-				if (token) {
-					const h: Record<string, string> = { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
-					return h;
-				}
-				if (apiKey) {
-					const h: Record<string, string> = { "Content-Type": "application/json", "X-Zorgo-Api-Key": apiKey };
-					return h;
-				}
-				get().logLevel <= 3 && console.error("Cannot get auth headers: no token or API key");
-				return undefined;
-			},
 
 			getSiteUrl: () => {
 				const configSiteUrl = get().config.siteUrl;
