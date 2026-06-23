@@ -118,10 +118,12 @@ export const useLocationStore = create<LocationState>()(
 					set({ selectedLocation: nextLocation, franchiseId });
 				} else if (locations.length > 0) {
 					const defaultLocation = locations[0];
-					set({
-						selectedLocation: defaultLocation,
-						franchiseId: defaultLocation.franchise_id,
-					});
+					if (defaultLocation) {
+						set({
+							selectedLocation: defaultLocation,
+							franchiseId: defaultLocation.franchise_id,
+						});
+					}
 				}
 			},
 
