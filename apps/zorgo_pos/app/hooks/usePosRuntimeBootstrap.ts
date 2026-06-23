@@ -7,6 +7,7 @@ import {
   SessionStore,
   DeviceStore,
 } from "@zorgo/native/store";
+import { registerTokenProvider } from "@zorgo/universal/utils/api";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import { openPromoChangeModal } from "../components/ModalMounter";
 import useCartStore from "@zorgo/universal/store/CartStore";
@@ -14,7 +15,7 @@ import useCartStore from "@zorgo/universal/store/CartStore";
 export function initClientsWithNoDeps() {
   useEffect(() => {
     const init = async () => {
-
+      registerTokenProvider(() => DeviceStore.getState().getToken());
 
       // set up the promo change modal listener
       useCartStore.getState().setOnBestPromoChange((promo) => {
@@ -30,11 +31,9 @@ export function initClientsWithNoDeps() {
       SessionStore.setState({ timeInitialized: new Date() });
       await DeviceStore.getState().initialize("pos");
       if (DeviceStore.getState().status === "unverified") {
-        await DeviceStore.getState().startActivation();
+        await DeviceStore.getState().activate();
       }
-      await SessionStore.getState().start(
-        DeviceStore.getState().device ?? undefined,
-      );
+      await SessionStore.getState().start();
 
       console.log("API_BASE_URL", API_BASE_URL);
 
@@ -51,9 +50,5 @@ export function initClientsWithNoDeps() {
     };
 
     void init();
-
-    return () => {
-      SessionStore.getState().cleanup();
-    };
   }, []);
 }

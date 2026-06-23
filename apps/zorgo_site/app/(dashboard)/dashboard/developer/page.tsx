@@ -7,13 +7,12 @@ import { useRouter } from "next/navigation";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import { isDeveloperEmail } from "@zorgo/universal/constants";
-import { API_BASE_URL } from "@zorgo/universal/constants";
 import type {
 	DiagnosticCommandType,
 	DiagnosticRunReport,
 } from "@zorgo/universal/diagnosticSchemas";
 import { cn } from "@/lib/utils";
-import supabase from "@/lib/supabase";
+import { apiFetch } from "@zorgo/universal/utils/api";
 import DashboardFilters from "../components/DashboardFilters";
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
@@ -41,15 +40,6 @@ type ManagedDevice = {
 	lastSeen: string | null;
 };
 
-async function getAccessToken(): Promise<string> {
-	const {
-		data: { session },
-	} = await supabase.auth.getSession();
-	if (!session?.access_token) {
-		throw new Error("You are not authenticated");
-	}
-	return session.access_token;
-}
 
 export default function DeveloperDashboardPage() {
     const router = useRouter();
@@ -91,10 +81,7 @@ export default function DeveloperDashboardPage() {
 	useEffect(() => {
 		const loadDevices = async () => {
 			try {
-				const token = await getAccessToken();
-				const response = await fetch(`${API_BASE_URL}/device-auth/devices`, {
-					headers: { Authorization: `Bearer ${token}` },
-				});
+				const response = await apiFetch("/device-auth/devices");
 				const body = await response.json().catch(() => ({}));
 				if (!response.ok) {
 					throw new Error(body.error ?? "Failed to load devices");
@@ -124,13 +111,7 @@ export default function DeveloperDashboardPage() {
 		let cancelled = false;
 		const loadReport = async () => {
 			try {
-				const token = await getAccessToken();
-				const response = await fetch(
-					`${API_BASE_URL}/diagnostics/runs/${activeRunId}`,
-					{
-						headers: { Authorization: `Bearer ${token}` },
-					},
-				);
+				const response = await apiFetch(`/diagnostics/runs/${activeRunId}`);
 				const body = await response.json().catch(() => ({}));
 				if (!response.ok) {
 					throw new Error(body.error ?? "Failed to load diagnostic report");
@@ -170,13 +151,8 @@ export default function DeveloperDashboardPage() {
 		setDiagnosticsBusy(true);
 		setDiagnosticsMessage("");
 		try {
-			const token = await getAccessToken();
-			const response = await fetch(`${API_BASE_URL}/diagnostics/runs`, {
+			const response = await apiFetch("/diagnostics/runs", {
 				method: "POST",
-				headers: {
-					Authorization: `Bearer ${token}`,
-					"Content-Type": "application/json",
-				},
 				body: JSON.stringify({
 					deviceId: Number(selectedDeviceId),
 					mode,

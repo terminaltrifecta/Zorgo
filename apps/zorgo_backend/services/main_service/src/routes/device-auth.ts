@@ -289,6 +289,22 @@ app.get("/activate/status/:requestId", async (c) => {
 	}
 });
 
+app.get("/activate/pending", async (c) => {
+	try {
+		const { data, error } = await supabase
+			.from("device_activation_requests")
+			.select("request_id, activation_code, device_name, app_source, expires_at")
+			.eq("status", "pending")
+			.gt("expires_at", new Date().toISOString())
+			.order("expires_at", { ascending: true });
+
+		if (error) throw new Error(error.message);
+		return c.json({ pending: data ?? [] });
+	} catch (error) {
+		return c.json({ error: error instanceof Error ? error.message : "Failed to load pending activations" }, 500);
+	}
+});
+
 app.get("/devices", async (c) => {
 	try {
 		const auth = c.get("auth");

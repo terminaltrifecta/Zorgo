@@ -41,7 +41,7 @@ interface DeviceState {
 	verifyDevice: () => Promise<boolean>;
 	refreshDeviceToken: () => Promise<boolean>;
 	getToken: () => Promise<string | null>;
-	startActivation: (
+	activate: (
 		forceNew?: boolean,
 	) => Promise<DeviceActivationState | null>;
 	refreshActivationStatus: () => Promise<DeviceActivationState | null>;
@@ -194,15 +194,13 @@ const useDeviceStore = create<DeviceState>()(
 					} catch { /* malformed — gateway will reject if truly invalid */ }
 					if (token) return token;
 				}
-				// Employee OAuth path
-				const { data: { session } } = await supabase.auth.getSession();
-				return session?.access_token ?? null;
+				return null;
 			},
 
 			clearDeviceToken: () =>
 				set({ deviceToken: null, deviceRefreshToken: null }),
 
-			startActivation: async (forceNew = false) => {
+			activate: async (forceNew = false) => {
 				const { androidId, appSource, activation } = get();
 				if (!androidId || !appSource) {
 					throw new Error("Device activation requires androidId and appSource");

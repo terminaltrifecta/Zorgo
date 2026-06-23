@@ -25,7 +25,7 @@ export default function Home() {
 			<Activation
 				activation={boot.activation}
 				error={boot.error}
-				onStart={boot.startActivation}
+				onStart={boot.activate}
 			/>
 		);
 	}

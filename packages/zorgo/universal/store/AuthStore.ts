@@ -113,7 +113,7 @@ const AuthStore = create<AuthState>()(
 				const { dashboardToken } = AuthStore.getState();
 				if (dashboardToken) {
 					try {
-						const b64 = dashboardToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+						const b64 = (dashboardToken.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
 						const pad = b64.length % 4 ? "=".repeat(4 - b64.length % 4) : "";
 						const { exp } = JSON.parse(atob(b64 + pad)) as { exp: number };
 						if (exp * 1000 > Date.now() + 60_000) return dashboardToken;

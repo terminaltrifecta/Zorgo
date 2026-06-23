@@ -2,10 +2,10 @@ import { LocationStore } from "@zorgo/universal/store";
 import React from "react";
 import { View, Text, Pressable } from "react-native";
 import ListSelect from "./ListSelect";
-import { SessionStore } from "@zorgo/native/store";
+import { DeviceStore } from "@zorgo/native/store";
 
 const LocationSettingsPage = () => {
-    const user = SessionStore((state) => state.user);
+    const device = DeviceStore((state) => state.device);
     const locations = LocationStore((state) => state.locations);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const setSelectedLocation = LocationStore(
@@ -27,14 +27,15 @@ const LocationSettingsPage = () => {
             <Text className="text-white text-xl font-semibold opacity-75 mt-4">
                 Select location
             </Text>
-            {user && locations.length === 0 ? (
+            {device && locations.length === 0 ? (
                 <View className="gap-3">
                     <Text className="text-white text-lg opacity-75">
-                        No locations found for {user.email ?? "this account"}.
+                        No location found for this device.
                     </Text>
                     <Pressable
                         onPress={() => {
-                            void LocationStore.getState().initialize({ user });
+                            if (!device.location_id) return;
+                            void LocationStore.getState().initialize({ locationId: device.location_id });
                         }}
                         className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[200px] p-3"
                         style={{ backgroundColor: "rgba(255,255,255,0.06)" }}

@@ -22,7 +22,7 @@ export default function DeviceAuthSection() {
     if (reactivatePending) return;
     setReactivatePending(true);
     try {
-      await boot.startActivation(true);
+      await boot.activate(true);
     } finally {
       setReactivatePending(false);
     }
