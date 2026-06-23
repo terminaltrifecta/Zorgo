@@ -53,7 +53,7 @@ import simultaneousRecommendationsRoute from "./routes/simultaneous-recommendati
 import contactRoute from "./routes/contact";
 import inventoryRoute from "./routes/inventory";
 import itemImageRoute from "./routes/item-image";
-import deviceAuthRoute from "./routes/device-auth";
+import { deviceRoutes, managementRoutes } from "./routes/device-auth";
 import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
@@ -76,14 +76,15 @@ app.route("/metrics", metricsRoute);
 app.route("/s", resolveSlugRoute);
 app.route("/catering", cateringRoute);
 app.route("/contact", contactRoute);
-app.route("/device-auth", deviceAuthRoute);
 app.route("/test-service", testServiceRoute);
 app.route("/twilio/opt-out", twilioOptOutRoute);
+app.route("/device-auth", deviceRoutes);
 
 // Auth middleware — all routes below require valid gateway auth context
 app.use(createAuthMiddleware(env.GATEWAY_SECRET));
 
 // Protected routes
+app.route("/device-auth", managementRoutes);
 app.route("/connection-token", connectionTokenRoute);
 app.route("/create-order", createOrderRoute);
 app.route("/create-payment-intent", createPaymentIntentRoute);

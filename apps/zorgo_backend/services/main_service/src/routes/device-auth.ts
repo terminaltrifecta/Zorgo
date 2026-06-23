@@ -5,7 +5,10 @@ import { supabase } from "../../lib/clients";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
-const app = new Hono<AppEnv>();
+// deviceRoutes: called by the device itself during enrollment (no user session)
+export const deviceRoutes = new Hono();
+// managementRoutes: called by the dashboard (requires auth context)
+export const managementRoutes = new Hono<AppEnv>();
 
 const activationStatuses = ["pending", "approved", "rejected", "claimed"] as const;
 
@@ -159,8 +162,9 @@ function resolveDeviceHomeLocationId(input: {
 	return input.existingDevice?.location_id ?? input.approvedLocationId;
 }
 
-// Public — no auth required
-app.post("/activate/request", async (c) => {
+// --- Device routes (no auth) ---
+
+deviceRoutes.post("/activate/request", async (c) => {
 	try {
 		const body = requestActivationSchema.parse(await c.req.json());
 		const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
@@ -198,7 +202,42 @@ app.post("/activate/request", async (c) => {
 	}
 });
 
-app.post("/activate/approve", async (c) => {
+deviceRoutes.get("/activate/status/:requestId", async (c) => {
+	try {
+		const requestId = z.string().uuid().parse(c.req.param("requestId"));
+		const { data, error } = await supabase
+			.from("device_activation_requests")
+			.select("status")
+			.eq("request_id", requestId)
+			.maybeSingle();
+
+		if (error || !data) return c.json({ error: "Activation request not found" }, 404);
+
+		return c.json({ status: data.status as ActivationStatus });
+	} catch (error) {
+		return c.json({ error: error instanceof Error ? error.message : "Invalid activation request id" }, 400);
+	}
+});
+
+// --- Management routes (auth required) ---
+
+managementRoutes.get("/activate/pending", async (c) => {
+	try {
+		const { data, error } = await supabase
+			.from("device_activation_requests")
+			.select("request_id, activation_code, device_name, app_source, expires_at")
+			.eq("status", "pending")
+			.gt("expires_at", new Date().toISOString())
+			.order("expires_at", { ascending: true });
+
+		if (error) throw new Error(error.message);
+		return c.json({ pending: data ?? [] });
+	} catch (error) {
+		return c.json({ error: error instanceof Error ? error.message : "Failed to load pending activations" }, 500);
+	}
+});
+
+managementRoutes.post("/activate/approve", async (c) => {
 	try {
 		const body = approveActivationSchema.parse(await c.req.json());
 		const auth = c.get("auth");
@@ -272,40 +311,7 @@ app.post("/activate/approve", async (c) => {
 	}
 });
 
-app.get("/activate/status/:requestId", async (c) => {
-	try {
-		const requestId = z.string().uuid().parse(c.req.param("requestId"));
-		const { data, error } = await supabase
-			.from("device_activation_requests")
-			.select("status")
-			.eq("request_id", requestId)
-			.maybeSingle();
-
-		if (error || !data) return c.json({ error: "Activation request not found" }, 404);
-
-		return c.json({ status: data.status as ActivationStatus });
-	} catch (error) {
-		return c.json({ error: error instanceof Error ? error.message : "Invalid activation request id" }, 400);
-	}
-});
-
-app.get("/activate/pending", async (c) => {
-	try {
-		const { data, error } = await supabase
-			.from("device_activation_requests")
-			.select("request_id, activation_code, device_name, app_source, expires_at")
-			.eq("status", "pending")
-			.gt("expires_at", new Date().toISOString())
-			.order("expires_at", { ascending: true });
-
-		if (error) throw new Error(error.message);
-		return c.json({ pending: data ?? [] });
-	} catch (error) {
-		return c.json({ error: error instanceof Error ? error.message : "Failed to load pending activations" }, 500);
-	}
-});
-
-app.get("/devices", async (c) => {
+managementRoutes.get("/devices", async (c) => {
 	try {
 		const auth = c.get("auth");
 		const devices = await listManagedDevices(auth!.locationIds);
@@ -315,7 +321,7 @@ app.get("/devices", async (c) => {
 	}
 });
 
-app.post("/devices/:deviceId/access", async (c) => {
+managementRoutes.post("/devices/:deviceId/access", async (c) => {
 	try {
 		const deviceId = z.coerce.number().int().positive().parse(c.req.param("deviceId"));
 		const body = updateDeviceAccessSchema.parse(await c.req.json());
@@ -341,7 +347,7 @@ app.post("/devices/:deviceId/access", async (c) => {
 	}
 });
 
-app.delete("/devices/:deviceId", async (c) => {
+managementRoutes.delete("/devices/:deviceId", async (c) => {
 	try {
 		const deviceId = z.coerce.number().int().positive().parse(c.req.param("deviceId"));
 		const auth = c.get("auth");
@@ -381,7 +387,7 @@ app.delete("/devices/:deviceId", async (c) => {
 	}
 });
 
-app.delete("/devices/:deviceId/access/:locationId", async (c) => {
+managementRoutes.delete("/devices/:deviceId/access/:locationId", async (c) => {
 	try {
 		const deviceId = z.coerce.number().int().positive().parse(c.req.param("deviceId"));
 		const locationId = z.coerce.number().int().positive().parse(c.req.param("locationId"));
@@ -414,5 +420,3 @@ app.delete("/devices/:deviceId/access/:locationId", async (c) => {
 		return c.json({ error: error instanceof Error ? error.message : "Failed to revoke device access" }, 400);
 	}
 });
-
-export default app;
