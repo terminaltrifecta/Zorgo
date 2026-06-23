@@ -15,7 +15,9 @@
 		"@zorgo": "workspace:*",
 		"dotenv": "^16.5.0",
 		"hono": "^4.7.11",
-		"jose": "^5.10.0"
+		"jose": "^5.10.0",
+		"pino": "^9.6.0",
+		"pino-pretty": "^13.0.0"
 	},
 	"devDependencies": {
 		"@types/node": "^20.5.0",

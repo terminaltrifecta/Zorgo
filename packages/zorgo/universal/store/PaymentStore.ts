@@ -86,8 +86,7 @@ const PaymentStore = create<PaymentState>()(
 			createOrder: async (order: Order, location: Location) => {
 				if (
 					!order?.items?.length ||
-					!location?.location_id ||
-					order?.time_requested === undefined
+					!location?.location_id
 				) {
 					throw new Error("Order, location, and time_requested are required");
 				}

@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
+import { log } from "../index";
 
 const UPSTREAMS = {
 	main: process.env.MAIN_SERVICE_URL!,
@@ -10,6 +11,7 @@ const UPSTREAMS = {
 export function forward(upstream: keyof typeof UPSTREAMS): MiddlewareHandler {
 	return async (c) => {
 		const auth = c.get("auth") ?? {};
+		log.info({ auth, path: c.req.path }, "[gateway:forward] forwarding auth context");
 		const b64 = Buffer.from(JSON.stringify(auth)).toString("base64");
 		const sig = createHmac("sha256", process.env.GATEWAY_SECRET!)
 			.update(b64)
