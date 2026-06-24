@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { getBaseMenuSlugRecordsByApiKey } from "@zorgo";
 
+export const dynamic = "force-dynamic";
+
 const BASE_URL = "https://amigosstreettacos.net";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
