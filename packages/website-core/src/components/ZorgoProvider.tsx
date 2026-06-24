@@ -95,10 +95,10 @@ export function ZorgoProvider({
   }, [selectedLocation]);
 
   useEffect(() => {
-    if (!franchiseId || !selectedLocation) return;
+    if (!franchiseId) return;
     PromotionStore.getState().getActivePromotions(
       franchiseId,
-      selectedLocation.location_id,
+      selectedLocation?.location_id,
       Platforms.Website,
     );
   }, [franchiseId, selectedLocation]);
