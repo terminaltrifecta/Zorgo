@@ -76,19 +76,12 @@ export const useLocationStore = create<LocationState>()(
 				if (apiKey) {
 					const { locations, franchises } =
 						await getLocationDataByApiKey(apiKey);
-					set({ locations, franchises });
+					set({ locations, franchises, franchiseId: franchises[0]?.franchise_id });
 				} else if (userId) {
 					const { locations, franchises } =
 						await getLocationDataByUserId(userId);
 					set({ locations, franchises });
 				}
-
-				const availableLocations = get().locations
-				const defaultLocation = availableLocations[0]
-				set({
-					selectedLocation: defaultLocation,
-					...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
-				});
 
 			},
 
