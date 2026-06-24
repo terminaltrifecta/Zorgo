@@ -7,7 +7,7 @@ export async function GET(request: NextRequest) {
 	const code = searchParams.get("code");
 
 	if (code) {
-		const response = NextResponse.redirect(`${origin}/dashboard`);
+		const response = NextResponse.redirect(`${origin}/franchises`);
 
 		const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 			cookies: {

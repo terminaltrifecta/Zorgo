@@ -14,12 +14,15 @@ import {
 	updateFranchise,
 } from "../utils/locationUtils";
 
+export type NavScope = "account" | "franchise" | "location";
+
 interface LocationState {
 	selectedLocation: Location | null;
 	locations: Location[];
 	franchiseId?: number;
 	franchises: Franchise[];
 	userId: string | null;
+	navScope: NavScope;
 	// public actions
 
 	getCurrentLocation: () => Location | null;
@@ -40,6 +43,11 @@ interface LocationState {
 
 	setSelectedLocation: (location: Location) => void;
 	setFranchiseId: (franchiseId: number) => void;
+
+	enterFranchise: (franchiseId: number) => void;
+	enterLocation: (location: Location) => void;
+	exitToFranchise: () => void;
+	exitToAccount: () => void;
 
 	// ztech stuff
 	setForceClose: (value: boolean, locationId: number) => Promise<void>;
@@ -65,6 +73,7 @@ export const useLocationStore = create<LocationState>()(
 			franchises: [],
 			locations: [],
 			userId: null,
+			navScope: "franchise",
 
 			initialize: async ({
 				userId,
@@ -167,14 +176,44 @@ export const useLocationStore = create<LocationState>()(
 				set({ franchiseId });
 
 				if (get().selectedLocation?.franchise_id !== franchiseId) {
-					
-					// update location to be selected if it exists
-					set({
-						selectedLocation:
-							get().locations.find((l) => l.franchise_id === franchiseId) ??
-							null,
-					});
+					const nextLocation =
+						get().locations.find(
+							(l) => l.franchise_id === franchiseId && l.location_id !== 0,
+						) ??
+						get().locations.find((l) => l.franchise_id === franchiseId) ??
+						null;
+					set({ selectedLocation: nextLocation });
 				}
+			},
+
+			enterFranchise: (franchiseId: number) => {
+				const state = get();
+				set({ franchiseId, navScope: "franchise" });
+				if (state.selectedLocation?.franchise_id !== franchiseId) {
+					const nextLocation =
+						state.locations.find(
+							(l) => l.franchise_id === franchiseId && l.location_id !== 0,
+						) ??
+						state.locations.find((l) => l.franchise_id === franchiseId) ??
+						null;
+					set({ selectedLocation: nextLocation });
+				}
+			},
+
+			enterLocation: (location: Location) => {
+				set({
+					selectedLocation: location,
+					franchiseId: location.franchise_id,
+					navScope: "location",
+				});
+			},
+
+			exitToFranchise: () => {
+				set({ navScope: "franchise" });
+			},
+
+			exitToAccount: () => {
+				set({ navScope: "account" });
 			},
 
 			// Update a location's details
@@ -229,8 +268,19 @@ export const useLocationStore = create<LocationState>()(
 		})),
 		{
 			name: "location",
-			version: 2,
-			migrate: (persistedState: any) => persistedState ?? {},
+			version: 3,
+			migrate: (persistedState: any, version) => {
+				const state = persistedState ?? {};
+				if (version < 3) {
+					return {
+						...state,
+						navScope: state.navScope ?? "franchise",
+						franchiseId:
+							state.franchiseId ?? state.selectedLocation?.franchise_id,
+					};
+				}
+				return state;
+			},
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => {
 				return {
@@ -238,6 +288,8 @@ export const useLocationStore = create<LocationState>()(
 					franchises: state.franchises,
 					locations: state.locations,
 					userId: state.userId,
+					franchiseId: state.franchiseId,
+					navScope: state.navScope,
 				};
 			},
 		},
@@ -284,4 +336,7 @@ export const useGetSelectedLocation = () => {
 };
 export const useSetSelectedLocation = () => {
 	return useLocationStore((state) => state.setSelectedLocation);
+};
+export const useNavScope = () => {
+	return useLocationStore((state) => state.navScope);
 };

@@ -1,6 +1,4 @@
-"use client";
-
-import React, { useEffect, useState, Suspense } from "react";
+import React, { useEffect, useState } from "react";
 import {
   MenuStore,
   LocationStore,
@@ -12,13 +10,11 @@ import {
   RecommendationStore,
   PromotionStore,
   Platforms,
-  calculatePromoDiscount,
 } from "@zorgo/universal";
 import { registerTokenProvider } from "@zorgo/universal/utils/api";
 import type { Promotion } from "@zorgo/universal/interfaces";
 import { useTracking } from "../hooks/useTracking";
-import { CookieConsent } from "./CookieConsent";
-import { ConfirmationModal } from "./ConfirmationModal";
+import ZorgoProviderClient from "./ZorgoProviderClient";
 
 // useSearchParams inside useTracking needs its own Suspense boundary in the App Router.
 function TrackingWithSearchParams() {
@@ -45,6 +41,7 @@ export function ZorgoProvider({
 }) {
   const resolvedToken = token;
   const resolvedApiKey = apiKey || (resolvedToken ? undefined : process.env.NEXT_PUBLIC_ZORGO_API_KEY);
+  if (!resolvedApiKey) throw new Error("ZORGO_API_KEY is not set");
 
   const franchiseId = LocationStore((state) => state.franchiseId);
 
@@ -123,42 +120,8 @@ export function ZorgoProvider({
   }, [selectedLocation, userKey]);
 
   return (
-    <>
-      {trackingReady && (
-        <Suspense>
-          <TrackingWithSearchParams />
-        </Suspense>
-      )}
-      <CookieConsent />
-      <ConfirmationModal
-        open={pendingPromo !== null}
-        header="Better offer available"
-        subtitle={pendingPromo?.name}
-        callout={
-          pendingPromo
-            ? (() => {
-                const savings = calculatePromoDiscount(
-                  pendingPromo,
-                  CartStore.getState().workingOrder,
-                  new Date(),
-                );
-                return savings > 0 ? `Save $${(savings / 100).toFixed(2)}` : undefined;
-              })()
-            : undefined
-        }
-        buttonLayout="column"
-        confirmText="Apply to my order"
-        rejectText="No thanks"
-        onConfirm={() => {
-          if (pendingPromo) CartStore.getState().applyOrderPromotion(pendingPromo);
-          setPendingPromo(null);
-        }}
-        onReject={() => {
-          if (pendingPromo?.id) CartStore.getState().dismissPromo(pendingPromo.id);
-          setPendingPromo(null);
-        }}
-      />
+    <ZorgoProviderClient apiKey={resolvedApiKey} configProp={configProp}>
       {children}
-    </>
+    </ZorgoProviderClient>
   );
 }
