@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useMetric, type MetricRequestParams } from "@zorgo";
 import { cn } from "@/lib/utils";
-import { formatEstDateTime } from "../devMetricsUi";
+import { formatEstDateTime } from "@/lib/devMetricsUi";
 
 type Row = (string | number | boolean | null)[];
 

@@ -25,30 +25,41 @@ eligibilityRouter.post("/", async (req, res) => {
 		return;
 	}
 
-	const place = await getPlaceDetails(parsed.data.place_id);
+	try {
+		const place = await getPlaceDetails(parsed.data.place_id);
 
-	console.log("[ELIGIBILITY] Starting research for", place.name);
+		console.log("[ELIGIBILITY] Starting research for", place.name);
 
-	const { output } = await generateText({
-		model: google("gemini-3-flash-preview"),
-		tools: { web_search: google.tools.googleSearch({}) },
-		output: Output.object({ schema: FranchiseEligibilitySchema }),
-		stopWhen: stepCountIs(10),
-		prompt: buildPrompt(place),
-	});
+		const { output } = await generateText({
+			model: google("gemini-3-flash-preview"),
+			tools: { web_search: google.tools.googleSearch({}) },
+			output: Output.object({ schema: FranchiseEligibilitySchema }),
+			stopWhen: stepCountIs(10),
+			prompt: buildPrompt(place),
+		});
 
-	console.log("[ELIGIBILITY] Research and structuring complete:", output);
+		console.log("[ELIGIBILITY] Research and structuring complete:", output);
 
-	const { data: row } = await supabase
-		.schema("acquisition")
-		.from("franchise_eligibility_queries")
-		.insert({
-			franchise_name: output.owner?.name ?? place.name,
-			eligibility: output.score,
-			metadata: output,
-		})
-		.select("id")
-		.single();
+		const { data: row } = await supabase
+			.schema("acquisition")
+			.from("franchise_eligibility_queries")
+			.insert({
+				franchise_name: output.owner?.name ?? place.name,
+				eligibility: output.score,
+				metadata: output,
+			})
+			.select("id")
+			.single();
 
-	res.json({ id: row?.id, ...output });
+		res.json({ id: row?.id, ...output });
+	} catch (err: any) {
+		const status = err?.statusCode ?? err?.lastError?.statusCode ?? 500;
+		const isQuota = status === 429;
+		console.error("[ELIGIBILITY] Failed:", err?.message ?? err);
+		res.status(isQuota ? 429 : 500).json({
+			error: isQuota
+				? "Gemini API quota exceeded — check the API key's plan and billing."
+				: err?.message ?? "Failed to assess restaurant",
+		});
+	}
 });

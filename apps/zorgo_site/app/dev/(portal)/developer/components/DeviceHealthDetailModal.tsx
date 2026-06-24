@@ -7,7 +7,7 @@ import {
 	POS_DEVICE_HEALTH_CHECKS,
 	type PosDeviceHealthCheckKey,
 } from "@zorgo";
-import { formatEstDateTime } from "../devMetricsUi";
+import { formatEstDateTime } from "@/lib/devMetricsUi";
 
 type Row = (string | number | boolean | null)[];
 

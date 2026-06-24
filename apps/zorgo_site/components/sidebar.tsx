@@ -14,7 +14,6 @@ import {
     TabletSmartphone,
     MenuIcon,
     XIcon,
-    TrendingUp,
     UtensilsCrossed,
     LayoutGrid,
 } from "lucide-react";
@@ -89,12 +88,6 @@ export const menuItems = [
         title: "Receipts",
         icon: Receipt,
         route: "/receipts",
-    },
-    {
-        title: "Sales",
-        icon: TrendingUp,
-        route: "/sales",
-        developerOnly: true,
     },
 ];
 

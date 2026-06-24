@@ -6,7 +6,7 @@ import type { MetricRequestParams } from "@zorgo";
 import { useModalStore } from "@zorgo";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatEstDateTime } from "../devMetricsUi";
+import { formatEstDateTime } from "@/lib/devMetricsUi";
 
 const PAGE_SIZE = 20;
 

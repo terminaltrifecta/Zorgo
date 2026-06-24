@@ -21,9 +21,9 @@ import { IngredientModal } from "@/app/(dashboard)/ingredients/components/Ingred
 import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
-import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
-import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthDetailModal";
-import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
+import { SystemErrorModal } from "@/app/dev/(portal)/developer/components/SystemErrorModal";
+import { DeviceHealthDetailModal } from "@/app/dev/(portal)/developer/components/DeviceHealthDetailModal";
+import { DeviceHealthBucketModal } from "@/app/dev/(portal)/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
 import { ScalingBehaviorModal, type ScalingBehaviorModalProps } from "@/components/ScalingBehaviorModal";

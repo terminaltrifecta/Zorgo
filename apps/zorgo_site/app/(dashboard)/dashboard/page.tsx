@@ -1,11 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { startOfDay, endOfDay } from "date-fns";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
-import { AuthStore } from "@zorgo/universal/store/AuthStore";
-import { isDeveloperEmail } from "@zorgo/universal/constants";
 import { OrderStore, useMetric } from "@zorgo";
 import type { MetricId, MetricResponse } from "@zorgo/universal/schemas";
 import type { MetricRequestParams } from "@zorgo";
@@ -19,7 +16,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 import DashboardFilters from "./components/DashboardFilters";
-import { devShellClass, devSectionClass } from "./developer/devMetricsUi";
+import { devShellClass, devSectionClass } from "@/lib/devMetricsUi";
 import PastOrders from "./components/PastOrders";
 import { MetricCard, gridSpanClass } from "./components/MetricCard";
 import { TimeseriesSummary } from "./components/metricTypes/summary/TimeseriesSummary";
@@ -158,9 +155,7 @@ function CardSlot({
 
 export default function DashboardPage() {
     const selectedLocation = useGetSelectedLocation();
-    const user = AuthStore((s) => s.user);
     const isMobile = useIsMobile();
-    const showDevLink = isDeveloperEmail(user?.email ?? null);
 
     const [startDate, setStartDate] = useState<Date>(() =>
         startOfDay(new Date()),
@@ -224,14 +219,6 @@ export default function DashboardPage() {
                     <h1 className="text-2xl font-semibold text-white tracking-tight">
                         Overview
                     </h1>
-                    {showDevLink && (
-                        <Link
-                            href="/dashboard/developer"
-                            className="text-sm text-white/75 hover:text-white transition-colors"
-                        >
-                            Developer metrics
-                        </Link>
-                    )}
                 </header>
 
                 <main className="flex-1 flex flex-col gap-6">

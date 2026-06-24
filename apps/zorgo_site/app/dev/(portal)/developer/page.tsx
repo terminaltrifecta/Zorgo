@@ -3,10 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { startOfDay, endOfDay } from "date-fns";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
-import { AuthStore } from "@zorgo/universal/store/AuthStore";
-import { isDeveloperEmail } from "@zorgo/universal/constants";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import type {
 	DiagnosticCommandType,
@@ -14,7 +11,7 @@ import type {
 } from "@zorgo/universal/diagnosticSchemas";
 import { cn } from "@/lib/utils";
 import supabase from "@/lib/supabase";
-import DashboardFilters from "../components/DashboardFilters";
+import DashboardFilters from "@/app/(dashboard)/dashboard/components/DashboardFilters";
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
 import { InventoryInternalsSection } from "./components/InventoryInternalsSection";
@@ -22,7 +19,7 @@ import {
 	devMutedClass,
 	devSectionClass,
 	devShellClass,
-} from "./devMetricsUi";
+} from "@/lib/devMetricsUi";
 import { Button } from "@/components/ui/button";
 
 type ManagedLocation = {
@@ -52,8 +49,6 @@ async function getAccessToken(): Promise<string> {
 }
 
 export default function DeveloperDashboardPage() {
-    const router = useRouter();
-    const user = AuthStore((s) => s.user);
     const selectedLocation = useGetSelectedLocation();
 
 	const [startDate, setStartDate] = useState<Date>(() =>
@@ -67,7 +62,6 @@ export default function DeveloperDashboardPage() {
 	const [activeRunId, setActiveRunId] = useState<string | null>(null);
 	const [activeReport, setActiveReport] = useState<DiagnosticRunReport | null>(null);
 
-	const isDev = isDeveloperEmail(user?.email ?? null);
 	const filteredDevices = useMemo(() => {
 		return devices.filter((device) => {
 			if ((device.appSource ?? "").toLowerCase() !== "pos") {
@@ -81,12 +75,6 @@ export default function DeveloperDashboardPage() {
 			);
 		});
 	}, [devices, selectedLocation?.location_id]);
-
-	useEffect(() => {
-		if (user !== undefined && !isDev) {
-            router.replace("/dashboard");
-        }
-    }, [user, isDev, router]);
 
 	useEffect(() => {
 		const loadDevices = async () => {
@@ -209,10 +197,6 @@ export default function DeveloperDashboardPage() {
     const isAllLocations = rawLocId == null || Number(rawLocId) === 0;
     const locationId = isAllLocations ? [] : [Number(rawLocId)];
 
-    if (user !== undefined && !isDev) {
-		return null;
-	}
-
     return (
         <div
             className={cn(
@@ -223,10 +207,10 @@ export default function DeveloperDashboardPage() {
             <header className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <Link
-                        href="/dashboard"
+                        href="/"
                         className="text-white/75 hover:text-white transition-colors"
                     >
-                        ← Overview
+                        ← Sales
                     </Link>
                     <h1 className="text-2xl font-semibold text-white tracking-tight">
                         Developer Metrics

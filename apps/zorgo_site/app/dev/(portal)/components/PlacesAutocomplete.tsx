@@ -27,15 +27,22 @@ export function PlacesAutocomplete({
         });
 
         let element: google.maps.places.PlaceAutocompleteElement | null = null;
+        let cancelled = false;
 
         importLibrary("places").then((places) => {
+            const container = containerRef.current;
+            // Bail if the effect was already cleaned up (React Strict Mode mounts
+            // twice in dev) or if an autocomplete element is already present.
+            if (cancelled || !container) return;
+            if (container.querySelector("gmp-place-autocomplete")) return;
+
             const { PlaceAutocompleteElement } = places as google.maps.PlacesLibrary;
 
             element = new PlaceAutocompleteElement({
                 includedPrimaryTypes: ["restaurant", "food"],
             });
 
-            containerRef.current!.appendChild(element);
+            container.appendChild(element);
 
             element.addEventListener("gmp-select", async (event: Event) => {
                 const e = event as CustomEvent & { placePrediction: google.maps.places.PlacePrediction };
@@ -50,6 +57,7 @@ export function PlacesAutocomplete({
         });
 
         return () => {
+            cancelled = true;
             if (element && containerRef.current?.contains(element)) {
                 containerRef.current.removeChild(element);
             }
