@@ -1,133 +1,12 @@
 import React from "react";
-import { Document, Page, Text, View, StyleSheet, renderToBuffer } from "@react-pdf/renderer";
 import { format } from "date-fns";
 import type { Franchise, Order, OrderComponent } from "../universal";
 import { formatPhone, formatPrice, getComponentDisplayQuantity } from "../universal";
 
-const styles = StyleSheet.create({
-	page: { padding: 40, fontSize: 11, fontFamily: "Helvetica", color: "#111" },
-	title: {
-		fontSize: 18,
-		marginBottom: 4,
-		textTransform: "uppercase",
-		fontWeight: "bold",
-		textAlign: "center",
-	},
-	subtitle: {
-		fontSize: 12,
-		color: "#777",
-		marginBottom: 24,
-		textTransform: "uppercase",
-		fontWeight: "semibold",
-		textAlign: "center",
-	},
-	section: { marginBottom: 20 },
-	sectionTitle: {
-		fontSize: 10,
-		fontFamily: "Helvetica-Bold",
-		marginBottom: 6,
-		textTransform: "uppercase",
-		color: "#444",
-	},
-	table: {
-		borderWidth: 1,
-		borderColor: "#ccc",
-	},
-	tableHeaderRow: {
-		flexDirection: "row",
-		backgroundColor: "#f0f0f0",
-	},
-	tableHeaderCell: {
-		padding: 6,
-		flex: 1,
-		fontFamily: "Helvetica-Bold",
-		fontSize: 9,
-		color: "#555",
-		textTransform: "uppercase",
-	},
-	tableHeaderCellRight: {
-		padding: 6,
-		flex: 1,
-		fontFamily: "Helvetica-Bold",
-		fontSize: 9,
-		color: "#555",
-		textTransform: "uppercase",
-		textAlign: "right",
-	},
-	tableRow: {
-		flexDirection: "row",
-		borderTopWidth: 1,
-		borderTopColor: "#e0e0e0",
-	},
-	tableLabelCell: {
-		padding: 6,
-		flex: 1,
-		fontFamily: "Helvetica-Bold",
-		fontSize: 10,
-		color: "#333",
-		borderRightWidth: 1,
-		borderRightColor: "#e0e0e0",
-		backgroundColor: "#fafafa",
-	},
-	tableValueCell: {
-		padding: 6,
-		flex: 2,
-	},
-	tableNameCell: {
-		padding: 6,
-		flex: 3,
-	},
-	tableQtyCell: {
-		padding: 6,
-		flex: 1,
-		textAlign: "right",
-	},
-	tableGroupRow: {
-		flexDirection: "row",
-		backgroundColor: "#f5f5f5",
-		borderTopWidth: 1,
-		borderTopColor: "#e0e0e0",
-	},
-	tableGroupCell: {
-		padding: 5,
-		paddingLeft: 8,
-		fontSize: 9,
-		fontFamily: "Helvetica-Bold",
-		color: "#666",
-		textTransform: "uppercase",
-		flex: 1,
-	},
-	row: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-		marginBottom: 3,
-	},
-	label: { color: "#555" },
-	totalRow: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-		marginTop: 6,
-		paddingTop: 4,
-		borderTopWidth: 1,
-		borderTopColor: "#ccc",
-	},
-	totalText: { fontFamily: "Helvetica-Bold", fontSize: 12 },
-	twoColumn: {
-		flexDirection: "row",
-		marginBottom: 20,
-	},
-	column: {
-		flex: 1,
-	},
-	columnLeft: {
-		flex: 1,
-		marginRight: 8,
-	},
-	columnRight: {
-		flex: 1,
-		marginLeft: 8,
-	},
-});
+// ponytail: lazy import so CJS bundles don't require() this ESM-only package at startup
+async function getPdf() {
+	return import("@react-pdf/renderer");
+}
 
 interface Props {
 	showPrices: boolean;
@@ -136,16 +15,141 @@ interface Props {
 	components: OrderComponent[];
 }
 
-export function CateringOrderDocument({
-	order,
-	franchise,
-	components,
-	showPrices = false
-}: Props) {
+export async function generateCateringOrderPdf(
+	order: Order,
+	franchise: Franchise,
+	components: OrderComponent[],
+): Promise<Buffer> {
+	const { Document, Page, Text, View, StyleSheet, renderToBuffer } = await getPdf();
+
+	const styles = StyleSheet.create({
+		page: { padding: 40, fontSize: 11, fontFamily: "Helvetica", color: "#111" },
+		title: {
+			fontSize: 18,
+			marginBottom: 4,
+			textTransform: "uppercase",
+			fontWeight: "bold",
+			textAlign: "center",
+		},
+		subtitle: {
+			fontSize: 12,
+			color: "#777",
+			marginBottom: 24,
+			textTransform: "uppercase",
+			fontWeight: "semibold",
+			textAlign: "center",
+		},
+		section: { marginBottom: 20 },
+		sectionTitle: {
+			fontSize: 10,
+			fontFamily: "Helvetica-Bold",
+			marginBottom: 6,
+			textTransform: "uppercase",
+			color: "#444",
+		},
+		table: {
+			borderWidth: 1,
+			borderColor: "#ccc",
+		},
+		tableHeaderRow: {
+			flexDirection: "row",
+			backgroundColor: "#f0f0f0",
+		},
+		tableHeaderCell: {
+			padding: 6,
+			flex: 1,
+			fontFamily: "Helvetica-Bold",
+			fontSize: 9,
+			color: "#555",
+			textTransform: "uppercase",
+		},
+		tableHeaderCellRight: {
+			padding: 6,
+			flex: 1,
+			fontFamily: "Helvetica-Bold",
+			fontSize: 9,
+			color: "#555",
+			textTransform: "uppercase",
+			textAlign: "right",
+		},
+		tableRow: {
+			flexDirection: "row",
+			borderTopWidth: 1,
+			borderTopColor: "#e0e0e0",
+		},
+		tableLabelCell: {
+			padding: 6,
+			flex: 1,
+			fontFamily: "Helvetica-Bold",
+			fontSize: 10,
+			color: "#333",
+			borderRightWidth: 1,
+			borderRightColor: "#e0e0e0",
+			backgroundColor: "#fafafa",
+		},
+		tableValueCell: {
+			padding: 6,
+			flex: 2,
+		},
+		tableNameCell: {
+			padding: 6,
+			flex: 3,
+		},
+		tableQtyCell: {
+			padding: 6,
+			flex: 1,
+			textAlign: "right",
+		},
+		tableGroupRow: {
+			flexDirection: "row",
+			backgroundColor: "#f5f5f5",
+			borderTopWidth: 1,
+			borderTopColor: "#e0e0e0",
+		},
+		tableGroupCell: {
+			padding: 5,
+			paddingLeft: 8,
+			fontSize: 9,
+			fontFamily: "Helvetica-Bold",
+			color: "#666",
+			textTransform: "uppercase",
+			flex: 1,
+		},
+		row: {
+			flexDirection: "row",
+			justifyContent: "space-between",
+			marginBottom: 3,
+		},
+		label: { color: "#555" },
+		totalRow: {
+			flexDirection: "row",
+			justifyContent: "space-between",
+			marginTop: 6,
+			paddingTop: 4,
+			borderTopWidth: 1,
+			borderTopColor: "#ccc",
+		},
+		totalText: { fontFamily: "Helvetica-Bold", fontSize: 12 },
+		twoColumn: {
+			flexDirection: "row",
+			marginBottom: 20,
+		},
+		column: {
+			flex: 1,
+		},
+		columnLeft: {
+			flex: 1,
+			marginRight: 8,
+		},
+		columnRight: {
+			flex: 1,
+			marginLeft: 8,
+		},
+	});
+
 	const { customer, order_id, order_code, time_requested, subtotal, service_fee, tax, total } = order;
 	const activeItems = order.items.filter((i) => i.status !== "removed");
 
-	// Aggregate selection quantities across all items: item.quantity × selection.quantity
 	const selectionTotals = new Map<string, Map<string, number>>();
 	for (const item of activeItems) {
 		for (const group of item.selections ?? []) {
@@ -159,7 +163,7 @@ export function CateringOrderDocument({
 		}
 	}
 
-	return (
+	return renderToBuffer(
 		<Document>
 			<Page size="A4" style={styles.page}>
 				<Text style={styles.title}>Catering Order Brief</Text>
@@ -260,7 +264,7 @@ export function CateringOrderDocument({
 					</View>
 				</View>
 
-				{showPrices && (
+				{subtotal != null || tax != null || total != null ? (
 					<View style={styles.section}>
 						<Text style={styles.sectionTitle}>Pricing</Text>
 						{subtotal != null && (
@@ -288,22 +292,8 @@ export function CateringOrderDocument({
 							</View>
 						)}
 					</View>
-				)}
+				) : null}
 			</Page>
-		</Document>
+		</Document> as any
 	);
-}
-
-export async function generateCateringOrderPdf(
-	order: Order,
-	franchise: Franchise,
-	components: OrderComponent[],
-): Promise<Buffer> {
-	return renderToBuffer(
-		<CateringOrderDocument
-			order={order}
-			franchise={franchise}
-			components={components}
-			showPrices={false}
-		/> as any);
 }
