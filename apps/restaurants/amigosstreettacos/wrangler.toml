@@ -22,8 +22,7 @@ enabled = true
 invocation_logs = true
 
 [build]
-command = "npx opennextjs-cloudflare@latest"
-cwd = "apps/restaurants/amigosstreettacos"
+command = "pnpm --filter ./apps/restaurants/amigosstreettacos exec opennextjs-cloudflare build"
 
 routes = [
   { pattern = "amigosstreettacos.net/*", zone_name = "amigosstreettacos.net" }

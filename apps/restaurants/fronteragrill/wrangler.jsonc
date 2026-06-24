@@ -21,6 +21,9 @@
       "NEXT_PUBLIC_SITE_URL": "https://frontera-grill.com",
       "NEXT_PUBLIC_BASE_URL": "https://frontera-grill.com"
     },
+    "build": {
+      "command": "pnpm --filter ./apps/restaurants/fronteragrill exec opennextjs-cloudflare build"
+    },
     /* add r2_buckets or other bindings here if you need them */
       "observability": {
         "logs": {
