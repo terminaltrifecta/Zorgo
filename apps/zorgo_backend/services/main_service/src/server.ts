@@ -123,6 +123,6 @@ app.onError((err, c) => {
 	);
 });
 
-serve({ fetch: app.fetch, port: env.PORT }, () => {
+serve({ fetch: app.fetch, port: env.PORT, hostname: "::" }, () => {
 	log.info(`main-service running on port ${env.PORT}`);
 });
