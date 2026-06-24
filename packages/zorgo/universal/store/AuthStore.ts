@@ -31,13 +31,13 @@ interface AuthState {
 const AuthStore = create<AuthState>()(
 	devtools(
 		(set, get) => ({
-			session: null,
-			user: null,
+			session: null as Session | null,
+			user: null as User | null,
 			loading: false,
-			error: null,
+			error: null as Error | null,
 			isInitialized: false,
-			franchiseStatus: "guest",
-			dashboardToken: null,
+			franchiseStatus: "guest" as FranchiseStatus,
+			dashboardToken: null as string | null,
 
 			setFranchiseStatus: (status: FranchiseStatus) => set({ franchiseStatus: status }),
 
