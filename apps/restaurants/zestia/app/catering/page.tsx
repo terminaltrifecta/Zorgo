@@ -173,6 +173,9 @@ function CateringForm() {
     )
 
     async function handleSubmit(raw: Record<string, unknown>) {
+        const primaryItemId = cateringPrimaryItem?.variants[0]?.item_id
+        if (!primaryItemId) return
+
         const values = raw as {
             firstName: string
             lastName: string
@@ -238,7 +241,7 @@ function CateringForm() {
         const guestCount = Number(values.guestCount)
 
         addItem({
-            item_id: cateringPrimaryItem?.variants[0]?.item_id ?? 0,
+            item_id: primaryItemId,
             base_item_id: cateringPrimaryItem?.base_item_id ?? 0,
             name: cateringPrimaryItem?.name ?? "",
             quantity: guestCount,
