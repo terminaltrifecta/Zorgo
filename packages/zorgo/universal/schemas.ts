@@ -114,6 +114,7 @@ export const OrderItemSchema = z.object({
 	category_id: z.number().nullish(),
 	category_name: z.string().nullish(),
 	is_catering: z.boolean().nullish(),
+	per_person: z.boolean().nullish(),
 	components: z.array(OrderComponentSchema).nullish(),
 	selections: z.array(RuleSelectionSchema).nullish(),
 	comments: z.string().nullish(),
@@ -153,6 +154,9 @@ export const ChargeSchema = z.object({
 	charge_id: z.string().nullish(),
 	charge_status: z.number().nullish(),
 	created_at: z.coerce.date().nullish(),
+	setup_intent_id: z.string().nullish(),
+	payment_method_id: z.string().nullish(),
+	stripe_customer_id: z.string().nullish(),
 });
 
 export const OrderSchema = z.object({
@@ -169,6 +173,7 @@ export const OrderSchema = z.object({
 	promo_code: z.string().nullish(),
 	charges: z.array(ChargeSchema),
 	subtotal: z.number().nullish(),
+	delivery_address: z.string().optional(),
 });
 
 export type OrderConfig = z.infer<typeof OrderSchema>;
@@ -252,10 +257,11 @@ export const InteractionSchema = z
 export type Interaction = z.infer<typeof InteractionSchema>;
 
 // =================================================================
-// Metrics
+// Metrics and backend
 // =================================================================
 export * from "./metricSchemas";
 export * from "./diagnosticSchemas";
+export * from "./schemas/deviceSettingsSchemas";
 
 // ===== TABLE LAYOUT =====
 
@@ -271,6 +277,25 @@ export const TableSchema = z.object({
 	w: z.number(),
 	h: z.number(),
 });
+
+export const MonthlyReportReturnSchema = z.object({
+	salesCount: z.number().int().nonnegative(),
+	grossRevenue: z.number().int().nonnegative(),
+	totalRevenue: z.number().int().nonnegative(),
+	totalRefunds: z.number().int().nonnegative(),
+	totalDiscounts: z.number().int().nonnegative(),
+	totalTips: z.number().int().nonnegative(),
+	netRevenue: z.number().int(),
+})
+
+export type MonthlyReportData = z.infer<typeof MonthlyReportReturnSchema> & {
+	month: number; // 0-indexed
+	year: number;
+	locationName?: string;
+}
+
+
+
 
 export type Table = z.infer<typeof TableSchema> & { available?: boolean };
 

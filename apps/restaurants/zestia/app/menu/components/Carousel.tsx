@@ -1,9 +1,7 @@
 "use client"
-import { useRef } from "react"
 import { useRouter } from "next/navigation"
 import ItemCard from "./ItemCard"
-import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs"
-
+import { menuItemNameToSlug } from "@zorgo"
 
 export default function CategoryCarousel({ category, itemList, basePath = "/menu" }) {
     const router = useRouter()

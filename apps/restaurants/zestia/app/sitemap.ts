@@ -1,8 +1,7 @@
 // app/sitemap.ts
 import { MetadataRoute } from 'next'
 import { menuItemNameToSlug } from '@zorgo/universal/utils/menuSlugs'
-import { items as menuItems } from '@/lib/menu'  // adjust path as needed
-import { cateringInfo as cateringItems } from '@/lib/catering'
+import { items as menuItems } from '@/lib/menu'
 import { packages as foodTruckItems } from "@/lib/foodTruck"
 
 const BASE_URL = 'https://gozestia.com'
@@ -13,14 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
         .filter(item => item.name)
         .map(item => ({
             url: `${BASE_URL}/menu/${menuItemNameToSlug(item.name)}`,
-            lastModified: new Date(),
-        }))
-
-    const cateringRoutes = Object.values(cateringItems)
-        .flat()
-        .filter(item => item.name)
-        .map(item => ({
-            url: `${BASE_URL}/catering/${menuItemNameToSlug(item.name)}`,
             lastModified: new Date(),
         }))
 
@@ -41,7 +32,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
         { url: `${BASE_URL}/about`, lastModified: new Date() },
         { url: `${BASE_URL}/locations`, lastModified: new Date() },
         ...menuRoutes,
-        ...cateringRoutes,
         ...foodTruckRoutes
     ]
 }

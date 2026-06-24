@@ -1,8 +1,51 @@
+"use client"
+
 import Title from "@/components/layout/Title";
-import Image from "next/image";
 import FoodTruckQuoteForm from "./components/FoodTruckQuoteForm";
 import GoogleMapsScript from "./components/GoogleMapsScript";
+import { foodTruckBase, foodTruckInfo } from "@/lib/foodTruck";
+import type { MenuItem } from "@zorgo-website-core";
 
+const foodTruckAddOnItems: MenuItem[] = foodTruckInfo.addOns.map((addOn, index) => ({
+    base_item_id: index + 1,
+    category_id: 0,
+    franchise_id: 0,
+    name: addOn.item,
+    variants: [{
+        item_id: index + 1,
+        name: addOn.item,
+        price: addOn.pricePerPerson,
+        base_item_id: index + 1,
+    }],
+    rules: [],
+    per_person: true,
+}))
+
+function fmt(cents: number) {
+    return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })
+}
+
+function fmtWhole(dollars: number) {
+    return dollars.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+}
+
+function EstimateRow({ label, value, isTotal }: { label: string; value: string; isTotal?: boolean }) {
+    if (isTotal) {
+        return (
+            <div className="flex items-center justify-between pt-3 mt-1 border-t-2 border-zestia-red-500">
+                <span className="font-extrabold text-stone-800 text-base uppercase tracking-wide">Estimated Total</span>
+                <span className="font-extrabold text-zestia-red-500 text-xl">{value}</span>
+            </div>
+        )
+    }
+
+    return (
+        <div className="flex items-center justify-between py-1.5 border-b border-stone-100">
+            <span className="text-xs text-stone-500">{label}</span>
+            <span className="text-xs font-semibold text-stone-700">{value}</span>
+        </div>
+    )
+}
 export default function FoodTruck() {
 
     return (
@@ -39,6 +82,8 @@ export default function FoodTruck() {
                         </div>
                     </div>
                 </div>
+
+
 
                 <FoodTruckQuoteForm />
 

@@ -27,7 +27,7 @@ function TrackingWithSearchParams() {
 
 /**
  * Initializes zustand store for website core. Sets up the stores and initializes all necessary data.
- * @param apiKey - The Zorgo API key for the franchise
+ * @param resolvedApiKey - The Zorgo API key for the franchise
  * @param configProp - Special configurations & overrides for universal customization
  * @param children - The children to render
  */
@@ -40,28 +40,32 @@ export function ZorgoProvider({
   configProp?: ZorgoConfig;
   children: React.ReactNode;
 }) {
-  apiKey = apiKey || process.env.NEXT_PUBLIC_ZORGO_API_KEY;
-
-  if (!apiKey) {
-    throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
-  }
+  const resolvedApiKey = (apiKey || process.env.NEXT_PUBLIC_ZORGO_API_KEY) ?? "";
 
   const franchiseId = LocationStore((state) => state.franchiseId);
+
+  useEffect(() => {
+    if (!resolvedApiKey) {
+      throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
+    }
+  }, []);
   const [trackingReady, setTrackingReady] = useState(false);
   const [pendingPromo, setPendingPromo] = useState<Promotion | null>(null);
 
   useEffect(() => {
     CartStore.getState().setOnBestPromoChange((promo) => setPendingPromo(promo));
     // Website orders use method_id 2 so promo platform checks pass.
+    // Website orders are always To Go (type_id 2); dine-in is kiosk/POS only.
     CartStore.setState((state) => {
       state.workingOrder.method_id = 2;
+      state.workingOrder.type_id = 2;
     });
   }, []);
 
   useEffect(() => {
-    LocationStore.getState().initialize({ apiKey });
-    WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
-  }, [apiKey]);
+    LocationStore.getState().initialize({ apiKey: resolvedApiKey });
+    WebsiteCoreStore.getState().initialize({ apiKey: resolvedApiKey, config: configProp });
+  }, [resolvedApiKey]);
 
   // Mount tracking only after franchise ID is resolved so every event is
   // correctly attributed. Fall back after 2 s in case the lookup fails.
@@ -87,7 +91,7 @@ export function ZorgoProvider({
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   useEffect(() => {
     if (!selectedLocation) return;
-    PaymentStore.getState().start(apiKey);
+    PaymentStore.getState().start(resolvedApiKey);
   }, [selectedLocation]);
 
   useEffect(() => {

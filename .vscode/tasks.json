@@ -66,9 +66,25 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "restaurant site: Amigos Street Tacos",
+			"label": "Restaurant site: Amigos Street Tacos",
 			"type": "shell",
 			"command": "trap 'kill 0' EXIT; pnpm restaurant:amigos:start",
+			"options": { "cwd": "${workspaceFolder}" },
+			"presentation": { "reveal": "always", "panel": "dedicated" },
+			"problemMatcher": []
+		},
+		{
+			"label": "Restaurant site: Zestia",
+			"type": "shell",
+			"command": "trap 'kill 0' EXIT; pnpm restaurant:zestia:start",
+			"options": { "cwd": "${workspaceFolder}" },
+			"presentation": { "reveal": "always", "panel": "dedicated" },
+			"problemMatcher": []
+		},
+		{
+			"label": "Preview Emails",
+			"type": "shell",
+			"command": "trap 'kill 0' EXIT; pnpm emails:preview",
 			"options": { "cwd": "${workspaceFolder}" },
 			"presentation": { "reveal": "always", "panel": "dedicated" },
 			"problemMatcher": []

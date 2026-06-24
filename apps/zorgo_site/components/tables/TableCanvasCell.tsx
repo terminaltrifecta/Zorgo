@@ -2,7 +2,7 @@
 
 import React, { useCallback, useRef } from "react";
 import { Table } from "@zorgo/universal/schemas";
-import { TableBlock } from "@zorgo/universal/components/tables/TableBlock";
+import { TableBlock } from "@zorgo/universal/components";
 import useTableStore from "@zorgo/universal/store/TableStore";
 
 const DRAG_THRESHOLD_PX = 4;

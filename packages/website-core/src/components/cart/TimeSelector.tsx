@@ -4,22 +4,16 @@ import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headless
 import { NavArrowDown } from "iconoir-react";
 import React from "react";
 import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
-import { useCart } from "../../hooks/useCart";
-
-const PICKUP_TIME_OPTIONS = [20, 30, 45] as const;
 
 export function TimeSelector() {
 	const t = useCheckoutToneStyles();
-	const { getOrder, setTimeRequested } = useCart();
-	const order = getOrder();
-	const time = order.time_requested;
 
 	return (
 		<div className="relative">
 			<div className={t.timeLabel}>Select a time</div>
-			<Listbox value={time} onChange={setTimeRequested}>
+			<Listbox value="asap">
 				<ListboxButton className={t.timeButton}>
-					<span>{time} minutes</span>
+					<span>ASAP: ~20 minutes</span>
 					<NavArrowDown
 						className="data-[state=open]:rotate-180 transition-transform"
 						width={24}
@@ -30,15 +24,12 @@ export function TimeSelector() {
 					anchor="bottom start"
 					className={t.timeOptions}
 				>
-					{PICKUP_TIME_OPTIONS.map((option, i) => (
-						<ListboxOption
-							key={option}
-							value={option}
-							className={t.timeOption}
-						>
-							{i === 0 ? `ASAP: ${option} minutes` : `${option} minutes`}
-						</ListboxOption>
-					))}
+					<ListboxOption
+						value="asap"
+						className={t.timeOption}
+					>
+						ASAP: ~20 minutes
+					</ListboxOption>
 				</ListboxOptions>
 			</Listbox>
 		</div>

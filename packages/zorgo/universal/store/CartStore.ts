@@ -6,7 +6,7 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
-	calculateApplicationFee,
+	calculateCustomerServiceFee,
 	calculateTax,
 	classifyPromotion,
 	getBestPromoDiscount,
@@ -15,8 +15,7 @@ import {
 import { applyPromoToCartItems } from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
-import LogStore from "./LogStore";
-import { API_BASE_URL } from "../constants";
+import { API_BASE_URL, ORDER_STORE_CONSTANTS } from "../constants";
 import PromotionStore from "./PromotionStore";
 import deepEqual from "fast-deep-equal";
 import { useMemo } from "react";
@@ -29,6 +28,8 @@ interface CartState {
 	workingOrder: Order;
 	selectedTip?: number;
 	selectedPromotion?: Promotion;
+	/** Computed delivery fee in cents (base + surcharge). Updated client-side when delivery address is resolved. */
+	deliveryFeeCents: number;
 	status: "idle" | "editing";
 	editingSourceOrder: Order | null;
 
@@ -46,6 +47,18 @@ interface CartState {
 	setLocationId: (location_id: number) => void;
 	setOrderType: (type_id: number) => void;
 	setTableNumber: (n: number | undefined) => void;
+	setTimeRequested: (t: string) => void;
+
+	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (ISO string), and optional delivery line. */
+	applyCateringPreflight: (input: {
+		type_id: number;
+		location_id: number;
+		time_requested: string;
+		delivery_address?: string;
+	}) => void;
+
+	/** Clears catering schedule so checkout requires a valid future time again (non-scheduled sentinel). */
+	clearCateringSchedule: () => void;
 
 	getOrderTotal: () => number;
 
@@ -66,6 +79,9 @@ interface CartState {
 	getAnonCustomer: () => Customer;
 	/** Replaces the entire workingOrder. Consumer is responsible for merging any fields to preserve. */
 	setCart: (order: Order) => void;
+
+	/** Update the computed delivery fee (call from the UI when distance is resolved). */
+	setDeliveryFee: (feeCents: number) => void;
 
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
@@ -92,9 +108,11 @@ const useCartStore = create<CartState>()(
 	persist(
 		devtools(
 			immer((set, get) => ({
+				deliveryFeeCents: 0,
+
 				workingOrder: {
 					time_placed: new Date(),
-					time_requested: 20,
+					time_requested: undefined,
 					customer: {
 						first_name: "",
 						last_name: "",
@@ -142,7 +160,8 @@ const useCartStore = create<CartState>()(
 
 					set((state) => {
 						state.workingOrder.items.push(itemToAdd);
-						state.workingOrder.order_id = 0;
+						if (itemToAdd.is_catering) state.workingOrder.is_catering = true;
+						if (state.status !== "editing") state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -155,7 +174,7 @@ const useCartStore = create<CartState>()(
 				removeItem: (index: number) => {
 					set((state) => {
 						state.workingOrder.items.splice(index, 1);
-						state.workingOrder.order_id = 0;
+						if (state.status !== "editing") state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -196,7 +215,7 @@ const useCartStore = create<CartState>()(
 					}
 					set((state) => {
 						state.workingOrder.items[index] = itemToSet;
-						state.workingOrder.order_id = 0;
+						if (state.status !== "editing") state.workingOrder.order_id = 0;
 					});
 					get().checkBestPromo();
 				},
@@ -259,6 +278,35 @@ const useCartStore = create<CartState>()(
 						state.workingOrder.table_number = n;
 					}),
 
+				setTimeRequested: (t: string) =>
+					set((state) => {
+						state.workingOrder.time_requested = t;
+					}),
+
+				applyCateringPreflight: (input) =>
+					set((state) => {
+						state.workingOrder.type_id = input.type_id;
+						state.workingOrder.location_id = input.location_id;
+						state.workingOrder.time_requested = input.time_requested;
+						if (input.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
+							const trimmed = input.delivery_address?.trim();
+							state.workingOrder.delivery_address =
+								trimmed && trimmed.length > 0 ? trimmed : undefined;
+						} else {
+							state.workingOrder.delivery_address = undefined;
+						}
+					}),
+
+				clearCateringSchedule: () =>
+					set((state) => {
+						state.workingOrder.time_requested = undefined;
+					}),
+
+				setDeliveryFee: (feeCents: number) =>
+					set((state) => {
+						state.deliveryFeeCents = feeCents;
+					}),
+
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
 						state.workingOrder.promo_code = code;
@@ -271,8 +319,7 @@ const useCartStore = create<CartState>()(
 							...state.workingOrder,
 							order_id: 0,
 							location_id:
-								LocationStore.getState().selectedLocation?.location_id,
-							type_id: 1,
+								LocationStore.getState().selectedLocation?.location_id ?? 0,
 							customer: {
 								first_name: "",
 								last_name: "",
@@ -282,15 +329,17 @@ const useCartStore = create<CartState>()(
 							},
 							items: [],
 							promo_code: undefined,
+							type_id: 1,
+							is_catering: false,
+							time_requested: undefined,
+							delivery_address: undefined,
 							table_number: undefined,
 						},
-						status: "idle" as const,
-						editingSourceOrder: null,
 						selectedTip: undefined,
-						selectedPromotion: undefined,
-						dismissedPromoIds: [],
-						promoOverrideActive: false,
+						deliveryFeeCents: 0,
 					})),
+				// upon order completion, resets the order
+
 
 				setOrder: (order: Order) =>
 					set((state) => {
@@ -415,7 +464,7 @@ const useCartStore = create<CartState>()(
 								order_status: 1, // preparing
 							};
 							// Ignore order's time_requested from DB; use sensible default for link flow
-							state.workingOrder.time_requested = 20;
+							state.workingOrder.time_requested = undefined;
 
 							if (!promotion_id) return;
 
@@ -606,6 +655,7 @@ const useCartStore = create<CartState>()(
 		),
 		{
 			name: "cart",
+			version: 1,
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => ({
 				editingSourceOrder: state.editingSourceOrder,
@@ -632,9 +682,10 @@ export function useCartTotals() {
 		const { discount } = resolveCartDiscount(workingOrder, selectedPromotion);
 		const discountedSubtotal = subtotal - discount;
 		const tax = calculateTax(discountedSubtotal);
-		const serviceFee = calculateApplicationFee(
+		const serviceFee = calculateCustomerServiceFee(
 			discountedSubtotal,
 			workingOrder.method_id,
+			workingOrder.is_catering ?? false,
 		);
 		const total = discountedSubtotal + tax + serviceFee + selectedTip;
 

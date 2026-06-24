@@ -10,12 +10,18 @@ import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
 import {
+	ChargeSchema,
 	Customer,
+	ORDER_STORE_CONSTANTS,
 	Order,
 	OrderItem,
 	Promotion,
 	calculateOrderSubtotal,
+	calculateApplicationFee,
+	calculateCustomerServiceFee,
+	getCateringBaseItemIds,
 	getOrderCharges,
+	isCateringOrder,
 } from "@zorgo/universal";
 import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
 import { resend } from "./clients";
@@ -26,13 +32,16 @@ import {
 	getOrderRow,
 	getOrCreateCustomerID,
 	insertOrderItems,
+	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
+import { getComponents } from "@zorgo/universal/utils/menuUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import {
 	CHECKOUT_MARKETING_CHANNELS,
 	getFranchiseIdForLocation,
 	upsertMarketingConsent,
 } from "@zorgo/backend/messaging";
+import { notifyZorgoEvent } from "./notifyZorgoEvent";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -192,71 +201,33 @@ export const createCustomer = async (
 	return customerResult.customer_id;
 };
 
-/**
- * Cart/website send prep lead time in minutes (e.g. 20, 30, 45). A true scheduled
- * pickup time is sent as Unix epoch seconds (values well above any minute count).
- */
-const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
 
-// this is a temporary slop function
-// to get rid of the 7 pm error on all
-// new orders. i know its bad but its just
-// so they stop shitting their pants complaining
 export function orderTimeRequestedToDbTimestamptz(
-	timeRequested: number | string | Date | undefined | null,
+	timeRequested: string | Date | undefined | null,
 	placedAt: Date,
-): string | null {
-	if (timeRequested == null || timeRequested === 0) {
-		return null;
-	}
-
+): string {
 	if (timeRequested instanceof Date) {
 		return Number.isNaN(timeRequested.getTime())
-			? null
+			? addMinutes(placedAt, 20).toISOString()
 			: timeRequested.toISOString();
 	}
 
-	if (typeof timeRequested === "string") {
-		const trimmed = timeRequested.trim();
-		if (!trimmed || trimmed === "0") return null;
-
-		const numericValue = Number(trimmed);
-		if (Number.isFinite(numericValue)) {
-			timeRequested = numericValue;
-		} else {
-			const parsedDate = new Date(trimmed);
-			return Number.isNaN(parsedDate.getTime())
-				? null
-				: parsedDate.toISOString();
-		}
+	if (timeRequested) {
+		const parsed = new Date(timeRequested);
+		if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
 	}
 
-	if (!Number.isFinite(timeRequested)) {
-		return null;
-	}
-
-	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
-		const requestedDate = new Date(timeRequested * 1000);
-		return Number.isNaN(requestedDate.getTime())
-			? null
-			: requestedDate.toISOString();
-	}
-
-	if (timeRequested <= 0) {
-		return null;
-	}
-
-	const requestedDate = addMinutes(placedAt, timeRequested);
-	return Number.isNaN(requestedDate.getTime())
-		? null
-		: requestedDate.toISOString();
+	return addMinutes(placedAt, 20).toISOString();
 }
 
 const ORDER_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
 function generateOrderCode(): string {
 	const bytes = randomBytes(3);
-	return Array.from(bytes, (b) => ORDER_CODE_CHARSET[b % ORDER_CODE_CHARSET.length]).join("");
+	return Array.from(
+		bytes,
+		(b) => ORDER_CODE_CHARSET[b % ORDER_CODE_CHARSET.length],
+	).join("");
 }
 
 export async function processNewOrder(
@@ -271,21 +242,43 @@ export async function processNewOrder(
 		const customerId = await getOrCreateCustomerID(order, supabase);
 
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
+		
+		const franchise_id = await getFranchiseIdForLocation({
+			locationId: order.location_id,
+			supabaseClient: supabase,
+		});
+		
+		if (!franchise_id)
+			throw new Error("Failed to get franchise ID for location");
+
 		if (shouldOptInMarketing && customerId) {
-			const franchiseId = await getFranchiseIdForLocation({
-				locationId: order.location_id,
-				supabaseClient: supabase,
-			});
-			if (!franchiseId)
-				throw new Error("Failed to get franchise ID for location");
 			await upsertMarketingConsent({
-				franchiseId,
+				franchiseId: franchise_id,
 				customerId,
 				channels: CHECKOUT_MARKETING_CHANNELS,
 				status: "subscribed",
 				consentSource: "checkout_checkbox",
 				supabaseClient: supabase,
 			});
+		}
+
+		let isCatering = false;
+		const cateringBaseItemIds = await getCateringBaseItemIds(supabase, Number(franchise_id));
+		isCatering = isCateringOrder(order, cateringBaseItemIds);
+		console.log("is catering [from the process new order]", isCatering);
+
+
+		if (isCatering) {
+			notifyZorgoEvent(
+				"catering_order.requested",
+				Number(franchise_id),
+				{
+					order_id: order.order_id,
+					location_id: order.location_id,
+					franchise_id,
+				},
+				order.location_id,
+			);
 		}
 
 		const timePlaced = new Date();
@@ -305,11 +298,16 @@ export async function processNewOrder(
 						order.time_requested,
 						timePlaced,
 					),
-					order_status: options?.staging ? 10 : 1,
+					order_status:
+						(options?.staging || isCatering) // TODO: make this cleaner
+							? ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING
+							: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING, 
+					is_catering: isCatering ?? false,
 					total,
 					tax,
 					service_fee: serviceFee,
 					discount,
+					delivery_address: order.delivery_address?.trim() || null,
 				},
 			])
 			.select("*")
@@ -317,6 +315,12 @@ export async function processNewOrder(
 
 		if (orderError) throw orderError;
 		const orderId = orderData.order_id;
+
+		if (isCatering) {
+			const itemIds = order.items.map((i) => i.item_id);
+			const itemComponents = await getComponents(supabase, itemIds, true);
+			order.items = processOrderComponents(order.items, itemComponents);
+		}
 
 		await insertOrderItems(orderId, order.items, supabase);
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
@@ -326,6 +330,8 @@ export async function processNewOrder(
 			...order,
 			order_id: orderId,
 			order_code: orderData.order_code,
+			franchise_id: franchise_id,
+			is_catering: orderData.is_catering,
 			time_placed: new Date(orderData.time_placed),
 			customer: { ...order.customer, customer_id: customerId },
 			subtotal,
@@ -362,8 +368,9 @@ export async function createCharge(
 					discount: charge.discount || 0,
 					service_fee: charge.service_fee,
 					total: charge.total,
-					charge_id: null, // Pending until webhook confirms payment
-					charge_status: 2, // 2 = pending
+					charge_id: null,
+					charge_status: charge.charge_status ?? 2,
+					stripe_customer_id: charge.stripe_customer_id ?? null,
 				},
 			])
 			.select("id")
@@ -382,6 +389,24 @@ export async function createCharge(
 		console.error("[ORDER] Failed to create charge:", error);
 		throw new Error(`Database processing failed: ${error}`);
 	}
+}
+
+/**
+ * Updates charge record with specified fields
+ */
+export async function updateCharge(
+	chargeId: number,
+	charge: Partial<Charge>,
+): Promise<Charge> {
+	const { data } = await supabase
+		.from("charges")
+		.update(charge)
+		.eq("id", chargeId)
+		.select()
+		.single()
+		.throwOnError();
+
+	return ChargeSchema.parse(data) as Charge;
 }
 
 /**
@@ -543,159 +568,6 @@ export async function updateOrderStatusRefund(
 	} else {
 		throw new Error("Invalid request");
 	}
-}
-
-async function _processOrderItem(
-	supabase: any,
-	orderId: number,
-	orderItem: OrderItem,
-): Promise<number> {
-	const { data: orderItemData, error: orderItemError } = await supabase
-		.from("order_items")
-		.insert([
-			{
-				order_id: orderId,
-				item_id: orderItem.item_id,
-				quantity: orderItem.quantity,
-				price_at_order: orderItem.price,
-				comments: orderItem.comments || null,
-			},
-		])
-		.select("order_item_id")
-		.single();
-
-	if (orderItemError) throw orderItemError;
-	const orderItemId = orderItemData.order_item_id;
-
-	// default components for said item
-	const { data: defaultComponents, error: defaultError } = await supabase
-		.from("item_components")
-		.select("component_id")
-		.eq("item_id", orderItem.item_id);
-
-	if (defaultError) {
-		console.error("[ORDER] Failed to fetch default components:", defaultError);
-		throw defaultError;
-	}
-
-	// default ids
-	const defaultComponentIds = (defaultComponents || []).map(
-		(c: any) => c.component_id,
-	);
-
-	// extract ids from rules if for all rule selections that are components
-	// TODO: add item functionality later in case users wanna choose items for bundles idk
-	const ruleSelectionComponentIds: number[] = [];
-	if (orderItem.selections && orderItem.selections.length > 0) {
-		orderItem.selections.forEach((ruleSelection) => {
-			ruleSelection.selections.forEach((selection) => {
-				if (selection.type === "component") {
-					ruleSelectionComponentIds.push(selection.id);
-				}
-			});
-		});
-	}
-
-	// Combine all component IDs
-	const allComponentIds = [
-		...new Set([...defaultComponentIds, ...ruleSelectionComponentIds]),
-	];
-
-	// Find removed components: in default but NOT in attached (with quantity 0)
-	const removedComponents = orderItem.components?.filter(
-		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings === 0,
-	);
-
-	// Find added components: in allComponentIds but NOT in default
-	const addedComponentIds = allComponentIds.filter(
-		(id) => !defaultComponentIds.includes(id),
-	);
-
-	// Find unchanged components: in both default and attached with quantity > 0
-	const unchangedComponents = orderItem.components?.filter(
-		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings > 0,
-	);
-
-	console.log("[ORDER] Component analysis:", {
-		default: defaultComponentIds,
-		ruleSelections: ruleSelectionComponentIds,
-		removed: removedComponents?.map((c) => c.id),
-		added: addedComponentIds,
-		unchanged: unchangedComponents?.map((c) => c.id),
-	});
-
-	const componentsToInsert: Array<{
-		order_item_id: number;
-		component_id: number;
-		quantity_servings: number;
-		is_base: boolean;
-	}> = [];
-
-	// Insert removed components (quantity_servings = 0)
-	if (removedComponents && removedComponents.length > 0) {
-		removedComponents.forEach((component) => {
-			componentsToInsert.push({
-				order_item_id: orderItemId,
-				component_id: component.id,
-				quantity_servings: 0,
-				is_base: true,
-			});
-		});
-		console.log(
-			`[ORDER] Prepared ${removedComponents?.length} removed components`,
-		);
-	}
-
-	// Insert added components (from rules or customizations, not in defaults)
-	if (addedComponentIds.length > 0) {
-		addedComponentIds.forEach((componentId: number) => {
-			// Get the actual quantity_servings from attachedComponents if it exists
-			const attachedComp = orderItem.components?.find(
-				(c) => c.id === componentId,
-			);
-			const quantity = attachedComp?.quantity_servings || 1;
-
-			componentsToInsert.push({
-				order_item_id: orderItemId,
-				component_id: componentId,
-				quantity_servings: quantity,
-				is_base: false,
-			});
-		});
-		console.log(
-			`[ORDER] Prepared ${addedComponentIds.length} added components`,
-		);
-	}
-
-	// Insert unchanged components (using actual quantity_servings values)
-	if (unchangedComponents && unchangedComponents.length > 0) {
-		unchangedComponents.forEach((component) => {
-			componentsToInsert.push({
-				order_item_id: orderItemId,
-				component_id: component.id,
-				quantity_servings: component.quantity_servings,
-				is_base: true,
-			});
-		});
-		console.log(
-			`[ORDER] Prepared ${unchangedComponents.length} unchanged default components`,
-		);
-	}
-
-	if (componentsToInsert.length > 0) {
-		const { error: insertError } = await supabase
-			.from("order_item_components")
-			.insert(componentsToInsert);
-
-		if (insertError) {
-			console.error("[ORDER] Failed to insert components:", insertError);
-			throw insertError;
-		}
-		console.log(
-			`[ORDER] Successfully inserted ${componentsToInsert.length} total components`,
-		);
-	}
-	return orderItemId as number;
 }
 
 // === EMAIL OPERATIONS ===
@@ -918,17 +790,17 @@ async function getPromotionsFromOrder(
 	const [promosByIdResult, promosByCodeResult] = await Promise.all([
 		promotionIds.length > 0
 			? supabaseClient
-				.from("promotions")
-				.select("*")
-				.in("id", promotionIds)
-				.eq("is_active", true)
+					.from("promotions")
+					.select("*")
+					.in("id", promotionIds)
+					.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 		promoCode
 			? supabaseClient
-				.from("promotions")
-				.select("*")
-				.eq("promo_code", promoCode)
-				.eq("is_active", true)
+					.from("promotions")
+					.select("*")
+					.eq("promo_code", promoCode)
+					.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 	]);
 
@@ -982,7 +854,9 @@ export async function calculateOrderTotal(
 	// if they have attached promos, resolve them
 	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
 		const promotions = await getPromotionsFromOrder(order, db);
-		const orderPromo = promotions.find((p) => String(p.id) === order.promo_code);
+		const orderPromo = promotions.find(
+			(p) => String(p.id) === order.promo_code,
+		);
 		const { discount } = resolveCartDiscount(order, orderPromo, currentDate);
 		discountedSubtotal = subtotal - discount;
 	}
@@ -990,10 +864,11 @@ export async function calculateOrderTotal(
 	const discount = subtotal - discountedSubtotal;
 	const tax = Math.round(discountedSubtotal * taxRate);
 
-	const serviceFee =
-		order.method_id === 2
-			? Math.floor(discountedSubtotal * 0.02)
-			: calculateApplicationFee(discountedSubtotal, order.method_id);
+	const serviceFee = calculateCustomerServiceFee(
+		discountedSubtotal,
+		order.method_id,
+		order.is_catering ?? false,
+	);
 
 	const total = discountedSubtotal + tax + serviceFee;
 
@@ -1007,23 +882,6 @@ export async function calculateOrderTotal(
 	};
 }
 
-
-
-/**
- * @deprecated Use the version in priceUtils.ts instead
- */
-export function calculateApplicationFee(
-	amount: number,
-	methodId: number,
-): number {
-	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
-	switch (methodId) {
-		case 1:
-			return 25;
-		default:
-			return Math.floor(0.04 * amount);
-	}
-}
 
 /**
  * Allocate a charge amount to the subtotal, tax, and service fee columns.
@@ -1111,13 +969,14 @@ export async function calculateCharges(
 		throw new Error("Order total must be greater than zero");
 	}
 
-	// calculate aplication fee
-	let serviceFee = calculateApplicationFee(subtotal, order.method_id);
+	// Stripe application_fee_amount (what Zorgo takes from the restaurant's payout)
+	let serviceFee = calculateApplicationFee(subtotal, order.method_id, order.is_catering ?? false);
 
-	// account for website 2% markup in service fee
-	if (order.method_id == 2) {
-		// order is on website
+	// customer markup: 2% for non-catering website orders, 1.5% for catering
+	if (order.method_id == 2 && !order.is_catering) {
 		subtotal = Math.floor(subtotal * 1.02);
+	} else if (order.method_id == 2 && order.is_catering) {
+		subtotal = Math.floor(subtotal * 1.015);
 	}
 
 	// calculate the tax on the order
@@ -1206,6 +1065,32 @@ export async function updateOrderStatus(
 		.update({ order_status: isFullyPaid ? 6 : 7 })
 		.eq("order_id", orderId);
 	if (error) console.error("[PAYMENT] Failed to update order status:", error);
+}
+
+export async function createSetupIntentForCatering(
+	stripeAccountId: string,
+	orderId: number,
+	chargeId: number,
+): Promise<{ setupIntent: Stripe.SetupIntent; stripeCustomerId: string }> {
+	const customer = await stripe.customers.create(
+		{ metadata: { order_id: orderId.toString() } },
+		{ stripeAccount: stripeAccountId },
+	);
+
+	const setupIntent = await stripe.setupIntents.create(
+		{
+			customer: customer.id,
+			usage: "off_session",
+			payment_method_types: ["card"],
+			metadata: {
+				order_id: orderId.toString(),
+				charge_id: chargeId.toString(),
+			},
+		},
+		{ stripeAccount: stripeAccountId },
+	);
+
+	return { setupIntent, stripeCustomerId: customer.id };
 }
 
 export async function createPaymentIntent(
@@ -1385,14 +1270,16 @@ export async function linkAnonToCustomer({
 	client,
 	anonId,
 	customerId,
-	locationId
+	locationId,
 }: {
-	client: SupabaseClient,
-	anonId: string,
-	customerId: number,
-	locationId: number,
+	client: SupabaseClient;
+	anonId: string;
+	customerId: number;
+	locationId: number;
 }) {
-	console.log(`[LINK_ANON_TO_CUSTOMER] Linking anon ${anonId} -> customer ${customerId}`);
+	console.log(
+		`[LINK_ANON_TO_CUSTOMER] Linking anon ${anonId} -> customer ${customerId}`,
+	);
 
 	const { error } = await client
 		.from("interactions")

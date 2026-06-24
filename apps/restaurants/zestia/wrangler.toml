@@ -8,8 +8,6 @@ directory = ".open-next/assets"
 binding = "ASSETS"
 
 [vars]
-
-[vars]
 NEXT_PUBLIC_SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co"
 NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI"
 NEXT_PUBLIC_BASE_URL = "https://gozestia.com"
@@ -23,9 +21,9 @@ NEXT_PUBLIC_GOOGLE_MAPS_API_KEY="AIzaSyCumLLA_x0obziwkodXqirKhhyy_f449lQ"
 [observability]
 enabled = true
 
-[build]
-command = "npx opennextjs-cloudflare@latest build"
-cwd = "apps/restaurants/zestia"
+[observability.logs]
+enabled = true
+invocation_logs = true
 
 [[routes]]
 pattern = "gozestia.com"
@@ -34,8 +32,3 @@ custom_domain = true
 [[routes]]
 pattern = "www.gozestia.com"
 custom_domain = true
-
-[observability]
-[observability.logs]
-enabled = true
-invocation_logs = true

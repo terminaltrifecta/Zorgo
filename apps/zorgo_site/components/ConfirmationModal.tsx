@@ -7,7 +7,7 @@ import { twMerge } from "tailwind-merge";
 import {
 	ConfirmationDismissMode,
 	ConfirmationModalProps,
-} from "@zorgo/universal/types/props";
+} from "@zorgo/universal";
 
 export default function ConfirmationModal({
 	header,

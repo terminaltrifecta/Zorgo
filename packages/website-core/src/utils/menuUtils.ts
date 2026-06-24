@@ -1,6 +1,4 @@
 import type { MenuItem, ItemVariant, Location } from "@zorgo/universal/interfaces";
-import { formatInTimeZone, toDate } from "date-fns-tz";
-import { isAfter, isBefore } from "date-fns";
 
 /**
  * Formats a price in cents to a dollar string
@@ -58,8 +56,8 @@ export function getItemDescription(
 
 	// Use first variant's components for description
 	const firstVariant = item.variants[0];
-    if (!firstVariant) return null;
-    
+	if (!firstVariant) return null;
+
 	if (!firstVariant.components || firstVariant.components.length === 0) {
 		return null;
 	}
@@ -70,50 +68,7 @@ export function getItemDescription(
 		.join(", ");
 }
 
-/** Timezone used for location open/closed checks (opinionated). */
-const LOCATION_CHECK_TIMEZONE = "America/New_York";
-
-
 /**
- * Returns true if the location is closed at the given time.
- * Uses location.force_close if set; otherwise checks day-of-week hours in America/New_York.
- * Open/close strings (e.g. "09:15:00+00") are interpreted as local time in that timezone, not UTC.
+ * Returns true if the location is closed at the given instant (weekly hours + `force_close`).
+ * Does not include `location_closures` — use `isLocationOrderingBlockedAt` from `@zorgo` for that.
  */
-export function isLocationClosed(time: Date, location: Location): boolean {
-	if (location.force_close) return true;
-
-	const days = [
-		"sunday",
-		"monday",
-		"tuesday",
-		"wednesday",
-		"thursday",
-		"friday",
-		"saturday",
-	] as const;
-	const dayName = days[time.getDay()];
-
-	const open = location[`${dayName}_open` as keyof Location] as string;
-	const close = location[`${dayName}_close` as keyof Location] as string;
-
-	const now = new Date();
-
-	// Date in the location's timezone
-	const todayDateStr = formatInTimeZone(time, LOCATION_CHECK_TIMEZONE, "yyyy-MM-dd");
-
-	// get rid of timezone offset
-	const openTimePart = open.replace(/[+-].*$/, "").trim();
-	const closeTimePart = close.replace(/[+-].*$/, "").trim();
-
-	const openISO = `${todayDateStr}T${openTimePart}`;
-	const closeISO = `${todayDateStr}T${closeTimePart}`;
-
-	// Parse as local time in America/New_York
-	const openTime = toDate(openISO, { timeZone: LOCATION_CHECK_TIMEZONE });
-	const closeTime = toDate(closeISO, { timeZone: LOCATION_CHECK_TIMEZONE });
-
-	const afterOpen = isAfter(now, openTime);
-	const beforeClose = isBefore(now, closeTime);
-
-	return !(afterOpen && beforeClose);
-}

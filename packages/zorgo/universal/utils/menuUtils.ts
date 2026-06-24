@@ -41,6 +41,7 @@ export async function getMenu(
 	supabase: SupabaseClient,
 	franchiseId: number,
 	exclusions: MenuIds = emptyMenuExclusions(),
+	useBehaviors = false,
 ): Promise<Menu> {
 	const categories = await getCategories(
 		supabase,
@@ -64,10 +65,23 @@ export async function getMenu(
 	}
 
 	const items = await getItems(supabase, baseItems, exclusions.itemIds);
-	const components = await getComponents(supabase, items);
-	const rules = await getRules(supabase, baseItems, categories, items);
+	const components = await getComponents(supabase, items, useBehaviors);
+	const rules = await getRules(supabase, baseItems, categories, items, useBehaviors);
 
 	return buildMenu(items, baseItems, categories, components, rules);
+}
+
+export async function getCateringBaseItemIds(
+	supabase: SupabaseClient,
+	franchiseId: number,
+): Promise<number[]> {
+	const { data } = await supabase
+		.from("base_items")
+		.select("base_item_id")
+		.eq("franchise_id", franchiseId)
+		.not("per_person", "is", null)
+		.throwOnError();
+	return data.map((row) => row.base_item_id);
 }
 
 /**
@@ -90,7 +104,17 @@ export function fitPromosToMenu(
 	};
 
 	const items = menu.items.map((item) => {
-		let itemPromoId: number | undefined;
+		// Bulk discount promos (quantity-dependent sigmoid) attach to the item but never set a fixed display_price
+		const bulkPromo = activePromotions.find((promo) => {
+			if (!promo.is_active || promo.id == null || !promo.discount_target_ids?.length || !promo.min_purchase_quantity) return false;
+			const targets = promo.discount_target_ids;
+			return (
+				(promo.discount_target_type === "category" && targets.includes(item.category_id)) ||
+				(promo.discount_target_type === "item" && targets.includes(item.base_item_id))
+			);
+		});
+
+		let itemPromoId: number | undefined = bulkPromo?.id;
 
 		const variants = item.variants.map((variant) => {
 			let bestPromo: Promotion | undefined;
@@ -101,7 +125,8 @@ export function fitPromosToMenu(
 					!promo.is_active ||
 					promo.id == null ||
 					!promo.discount_target_ids?.length ||
-					promo.min_purchase_amount  // order-level threshold — shown via modal, not baked into menu price
+					promo.min_purchase_amount ||   // order-level threshold — shown via modal, not baked into menu price
+					promo.min_purchase_quantity    // quantity-dependent — handled above, no fixed display_price
 				) {
 					continue;
 				}
@@ -329,9 +354,9 @@ async function getMenuIds(
 	const { data: items, error: itemsError } =
 		baseItemIds.length > 0
 			? await supabase
-					.from("items")
-					.select("item_id, base_item_id")
-					.in("base_item_id", baseItemIds)
+				.from("items")
+				.select("item_id, base_item_id")
+				.in("base_item_id", baseItemIds)
 			: { data: [], error: null };
 
 	if (itemsError) {
@@ -499,26 +524,30 @@ async function getItems(
 	return items ?? [];
 }
 
-async function getComponents(
+export async function getComponents(
 	supabase: SupabaseClient,
-	items: ItemVariant[],
+	items: ItemVariant[] | number[],
+	useBehaviors = false,
 ): Promise<Component[]> {
-	const itemIds = items.map((item) => item.item_id);
+	const itemIds = items.length > 0 && typeof items[0] === "number"
+		? (items as number[])
+		: (items as ItemVariant[]).map((item) => item.item_id);
 
 	if (itemIds.length === 0) {
 		return [];
 	}
 
-	const { data: components, error: componentsError } = await supabase
+	const select = useBehaviors
+		? "components(*), item_id, servings_per_item, behavior_id, component_quantity_behaviors(headcount_threshold, starting_amount, step_size, step_interval, maximum)"
+		: "components(*), item_id, servings_per_item";
+
+	const { data: components } = await supabase
 		.from("item_components")
-		.select("components(*), item_id, servings_per_item")
-		.in("item_id", itemIds);
+		.select(select)
+		.in("item_id", itemIds)
+		.throwOnError();
 
-	if (componentsError) {
-		throw componentsError;
-	}
-
-	return (components ?? []).map((component: any) => ({
+	return components.map((component: any) => ({
 		servings_per_item: component.servings_per_item,
 		is_base: component.components?.is_base,
 		price_per_serving: component.components?.price_per_serving,
@@ -527,6 +556,7 @@ async function getComponents(
 		id: component.components?.id,
 		name: component.components?.name,
 		item_id: component.item_id,
+		...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
 	}));
 }
 
@@ -535,6 +565,7 @@ async function getRules(
 	baseItems?: BaseItem[],
 	categories?: Category[],
 	items?: ItemVariant[],
+	useBehaviors = false,
 ): Promise<Rule[]> {
 	const itemIds = items?.map((item) => item.item_id) ?? [];
 	const baseItemIds = baseItems?.map((baseItem) => baseItem.base_item_id) ?? [];
@@ -554,34 +585,35 @@ async function getRules(
 		`category_id.in.(${categoryIds.length > 0 ? categoryIds.join(",") : -1})`,
 	].join(",");
 
+	const behaviorSelect = useBehaviors
+		? "component_quantity_behaviors(headcount_threshold, starting_amount, step_size, step_interval, maximum)"
+		: null;
+
+	const ruleComponentsSelect = [
+		"component_id, upcharge_price, components(name, description, serving_weight)",
+		behaviorSelect,
+	].filter(Boolean).join(", ");
+
+	const ruleItemsSelect = [
+		"item_id, upcharge_price, items(item_id, name, description)",
+		behaviorSelect,
+	].filter(Boolean).join(", ");
+
 	const { data: ruleData, error: rulesError } = await supabase
 		.from("item_rules")
 		.select(
 			`
-			rule_id,
-			category_id,
-			item_id,
-			base_item_id,
-			group_name,
-			min_selection,
-			max_selection,
-			included_quantity,
-			rule_components (
-				component_id,
-				upcharge_price,
-				components (
-					name
-				)
-			),
-			rule_items (
-				item_id,
-				upcharge_price,
-				items (
-					item_id,
-					name
-				)
-			)
-		`,
+        rule_id,
+        category_id,
+        item_id,
+        base_item_id,
+        group_name,
+        min_selection,
+        max_selection,
+        included_quantity,
+        rule_components (${ruleComponentsSelect}),
+        rule_items (${ruleItemsSelect})
+    `,
 		)
 		.or(orFilter);
 
@@ -602,15 +634,18 @@ async function getRules(
 		components: (rule.rule_components ?? []).map((component: any) => ({
 			component_id: component.component_id,
 			upcharge_price: component.upcharge_price ?? 0,
-			quantity: component.quantity ?? 1,
-			name: component.components?.name ?? component.name ?? "",
+			name: component.components?.name ?? "",
+			description: component.components?.description ?? undefined,
+			serving_weight: component.components?.serving_weight ?? undefined,
+			...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
 		})),
 
 		items: (rule.rule_items ?? []).map((item: any) => ({
 			item_id: item.item_id,
-			name: item.items?.name ?? item.name ?? "",
+			name: item.items?.name ?? "",
+			description: item.items?.description ?? undefined,
 			upcharge_price: item.upcharge_price ?? 0,
-			quantity: item.quantity ?? 1,
+			...(useBehaviors && { behavior: item.component_quantity_behaviors ?? undefined }),
 		})),
 	}));
 }
@@ -633,6 +668,7 @@ function buildMenu(
 		const categoryRules = rules.filter((rule) => rule.category_id === baseItem.category_id);
 		const baseItemRules = rules.filter((rule) => rule.base_item_id === baseItem.base_item_id);
 		return {
+			is_catering: (baseItem as any).per_person !== null,
 			...baseItem,
 			variants: items
 				.filter((item) => item.base_item_id === baseItem.base_item_id)

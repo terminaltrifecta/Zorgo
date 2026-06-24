@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
 	endOfDay,
@@ -16,6 +16,7 @@ import {
 	Charge,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
+import { getAuthHeaders } from "../utils/misc";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
@@ -41,17 +42,9 @@ export function isVisibleOrder(o: Order): boolean {
 	);
 }
 
-async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
-	const { data: { session } } = await client.auth.getSession();
-	if (!session) throw new Error("No auth session");
-	return { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
-}
-
 // interface for the store
 interface OrderState {
 	logLevel: number;
-	supabaseClient: SupabaseClient;
-	setSupabaseClient: (client: SupabaseClient) => void;
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
@@ -115,12 +108,11 @@ function syncTableAvailability(orders: Order[]) {
 
 // fetch orders within a time range
 const fetchOrdersForRange = async (
-	client: SupabaseClient,
 	location_id: number,
 	startIso: string,
 	endIso: string,
 ) => {
-	const { data: orderRows, error } = await client
+	const { data: orderRows, error } = await supabase
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.eq("location_id", location_id)
@@ -133,9 +125,9 @@ const fetchOrdersForRange = async (
 	return orderRows.map(mapOrderRow);
 };
 
-const fetchOrdersByIds = async (client: SupabaseClient, order_ids: number[]) => {
+const fetchOrdersByIds = async (order_ids: number[]) => {
 	if (!order_ids.length) return [];
-	const { data: orderRows, error } = await client
+	const { data: orderRows, error } = await supabase
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.in("order_id", order_ids);
@@ -150,8 +142,6 @@ const useOrderStore = create<OrderState>()(
 			persist(
 				(set, get) => ({
 					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
-					supabaseClient: supabase,
-					setSupabaseClient: (client) => set({ supabaseClient: client }),
 
 				location_id: null,
 				channel: null,
@@ -229,7 +219,7 @@ const useOrderStore = create<OrderState>()(
 
 					buildOrderObjects: async (order_ids: number[]) => {
 						try {
-							return await fetchOrdersByIds(get().supabaseClient, order_ids);
+							return await fetchOrdersByIds(order_ids);
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error(error, "error getting orders");
@@ -252,7 +242,7 @@ const useOrderStore = create<OrderState>()(
 									endIso: endOfDay(now).toISOString(),
 								};
 						try {
-							const orders = await fetchOrdersForRange(get().supabaseClient, location_id, startIso, endIso);
+							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
 							// Drop results if another `start()` switched location while we were in flight.
 							if (
 								get().location_id != null &&
@@ -292,13 +282,13 @@ const useOrderStore = create<OrderState>()(
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
-								(get().supabaseClient as any).removeChannel?.(prevChannel);
+								(supabase as any).removeChannel?.(prevChannel);
 							} catch (error) {
 								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
 
-						const client = get().supabaseClient;
+						const client = supabase;
 						const channel = client
 							.channel(`orders-changes-${location_id}`)
 							.on(
@@ -417,7 +407,7 @@ const useOrderStore = create<OrderState>()(
 						if (channel) {
 							try {
 								channel.unsubscribe();
-								(get().supabaseClient as any).removeChannel?.(channel);
+								(supabase as any).removeChannel?.(channel);
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
@@ -445,7 +435,7 @@ const useOrderStore = create<OrderState>()(
 					completeOrder: async (order_id: number) => {
 						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED);
 						try {
-							await get().supabaseClient
+							await supabase
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
@@ -497,7 +487,7 @@ const useOrderStore = create<OrderState>()(
 							},
 						));
 
-							const headers = await authHeaders(get().supabaseClient);
+							const headers = await getAuthHeaders();
 							const response = await fetch(`${API_BASE_URL}/create-order`, {
 								method: "POST",
 								headers,
@@ -575,7 +565,7 @@ const useOrderStore = create<OrderState>()(
 							throw new Error("No source order selected for modification.");
 						}
 
-						const headers = await authHeaders(get().supabaseClient);
+						const headers = await getAuthHeaders();
 						const response = await fetch(
 							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
 							{
@@ -598,7 +588,7 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					refundOrder: async (orderId: number, amount?: number) => {
-						const headers = await authHeaders(get().supabaseClient);
+						const headers = await getAuthHeaders();
 						const body: Record<string, unknown> = { orderId };
 						if (typeof amount === "number") body.amount = amount;
 
@@ -632,7 +622,7 @@ const useOrderStore = create<OrderState>()(
 						get().updateOrderStatus(orderId, 4);
 
 						try {
-							const headers = await authHeaders(get().supabaseClient);
+							const headers = await getAuthHeaders();
 							const response = await fetch(
 								`${API_BASE_URL}/orders/${orderId}/void`,
 								{ method: "POST", headers },
@@ -652,7 +642,7 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					confirmStagingOrder: async (orderId: number) => {
-						const headers = await authHeaders(get().supabaseClient);
+						const headers = await getAuthHeaders();
 						const response = await fetch(
 							`${API_BASE_URL}/orders/${orderId}/confirm`,
 							{ method: "POST", headers },

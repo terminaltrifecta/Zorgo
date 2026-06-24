@@ -14,12 +14,16 @@ export const AGENT_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com/agent"
 	: "https://railway.zorgotech.com/agent";
 
+export const SALES_API_URL = process.env.NODE_ENV === "production"
+	? "https://sales.zorgotech.com" // TODO: set production URL when deployed
+	: "http://localhost:4002";
+
 export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
 
 /** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
-export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
+export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
 
 /** Metric IDs that require developer email auth (backend returns 403 otherwise). */
 export const DEVELOPER_METRIC_IDS = new Set([
@@ -40,14 +44,21 @@ export const ORDER_STORE_CONSTANTS = {
 	},
 	ORDER_STATUS: {
 		STAGING: 10,
-		PREPARING: 1,
+		PENDING: 1,
 		COMPLETED: 2,
 		CANCELLED: 4,
 		PAID: 6,
 		PARTIALLY_PAID: 7,
 		KITCHEN_DONE: 9,
+		CONFIRMED: 11,
+		PREPARING: 12,
 	},
 	POS_METHOD_ID: 3,
+	ORDER_TYPE: {
+		DINE_IN: 1,
+		TAKEOUT: 2,
+		DELIVERY: 3
+	},
 	/** KDS edit highlight duration after a POS modification. */
 	MODIFICATION_HIGHLIGHT_MS: 8_000,
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */
@@ -94,3 +105,12 @@ export const ORDER_STORE_CONSTANTS = {
 	)
 `,
 };
+
+export const CHARGE_STATUSES = {
+	SUCCESS: 1,
+	PENDING: 2,
+	REFUNDED: 3,
+	VOIDED: 4,
+	PAYMENT_QUEUED: 5,
+	FAILED: 6
+}

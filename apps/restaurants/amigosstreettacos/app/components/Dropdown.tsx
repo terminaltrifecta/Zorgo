@@ -32,7 +32,7 @@ export default function Dropdown() {
             <div
               key={option}
               onClick={() => {
-                setTimeRequested(option);
+                setTimeRequested(String(option));
                 setOpen(false);
               }}
               className="cursor-pointer p-3 hover:bg-slate-100"

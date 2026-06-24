@@ -24,7 +24,10 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
  * Injects the Supabase JWT as a Bearer token. Content-Type and body are
  * the caller's responsibility — this wrapper only handles auth.
  */
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function apiFetch(
+	path: string,
+	init: RequestInit = {},
+): Promise<Response> {
 	const headers = await getAuthHeaders();
 	return fetch(`${API_BASE_URL}${path}`, {
 		...init,
@@ -107,14 +110,14 @@ const _RANDOM_COLOR_PALETTE = [
  * Same string always maps to the same color. Useful for avatar backgrounds.
  */
 export function getRandomColor(str: string): string {
-    let h = 0;
-    
-    for (let i = 0; i < str.length; i++) {
-        h = (h * 31 + str.charCodeAt(i)) | 0;
-    }
-    
-    // Use bitwise absolute value to handle negative hash results smoothly
-    const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
-    
-    return _RANDOM_COLOR_PALETTE[index]!;
+	let h = 0;
+
+	for (let i = 0; i < str.length; i++) {
+		h = (h * 31 + str.charCodeAt(i)) | 0;
+	}
+
+	// Use bitwise absolute value to handle negative hash results smoothly
+	const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
+
+	return _RANDOM_COLOR_PALETTE[index] as string;
 }

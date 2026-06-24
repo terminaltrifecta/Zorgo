@@ -11,7 +11,8 @@ import {
 	getSiblingLocations,
 	updateOrder,
 } from "@zorgo/universal";
-import { supabase } from "../../lib/clients";
+import { supabase, resend } from "../../lib/clients";
+import { sendCateringConfirmedEmail } from "@zorgo/backend";
 import {
 	calculateOrderTotal,
 	getAmountAlreadyPaid,
@@ -19,9 +20,9 @@ import {
 	getStripeAccountIdForLocation,
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
-import { refundChargeWithAmount } from "./refund";
+import { processCardRefund } from "../../lib/refundOps";
+import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { getLocationsForFranchise } from "@zorgo/universal";
-
 const router = express.Router();
 
 // ── GET / ─────────────────────────────────────────────────────────────────────
@@ -32,30 +33,28 @@ const GetOrdersSchema = z.object({
 	limit: z.coerce.number().int().min(1).max(50).default(3),
 });
 
-router.get(
-	"/",
-	async (req, res) => {
-		const { customerId, franchiseId, limit } = GetOrdersSchema.parse(req.query);
-		const auth = req.auth;
+router.get("/", async (req, res) => {
+	const { customerId, franchiseId, limit } = GetOrdersSchema.parse(req.query);
+	const auth = req.auth;
 
-		if (!auth.franchiseIds.includes(franchiseId)) {
-			res.status(403).json({ error: "Franchise not accessible" });
-			return;
-		}
+	if (!auth.franchiseIds.includes(franchiseId)) {
+		res.status(403).json({ error: "Franchise not accessible" });
+		return;
+	}
 
-		const locationIds = await getLocationsForFranchise(franchiseId);
-		if (locationIds.length === 0) {
-			res.json({ orders: [] });
-			return;
-		}
+	const locationIds = await getLocationsForFranchise(franchiseId);
+	if (locationIds.length === 0) {
+		res.json({ orders: [] });
+		return;
+	}
 
-		const { data, error } = await supabase
-			.from("orders")
-			.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
-			.eq("customer_id", customerId)
-			.in("location_id", locationIds)
-			.order("time_placed", { ascending: false })
-			.limit(limit);
+	const { data, error } = await supabase
+		.from("orders")
+		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
+		.eq("customer_id", customerId)
+		.in("location_id", locationIds)
+		.order("time_placed", { ascending: false })
+		.limit(limit);
 
 		if (error) throw error;
 
@@ -100,47 +99,10 @@ function normalizeEditedOrder(
 function toDbTimeRequested(
 	timeRequested: Order["time_requested"],
 	placedAt: Date,
-): string | null {
-	if (timeRequested == null) return null;
-	if (typeof timeRequested === "number") {
-		return orderTimeRequestedToDbTimestamptz(timeRequested, placedAt);
-	}
-	const asDate = new Date(timeRequested as string | Date);
-	return Number.isNaN(asDate.getTime()) ? null : asDate.toISOString();
+): string {
+	return orderTimeRequestedToDbTimestamptz(timeRequested, placedAt);
 }
 
-async function processCardRefund(
-	order: Order,
-	refundAmount: number,
-): Promise<void> {
-	let remaining = refundAmount;
-	const stripeAccountId = await getStripeAccountIdForLocation(
-		order.location_id,
-	);
-	const refundableCharges = getSettledCharges(order)
-		.filter((charge) => charge.payment_method !== "cash" && !!charge.charge_id)
-		.sort(
-			(a, b) =>
-				new Date(b.created_at ?? 0).getTime() -
-				new Date(a.created_at ?? 0).getTime(),
-		);
-
-	for (const charge of refundableCharges) {
-		if (remaining <= 0) break;
-		const available = Math.max(
-			0,
-			Number(charge.total ?? 0) - Number(charge.tip ?? 0),
-		);
-		if (available <= 0 || !charge.id || !charge.charge_id) continue;
-		const amountForCharge = Math.min(available, remaining);
-		await refundChargeWithAmount(charge, stripeAccountId, amountForCharge);
-		remaining -= amountForCharge;
-	}
-
-	if (remaining > 0) {
-		throw new Error("Unable to refund the full modified-order overpayment.");
-	}
-}
 
 // Fetch existing junction rows for a set of order_item_ids
 async function fetchExistingSelections(orderItemIds: number[]): Promise<{
@@ -643,7 +605,27 @@ router.post("/:orderId/confirm", async (req: any, res: any) => {
 			return res.status(200).json({ success: true }); // already promoted, no-op
 		}
 
-		await updateOrder(orderId, { order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING }, supabase);
+		if (existingOrder.is_catering) {
+			const franchiseId = req.auth?.franchiseIds?.[0];
+			if (!franchiseId) return res.status(400).json({ error: "Franchise context required to confirm catering order." });
+			
+			try {
+				const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
+				sendCateringConfirmedEmail(existingOrder, Number(franchiseId), {
+					supabase,
+					resend,
+				}).catch(err => console.error("[sendCateringConfirmedEmail]", err.message));
+				return res.status(200).json({ success: true, paymentIntentId });
+			} catch (err: any) {
+				return res.status(402).json({ error: err.message });
+			}
+		}
+
+		await updateOrder(
+			orderId,
+			{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PENDING },
+			supabase,
+		);
 		return res.status(200).json({ success: true });
 	} catch (error: any) {
 		return res.status(error.statusCode ?? 500).json({

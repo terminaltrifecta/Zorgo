@@ -12,6 +12,11 @@ const config: Config = {
         gotham: ['GothamSSm', 'sans-serif'],
       },
       colors: {
+        zestiaRed: {
+          400: '#e84a4e',
+          500: '#D91418',
+          600: '#A30F12',
+        },
         zestia: {
           red: {
             400: '#e84a4e', // lighter red for hover states / accents

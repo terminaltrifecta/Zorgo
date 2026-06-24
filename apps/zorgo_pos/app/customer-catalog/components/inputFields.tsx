@@ -54,6 +54,10 @@ export default function InputFields({
 				</Text>
 				{createElement(TextInput, {
 					ref: phoneRef,
+					// autoFocus reliably raises the soft keyboard once the view is
+					// laid out; a manual focus() on mount races the screen transition
+					// on Android and the IME request gets dropped.
+					autoFocus: true,
 					value: phoneDisplay,
 					onChangeText: (text: string) => {
 						const unformatted = text.replace(/\D/g, "");

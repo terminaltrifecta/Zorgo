@@ -1,10 +1,18 @@
 import { PrinterStore } from "..";
 import { PrinterActionRequest, PrintJob } from "../../../universal/interfaces";
-import { Order, PrintOrderRequest, PrintDrawerReportRequest } from "../../../universal/interfaces";
+import { Order, PrintOrderRequest, PrintDrawerReportRequest, PrintMonthlyReportRequest } from "../../../universal/interfaces";
 import { Printer as PrinterDevice } from "./Printer";
+import ReceiptStore from "../../../universal/store/ReceiptStore";
+import { ReceiptConfig, ReceiptConfigSchema } from "../../../universal/schemas";
 
 
 let printJobSequence = 0;
+
+function resolveReceiptConfig(type: "customer" | "kitchen" | "merchant"): ReceiptConfig {
+  const receipts = ReceiptStore.getState().receipts;
+  const match = receipts.find((r) => r.type === type);
+  return match ? match.config : ReceiptConfigSchema.parse({});
+}
 
 function createPrintJobId(): string {
   printJobSequence += 1;
@@ -16,6 +24,11 @@ const CAPTURE_TIMEOUT_MS = 15_000;
 export class PrintProcessor {
   private static instance: PrintProcessor;
   private captureTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+
+  private reconcileInFlight = false;
+  private reconcileRetryTimeout: ReturnType<typeof setTimeout> | null = null;
+  private reconcileBackoffMs = 5_000;
+  private readonly RECONCILE_MAX_BACKOFF_MS = 60_000;
 
 
   /**
@@ -33,11 +46,27 @@ export class PrintProcessor {
    * @param request Object to be processed through all connected printers.
    * @description Transforms request into one or more jobs to be printed, or executed by printers.
    */
-  enqueue(request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) {
+  enqueue(request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) {
 
-    // create a job object
+    if (request.requestType === "PrintOrderRequest") {
+      const activeStatuses = new Set<PrintJob["status"]>(["pending", "capturing", "captured", "printing"]);
+      const duplicate = Array.from(PrinterStore.getState().jobs.values()).some(
+        (j) =>
+          j.data.requestType === "PrintOrderRequest" &&
+          (j.data as PrintOrderRequest).order.order_id === request.order.order_id &&
+          (j.data as PrintOrderRequest).requestedStyle === request.requestedStyle &&
+          activeStatuses.has(j.status)
+      );
+      if (duplicate) {
+        console.log("[queue] duplicate order print request ignored", {
+          orderId: request.order.order_id,
+          style: request.requestedStyle,
+        });
+        return;
+      }
+    }
+
     const jobs = this.buildJob(request);
-
 
     jobs.forEach((job) => {
       PrinterStore.getState()._createJob(job);
@@ -50,7 +79,7 @@ export class PrintProcessor {
   }
 
   // returns array of jobs based on request conditions
-  private buildJob(request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest): PrintJob[] {
+  private buildJob(request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest): PrintJob[] {
     console.log("queue.ts: buildJob", request);
 
     // step 1. get available printers
@@ -58,14 +87,7 @@ export class PrintProcessor {
       (printer: PrinterDevice) => printer.info.isConnnected.value
     );
 
-    // step 2. get available receipt styles
-    const receiptStyles = PrinterStore.getState().receiptStyles;
-
-    // guard for cases that shouldnt happen
-    if (!receiptStyles) {
-      console.error("[queue.ts] no receipt styles");
-      return [];
-    }
+    // step 2. guard for cases that shouldnt happen
     if (targetPrinters.length === 0) {
       console.error("[queue.ts] no active printers");
       return [];
@@ -86,10 +108,16 @@ export class PrintProcessor {
 
     // step 4. printer filters based on 
     switch (request.requestType) {
-      case "PrintOrderRequest": // all printers can print orders
+      case "PrintOrderRequest":
+        targetPrinters = targetPrinters.filter(
+          (p) => p.info.receiptType.value === request.requestedStyle
+        );
         break;
-      case "PrintDrawerReportRequest": // only register printers can print drawer reports
-        targetPrinters = targetPrinters.filter((p) => !p.info.isKitchenPrinter.value);
+      case "PrintDrawerReportRequest":
+        targetPrinters = targetPrinters.filter((p) => p.info.receiptType.value !== "kitchen");
+        break;
+      case "PrintMonthlyReportRequest":
+        targetPrinters = targetPrinters.filter((p) => p.info.receiptType.value !== "kitchen");
         break;
       case "PrinterActionRequest":
         targetPrinters = targetPrinters.filter((p) => {
@@ -99,9 +127,9 @@ export class PrintProcessor {
 
           switch (request.requiredMode) {
             case "register":
-              return p.info.isRegisterPrinter.value;
+              return p.info.receiptType.value !== "kitchen";
             case "kitchen":
-              return p.info.isKitchenPrinter.value;
+              return p.info.receiptType.value === "kitchen";
             case "any":
               return true;
             default:
@@ -116,13 +144,6 @@ export class PrintProcessor {
       console.error("[queue.ts] no printers matched this print request");
 
     }
-
-    const receiptStyle =
-      request.requestType === "PrintOrderRequest"
-        ? PrinterStore.getState().getReceiptStyle(request.requestedStyle!)
-        : undefined;
-
-
 
     let jobs: PrintJob[] = [];
 
@@ -155,7 +176,9 @@ export class PrintProcessor {
             attempt: 0,
             status: "pending",
             error: null,
-            receiptStyle,
+            receiptStyle: resolveReceiptConfig(
+              printer.info.receiptType.value as "customer" | "kitchen" | "merchant"
+            ),
           });
           break;
         }
@@ -167,7 +190,16 @@ export class PrintProcessor {
             attempt: 0,
             status: "pending",
             error: null,
-            receiptStyle,
+          });
+          break;
+        case "PrintMonthlyReportRequest":
+          jobs.push({
+            id: createPrintJobId(),
+            data: { ...request },
+            targetPrinterId: printer.id,
+            attempt: 0,
+            status: "pending",
+            error: null,
           });
           break;
         case "PrinterActionRequest":
@@ -224,7 +256,7 @@ export class PrintProcessor {
         PrinterStore.getState().updateJob(jobId, ["status"], "completed");
         PrinterStore.getState().updateJob(jobId, ["error"], null);
         break;
-      case "failed":
+      case "failed": {
         console.error(`[PrintProcessor] Job ${jobId} failed`);
         PrinterStore.getState().updateJob(jobId, ["status"], "failed");
         PrinterStore.getState().updateJob(
@@ -232,7 +264,16 @@ export class PrintProcessor {
           ["error"],
           error instanceof Error ? error.message : error ? String(error) : "Print job failed"
         );
+        const failedJob = PrinterStore.getState().jobs.get(jobId);
+        if (failedJob?.targetPrinterId) {
+          PrinterStore.getState().updatePrinter(failedJob.targetPrinterId, {
+            isConnnected: { name: "isConnnected", type: "boolean", value: false },
+            status: { name: "status", type: "readonly", value: "disconnected" },
+          });
+        }
+        void this.triggerReconcile();
         break;
+      }
     }
 
     PrinterStore.setState((state) => {
@@ -245,6 +286,74 @@ export class PrintProcessor {
     void this.processNext();
   }
 
+
+  private async triggerReconcile() {
+    if (this.reconcileInFlight || this.reconcileRetryTimeout !== null) {
+      console.log("[queue] reconcile already in flight or scheduled, skipping");
+      return;
+    }
+
+    this.reconcileInFlight = true;
+    try {
+      await PrinterStore.getState().reconcilePrinters();
+    } finally {
+      this.reconcileInFlight = false;
+    }
+
+    const hasConnected = Array.from(PrinterStore.getState().printers.values())
+      .some((p) => p.info.isConnnected.value);
+
+    if (hasConnected) {
+      this.reconcileBackoffMs = 5_000;
+      this.retryFailedJobs();
+    } else {
+      console.log(`[queue] no printers connected after reconcile, retrying in ${this.reconcileBackoffMs}ms`);
+      this.reconcileRetryTimeout = setTimeout(() => {
+        this.reconcileRetryTimeout = null;
+        void this.triggerReconcile();
+      }, this.reconcileBackoffMs);
+      this.reconcileBackoffMs = Math.min(this.reconcileBackoffMs * 2, this.RECONCILE_MAX_BACKOFF_MS);
+    }
+  }
+
+  private retryFailedJobs() {
+    const { jobs, printers } = PrinterStore.getState();
+
+    const connectedPrinterIds = new Set(
+      Array.from(printers.values())
+        .filter((p) => p.info.isConnnected.value)
+        .map((p) => p.id)
+    );
+
+    if (connectedPrinterIds.size === 0) {
+      console.log("[queue] retryFailedJobs: no connected printers, skipping");
+      return;
+    }
+
+    const toRetry = Array.from(jobs.values()).filter(
+      (j) =>
+        j.status === "failed" &&
+        j.attempt < 3 &&
+        connectedPrinterIds.has(j.targetPrinterId)
+    );
+
+    if (toRetry.length === 0) {
+      console.log("[queue] retryFailedJobs: no retryable jobs");
+      return;
+    }
+
+    console.log("[queue] retryFailedJobs: resetting jobs to pending after reconnect", {
+      count: toRetry.length,
+      jobIds: toRetry.map((j) => j.id),
+    });
+
+    for (const job of toRetry) {
+      PrinterStore.getState().updateJob(job.id, ["status"], "pending");
+      PrinterStore.getState().updateJob(job.id, ["error"], null);
+    }
+
+    void this.processNext();
+  }
 
   private async processNext() {
     console.log("[print-queue] processNext called");
@@ -287,9 +396,20 @@ export class PrintProcessor {
   private getTargetPrinter(job: PrintJob): PrinterDevice {
     const printer = PrinterStore.getState().printers.get(job.targetPrinterId);
     if (!printer) {
+      console.error(`[queue] job ${job.id} cannot execute — target printer disappeared from printer list`, {
+        targetPrinterId: job.targetPrinterId,
+        jobType: job.data.requestType,
+      });
       throw new Error(`Target printer ${job.targetPrinterId} not found`);
     }
     if (!printer.info.isConnnected.value) {
+      console.error(`[queue] job ${job.id} cannot execute — target printer is not connected`, {
+        targetPrinterId: job.targetPrinterId,
+        name: printer.name,
+        provider: printer.provider,
+        status: printer.info.status.value,
+        jobType: job.data.requestType,
+      });
       throw new Error(`Target printer ${job.targetPrinterId} is not connected`);
     }
     return printer;

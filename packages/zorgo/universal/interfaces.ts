@@ -1,4 +1,5 @@
 import { OutboundMessage } from "./messagingSchemas";
+import type { MonthlyReportData, ReceiptConfig } from "./schemas";
 
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
@@ -54,6 +55,15 @@ export interface Location {
 	sunday_close?: string;
 }
 
+/** Row from `public.location_closures` (per-day overrides). */
+export interface LocationClosure {
+	id: number;
+	franchise_id: number;
+	location_id: number;
+	orders_closed: boolean;
+	catering_closed: boolean;
+	date: string;
+}
 export interface Employee {
 	employee_id: number;
 	first_name: string;
@@ -200,7 +210,6 @@ export interface Category {
 	name: string;
 	is_catering?: boolean;
 	rules: Rule[];
-
 	active_promo_id?: number; // Tells the UI to highlight the category card or add a badge
 }
 
@@ -221,8 +230,8 @@ export interface BaseItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	per_person?: boolean | null;
 	image_path?: string | null;
+	description?: string | null;
 }
 
 export interface MenuItem {
@@ -230,15 +239,26 @@ export interface MenuItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	per_person?: boolean | null;
+	per_person?: boolean | null; // null signifies not a catering item
 	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 	description?: string | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
+
+	is_catering?: boolean;
 }
 
 // Component System
+
+export interface ScalingBehavior {
+	headcount_threshold: number; // minimum number of people until starting amount begins (0 before this, starting amount at or after this)
+	starting_amount: number; // the starting value of the component when headcount_threshold is reached
+	step_interval: number; // how many people must increase before the step_size is added
+	step_size: number; // the amount to add for each step_interval transition
+	maximum: number | null; // a cap for the amount.
+}
+
 export interface Component {
 	id: number;
 	servings_per_item?: number;
@@ -250,6 +270,9 @@ export interface Component {
 	name: string;
 	item_id?: number;
 	prep_ahead?: boolean;
+	measurement_type?: "weight" | "count";
+	display_unit?: string;
+	behavior?: ScalingBehavior;
 }
 
 export interface ComponentType {
@@ -284,6 +307,8 @@ export interface RuleItem {
 	name: string;
 	quantity: number;
 	upcharge_price: number; // Additional cost beyond included quantity
+	description?: string | null;
+	behavior?: ScalingBehavior;
 }
 
 export interface RuleComponent {
@@ -291,6 +316,9 @@ export interface RuleComponent {
 	name: string;
 	quantity: number;
 	upcharge_price: number;
+	description?: string | null;
+	behavior?: ScalingBehavior;
+	serving_weight?: number;
 }
 
 // Order Interfaces
@@ -304,7 +332,9 @@ export interface OrderItem {
 	order_item_id?: number;
 	category_id: number;
 	category_name?: string;
-	is_catering?: boolean; // From categories.is_catering flag
+	is_catering?: boolean; // From base_items.is_catering flag
+	/** When true, each unit counts toward catering headcount minimums (menu `per_person`). */
+	per_person?: boolean | null;
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
@@ -334,9 +364,12 @@ export interface Selection {
 	upcharge: number; // Track individual upcharges
 	serving_price?: number;
 	name: string;
-
 	status?: "removed" | "modified" | "added";
-
+	// Component metadata — only populated when type === "component"
+	component_type_id?: number;
+	serving_weight?: number;
+	measurement_type?: "weight" | "count";
+	display_unit?: string;
 }
 
 export interface SelectedItem {
@@ -402,13 +435,18 @@ export interface Order {
 	order_id: number;
 	order_code?: string;
 	customer: Customer;
+	
 	location_id: number;
+	location_name?: string;
+	franchise_id?: number; // TODO: make this required + update call sites
+
 	method_id: number; // kiosk, pos, etc
 	type_id: number; // delivery, pickup, dine-in
 	time_placed: Date; // Unix timestamp
-	time_requested?: number;
+	time_requested?: string;
 	items: OrderItem[];
 	order_status: number;
+	is_catering?: boolean;
 	promo_code?: string;
 	charges: Charge[];
 	subtotal?: number;
@@ -418,6 +456,8 @@ export interface Order {
 	discount?: number;
 	tip?: number;
 	meta?: OrderMeta;
+	/** Single-line mailing-style address when order is delivery (e.g. "123 Main St, City, MI 48103"). */
+	delivery_address?: string;
 	revision?: number;
 	updated_at?: Date | string;
 	table_number?: number;
@@ -433,13 +473,16 @@ export interface Charge {
 	discount?: number;
 	service_fee?: number;
 	charge_id?: string;
-	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided
+	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided, 5 = payment_queued (catering: card saved, awaiting confirmation), 6 = failed (catering)
 	created_at?: Date;
 	payment_method?: string;
 	refund_amount?: number;
 	refunded_at?: Date | string;
 	refund_id?: string;
 	drawer_session_id?: number;
+	setup_intent_id?: string;
+	stripe_payment_method_id?: string;
+	stripe_customer_id?: string;
 }
 
 export type OrderModifyPaymentAction =
@@ -505,6 +548,8 @@ export interface Promotion {
 	discount_target_type: "category" | "item" | "item_variant" | null;
 	discount_target_ids?: number[];
 	is_active: boolean;
+	/** When true, only applies to catering orders. Uses sigmoid bulk discount when min_purchase_quantity is set. */
+	is_catering_only?: boolean | null;
 }
 
 export interface PromotionScheduleDetails {
@@ -893,11 +938,12 @@ export interface Printer {
 
 export interface PrinterInfoProperty {
 	name: string;
-	type: 'boolean' | 'number' | 'number_array' | 'readonly' | 'object';
+	type: 'boolean' | 'number' | 'number_array' | 'readonly' | 'object' | 'select';
 	value: any | null;
 	min?: number;
 	max?: number;
 	step?: number;
+	options?: string[];
 }
 
 
@@ -906,8 +952,7 @@ export interface PrinterInfo {
 	acceptsAutoPrint: PrinterInfoProperty;
 	acceptsManualPrint: PrinterInfoProperty;
 	acceptedCategoryIds: PrinterInfoProperty;
-	isRegisterPrinter: PrinterInfoProperty;
-	isKitchenPrinter: PrinterInfoProperty;
+	receiptType: PrinterInfoProperty;
 	isConnnected: PrinterInfoProperty;
 	dpi: PrinterInfoProperty;
 	verticalScale: PrinterInfoProperty;
@@ -923,14 +968,16 @@ export interface PrinterInfo {
 export type PersistedPrinterConfig = Pick<PrinterInfo,
 	| "acceptsAutoPrint"
 	| "acceptsManualPrint"
-	| "isRegisterPrinter"
-	| "isKitchenPrinter"
+	| "receiptType"
 	| "dpi"
 	| "verticalScale"
 	| "threshold"
 	| "effectDiffussion"
 	| "acceptedCategoryIds"
->;
+> & {
+	wasConnected?: boolean;
+	model?: string;
+};
 
 
 
@@ -960,45 +1007,10 @@ export interface PastSessionDetails {
 	charges: Charge[];
 }
 
-export interface ReceiptStyle {
-	body: {
-		show_prices: boolean;
-		compact_view: boolean;
-		show_modifiers: boolean;
-		show_item_notes: boolean;
-	},
-	footer: {
-		show_tax: boolean;
-		show_tip: boolean;
-		show_service_fee: boolean;
-
-		custom_message: string;
-
-		show_subtotal: boolean;
-		show_grand_total: boolean;
-
-		show_suggested_tips: boolean;
-		suggested_tip_percentages: number[];
-	},
-	global: {
-		font_family: string;
-		base_font_size: "small" | "medium" | "large";
-		text_alignment: string; // left middle or right
-		// should probably add global boldness values
-	},
-	header: {
-		show_logo: boolean;
-		show_time_info: boolean;
-		show_order_number: boolean;
-		order_number_style: string;
-		show_customer_name: boolean;
-	}
-}
-
 // output of processor. one job corresponds to one printer.
 export interface PrintJob {
 	id: string; // generated on object init
-	data: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest;
+	data: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest;
 	attempt: number;
 	status: "pending" | "capturing" | "captured" | "printing" | "running" | "completed" | "failed";
 	error: string | null;
@@ -1006,7 +1018,7 @@ export interface PrintJob {
 
 	// properties for a receipt being processed. does not apply to actions.
 	uri?: string;
-	receiptStyle?: ReceiptStyle;
+	receiptStyle?: ReceiptConfig;
 	componentLayoutCompleted?: boolean;
 }
 
@@ -1061,7 +1073,12 @@ export interface PrintDrawerCorrectionRequest {
 
 }
 
+export type { MonthlyReportData } from "./schemas";
 
+export interface PrintMonthlyReportRequest extends PrintRequest {
+	requestType: "PrintMonthlyReportRequest";
+	report: MonthlyReportData;
+}
 
 export interface PrinterActionRequest extends PrintRequest {
 	requestType: "PrinterActionRequest";
@@ -1070,6 +1087,24 @@ export interface PrinterActionRequest extends PrintRequest {
 	requiredMode: "kitchen" | "register" | "any";
 }
 
+
+export interface DynamicFormValues {
+	firstName: string;
+	lastName: string;
+	email: string;
+	phone: string;
+	eventType: string;
+	eventDate: string;
+	startTime: string;
+	eventLocation: string;
+	guestCount: number;
+	selectedItemIds: number[];
+	additionalHours: number;
+	notes: string;
+	selectedChoice: string;
+}
+
+export type FormKeys = keyof DynamicFormValues;
 /** Display-agnostic viewport state for any pan/zoom canvas. Center is in world units. */
 export interface EditorView {
 	zoom: number;

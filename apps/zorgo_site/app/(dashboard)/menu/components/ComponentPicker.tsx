@@ -8,11 +8,15 @@ import {
   ComboboxOption,
   ComboboxOptions,
   Input,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems,
 } from "@headlessui/react";
-import { Loader2, PlusIcon, Search, X } from "lucide-react";
+import { Loader2, MoreVertical, PlusIcon, Search, Settings, X } from "lucide-react";
 import type { Component } from "@zorgo";
-import { InventoryStore } from "@zorgo";
-import { ServingsHelpInfo } from "@/components/inventory/ServingsHelpInfo";
+import { InventoryStore, useModalStore } from "@zorgo";
+import { openScalingBehaviorModal } from "@/components/ModalMounter";
 
 /* -------------------------------------------------------------------------- */
 /*                                   Types                                    */
@@ -39,6 +43,7 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
   const componentTypes = InventoryStore((state) => state.componentTypes);
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
+  const [rawServings, setRawServings] = useState<Record<number, string>>({});
 
   const filteredComponents = useMemo(() => {
     const alreadyAdded = new Set(components.map((c) => c.id));
@@ -46,12 +51,11 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
       query === ""
         ? allComponents
         : allComponents.filter((c) =>
-            c.name.toLowerCase().includes(query.toLowerCase()),
-          );
+          c.name.toLowerCase().includes(query.toLowerCase()),
+        );
     return pool.filter((c) => !alreadyAdded.has(c.id));
   }, [allComponents, components, query]);
 
-  // Show "Create" option whenever the query is non-empty and yields no matches
   const showCreate =
     query.trim().length > 0 && filteredComponents.length === 0;
 
@@ -61,8 +65,6 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
     if (isCreateOption(option)) {
       setCreating(true);
       try {
-        // addComponent inserts the row and adds it to the shared catalog,
-        // so it shows up in future searches automatically.
         const newComponent = await InventoryStore.getState().addComponent({
           id: 0,
           name: option.name,
@@ -89,14 +91,43 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
     onChange(components.filter((c) => c.id !== id));
   };
 
-  const handleServings = (id: number, value: string) => {
-    const num = parseFloat(value);
-    if (isNaN(num) || num <= 0) return;
-    onChange(
-      components.map((c) =>
-        c.id === id ? { ...c, servings_per_item: num } : c,
-      ),
-    );
+  const handleServings = (id: number, raw: string) => {
+    const filtered = raw.replace(/[^0-9.]/g, "").replace(/(\.\d*)\..*/, "$1");
+    setRawServings((prev) => ({ ...prev, [id]: filtered }));
+    const num = parseFloat(filtered);
+    if (!isNaN(num) && num > 0) {
+      onChange(components.map((c) => (c.id === id ? { ...c, servings_per_item: num } : c)));
+    }
+  };
+
+  const handleScalingBehavior = (component: Component) => {
+    openScalingBehaviorModal({
+      behavior: component.behavior ?? null,
+      label: component.name,
+      measurementType: component.measurement_type ?? "count",
+      displayUnit: component.display_unit ?? "",
+      servingWeight: component.serving_weight,
+      onSave: ({ behavior, measurementType, displayUnit, servingWeight }) => {
+        const store = useModalStore.getState();
+        // At call time, ScalingBehaviorModal is still on the stack at index 0;
+        // index 1 is the parent modal (ItemVariantModal) whose workingData we update.
+        const parentVariant = store.getWorkingData(1) as { components?: Component[] } | undefined;
+        const patch = {
+          behavior: behavior ?? undefined,
+          ...(measurementType !== undefined && { measurement_type: measurementType }),
+          ...(displayUnit !== undefined && { display_unit: displayUnit }),
+          ...(servingWeight !== undefined && { serving_weight: servingWeight }),
+        };
+        if (parentVariant) {
+          const updatedComponents = (parentVariant.components ?? []).map((c) =>
+            c.id === component.id ? { ...c, ...patch } : c,
+          );
+          store.setWorkingData({ ...parentVariant, components: updatedComponents }, 1);
+        } else {
+          onChange(components.map((c) => (c.id === component.id ? { ...c, ...patch } : c)));
+        }
+      },
+    });
   };
 
   return (
@@ -165,35 +196,82 @@ export function ComponentPicker({ components, onChange }: ComponentPickerProps) 
         <p className="text-white/40 text-sm">No components added yet.</p>
       ) : (
         <div className="grid gap-2">
-          <div className="flex items-center justify-end gap-2 pr-12">
-            <ServingsHelpInfo variant="dark" />
-          </div>
-          {components.map((component) => (
-            <div
-              key={component.id}
-              className="flex items-center gap-3 rounded-xl bg-lighterBg/60 p-4"
-            >
-              <div className="flex-1 text-white font-medium truncate">
-                {component.name}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Input
-                  type="number"
-                  min="0.1"
-                  step="0.5"
-                  value={component.servings_per_item ?? 1}
-                  onChange={(e) => handleServings(component.id, e.target.value)}
-                  className="w-20 rounded-lg bg-primaryBg border-2 border-transparent p-2 text-white text-center outline-none focus:border-faintWhite transition-colors"
-                />
-              </div>
-              <Button
-                onClick={() => handleRemove(component.id)}
-                className="rounded-lg p-2 text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+          {components.map((component) => {
+            const hasBehavior = !!component.behavior;
+            const unitLabel = (() => {
+              if (component.measurement_type === "weight") {
+                const total = Number(component.serving_weight ?? 0) * (component.servings_per_item ?? 1);
+                return `${Number.isInteger(total) ? total : total.toFixed(1)} oz`;
+              }
+              return component.display_unit || "servings";
+            })();
+            return (
+              <div
+                key={component.id}
+                className="flex items-center gap-3 rounded-xl bg-lighterBg/60 p-4"
               >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-          ))}
+                <div className="flex-1 text-white font-medium truncate">
+                  {component.name}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    value={rawServings[component.id] ?? String(component.servings_per_item ?? 1)}
+                    onChange={(e) => handleServings(component.id, e.target.value)}
+                    className="w-20 rounded-lg bg-primaryBg border-2 border-transparent p-2 text-white text-center outline-none focus:border-faintWhite transition-colors"
+                  />
+                  <span className="text-sm text-white/50 min-w-[3rem]">{unitLabel}</span>
+                  {hasBehavior && (
+                    <button
+                      type="button"
+                      onClick={() => handleScalingBehavior(component)}
+                      className="flex items-center gap-1.5 rounded-lg bg-white/10 border border-white/10 px-2.5 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/15 hover:text-white transition-colors"
+                      title="Edit component settings"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      Scaling
+                    </button>
+                  )}
+                </div>
+
+                <Menu as="div" className="relative">
+                  <MenuButton
+                    as={Button}
+                    className="rounded-lg p-2 text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </MenuButton>
+                  <MenuItems
+                    anchor="bottom end"
+                    className="z-[9999] mt-1 w-52 rounded-xl bg-primaryBg border border-faintWhite shadow-xl overflow-hidden text-sm [--anchor-gap:4px]"
+                  >
+                    <MenuItem>
+                      <button
+                        type="button"
+                        onClick={() => handleScalingBehavior(component)}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-white/80 hover:bg-lighterBg data-[focus]:bg-lighterBg transition-colors text-left"
+                      >
+                        <Settings className="w-4 h-4 shrink-0" />
+                        Edit Component Settings
+                      </button>
+                    </MenuItem>
+                    <MenuItem>
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(component.id)}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-red-500/10 data-[focus]:bg-red-500/10 transition-colors text-left border-t border-white/5"
+                      >
+                        <X className="w-4 h-4 shrink-0" />
+                        Remove
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </Menu>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

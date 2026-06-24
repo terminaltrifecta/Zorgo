@@ -10,6 +10,7 @@ import { registerFanOutWorker } from "./workers/fanOutWorker";
 import { registerSmsExecutorWorker } from "./workers/smsExecutorWorker";
 import { registerImageProcessingWorker } from "./workers/imageProcessingWorker";
 import { registerVectorEmbeddingWorker } from "./workers/vectorEmbeddingWorker";
+import { registerOrderTransitionWorker } from "./workers/orderTransitionWorker";
 import { healthRouter } from "./health";
 
 const app = express();
@@ -79,6 +80,7 @@ async function main() {
 	await registerSmsExecutorWorker();
 	await registerImageProcessingWorker();
 	await registerVectorEmbeddingWorker();
+	await registerOrderTransitionWorker();
 	startHttpServer();
 
 	console.log("[BACKGROUND_WORKERS] All workers registered.");

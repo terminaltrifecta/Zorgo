@@ -333,19 +333,25 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		}
 	};
 
-	const payLater = async () => {
-		if (orderId !== null) {
-			const { STAGING } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
-			if (order?.order_status === STAGING || order?.order_status === undefined) {
-				try {
-					await useOrderStore.getState().confirmStagingOrder(orderId);
-				} catch {
-					// confirm failed — order remains staging; still navigate home
-				}
-			}
-		}
+	const payLater = () => {
+		const capturedOrderId = orderId;
 		useCartStore.getState().resetOrder();
 		router.replace("/");
+
+		if (capturedOrderId !== null) {
+			const { STAGING } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
+			if (order?.order_status === STAGING || order?.order_status === undefined) {
+				void withRetry(() =>
+					useOrderStore.getState().confirmStagingOrder(capturedOrderId),
+				).catch((err) => {
+					console.error("Pay-later order confirmation failed after retries:", err);
+					Alert.alert(
+						"Order may not have saved",
+						`Order #${capturedOrderId} could not be confirmed. Please verify manually.`,
+					);
+				});
+			}
+		}
 	};
 
 	const printBill = () => {

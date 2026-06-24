@@ -6,135 +6,17 @@ import {
 	getOrderCharges,
 	getOrderRow,
 } from "@zorgo/universal/utils/orderUtils";
-import { Stripe } from "stripe";
 import {
 	getStripeAccountIdForLocation,
-	updateOrderPaymentStatus,
 	updateOrderStatusRefund,
 	getSettledCharges,
 	getAmountAlreadyPaid,
 } from "../../lib/utils";
+import { refundChargeWithAmount } from "../../lib/refundOps";
 
 const router = express.Router();
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 type authType = z.infer<typeof authContext>;
-
-function applyRefundToChargeRecord(charge: any, refundAmount: number) {
-	let remaining = refundAmount;
-	let serviceFee = Number(charge.service_fee ?? 0);
-	let tax = Number(charge.tax ?? 0);
-	let subtotal = Number(charge.subtotal ?? 0);
-
-	const feeRefund = Math.min(serviceFee, remaining);
-	serviceFee -= feeRefund;
-	remaining -= feeRefund;
-
-	const taxRefund = Math.min(tax, remaining);
-	tax -= taxRefund;
-	remaining -= taxRefund;
-
-	const subtotalRefund = Math.min(subtotal, remaining);
-	subtotal -= subtotalRefund;
-
-	return {
-		service_fee: serviceFee,
-		tax,
-		subtotal,
-		total: Math.max(0, Number(charge.total ?? 0) - refundAmount),
-		refund_amount: Number(charge.refund_amount ?? 0) + refundAmount,
-		charge_status:
-			Math.max(
-				0,
-				Number(charge.total ?? 0) - Number(charge.tip ?? 0) - refundAmount,
-			) <= 0
-				? 3
-				: 1,
-	};
-}
-
-export async function refundChargeWithAmount(
-	charge: {
-		id?: number;
-		charge_id?: string;
-		order_id?: number;
-		total?: number;
-		tip?: number;
-		subtotal?: number;
-		tax?: number;
-		service_fee?: number;
-		refund_amount?: number;
-		payment_method?: string | null;
-	},
-	accountId: string,
-	amount?: number,
-): Promise<{
-	success: true;
-	refund: Stripe.Refund;
-	refundedAmount: number;
-	dbChargeStatus: number;
-}> {
-	if (!charge.charge_id) {
-		throw new Error("Charge is missing its processor charge ID.");
-	}
-	if (charge.payment_method === "cash") {
-		throw new Error("Cash charges must be refunded from the drawer, not Stripe.");
-	}
-
-	const maxRefundable = Math.max(
-		0,
-		Number(charge.total ?? 0) - Number(charge.tip ?? 0),
-	);
-	const refundAmount =
-		amount == null ? maxRefundable : Math.min(Math.max(0, amount), maxRefundable);
-
-	if (refundAmount <= 0) {
-		throw new Error("No refundable amount remains on this charge.");
-	}
-
-	try {
-		const refund = await stripe.refunds.create(
-			{
-				charge: charge.charge_id,
-				amount: refundAmount,
-			},
-			{
-				stripeAccount: accountId,
-			},
-		);
-
-		if (charge.id) {
-			const nextValues = applyRefundToChargeRecord(charge, refundAmount);
-			const { error } = await supabase
-				.from("charges")
-				.update({
-					...nextValues,
-					refund_id: refund.id,
-					refunded_at: new Date().toISOString(),
-				})
-				.eq("id", charge.id);
-			if (error) throw error;
-		}
-
-		return {
-			success: true,
-			refund,
-			refundedAmount: refundAmount,
-			dbChargeStatus:
-				Math.max(
-					0,
-					Number(charge.total ?? 0) - Number(charge.tip ?? 0) - refundAmount,
-				) <= 0
-					? 3
-					: 1,
-		};
-	} catch (error: any) {
-		console.error("Refund error:", error.message);
-		throw new Error(
-			`Failed to refund charge: ${error.message}. Please contact support.`,
-		);
-	}
-}
 
 router.post("/", async (req: any, res: any) => {
 	// Standard CORS headers

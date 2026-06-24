@@ -45,6 +45,12 @@ import MenuStore from "../../universal/store/MenuStore";
 import OrderStore from "../../universal/store/OrderStore";
 import { API_BASE_URL } from "../../universal/constants";
 
+function getConnectedPrinterCount(): number {
+	return Array.from(PrinterStore.getState().printers.values()).filter(
+		(printer) => printer.info.isConnnected.value,
+	).length;
+}
+
 /** Build a POS-specific signal event. Used by PrinterStore. */
 export function buildPosSignal(
 	signalKey: PosSignalKey,
@@ -101,7 +107,7 @@ export function collectPosHealthChecks(sessionValid: boolean): DeviceHealthCheck
 		),
 		check(
 			"printer_connected",
-			PrinterStore.getState().connectedPrinterIds.length > 0,
+			getConnectedPrinterCount() > 0,
 			"No printer connected",
 		),
 	];
@@ -127,7 +133,7 @@ export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollection
 	const wifi = Boolean(netState.isConnected);
 	const bluetooth =
 		Boolean(StripeStore.getState().connectedReader) ||
-		PrinterStore.getState().connectedPrinterIds.length > 0;
+		getConnectedPrinterCount() > 0;
 	const internet = wifi
 		? await probeUrl("https://connectivitycheck.gstatic.com/generate_204")
 		: false;
@@ -149,7 +155,7 @@ export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollection
 		},
 		diagnosticContext: {
 			reader_connected: Boolean(StripeStore.getState().connectedReader),
-			printer_count: PrinterStore.getState().connectedPrinterIds.length,
+			printer_count: getConnectedPrinterCount(),
 			location_id: LocationStore.getState().selectedLocation?.location_id ?? null,
 			order_listener_active: Boolean(OrderStore.getState().channel),
 			session_authenticated: sessionValid,

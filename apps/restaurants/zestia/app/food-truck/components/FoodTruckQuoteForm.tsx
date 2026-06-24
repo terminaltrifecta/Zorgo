@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { foodTruckInfo, foodTruckBase } from "@/lib/foodTruck"
+import GoogleMapsScript from "@/app/food-truck/components/GoogleMapsScript"
+
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -519,7 +521,6 @@ export default function FoodTruckQuoteForm() {
                 </div>
             </div>
 
-            {/* ── Section 2: Build your menu ── */}
             <div className="space-y-5">
 
                 <div className="space-y-1">
@@ -710,5 +711,501 @@ export default function FoodTruckQuoteForm() {
                 </>
             )}
         </form>
+    )
+}
+
+
+
+function useGooglePlacesAutocomplete({
+    locationInputRef,
+    isApplyingAutocompleteRef,
+    setEventLocation,
+    clearError
+}: {
+    locationInputRef: React.RefObject<HTMLInputElement | null>,
+    isApplyingAutocompleteRef: React.RefObject<boolean>,
+    setEventLocation: (location: string) => void,
+    clearError: (field: string) => void
+}) {
+    useEffect(() => {
+        const win = window as any
+
+        function initAutocomplete() {
+            if (!locationInputRef.current || !win.google) return
+            const autocomplete = new win.google.maps.places.Autocomplete(locationInputRef.current, {
+                types: ["establishment", "geocode"],
+                componentRestrictions: { country: "us" },
+                fields: ["formatted_address", "name"],
+            })
+            autocomplete.addListener("place_changed", () => {
+                const place = autocomplete.getPlace()
+                const formattedAddress = place.formatted_address?.trim() ?? ""
+                const placeName = place.name?.trim() ?? ""
+                const normalizedPlaceName = placeName.toLowerCase()
+                const normalizedAddress = formattedAddress.toLowerCase()
+                const value =
+                    placeName && formattedAddress && !normalizedAddress.startsWith(normalizedPlaceName)
+                        ? `${placeName}, ${formattedAddress}`
+                        : formattedAddress || placeName
+                isApplyingAutocompleteRef.current = true
+                if (locationInputRef.current) {
+                    locationInputRef.current.value = value
+                }
+                setEventLocation(value)
+                clearError("eventLocation")
+                requestAnimationFrame(() => {
+                    isApplyingAutocompleteRef.current = false
+                })
+            })
+        }
+
+        if (win.google) {
+            initAutocomplete()
+        } else {
+            window.addEventListener("google-maps-loaded", initAutocomplete, { once: true })
+        }
+    }, [])
+    return (
+        <GoogleMapsScript />
+    )
+
+
+}
+
+export function DynamicForm({
+    showName = true,
+    showPhone = true,
+    showEmail = true,
+    showEventType = true,
+    showDateTime = true,
+    showLocation = true,
+    showGuestQuantity = true,
+    showComments = true,
+}: {
+    showName: boolean;
+    showPhone: boolean;
+    showEmail: boolean;
+    showEventType: boolean;
+    showDateTime: boolean;
+    showLocation: boolean;
+    showGuestQuantity: boolean;
+    showComments: boolean;
+}) {
+    // initialize
+    const initialDate = getTodayDateString()
+    const initialTime = getCurrentTimeString()
+
+    // local state
+    const [firstName, setFirstName] = useState("")
+    const [lastName, setLastName] = useState("")
+    const [eventType, setEventType] = useState("")
+    const [eventDate, setEventDate] = useState(initialDate)
+    const [startTime, setStartTime] = useState(initialTime)
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+    const [notes, setNotes] = useState("")
+    const [eventLocation, setEventLocation] = useState("")
+
+    // google maps stuff
+    const locationInputRef = useRef<HTMLInputElement>(null)
+    const isApplyingAutocompleteRef = useRef(false)
+
+    useGooglePlacesAutocomplete({
+        locationInputRef,
+        isApplyingAutocompleteRef,
+        setEventLocation,
+        clearError
+    })
+
+    function sanitizeText(raw: string): string {
+        return raw.replace(/<[^>]*>/g, "").trimStart()
+    }
+
+    const [email, setEmail] = useState("")
+    const [phone, setPhone] = useState("")
+    const [guestStr, setGuestStr] = useState("50")
+
+    const availableEventTypes = [
+        "Catering option 1",
+        "Catering option 2",
+        "Other",
+    ]
+
+    function clearError(field: string) {
+        setFieldErrors((prev) => {
+            const next = { ...prev }
+            delete next[field]
+            return next
+        })
+    }
+
+    return (
+        <form className="bg-white flex flex-col p-2">
+            {showName && (
+                <NameField
+                    firstName={firstName}
+                    lastName={lastName}
+                    setFirstName={setFirstName}
+                    setLastName={setLastName}
+                    fieldErrors={fieldErrors}
+                    clearError={clearError}
+                />
+
+            )}
+            {showPhone && (
+                <PhoneField
+                    phone={phone}
+                    setPhone={setPhone}
+                    fieldErrors={fieldErrors}
+                    clearError={clearError}
+                />
+            )}
+
+            {showEmail && (
+                <EmailField
+                    email={email}
+                    setEmail={setEmail}
+                    clearError={clearError}
+                    fieldErrors={fieldErrors}
+                />
+            )}
+            {showDateTime && (
+                <DateTimeField
+                    eventDate={eventDate}
+                    setEventDate={setEventDate}
+                    todayDate={initialDate}
+                    startTime={startTime}
+                    setStartTime={setStartTime}
+                    validateEventDateInput={() => true}
+                    validateStartTimeInput={() => true}
+                    fieldErrors={fieldErrors}
+                    minStartTime={initialTime}
+                />
+            )}
+            {showEventType && (
+                <EventTypeField
+                    activeEventType={eventType}
+                    setEventType={setEventType}
+                    clearError={clearError}
+                    fieldErrors={fieldErrors}
+                    availableEventTypes={availableEventTypes}
+                />
+            )}
+            {showLocation && (
+                <LocationField
+                    locationInputRef={locationInputRef}
+                    isApplyingAutocompleteRef={isApplyingAutocompleteRef}
+                    eventLocation={eventLocation}
+                    setEventLocation={setEventLocation}
+                    clearError={clearError}
+                    fieldErrors={fieldErrors}
+                />
+            )}
+            {showGuestQuantity && (
+                <GuestQuantityField
+                    guestStr={guestStr}
+                    setGuestStr={setGuestStr}
+                />
+            )}
+            {showComments && (
+                <Comments
+                    notes={notes}
+                    setNotes={setNotes}
+                    sanitizeText={sanitizeText}
+                />
+            )}
+        </form>
+    )
+
+}
+
+function NameField({
+    firstName,
+    lastName,
+    setFirstName,
+    setLastName,
+    clearError,
+    fieldErrors
+}: {
+    firstName: string;
+    lastName: string;
+    setFirstName: (firstName: string) => void;
+    setLastName: (lastName: string) => void;
+    clearError: (field: string) => void;
+    fieldErrors: Record<string, string>;
+}) {
+    return (
+        <div className="flex flex-col md:flex-row gap-4 w-full">
+            <div className="flex-1">
+                <FieldLabel required>First name</FieldLabel>
+                <input
+                    type="text"
+                    name="firstName"
+                    autoComplete="given-name"
+                    autoCapitalize="words"
+                    value={firstName}
+                    onChange={(e) => { setFirstName(sanitizeText(e.target.value)); clearError("firstName") }}
+                    placeholder="Yiannis"
+                    className={`${inputClass} ${fieldErrors.firstName ? "border-zestia-red-500" : ""}`}
+                />
+                {fieldErrors.firstName && <p className={errorClass}>{fieldErrors.firstName}</p>}
+            </div>
+            <div className="flex-1">
+                <FieldLabel required>Last name</FieldLabel>
+                <input
+                    type="text"
+                    name="lastName"
+                    autoComplete="family-name"
+                    autoCapitalize="words"
+                    value={lastName}
+                    onChange={(e) => { setLastName(sanitizeText(e.target.value)); clearError("lastName") }}
+                    placeholder="Papadopoulos"
+                    className={`${inputClass} ${fieldErrors.lastName ? "border-zestia-red-500" : ""}`}
+                />
+                {fieldErrors.lastName && <p className={errorClass}>{fieldErrors.lastName}</p>}
+            </div>
+        </div>
+    )
+}
+
+function PhoneField({ phone, setPhone, clearError, fieldErrors }: { phone: string; setPhone: (phone: string) => void; clearError: (field: string) => void; fieldErrors: Record<string, string> }) {
+    return (
+        <div className="flex-1">
+            <FieldLabel required>Phone</FieldLabel>
+            <input
+                type="tel"
+                name="phone"
+                autoComplete="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => { setPhone(sanitizePhone(e.target.value)); clearError("phone") }}
+                placeholder="(586) 313-2480"
+                className={`${inputClass} ${fieldErrors.phone ? "border-zestia-red-500" : ""}`}
+            />
+            {fieldErrors.phone && <p className={errorClass}>{fieldErrors.phone}</p>}
+        </div>
+
+    )
+}
+
+function EmailField({ email, setEmail, clearError, fieldErrors }: { email: string; setEmail: (email: string) => void; clearError: (field: string) => void; fieldErrors: Record<string, string> }) {
+    return (
+        <div className="flex-1">
+            <FieldLabel required>Email</FieldLabel>
+            <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                inputMode="email"
+                autoCapitalize="off"
+                autoCorrect="off"
+                value={email}
+                onChange={(e) => { setEmail(sanitizeEmail(e.target.value)); clearError("email") }}
+                placeholder="jane@example.com"
+                className={`${inputClass} ${fieldErrors.email ? "border-zestia-red-500" : ""}`}
+            />
+            {fieldErrors.email && <p className={errorClass}>{fieldErrors.email}</p>}
+        </div>
+
+    )
+}
+
+function DateTimeField({ eventDate,
+    setEventDate,
+    todayDate,
+    startTime,
+    setStartTime,
+    validateEventDateInput,
+    validateStartTimeInput,
+    fieldErrors,
+    minStartTime,
+}: {
+    eventDate: string,
+    setEventDate: (eventDate: string) => void,
+    todayDate: string,
+    startTime: string,
+    setStartTime: (startTime: string) => void,
+    validateEventDateInput: (eventDate: string) => void,
+    validateStartTimeInput: (startTime: string, nextDate: string) => void,
+    fieldErrors: Record<string, string>,
+    minStartTime: string
+}) {
+    return (
+        <div className="flex flex-col md:flex-row">
+            <div className="flex-1">
+                <FieldLabel required>Event date</FieldLabel>
+                <input
+                    type="date"
+                    value={eventDate}
+                    min={todayDate}
+                    onChange={(e) => {
+                        const nextDate = e.target.value || getTodayDateString()
+                        setEventDate(nextDate)
+                        if (nextDate === todayDate && startTime && startTime < getCurrentTimeString()) {
+                            const nextTime = getCurrentTimeString()
+                            setStartTime(nextTime)
+                            validateStartTimeInput(nextTime, nextDate)
+                        }
+                        validateEventDateInput(nextDate)
+                    }}
+                    onInput={(e) => {
+                        const nextDate = e.currentTarget.value || getTodayDateString()
+                        if (!e.currentTarget.value) {
+                            setEventDate(nextDate)
+                            e.currentTarget.value = getTodayDateString()
+                            return
+                        }
+                        validateEventDateInput(nextDate)
+                    }}
+                    onBlur={(e) => {
+                        const nextDate = e.currentTarget.value || getTodayDateString()
+                        if (!e.currentTarget.value) {
+                            setEventDate(nextDate)
+                            e.currentTarget.value = getTodayDateString()
+                            return
+                        }
+                        validateEventDateInput(nextDate)
+                    }}
+                    className={`${inputClass} ${nativePickerInputClass} ${fieldErrors.eventDate ? "border-zestia-red-500" : ""}`}
+                />
+                {fieldErrors.eventDate && <p className={errorClass}>{fieldErrors.eventDate}</p>}
+            </div>
+            <div className="flex-1">
+                <FieldLabel required>Start time</FieldLabel>
+                <input
+                    type="time"
+                    value={startTime}
+                    min={minStartTime}
+                    onChange={(e) => {
+                        const nextTime = e.target.value || getCurrentTimeString()
+                        setStartTime(nextTime)
+                        validateStartTimeInput(nextTime, eventDate)
+                    }}
+                    onInput={(e) => {
+                        const nextTime = e.currentTarget.value || getCurrentTimeString()
+                        if (!e.currentTarget.value) {
+                            setStartTime(nextTime)
+                            e.currentTarget.value = getCurrentTimeString()
+                            return
+                        }
+                        validateStartTimeInput(nextTime, eventDate)
+                    }}
+                    onBlur={(e) => {
+                        const nextTime = e.currentTarget.value || getCurrentTimeString()
+                        if (!e.currentTarget.value) {
+                            setStartTime(nextTime)
+                            e.currentTarget.value = getCurrentTimeString()
+                            return
+                        }
+                        validateStartTimeInput(nextTime, eventDate)
+                    }}
+                    className={`${inputClass} ${nativePickerInputClass} ${fieldErrors.startTime ? "border-zestia-red-500" : ""}`}
+                />
+                {fieldErrors.startTime && <p className={errorClass}>{fieldErrors.startTime}</p>}
+            </div>
+        </div>
+
+    )
+}
+
+function EventTypeField({
+    activeEventType,
+    setEventType,
+    clearError,
+    fieldErrors,
+    availableEventTypes,
+}: {
+    activeEventType: string;
+    setEventType: (eventType: string) => void;
+    clearError: (field: string) => void;
+    fieldErrors: Record<string, string>;
+    availableEventTypes: string[];
+}) {
+    return (
+        <div className="flex-1">
+            <FieldLabel required>Event type</FieldLabel>
+            <select
+                value={activeEventType}
+                onChange={(e) => { setEventType(e.target.value); clearError("eventType") }}
+                className={`${inputClass} ${fieldErrors.eventType ? "border-zestia-red-500" : ""}`}
+            >
+                <option value="">Select an event type</option>
+                {availableEventTypes.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                ))}
+            </select>
+            {fieldErrors.eventType && <p className={errorClass}>{fieldErrors.eventType}</p>}
+        </div>
+    )
+}
+
+function LocationField({
+    eventLocation,
+    setEventLocation,
+    fieldErrors,
+    clearError,
+    locationInputRef,
+    isApplyingAutocompleteRef
+}: {
+    eventLocation: string;
+    setEventLocation: (location: string) => void;
+    fieldErrors: Record<string, string>;
+    clearError: (field: string) => void;
+    locationInputRef: React.RefObject<HTMLInputElement | null>;
+    isApplyingAutocompleteRef: React.RefObject<boolean>;
+}) {
+
+    return (
+        <div className="flex-1">
+            <FieldLabel required>Event location</FieldLabel>
+            <input
+                ref={locationInputRef}
+                type="text"
+                name="street-address"
+                autoComplete="street-address"
+                autoCapitalize="words"
+                value={eventLocation}
+                onChange={(e) => {
+                    const nextValue = isApplyingAutocompleteRef.current
+                        ? (locationInputRef.current?.value ?? e.target.value)
+                        : e.target.value
+                    setEventLocation(nextValue)
+                    clearError("eventLocation")
+                }}
+                placeholder="Search for a venue or enter an address…"
+                className={`${inputClass} ${fieldErrors.eventLocation ? "border-zestia-red-500" : ""}`}
+            />
+            {fieldErrors.eventLocation && <p className={errorClass}>{fieldErrors.eventLocation}</p>}
+        </div>
+    )
+}
+
+function GuestQuantityField({ guestStr, setGuestStr }: { guestStr: string; setGuestStr: (guestStr: string) => void }) {
+    return (
+        <div className="flex-1">
+            <FieldLabel required>Number of guests</FieldLabel>
+            <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                value={guestStr}
+                onChange={(e) => setGuestStr(e.target.value.replace(/[^0-9]/g, ""))}
+                className={inputClass}
+            />
+        </div>
+    )
+}
+
+function Comments({ notes, setNotes, sanitizeText }: { notes: string, setNotes: (notes: string) => void, sanitizeText: (text: string) => string }) {
+    return (
+        <div className="flex-1">
+            <FieldLabel>Additional notes</FieldLabel>
+            <textarea
+                value={notes}
+                onChange={(e) => setNotes(sanitizeText(e.target.value))}
+                placeholder="Parking instructions, dietary restrictions, special requests…"
+                rows={4}
+                className={`${inputClass} resize-none`}
+            />
+        </div>
     )
 }

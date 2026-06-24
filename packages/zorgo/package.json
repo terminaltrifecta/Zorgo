@@ -32,15 +32,17 @@
 	"dependencies": {
 		"@google/generative-ai": "^0.24.0",
 		"@noble/hashes": "^1.8.0",
+		"@react-email/components": "^1.0.12",
+		"@react-email/render": "^2.0.8",
 		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
 		"@types/uuid": "^11.0.0",
 		"date-fns": "^4.1.0",
+		"diff": "^8.0.2",
+		"iconoir-react-native": "^7.11.0",
 		"immer": "^10.0.0",
 		"pg": "^8.16.3",
 		"pg-boss": "^12.11.1",
-		"diff": "^8.0.2",
-		"iconoir-react-native": "^7.11.0",
 		"react-native-svg": "^15.x.x",
 		"stripe-terminal-react-native": "0.0.1-security",
 		"tailwind-merge": "^3.3.0",
@@ -82,10 +84,15 @@
 		}
 	},
 	"devDependencies": {
+		"@react-pdf/renderer": "^4.0.0",
+		"@react-email/ui": "latest",
 		"@types/diff": "^8.0.0",
 		"@types/pg": "^8.15.6",
 		"@types/react": "^18.x.x",
 		"@types/react-native": "^0.x.x",
+		"@upstash/redis": "^1.35.6",
+		"next": "^16",
+		"react-email": "latest",
 		"tsup": "^8.0.0",
 		"typescript": "^5.3.3"
 	},
@@ -99,6 +106,11 @@
 			"types": "./universal/index.ts",
 			"import": "./universal/index.ts",
 			"require": "./universal/index.ts"
+		},
+		"./universal/schemas": {
+			"types": "./universal/schemas.ts",
+			"import": "./universal/schemas.ts",
+			"require": "./universal/schemas.ts"
 		},
 		"./universal/*": {
 			"types": "./universal/*.ts",

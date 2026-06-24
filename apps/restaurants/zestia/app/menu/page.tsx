@@ -1,16 +1,9 @@
-// /menu/page.tsx
-
+"use client";
 import Title from "../../components/layout/Title"
 import CategoryCarousel from "./components/Carousel"
 import { items } from "@/lib/menu"
 
-export const metadata = {
-    alternates: { canonical: '/menu' },
-};
-
-
 export default function MenuPage() {
-
 
     return (
         <>

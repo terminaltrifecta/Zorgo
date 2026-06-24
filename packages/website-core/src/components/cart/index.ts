@@ -2,8 +2,6 @@ export { CartPage } from "./CartPage";
 export type { CartPageProps } from "./CartPage";
 export { CartItemCard } from "./CartItemCard";
 export type { CartItemCardProps } from "./CartItemCard";
-export { OrderSummary } from "./OrderSummary";
-export type { OrderSummaryProps } from "./OrderSummary";
 export { CustomerForm } from "./CustomerForm";
 export type { CustomerFormProps, CustomerFormValidation } from "./CustomerForm";
 export { TimeSelector } from "./TimeSelector";

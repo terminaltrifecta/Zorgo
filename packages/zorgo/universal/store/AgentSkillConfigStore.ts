@@ -101,13 +101,32 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 					return;
 				}
 
-				set((state) => ({
-					configs: state.configs.map((c) =>
-						c.franchise_id === franchiseId && c.skill_id === skillId
-							? { ...c, enabled: true }
-							: c,
-					),
-				}));
+				set((state) => {
+					const exists = state.configs.some(
+						(c) => c.franchise_id === franchiseId && c.skill_id === skillId,
+					);
+					if (exists) {
+						return {
+							configs: state.configs.map((c) =>
+								c.franchise_id === franchiseId && c.skill_id === skillId
+									? { ...c, enabled: true }
+									: c,
+							),
+						};
+					}
+					return {
+						configs: [
+							...state.configs,
+							{
+								franchise_id: franchiseId,
+								skill_id: skillId,
+								enabled: true,
+								config: {},
+								updated_at: new Date().toISOString(),
+							},
+						],
+					};
+				});
 			},
 
 			disableSkill: async (franchiseId, skillId) => {
