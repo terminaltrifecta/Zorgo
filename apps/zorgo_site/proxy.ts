@@ -1,3 +1,5 @@
+export const runtime = "experimental-edge";
+
 import { createServerClient } from "@supabase/ssr";
 import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
