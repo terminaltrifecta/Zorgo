@@ -3,7 +3,7 @@
 // Boot:        verifyDevice -> resolveSession -> (recover | re-auth | activation_required)
 // Auth churn:  onAuthStateChange catches SIGNED_OUT and tries to re-auth from device secret
 // Once auth:   OrderStore.start(locationId, "kitchen") + LogStore heartbeat (devices.last_seen)
-// Activation:  startActivation() displays code; polled until approved -> verify + auth.
+// Activation:  activate() displays code; polled until approved -> verify + auth.
 
 'use client';
 
@@ -52,7 +52,7 @@ export interface KdsBoot {
 	device: DeviceRecord | null;
 	activation: DeviceActivationState | null;
 	reauthPending: boolean;
-	startActivation: (forceNew?: boolean) => Promise<DeviceActivationState | null>;
+	activate: (forceNew?: boolean) => Promise<DeviceActivationState | null>;
 	signOut: () => Promise<void>;
 	forceReauth: () => Promise<void>;
 }
@@ -215,7 +215,7 @@ export function useKdsBoot(): KdsBoot {
 		}
 	}, [syncUser, verifyDevice, clearLocalDeviceState]);
 
-	const startActivation = useCallback(async (forceNew = false): Promise<DeviceActivationState | null> => {
+	const activate = useCallback(async (forceNew = false): Promise<DeviceActivationState | null> => {
 		if (!forceNew && activation?.status === 'pending') return activation;
 
 		if (
@@ -425,7 +425,7 @@ export function useKdsBoot(): KdsBoot {
 		device,
 		activation,
 		reauthPending,
-		startActivation,
+		activate,
 		signOut,
 		forceReauth,
 	};

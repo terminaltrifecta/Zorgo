@@ -1,0 +1,24 @@
+meta {
+  name: Get Customers (Dashboard)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{base_url}}/customers?limit=1
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+docs {
+  # Smoke test: dashboard token on a protected route
+
+  Verifies the dashboard JWT carries correct franchise/location claims
+  and main_service accepts it. Run "Sign In" then "Get Dashboard Token" first.
+
+  Expected: 200 with a customers array (may be empty).
+}

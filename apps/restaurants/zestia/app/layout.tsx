@@ -3,6 +3,7 @@ import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import './globals.css'
 import { ZorgoProvider } from '@/app/providers'
+import { fetchSiteToken } from '@zorgo-website-core'
 
 const metadata: Metadata = {
   metadataBase: new URL('https://gozestia.com'),
@@ -198,7 +199,8 @@ const jsonLd = {
 
 
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const token = await fetchSiteToken();
   return (
     <html lang="en">
       <head>
@@ -208,7 +210,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <ZorgoProvider>
+        <ZorgoProvider token={token}>
           <Header />
           {children}
           <Footer />

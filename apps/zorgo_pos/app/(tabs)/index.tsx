@@ -19,8 +19,9 @@ import {
 	localDayOrderBounds,
 	LocationStore,
 } from "@zorgo/universal";
-import { SessionStore } from "@zorgo/native/store";
-import { GoogleCircleSolid, MapPin } from "iconoir-react-native";
+import { DeviceStore, SessionStore } from "@zorgo/native/store";
+import { supabase } from "@zorgo/native/utils/supabase";
+import { MapPin } from "iconoir-react-native";
 import { useFilteredOrders, useOrderFilters } from "../hooks/useOrderFilters";
 
 if (Platform.OS !== "web") {
@@ -31,14 +32,12 @@ export default function Index() {
 	const displayOrders = useFilteredOrders();
 	const selectedDate = useOrderFilters((s) => s.selectedDate);
 	const fetchOrders = useOrderStore((state) => state.fetchOrders);
-	const sessionUser = SessionStore((state) => state.user);
-	const device = LocationStore((state) => state.device);
-	const supabaseClient = LocationStore((state) => state.supabaseClient);
+	const status = SessionStore((state) => state.status);
+	const device = DeviceStore((state) => state.device);
 	const selectedLocation = LocationStore((state) => state.selectedLocation);
 	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 	const locationId = selectedLocation?.location_id ?? null;
-	const canFetchOrders =
-		locationId != null && (sessionUser != null || device != null);
+	const canFetchOrders = locationId != null && status === "ready";
 	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
 	const primaryText = BrandingStore((state) => state.branding?.primary_text);
 	const [loadingOrders, setLoadingOrders] = useState(false);
@@ -75,7 +74,7 @@ export default function Index() {
 	// make sure we still refresh orders at least once.
 	useEffect(() => {
 		if (!locationId) return;
-		const { data } = supabaseClient.auth.onAuthStateChange((event: any) => {
+		const { data } = supabase.auth.onAuthStateChange((event: any) => {
 			if (
 				event !== "SIGNED_IN" &&
 				event !== "TOKEN_REFRESHED" &&
@@ -97,20 +96,19 @@ export default function Index() {
 		locationId,
 		displayOrders.length,
 		refreshOrdersForRange,
-		supabaseClient,
 	]);
 
-	// If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
-	if (!hasSelectedLocation || (sessionUser == null && device == null)) {
+	// If device isn't ready or no location is selected, show an explicit empty state.
+	if (!hasSelectedLocation || status !== "ready") {
 		return (
 			<View className="flex-1 justify-center items-center bg-primaryBg">
 				<View>
 					<Text className="text-white text-5xl font-bold mb-4">
 						Let's get you started.
 					</Text>
-					{!sessionUser ? (
+					{status !== "ready" ? (
 						<Text className="text-white text-2xl mb-8 opacity-75">
-							Sign in to load your locations and {"\n"}begin viewing orders.
+							Device not activated. Head to settings to activate.
 						</Text>
 					) : (
 						<Text className="text-white text-2xl mb-8 opacity-75">
@@ -122,7 +120,7 @@ export default function Index() {
 						href={{
 							pathname: "/settings",
 							params: {
-								page: !sessionUser ? "account" : "location",
+								page: status !== "ready" ? "account" : "location",
 							},
 						}}
 						asChild>
@@ -133,25 +131,16 @@ export default function Index() {
 								elevation: 10,
 								opacity: pressed ? 0.8 : 1,
 							})}>
-							{!sessionUser ? (
-								<GoogleCircleSolid
-									color={primaryText}
-									strokeWidth={2}
-									width={24}
-									height={24}
-								/>
-							) : (
-								<MapPin
-									color={primaryText}
-									strokeWidth={2}
-									width={24}
-									height={24}
-								/>
-							)}
+							<MapPin
+								color={primaryText}
+								strokeWidth={2}
+								width={24}
+								height={24}
+							/>
 							<Text
 								className="font-semibold text-xl"
 								style={{ color: primaryText }}>
-								{!sessionUser ? "Go to Sign In" : "Select Location"}
+								{status !== "ready" ? "Go to Settings" : "Select Location"}
 							</Text>
 						</Pressable>
 					</Link>

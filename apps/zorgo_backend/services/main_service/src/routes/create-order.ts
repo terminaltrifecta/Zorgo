@@ -1,0 +1,112 @@
+// Creates a "temporary" order in the database before an order is charged.
+// For POS orders: visible immediately after this call.
+// For kiosk & website orders: visible after the charge is fulfilled (webhook).
+
+import { Hono } from "hono";
+import { processNewOrder } from "../../lib/utils";
+import { Order, Charge, Platforms, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
+import { supabase } from "../../lib/clients";
+import { trackServerInteraction } from "@zorgo/backend";
+import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
+import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { linkAnonToCustomer } from "../../lib/utils";
+import { log } from "../server";
+import type { AppEnv } from "../middleware/auth";
+
+const app = new Hono<AppEnv>();
+
+app.post("/", async (c) => {
+	const {
+		order,
+		anonymous_id,
+		franchise_id,
+		diagnosticContext,
+	}: {
+		order: Order;
+		anonymous_id?: string;
+		franchise_id?: string;
+		diagnosticContext?: {
+			diagnostic_run_id?: string;
+			diagnostic_command_id?: string;
+			device_id?: string | number;
+		};
+	} = await c.req.json();
+
+	if (!order) return c.json({ error: "Missing order in request body" }, 400);
+	if (!order.location_id) return c.json({ error: "Missing location_id in order" }, 400);
+	if (!order.items || order.items.length === 0) return c.json({ error: "Order must contain items" }, 400);
+
+	const auth = c.get("auth");
+	const isPos =
+		auth?.platform === Platforms.Pos &&
+		order.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID;
+
+	const processedOrder = await processNewOrder(order, supabase, { staging: isPos });
+
+	const customerId = String(processedOrder.customer.customer_id);
+	const orderId = processedOrder.order_id;
+
+	updateCustomerBehaviorTraits(
+		supabase,
+		order.location_id,
+		Number(processedOrder.customer.customer_id),
+		new Date(processedOrder.time_placed),
+		processedOrder.subtotal,
+	).catch((err) => {
+		log.error(err, "[UPDATE_CUSTOMER_BEHAVIOR_TRAITS] Error");
+	});
+
+	if (anonymous_id) {
+		linkAnonToCustomer({
+			client: supabase,
+			anonId: anonymous_id,
+			customerId: Number(customerId),
+			locationId: Number(order.location_id),
+		}).catch((err) => {
+			log.error(err, "[LINK_ANON_TO_CUSTOMER] Error");
+		});
+	}
+
+	trackServerInteraction(
+		supabase,
+		"order_placed",
+		"website",
+		{
+			order_id: orderId,
+			customer_id: customerId,
+			anonymous_id: anonymous_id || undefined,
+		},
+		{
+			anonymous_id: anonymous_id || undefined,
+			customer_id: customerId,
+			franchise_id: franchise_id || undefined,
+			location_id: order.location_id || undefined,
+		},
+	);
+
+	if (franchise_id) {
+		notifyZorgoEvent("order.placed", Number(franchise_id), {
+			order_id: orderId,
+			location_id: order.location_id,
+			customer_id: customerId,
+			anonymous_id: anonymous_id || undefined,
+		});
+	}
+
+	const orderCharge: Charge = {
+		order_id: orderId,
+		total: processedOrder.total ?? 0,
+		subtotal: processedOrder.subtotal ?? 0,
+		tax: processedOrder.tax ?? 0,
+		service_fee: processedOrder.service_fee,
+		discount: processedOrder.discount,
+	};
+
+	return c.json({
+		orderId,
+		isCatering: processedOrder.is_catering,
+		charge: orderCharge,
+	});
+});
+
+export default app;

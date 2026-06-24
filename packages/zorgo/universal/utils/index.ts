@@ -17,7 +17,7 @@ export {
 	type DeviceActivationStatus,
 	type DeviceActivationState,
 	type DeviceCredentialsResponse,
-} from "./deviceAuth";
+} from "./authUtils";
 export {
 	createDeviceAuthStorage,
 	type SecureStorage,

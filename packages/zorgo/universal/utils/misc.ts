@@ -1,38 +1,8 @@
-import { API_BASE_URL } from "../constants";
-import { supabase } from "./supabase";
-
 /** Format phone for Stripe billing details: +1 for US 10-digit, + prefix for 11-digit */
 export function formatPhoneForStripe(phone: string): string {
 	const p = (phone || "").replace(/\D/g, "");
 	if (p.length === 11) return `+${p}`;
 	return `+1${p}`;
-}
-
-/** Get auth headers with JWT token for API calls */
-export async function getAuthHeaders(): Promise<Record<string, string>> {
-	const { data } = await supabase.auth.getSession();
-	return {
-		"Content-Type": "application/json",
-		...(data.session && {
-			Authorization: `Bearer ${data.session.access_token}`,
-		}),
-	};
-}
-
-/**
- * Authenticated fetch wrapper for the Zorgo API.
- * Injects the Supabase JWT as a Bearer token. Content-Type and body are
- * the caller's responsibility — this wrapper only handles auth.
- */
-export async function apiFetch(
-	path: string,
-	init: RequestInit = {},
-): Promise<Response> {
-	const headers = await getAuthHeaders();
-	return fetch(`${API_BASE_URL}${path}`, {
-		...init,
-		headers: { ...headers, ...(init.headers as Record<string, string>) },
-	});
 }
 
 export function getStorage() {

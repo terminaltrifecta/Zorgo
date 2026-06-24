@@ -1,6 +1,5 @@
-import { API_BASE_URL } from "../constants";
 import { supabase } from "./supabase";
-import { getAuthHeaders } from "./misc";
+import { apiFetch } from "./api";
 import type {
 	AnalyticsData,
 	Category,
@@ -36,11 +35,7 @@ async function inventoryFetch(
 ): Promise<{ res: Response; error?: string }> {
 	const limit = opts.retry409 ? CAS_RETRY_LIMIT : 0;
 	for (let attempt = 0; ; attempt++) {
-		const headers = await getAuthHeaders();
-		const res = await fetch(`${API_BASE_URL}${path}`, {
-			...init,
-			headers: { ...headers, ...(init.headers as Record<string, string>) },
-		});
+		const res = await apiFetch(path, init);
 		if (res.status === 409 && attempt < limit) {
 			await sleep(CAS_RETRY_DELAY_MS);
 			continue;

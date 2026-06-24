@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { supabase as universalSupabase } from "../utils/supabase";
+import { supabase } from "../utils/supabase";
 import { Franchise, Location } from "../interfaces";
 import { isLocationClosedByWeeklySchedule } from "../utils/locationOrderingAvailability";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
@@ -7,6 +7,7 @@ import {
 	createLocation,
 	deleteLocation,
 	getLocationDataByApiKey,
+	getLocationDataByFranchiseId,
 	getLocationDataByUserId,
 	setForceClose,
 	updateLocation,
@@ -28,9 +29,13 @@ interface LocationState {
 	initialize: ({
 		userId,
 		apiKey,
+		token,
+		locationId,
 	}: {
 		userId?: string;
 		apiKey?: string;
+		token?: string;
+		locationId?: number;
 	}) => Promise<void>;
 
 	setSelectedLocation: (location: Location) => void;
@@ -59,21 +64,54 @@ export const useLocationStore = create<LocationState>()(
 			selectedLocation: null,
 			franchises: [],
 			locations: [],
-			supabaseClient: universalSupabase,
 			userId: null,
 
 			initialize: async ({
 				userId,
 				apiKey,
+				token,
+				locationId,
 			}: {
 				userId?: string;
 				apiKey?: string;
+				token?: string;
+				locationId?: number;
 			}) => {
 				if (userId) {
 					set({ userId });
 				}
 
-				if (apiKey) {
+				if (locationId) {
+					
+					const { data: location } = await supabase
+						.from("locations")
+						.select("*")
+						.eq("location_id", locationId)
+						.throwOnError()
+						.single();
+
+					const { data: franchise } = await supabase
+						.from("franchises")
+						.select("*")
+						.eq("franchise_id", location.franchise_id)
+						.throwOnError()
+						.single();
+
+					set({
+						selectedLocation: location as Location,
+						franchiseId: location.franchise_id,
+						locations: [location as Location],
+						franchises: [franchise as Franchise],
+					});
+
+					return;
+					
+				} else if (token) {
+					// Decode JWT payload (base64) to extract franchise_id — no sig verification needed client-side
+					const payload = JSON.parse(atob(token.split(".")[1] ?? ""));
+					const { locations, franchises } = await getLocationDataByFranchiseId(payload.franchise_ids?.[0]);
+					set({ locations, franchises });
+				} else if (apiKey) {
 					const { locations, franchises } =
 						await getLocationDataByApiKey(apiKey);
 					set({ locations, franchises });
@@ -83,13 +121,12 @@ export const useLocationStore = create<LocationState>()(
 					set({ locations, franchises });
 				}
 
-				const availableLocations = get().locations
-				const defaultLocation = availableLocations[0]
+				const availableLocations = get().locations;
+				const defaultLocation = availableLocations[0];
 				set({
 					selectedLocation: defaultLocation,
 					...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
 				});
-
 			},
 
 			getCurrentLocation: () => {

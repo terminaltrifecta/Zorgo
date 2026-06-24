@@ -36,7 +36,7 @@ export function Mount() {
       SessionStore.setState({ timeInitialized: new Date() });
       await DeviceStore.getState().initialize("kiosk");
       if (DeviceStore.getState().status === "unverified") {
-        await DeviceStore.getState().startActivation();
+        await DeviceStore.getState().activate();
       }
       await SessionStore.getState().start(
         DeviceStore.getState().device ?? undefined,

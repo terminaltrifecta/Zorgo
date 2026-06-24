@@ -1,0 +1,34 @@
+meta {
+  name: Get Site Token
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{base_url}}/auth/site-token
+  body: none
+  auth: none
+}
+
+headers {
+  X-Zorgo-Site-Secret: {{site_secret}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("site_token", res.body.token);
+  }
+}
+
+docs {
+  # Get Site Token
+
+  Exchanges a site secret for a gateway JWT scoped to the franchise's locations.
+  Token is auto-stored in `site_token` for use in subsequent requests.
+
+  ## Setup (one-time)
+  Open environment secrets (Cmd+E → local → Secrets) and set:
+  - `site_secret`: bruno-site-secret-zcs
+
+  Test secret: franchise 11 (Zorgo Culinary Services), all domains allowed.
+}

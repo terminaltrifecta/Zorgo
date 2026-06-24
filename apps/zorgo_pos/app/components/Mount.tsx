@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect } from "react";
 import { View, ActivityIndicator } from "react-native";
 import {
   SessionStore,
@@ -14,7 +14,6 @@ import {
   LocationStore,
   PromotionStore,
 } from "@zorgo/universal/store";
-import { Order, testOrder } from "@zorgo";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
 import { usePosActivationPolling } from "../hooks/usePosActivationPolling";
 import { usePosFranchiseStores } from "../hooks/usePosFranchiseStores";
@@ -23,18 +22,13 @@ import { usePosLocationAccess } from "../hooks/usePosLocationAccess";
 import { usePosLocationStores } from "../hooks/usePosLocationStores";
 import { usePosLogging } from "../hooks/usePosLogging";
 import { initClientsWithNoDeps } from "../hooks/usePosRuntimeBootstrap";
-import ReceiptDebug from "./ReceiptDebug";
 import useStartPrinters from "../hooks/useStartPrinters";
-import { openNewOrderModal } from "./ModalMounter";
 
 
 export function Mount() {
 
   // ======= zustand selectors =======
-  const user = SessionStore((state) => state.user);
-  const authBootstrapStatus = SessionStore(
-    (state) => state.authBootstrapStatus,
-  );
+  const status = SessionStore((state) => state.status);
   const sessionId = SessionStore((state) => state.sessionId);
   const device = DeviceStore((state) => state.device);
   const activation = DeviceStore((state) => state.activation);
@@ -45,9 +39,6 @@ export function Mount() {
   );
 
   const orders = useOrderStore((state) => state.orders);
-
-
-
 
   const timeInitialized = useGetTimeInitialized();
 
@@ -64,9 +55,6 @@ export function Mount() {
   // checking if the device has been activated; should save afterward
   usePosActivationPolling(activation);
 
-
-
-
   // start logging for the app
   usePosLogging({
     device,
@@ -77,10 +65,7 @@ export function Mount() {
 
   // start location store, and start listener in orderStore based
   // on the resolved locationId
-  usePosLocationAccess({
-    user,
-    device,
-  });
+  usePosLocationAccess({ device });
 
   // links franchiseId from LocationStore to MenuStore, ReceiptStore, BrandingStore
   // for branding, receipt gen, and pulling the correct menu
@@ -90,7 +75,6 @@ export function Mount() {
   });
 
   useStartPrinters({ franchiseId });
-
 
   // links locationId from LocationStore to OrderStore
   usePosLocationStores(locationId);
@@ -108,19 +92,17 @@ export function Mount() {
   }, [franchiseId]);
 
 
-  // hidden print surfaces render the receipt, drawer report off screen
   return (
     <>
-      {authBootstrapStatus === "loading" && (
+      {status === "loading" && (
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, justifyContent: "center", alignItems: "center", backgroundColor: "#1a1a24", zIndex: 9998 }}>
           <ActivityIndicator size="large" color="white" />
         </View>
       )}
-      {authBootstrapStatus !== "loading" && !user && (
+      {status === "activation_required" && (
         <Redirect href="/settings" />
       )}
       <PosHiddenPrintSurfaces />
-
     </>
   );
 }

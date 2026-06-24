@@ -1,0 +1,28 @@
+meta {
+  name: 403 Wrong Token Type
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{base_url}}/connection-token
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{site_token}}
+}
+
+body:json {
+  {
+    "locationId": {{location_id}}
+  }
+}
+
+docs {
+  # Smoke test: type guard rejection
+
+  Hits a device-only route (connection-token) with a site token.
+  Expected: 403 — confirms route-level type guards are working.
+}

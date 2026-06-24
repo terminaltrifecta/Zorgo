@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@headlessui/react";
 import { RefreshCw, TabletSmartphone } from "lucide-react";
-import { API_BASE_URL, AuthStore, LocationStore } from "@zorgo";
+import { AuthStore, LocationStore } from "@zorgo";
+import { apiFetch } from "@zorgo/universal/utils/api";
 import DeviceActivationPanel from "./components/DeviceActivationPanel";
 import DeviceRow from "./components/DeviceRow";
 import DeviceAccessModal from "./components/DeviceAccessModal";
+import PendingActivationRow from "./components/PendingActivationRow";
 import type { ManagedDevice } from "./components/DeviceRow";
 import { confirmDeleteDevice } from "./lib/confirmDeleteDevice";
-import { fetchManagedDevices, getAccessToken } from "./lib/devicesApi";
+import { fetchManagedDevices, fetchPendingActivations } from "./lib/devicesApi";
+import type { PendingActivation } from "./lib/devicesApi";
 
 export default function DevicesPage() {
 	const user = AuthStore((state) => state.user);
@@ -17,6 +20,7 @@ export default function DevicesPage() {
 	const locations = LocationStore((state) => state.locations);
 
 	const [devices, setDevices] = useState<ManagedDevice[]>([]);
+	const [pending, setPending] = useState<PendingActivation[]>([]);
 	const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 	const [message, setMessage] = useState("");
 
@@ -49,23 +53,32 @@ export default function DevicesPage() {
 		}
 	}, []);
 
+	const loadPending = useCallback(async () => {
+		try {
+			setPending(await fetchPendingActivations());
+		} catch {
+			// non-critical — silently ignore, will retry on next interval
+		}
+	}, []);
+
+	// Initial load + 5s poll for pending activations
 	useEffect(() => {
-		if (user) void loadDevices();
-	}, [user, loadDevices]);
+		if (!user) return;
+		void loadDevices();
+		void loadPending();
+		const interval = setInterval(() => void loadPending(), 5_000);
+		return () => clearInterval(interval);
+	}, [user, loadDevices, loadPending]);
 
 	const handleApprove = async (input: {
-		activationCode: string;
+		activationCode?: string;
+		requestId?: string;
 		locationId: number;
 	}) => {
-		const token = await getAccessToken();
-		const response = await fetch(`${API_BASE_URL}/device-auth/activate/approve`, {
+		const response = await apiFetch("/device-auth/activate/approve", {
 			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${token}`,
-			},
 			body: JSON.stringify({
-				activationCode: input.activationCode,
+				...(input.requestId ? { requestId: input.requestId } : { activationCode: input.activationCode }),
 				locationId: input.locationId,
 			}),
 		});
@@ -73,35 +86,23 @@ export default function DevicesPage() {
 		if (!response.ok) {
 			throw new Error(body.error ?? `Approval failed (${response.status})`);
 		}
-		await loadDevices();
+		await Promise.all([loadDevices(), loadPending()]);
 	};
 
 	const handleGrant = async (deviceId: number, locationId: number) => {
-		const token = await getAccessToken();
-		const response = await fetch(
-			`${API_BASE_URL}/device-auth/devices/${deviceId}/access`,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${token}`,
-				},
-				body: JSON.stringify({ locationId }),
-			},
-		);
+		const response = await apiFetch(`/device-auth/devices/${deviceId}/access`, {
+			method: "POST",
+			body: JSON.stringify({ locationId }),
+		});
 		const body = await response.json().catch(() => ({}));
 		if (!response.ok) throw new Error(body.error ?? "Grant failed");
 		await loadDevices();
 	};
 
 	const handleRevoke = async (deviceId: number, locationId: number) => {
-		const token = await getAccessToken();
-		const response = await fetch(
-			`${API_BASE_URL}/device-auth/devices/${deviceId}/access/${locationId}`,
-			{
-				method: "DELETE",
-				headers: { Authorization: `Bearer ${token}` },
-			},
+		const response = await apiFetch(
+			`/device-auth/devices/${deviceId}/access/${locationId}`,
+			{ method: "DELETE" },
 		);
 		const body = await response.json().catch(() => ({}));
 		if (!response.ok) throw new Error(body.error ?? "Revoke failed");
@@ -142,7 +143,7 @@ export default function DevicesPage() {
 				</div>
 
 				<Button
-					onClick={() => void loadDevices()}
+					onClick={() => void Promise.all([loadDevices(), loadPending()])}
 					disabled={status === "loading"}
 					className="inline-flex items-center gap-2 rounded-full border border-faintWhite px-4 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:text-white/40 w-fit"
 				>
@@ -151,6 +152,35 @@ export default function DevicesPage() {
 				</Button>
 			</div>
 
+			{/* Pending activations */}
+			{pending.length > 0 ? (
+				<section className="flex flex-col gap-4">
+					<div className="flex items-baseline justify-between gap-4">
+						<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+							Waiting for approval
+						</h2>
+						<span className="text-sm text-amber-400/70 tabular-nums">
+							{pending.length} pending
+						</span>
+					</div>
+					<p className="text-sm text-white/45 -mt-2">
+						These devices are requesting access. Approve them and assign a home location.
+					</p>
+					<div className="flex flex-col gap-3">
+						{pending.map((activation) => (
+							<PendingActivationRow
+								key={activation.requestId}
+								activation={activation}
+								onApprove={(requestId, locationId) =>
+									handleApprove({ requestId, locationId })
+								}
+							/>
+						))}
+					</div>
+				</section>
+			) : null}
+
+			{/* Registered devices */}
 			<section className="flex flex-col gap-4">
 				<div className="flex items-baseline justify-between gap-4">
 					<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
@@ -198,7 +228,10 @@ export default function DevicesPage() {
 				) : null}
 			</section>
 
-			<DeviceActivationPanel onApprove={handleApprove} />
+			{/* Manual code entry fallback */}
+			<DeviceActivationPanel
+				onApprove={(input) => handleApprove({ activationCode: input.activationCode, locationId: input.locationId })}
+			/>
 
 			<DeviceAccessModal
 				device={modalDevice}
@@ -207,7 +240,6 @@ export default function DevicesPage() {
 				onGrant={handleGrant}
 				onRevoke={handleRevoke}
 			/>
-
 		</div>
 	);
 }

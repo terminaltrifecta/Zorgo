@@ -124,10 +124,7 @@ export default function Settings() {
     const router = useRouter();
     const { page } = useLocalSearchParams<{ page?: string }>();
 
-    // hide certain pages if the user isn't logged in or hasn't selected a location
-    const sessionUser = SessionStore((state) => state.user);
-    const device = LocationStore((state) => state.device);
-    const supabaseClient = LocationStore((state) => state.supabaseClient);
+    const status = SessionStore((state) => state.status);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
@@ -152,12 +149,11 @@ export default function Settings() {
         <View className="flex flex-row h-full bg-primaryBg">
             <View className="w-1/4 flex flex-col gap-4 bg-darkerBg border border-b-0 border-faintWhite p-3">
                 {SETTINGS_PAGES.map((page) => {
-                    // hide certain pages if the user isn't logged in or hasn't selected a location
                     if (
                         ["preferences", "location", "printer", "reader", "cash"].includes(
                             page.id,
                         ) &&
-                        sessionUser == null
+                        status !== "ready"
                     ) {
                         return null;
                     }

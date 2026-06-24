@@ -3,6 +3,10 @@
     "supabase": {
       "type": "http",
       "url": "https://mcp.supabase.com/mcp"
+    },
+    "plan": {
+      "type": "http",
+      "url": "https://plan.agent-native.com/_agent-native/mcp"
     }
   }
 }

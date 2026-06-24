@@ -125,7 +125,28 @@ export async function getLocationDataByUserId(userId: string, supabaseOverride?:
 }
 
 
-// for websites
+// for websites using site token (franchise_id decoded from JWT)
+export async function getLocationDataByFranchiseId(franchiseId: number, supabaseOverride?: SupabaseClient) {
+	const supabase = supabaseOverride || defaultSupabase;
+
+	const { data: franchiseData, error: franchiseError } = await supabase
+		.from("franchises")
+		.select("*")
+		.eq("franchise_id", franchiseId);
+
+	if (franchiseError) throw franchiseError;
+
+	const { data: locationData, error: locationError } = await supabase
+		.from("locations")
+		.select("*")
+		.eq("franchise_id", franchiseId);
+
+	if (locationError) throw locationError;
+
+	return { franchises: franchiseData, locations: locationData };
+}
+
+// for websites (legacy API key path — kept for backward compat until all sites migrate to site tokens)
 export async function getLocationDataByApiKey(apiKey: string, supabaseOverride?: SupabaseClient) {
 	const supabase = supabaseOverride || defaultSupabase;
 

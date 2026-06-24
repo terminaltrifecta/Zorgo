@@ -17,9 +17,7 @@ export function usePosActivationPolling(
             nextActivation?.status === "approved" ||
             nextActivation?.status === "claimed"
           ) {
-            return SessionStore.getState().start(
-              DeviceStore.getState().device ?? undefined,
-            );
+            return SessionStore.getState().start();
           }
           return undefined;
         })
