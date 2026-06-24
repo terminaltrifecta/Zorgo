@@ -86,8 +86,7 @@ const PaymentStore = create<PaymentState>()(
 			createOrder: async (order: Order, location: Location) => {
 				if (
 					!order?.items?.length ||
-					!location?.location_id ||
-					order?.time_requested === undefined
+					!location?.location_id
 				) {
 					throw new Error("Order, location, and time_requested are required");
 				}
@@ -117,16 +116,16 @@ const PaymentStore = create<PaymentState>()(
 				return data.orderId;
 			},
 
-		createPaymentIntentForOrder: async (
-			orderId: number,
-			tipAmount: number | undefined,
-			deliveryFeeCents?: number,
-		) => {
-			const response = await fetch(`${API_BASE_URL}/create-payment-intent`, {
-				method: "POST",
-				headers: websiteCoreStore.getState().getAuthHeaders(),
-				body: JSON.stringify({ orderId, tipAmount, deliveryFeeCents: deliveryFeeCents || 0 }),
-			});
+			createPaymentIntentForOrder: async (
+				orderId: number,
+				tipAmount: number | undefined,
+				deliveryFeeCents?: number,
+			) => {
+				const response = await fetch(`${API_BASE_URL}/create-payment-intent`, {
+					method: "POST",
+					headers: websiteCoreStore.getState().getAuthHeaders(),
+					body: JSON.stringify({ orderId, tipAmount, deliveryFeeCents: deliveryFeeCents || 0 }),
+				});
 
 				if (!response.ok) {
 					const err = await response.json();
@@ -242,10 +241,10 @@ const PaymentStore = create<PaymentState>()(
 					error: null,
 				});
 
-			const order = CartStore.getState().workingOrder;
-			const location = LocationStore.getState().selectedLocation;
-			const tipAmount = CartStore.getState().selectedTip ?? 0;
-			const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
+				const order = CartStore.getState().workingOrder;
+				const location = LocationStore.getState().selectedLocation;
+				const tipAmount = CartStore.getState().selectedTip ?? 0;
+				const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
 
 				if (!location) {
 					throw new Error("Cannot start checkout without a selected location");
@@ -269,8 +268,8 @@ const PaymentStore = create<PaymentState>()(
 						set({ orderId });
 					}
 
-				const { clientSecret, amount, intentType } =
-					await get().createPaymentIntentForOrder(orderId, tipAmount, deliveryFeeCents);
+					const { clientSecret, amount, intentType } =
+						await get().createPaymentIntentForOrder(orderId, tipAmount, deliveryFeeCents);
 
 					set({
 						clientSecret,
