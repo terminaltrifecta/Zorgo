@@ -2,7 +2,7 @@ import { defineConfig } from "tsup";
 
 export default defineConfig({
 	entry: ["src/server.ts"],
-	format: ["cjs"],
+	format: ["esm"],
 	noExternal: ["@zorgo"],
 	clean: true,
 	outDir: "./dist",
