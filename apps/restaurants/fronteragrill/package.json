@@ -22,7 +22,7 @@
     "@config/eslint-config": "workspace:*",
     "@config/typescript-config": "workspace:*",
     "@heroui/react": "^2.0.0",
-    "@opennextjs/cloudflare": "^1.11.0",
+    "@opennextjs/cloudflare": "1.19.4",
     "@radix-ui/react-select": "^2.2.5",
     "@react-email/components": "0.0.33",
     "@reduxjs/toolkit": "^2.2.7",
@@ -69,6 +69,6 @@
     "supabase": "^2.12.1",
     "tailwindcss": "^3.4.15",
     "typescript": "^5",
-    "wrangler": "^4.34.0"
+    "wrangler": "^4.85.0"
   }
 }
