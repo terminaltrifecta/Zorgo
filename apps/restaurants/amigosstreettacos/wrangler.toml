@@ -21,9 +21,6 @@ NEXT_PUBLIC_BASE_URL = "https://amigosstreettacos.net"
 enabled = true
 invocation_logs = true
 
-[build]
-command = "pnpm --filter ./apps/restaurants/amigosstreettacos exec opennextjs-cloudflare build"
-
 routes = [
   { pattern = "amigosstreettacos.net/*", zone_name = "amigosstreettacos.net" }
 ]
