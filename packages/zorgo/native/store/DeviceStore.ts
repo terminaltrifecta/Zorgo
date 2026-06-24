@@ -7,6 +7,7 @@ import LogStore from "../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import {
 	createActivationRequest,
+	decodeJwtPayload,
 	fetchDeviceToken,
 	fetchRefreshDeviceToken,
 	generateDeviceSecret,
@@ -169,6 +170,7 @@ const useDeviceStore = create<DeviceState>()(
 						refreshToken: storedRefreshToken,
 					});
 					set({ deviceToken: token, deviceRefreshToken: refreshToken });
+					await supabase.auth.setSession({ access_token: token, refresh_token: refreshToken });
 					return true;
 				} catch {
 					set({
@@ -183,15 +185,11 @@ const useDeviceStore = create<DeviceState>()(
 			getToken: async () => {
 				let token = get().deviceToken;
 				if (token) {
-					try {
-						const b64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-						const pad = b64.length % 4 ? "=".repeat(4 - b64.length % 4) : "";
-						const { exp } = JSON.parse(atob(b64 + pad)) as { exp: number };
-						if (exp * 1000 < Date.now() + 60_000) {
-							await get().refreshDeviceToken();
-							token = get().deviceToken;
-						}
-					} catch { /* malformed — gateway will reject if truly invalid */ }
+					const { exp } = decodeJwtPayload(token);
+					if (typeof exp === "number" && exp * 1000 < Date.now() + 60_000) {
+						await get().refreshDeviceToken();
+						token = get().deviceToken;
+					}
 					if (token) return token;
 				}
 				return null;

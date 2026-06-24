@@ -5,6 +5,7 @@ import { supabase } from "../utils/supabase";
 import LogStore from "./LogStore";
 import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
 import { API_BASE_URL } from "../constants";
+import { decodeJwtPayload } from "../utils/authUtils";
 
 interface AuthState {
 	session: Session | null;
@@ -112,12 +113,8 @@ const AuthStore = create<AuthState>()(
 			getToken: async () => {
 				const { dashboardToken } = AuthStore.getState();
 				if (dashboardToken) {
-					try {
-						const b64 = (dashboardToken.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
-						const pad = b64.length % 4 ? "=".repeat(4 - b64.length % 4) : "";
-						const { exp } = JSON.parse(atob(b64 + pad)) as { exp: number };
-						if (exp * 1000 > Date.now() + 60_000) return dashboardToken;
-					} catch {}
+					const { exp } = decodeJwtPayload(dashboardToken);
+					if (typeof exp === "number" && exp * 1000 > Date.now() + 60_000) return dashboardToken;
 				}
 				const { data: { session } } = await supabase.auth.getSession();
 				if (!session?.access_token) return null;

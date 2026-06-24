@@ -146,38 +146,6 @@ export async function getLocationDataByFranchiseId(franchiseId: number, supabase
 	return { franchises: franchiseData, locations: locationData };
 }
 
-// for websites (legacy API key path — kept for backward compat until all sites migrate to site tokens)
-export async function getLocationDataByApiKey(apiKey: string, supabaseOverride?: SupabaseClient) {
-	const supabase = supabaseOverride || defaultSupabase;
-
-	const { data: apiKeyData, error: apiKeyError } = await supabase
-		.from("api_keys")
-		.select("franchise_id")
-		.eq("key_value", apiKey)
-		.single();
-
-	if (apiKeyError) throw apiKeyError;
-
-	const { data: franchiseData, error: franchiseError } = await supabase
-		.from("franchises")
-		.select("*")
-		.eq("franchise_id", apiKeyData.franchise_id);
-
-	if (franchiseError) throw franchiseError;
-
-	const { data: locationData, error: locationError } = await supabase
-		.from("locations")
-		.select("*")
-		.eq("franchise_id", apiKeyData.franchise_id);
-
-	if (locationError) throw locationError;
-
-	return {
-		franchises: franchiseData,
-		locations: locationData,
-	};
-}
-
 export async function updateLocation(
 	updates: Partial<Location>,
 	location: Location,

@@ -18,7 +18,7 @@ export interface PaymentState {
 	orderId: number | null;
 	finalAmount: number | null;
 
-	start: (apiKey: string) => void;
+	start: () => void;
 	createOrder: (
 		order: Order,
 		location: Location,
@@ -65,7 +65,7 @@ const PaymentStore = create<PaymentState>()(
 		(set, get) => ({
 			...initialState,
 
-			start: async (apiKey: string) => {
+			start: async () => {
 				const selectedLocation = LocationStore.getState().selectedLocation;
 				const key = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
 

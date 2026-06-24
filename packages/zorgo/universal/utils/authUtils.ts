@@ -119,6 +119,20 @@ export async function fetchRefreshDeviceToken(input: {
 	return body as { token: string; refreshToken: string };
 }
 
+/**
+ * Decodes a JWT payload without verification.
+ * jose cannot be used here — it resolves to a Node.js bundle that imports `node:buffer`,
+ * which doesn't exist in the React Native (Hermes/JSC) runtime.
+ */
+export function decodeJwtPayload(token: string): Record<string, any> {
+	try {
+		const b64 = (token.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+		return JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, "=")));
+	} catch {
+		return {};
+	}
+}
+
 /** @deprecated Use fetchDeviceToken instead */
 export async function fetchDeviceCredentials(input: {
 	androidId: string;

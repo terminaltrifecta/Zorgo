@@ -6,13 +6,13 @@ import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import {
 	createLocation,
 	deleteLocation,
-	getLocationDataByApiKey,
 	getLocationDataByFranchiseId,
 	getLocationDataByUserId,
 	setForceClose,
 	updateLocation,
 	updateFranchise,
 } from "../utils/locationUtils";
+import { decodeJwtPayload } from "../utils/authUtils";
 
 export type NavScope = "account" | "franchise" | "location";
 
@@ -31,12 +31,10 @@ interface LocationState {
 
 	initialize: ({
 		userId,
-		apiKey,
 		token,
 		locationId,
 	}: {
 		userId?: string;
-		apiKey?: string;
 		token?: string;
 		locationId?: number;
 	}) => Promise<void>;
@@ -77,12 +75,10 @@ export const useLocationStore = create<LocationState>()(
 
 			initialize: async ({
 				userId,
-				apiKey,
 				token,
 				locationId,
 			}: {
 				userId?: string;
-				apiKey?: string;
 				token?: string;
 				locationId?: number;
 			}) => {
@@ -117,12 +113,8 @@ export const useLocationStore = create<LocationState>()(
 					
 				} else if (token) {
 					// Decode JWT payload (base64) to extract franchise_id — no sig verification needed client-side
-					const payload = JSON.parse(atob(token.split(".")[1] ?? ""));
+					const payload = decodeJwtPayload(token);
 					const { locations, franchises } = await getLocationDataByFranchiseId(payload.franchise_ids?.[0]);
-					set({ locations, franchises });
-				} else if (apiKey) {
-					const { locations, franchises } =
-						await getLocationDataByApiKey(apiKey);
 					set({ locations, franchises });
 				} else if (userId) {
 					const { locations, franchises } =

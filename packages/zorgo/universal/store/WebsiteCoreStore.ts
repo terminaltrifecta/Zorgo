@@ -20,7 +20,6 @@ export const SESSION_DATA_KEYS = {
 interface WebsiteCoreState {
 	logLevel: number;
 
-	apiKey?: string;
 	token?: string;
 	config: ZorgoConfig;
 
@@ -36,7 +35,7 @@ interface WebsiteCoreState {
 	setConsent: (granted: boolean) => void;
 
 	mergeSessionData: (partial: Record<string, unknown>) => void;
-	initialize: (params: { apiKey?: string; token?: string; config?: ZorgoConfig }) => void;
+	initialize: (params: { token?: string; config?: ZorgoConfig }) => void;
 }
 
 const websiteCoreStore = create<WebsiteCoreState>()(
@@ -101,11 +100,10 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 				}
 			},
 
-			initialize: ({ apiKey, token, config }: { apiKey?: string; token?: string; config?: ZorgoConfig }) => {
+			initialize: ({ token, config }: { token?: string; config?: ZorgoConfig }) => {
 				const parsedConfig = ZorgoConfigSchema.parse(config || {});
 
 				set({
-					apiKey,
 					token,
 					config: parsedConfig,
 					consentGiven: getCookie("zorgo_consent") === "1",

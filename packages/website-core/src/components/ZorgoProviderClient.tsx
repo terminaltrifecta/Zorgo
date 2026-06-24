@@ -13,6 +13,7 @@ import {
   Platforms,
   calculatePromoDiscount,
 } from "@zorgo/universal";
+import { registerTokenProvider } from "@zorgo/universal/utils/api";
 import type { Promotion } from "@zorgo/universal/interfaces";
 import { useTracking } from "../hooks/useTracking";
 import { CookieConsent } from "./CookieConsent";
@@ -24,11 +25,11 @@ function TrackingWithSearchParams() {
 }
 
 export default function ZorgoProviderClient({
-  apiKey,
+  token,
   configProp,
   children,
 }: {
-  apiKey: string;
+  token: string;
   configProp?: ZorgoConfig;
   children: React.ReactNode;
 }) {
@@ -45,9 +46,10 @@ export default function ZorgoProviderClient({
   }, []);
 
   useEffect(() => {
-    LocationStore.getState().initialize({ apiKey });
-    WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
-  }, [apiKey]);
+    LocationStore.getState().initialize({ token });
+    WebsiteCoreStore.getState().initialize({ token, config: configProp });
+    registerTokenProvider(() => Promise.resolve(WebsiteCoreStore.getState().token ?? null));
+  }, [token]);
 
   useEffect(() => {
     if (franchiseId) setTrackingReady(true);
@@ -71,7 +73,7 @@ export default function ZorgoProviderClient({
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   useEffect(() => {
     if (!selectedLocation) return;
-    PaymentStore.getState().start(apiKey);
+    PaymentStore.getState().start();
   }, [selectedLocation]);
 
   useEffect(() => {
