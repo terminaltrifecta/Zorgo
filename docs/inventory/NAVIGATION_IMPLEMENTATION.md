@@ -13,12 +13,14 @@ Make inventory tracking intuitive under the new nav scopes with **minimal backen
 | **Franchise** | *What is this component and what goes into it?* |
 | **Location** | *What do we have on hand right now?* |
 
-**Location inventory has two operator views** (tabs on one page, not separate sidebar entries):
+**Location inventory is two separate sidebar pages** (not tabs on one page):
 
-1. **Ingredients** — raw catalog stock (`location_ingredients`)
-2. **Batch prep** — prep-ahead component batch stock (`location_components` where `prep_ahead !== false`)
+| Page | Sidebar label | Icon | Route |
+|------|---------------|------|-------|
+| Ingredient stock | **Ingredient Inventory** | `ShelvingUnit` | `/ingredient-inventory` |
+| Batch component stock | **Batch Prep** | `CookingPot` | `/batch-prep` |
 
-Fresh-prep components (`prep_ahead === false`) do **not** appear on Batch prep. Their availability is bounded by ingredient stock; orders deduct ingredients directly.
+Fresh-prep components (`prep_ahead === false`) do **not** appear on Batch Prep. Their availability is bounded by ingredient stock; orders deduct ingredients directly.
 
 ---
 
@@ -31,8 +33,9 @@ These were considered and **explicitly deferred** to avoid holes and extra infra
 - Do **not** change `ComponentRecipeEditor` to pick from the full Zorgo catalog (keep franchise `ingredients` rows as recipe choices).
 - Do **not** change `/inventory/component-ingredients` validation or deduction/forecast/nudging backends.
 - Do **not** add schema migrations.
+- Do **not** use a single tabbed Inventory page or modal `mode` props.
 
-Optional follow-up (out of scope): dismissible banner on Ingredients tab nudging users to link fresh-prep recipe ingredients not yet tracked at this location.
+Optional follow-up (out of scope): dismissible banner on Ingredient Inventory nudging users to link fresh-prep recipe ingredients not yet tracked at this location.
 
 ---
 
@@ -50,7 +53,7 @@ Optional follow-up (out of scope): dismissible banner on Ingredients tab nudging
 - `linkIngredientToLocation` / `InventoryStore.addIngredientToLocation` — link catalog ingredient, start at 0.
 - `trackComponentAtLocation` / `InventoryStore.trackComponentAtLocation` — start tracking a component at a location.
 - `AddIngredientModal`, `IngredientModal` — ingredient link + stock UI.
-- `AddComponentModal`, `ComponentModal` (+ `ComponentStockSection`) — component track + stock UI.
+- `AddComponentModal` — component track picker.
 - `fetchLocationIngredients`, `fetchTrackedComponentIds` — list queries.
 
 **Deduction behavior** (do not change; informs UI filtering)
@@ -70,76 +73,69 @@ Work through these in order. Check off each item before considering the task don
 
 **File:** `apps/zorgo_site/components/sidebar.tsx`
 
-1. Import `ShelvingUnit` from `lucide-react`.
-2. Add a new `menuItems` entry:
-   - `title`: `"Inventory"`
-   - `icon`: `ShelvingUnit` (**required** — do not use `LeafyGreen` or `Package` for this item)
-   - `route`: `"/inventory"`
+1. Import `ShelvingUnit` and `CookingPot` from `lucide-react`.
+2. Add two new `menuItems` entries:
+   - `title`: `"Ingredient Inventory"`, `icon`: `ShelvingUnit`, `route`: `"/ingredient-inventory"`
+   - `title`: `"Batch Prep"`, `icon`: `CookingPot`, `route`: `"/batch-prep"`
 3. Update `sidebarOrganization`:
    - **Franchise:** remove `"Ingredients"`. Keep `"Components"` (definition only). Order suggestion:
      ```
      Locations, Details, Performance, |, Menu, Components, Catering, |, Promotions, Skills, |, Receipts
      ```
-   - **Location:** add `"Inventory"`. Suggestion:
+   - **Location:** add `"Ingredient Inventory"` and `"Batch Prep"`. Suggestion:
      ```
-     Configure Location, Performance, |, Inventory, |, Devices, Tables
+     Configure Location, Performance, |, Ingredient Inventory, Batch Prep, |, Devices, Tables
      ```
-4. Leave legacy `menuItems` entries for `Ingredients` and `Components` in the array if other code imports `menuItems`, but they should **not** appear in either `sidebarOrganization` list. Alternatively remove them from `menuItems` and grep for breakage.
+4. Remove `"Ingredients"` from franchise `sidebarOrganization`. The legacy `menuItems` entry for `Ingredients` (`/ingredients`) can remain for redirect compatibility or be removed after grep — it must **not** appear in franchise nav.
 
-**File:** `apps/zorgo_site/proxy.ts`
+**File:** `apps/zorgo_site/middleware.ts`
 
-5. Add `"/inventory"` to `DASHBOARD_PREFIXES`.
+5. Add `"/ingredient-inventory"` and `"/batch-prep"` to `DASHBOARD_PREFIXES`.
 6. Add redirects for legacy routes (preserve bookmarks):
-   - `/ingredients` → `/inventory` (or `/inventory?tab=ingredients` if using query tabs)
-   - Optionally keep `/components` at franchise scope only; do **not** redirect franchise `/components` to inventory.
+   - `/ingredients` → `/ingredient-inventory`
+   - Do **not** redirect franchise `/components` to batch prep.
 
 **File:** `apps/zorgo_site/components/navbar/navbar.tsx` (if it hides on dashboard routes)
 
-7. Ensure `/inventory` is treated like other dashboard routes if `menuItems` is the source of truth.
+7. Ensure new routes are treated like other dashboard routes if `menuItems` is the source of truth.
 
 ---
 
-### 2. New Inventory page (location scope)
+### 2. Ingredient Inventory page (location scope)
 
-**Create:** `apps/zorgo_site/app/(dashboard)/inventory/page.tsx`
+**Create:** `apps/zorgo_site/app/(dashboard)/ingredient-inventory/page.tsx`
 
-Single page with **two tabs** (use existing dashboard tab patterns if available; otherwise simple button/tab state or `?tab=` query param):
-
-| Tab | Label | Content source |
-|-----|-------|----------------|
-| `ingredients` | Ingredients | Extract/refactor from `apps/zorgo_site/app/(dashboard)/ingredients/page.tsx` |
-| `batch-prep` | Batch prep | Extract/refactor from `apps/zorgo_site/app/(dashboard)/components/page.tsx` with filters below |
-
-**Page header**
-
-- Title: `Inventory` (or tab-specific subtitles)
-- Require `navScope === "location"` and a valid `selectedLocation`. If missing, show the same empty state pattern as current ingredients page: *"Select a location to manage inventory."*
-- When user is in franchise scope and lands on `/inventory`, either redirect to `/locations` or show a prompt to enter a location (match existing app conventions).
-
-**Ingredients tab**
-
-- Move logic from `ingredients/page.tsx` with minimal changes.
+- Move/refactor logic from `apps/zorgo_site/app/(dashboard)/ingredients/page.tsx` with minimal changes.
+- Page title: **Ingredient Inventory**
+- Require a valid `selectedLocation` (`location_id > 0`). If missing, show empty state: *"Select a location to manage ingredient inventory."*
 - Keep **"Link ingredient"** button → `openAddIngredientModal()`.
 - Keep `StockCard` grid + `openIngredientModal`.
-- Copy/description: track raw catalog stock at `{selectedLocation.name}`.
+- Copy: track raw catalog stock at `{selectedLocation.name}`.
 
-**Batch prep tab**
+**File:** `apps/zorgo_site/app/(dashboard)/ingredients/page.tsx`
 
+- Replace with redirect to `/ingredient-inventory`.
+
+---
+
+### 3. Batch Prep page (location scope)
+
+**Create:** `apps/zorgo_site/app/(dashboard)/batch-prep/page.tsx`
+
+- Extract batch-stock grid logic from current `components/page.tsx` (tracked prep-ahead components only).
+- Page title: **Batch Prep**
+- Require valid `selectedLocation`; same empty-state pattern as Ingredient Inventory.
 - Show only components where:
   - `component.prep_ahead !== false`, **and**
   - `trackedIds.has(component.id)` for `selectedLocation.location_id`
-- Primary CTA: **"Track batch"** (or "Track component") → `openAddComponentModal()` with prep-ahead filter (see step 4).
-- `StockCard` for each tracked prep-ahead component → open `ComponentModal` in **stock-only mode** (see step 5).
-- Do **not** show fresh-prep components on this tab.
-- Do **not** show untracked prep-ahead components in the main grid (only in the track picker). Optional: small empty state linking to track button.
-
-**Tab persistence**
-
-- Prefer URL search param `?tab=ingredients|batch-prep` so redirects from `/ingredients` land on the right tab.
+- Primary CTA: **"Track batch"** → `openAddComponentModal({ prepAheadOnly: true })`.
+- `StockCard` for each tracked prep-ahead component → `openComponentStockModal(component)` (see step 5).
+- Do **not** show fresh-prep components on this page.
+- Do **not** show untracked prep-ahead components in the main grid (only in the track picker).
 
 ---
 
-### 3. Franchise Components page (definition only)
+### 4. Franchise Components page (definition only)
 
 **File:** `apps/zorgo_site/app/(dashboard)/components/page.tsx`
 
@@ -148,69 +144,86 @@ Strip all location-stock UI:
 - Remove `fetchTrackedComponentIds`, `trackedIds`, forecast/analytics for stock cards.
 - Remove `StockCard` grid stock display (forecast, `notSetupHint`, etc.).
 - Remove **"Track at location"** button and `openAddComponentModal`.
-- Keep **"Create component"** → `openComponentModal()`.
-- List components grouped by `componentTypes` as today.
-- Clicking a component opens `ComponentModal` in **definition mode** (default).
+- Keep **"Create component"** → `openComponentModal()` (definition modal).
+- List components grouped by `componentTypes` as today (simple list rows or cards without stock).
+- Clicking a component opens the **definition modal** only.
 
 **Copy update**
 
-- Subtitle should describe franchise scope only, e.g. *"Define prep recipes and component types for your menu. Track stock per location under Inventory."*
+- Subtitle: *"Define prep recipes and component types for your menu. Track ingredient stock under Ingredient Inventory and batch stock under Batch Prep."*
 
 **Fresh-prep badge**
 
-- Keep visual hint on list rows if useful (`freshPrep` on `StockCard` or a simple badge) so franchise users understand batch vs fresh-prep without stock numbers.
+- Keep visual hint on list rows if useful so franchise users understand batch vs fresh-prep without stock numbers.
 
 ---
 
-### 4. Filter AddComponentModal for Batch prep
+### 5. Two component modals (no modes)
+
+Split the current combined `ComponentModal` into two independent modals registered in `ModalMounter`.
+
+#### A. `ComponentDefinitionModal` (franchise)
+
+**File:** `apps/zorgo_site/app/(dashboard)/components/components/ComponentDefinitionModal.tsx`
+
+- Refactor from current `ComponentModal.tsx` **definition fields only**:
+  - Name, type, measurement, prep-ahead toggle, `ComponentRecipeEditor`
+- **Remove** `ComponentStockSection`, location delete-tracking (`handleDelete` for `location_components`), and all stock UI.
+- `openComponentModal(component?)` continues to open this modal (backward-compatible helper name).
+
+#### B. `ComponentStockModal` (location / Batch Prep)
+
+**File:** `apps/zorgo_site/app/(dashboard)/batch-prep/components/ComponentStockModal.tsx`  
+(or `apps/zorgo_site/components/inventory/ComponentStockModal.tsx` if shared)
+
+- Extract `ComponentStockSection` from `ComponentModal.tsx` into `apps/zorgo_site/components/inventory/ComponentStockSection.tsx`.
+- New modal wraps `ComponentStockSection` with:
+  - Title: component name (read-only)
+  - `lockLocation={true}` — no multi-location `Select`; always use `LocationStore.selectedLocation`
+  - Delete tracking at current location (move `handleDelete` logic here)
+  - Restock, correction, waste, units, threshold — unchanged behavior
+- `openComponentStockModal(component: Component)` opens this modal from Batch Prep page only.
+
+**File:** `apps/zorgo_site/components/ModalMounter.tsx`
+
+```ts
+COMPONENT_DEFINITION_MODAL: ComponentDefinitionModal,
+COMPONENT_STOCK_MODAL: ComponentStockModal,
+```
+
+- `openComponentModal` → `COMPONENT_DEFINITION_MODAL`
+- `openComponentStockModal` → `COMPONENT_STOCK_MODAL`
+- Delete or gut the old monolithic `ComponentModal.tsx` once both modals exist.
+
+---
+
+### 6. Filter AddComponentModal for Batch Prep
 
 **File:** `apps/zorgo_site/app/(dashboard)/components/components/AddComponentModal.tsx`
 
-1. Accept optional prop or modal-store flag, e.g. `prepAheadOnly?: boolean` (wire through `ModalMounter` / `useModalStore` if that is the existing pattern).
+1. Accept optional prop via modal store: `prepAheadOnly?: boolean`.
 2. When `prepAheadOnly` is true, filter `available` to `components.filter(c => c.prep_ahead !== false && !trackedIds.has(c.id))`.
 3. Update description copy for batch-prep context.
 
 **File:** `apps/zorgo_site/components/ModalMounter.tsx`
 
-4. Pass `prepAheadOnly: true` when opening from Inventory → Batch prep tab.
+4. `openAddComponentModal({ prepAheadOnly?: boolean })` passes flag through modal props.
 
 `trackComponentAtLocation` has no server-side `prep_ahead` guard — **UI must filter** so fresh-prep components are not trackable as batches.
 
 ---
 
-### 5. ComponentModal modes
+### 7. Legacy routes and file cleanup
 
-**File:** `apps/zorgo_site/app/(dashboard)/components/components/ComponentModal.tsx`
-
-Support two modes via modal store payload or prop:
-
-| Mode | Where opened | Show | Hide |
-|------|--------------|------|------|
-| `definition` (default) | Franchise Components | Name, type, measurement, prep-ahead toggle, `ComponentRecipeEditor` | `ComponentStockSection`, delete-location tracking |
-| `stock` | Location Inventory → Batch prep | `ComponentStockSection` only (or stock + read-only name in title) | Definition fields, recipe editor, prep-ahead toggle |
-
-**ComponentStockSection changes**
-
-- Extract to `apps/zorgo_site/components/inventory/ComponentStockSection.tsx` if not already standalone (currently inline in `ComponentModal.tsx`).
-- When opened from location inventory (`stock` mode), **lock** location to `LocationStore.selectedLocation` — remove or disable multi-location `Select` so users cannot manage another location's stock from this context.
-- Reuse existing restock, correction, waste, units, threshold, and delete-tracking behavior unchanged.
-
-**Franchise definition mode**
-
-- `onDelete` for location tracking should not appear (no location stock context).
-- Keep save for component metadata + rely on `ComponentRecipeEditor` for recipe saves.
-
----
-
-### 6. Legacy routes and file cleanup
-
-1. **`ingredients/page.tsx`:** Replace with a redirect to `/inventory?tab=ingredients` (Next.js `redirect()` in server component or client `useEffect` + `router.replace`).
+1. **`ingredients/page.tsx`:** Redirect to `/ingredient-inventory`.
 2. **Do not delete** `ingredients/components/*` — modals stay imported from `ModalMounter`.
-3. Grep for hardcoded `/ingredients` and `/components` links in copy or navigation; update inventory links to `/inventory`.
+3. Grep for hardcoded `/ingredients` links; update to `/ingredient-inventory`.
+4. Update `ComponentRecipeEditor` / fresh-prep copy to reference **Ingredient Inventory** and **Batch Prep** (not a single Inventory page or Ingredients page).
+5. **Do not create** `app/(dashboard)/inventory/` tabbed page.
 
 ---
 
-### 7. Store and scope guards
+### 8. Store and scope guards
 
 **File:** `packages/zorgo/universal/store/LocationStore.ts`
 
@@ -220,10 +233,10 @@ Support two modes via modal store payload or prop:
 
 - No changes required for v1.
 
-**Optional guard**
+**Scope guards**
 
-- On franchise `/components`, ignore `selectedLocation` for stock (already removed in step 3).
-- On `/inventory`, use `selectedLocation` exclusively; do not fall back to another location silently except where existing pages already do for forecast fetch.
+- Franchise `/components`: ignore `selectedLocation` for stock (already removed in step 4).
+- `/ingredient-inventory` and `/batch-prep`: use `selectedLocation` exclusively for data fetch and modals.
 
 ---
 
@@ -232,12 +245,13 @@ Support two modes via modal store payload or prop:
 | Action | Path |
 |--------|------|
 | Edit | `apps/zorgo_site/components/sidebar.tsx` |
-| Edit | `apps/zorgo_site/proxy.ts` |
-| Create | `apps/zorgo_site/app/(dashboard)/inventory/page.tsx` |
-| Create (optional) | `apps/zorgo_site/app/(dashboard)/inventory/components/IngredientsTab.tsx` |
-| Create (optional) | `apps/zorgo_site/app/(dashboard)/inventory/components/BatchPrepTab.tsx` |
+| Edit | `apps/zorgo_site/middleware.ts` |
+| Create | `apps/zorgo_site/app/(dashboard)/ingredient-inventory/page.tsx` |
+| Create | `apps/zorgo_site/app/(dashboard)/batch-prep/page.tsx` |
+| Create | `apps/zorgo_site/app/(dashboard)/batch-prep/components/ComponentStockModal.tsx` |
 | Edit | `apps/zorgo_site/app/(dashboard)/components/page.tsx` |
-| Edit | `apps/zorgo_site/app/(dashboard)/components/components/ComponentModal.tsx` |
+| Create | `apps/zorgo_site/app/(dashboard)/components/components/ComponentDefinitionModal.tsx` |
+| Delete/replace | `apps/zorgo_site/app/(dashboard)/components/components/ComponentModal.tsx` |
 | Extract | `apps/zorgo_site/components/inventory/ComponentStockSection.tsx` |
 | Edit | `apps/zorgo_site/app/(dashboard)/components/components/AddComponentModal.tsx` |
 | Edit | `apps/zorgo_site/components/ModalMounter.tsx` |
@@ -247,11 +261,12 @@ Support two modes via modal store payload or prop:
 
 ## UI / copy guidelines
 
-- **Inventory** sidebar item uses **`ShelvingUnit`** icon from `lucide-react`.
+- **Ingredient Inventory** sidebar item uses **`ShelvingUnit`** from `lucide-react`.
+- **Batch Prep** sidebar item uses **`CookingPot`** from `lucide-react`.
 - **Components** sidebar item keeps **`Package`** at franchise scope.
 - Avoid the word "link" in user-facing batch-prep copy; prefer **"Track batch"** / **"Start tracking"**.
-- Ingredient tab may keep **"Link ingredient"** (existing) or rename to **"Add to inventory"** — either is fine; do not change `linkIngredientToLocation` behavior.
-- Fresh-prep components: explain on franchise Components that stock is managed via **Inventory → Ingredients**, not Batch prep.
+- Ingredient page may keep **"Link ingredient"** (existing) or rename to **"Add to inventory"** — either is fine; do not change `linkIngredientToLocation` behavior.
+- Fresh-prep components: explain on franchise Components that stock is managed via **Ingredient Inventory**, not Batch Prep.
 
 ---
 
@@ -259,30 +274,30 @@ Support two modes via modal store payload or prop:
 
 ### Navigation
 
-- [ ] Account scope: Franchises, Sales visible; no Inventory.
-- [ ] Franchise scope: Components visible; no Ingredients; no Inventory.
-- [ ] Location scope: **Inventory** visible with `ShelvingUnit` icon; Components not in sidebar.
-- [ ] `/ingredients` redirects to `/inventory?tab=ingredients`.
+- [ ] Account scope: Franchises, Sales visible; no Ingredient Inventory or Batch Prep.
+- [ ] Franchise scope: Components visible; no Ingredients; no location inventory pages.
+- [ ] Location scope: **Ingredient Inventory** (`ShelvingUnit`) and **Batch Prep** (`CookingPot`) visible; Components not in sidebar.
+- [ ] `/ingredients` redirects to `/ingredient-inventory`.
 
 ### Franchise Components
 
-- [ ] Create/edit component, toggle prep-ahead, edit recipe — works.
+- [ ] Create/edit component, toggle prep-ahead, edit recipe — works via definition modal.
 - [ ] No stock cards, no forecast, no "Track at location" on page.
-- [ ] Opening component modal shows definition fields, not stock section.
+- [ ] Opening component opens definition modal only (no stock section).
 
-### Inventory → Ingredients
+### Ingredient Inventory
 
 - [ ] Link ingredient from catalog; starts at 0; modal restock works.
 - [ ] Forecast and stock cards behave as before.
 - [ ] Delete tracking at location works.
 
-### Inventory → Batch prep
+### Batch Prep
 
 - [ ] Only prep-ahead + tracked components listed.
 - [ ] Fresh-prep components never appear.
 - [ ] Track batch opens picker with only untracked prep-ahead components.
-- [ ] Component modal in stock mode: restock, correction, units, thresholds work.
-- [ ] Location locked to current location in stock mode.
+- [ ] Component stock modal: restock, correction, units, thresholds work.
+- [ ] Location locked to current location in stock modal.
 
 ### Orders (smoke)
 
@@ -298,18 +313,18 @@ Support two modes via modal store payload or prop:
 flowchart TB
     subgraph franchise [Franchise scope]
         FC[Components page]
-        FC --> Def[Definition modal]
+        FC --> Def[ComponentDefinitionModal]
         Def --> Recipe[ComponentRecipeEditor]
     end
 
     subgraph location [Location scope]
-        INV[Inventory page - ShelvingUnit icon]
-        INV --> Tab1[Ingredients tab]
-        INV --> Tab2[Batch prep tab]
-        Tab1 --> AIM[AddIngredientModal]
-        Tab1 --> IM[IngredientModal]
-        Tab2 --> ACM[AddComponentModal prepAheadOnly]
-        Tab2 --> CM[ComponentModal stock mode]
+        II[Ingredient Inventory - ShelvingUnit]
+        BP[Batch Prep - CookingPot]
+        II --> AIM[AddIngredientModal]
+        II --> IM[IngredientModal]
+        BP --> ACM[AddComponentModal prepAheadOnly]
+        BP --> CSM[ComponentStockModal]
+        CSM --> CSS[ComponentStockSection lockLocation]
     end
 
     subgraph data [Data layer - unchanged]
@@ -318,8 +333,8 @@ flowchart TB
         CI[component_ingredients]
     end
 
-    Tab1 --> LI
-    Tab2 --> LC
+    II --> LI
+    BP --> LC
     Recipe --> CI
 ```
 
@@ -327,8 +342,8 @@ flowchart TB
 
 ## Success criteria
 
-1. Inventory operations live under **location scope** only, in one **Inventory** page with two tabs.
-2. Component **definitions** live under **franchise scope** only, with no stock UI.
-3. No backend/schema changes; existing link, track, transaction, and forecast APIs unchanged.
-4. Sidebar **Inventory** entry uses **`ShelvingUnit`** from `lucide-react`.
-5. Batch prep tab only surfaces prep-ahead tracked components; fresh-prep inventory path is Ingredients tab only.
+1. Location inventory operations live under **two separate pages**: Ingredient Inventory and Batch Prep.
+2. Component **definitions** live under **franchise scope** only, with no stock UI on the Components page.
+3. **Two separate modals** for component definition vs component stock — no `mode` prop switching.
+4. No backend/schema changes; existing link, track, transaction, and forecast APIs unchanged.
+5. Batch Prep only surfaces prep-ahead tracked components; fresh-prep inventory path is Ingredient Inventory only.
