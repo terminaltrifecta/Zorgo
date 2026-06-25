@@ -8,6 +8,7 @@ import { supabase } from '@zorgo/universal/utils/supabase';
 import OrderStore from '@zorgo/universal/store/OrderStore';
 import LocationStore from '@zorgo/universal/store/LocationStore';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
+import useTableStore from '@zorgo/universal/store/TableStore';
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import { Platforms } from '@zorgo/universal/interfaces';
 import type { DeviceRecord } from '@zorgo/universal/interfaces';
@@ -31,6 +32,7 @@ export function useKdsRuntimeStores(
 				user: user ?? undefined,
 			});
 			await useInventoryStore.getState().loadComponents();
+			await useTableStore.getState().initialize();
 		})();
 
 		return () => {

@@ -27,6 +27,8 @@ import {
   type CardMotionState,
 } from '@/lib/kdsMotion';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
+import useTableStore from '@zorgo/universal/store/TableStore';
+import { getTableDisplay } from '@zorgo/universal/utils/orderUtils';
 
 const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: 'Delivery' };
 const AGING_MIN = 10;
@@ -235,6 +237,9 @@ export default function OrderCard({
   const inventoryComponents = useInventoryStore((state) => state.components);
   const itemComponents = useInventoryStore((state) => state.itemComponents);
 
+  const tables = useTableStore((s) => s.tables);
+  const tableDisplay = getTableDisplay(order.table_number, tables);
+
   const minutesPast = parseInt(elapsed.split(':')[0]);
   const tier = ageTier(minutesPast);
   const allItems = order.items || [];
@@ -297,8 +302,8 @@ export default function OrderCard({
                 <h3 className="font-semibold text-lg leading-tight text-white truncate" title={fullName}>
                   {truncateName(fullName)}
                 </h3>
-                <p className="text-xs uppercase tracking-widest text-white/50 mt-1">
-                  {orderTypeMap[order.type_id]}
+                <p className="text-xs uppercase tracking-widest text-white/50 mt-1 truncate">
+                  {orderTypeMap[order.type_id]}{tableDisplay ? ` · Table ${tableDisplay}` : ''}
                 </p>
               </div>
               {voided ? (
