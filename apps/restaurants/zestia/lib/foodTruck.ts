@@ -128,7 +128,7 @@ export const foodTruckInfo: FoodTruckInfo = {
         },
         {
             item: "Bowls",
-            description: "Craving more than just gyros? Upgrade the food truck to include custom bowls alongside gyros! Includes a base of rice pilaf, and choice of chickpeas, tomatoes, sliced purple onion, feta, YCG and our Freaky Greeky sauce. .",
+            description: "Craving more than just gyros? Upgrade the food truck to include custom bowls alongside gyros! Includes a base of rice pilaf, and choice of chickpeas, tomatoes, sliced purple onion, feta, YCG and our Freaky Greeky sauce.",
             pricePerPerson: 300
 
         }
