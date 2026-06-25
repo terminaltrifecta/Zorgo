@@ -10,13 +10,22 @@ import {
 	LocationStore,
 	fetchTrackedComponentIds,
 } from "@zorgo/universal";
-import { Plus } from "lucide-react";
+import { Button } from "@headlessui/react";
+import { CookingPot, Plus } from "lucide-react";
 import { StockCard } from "@/components/inventory/StockCard";
 
 function isValidLocation(
 	location: { location_id: number; name?: string } | null | undefined,
 ): location is { location_id: number; name: string } {
 	return location != null && location.location_id > 0;
+}
+
+function PageShell({ children }: { children: React.ReactNode }) {
+	return (
+		<div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
+			{children}
+		</div>
+	);
 }
 
 export default function BatchPrepPage() {
@@ -79,45 +88,55 @@ export default function BatchPrepPage() {
 
 	if (!isValidLocation(selectedLocation)) {
 		return (
-			<div className="mx-auto w-full h-full min-h-screen p-8">
-				<div className="text-4xl font-black text-white">Batch Prep</div>
-				<p className="mt-4 text-sm text-white/60 max-w-xl">
-					Select a location to manage batch prep stock.
-				</p>
-			</div>
+			<PageShell>
+				<div className="flex flex-col gap-2">
+					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
+						<CookingPot className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
+						Batch Prep
+					</div>
+					<div className="text-white/60">Select a location to manage batch prep stock.</div>
+				</div>
+			</PageShell>
 		);
 	}
 
 	if (!componentsLoaded) {
-		return <div className="p-8 text-white/60">Loading...</div>;
+		return (
+			<PageShell>
+				<p className="text-white/60">Loading...</p>
+			</PageShell>
+		);
 	}
 
 	return (
-		<div className="mx-auto w-full h-full min-h-screen p-8 flex flex-col gap-8">
+		<PageShell>
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
-				<div>
-					<div className="text-4xl font-black text-white">Batch Prep</div>
-					<p className="mt-2 text-sm text-white/60 max-w-xl">
+				<div className="flex flex-col gap-2">
+					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
+						<CookingPot className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
+						Batch Prep
+					</div>
+					<div className="text-white/60">
 						Track prep-ahead component batches at {selectedLocation.name}.
-					</p>
+					</div>
 				</div>
-				<button
-					type="button"
+
+				<Button
 					onClick={() => openAddComponentModal({ prepAheadOnly: true })}
-					className="inline-flex items-center gap-2 self-start rounded-xl bg-white px-4 py-3 text-sm font-semibold text-primaryBg hover:bg-faintWhite transition"
+					className="flex justify-center items-center gap-2 self-start rounded-full bg-white text-primaryBg px-5 py-3 font-semibold shadow-lg transition-all hover:opacity-90"
 				>
-					Track batch
-					<Plus className="h-4 w-4" strokeWidth={3} />
-				</button>
+					<Plus strokeWidth={3} className="h-5 w-5" />
+					<div>Track batch</div>
+				</Button>
 			</div>
 
 			{batchComponents.length === 0 ? (
-				<div className="py-12 text-center text-white/60">
+				<div className="rounded-xl border border-faintWhite bg-darkerBg/60 p-5 text-white/60">
 					No batch prep tracked at {selectedLocation.name} yet. Use &quot;Track
 					batch&quot; to start tracking prep-ahead components.
 				</div>
 			) : (
-				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+				<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 					{batchComponents.map((component) => {
 						const f = forecastByName.get(component.name);
 						return (
@@ -132,6 +151,6 @@ export default function BatchPrepPage() {
 					})}
 				</div>
 			)}
-		</div>
+		</PageShell>
 	);
 }
