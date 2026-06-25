@@ -29,6 +29,7 @@ app.all("/metrics", forward("main"));
 app.all("/s/*", forward("main"));
 app.all("/catering", forward("main"));
 app.all("/contact", forward("main"));
+app.all("/contact/*", forward("main"));
 app.all("/device-auth/activate/request", forward("main"));
 app.all("/device-auth/activate/status/*", forward("main"));
 app.all("/test-service", forward("main"));
