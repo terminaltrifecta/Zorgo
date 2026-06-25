@@ -51,7 +51,11 @@
       "Bash(sed -i '/^\\\\/\\\\/ known base item$/,/^$/{/^\\\\/\\\\/ known base item$/d; /^$/d}' /home/casey/Documents/GitHub/Zorgo/apps/restaurants/zestia/app/catering/page.tsx)",
       "Bash(awk 'NR<=5 || /438/{print NR\": \"$0}')",
       "Bash(git *)",
-      "mcp__supabase__get_logs"
+      "mcp__supabase__get_logs",
+      "Bash(npx turbo *)",
+      "Bash(echo \"sales EXIT=$?\")",
+      "WebFetch(domain:juancrg90.me)",
+      "WebFetch(domain:developers.google.com)"
     ],
     "deny": []
   },

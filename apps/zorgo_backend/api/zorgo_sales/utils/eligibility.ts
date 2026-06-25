@@ -29,5 +29,14 @@ ${reviews || "  none"}
 - RISK: anything likely to kill the deal (recent ownership change, closure rumors, difficult-owner reputation, lawsuits).
 - CONFIDENCE: rate each major claim high/medium/low and list what the salesperson should verify in person.
 
-Be direct and specific. Every recommendation must tie to a concrete fact you found, not generic sales advice. Score the overall opportunity 1-100 (1 = impossible sell, 100 = lowest-hanging fruit).`;
+--- SCORING FACTORS (rate each 1–5 with concrete evidence) ---
+Do NOT output an overall score — it is computed deterministically from these ratings. Be discriminating: use the full 1–5 range and never default to the middle. Rate 1 when you have no supporting evidence. Higher always means easier to convert.
+- DECISION-MAKER ACCESS & RAPPORT: can we reach the real decision-maker, AND how well can our team personally connect with and win them over? 5 = owner-operated, on-site, reachable, and highly relatable to us (shared background, founder-to-founder, cultural common ground we can authentically lean into); 1 = absentee/corporate, gatekept, or someone we'd struggle to build rapport with.
+- SWITCHING INCENTIVE: 5 = expensive locked-in provider with large quantifiable savings; 1 = already cheap or no clear savings.
+- OPERATIONAL PAIN: 5 = severe, repeated, recent review-evidenced problems Zorgo fixes; 1 = none found.
+- DIGITAL GAP: 5 = major missing/weak online ordering, website, or kiosk we directly fill; 1 = already strong digital setup.
+- BUSINESS-SIZE FIT: 5 = single/few locations with healthy volume that can afford Zorgo and decide fast; 1 = too tiny to afford or too large/corporate.
+- CONTRACT FREEDOM: 5 = month-to-month or no contract; 1 = mid long-term contract or expensive owned hardware.
+
+Be direct and specific. Every recommendation and rating must tie to a concrete fact you found, not generic sales advice.`;
 }

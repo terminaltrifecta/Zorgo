@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
-import { FranchiseEligibilitySchema, type FranchiseEligibility, getFranchiseRequests } from "../utils/salesUtils";
+import { FranchiseEligibilitySchema, computeScore, type FranchiseEligibility, getFranchiseRequests } from "../utils/salesUtils";
 import { getAuthHeaders } from "../utils/misc";
 import { SALES_API_URL } from "../constants";
 
@@ -55,7 +55,9 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 
 					const json = await res.json();
 					const { id, ...rest } = json;
-					const eligibility = FranchiseEligibilitySchema.parse(rest);
+					// parse() strips the computed score (not part of the LLM schema), so re-derive it from factors.
+					const parsed = FranchiseEligibilitySchema.parse(rest);
+					const eligibility: FranchiseEligibility = { ...parsed, score: computeScore(parsed.factors) };
 
 					set((state) => {
 						state.records[place_id] = {

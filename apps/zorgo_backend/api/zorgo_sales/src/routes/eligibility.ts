@@ -1,7 +1,7 @@
 import { Router } from "express";
 import z from "zod";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { FranchiseEligibilitySchema } from "@zorgo/universal/utils/salesUtils";
+import { FranchiseEligibilitySchema, computeScore } from "@zorgo/universal/utils/salesUtils";
 import { generateText, Output, stepCountIs } from "ai";
 import { getPlaceDetails } from "../../utils/places";
 import { buildPrompt } from "../../utils/eligibility";
@@ -40,18 +40,24 @@ eligibilityRouter.post("/", async (req, res) => {
 
 		console.log("[ELIGIBILITY] Research and structuring complete:", output);
 
+		const score = computeScore(output.factors);
+		const record = { ...output, score };
+
 		const { data: row } = await supabase
 			.schema("acquisition")
 			.from("franchise_eligibility_queries")
 			.insert({
-				franchise_name: output.owner?.name ?? place.name,
-				eligibility: output.score,
-				metadata: output,
+				// The restaurant/franchise name belongs here; the owner's name lives in
+				// metadata.owner.name. (Previously this stored the owner, leaving the
+				// restaurant name with nowhere to render from on reload.)
+				franchise_name: place.name,
+				eligibility: score,
+				metadata: record,
 			})
 			.select("id")
 			.single();
 
-		res.json({ id: row?.id, ...output });
+		res.json({ id: row?.id, ...record });
 	} catch (err: any) {
 		const status = err?.statusCode ?? err?.lastError?.statusCode ?? 500;
 		const isQuota = status === 429;

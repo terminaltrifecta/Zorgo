@@ -42,6 +42,13 @@ export function PlacesAutocomplete({
                 includedPrimaryTypes: ["restaurant", "food"],
             });
 
+            // The input is in a closed Shadow DOM and can't be reached, but the host
+            // <gmp-place-autocomplete> element is styleable like any element. border-radius
+            // rounds its background and border on its own — no overflow-hidden, which would
+            // clip the predictions dropdown that renders inside this element.
+            element.className =
+                "block w-full rounded-2xl border border-white/15 bg-lighterBg transition-colors focus-within:border-white/30";
+
             container.appendChild(element);
 
             element.addEventListener("gmp-select", async (event: Event) => {
@@ -64,18 +71,7 @@ export function PlacesAutocomplete({
         };
     }, []);
 
-    return (
-        <div
-            ref={containerRef}
-            style={{
-                "--gmp-input-background-color": "#32323C",
-                "--gmp-input-text-color": "#ffffff",
-                "--gmp-input-placeholder-text-color": "rgba(255,255,255,0.3)",
-                "--gmp-input-border-color": "rgba(255,255,255,0.1)",
-                "--gmp-input-border-radius": "0.75rem",
-                "--gmp-input-padding": "0.875rem 1rem",
-                "--gmp-input-font-size": "0.875rem",
-            } as React.CSSProperties}
-        />
-    );
+    // Styling is applied to the host <gmp-place-autocomplete> element in the effect
+    // above (its input lives in a closed Shadow DOM and can't be styled from here).
+    return <div ref={containerRef} className="w-full" />;
 }

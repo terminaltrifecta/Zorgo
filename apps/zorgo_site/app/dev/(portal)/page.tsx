@@ -103,7 +103,7 @@ function SearchView({
     const recentList: SalesRecord[] = Object.values(records);
 
     return (
-        <div className="flex flex-col gap-10">
+        <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-3">
                     <TrendingUp className="w-7 h-7 text-white/60" />
@@ -137,7 +137,9 @@ function SearchView({
                             >
                                 <div className="flex flex-col items-start gap-0.5">
                                     <span className="text-white text-sm font-medium">{r.name}</span>
-                                    <span className="text-white/40 text-xs">{r.address}</span>
+                                    {r.owner?.name && r.owner.name !== r.name && (
+                                        <span className="text-white/40 text-xs">{r.owner.name}</span>
+                                    )}
                                 </div>
                                 <div className="flex items-center gap-2 flex-shrink-0">
                                     <span
@@ -296,8 +298,15 @@ function TableView({
                                         onClick={() => onSelect(r.place_id)}
                                         className={`cursor-pointer hover:bg-white/5 transition-colors ${i !== visible.length - 1 ? "border-b border-white/10" : ""}`}
                                     >
-                                        <td className="px-5 py-4 text-white font-medium">
-                                            {r.name || <span className="text-white/30">—</span>}
+                                        <td className="px-5 py-4">
+                                            <div className="flex flex-col gap-0.5">
+                                                <span className="text-white font-medium">
+                                                    {r.name || <span className="text-white/30">—</span>}
+                                                </span>
+                                                {r.owner?.name && r.owner.name !== r.name && (
+                                                    <span className="text-white/40 text-xs">{r.owner.name}</span>
+                                                )}
+                                            </div>
                                         </td>
                                         <td className="px-5 py-4 text-right">
                                             <span
