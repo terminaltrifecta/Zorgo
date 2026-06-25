@@ -77,7 +77,7 @@ function NewFoodTruckForm() {
 
     if (sent) {
         return (
-            <div className="w-[90vw] mx-auto bg-white rounded-xl border border-stone-200 p-10 text-center space-y-4">
+            <div className="w-full mx-auto bg-white rounded-xl border border-stone-200 p-10 text-center space-y-4">
                 <h3 className="text-2xl font-extrabold text-stone-800">We got your request!</h3>
                 <p className="text-stone-500 max-w-md mx-auto">
                     Thanks, {submittedName}! We'll review your quote and get back to you at{" "}

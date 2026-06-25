@@ -1,3 +1,5 @@
+// !!! TODO: ZOR-272
+
 export interface FoodTruckInfo {
     meta: {
         serviceFee: number; // percent of subtotal
