@@ -5,8 +5,7 @@ import { Button } from "@headlessui/react";
 import { LocationStore, InventoryStore } from "@zorgo";
 import type { ForecastItem } from "@zorgo";
 import { Plus } from "lucide-react";
-import { StatusBadge } from "./StatusBadge";
-import { formatHours, formatQuantity } from "./utils";
+import { formatQuantity, formatRunoutSubtext } from "./utils";
 
 interface Props {
 	name: string;
@@ -19,6 +18,18 @@ interface Props {
 
 const cardClassName =
 	"flex w-full flex-col gap-2 rounded-2xl bg-lighterBg border-2 border-transparent p-5 sm:p-6 transition-[border-color,transform] hover:border-faintWhite hover:-translate-y-[2px] text-left text-white";
+
+function subtextClassName(forecast: ForecastItem, noUsageData: boolean): string {
+	if (noUsageData) return "text-sm text-white/50";
+	switch (forecast.status) {
+		case "red":
+			return "text-sm text-red-400";
+		case "yellow":
+			return "text-sm text-amber-400";
+		case "green":
+			return "text-sm text-emerald-400";
+	}
+}
 
 export function StockCard({
 	name,
@@ -96,16 +107,15 @@ export function StockCard({
 					<div className="text-lg sm:text-xl capitalize text-ellipsis line-clamp-2 lg:line-clamp-1 min-w-0">
 						{name}
 					</div>
-					<div className="flex items-center gap-1.5 shrink-0">
-						{forecast && lowConfidence && (
-							<span
-								className="h-2 w-2 rounded-full bg-amber-500 shrink-0"
-								title="Estimates are still learning — recent corrections will improve accuracy"
-								aria-label="Low confidence"
-							/>
-						)}
-						{forecast && <StatusBadge status={forecast.status} />}
-					</div>
+					{/* Per-item low-confidence dot — disabled; page subtitle explains estimates instead.
+					{forecast && lowConfidence && (
+						<span
+							className="mt-2 h-2 w-2 rounded-full bg-amber-500 shrink-0"
+							title="Estimates are still learning — recent corrections will improve accuracy"
+							aria-label="Low confidence"
+						/>
+					)}
+					*/}
 				</div>
 
 				{forecast ? (
@@ -113,14 +123,17 @@ export function StockCard({
 						<div className="text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight leading-tight">
 							{formatQuantity(stock, unit, gpu)}
 						</div>
-						<div className="text-white opacity-50 text-sm">
-							{forecast.hoursUntilEmpty != null
-								? `${formatHours(forecast.hoursUntilEmpty)} left`
-								: "No usage data yet"}
+						<div
+							className={subtextClassName(
+								forecast,
+								forecast.hoursUntilEmpty == null,
+							)}
+						>
+							{formatRunoutSubtext(forecast.hoursUntilEmpty)}
 						</div>
 					</div>
 				) : (
-					<div className="text-white opacity-50 text-sm">{notSetupHint}</div>
+					<div className="text-sm text-white/50">{notSetupHint}</div>
 				)}
 			</Button>
 
