@@ -15,7 +15,8 @@ import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { BlastModal } from "@/app/(dashboard)/promotions/components/BlastModal";
 import { PromoMessageModal } from "@/app/(dashboard)/promotions/components/PromoMessageModal";
-import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { ComponentDefinitionModal } from "@/app/(dashboard)/components/components/ComponentDefinitionModal";
+import { ComponentStockModal } from "@/app/(dashboard)/batch-prep/components/ComponentStockModal";
 import { AddComponentModal } from "@/app/(dashboard)/components/components/AddComponentModal";
 import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
 import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
@@ -51,7 +52,8 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     PROMOTION_MODAL: PromotionModal,
     BLAST_MODAL: BlastModal,
     PROMO_MESSAGE_MODAL: PromoMessageModal,
-    COMPONENT_MODAL: ComponentModal,
+    COMPONENT_DEFINITION_MODAL: ComponentDefinitionModal,
+    COMPONENT_STOCK_MODAL: ComponentStockModal,
     ADD_COMPONENT_MODAL: AddComponentModal,
     INGREDIENT_MODAL: IngredientModal,
     ADD_INGREDIENT_MODAL: AddIngredientModal,
@@ -124,7 +126,14 @@ export function openPromoMessageModal(message: MessageResult) {
 
 export function openComponentModal(component?: Component) {
     useModalStore.getState().openModal({
-        type: "COMPONENT_MODAL",
+        type: "COMPONENT_DEFINITION_MODAL",
+        props: { component },
+    });
+}
+
+export function openComponentStockModal(component: Component) {
+    useModalStore.getState().openModal({
+        type: "COMPONENT_STOCK_MODAL",
         props: { component },
     });
 }
@@ -143,10 +152,10 @@ export function openAddIngredientModal() {
 	});
 }
 
-export function openAddComponentModal() {
+export function openAddComponentModal(opts?: { prepAheadOnly?: boolean }) {
 	useModalStore.getState().openModal({
 		type: "ADD_COMPONENT_MODAL",
-		props: {},
+		props: opts ?? {},
 	});
 }
 

@@ -24,6 +24,8 @@ const DASHBOARD_PREFIXES = [
 	"/franchise",
 	"/receipts",
 	"/ingredients",
+	"/ingredient-inventory",
+	"/batch-prep",
 	"/catering",
 	"/sales",
 ];
@@ -78,6 +80,13 @@ export default async function middleware(request: NextRequest) {
 	if (isLogin && user) {
 		const url = request.nextUrl.clone();
 		url.pathname = "/dashboard";
+		return NextResponse.redirect(url);
+	}
+
+	if (pathname === "/ingredients") {
+		const url = request.nextUrl.clone();
+		url.pathname = "/ingredient-inventory";
+		url.search = request.nextUrl.search;
 		return NextResponse.redirect(url);
 	}
 

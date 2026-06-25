@@ -171,7 +171,7 @@ export function ComponentRecipeEditor({ componentId, componentName, franchiseId 
 						</SelectContent>
 					</Select>
 				) : (
-					<p className="text-xs text-white/40">Link ingredients on the Ingredients page first.</p>
+					<p className="text-xs text-white/40">Link ingredients on the Ingredient Inventory page first.</p>
 				)}
 			</div>
 
