@@ -100,6 +100,15 @@ export default function Header() {
                     */}
 
 
+                    <Button
+
+                        text="New catering"
+                        url="/catering/"
+                        variant="outline"
+                        size="sm"
+                    />
+
+
                     {locationOpen && (
                         <LocationSelectionPopup
                             locations={locations}

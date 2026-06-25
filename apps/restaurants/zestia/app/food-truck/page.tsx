@@ -247,19 +247,18 @@ export default function FoodTruck() {
                     header="By default, our truck includes"
                     items={[
                         {
-                            itemHeader: "Gyro Bar",
+                            itemHeader: "Gyros",
                             itemDescription:
                                 `Hand-cut meat wrapped in hand-pressed golden pita,
                                 topped with vegetables and house-made YCG.`
                         },
                         {
-                            itemHeader: "Add-ons",
+                            itemHeader: "Service",
                             itemDescription:
-                                `Hand-cut meat wrapped in hand-pressed golden pita,
-                                topped with vegetables and house-made YCG.`
+                                `Three hours of delicious service. Enough time to feed everyone in the crowd!`
                         },
                         {
-                            itemHeader: "Utensils",
+                            itemHeader: "French Fries",
                             itemDescription:
                                 `Crispy, golden, and crunchy. No Greek meal is
                                  complete without them.`
