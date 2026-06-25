@@ -6,7 +6,7 @@ import { CartStore, WebsiteCoreStore } from "@zorgo/universal/store";
 import { calculateOrderTotal, calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 
 export function useCart() {
-	const apiKey = WebsiteCoreStore((state) => state.apiKey);
+	const apiKey = WebsiteCoreStore((state) => state.token);
 	const workingOrder = CartStore((state) => state.workingOrder);
 	const store = CartStore.getState();
 

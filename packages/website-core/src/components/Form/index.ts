@@ -22,6 +22,8 @@ export { default as DateField } from "./fields/DateField"
 export { default as DiscreteNumberField } from "./fields/DiscreteNumberField"
 export { default as SliderField } from "./fields/SliderField"
 export { default as CheckboxField } from "./fields/CheckboxField"
+export { default as FieldLabel } from "./fields/FieldLabel"
+export { default as IncrementField } from "./fields/Increment"
 
 // composites - groups of different fields to form a single field
 export { default as NameFields } from "./composites/NameFields"
