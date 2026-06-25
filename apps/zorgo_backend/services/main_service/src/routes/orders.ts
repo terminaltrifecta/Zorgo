@@ -355,6 +355,39 @@ app.post("/:orderId/void", async (c) => {
 	return c.json({ success: true });
 });
 
+app.post("/:orderId/kitchenComplete", async (c) => {
+	const auth = c.get("auth");
+	if (auth?.type !== "device") return c.json({ error: "Device authentication required" }, 403);
+
+	const orderId = parseOrderId(c.req.param("orderId"));
+	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
+
+	const existingOrder = await fetchOrder(orderId);
+	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
+	if (!auth.locationIds.includes(existingOrder.location_id)) {
+		return c.json({ error: "Unauthorized" }, 403);
+	}
+
+	const { KITCHEN_DONE, COMPLETED, CANCELLED } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
+	const currentStatus = existingOrder.order_status;
+
+	if (currentStatus === KITCHEN_DONE || currentStatus === COMPLETED) {
+		return c.json({ ok: true, status: currentStatus });
+	}
+
+	if (currentStatus === CANCELLED) {
+		return c.json({ ok: false, status: currentStatus, error: "stale_device_state" }, 409);
+	}
+
+	await supabase
+		.from("orders")
+		.update({ order_status: KITCHEN_DONE })
+		.eq("order_id", orderId)
+		.throwOnError();
+
+	return c.json({ ok: true, previousStatus: currentStatus, status: KITCHEN_DONE });
+});
+
 app.post("/:orderId/confirm", async (c) => {
 	const auth = c.get("auth");
 	if (auth?.type !== "device") return c.json({ error: "POS authentication required" }, 403);

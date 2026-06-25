@@ -123,7 +123,7 @@ export default function KdsBoard() {
 	const focusedRef = useRef<{ id: number; disarm: () => void } | null>(null);
 
 	const handleRemoveOrder = (orderId: number) => {
-		void useOrderStore.getState().bumpKitchenOrder(orderId);
+		void useOrderStore.getState().markKitchenComplete(orderId);
 		setShowToast(true);
 		setTimeout(() => setShowToast(false), 2000);
 	};

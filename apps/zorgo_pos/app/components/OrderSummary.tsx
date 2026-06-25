@@ -18,6 +18,7 @@ import { format, addMinutes, isToday } from "date-fns";
 import {
 	isOrderCancelled,
 	isOrderCompleted,
+	isOrderKitchenDone,
 	isOrderPaid,
 } from "../hooks/useOrderFilters";
 import { twMerge } from "tailwind-merge";
@@ -263,6 +264,7 @@ const OrderSummary = ({
 }) => {
 	const completed = isOrderCompleted(order);
 	const cancelled = isOrderCancelled(order);
+	const kitchenDone = isOrderKitchenDone(order);
 	const items = order?.items ?? [];
 
 	return (
@@ -271,6 +273,8 @@ const OrderSummary = ({
 				"bg-darkerBg rounded-2xl overflow-hidden border-2 grow-0 shrink h-full w-full",
 				cancelled
 					? "border-red-500/20 opacity-50"
+					: kitchenDone
+					? "border-green-500/40"
 					: "border-[rgba(255,255,255,0.25)]",
 			)}
 			style={{
