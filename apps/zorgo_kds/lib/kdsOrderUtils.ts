@@ -1,6 +1,6 @@
 import type { Order, OrderItem } from '@zorgo';
 import type { ItemCompletionMap } from '@/lib/kdsComponents';
-import type { OrderModificationHighlight } from '@/lib/useKdsModificationHighlights';
+import type { OrderModificationHighlight } from '@/hooks/useKdsModificationHighlights';
 
 const selectionFingerprint = (item: OrderItem): string =>
 	(item.selections ?? [])

@@ -201,3 +201,10 @@ export const KIOSK_PERIODIC_CHECK_KEY_LIST = [
 	"reader_connected",
 ] as const satisfies readonly NativePosCheckKey[];
 
+export const KDS_PERIODIC_CHECK_KEY_LIST = [
+	"device_verified",
+	"session_authenticated",
+	"location_selected",
+	"order_listener_active",
+] as const satisfies readonly NativePosCheckKey[];
+

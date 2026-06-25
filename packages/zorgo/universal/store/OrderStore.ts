@@ -70,6 +70,7 @@ interface OrderState {
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
+	bumpKitchenOrder: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
@@ -440,6 +441,21 @@ const useOrderStore = create<OrderState>()(
 								.eq("order_id", order_id);
 						} catch (error) {
 							console.error(error, "error completing order");
+							if (error instanceof Error) LogStore.getState().reportError(error);
+							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
+						}
+					},
+
+					// KDS bump: mark a ticket kitchen-done (optimistic local update + DB write + revert).
+					bumpKitchenOrder: async (order_id: number) => {
+						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE);
+						try {
+							await get().supabaseClient
+								.from("orders")
+								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE })
+								.eq("order_id", order_id);
+						} catch (error) {
+							console.error(error, "error bumping kitchen order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
 						}

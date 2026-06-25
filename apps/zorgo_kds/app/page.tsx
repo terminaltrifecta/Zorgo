@@ -3,12 +3,15 @@
 import Activation from '@/components/Activation';
 import KdsBoard from '@/components/KdsBoard';
 import SignedOutScreen from '@/components/SignedOutScreen';
-import { useKdsBootContext } from '@/lib/KdsBootContext';
+import useKdsDeviceStore from '@/store/kdsDeviceStore';
 
 export default function Home() {
-	const boot = useKdsBootContext();
+	const status = useKdsDeviceStore((s) => s.status);
+	const activation = useKdsDeviceStore((s) => s.activation);
+	const error = useKdsDeviceStore((s) => s.error);
+	const startActivation = useKdsDeviceStore((s) => s.startActivation);
 
-	if (boot.status === 'loading') {
+	if (status === 'loading') {
 		return (
 			<div className="h-screen flex items-center justify-center bg-primaryBg text-white/70">
 				Loading…
@@ -16,18 +19,12 @@ export default function Home() {
 		);
 	}
 
-	if (boot.status === 'signed_out') {
-		return <SignedOutScreen boot={boot} />;
+	if (status === 'signed_out') {
+		return <SignedOutScreen />;
 	}
 
-	if (boot.status === 'activation_required' || boot.status === 'error') {
-		return (
-			<Activation
-				activation={boot.activation}
-				error={boot.error}
-				onStart={boot.activate}
-			/>
-		);
+	if (status === 'activation_required' || status === 'error') {
+		return <Activation activation={activation} error={error} onStart={startActivation} />;
 	}
 
 	return <KdsBoard />;

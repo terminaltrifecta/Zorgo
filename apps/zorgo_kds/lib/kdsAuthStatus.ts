@@ -1,7 +1,7 @@
 import type { User } from '@supabase/supabase-js';
 import type { DeviceRecord } from '@zorgo/universal/interfaces';
 import type { DeviceActivationState } from './deviceAuth';
-import type { KdsBootStatus } from './useKdsBoot';
+import type { KdsBootStatus } from '@/store/kdsDeviceStore';
 
 export function getKdsAuthStatusLabel({
   status,

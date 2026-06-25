@@ -8,6 +8,8 @@
 
 import { isTauri } from '@tauri-apps/api/core';
 import { getStorage } from '@zorgo/universal/utils/misc';
+import { supabase } from '@zorgo/universal/utils/supabase';
+import type { DeviceRecord } from '@zorgo/universal/interfaces';
 import {
 	createDeviceAuthStorage,
 	type SecureStorage,
@@ -78,6 +80,18 @@ export async function wipeLocalDeviceCredentials(): Promise<void> {
 	await clearStoredActivationState();
 	await clearPendingDeviceSecret();
 	await deleteDeviceSecret();
+}
+
+/** Look up the devices row paired to this install's android_id (UUID). Keeps raw `devices`
+ *  table access in the device-auth boundary instead of the React boot hook. Throws on query error. */
+export async function fetchDeviceByAndroidId(androidId: string): Promise<DeviceRecord | null> {
+	const { data, error } = await supabase
+		.from('devices')
+		.select('*')
+		.eq('android_id', androidId)
+		.maybeSingle();
+	if (error) throw new Error(error.message);
+	return (data as DeviceRecord | null) ?? null;
 }
 
 /** KDS has no hardware android_id — persist a UUID as devices.android_id. POS uses DeviceInfo.getAndroidId(). */

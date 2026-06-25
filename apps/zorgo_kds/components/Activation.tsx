@@ -1,7 +1,7 @@
 // Activation screen: shown until the device pairs.
 //
 // First mount: requests an activation code from the server.
-// While pending: polls handled by useKdsBoot; this just displays the code + status.
+// While pending: polls handled by useKdsActivationPolling; this just displays the code + status.
 // On reject/expire: surfaces a "Generate new code" CTA that rerolls the secret.
 
 'use client';
