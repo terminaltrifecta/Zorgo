@@ -28,7 +28,6 @@ export const items: Record<string, HardcodedMenuItem[]> = {
         { name: "Build Your Own Salad", ingredients: "Romaine Lettuce Base, Choice of Toppings, Protein, and Dressing.", notes: "", price: 995, image: "/images/byobowl.jpg" },
     ],
     "Sides and Sharables": [
-        { name: "Chicken Lemon Rice Soup", ingredients: "Delicious and creamy house-made Chicken Lemon Rice soup.", notes: "", price: 425, image: "/images/soup.jpg" },
         { name: "Side Pita", ingredients: "Fresh-pressed pita, always made in-house. Gluten-free and keto options available.", notes: "", price: 125, image: "/images/whitepita.png" },
         { name: "Side of Protein", ingredients: "Quarter-pound choice of Grilled Chicken Breast, Dark Meat Chicken, Shaved Gyro, Flame Grilled Pork or Falafel.", notes: "", price: 460, image: "/images/protein.png" },
         { name: "French Fries", ingredients: "Classic, crispy, golden and crunchy. The perfect compliment to a gyro. ", notes: "", price: 445, image: "/images/frenchfry.png" },
@@ -44,7 +43,6 @@ export const items: Record<string, HardcodedMenuItem[]> = {
         { name: "4oz Spread or Dressing", ingredients: "For flavor enthusiasts. Choice of hummus, garlic, tzatziki, spicy feta, Greek Ranch, Freaky Greeky, Greek Hot Honey, Greek dressing, or Florina.", notes: "", price: 150, image: "/images/spread.png" },
     ],
     "Sweets, Treats, Refreshments": [
-        { name: "Homemade Chocolate Chip Cookie", ingredients: "Extra large chocolate chip cookie. How delicious!", notes: "", price: 300, image: "/images/cookie.png" },
         { name: "Cinnamon Sugar Pita Chips", ingredients: "Golden pita chips covered in house-made cinnamon blend. Tastes just like an elephant ear from the local carnival.", notes: "", price: 415, image: "/images/cpc.png" },
     ],
 };
