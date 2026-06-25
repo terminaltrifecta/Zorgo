@@ -22,7 +22,9 @@ export default function FranchisePage() {
         (state) => state.fetchDesignForFranchise,
     );
     const updateDesign = FranchiseDesignStore((state) => state.updateDesign);
-    const getDesign = FranchiseDesignStore((state) => state.getDesign);
+    const design = FranchiseDesignStore((state) =>
+        franchiseId ? state.designs.get(franchiseId) : undefined,
+    );
 
     const [franchiseName, setFranchiseName] = useState("");
     const [primaryColor, setPrimaryColor] = useState("#6636BF");
@@ -43,18 +45,25 @@ export default function FranchisePage() {
     useEffect(() => {
         if (!franchise) return;
         setFranchiseName(franchise.name || "");
-        const design = getDesign(franchiseId || 0);
-        if (design) {
-            setPrimaryColor(design.primary_color);
-            setAccentColor(design.accent_color);
-            setBackgroundColor(design.background_color);
-        }
         setHasChanges(false);
-    }, [franchise, franchiseId, getDesign]);
+    }, [franchise]);
+
+    useEffect(() => {
+        if (!franchiseId) return;
+        if (!design) {
+            setPrimaryColor("#6636BF");
+            setAccentColor("#9943E9");
+            setBackgroundColor("#FFFFFF");
+            return;
+        }
+        setPrimaryColor(design.primary_color);
+        setAccentColor(design.accent_color);
+        setBackgroundColor(design.background_color);
+        setHasChanges(false);
+    }, [franchiseId, design]);
 
     useEffect(() => {
         if (!franchise) return;
-        const design = getDesign(franchiseId || 0);
         const nameChanged = franchiseName !== (franchise.name || "");
 
         const colorsChanged = design
@@ -72,8 +81,7 @@ export default function FranchisePage() {
         primaryColor,
         accentColor,
         backgroundColor,
-        franchiseId,
-        getDesign,
+        design,
     ]);
 
     const handleSave = async () => {

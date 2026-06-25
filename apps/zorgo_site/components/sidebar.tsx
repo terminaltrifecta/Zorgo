@@ -259,6 +259,11 @@ export default function Sidebar({ children }: SidebarProps) {
         goBackText = "Zorgo";
     }
 
+    // limit size length of goBackText to 25
+    if (goBackText.length > 25) {
+        goBackText = goBackText.slice(0, 22) + "...";
+    }
+
     const goBack = () => {
         if (sidebarLevel === "Location") {
             exitToFranchise();
