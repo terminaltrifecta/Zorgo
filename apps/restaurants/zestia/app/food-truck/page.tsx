@@ -35,7 +35,7 @@ function SubmitError() {
     )
 }
 
-function NewFoodTruckForm() {
+function FoodTruckForm() {
     const { meta, addOns } = foodTruckInfo
     const [submittedName, setSubmittedName] = useState("")
     const [submittedEmail, setSubmittedEmail] = useState("")
@@ -242,14 +242,6 @@ export default function FoodTruck() {
 
             <div className="space-y-8 pt-4 w-[90vw] mx-auto max-w-[800px]">
 
-                <div className="pt-8">
-                    <Header
-                        titleClassName={"text-5xl font-extrabold"}
-                        subtitleClassName={"text-zestia-gray-500 text-lg font-bold"}
-                        title="Book our food truck for your next event"
-                        subtitle="Place a catering order in minutes directly from our site!"
-                    />
-                </div>
 
                 <DetailCard
                     header="By default, our truck includes"
@@ -275,7 +267,7 @@ export default function FoodTruck() {
                     ]}
                 />
 
-                <NewFoodTruckForm />
+                <FoodTruckForm />
 
             </div>
 
