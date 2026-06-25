@@ -73,7 +73,7 @@ async function issueDeviceTokenPair(
 				platform,
 				role: "authenticated",
 			},
-			"30s",
+			"4h",
 			secret,
 		),
 		signJWT(
@@ -83,7 +83,7 @@ async function issueDeviceTokenPair(
 				device_id: device.device_id,
 				platform,
 			},
-			"1m",
+			"45d",
 			secret,
 		),
 	]);
