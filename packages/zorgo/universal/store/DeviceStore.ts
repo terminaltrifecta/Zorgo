@@ -222,7 +222,9 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 
 	getToken: async () => {
 		const token = get().deviceToken;
-		if (!token) return null;
+		if (!token) {
+			return get().deviceToken;
+		}
 
 		const { exp } = decodeJwtPayload(token);
 		if (typeof exp === "number" && exp * 1000 < Date.now() + TOKEN_EXPIRY_BUFFER_MS) {

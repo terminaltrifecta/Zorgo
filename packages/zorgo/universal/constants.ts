@@ -15,11 +15,11 @@ export const SALES_API_URL = process.env.NODE_ENV === "production"
 	? "https://sales.zorgotech.com" // TODO: set production URL when deployed
 	: "http://localhost:4002";
 
-export const API_BASE_URL = "http://localhost:4000";
-	// process.env.NEXT_PUBLIC_API_BASE_URL ??
-	// (process.env.NODE_ENV === "production"
-	// 	? "https://api.zorgotech.com"
-	// 	: "https://staging.zorgo.ai");
+export const API_BASE_URL =
+	process.env.NEXT_PUBLIC_API_BASE_URL ??
+	(process.env.NODE_ENV === "production"
+		? "https://api.zorgotech.com"
+		: "https://staging.zorgo.ai");
 
 /** Emails allowed to access developer-only metrics (e.g. /performance/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
