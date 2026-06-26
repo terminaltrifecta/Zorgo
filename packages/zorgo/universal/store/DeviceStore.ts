@@ -7,7 +7,8 @@
 
 import { create } from "zustand";
 import type { AppSource, DeviceRecord } from "../interfaces";
-import { supabase, setDeviceToken } from "../utils/supabase";
+import { supabase } from "../utils/supabase";
+import { setDeviceToken } from "../utils/deviceToken";
 import LogStore from "./LogStore";
 import {
 	createActivationRequest,
