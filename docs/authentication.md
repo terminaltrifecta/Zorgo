@@ -1,6 +1,6 @@
 # Authentication
 
-All auth flows go through the gateway (`apps/zorgo_backend/services/gateway/src/routes/auth.ts`) and produce JWTs signed with the gateway's EC private key (`GATEWAY_PRIVATE_JWK`). Supabase is configured to trust tokens from the gateway via Third-Party Auth (Settings → Auth → Third-party auth), using the gateway's public JWKS endpoint (`/auth/.well-known/jwks.json`). This enables RLS without a Supabase login.
+All auth flows go through the gateway (`apps/zorgo_backend/services/gateway/src/routes/auth.ts`) and produce JWTs signed with `SUPABASE_JWT_SECRET`. Supabase PostgREST uses this same legacy HS256 secret to verify tokens, so any JWT the gateway issues is accepted as a valid authenticated session — enabling RLS without a separate Supabase login.
 
 Every JWT carries:
 - `role: "authenticated"` — tells Supabase to apply RLS policies
@@ -8,7 +8,7 @@ Every JWT carries:
 - `type` — `"site"` | `"device"` | `"dashboard"` — identifies the auth path
 - `sub` — the identity (`site:<franchise_id>`, device UUID, or Supabase user ID)
 
-All tokens are signed with ES256 using the gateway's own EC P-256 key pair. The private key lives in `GATEWAY_PRIVATE_JWK` (never committed to git). The public key is served at `GET /auth/.well-known/jwks.json` and registered with Supabase as a trusted issuer.
+All tokens are signed with HS256 using `SUPABASE_JWT_SECRET` (the project's legacy JWT secret, visible in Supabase dashboard → Settings → JWT Keys). Supabase has migrated GoTrue-issued user session tokens to ES256 asymmetric keys, but PostgREST continues to validate against the legacy HS256 secret — which is also what signs the `anon` and `service_role` API keys.
 
 ---
 
@@ -97,8 +97,6 @@ All device apps share a single `DeviceStore` (`packages/zorgo/universal/store/De
 
 ## How gateway JWTs work with Supabase RLS
 
-Supabase projects migrate to ES256 asymmetric JWT signing. PostgREST validates tokens against the project's JWKS endpoint — it no longer accepts arbitrary HS256 tokens signed with a shared secret.
+Supabase trusts any JWT signed with `SUPABASE_JWT_SECRET` that contains `role: "authenticated"` — it doesn't care whether Supabase itself issued it. The gateway signs all three token types with that same secret, so POS devices, ordering sites, and dashboard users all get native Supabase access without a Supabase login. RLS policies apply to all of them equally, keyed off `sub` or any other claim in the token.
 
-The gateway is registered as a **Third-Party Auth** issuer in the Supabase dashboard (Settings → Auth → Third-party auth). Supabase fetches the gateway's public key from `GET /auth/.well-known/jwks.json` and trusts any JWT with `iss: "zorgo-gateway"` signed by that key. All three token types (site, device, dashboard) carry `role: "authenticated"`, so RLS policies apply equally — keyed off `sub` or any other claim in the token.
-
-The gateway's EC key pair is generated once and stored in `GATEWAY_PRIVATE_JWK`. Rotating it requires regenerating the JWK, updating the env var everywhere it's deployed, and re-registering the JWKS URL in Supabase (or waiting for Supabase to re-fetch the updated public key).
+Note: Supabase has migrated GoTrue user session tokens to ES256 asymmetric signing, but PostgREST's verification still uses the legacy HS256 secret (the same one that signs the `anon` and `service_role` API keys). This is confirmed by the Supabase dashboard under Settings → JWT Keys → "Legacy JWT Secret".
