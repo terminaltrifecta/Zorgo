@@ -9,7 +9,7 @@ import { log } from "../../server";
 import type { AppEnv } from "../../middleware/auth";
 
 const app = new Hono<AppEnv>();
-const resend = new Resend(process.env.CLAWSORGO_RESEND_API_KEY);
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Contact form — accepts multipart/form-data with optional file attachments
 app.post("/", async (c) => {
