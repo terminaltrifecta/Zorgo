@@ -52,9 +52,10 @@ export function Mount() {
     return () => useDeviceSettingsStore.getState().cleanup();
   }, [device?.device_id]);
 
-  // Start session once device is authenticated.
+  // Start session once device reaches any terminal state — this clears the
+  // loading overlay so the device-status screen is visible when not authenticated.
   useEffect(() => {
-    if (deviceStatus === "authenticated") {
+    if (deviceStatus !== "loading") {
       void SessionStore.getState().start();
     }
   }, [deviceStatus]);

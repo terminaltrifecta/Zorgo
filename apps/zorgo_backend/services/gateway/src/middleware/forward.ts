@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
-import { log } from "../index";
+import { log } from "../logger";
 
 const UPSTREAMS = {
 	main: process.env.MAIN_SERVICE_URL!,
