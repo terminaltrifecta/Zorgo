@@ -1,31 +1,29 @@
 'use client';
 
 import { useState } from 'react';
-import useKdsDeviceStore from '@/store/kdsDeviceStore';
+import useDeviceStore from '@zorgo/universal/store/DeviceStore';
 import { getKdsAuthStatusLabel } from '@/lib/kdsAuthStatus';
 import { ActionRow, InfoBlock, Row, SectionCard } from '@/components/SettingsUi';
+import { useLocationStore } from '@zorgo/universal';
 
 export default function DeviceAuthSection() {
-  const status = useKdsDeviceStore((s) => s.status);
-  const user = useKdsDeviceStore((s) => s.user);
-  const device = useKdsDeviceStore((s) => s.device);
-  const activation = useKdsDeviceStore((s) => s.activation);
-  const error = useKdsDeviceStore((s) => s.error);
-  const reauthPending = useKdsDeviceStore((s) => s.reauthPending);
-  const startActivation = useKdsDeviceStore((s) => s.startActivation);
-  const signOut = useKdsDeviceStore((s) => s.signOut);
-  const forceReauth = useKdsDeviceStore((s) => s.forceReauth);
+  const status = useDeviceStore((s) => s.status);
+  const device = useDeviceStore((s) => s.device);
+  const activation = useDeviceStore((s) => s.activation);
+  const error = useDeviceStore((s) => s.error);
+  const activate = useDeviceStore((s) => s.activate);
   const [reactivatePending, setReactivatePending] = useState(false);
 
-  const statusLabel = getKdsAuthStatusLabel({ status, user, device, activation });
+  const location = useLocationStore((s) => s.selectedLocation);
 
+  const statusLabel = getKdsAuthStatusLabel({ status, device, activation });
   const showActivationCode = activation?.status === 'pending' && activation.activationCode;
 
   const handleReactivate = async () => {
     if (reactivatePending) return;
     setReactivatePending(true);
     try {
-      await startActivation(true);
+      await activate(true);
     } finally {
       setReactivatePending(false);
     }
@@ -49,18 +47,11 @@ export default function DeviceAuthSection() {
       {device ? (
         <>
           <Row label="Device" right={<span className="text-sm font-medium text-white/50 tabular-nums">#{device.device_id}</span>} />
-          <Row
+          {location ? <Row
             label="Location"
-            right={<span className="text-sm font-medium text-white/50 tabular-nums">{device.location_id}</span>}
-          />
+            right={<span className="text-sm font-medium text-white/50 tabular-nums">{location.name}</span>}
+          /> : null}
         </>
-      ) : null}
-
-      {user?.email ? (
-        <Row
-          label="Account"
-          right={<span className="text-sm font-medium text-white/50 truncate max-w-[280px]">{user.email}</span>}
-        />
       ) : null}
 
       {showActivationCode ? (
@@ -77,17 +68,6 @@ export default function DeviceAuthSection() {
           <p className="text-sm text-white/45">Approve in Zorgo dashboard → Devices</p>
         </InfoBlock>
       ) : null}
-
-      {user ? (
-        <ActionRow label="Sign out" hint="Local session" tone="danger" onClick={() => void signOut()} />
-      ) : null}
-
-      <ActionRow
-        label="Force re-auth"
-        hint={reauthPending ? 'Reconnecting…' : 'Reconnect'}
-        onClick={() => void forceReauth()}
-        disabled={!device?.active || reauthPending}
-      />
 
       <ActionRow
         label="Re-activate device"

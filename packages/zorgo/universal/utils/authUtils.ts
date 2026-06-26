@@ -101,7 +101,11 @@ export async function fetchDeviceToken(input: {
 		body: JSON.stringify(input),
 	});
 	const body = await response.json();
-	if (!response.ok) throw new Error(body.error ?? "Failed to fetch device token");
+	if (!response.ok) {
+		const err = new Error(body.error ?? "Failed to fetch device token");
+		(err as any).status = response.status;
+		throw err;
+	}
 	return body as DeviceTokenResponse;
 }
 

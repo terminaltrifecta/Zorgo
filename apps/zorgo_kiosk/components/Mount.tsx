@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { View, PermissionsAndroid, Platform } from "react-native";
+import DeviceInfo from "react-native-device-info";
 import { SessionStore, DeviceStore } from "@zorgo/native/store";
+import { storage } from "@zorgo/native/utils/deviceAuth";
 import { collectKioskHealthChecks } from "@zorgo/native/utils/kioskHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
@@ -34,13 +36,12 @@ export function Mount() {
   useEffect(() => {
     const init = async () => {
       SessionStore.setState({ timeInitialized: new Date() });
-      await DeviceStore.getState().initialize("kiosk");
-      if (DeviceStore.getState().status === "unverified") {
-        await DeviceStore.getState().activate();
-      }
-      await SessionStore.getState().start(
-        DeviceStore.getState().device ?? undefined,
-      );
+      await DeviceStore.getState().initialize("kiosk", {
+        getAndroidId: () => DeviceInfo.getAndroidId(),
+        getDeviceName: () => DeviceInfo.getModel(),
+        authStorage: storage,
+      });
+      await SessionStore.getState().start();
 
       try {
         const permissions = await PermissionsAndroid.requestMultiple([
@@ -72,7 +73,7 @@ export function Mount() {
   useEffect(() => {
     if (!device) return;
     LogStore.getState().setMetadata({
-      app_version: DeviceStore.getState().appVersion,
+      app_version: DeviceInfo.getVersion(),
       device_model: device.device_name || undefined,
       os: Platform.OS,
     });
@@ -107,7 +108,7 @@ export function Mount() {
 	*/
   useEffect(() => {
     LocationStore.getState().initialize({
-      device: deviceStatus === "verified" ? device : undefined,
+      device: deviceStatus === "authenticated" ? device : undefined,
       user: user ?? undefined,
     });
   }, [device, deviceStatus, user]);
@@ -146,22 +147,8 @@ export function Mount() {
     }
 
     const interval = setInterval(() => {
-      void DeviceStore.getState()
-        .refreshActivationStatus()
-        .then((nextActivation) => {
-          if (
-            nextActivation?.status === "approved" ||
-            nextActivation?.status === "claimed"
-          ) {
-            return SessionStore.getState().start(
-              DeviceStore.getState().device ?? undefined,
-            );
-          }
-          return undefined;
-        })
-        .catch((error) =>
-          console.error("[Mount] Activation polling failed:", error),
-        );
+      void DeviceStore.getState().refreshActivationStatus()
+        .catch((error) => console.error("[Mount] Activation polling failed:", error));
     }, 5000);
 
     return () => clearInterval(interval);

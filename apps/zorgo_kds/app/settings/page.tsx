@@ -67,10 +67,10 @@ export default function Settings() {
 		const oppositeList = filter[oppositeKey] || [];
 
 		const updatedTarget = targetList.includes(categoryId)
-			? targetList.filter((id) => id !== categoryId)
+			? targetList.filter((id: number) => id !== categoryId)
 			: [...targetList, categoryId];
 
-		const updatedOpposite = oppositeList.filter((id) => id !== categoryId);
+		const updatedOpposite = oppositeList.filter((id: number) => id !== categoryId);
 
 		patch({
 			categoryFilter: {

@@ -25,17 +25,56 @@ The secret never reaches the browser. The token does, but it's already scoped an
 
 ---
 
-## Devices — POS & kiosk
+## Devices — POS, KDS & kiosk
 
-**Credential:** `androidId` + `deviceSecret` (provisioned at device registration)
+All device apps share a single `DeviceStore` (`packages/zorgo/universal/store/DeviceStore.ts`). Platform-specific details (how to get an `androidId`, which SecureStorage to use) are injected at `initialize(appSource, adapter)` time — the store itself has no native imports.
 
-**Flow:**
-1. Device POSTs both to `/auth/device-token`
+**Credential:** `androidId` + `deviceSecret` (provisioned at device registration, stored in platform SecureStorage via `DeviceAdapter.authStorage`)
+
+**Token flow:**
+1. `verifyDevice()` POSTs `{ androidId, deviceSecret }` to `POST /auth/device-token`
 2. Gateway hashes the secret and checks the `devices` table — device must be active and hash must match
-3. Issues two tokens:
-   - **Access token** — `"device"` JWT (4h) with `device_id`, `franchise_ids`, `location_ids`, `platform`
-   - **Refresh token** — JWT (30d), no permissions, just enough to re-identify the device
-4. When the access token expires, device hits `/auth/refresh-device-token` with the refresh token to get a new pair silently
+3. Returns `{ token, refreshToken, deviceId, locationId }`:
+   - **`token`** — `"device"` JWT (4h) with `device_id`, `franchise_ids`, `location_ids`, `platform`
+   - **`refreshToken`** — JWT (30d) passed to `supabase.auth.setSession()` so Supabase RLS works; not stored in the store
+4. When the access token expires, the store calls `fetchDeviceToken` directly again using the device's stored credentials — no refresh token management needed
+
+**Token resilience — three layers:**
+
+| Layer | Mechanism | Behavior |
+|---|---|---|
+| 1 | 5-min `setInterval` | Proactively calls `verifyDevice()` before the 4h token nears expiry |
+| 2 | `supabase.auth.onAuthStateChange(SIGNED_OUT)` | Fallback: if Supabase drops the session, `verifyDevice()` re-establishes it |
+| 3 | `getToken()` lazy check | Inspects `exp` with a 60s buffer before returning; calls `verifyDevice()` if close |
+
+**Device status values:**
+
+| Status | Meaning |
+|---|---|
+| `loading` | Initializing — don't render app UI yet |
+| `authenticated` | Valid token, Supabase session active |
+| `activation_required` | No secret (first boot) or 403 (deactivated) — show activation screen |
+| `connection_error` | Token expired + network down — auto-recovers when connectivity returns |
+| `error` | Unexpected init failure — catch-all |
+
+**Edge cases:**
+
+- **Device off for a month:** On boot, `verifyDevice()` always calls the server fresh with the vault secret — the token in memory is gone but the secret persists in SecureStorage. Normal 4h JWT is issued and everything recovers.
+- **Network out for 10 hours:** If the token is still valid when the outage starts, Layer 1 (5-min interval) will fail silently and the device stays `authenticated` (Layer 3 lazy check also passes). When the token expires (~4h), the next `verifyDevice()` call fails with a network error and status becomes `connection_error`. It auto-retries on the next interval and recovers when connectivity returns.
+- **Device deactivated:** Gateway returns 403 → immediately becomes `activation_required`. The device must be re-registered.
+
+**Activation flow:**
+1. `activate(forceNew?)` generates a new secret, hashes it, POSTs to `/device-auth/activate/request`, gets back an activation code
+2. The store polls `getActivationStatus` every 3s internally (no external hooks needed)
+3. On approval, `promotePendingDeviceSecret()` promotes pending → active, then `verifyDevice()` completes auth
+
+**Platform adapters:**
+
+| App | `getAndroidId` | `getDeviceName` | `authStorage` |
+|---|---|---|---|
+| POS | `DeviceInfo.getAndroidId()` | `DeviceInfo.getModel()` | Expo SecureStore via `@zorgo/native/utils/deviceAuth` |
+| KDS | `getOrCreateAndroidId()` (UUID persisted to Tauri store) | `'Tauri Kitchen Display'` | Tauri plugin-store via `apps/zorgo_kds/lib/deviceAuth` |
+| Kiosk | `DeviceInfo.getAndroidId()` | `DeviceInfo.getModel()` | Expo SecureStore via `@zorgo/native/utils/deviceAuth` |
 
 ---
 

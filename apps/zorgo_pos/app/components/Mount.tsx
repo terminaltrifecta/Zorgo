@@ -1,4 +1,4 @@
-import { Redirect } from "expo-router";
+import { Redirect, usePathname } from "expo-router";
 import { useEffect } from "react";
 import { View, ActivityIndicator } from "react-native";
 import {
@@ -15,7 +15,6 @@ import {
   PromotionStore,
 } from "@zorgo/universal/store";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
-import { usePosActivationPolling } from "../hooks/usePosActivationPolling";
 import { usePosFranchiseStores } from "../hooks/usePosFranchiseStores";
 import { usePosIncomingOrderPrinting } from "../hooks/usePosIncomingOrderPrinting";
 import { usePosLocationAccess } from "../hooks/usePosLocationAccess";
@@ -30,8 +29,9 @@ export function Mount() {
   // ======= zustand selectors =======
   const status = SessionStore((state) => state.status);
   const sessionId = SessionStore((state) => state.sessionId);
+  const pathname = usePathname();
   const device = DeviceStore((state) => state.device);
-  const activation = DeviceStore((state) => state.activation);
+  const deviceStatus = DeviceStore((state) => state.status);
 
   const franchiseId = LocationStore((state) => state.franchiseId);
   const locationId = LocationStore(
@@ -52,8 +52,12 @@ export function Mount() {
     return () => useDeviceSettingsStore.getState().cleanup();
   }, [device?.device_id]);
 
-  // checking if the device has been activated; should save afterward
-  usePosActivationPolling(activation);
+  // Start session once device is authenticated.
+  useEffect(() => {
+    if (deviceStatus === "authenticated") {
+      void SessionStore.getState().start();
+    }
+  }, [deviceStatus]);
 
   // start logging for the app
   usePosLogging({
@@ -99,8 +103,8 @@ export function Mount() {
           <ActivityIndicator size="large" color="white" />
         </View>
       )}
-      {status === "activation_required" && (
-        <Redirect href="/settings" />
+      {deviceStatus !== "loading" && deviceStatus !== "authenticated" && pathname !== "/device-status" && (
+        <Redirect href="/device-status" />
       )}
       <PosHiddenPrintSurfaces />
     </>

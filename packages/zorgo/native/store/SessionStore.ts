@@ -26,7 +26,7 @@ export const useSessionStore = create<SessionState>()(
 
 			start: async () => {
 				set({ status: "loading" });
-				set({ status: DeviceStore.getState().status === "verified" ? "ready" : "activation_required" });
+				set({ status: DeviceStore.getState().status === "authenticated" ? "ready" : "activation_required" });
 			},
 
 			resetSession: () => set({ sessionId: generateSessionId() }),

@@ -1,15 +1,11 @@
 'use client';
 
-import Activation from '@/components/Activation';
+import DeviceStatusScreen from '@/components/DeviceStatusScreen';
 import KdsBoard from '@/components/KdsBoard';
-import SignedOutScreen from '@/components/SignedOutScreen';
-import useKdsDeviceStore from '@/store/kdsDeviceStore';
+import useDeviceStore from '@zorgo/universal/store/DeviceStore';
 
 export default function Home() {
-	const status = useKdsDeviceStore((s) => s.status);
-	const activation = useKdsDeviceStore((s) => s.activation);
-	const error = useKdsDeviceStore((s) => s.error);
-	const startActivation = useKdsDeviceStore((s) => s.startActivation);
+	const status = useDeviceStore((s) => s.status);
 
 	if (status === 'loading') {
 		return (
@@ -19,12 +15,8 @@ export default function Home() {
 		);
 	}
 
-	if (status === 'signed_out') {
-		return <SignedOutScreen />;
-	}
-
-	if (status === 'activation_required' || status === 'error') {
-		return <Activation activation={activation} error={error} onStart={startActivation} />;
+	if (status !== 'authenticated') {
+		return <DeviceStatusScreen />;
 	}
 
 	return <KdsBoard />;

@@ -1,27 +1,30 @@
-// Always-mounted boot orchestrator (like POS's <Mount/>); lives at the layout root so the order
-// channel + heartbeat survive route changes. Renders nothing.
-
 'use client';
 
 import { useEffect } from 'react';
-import useKdsDeviceStore from '@/store/kdsDeviceStore';
-import { useKdsActivationPolling } from '@/hooks/useKdsActivationPolling';
+import { isTauri } from '@tauri-apps/api/core';
+import useDeviceStore from '@zorgo/universal/store/DeviceStore';
+import { setDeviceSettingsPersistStorage } from '@zorgo/universal/store/DeviceSettingsStore';
+import { createTauriPersistStorage } from '@/lib/tauriPersistStorage';
+import { authStorage, getOrCreateAndroidId } from '@/lib/deviceAuth';
 import { useKdsRuntimeStores } from '@/hooks/useKdsRuntimeStores';
 import { useKdsHeartbeat } from '@/hooks/useKdsHeartbeat';
 
 export default function KdsMount() {
-	const status = useKdsDeviceStore((s) => s.status);
-	const device = useKdsDeviceStore((s) => s.device);
-	const user = useKdsDeviceStore((s) => s.user);
+	const status = useDeviceStore((s) => s.status);
+	const device = useDeviceStore((s) => s.device);
 
 	useEffect(() => {
-		const store = useKdsDeviceStore.getState();
-		store.attachAuthListener();
-		void store.initialize();
+		if (isTauri()) setDeviceSettingsPersistStorage(createTauriPersistStorage());
+
+		void useDeviceStore.getState().initialize('kitchen_display', {
+			getAndroidId: getOrCreateAndroidId,
+			getDeviceName: () => 'Tauri Kitchen Display',
+			authStorage,
+		});
+		return () => useDeviceStore.getState().cleanup();
 	}, []);
 
-	useKdsActivationPolling();
-	useKdsRuntimeStores(status, device, user);
+	useKdsRuntimeStores(status, device);
 	useKdsHeartbeat(status, device);
 
 	return null;

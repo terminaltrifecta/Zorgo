@@ -6,10 +6,10 @@ import { useEffect } from 'react';
 import LogStore from '@zorgo/universal/store/LogStore';
 import { Platforms } from '@zorgo/universal/interfaces';
 import type { DeviceRecord } from '@zorgo/universal/interfaces';
-import type { KdsBootStatus } from '@/store/kdsDeviceStore';
+import type { DeviceStatus } from '@zorgo/universal/store/DeviceStore';
 import { collectKdsHealthChecks } from '@/lib/kdsHealthChecks';
 
-export function useKdsHeartbeat(status: KdsBootStatus, device: DeviceRecord | null) {
+export function useKdsHeartbeat(status: DeviceStatus, device: DeviceRecord | null) {
 	useEffect(() => {
 		if (status !== 'authenticated' || !device?.location_id) return;
 
