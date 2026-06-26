@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@headlessui/react";
 import { LocationStore, InventoryStore } from "@zorgo";
 import type { ForecastItem } from "@zorgo";
 import { Plus } from "lucide-react";
-import { StatusBadge } from "./StatusBadge";
-import { formatHours, formatQuantity } from "./utils";
+import { formatQuantity, formatRunoutSubtext } from "./utils";
 
 interface Props {
 	name: string;
@@ -16,7 +16,29 @@ interface Props {
 	freshPrep?: boolean;
 }
 
-export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked at this location", lowConfidence, freshPrep }: Props) {
+const cardClassName =
+	"flex w-full flex-col gap-2 rounded-2xl bg-lighterBg border-2 border-transparent p-5 sm:p-6 transition-[border-color,transform] hover:border-faintWhite hover:-translate-y-[2px] text-left text-white";
+
+function subtextClassName(forecast: ForecastItem, noUsageData: boolean): string {
+	if (noUsageData) return "text-sm text-white/50";
+	switch (forecast.status) {
+		case "red":
+			return "text-sm text-red-400";
+		case "yellow":
+			return "text-sm text-amber-400";
+		case "green":
+			return "text-sm text-emerald-400";
+	}
+}
+
+export function StockCard({
+	name,
+	forecast,
+	onOpen,
+	notSetupHint = "Not stocked at this location",
+	lowConfidence,
+	freshPrep,
+}: Props) {
 	const [busy, setBusy] = useState(false);
 	const selected = LocationStore((s) => s.selectedLocation);
 	const submit = InventoryStore((s) => s.submitTransaction);
@@ -54,85 +76,85 @@ export function StockCard({ name, forecast, onOpen, notSetupHint = "Not stocked 
 		}
 	};
 
-	const handleKey = (e: React.KeyboardEvent) => {
-		if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); }
-	};
-
-	const cardBase =
-		"group relative bg-white border border-neutral-200 rounded-xl p-3 hover:shadow-md transition shadow-sm text-neutral-900 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 min-h-[136px]";
+	const showRestock = Boolean(forecast && gpu);
 
 	if (freshPrep) {
 		return (
-			<div
-				role="button"
-				tabIndex={0}
-				onClick={onOpen}
-				onKeyDown={handleKey}
-				className={`${cardBase} flex items-center justify-center text-center`}
-			>
-				<span
-					className="absolute top-2.5 right-2.5 inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide"
-					title="Made-to-order: capacity is bounded by the underlying ingredients"
+			<div className="relative">
+				<Button
+					onClick={onOpen}
+					className={`${cardClassName} min-h-[148px] items-center justify-center text-center`}
 				>
-					Fresh
-				</span>
-				<div className="font-bold text-sm capitalize text-neutral-900 px-6 break-words">
-					{name}
-				</div>
+					<span
+						className="absolute top-4 right-4 inline-flex items-center rounded-full bg-emerald-500/20 text-emerald-300 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide"
+						title="Made-to-order: capacity is bounded by the underlying ingredients"
+					>
+						Fresh
+					</span>
+					<div className="text-lg sm:text-xl capitalize px-6 break-words">{name}</div>
+				</Button>
 			</div>
 		);
 	}
 
 	return (
-		<div
-			role="button"
-			tabIndex={0}
-			onClick={onOpen}
-			onKeyDown={handleKey}
-			className={`${cardBase} text-left flex flex-col gap-2`}
-		>
-			<div className="flex items-start justify-between gap-2">
-				<div className="font-bold text-sm capitalize truncate text-neutral-900">{name}</div>
-				<div className="flex items-center gap-1.5 shrink-0">
+		<div className="relative">
+			<Button
+				onClick={onOpen}
+				className={`${cardClassName} min-h-[148px]${showRestock ? " pb-10" : ""}`}
+			>
+				<div className="flex items-start justify-between gap-2">
+					<div className="text-lg sm:text-xl capitalize text-ellipsis line-clamp-2 lg:line-clamp-1 min-w-0">
+						{name}
+					</div>
+					{/* Per-item low-confidence dot — disabled; page subtitle explains estimates instead.
 					{forecast && lowConfidence && (
 						<span
-							className="h-2 w-2 rounded-full bg-amber-500 shrink-0"
+							className="mt-2 h-2 w-2 rounded-full bg-amber-500 shrink-0"
 							title="Estimates are still learning — recent corrections will improve accuracy"
 							aria-label="Low confidence"
 						/>
 					)}
-					{forecast && <StatusBadge status={forecast.status} />}
+					*/}
 				</div>
-			</div>
 
-			{forecast ? (
-				<div className="flex flex-col gap-0.5">
-					<div className="text-xl font-black tabular-nums text-neutral-900 leading-tight">
-						{formatQuantity(stock, unit, gpu)}
+				{forecast ? (
+					<div className="flex flex-col gap-0.5">
+						<div className="text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight leading-tight">
+							{formatQuantity(stock, unit, gpu)}
+						</div>
+						<div
+							className={subtextClassName(
+								forecast,
+								forecast.hoursUntilEmpty == null,
+							)}
+						>
+							{formatRunoutSubtext(forecast.hoursUntilEmpty)}
+						</div>
 					</div>
-					<div className="text-[11px] text-neutral-500">
-						{forecast.hoursUntilEmpty != null
-							? `${formatHours(forecast.hoursUntilEmpty)} left`
-							: "No usage data yet"}
-					</div>
-				</div>
-			) : (
-				<div className="text-xs text-neutral-500">{notSetupHint}</div>
-			)}
+				) : (
+					<div className="text-sm text-white/50">{notSetupHint}</div>
+				)}
+			</Button>
 
-			{forecast && gpu && (
-				<div className="mt-auto flex flex-col gap-1">
+			{showRestock && (
+				<>
 					<button
 						type="button"
 						onClick={restockOne}
+						onMouseDown={(e) => e.stopPropagation()}
 						disabled={busy}
-						className="inline-flex items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2 py-1 text-[11px] font-medium text-neutral-900 hover:bg-neutral-100 disabled:opacity-50 transition"
+						className="absolute bottom-4 right-4 sm:bottom-5 sm:right-5 z-10 inline-flex w-fit items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/15 disabled:opacity-50 transition"
 					>
-						<Plus className="h-3 w-3" />
+						<Plus className="h-3.5 w-3.5" />
 						Restock 1 {unit ?? "unit"}
 					</button>
-					{error && <p className="text-[10px] text-red-600">{error}</p>}
-				</div>
+					{error && (
+						<p className="pointer-events-none absolute bottom-4 left-5 sm:bottom-5 z-10 max-w-[55%] text-[10px] text-red-400">
+							{error}
+						</p>
+					)}
+				</>
 			)}
 		</div>
 	);

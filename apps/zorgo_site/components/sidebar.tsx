@@ -9,7 +9,6 @@ import {
     ChefHat,
     HomeIcon,
     Star,
-    LeafyGreen,
     Bot,
     TabletSmartphone,
     MenuIcon,
@@ -18,11 +17,12 @@ import {
     UtensilsCrossed,
     LayoutGrid,
     ChevronLeft,
-    Hand,
     MapPin,
     Settings,
     Palette,
     CircleDollarSign,
+    ShelvingUnit,
+    CookingPot,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -69,9 +69,14 @@ export const menuItems = [
         route: "/skills",
     },
     {
-        title: "Ingredients",
-        icon: LeafyGreen,
-        route: "/ingredients",
+        title: "Ingredient Inventory",
+        icon: ShelvingUnit,
+        route: "/ingredient-inventory",
+    },
+    {
+        title: "Batch Prep",
+        icon: CookingPot,
+        route: "/batch-prep",
     },
     {
         title: "Components",
@@ -218,7 +223,6 @@ export default function Sidebar({ children }: SidebarProps) {
             "|",
             "Menu",
             "Components",
-            "Ingredients",
             "Catering",
             "|",
             "Promotions",
@@ -229,6 +233,9 @@ export default function Sidebar({ children }: SidebarProps) {
         Location: [
             "Configure Location",
             "Performance",
+            "|",
+            "Ingredient Inventory",
+            "Batch Prep",
             "|",
             "Devices",
             "Tables",
@@ -250,6 +257,11 @@ export default function Sidebar({ children }: SidebarProps) {
                 : "Franchise";
     } else {
         goBackText = "Zorgo";
+    }
+
+    // limit size length of goBackText to 25
+    if (goBackText.length > 25) {
+        goBackText = goBackText.slice(0, 22) + "...";
     }
 
     const goBack = () => {

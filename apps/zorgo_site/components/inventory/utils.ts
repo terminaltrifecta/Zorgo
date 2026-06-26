@@ -5,6 +5,13 @@ export function formatHours(h: number | null): string {
 	return `${(h / 24).toFixed(1)}d`;
 }
 
+/** Runout line for stock cards: "Empty", "4.2h left", or "No usage data yet". */
+export function formatRunoutSubtext(hoursUntilEmpty: number | null): string {
+	if (hoursUntilEmpty == null) return "No usage data yet";
+	if (hoursUntilEmpty === 0) return "Empty";
+	return `${formatHours(hoursUntilEmpty)} left`;
+}
+
 export function formatQuantity(qty: number, unit: string | null, gramsPerUnit: number | null): string {
 	if (gramsPerUnit && gramsPerUnit > 0 && unit && unit !== "g") {
 		const val = qty / gramsPerUnit;
