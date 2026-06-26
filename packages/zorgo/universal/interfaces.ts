@@ -671,7 +671,6 @@ export interface AuthContext {
 }
 
 // Device Health & Error Logging
-export type DeviceStatus = "online" | "offline" | "unhealthy";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
 export type JsonValue =
@@ -761,20 +760,6 @@ export interface RecommendationResponse {
 	recommendations: RecommendationResult[];
 	metadata?: RecommendationMetadata | null;
 	activePersonality?: ActivePersonality | null;
-}
-
-export interface DeviceWithHealth extends DeviceRecord {
-	status: DeviceStatus | "unknown";
-	failure_reason: string | null;
-}
-
-export interface DeviceHealthRow {
-	id: number;
-	device_id: number;
-	location_id: number | null;
-	status: DeviceStatus;
-	failure_reason: string | null;
-	created_at: string;
 }
 
 export interface DeviceError {
