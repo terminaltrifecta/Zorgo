@@ -16,10 +16,17 @@ import {
 	RuleComponent,
 	RuleItem,
 } from "../interfaces";
+import type { Table } from "../schemas";
 import { supabase as defaultSupabase } from "./supabase";
 import { isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
 import { apiFetch } from './api';
+
+export function getTableDisplay(tableNumber: number | undefined, tables: Table[]): string | null {
+	if (tableNumber == null) return null;
+	const table = tables.find((t) => t.table_number === tableNumber);
+	return table ? (table.label || String(table.table_number)) : String(tableNumber);
+}
 
 // ─── Shared order-processing helpers ───────────────────────────────────────
 

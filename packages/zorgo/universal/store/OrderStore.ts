@@ -70,6 +70,7 @@ interface OrderState {
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
+	markKitchenComplete: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
@@ -442,6 +443,25 @@ const useOrderStore = create<OrderState>()(
 							console.error(error, "error completing order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
+						}
+					},
+
+					markKitchenComplete: async (order_id: number) => {
+						const previousStatus =
+							get().orders.find((o) => o.order_id === order_id)?.order_status ??
+							ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING;
+						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE);
+						try {
+							const res = await apiFetch(`/orders/${order_id}/kitchenComplete`, { method: "POST" });
+							const data = await res.json();
+							get().updateOrderStatus(order_id, data.status);
+							if (res.status === 409) {
+								LogStore.getState().reportError(new Error("Device state is stale. Try restarting."));
+							}
+						} catch (error) {
+							console.error(error, "error marking kitchen complete");
+							if (error instanceof Error) LogStore.getState().reportError(error);
+							get().updateOrderStatus(order_id, previousStatus);
 						}
 					},
 

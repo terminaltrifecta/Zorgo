@@ -1,12 +1,5 @@
-/**
- * @name Header
- * @description Goes at the top of the form for main content
- * @param title - title of the header
- * @param subtitle - subtitle of the header
- * @param className - class name for the outer div
- * @param titleClassName - class name for the title
- * @param subtitleClassName - class name for the subtitle
- */
+import React from "react"
+
 export default function Header({
     className,
     title,

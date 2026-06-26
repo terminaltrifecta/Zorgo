@@ -114,8 +114,14 @@ export const useLocationStore = create<LocationState>()(
 				} else if (token) {
 					// Decode JWT payload (base64) to extract franchise_id — no sig verification needed client-side
 					const payload = decodeJwtPayload(token);
-					const { locations, franchises } = await getLocationDataByFranchiseId(payload.franchise_ids?.[0]);
-					set({ locations, franchises });
+					const franchiseId = payload.franchise_ids?.[0];
+					const { locations, franchises } = await getLocationDataByFranchiseId(franchiseId);
+					const persisted = get().selectedLocation;
+					const selectedLocation = persisted
+						? locations.find((l) => l.location_id === persisted.location_id) ?? null
+						: null;
+					set({ locations, franchises, franchiseId, selectedLocation });
+					return;
 				} else if (userId) {
 					const { locations, franchises } =
 						await getLocationDataByUserId(userId);

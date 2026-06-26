@@ -1,0 +1,32 @@
+meta {
+  name: Test Device Supabase Requests
+  type: http
+  seq: 2
+}
+
+get {
+  url: https://dhnpoxorllfdobwftkyb.supabase.co/rest/v1/orders?select=order_id&limit=5
+  body: none
+  auth: none
+}
+
+params:query {
+  select: order_id
+  limit: 5
+}
+
+headers {
+  Authorization: Bearer {{device_token}}
+  apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI
+}
+
+docs {
+  # Test Device Supabase Requests
+  
+  Hits PostgREST directly with the device_token to verify the gateway JWT is accepted and RLS returns data.
+  Run "Get Device Token" first to populate {{device_token}}.
+  
+  - 200 with rows → working correctly
+  - PGRST301 → token signature rejected (wrong secret/algorithm)
+  - 200 with [] → token accepted but RLS filtering everything out
+}

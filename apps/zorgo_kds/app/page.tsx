@@ -1,14 +1,13 @@
 'use client';
 
-import Activation from '@/components/Activation';
+import DeviceStatusScreen from '@/components/DeviceStatusScreen';
 import KdsBoard from '@/components/KdsBoard';
-import SignedOutScreen from '@/components/SignedOutScreen';
-import { useKdsBootContext } from '@/lib/KdsBootContext';
+import useDeviceStore from '@zorgo/universal/store/DeviceStore';
 
 export default function Home() {
-	const boot = useKdsBootContext();
+	const status = useDeviceStore((s) => s.status);
 
-	if (boot.status === 'loading') {
+	if (status === 'loading') {
 		return (
 			<div className="h-screen flex items-center justify-center bg-primaryBg text-white/70">
 				Loading…
@@ -16,18 +15,8 @@ export default function Home() {
 		);
 	}
 
-	if (boot.status === 'signed_out') {
-		return <SignedOutScreen boot={boot} />;
-	}
-
-	if (boot.status === 'activation_required' || boot.status === 'error') {
-		return (
-			<Activation
-				activation={boot.activation}
-				error={boot.error}
-				onStart={boot.activate}
-			/>
-		);
+	if (status !== 'authenticated') {
+		return <DeviceStatusScreen />;
 	}
 
 	return <KdsBoard />;

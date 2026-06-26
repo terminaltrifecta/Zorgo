@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Platforms, supabase } from "@zorgo";
+import { Platforms } from "@zorgo";
+import { fetchFranchiseCategories } from "@zorgo/universal/utils/inventoryUtils";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
 import ToggleRow from "@/components/ToggleRow";
 import { Slider } from "@/components/ui/slider";
@@ -20,7 +21,7 @@ export default function DeviceSettingsPage() {
 	const [device, setDevice] = useState<ManagedDevice | null>(null);
 	const [deviceStatus, setDeviceStatus] = useState<"loading" | "ready" | "error">("loading");
 	const [deviceError, setDeviceError] = useState("");
-	const [componentTypes, setComponentTypes] = useState<{ id: number; type_name: string }[]>([]);
+	const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
 	const [filterMode, setFilterMode] = useState<"include" | "exclude">("include");
 	const [localVolume, setLocalVolume] = useState<number | null>(null);
 	const [settingsError, setSettingsError] = useState<string | null>(null);
@@ -47,6 +48,12 @@ export default function DeviceSettingsPage() {
 				} else {
 					throw new Error("Settings not supported for this device type");
 				}
+
+				const franchiseId = found.homeLocation?.franchise_id;
+				if (franchiseId != null) {
+					const data = await fetchFranchiseCategories(franchiseId);
+					setCategories(data.map((c) => ({ id: c.category_id, name: c.name })));
+				}
 			} catch (err) {
 				console.error(err);
 				setDeviceStatus("error");
@@ -55,14 +62,6 @@ export default function DeviceSettingsPage() {
 		};
 
 		void fetchDevice();
-
-		supabase
-			.from("component_types")
-			.select("id, type_name")
-			.order("type_name")
-			.then(({ data }) => {
-				if (data) setComponentTypes(data);
-			});
 
 		return () => {
 			cleanup();
@@ -224,7 +223,7 @@ export default function DeviceSettingsPage() {
 								max={100}
 								step={1}
 								value={[volume]}
-								onValueChange={(val) => setLocalVolume(val[0] ?? null)}
+								onValueChange={(val) => setLocalVolume(val[0])}
 								onValueCommit={(val) => {
 									setLocalVolume(null);
 									void handleUpdate({ sounds: { ...settings.sounds, volume: val[0] } });
@@ -259,10 +258,10 @@ export default function DeviceSettingsPage() {
 						))}
 					</div>
 					<div className="flex flex-wrap gap-2">
-						{componentTypes.length === 0 ? (
-							<p className="text-sm text-white/40">Loading…</p>
+						{categories.length === 0 ? (
+							<p className="text-sm text-white/40">No categories found.</p>
 						) : (
-							componentTypes.map((c) => {
+							categories.map((c) => {
 								const selected = activeIds.includes(c.id);
 								return (
 									<button
@@ -276,7 +275,7 @@ export default function DeviceSettingsPage() {
 												: "text-white/45 hover:text-white/70",
 										].join(" ")}
 									>
-										{c.type_name}
+										{c.name}
 									</button>
 								);
 							})

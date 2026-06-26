@@ -2,6 +2,7 @@ import { supabase } from "./supabase";
 import { apiFetch } from "./api";
 import type {
 	AnalyticsData,
+	Category,
 	Component,
 	ComponentType,
 	ConfidenceEntry,
@@ -478,6 +479,16 @@ export async function loadFranchiseComponents(franchiseId: number) {
 			servings_per_item: Number(row.servings_per_item) || 1,
 		})),
 	};
+}
+
+export async function fetchFranchiseCategories(franchiseId: number): Promise<Category[]> {
+	const { data, error } = await supabase
+		.from("categories")
+		.select("*")
+		.eq("franchise_id", franchiseId)
+		.order("name");
+	if (error) console.error("[INVENTORY] fetchFranchiseCategories error:", error);
+	return (data ?? []) as Category[];
 }
 
 export async function insertComponent(

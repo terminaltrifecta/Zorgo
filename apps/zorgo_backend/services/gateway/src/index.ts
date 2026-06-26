@@ -1,15 +1,11 @@
 import "dotenv/config";
-import pino from "pino";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { cors } from "hono/cors";
 import type { AuthContext } from "@zorgo/universal";
 
-export const log = pino({
-	level: process.env.LOG_LEVEL ?? "info",
-	...(process.env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
-});
+export { log } from "./logger";
 import { auth } from "./middleware/auth";
 import { rateLimit } from "./middleware/rateLimit";
 import { forward } from "./middleware/forward";
@@ -29,6 +25,7 @@ app.all("/metrics", forward("main"));
 app.all("/s/*", forward("main"));
 app.all("/catering", forward("main"));
 app.all("/contact", forward("main"));
+app.all("/contact/*", forward("main"));
 app.all("/device-auth/activate/request", forward("main"));
 app.all("/device-auth/activate/status/*", forward("main"));
 app.all("/test-service", forward("main"));

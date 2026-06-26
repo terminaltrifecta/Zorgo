@@ -6,11 +6,13 @@ const SERVICE_FEE_PERCENT = 15
 const SALES_TAX_PERCENT = 6
 const ADDITIONAL_HOUR_RATE_CENTS = 15000
 
+// TODO: ZOR-272
 const ADD_ON_PRICE_MAP: Record<string, number> = {
-  "Greek Fries (feta, olive oil & oregano)": 200,
+  "Greek Fries": 200,
   "Bottled Water or Soda": 250,
   "Hummus + Side of Pita Chips": 300,
   "Greek Salad": 300,
+  "Bowls": 300,
 }
 
 export function getBasePricePerPersonCents() {

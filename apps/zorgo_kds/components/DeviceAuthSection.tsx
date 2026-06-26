@@ -1,28 +1,29 @@
 'use client';
 
 import { useState } from 'react';
-import { useKdsBootContext } from '@/lib/KdsBootContext';
+import useDeviceStore from '@zorgo/universal/store/DeviceStore';
 import { getKdsAuthStatusLabel } from '@/lib/kdsAuthStatus';
 import { ActionRow, InfoBlock, Row, SectionCard } from '@/components/SettingsUi';
+import { useLocationStore } from '@zorgo/universal';
 
 export default function DeviceAuthSection() {
-  const boot = useKdsBootContext();
+  const status = useDeviceStore((s) => s.status);
+  const device = useDeviceStore((s) => s.device);
+  const activation = useDeviceStore((s) => s.activation);
+  const error = useDeviceStore((s) => s.error);
+  const activate = useDeviceStore((s) => s.activate);
   const [reactivatePending, setReactivatePending] = useState(false);
 
-  const statusLabel = getKdsAuthStatusLabel({
-    status: boot.status,
-    user: boot.user,
-    device: boot.device,
-    activation: boot.activation,
-  });
+  const location = useLocationStore((s) => s.selectedLocation);
 
-  const showActivationCode = boot.activation?.status === 'pending' && boot.activation.activationCode;
+  const statusLabel = getKdsAuthStatusLabel({ status, device, activation });
+  const showActivationCode = activation?.status === 'pending' && activation.activationCode;
 
   const handleReactivate = async () => {
     if (reactivatePending) return;
     setReactivatePending(true);
     try {
-      await boot.activate(true);
+      await activate(true);
     } finally {
       setReactivatePending(false);
     }
@@ -35,7 +36,7 @@ export default function DeviceAuthSection() {
         right={
           <span
             className={`text-sm font-medium tabular-nums ${
-              boot.status === 'authenticated' ? 'text-emerald-400' : 'text-white/50'
+              status === 'authenticated' ? 'text-emerald-400' : 'text-white/50'
             }`}
           >
             {statusLabel}
@@ -43,48 +44,30 @@ export default function DeviceAuthSection() {
         }
       />
 
-      {boot.device ? (
+      {device ? (
         <>
-          <Row label="Device" right={<span className="text-sm font-medium text-white/50 tabular-nums">#{boot.device.device_id}</span>} />
-          <Row
+          <Row label="Device" right={<span className="text-sm font-medium text-white/50 tabular-nums">#{device.device_id}</span>} />
+          {location ? <Row
             label="Location"
-            right={<span className="text-sm font-medium text-white/50 tabular-nums">{boot.device.location_id}</span>}
-          />
+            right={<span className="text-sm font-medium text-white/50 tabular-nums">{location.name}</span>}
+          /> : null}
         </>
-      ) : null}
-
-      {boot.user?.email ? (
-        <Row
-          label="Account"
-          right={<span className="text-sm font-medium text-white/50 truncate max-w-[280px]">{boot.user.email}</span>}
-        />
       ) : null}
 
       {showActivationCode ? (
         <InfoBlock>
           <p className="text-xs font-semibold uppercase tracking-widest text-white/40">Activation code</p>
           <p className="font-mono text-3xl tracking-[0.35em] font-bold text-white tabular-nums pt-1">
-            {boot.activation!.activationCode}
+            {activation!.activationCode}
           </p>
-          {boot.activation?.expiresAt ? (
+          {activation?.expiresAt ? (
             <p className="text-sm text-white/45 pt-1">
-              Expires {new Date(boot.activation.expiresAt).toLocaleString()}
+              Expires {new Date(activation.expiresAt).toLocaleString()}
             </p>
           ) : null}
           <p className="text-sm text-white/45">Approve in Zorgo dashboard → Devices</p>
         </InfoBlock>
       ) : null}
-
-      {boot.user ? (
-        <ActionRow label="Sign out" hint="Local session" tone="danger" onClick={() => void boot.signOut()} />
-      ) : null}
-
-      <ActionRow
-        label="Force re-auth"
-        hint={boot.reauthPending ? 'Reconnecting…' : 'Reconnect'}
-        onClick={() => void boot.forceReauth()}
-        disabled={!boot.device?.active || boot.reauthPending}
-      />
 
       <ActionRow
         label="Re-activate device"
@@ -93,7 +76,7 @@ export default function DeviceAuthSection() {
         disabled={reactivatePending}
       />
 
-      {boot.error ? <p className="px-5 py-3 text-sm text-red-400/90">{boot.error}</p> : null}
+      {error ? <p className="px-5 py-3 text-sm text-red-400/90">{error}</p> : null}
     </SectionCard>
   );
 }

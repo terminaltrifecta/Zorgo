@@ -82,3 +82,6 @@ export * from "./FranchiseSalesStore";
 // Table Layout
 export { default as TableStore } from "./TableStore";
 export * from "./TableStore";
+
+// Device Auth
+export { default as DeviceStore, useDeviceId, useDeviceStatus, type DeviceStatus, type DeviceAdapter } from "./DeviceStore";

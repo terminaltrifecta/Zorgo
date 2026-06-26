@@ -94,6 +94,7 @@ export {
 } from "./tableLayout";
 
 export * from "./visibilityConditions";
+export * from "./haptics";
 export * from "./customerUtils";
 export * from "./locationUtils";
 export * from "./deviceSettingsUtils";

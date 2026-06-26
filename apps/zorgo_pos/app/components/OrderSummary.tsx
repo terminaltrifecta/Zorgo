@@ -18,6 +18,7 @@ import { format, addMinutes, isToday } from "date-fns";
 import {
 	isOrderCancelled,
 	isOrderCompleted,
+	isOrderKitchenDone,
 	isOrderPaid,
 } from "../hooks/useOrderFilters";
 import { twMerge } from "tailwind-merge";
@@ -25,8 +26,9 @@ import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
 import { CreditCard, Check, MoreVert } from "iconoir-react-native";
 import { memo } from "react";
-import { getRemovedComponents } from "@zorgo/universal/utils/orderUtils";
+import { getRemovedComponents, getTableDisplay } from "@zorgo/universal/utils/orderUtils";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
+import useTableStore from "@zorgo/universal/store/TableStore";
 
 function OrderSummaryItem({
 	orderId,
@@ -163,6 +165,8 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 }
 
 function OrderSummaryHeader({ order }: { order: Order }) {
+	const tables = useTableStore((s) => s.tables);
+	const tableDisplay = getTableDisplay(order.table_number, tables);
 	const isHistorical = !isToday(new Date(order.time_placed));
 	const isPaid = order.order_status === 2 || order.order_status === 6;
 	const isCancelled = isOrderCancelled(order);
@@ -185,9 +189,10 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 						)}
 					</View>
 
-					<Text className="text-white text-base md:text-xl opacity-75">
+					<Text className="text-white text-base md:text-xl opacity-75" numberOfLines={1}>
 						#{order.order_code ?? order.order_id}{" "}
 						{order.type_id === 1 ? "Dine In" : "To Go"}
+						{tableDisplay ? ` · Table ${tableDisplay}` : ""}
 					</Text>
 
 					{isUnpaid && !isHistorical && (
@@ -263,6 +268,7 @@ const OrderSummary = ({
 }) => {
 	const completed = isOrderCompleted(order);
 	const cancelled = isOrderCancelled(order);
+	const kitchenDone = isOrderKitchenDone(order);
 	const items = order?.items ?? [];
 
 	return (
@@ -271,6 +277,8 @@ const OrderSummary = ({
 				"bg-darkerBg rounded-2xl overflow-hidden border-2 grow-0 shrink h-full w-full",
 				cancelled
 					? "border-red-500/20 opacity-50"
+					: kitchenDone
+					? "border-green-500/40"
 					: "border-[rgba(255,255,255,0.25)]",
 			)}
 			style={{

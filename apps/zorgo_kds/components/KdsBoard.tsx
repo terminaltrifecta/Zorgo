@@ -1,118 +1,207 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
-import { Settings } from 'lucide-react';
+import { setHapticsEnabled } from '@zorgo/universal/utils/haptics';
 import OrderCard from '@/components/OrderCard';
-import ComponentsSidebar from '@/components/ComponentsSidebar';
-import Clock from '@/components/Clock';
+import ItemsPane from '@/components/ItemsPane';
 import type { Order } from '@zorgo';
 import { useKdsOrders } from '@zorgo/universal/hooks/useKDSOrders';
-import { useKdsDeviceSettings } from '@/lib/useKdsDeviceSettings';
-import { useKdsModificationHighlights } from '@/lib/useKdsModificationHighlights';
-import { useOrderChime } from '@/lib/useOrderChime';
-import { useOrderModificationChime } from '@/lib/useOrderModificationChime';
-import { useItemCompletion } from '@/lib/useItemCompletion';
+import useOrderStore from '@zorgo/universal/store/OrderStore';
+import { useKdsDeviceSettings } from '@/hooks/useKdsDeviceSettings';
+import { useKdsModificationHighlights, type OrderModificationHighlight } from '@/hooks/useKdsModificationHighlights';
+import { useKdsVoidedOrders } from '@/hooks/useKdsVoidedOrders';
+import { useOrderChime } from '@/hooks/useOrderChime';
+import { useOrderModificationChime } from '@/hooks/useOrderModificationChime';
+import { useItemCompletion } from '@/hooks/useItemCompletion';
 import { getRecentlyAddedItemNames } from '@/lib/kdsOrderUtils';
-import { bumpKitchenOrder } from '@/lib/kdsBumpOrder';
+import { filterOrdersByItemCategory } from '@/lib/kdsCategoryFilter';
+import { setupAudioUnlock } from '@/lib/playOrderChime';
+import { CARD_ENTRANCE, CARD_EASE } from '@/lib/kdsMotion';
 
-const CARD_MOTION = {
-	initial: { opacity: 0, y: 8 },
-	animate: { opacity: 1, y: 0 },
-	exit: { opacity: 0, y: 8 },
-	transition: {
-		duration: 0.18,
-		ease: [0.16, 1, 0.3, 1] as const,
-		layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] as const },
-	},
-};
+interface BoardCardProps {
+	order: Order;
+	twoRowMode: boolean;
+	index: number;
+	focused: boolean;
+	voidedAt?: number;
+	modification?: OrderModificationHighlight;
+	itemsCompleted: Record<number, boolean>;
+	onToggleItem: (orderId: number, orderItemId: number) => void;
+	onRemove: (orderId: number) => void;
+	onActiveChange: (orderId: number, active: boolean, disarm?: () => void) => void;
+	onClearVoid: (orderId: number) => void;
+}
+
+/** One ticket slot on the board: entrance/layout animation wrapper around an OrderCard. */
+function BoardCard({
+	order,
+	twoRowMode,
+	index,
+	focused,
+	voidedAt,
+	modification,
+	itemsCompleted,
+	onToggleItem,
+	onRemove,
+	onActiveChange,
+	onClearVoid,
+}: BoardCardProps) {
+	// Two-row grid fills top→bottom then left→right, so even index = top row, odd = bottom.
+	// A small nudge keeps the 1.06× armed scale fully visible at the board edge: vertically for
+	// each row, and rightward for the leftmost column so a corner card clears the screen edge.
+	const nudgeY = twoRowMode ? (index % 2 === 0 ? 10 : -10) : 0;
+	const isLeftCorner = twoRowMode ? index <= 1 : index === 0;
+	const nudgeX = isLeftCorner ? 12 : 0;
+	return (
+		<motion.div
+			layout
+			className={`shrink-0 ${twoRowMode ? 'h-full' : 'max-h-full'} ${focused ? 'relative z-30' : ''}`}
+			{...CARD_ENTRANCE}
+		>
+			<OrderCard
+				order={order}
+				itemsCompleted={itemsCompleted}
+				toggleItemComplete={(orderItemId) => onToggleItem(order.order_id, orderItemId)}
+				onRemove={onRemove}
+				onActiveChange={onActiveChange}
+				voidedAt={voidedAt}
+				onClearVoid={onClearVoid}
+				twoRowMode={twoRowMode}
+				isModified={!!modification}
+				modificationAt={modification?.at}
+				newItemIds={modification?.newItemIds}
+				armedNudgeY={nudgeY}
+				armedNudgeX={nudgeX}
+			/>
+		</motion.div>
+	);
+}
 
 export default function KdsBoard() {
 	const router = useRouter();
-	const orders = useKdsOrders();
-	const orderModifications = useKdsModificationHighlights(orders);
+	const kitchenOrders = useKdsOrders();
+	const allOrders = useOrderStore((s) => s.orders);
 	const settings = useKdsDeviceSettings();
+	const filter = settings.categoryFilter;
+	const orders = useMemo(
+		() =>
+			filterOrdersByItemCategory(
+				kitchenOrders,
+				filter?.includeCategoryIds ?? [],
+				filter?.excludeCategoryIds ?? [],
+			),
+		[kitchenOrders, filter?.includeCategoryIds, filter?.excludeCategoryIds],
+	);
+	const { voided, clearVoid } = useKdsVoidedOrders(allOrders);
+	const orderModifications = useKdsModificationHighlights(orders);
 	const twoRowLayout = settings.display.twoRowLayout;
+	const hapticsEnabled = settings.haptics.enabled;
+
+	useEffect(() => setHapticsEnabled(hapticsEnabled), [hapticsEnabled]);
+	useEffect(() => setupAudioUnlock(), []);
 	const { itemsCompleted, toggleItemComplete } = useItemCompletion(orders, orderModifications, true);
 	useOrderChime(orders, true);
 	useOrderModificationChime(orderModifications, true);
+	const recentlyAddedNames = getRecentlyAddedItemNames(orders, orderModifications);
+
+	// Cards to render = live kitchen tickets plus any voided ones still in their grace window
+	// (rendered from the void snapshot, since the store may have dropped/moved the cancelled row).
+	// Sorted by order_id so a ticket keeps a stable slot instead of jumping when it's voided.
+	const liveOrderIds = new Set(orders.map((o) => o.order_id));
+	const voidedCards = Object.values(voided)
+		.map((v) => v.order)
+		.filter((o) => !liveOrderIds.has(o.order_id));
+	const displayOrders = [...orders, ...voidedCards].sort((a, b) => a.order_id - b.order_id);
+
 	const [showToast, setShowToast] = useState(false);
 
+	// The single spotlit ticket — either a live arm or a fresh void announce. Drives the dim
+	// backdrop + z-elevation.
+	const [focusedOrderId, setFocusedOrderId] = useState<number | null>(null);
+	const focusedRef = useRef<{ id: number; disarm: () => void } | null>(null);
+
 	const handleRemoveOrder = (orderId: number) => {
-		void bumpKitchenOrder(orderId);
+		void useOrderStore.getState().markKitchenComplete(orderId);
 		setShowToast(true);
 		setTimeout(() => setShowToast(false), 2000);
 	};
 
-	const renderOrderCard = (order: Order, twoRowMode = false) => (
-		<motion.div
+	const handleActiveChange = useCallback((orderId: number, active: boolean, disarm?: () => void) => {
+		if (active) {
+			// Only one ticket may be spotlit: cancel any other before taking over.
+			if (focusedRef.current && focusedRef.current.id !== orderId) focusedRef.current.disarm();
+			focusedRef.current = disarm ? { id: orderId, disarm } : null;
+			setFocusedOrderId(orderId);
+		} else if (focusedRef.current?.id === orderId) {
+			focusedRef.current = null;
+			setFocusedOrderId((prev) => (prev === orderId ? null : prev));
+		}
+	}, []);
+
+	const handleBackdropTap = useCallback(() => focusedRef.current?.disarm(), []);
+
+	const boardCard = (order: Order, twoRowMode: boolean, index: number) => (
+		<BoardCard
 			key={order.order_id}
-			layout
-			className={twoRowMode ? 'h-full shrink-0' : 'shrink-0'}
-			{...CARD_MOTION}
-		>
-			<OrderCard
-				itemsCompleted={itemsCompleted[order.order_id] ?? {}}
-				toggleItemComplete={(orderItemId) => toggleItemComplete(order.order_id, orderItemId)}
-				order={order}
-				onRemove={handleRemoveOrder}
-				twoRowMode={twoRowMode}
-				isModified={!!orderModifications[order.order_id]}
-				modificationAt={orderModifications[order.order_id]?.at}
-				newItemIds={orderModifications[order.order_id]?.newItemIds}
-			/>
-		</motion.div>
+			order={order}
+			twoRowMode={twoRowMode}
+			index={index}
+			focused={focusedOrderId === order.order_id}
+			voidedAt={voided[order.order_id]?.at}
+			modification={orderModifications[order.order_id]}
+			itemsCompleted={itemsCompleted[order.order_id] ?? {}}
+			onToggleItem={toggleItemComplete}
+			onRemove={handleRemoveOrder}
+			onActiveChange={handleActiveChange}
+			onClearVoid={clearVoid}
+		/>
 	);
 
 	return (
-		<div className="h-screen flex bg-primaryBg text-white">
-			<div className="flex-1 flex flex-col min-w-0">
-				<div className="flex justify-between items-center p-6 pb-4">
-					<Clock />
-					<button
-						type="button"
-						onClick={() => router.push('/settings')}
-						className="w-12 h-12 rounded-xl bg-lighterBg border border-white/10 hover:border-white/30 flex items-center justify-center transition-colors"
-						aria-label="Settings"
-					>
-						<Settings className="w-5 h-5 text-white/80" />
-					</button>
-				</div>
+		<div className="relative h-screen flex bg-primaryBg text-white overflow-hidden">
+			{/* Spotlight backdrop for an armed or just-voided ticket. */}
+			<AnimatePresence>
+				{focusedOrderId !== null && (
+					<motion.div
+						key="focus-scrim"
+						onClick={handleBackdropTap}
+						initial={{ opacity: 0 }}
+						animate={{ opacity: 1 }}
+						exit={{ opacity: 0 }}
+						transition={{ duration: 0.25, ease: CARD_EASE }}
+						className="absolute inset-0 z-20 bg-black/40 cursor-pointer"
+					/>
+				)}
+			</AnimatePresence>
 
-				{!twoRowLayout ? (
-					<div className="flex-1 overflow-x-auto px-6 pb-6">
-						<div className="flex gap-3 h-full items-start py-2">
+			<div className="flex-1 min-w-0 min-h-0 flex flex-col pl-3 pr-0 py-2 overflow-hidden">
+				<div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
+					{twoRowLayout ? (
+						<div className="grid grid-rows-2 grid-flow-col auto-cols-max gap-3 h-full">
 							<AnimatePresence mode="popLayout">
-								{orders.map((order) => renderOrderCard(order))}
+								{displayOrders.map((order, idx) => boardCard(order, true, idx))}
 							</AnimatePresence>
 						</div>
-					</div>
-				) : (
-					<div className="flex-1 flex flex-col gap-3 px-6 pb-6 min-h-0">
-						<div className="flex-1 overflow-x-auto min-h-0">
-							<div className="flex gap-3 h-full items-center py-2">
-								<AnimatePresence mode="popLayout">
-									{orders.filter((_, idx) => idx % 2 === 0).map((order) => renderOrderCard(order, true))}
-								</AnimatePresence>
-							</div>
+					) : (
+						<div className="flex gap-3 h-full items-start">
+							<AnimatePresence mode="popLayout">
+								{displayOrders.map((order, idx) => boardCard(order, false, idx))}
+							</AnimatePresence>
 						</div>
-						<div className="flex-1 overflow-x-auto min-h-0">
-							<div className="flex gap-3 h-full items-center py-2">
-								<AnimatePresence mode="popLayout">
-									{orders.filter((_, idx) => idx % 2 === 1).map((order) => renderOrderCard(order, true))}
-								</AnimatePresence>
-							</div>
-						</div>
-					</div>
-				)}
+					)}
+				</div>
 			</div>
 
-			<ComponentsSidebar
-				orders={orders}
-				completed={itemsCompleted}
-				recentlyAddedNames={getRecentlyAddedItemNames(orders, orderModifications)}
-			/>
+			<div className="w-[23%] shrink-0 min-h-0">
+				<ItemsPane
+					orders={orders}
+					completed={itemsCompleted}
+					recentlyAddedNames={recentlyAddedNames}
+					onSettings={() => router.push('/settings')}
+				/>
+			</div>
 
 			<AnimatePresence>
 				{showToast && (

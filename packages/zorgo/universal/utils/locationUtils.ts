@@ -139,7 +139,8 @@ export async function getLocationDataByFranchiseId(franchiseId: number, supabase
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
 		.select("*")
-		.eq("franchise_id", franchiseId);
+		.eq("franchise_id", franchiseId)
+		.or("status.is.null,status.neq.permanently_closed"); // hide permanently closed from the website
 
 	if (locationError) throw locationError;
 

@@ -5,29 +5,31 @@ Tauri 2 + Next.js 15 (static export) kitchen display. Rides shared `@zorgo` stor
 ## Linear flow
 
 ```
-Boot:       useKdsBoot -> verifyDevice -> resolveSession
+Boot:       KdsDeviceStore.initialize -> verifyDevice -> resolveSession
               recover existing session if user.metadata.device_id matches
               else fetchDeviceCredentials -> signInWithPassword
               else show <Activation /> -> poll status -> approved -> verify
 
 Live data:  OrderStore.start(locationId) -> postgres_changes on orders -> render
-Heartbeat:  LogStore.startHeartbeat -> devices.last_seen every 60s
+Heartbeat:  LogStore.startHeartbeat -> devices.last_seen + health checks every 60s
 Bump:       bumpKitchenOrder(orderId) -> order_status = KITCHEN_DONE (9)
 ```
 
 ## Files
 
-- `lib/deviceAuth.ts` -> Tauri plugin-store (production) or localStorage (browser dev) for device secrets.
-- `lib/useKdsBoot.ts` -> single hook that orchestrates auth + OrderStore + heartbeat.
-- `lib/kdsComponents.ts` -> component aggregation helpers shared by OrderCard and ComponentsSidebar.
+- `lib/deviceAuth.ts` -> Tauri plugin-store (production) or localStorage (browser dev) for device secrets + `devices` lookup.
+- `store/kdsDeviceStore.ts` -> device/session auth state machine (Zustand). `components/KdsMount.tsx` drives it: `initialize`, `useKdsActivationPolling`, `useKdsRuntimeStores`, `useKdsHeartbeat`.
+- `hooks/useKdsRuntimeStores.ts` / `hooks/useKdsHeartbeat.ts` -> OrderStore/Location/Inventory startup + health-check heartbeat once authenticated.
+- `lib/kdsHealthChecks.ts` -> `collectKdsHealthChecks` (device_verified, session_authenticated, location_selected, order_listener_active). Registered as device type `kitchen_display` in `posHealthChecks.ts`.
+- `lib/kdsComponents.ts` -> per-item allowed-component resolution (used by OrderCard + aggregation).
 - `components/Activation.tsx` -> activation-code screen until the device pairs.
 - `components/OrderCard.tsx` -> one ticket; reads `comments` + `selections[].group_name` + `components[]` (already "No X" by OrderStore).
-- `components/ComponentsSidebar.tsx` -> aggregate component counts across all visible orders.
+- `components/ItemsPane.tsx` -> static right sidebar: "Items Needed" totals across all visible orders, clock, settings.
 
 ## Schema contract
 
 - Reads orders via `@zorgo/universal/store/OrderStore` in `mode: "kitchen"`. Filter: `order_status in (PREPARING, PAID, PARTIALLY_PAID)`.
-- Writes `order_status = KITCHEN_DONE (9)` on bump via `lib/kdsBumpOrder.ts`. POS treats `KITCHEN_DONE` as a past order (see `apps/zorgo_pos/app/hooks/useOrderSections.ts`).
+- Writes `order_status = KITCHEN_DONE (9)` on bump via `OrderStore.bumpKitchenOrder`. POS treats `KITCHEN_DONE` as a past order (see `apps/zorgo_pos/app/hooks/useOrderSections.ts`).
 - Device auth uses `app_source = "kitchen_display"` against `apps/zorgo_backend/api/main_service/src/routes/device-auth.ts`.
 
 ## Design tokens

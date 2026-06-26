@@ -1,7 +1,7 @@
 import { jwtVerify } from "jose";
 import type { MiddlewareHandler } from "hono";
 import type { AuthContext } from "@zorgo/universal";
-import { log } from "../index";
+import { log } from "../logger";
 
 function getJwtSecret() {
 	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);

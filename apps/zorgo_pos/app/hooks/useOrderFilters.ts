@@ -28,6 +28,9 @@ export const isOrderCancelled = (order: Order): boolean =>
 export const isOrderRefunded = (order: Order): boolean =>
 	order.order_status === 5;
 
+export const isOrderKitchenDone = (order: Order): boolean =>
+	order.order_status === 9;
+
 export const isOrderActive = (order: Order): boolean =>
 	!isOrderCompleted(order) && !isOrderCancelled(order) && !isOrderRefunded(order);
 
@@ -50,9 +53,15 @@ const STATUS_PRIORITY: Record<FilterStatus, number> = {
 };
 
 const byStatusThenDateDesc = (a: Order, b: Order) => {
-	const diff =
-		STATUS_PRIORITY[getFilterStatus(a)] - STATUS_PRIORITY[getFilterStatus(b)];
+	const afs = getFilterStatus(a);
+	const bfs = getFilterStatus(b);
+	const diff = STATUS_PRIORITY[afs] - STATUS_PRIORITY[bfs];
 	if (diff !== 0) return diff;
+	if (afs === "active" && bfs === "active") {
+		const aReady = isOrderKitchenDone(a) ? 0 : 1;
+		const bReady = isOrderKitchenDone(b) ? 0 : 1;
+		if (aReady !== bReady) return aReady - bReady;
+	}
 	return new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime();
 };
 

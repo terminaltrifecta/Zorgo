@@ -60,17 +60,19 @@ export function csvFormat(array: any[]): string {
 	return `(${array.join(",")})`;
 }
 
-/** Maps a 1–100 importance value to a color: 1 = red, 100 = green */
-export function valueToColor(value: number): string {
-	return `hsl(${value * 1.2}deg, 75%, 55%)`;
-}
 const _RANDOM_COLOR_PALETTE = [
-	"#0097a7",
-	"#c0392b",
-	"#2e7d32",
-	"#d35400",
-	"#7b1fa2",
-	"#1565c0",
+	'#ef4444', // red
+	'#3b82f6', // blue
+	'#22c55e', // green
+	'#eab308', // yellow
+	'#a855f7', // purple
+	'#ec4899', // pink
+	'#6366f1', // indigo
+	'#14b8a6', // teal
+	'#f97316', // orange
+	'#06b6d4', // cyan
+	'#84cc16', // lime
+	'#f43f5e', // rose
 ] as const;
 
 /**

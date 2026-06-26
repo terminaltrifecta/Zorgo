@@ -21,7 +21,7 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
 			description="See what this order contained."
 			saveLabel="Close"
 			onSave={() => {}}>
-			<Receipt order={orderConfig} config={config} />
+			<Receipt order={orderConfig} config={config} tableDisplay={order.table_number != null ? String(order.table_number) : undefined} />
 		</ModalBase>
 	);
 }

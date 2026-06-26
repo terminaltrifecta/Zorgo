@@ -14,16 +14,12 @@ function getJwtSecret() {
 	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);
 }
 
-async function signJWT(
-	payload: JWTPayload,
-	expiry: string,
-	secret: Uint8Array,
-) {
+async function signJWT(payload: JWTPayload, expiry: string) {
 	return new SignJWT(payload)
 		.setProtectedHeader({ alg: "HS256" })
 		.setIssuer("zorgo-gateway")
 		.setExpirationTime(expiry)
-		.sign(secret);
+		.sign(getJwtSecret());
 }
 
 async function issueDeviceTokenPair(
@@ -35,7 +31,6 @@ async function issueDeviceTokenPair(
 		uuid: string;
 	},
 	platform: string,
-	secret: Uint8Array,
 ) {
 	const [{ data: location }, { data: deviceLocations }] = await Promise.all([
 		supabase
@@ -73,8 +68,7 @@ async function issueDeviceTokenPair(
 				platform,
 				role: "authenticated",
 			},
-			"30s",
-			secret,
+			"4h",
 		),
 		signJWT(
 			{
@@ -83,8 +77,7 @@ async function issueDeviceTokenPair(
 				device_id: device.device_id,
 				platform,
 			},
-			"1m",
-			secret,
+			"45d",
 		),
 	]);
 
@@ -144,7 +137,6 @@ authRoutes.post("/site-token", async (c) => {
 			role: "authenticated",
 		},
 		"4h",
-		getJwtSecret(),
 	);
 
 	return c.json({ token });
@@ -189,7 +181,6 @@ authRoutes.post("/device-token", async (c) => {
 			supabase,
 			device,
 			platform,
-			getJwtSecret(),
 		);
 
 		await supabase
@@ -219,10 +210,9 @@ authRoutes.post("/refresh-device-token", async (c) => {
 	if (!body.refreshToken)
 		return c.json({ error: "refreshToken required" }, 400);
 
-	const secret = getJwtSecret();
 	let payload: Record<string, unknown>;
 	try {
-		({ payload } = await jwtVerify(body.refreshToken, secret, {
+		({ payload } = await jwtVerify(body.refreshToken, getJwtSecret(), {
 			issuer: "zorgo-gateway",
 		}));
 	} catch {
@@ -248,7 +238,6 @@ authRoutes.post("/refresh-device-token", async (c) => {
 			supabase,
 			device,
 			platform,
-			secret,
 		);
 		return c.json({ token, refreshToken });
 	} catch (e: any) {
@@ -314,7 +303,6 @@ authRoutes.post("/dashboard-token", async (c) => {
 			role: "authenticated",
 		},
 		"8h",
-		getJwtSecret(),
 	);
 
 	return c.json({ token });
