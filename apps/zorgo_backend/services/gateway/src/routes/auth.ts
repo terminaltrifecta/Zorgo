@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { createClient } from "@supabase/supabase-js";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
-import { getKeys } from "../keys";
 
 function getSupabase() {
 	return createClient(
@@ -11,13 +10,16 @@ function getSupabase() {
 	);
 }
 
+function getJwtSecret() {
+	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);
+}
+
 async function signJWT(payload: JWTPayload, expiry: string) {
-	const { privateKey, kid } = await getKeys();
 	return new SignJWT(payload)
-		.setProtectedHeader({ alg: "ES256", kid })
+		.setProtectedHeader({ alg: "HS256" })
 		.setIssuer("zorgo-gateway")
 		.setExpirationTime(expiry)
-		.sign(privateKey);
+		.sign(getJwtSecret());
 }
 
 async function issueDeviceTokenPair(
@@ -88,11 +90,6 @@ async function issueDeviceTokenPair(
 }
 
 export const authRoutes = new Hono();
-
-authRoutes.get("/.well-known/jwks.json", async (c) => {
-	const { publicJwk } = await getKeys();
-	return c.json({ keys: [{ ...publicJwk, use: "sig", key_ops: ["verify"] }] });
-});
 
 authRoutes.post("/site-token", async (c) => {
 	const secret = c.req.header("x-zorgo-site-secret");
@@ -213,10 +210,9 @@ authRoutes.post("/refresh-device-token", async (c) => {
 	if (!body.refreshToken)
 		return c.json({ error: "refreshToken required" }, 400);
 
-	const { publicKey } = await getKeys();
 	let payload: Record<string, unknown>;
 	try {
-		({ payload } = await jwtVerify(body.refreshToken, publicKey, {
+		({ payload } = await jwtVerify(body.refreshToken, getJwtSecret(), {
 			issuer: "zorgo-gateway",
 		}));
 	} catch {
