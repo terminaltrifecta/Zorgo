@@ -1,12 +1,14 @@
 # Authentication
 
-All auth flows go through the gateway (`apps/zorgo_backend/services/gateway/src/routes/auth.ts`) and produce JWTs signed with `SUPABASE_JWT_SECRET`. Because Supabase uses this same secret to verify tokens, any JWT issued by the gateway is accepted by Supabase as a valid authenticated session — enabling RLS without a separate Supabase login.
+All auth flows go through the gateway (`apps/zorgo_backend/services/gateway/src/routes/auth.ts`) and produce JWTs signed with the gateway's EC private key (`GATEWAY_PRIVATE_JWK`). Supabase is configured to trust tokens from the gateway via Third-Party Auth (Settings → Auth → Third-party auth), using the gateway's public JWKS endpoint (`/auth/.well-known/jwks.json`). This enables RLS without a Supabase login.
 
 Every JWT carries:
 - `role: "authenticated"` — tells Supabase to apply RLS policies
 - `franchise_ids` / `location_ids` — what the identity is authorized to see
 - `type` — `"site"` | `"device"` | `"dashboard"` — identifies the auth path
 - `sub` — the identity (`site:<franchise_id>`, device UUID, or Supabase user ID)
+
+All tokens are signed with ES256 using the gateway's own EC P-256 key pair. The private key lives in `GATEWAY_PRIVATE_JWK` (never committed to git). The public key is served at `GET /auth/.well-known/jwks.json` and registered with Supabase as a trusted issuer.
 
 ---
 
@@ -36,16 +38,15 @@ All device apps share a single `DeviceStore` (`packages/zorgo/universal/store/De
 2. Gateway hashes the secret and checks the `devices` table — device must be active and hash must match
 3. Returns `{ token, refreshToken, deviceId, locationId }`:
    - **`token`** — `"device"` JWT (4h) with `device_id`, `franchise_ids`, `location_ids`, `platform`
-   - **`refreshToken`** — JWT (30d) passed to `supabase.auth.setSession()` so Supabase RLS works; not stored in the store
-4. When the access token expires, the store calls `fetchDeviceToken` directly again using the device's stored credentials — no refresh token management needed
+   - **`refreshToken`** — long-lived JWT (45d) used by `DeviceStore` to re-issue access tokens without re-verifying the device secret
+4. `DeviceStore` calls `setDeviceToken(token)` and `supabase.realtime.setAuth(token)`, which injects the JWT directly into all Supabase PostgREST and Realtime requests via a custom fetch wrapper — no Supabase login needed
 
-**Token resilience — three layers:**
+**Token resilience — two layers:**
 
 | Layer | Mechanism | Behavior |
 |---|---|---|
 | 1 | 5-min `setInterval` | Proactively calls `verifyDevice()` before the 4h token nears expiry |
-| 2 | `supabase.auth.onAuthStateChange(SIGNED_OUT)` | Fallback: if Supabase drops the session, `verifyDevice()` re-establishes it |
-| 3 | `getToken()` lazy check | Inspects `exp` with a 60s buffer before returning; calls `verifyDevice()` if close |
+| 2 | `getToken()` lazy check | Inspects `exp` with a 60s buffer before returning; calls `verifyDevice()` if close |
 
 **Device status values:**
 
@@ -60,7 +61,7 @@ All device apps share a single `DeviceStore` (`packages/zorgo/universal/store/De
 **Edge cases:**
 
 - **Device off for a month:** On boot, `verifyDevice()` always calls the server fresh with the vault secret — the token in memory is gone but the secret persists in SecureStorage. Normal 4h JWT is issued and everything recovers.
-- **Network out for 10 hours:** If the token is still valid when the outage starts, Layer 1 (5-min interval) will fail silently and the device stays `authenticated` (Layer 3 lazy check also passes). When the token expires (~4h), the next `verifyDevice()` call fails with a network error and status becomes `connection_error`. It auto-retries on the next interval and recovers when connectivity returns.
+- **Network out for 10 hours:** If the token is still valid when the outage starts, Layer 1 (5-min interval) will fail silently and the device stays `authenticated` (Layer 2 lazy check also passes). When the token expires (~4h), the next `verifyDevice()` call fails with a network error and status becomes `connection_error`. It auto-retries on the next interval and recovers when connectivity returns.
 - **Device deactivated:** Gateway returns 403 → immediately becomes `activation_required`. The device must be re-registered.
 
 **Activation flow:**
@@ -96,4 +97,8 @@ All device apps share a single `DeviceStore` (`packages/zorgo/universal/store/De
 
 ## How gateway JWTs work with Supabase RLS
 
-Supabase trusts any JWT signed with `SUPABASE_JWT_SECRET` that contains `role: "authenticated"` — it doesn't care whether Supabase itself issued it. The gateway signs all three token types with that same secret, so POS devices, ordering sites, and dashboard users all get native Supabase access without a Supabase login. RLS policies apply to all of them equally, keyed off `sub` or any other claim in the token.
+Supabase projects migrate to ES256 asymmetric JWT signing. PostgREST validates tokens against the project's JWKS endpoint — it no longer accepts arbitrary HS256 tokens signed with a shared secret.
+
+The gateway is registered as a **Third-Party Auth** issuer in the Supabase dashboard (Settings → Auth → Third-party auth). Supabase fetches the gateway's public key from `GET /auth/.well-known/jwks.json` and trusts any JWT with `iss: "zorgo-gateway"` signed by that key. All three token types (site, device, dashboard) carry `role: "authenticated"`, so RLS policies apply equally — keyed off `sub` or any other claim in the token.
+
+The gateway's EC key pair is generated once and stored in `GATEWAY_PRIVATE_JWK`. Rotating it requires regenerating the JWK, updating the env var everywhere it's deployed, and re-registering the JWKS URL in Supabase (or waiting for Supabase to re-fetch the updated public key).

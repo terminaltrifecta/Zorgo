@@ -2,14 +2,12 @@ import { jwtVerify } from "jose";
 import type { MiddlewareHandler } from "hono";
 import type { AuthContext } from "@zorgo/universal";
 import { log } from "../index";
-
-function getJwtSecret() {
-	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);
-}
+import { getKeys } from "../keys";
 
 async function verifyJWT(token: string): Promise<AuthContext | null> {
 	try {
-		const { payload } = await jwtVerify(token, getJwtSecret(), {
+		const { publicKey } = await getKeys();
+		const { payload } = await jwtVerify(token, publicKey, {
 			issuer: "zorgo-gateway",
 		});
 		let ctx: AuthContext | null = null;

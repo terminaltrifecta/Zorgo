@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { createClient } from "@supabase/supabase-js";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
+import { getKeys } from "../keys";
 
 function getSupabase() {
 	return createClient(
@@ -10,20 +11,13 @@ function getSupabase() {
 	);
 }
 
-function getJwtSecret() {
-	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);
-}
-
-async function signJWT(
-	payload: JWTPayload,
-	expiry: string,
-	secret: Uint8Array,
-) {
+async function signJWT(payload: JWTPayload, expiry: string) {
+	const { privateKey, kid } = await getKeys();
 	return new SignJWT(payload)
-		.setProtectedHeader({ alg: "HS256" })
+		.setProtectedHeader({ alg: "ES256", kid })
 		.setIssuer("zorgo-gateway")
 		.setExpirationTime(expiry)
-		.sign(secret);
+		.sign(privateKey);
 }
 
 async function issueDeviceTokenPair(
@@ -35,7 +29,6 @@ async function issueDeviceTokenPair(
 		uuid: string;
 	},
 	platform: string,
-	secret: Uint8Array,
 ) {
 	const [{ data: location }, { data: deviceLocations }] = await Promise.all([
 		supabase
@@ -74,7 +67,6 @@ async function issueDeviceTokenPair(
 				role: "authenticated",
 			},
 			"4h",
-			secret,
 		),
 		signJWT(
 			{
@@ -84,7 +76,6 @@ async function issueDeviceTokenPair(
 				platform,
 			},
 			"45d",
-			secret,
 		),
 	]);
 
@@ -97,6 +88,11 @@ async function issueDeviceTokenPair(
 }
 
 export const authRoutes = new Hono();
+
+authRoutes.get("/.well-known/jwks.json", async (c) => {
+	const { publicJwk } = await getKeys();
+	return c.json({ keys: [{ ...publicJwk, use: "sig", key_ops: ["verify"] }] });
+});
 
 authRoutes.post("/site-token", async (c) => {
 	const secret = c.req.header("x-zorgo-site-secret");
@@ -144,7 +140,6 @@ authRoutes.post("/site-token", async (c) => {
 			role: "authenticated",
 		},
 		"4h",
-		getJwtSecret(),
 	);
 
 	return c.json({ token });
@@ -189,7 +184,6 @@ authRoutes.post("/device-token", async (c) => {
 			supabase,
 			device,
 			platform,
-			getJwtSecret(),
 		);
 
 		await supabase
@@ -219,10 +213,10 @@ authRoutes.post("/refresh-device-token", async (c) => {
 	if (!body.refreshToken)
 		return c.json({ error: "refreshToken required" }, 400);
 
-	const secret = getJwtSecret();
+	const { publicKey } = await getKeys();
 	let payload: Record<string, unknown>;
 	try {
-		({ payload } = await jwtVerify(body.refreshToken, secret, {
+		({ payload } = await jwtVerify(body.refreshToken, publicKey, {
 			issuer: "zorgo-gateway",
 		}));
 	} catch {
@@ -248,7 +242,6 @@ authRoutes.post("/refresh-device-token", async (c) => {
 			supabase,
 			device,
 			platform,
-			secret,
 		);
 		return c.json({ token, refreshToken });
 	} catch (e: any) {
@@ -314,7 +307,6 @@ authRoutes.post("/dashboard-token", async (c) => {
 			role: "authenticated",
 		},
 		"8h",
-		getJwtSecret(),
 	);
 
 	return c.json({ token });
