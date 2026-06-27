@@ -52,7 +52,7 @@ export function FranchiseCateringRequestEmail({
   confirmUrl,
   order,
 }: FranchiseCateringRequestProps) {
-  const { customer, order_id, time_requested, delivery_address, subtotal, tax, total, tip, discount } = order
+  const { customer, order_id, time_requested, delivery_address, subtotal, tax, total, tip, discount, location_name } = order
   const components = getOrderComponentBreakdown(order)
 
   const guestCount = order.items
@@ -75,7 +75,7 @@ export function FranchiseCateringRequestEmail({
 
   return (
     <CateringEmailLayout
-      title={`New Catering Request — #${order.order_code ?? order_id}`}
+      title={`[${location_name}] — New Catering Request — #${order.order_code ?? order_id}`}
       preview={`New catering request from ${customer.first_name}${customer.last_name ? ` ${customer.last_name}` : ""}`}
       label="New Catering Request"
       franchiseName={order.location_name ?? franchiseName}
