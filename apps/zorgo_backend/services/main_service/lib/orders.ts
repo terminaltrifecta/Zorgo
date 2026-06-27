@@ -13,6 +13,8 @@ export async function fetchOrder(orderId: number): Promise<Order | null> {
 				*
 			),
 
+			locations (name),
+
 			customers
 			(customer_id, first_name, last_name, phone_number, email),
 

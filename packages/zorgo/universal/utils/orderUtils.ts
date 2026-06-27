@@ -910,6 +910,7 @@ export function mapOrderRow(orderRow: any): Order {
 			email: customer?.email,
 		},
 		location_id: orderRow.location_id,
+		location_name: orderRow.locations?.name,
 		method_id: orderRow.order_method,
 		type_id: orderRow.order_type_id,
 		time_placed: placedAt ?? new Date(),

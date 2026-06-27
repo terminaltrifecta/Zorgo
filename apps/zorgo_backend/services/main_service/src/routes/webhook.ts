@@ -136,7 +136,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 	}
 }
 
-async function handleSetupIntentSucceeded(event: Stripe.Event) {
+export async function handleSetupIntentSucceeded(event: Stripe.Event) {
 	const setupIntent = event.data.object as Stripe.SetupIntent;
 	const orderId = Number(setupIntent.metadata?.order_id);
 	const chargeId = Number(setupIntent.metadata?.charge_id);
