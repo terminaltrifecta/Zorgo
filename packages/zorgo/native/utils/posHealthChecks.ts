@@ -36,7 +36,7 @@ import {
 } from "../../universal/posHealthChecks";
 import NetInfo from "@react-native-community/netinfo";
 import { supabase } from "../../universal/utils/supabase";
-import DeviceStore from "../store/DeviceStore";
+import { DeviceStore } from "../../universal/store";
 import PrinterStore from "../store/PrinterStore";
 import SessionStore from "../store/SessionStore";
 import StripeStore from "../store/StripeStore";

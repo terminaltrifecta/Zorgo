@@ -20,6 +20,7 @@ import {
 	isOrderCompleted,
 	isOrderKitchenDone,
 	isOrderPaid,
+	isOrderPartiallyPaid,
 } from "../hooks/useOrderFilters";
 import { twMerge } from "tailwind-merge";
 import { Href, router } from "expo-router";
@@ -103,7 +104,7 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 	const hasDiscount = order.discount && order.discount > 0;
 	const remaining = order.total! - amountPaid;
 
-	const partiallyPaid = order.order_status === 7;
+	const partiallyPaid = isOrderPartiallyPaid(order);
 
 	const tips = order.charges.reduce(
 		(acc, charge) => acc + (charge.tip || 0),
@@ -168,7 +169,7 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 	const tables = useTableStore((s) => s.tables);
 	const tableDisplay = getTableDisplay(order.table_number, tables);
 	const isHistorical = !isToday(new Date(order.time_placed));
-	const isPaid = order.order_status === 2 || order.order_status === 6;
+	const isPaid = isOrderPaid(order);
 	const isCancelled = isOrderCancelled(order);
 	const isUnpaid = !isPaid && !isHistorical && !isCancelled;
 

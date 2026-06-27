@@ -31,6 +31,7 @@ import { Charge } from "@zorgo/universal/interfaces";
 import {
 	getOrCreateCustomerID,
 	insertOrderItems,
+	isGuestCustomer,
 	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
 import { fetchOrder } from "./orders";
@@ -242,11 +243,25 @@ export async function processNewOrder(
 		}
 
 		const timePlaced = new Date();
+
+		// Guest customer with a typed name: stash it in meta so the UI can render
+		// "John" instead of the shared anon "Customer" record. The customer row
+		// itself stays the guest because there's no phone to link them to.
+		const typedFirst = order.customer.first_name?.trim();
+		const typedLast = order.customer.last_name?.trim();
+		const typedName = [typedFirst, typedLast].filter(Boolean).join(" ");
+		const shouldOverrideName =
+			isGuestCustomer(order.customer) && typedName && typedName !== "Customer";
+		const meta = shouldOverrideName
+			? { ...(order.meta ?? {}), name_override: typedName }
+			: (order.meta ?? null);
+
 		const { data: orderData, error: orderError } = await supabase
 			.from("orders")
 			.insert([
 				{
 					customer_id: customerId,
+					meta,
 					location_id: order.location_id,
 					order_type_id: order.type_id,
 					order_method: order.method_id,

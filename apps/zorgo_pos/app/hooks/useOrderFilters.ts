@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import useOrderStore, { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { Order } from "@zorgo";
 import { localDayOrderBounds } from "@zorgo/universal";
+import { isOrderFullyPaidFromCharges } from "@zorgo/universal/utils/orderPaymentUtils";
 import { isToday } from "date-fns";
 
 export type FilterStatus = "active" | "completed" | "voided" | "refunded";
@@ -17,7 +18,16 @@ export const FILTER_STATUS_LABELS: Record<FilterStatus, string> = {
 // ── Status predicates ─────────────────────────────────────────────────────────
 
 export const isOrderPaid = (order: Order): boolean =>
-	order.order_status === 2 || order.order_status === 6;
+	order.order_status === 2 || isOrderFullyPaidFromCharges(order);
+
+export const isOrderPartiallyPaid = (order: Order): boolean => {
+	if (isOrderFullyPaidFromCharges(order)) return false;
+	const paid = (order.charges ?? []).reduce(
+		(sum, c) => (c?.charge_status === 1 ? sum + (c.total || 0) : sum),
+		0,
+	);
+	return paid > 0;
+};
 
 export const isOrderCompleted = (order: Order): boolean =>
 	order.order_status === 2;

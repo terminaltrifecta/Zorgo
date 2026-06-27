@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import DeviceStore from "./DeviceStore";
+import { DeviceStore } from "../../universal/store";
 
 function generateSessionId(): string {
 	const hex = () => Math.random().toString(16).slice(2);
