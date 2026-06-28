@@ -1,3 +1,4 @@
+import React from "react";
 import useGooglePlacesAutocomplete from "../hooks/useGooglePlaces";
 import { useRef } from "react";
 import GoogleMapsScript from "../components/GoogleMapsScript";

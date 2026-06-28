@@ -28,12 +28,15 @@ export interface FranchiseBranding {
 }
 
 // Menu Interfaces
+export type LocationStatus = "active" | "permanently_closed";
+
 export interface Location {
 	location_id: number;
 	franchise_id: number;
 	name: string; // Location name (public schema uses 'name')
 	address?: string;
 	force_close?: boolean;
+	status?: LocationStatus | null; // null treated as active
 
 	// these are temporary and for the website to function properly
 	stripe_account_id?: string;
@@ -659,15 +662,15 @@ export interface RawStats {
 	count: number;
 }
 export interface AuthContext {
-	type: "jwt" | "api_key";
+	type: "device" | "site" | "dashboard";
+	franchiseIds: number[];
+	locationIds: number[];
+	deviceId?: number;
+	platform?: string;
 	userId?: string;
-	franchiseId?: number;
-	locationIds: number[]; // Empty array = all locations in franchise
-	role?: string;
 }
 
 // Device Health & Error Logging
-export type DeviceStatus = "online" | "offline" | "unhealthy";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
 export type JsonValue =
@@ -757,20 +760,6 @@ export interface RecommendationResponse {
 	recommendations: RecommendationResult[];
 	metadata?: RecommendationMetadata | null;
 	activePersonality?: ActivePersonality | null;
-}
-
-export interface DeviceWithHealth extends DeviceRecord {
-	status: DeviceStatus | "unknown";
-	failure_reason: string | null;
-}
-
-export interface DeviceHealthRow {
-	id: number;
-	device_id: number;
-	location_id: number | null;
-	status: DeviceStatus;
-	failure_reason: string | null;
-	created_at: string;
 }
 
 export interface DeviceError {

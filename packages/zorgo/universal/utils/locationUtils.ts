@@ -125,36 +125,26 @@ export async function getLocationDataByUserId(userId: string, supabaseOverride?:
 }
 
 
-// for websites
-export async function getLocationDataByApiKey(apiKey: string, supabaseOverride?: SupabaseClient) {
+// for websites using site token (franchise_id decoded from JWT)
+export async function getLocationDataByFranchiseId(franchiseId: number, supabaseOverride?: SupabaseClient) {
 	const supabase = supabaseOverride || defaultSupabase;
-
-	const { data: apiKeyData, error: apiKeyError } = await supabase
-		.from("api_keys")
-		.select("franchise_id")
-		.eq("key_value", apiKey)
-		.single();
-
-	if (apiKeyError) throw apiKeyError;
 
 	const { data: franchiseData, error: franchiseError } = await supabase
 		.from("franchises")
 		.select("*")
-		.eq("franchise_id", apiKeyData.franchise_id);
+		.eq("franchise_id", franchiseId);
 
 	if (franchiseError) throw franchiseError;
 
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
 		.select("*")
-		.eq("franchise_id", apiKeyData.franchise_id);
+		.eq("franchise_id", franchiseId)
+		.or("status.is.null,status.neq.permanently_closed"); // hide permanently closed from the website
 
 	if (locationError) throw locationError;
 
-	return {
-		franchises: franchiseData,
-		locations: locationData,
-	};
+	return { franchises: franchiseData, locations: locationData };
 }
 
 export async function updateLocation(

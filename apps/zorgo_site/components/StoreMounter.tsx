@@ -13,6 +13,9 @@ import {
 	AgentSkillConfigStore,
 	PromotionStore,
 } from "@zorgo";
+import { registerTokenProvider } from "@zorgo/universal/utils/api";
+
+registerTokenProvider(() => AuthStore.getState().getToken());
 
 export function StoreMounter() {
 	const franchiseId = LocationStore((state) => state.franchiseId);

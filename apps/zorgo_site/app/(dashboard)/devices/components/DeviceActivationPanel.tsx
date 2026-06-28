@@ -4,13 +4,6 @@ import { useState } from "react";
 import { Button } from "@headlessui/react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import { getLocationDisplayName, LocationStore } from "@zorgo";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 
 function normalizeActivationCode(value: string): string {
 	return value.replace(/\s+/g, "").toUpperCase();
@@ -24,18 +17,12 @@ interface DeviceActivationPanelProps {
 }
 
 export default function DeviceActivationPanel({ onApprove }: DeviceActivationPanelProps) {
-	const locations = LocationStore((state) => state.locations);
 	const selectedLocation = LocationStore((state) => state.selectedLocation);
-	const availableLocations = locations.filter((l) => l.location_id > 0);
+	const locationId = selectedLocation?.location_id;
+	const hasValidLocation = locationId != null && locationId > 0;
 
 	const [open, setOpen] = useState(false);
 	const [activationCode, setActivationCode] = useState("");
-	const [locationId, setLocationId] = useState<string>(() => {
-		if (selectedLocation?.location_id && selectedLocation.location_id > 0) {
-			return String(selectedLocation.location_id);
-		}
-		return availableLocations[0] ? String(availableLocations[0].location_id) : "";
-	});
 	const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
 	const [message, setMessage] = useState("");
 
@@ -46,9 +33,9 @@ export default function DeviceActivationPanel({ onApprove }: DeviceActivationPan
 			setMessage("Enter the code shown on the device.");
 			return;
 		}
-		if (!locationId) {
+		if (!hasValidLocation || !locationId) {
 			setStatus("error");
-			setMessage("Select a location for the device.");
+			setMessage("Select a location before pairing a device.");
 			return;
 		}
 
@@ -57,7 +44,7 @@ export default function DeviceActivationPanel({ onApprove }: DeviceActivationPan
 		try {
 			await onApprove({
 				activationCode: normalizedCode,
-				locationId: Number(locationId),
+				locationId,
 			});
 			setStatus("success");
 			setMessage("Device approved. It should finish pairing on its own.");
@@ -67,6 +54,10 @@ export default function DeviceActivationPanel({ onApprove }: DeviceActivationPan
 			setMessage(error instanceof Error ? error.message : "Approval failed");
 		}
 	};
+
+	const locationLabel = hasValidLocation
+		? getLocationDisplayName(selectedLocation!)
+		: "No location selected";
 
 	return (
 		<section className="rounded-2xl border border-white/10 bg-darkerBg/40 overflow-hidden">
@@ -82,7 +73,9 @@ export default function DeviceActivationPanel({ onApprove }: DeviceActivationPan
 					<div className="min-w-0">
 						<div className="text-sm font-semibold text-white/90">Pair a new device</div>
 						<div className="text-sm text-white/45 truncate">
-							Enter the code from POS, kiosk, or kitchen display
+							{hasValidLocation
+								? `Add to ${locationLabel}`
+								: "Select a location to pair devices"}
 						</div>
 					</div>
 				</div>
@@ -96,52 +89,33 @@ export default function DeviceActivationPanel({ onApprove }: DeviceActivationPan
 
 			{open ? (
 				<div className="border-t border-white/10 px-5 py-5 sm:px-6 sm:py-6 space-y-4">
-					<div className="grid gap-4 sm:grid-cols-[1fr_minmax(0,14rem)]">
-						<div className="space-y-2">
-							<label className="text-sm font-medium text-white/60">Activation code</label>
-							<input
-								value={activationCode}
-								onChange={(e) =>
-									setActivationCode(normalizeActivationCode(e.target.value))
-								}
-								placeholder="AB12CD34"
-								className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-3.5 text-lg font-semibold tracking-[0.18em] text-white uppercase outline-none placeholder:text-white/25 focus:border-faintWhite transition-colors"
-								autoCapitalize="characters"
-								autoCorrect="off"
-								spellCheck={false}
-							/>
-						</div>
-
-						<div className="space-y-2">
-							<label className="text-sm font-medium text-white/60">Home location</label>
-							<Select value={locationId} onValueChange={setLocationId}>
-								<SelectTrigger className="h-[52px] rounded-xl border-faintWhite bg-lighterBg text-white">
-									<SelectValue placeholder="Select location" />
-								</SelectTrigger>
-								<SelectContent className="border-faintWhite bg-darkerBg text-white">
-									{availableLocations.map((location) => (
-										<SelectItem
-											key={location.location_id}
-											value={String(location.location_id)}
-										>
-											{getLocationDisplayName(location)}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
+					<div className="space-y-2">
+						<label className="text-sm font-medium text-white/60">Activation code</label>
+						<input
+							value={activationCode}
+							onChange={(e) =>
+								setActivationCode(normalizeActivationCode(e.target.value))
+							}
+							placeholder="AB12CD34"
+							className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-3.5 text-lg font-semibold tracking-[0.18em] text-white uppercase outline-none placeholder:text-white/25 focus:border-faintWhite transition-colors"
+							autoCapitalize="characters"
+							autoCorrect="off"
+							spellCheck={false}
+						/>
 					</div>
 
 					<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<p className="text-sm text-white/40">
-							Codes expire after 15 minutes. This becomes the device&apos;s fixed home location.
+							{hasValidLocation
+								? `Codes expire after 15 minutes. This device will be added to ${locationLabel}.`
+								: "Select a location from the locations page before pairing a device."}
 						</p>
 						<Button
 							onClick={() => void handleApprove()}
-							disabled={status === "submitting" || availableLocations.length === 0}
+							disabled={status === "submitting" || !hasValidLocation}
 							className={[
 								"shrink-0 rounded-full px-5 py-2.5 font-semibold transition-all",
-								status === "submitting" || availableLocations.length === 0
+								status === "submitting" || !hasValidLocation
 									? "bg-white/20 text-white/50 cursor-not-allowed"
 									: "bg-white text-primaryBg hover:opacity-90",
 							].join(" ")}

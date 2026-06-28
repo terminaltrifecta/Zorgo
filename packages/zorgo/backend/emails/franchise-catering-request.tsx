@@ -55,9 +55,6 @@ export function FranchiseCateringRequestEmail({
   const { customer, order_id, time_requested, delivery_address, subtotal, tax, total, tip, discount } = order
   const components = getOrderComponentBreakdown(order)
 
-  console.log("order", order)
-  console.log("order stub", STUB_ORDER)
-
   const guestCount = order.items
     .filter((i) => i.per_person && i.status !== "removed")
     .reduce((sum, i) => sum + i.quantity, 0)

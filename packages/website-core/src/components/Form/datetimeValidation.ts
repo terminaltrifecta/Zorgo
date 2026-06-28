@@ -1,4 +1,3 @@
-import { defaultScheduledDatetimeLocal } from "@zorgo/universal/utils/cateringCartUtils"
 import { getCurrentTimeString, getTodayDateString } from "./utils"
 import type { TimeConstraints } from "./timeConstraints"
 import { isTimeWithinInclusiveRange } from "./timeConstraints"
@@ -64,8 +63,8 @@ export function isBeforeMinimumNotice(
 
 export function defaultDateAndTime(minimumNoticeHours?: number | null) {
     if (minimumNoticeHours != null && minimumNoticeHours > 0) {
-        const [date, time] = defaultScheduledDatetimeLocal(minimumNoticeHours).split("T")
-        return { date, time }
+        const dt = getEarliestAllowedDateTime(minimumNoticeHours)
+        return { date: getTodayDateString(dt), time: getCurrentTimeString(dt) }
     }
     return {
         date: getTodayDateString(),

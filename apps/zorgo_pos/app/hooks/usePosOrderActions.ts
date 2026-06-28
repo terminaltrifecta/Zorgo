@@ -1,9 +1,9 @@
 import { useCallback, useState } from "react";
 import { Href, router } from "expo-router";
-import { CartStore, API_BASE_URL } from "@zorgo/universal";
+import { CartStore } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import type { Order } from "@zorgo/universal";
-import { getAuthHeaders } from "@zorgo/universal/utils/misc";
+import { apiFetch } from "@zorgo/universal/utils/api";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
 import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 
@@ -80,10 +80,8 @@ export function usePosOrderActions() {
     );
 
     const refundOvercharge = useCallback(async (orderId: number): Promise<void> => {
-        const headers = await getAuthHeaders();
-        const response = await fetch(`${API_BASE_URL}/refund`, {
+        const response = await apiFetch(`/refund`, {
             method: "POST",
-            headers,
             body: JSON.stringify({ orderId, type: "overcharge" }),
         });
         if (!response.ok) {

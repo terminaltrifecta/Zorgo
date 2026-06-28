@@ -1,22 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@headlessui/react";
 import { RefreshCw, TabletSmartphone } from "lucide-react";
-import { API_BASE_URL, AuthStore, LocationStore } from "@zorgo";
+import { apiFetch } from "@zorgo/universal/utils/api";
+import { API_BASE_URL, AuthStore, LocationStore, getLocationDisplayName } from "@zorgo";
 import DeviceActivationPanel from "./components/DeviceActivationPanel";
 import DeviceRow from "./components/DeviceRow";
 import DeviceAccessModal from "./components/DeviceAccessModal";
+import PendingActivationRow from "./components/PendingActivationRow";
 import type { ManagedDevice } from "./components/DeviceRow";
 import { confirmDeleteDevice } from "./lib/confirmDeleteDevice";
-import { fetchManagedDevices, getAccessToken } from "./lib/devicesApi";
+import { fetchManagedDevices, fetchPendingActivations } from "./lib/devicesApi";
+import type { PendingActivation } from "./lib/devicesApi";
 
 export default function DevicesPage() {
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 	const locations = LocationStore((state) => state.locations);
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	const locationId = selectedLocation?.location_id;
+	const hasValidLocation = locationId != null && locationId > 0;
 
 	const [devices, setDevices] = useState<ManagedDevice[]>([]);
+	const [pending, setPending] = useState<PendingActivation[]>([]);
 	const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
 	const [message, setMessage] = useState("");
 
@@ -49,23 +56,35 @@ export default function DevicesPage() {
 		}
 	}, []);
 
+	const loadPending = useCallback(async () => {
+		try {
+			setPending(await fetchPendingActivations());
+		} catch {
+			// non-critical — silently ignore, will retry on next interval
+		}
+	}, []);
+
+	// Initial load + 5s poll for pending activations
 	useEffect(() => {
 		if (user) void loadDevices();
-	}, [user, loadDevices]);
+	}, [user, loadDevices, locationId]);
+
+	const locationDevices = useMemo(() => {
+		if (!hasValidLocation || !locationId) return [];
+		return devices.filter((device) =>
+			device.accessLocations.some((loc) => loc.location_id === locationId),
+		);
+	}, [devices, hasValidLocation, locationId]);
 
 	const handleApprove = async (input: {
-		activationCode: string;
+		activationCode?: string;
+		requestId?: string;
 		locationId: number;
 	}) => {
-		const token = await getAccessToken();
-		const response = await fetch(`${API_BASE_URL}/device-auth/activate/approve`, {
+		const response = await apiFetch("/device-auth/activate/approve", {
 			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${token}`,
-			},
 			body: JSON.stringify({
-				activationCode: input.activationCode,
+				...(input.requestId ? { requestId: input.requestId } : { activationCode: input.activationCode }),
 				locationId: input.locationId,
 			}),
 		});
@@ -73,35 +92,23 @@ export default function DevicesPage() {
 		if (!response.ok) {
 			throw new Error(body.error ?? `Approval failed (${response.status})`);
 		}
-		await loadDevices();
+		await Promise.all([loadDevices(), loadPending()]);
 	};
 
 	const handleGrant = async (deviceId: number, locationId: number) => {
-		const token = await getAccessToken();
-		const response = await fetch(
-			`${API_BASE_URL}/device-auth/devices/${deviceId}/access`,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${token}`,
-				},
-				body: JSON.stringify({ locationId }),
-			},
-		);
+		const response = await apiFetch(`/device-auth/devices/${deviceId}/access`, {
+			method: "POST",
+			body: JSON.stringify({ locationId }),
+		});
 		const body = await response.json().catch(() => ({}));
 		if (!response.ok) throw new Error(body.error ?? "Grant failed");
 		await loadDevices();
 	};
 
 	const handleRevoke = async (deviceId: number, locationId: number) => {
-		const token = await getAccessToken();
-		const response = await fetch(
-			`${API_BASE_URL}/device-auth/devices/${deviceId}/access/${locationId}`,
-			{
-				method: "DELETE",
-				headers: { Authorization: `Bearer ${token}` },
-			},
+		const response = await apiFetch(
+			`/device-auth/devices/${deviceId}/access/${locationId}`,
+			{ method: "DELETE" },
 		);
 		const body = await response.json().catch(() => ({}));
 		if (!response.ok) throw new Error(body.error ?? "Revoke failed");
@@ -136,13 +143,14 @@ export default function DevicesPage() {
 						Devices
 					</div>
 					<p className="text-white/60 max-w-2xl">
-						Your registered POS, kiosk, and kitchen displays. Configure KDS settings
-						remotely or manage location access per device.
+						{hasValidLocation
+							? `POS, kiosk, and kitchen displays with access to ${getLocationDisplayName(selectedLocation!)}.`
+							: "Select a location to view and manage its devices."}
 					</p>
 				</div>
 
 				<Button
-					onClick={() => void loadDevices()}
+					onClick={() => void Promise.all([loadDevices(), loadPending()])}
 					disabled={status === "loading"}
 					className="inline-flex items-center gap-2 rounded-full border border-faintWhite px-4 py-2 text-sm font-medium text-white/80 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:text-white/40 w-fit"
 				>
@@ -151,13 +159,43 @@ export default function DevicesPage() {
 				</Button>
 			</div>
 
+			{/* Pending activations */}
+			{pending.length > 0 ? (
+				<section className="flex flex-col gap-4">
+					<div className="flex items-baseline justify-between gap-4">
+						<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+							Waiting for approval
+						</h2>
+						<span className="text-sm text-amber-400/70 tabular-nums">
+							{pending.length} pending
+						</span>
+					</div>
+					<p className="text-sm text-white/45 -mt-2">
+						These devices are requesting access. Approve them and assign a home location.
+					</p>
+					<div className="flex flex-col gap-3">
+						{pending.map((activation) => (
+							<PendingActivationRow
+								key={activation.requestId}
+								activation={activation}
+								onApprove={(requestId, locationId) =>
+									handleApprove({ requestId, locationId })
+								}
+							/>
+						))}
+					</div>
+				</section>
+			) : null}
+
+			{/* Registered devices */}
 			<section className="flex flex-col gap-4">
 				<div className="flex items-baseline justify-between gap-4">
 					<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
 						Your devices
 					</h2>
 					<span className="text-sm text-white/45 tabular-nums">
-						{devices.length} {devices.length === 1 ? "device" : "devices"}
+						{locationDevices.length}{" "}
+						{locationDevices.length === 1 ? "device" : "devices"}
 					</span>
 				</div>
 
@@ -167,24 +205,33 @@ export default function DevicesPage() {
 					</div>
 				) : null}
 
-				{status === "loading" && devices.length === 0 ? (
+				{!hasValidLocation ? (
+					<div className="rounded-xl border border-dashed border-faintWhite bg-darkerBg/40 p-8 text-center">
+						<p className="text-white/60">No location selected.</p>
+						<p className="mt-2 text-sm text-white/40">
+							Choose a location from the locations page to manage its devices.
+						</p>
+					</div>
+				) : null}
+
+				{hasValidLocation && status === "loading" && locationDevices.length === 0 ? (
 					<div className="rounded-xl border border-faintWhite bg-darkerBg/60 p-6 text-white/55">
 						Loading devices…
 					</div>
 				) : null}
 
-				{status !== "loading" && devices.length === 0 ? (
+				{hasValidLocation && status !== "loading" && locationDevices.length === 0 ? (
 					<div className="rounded-xl border border-dashed border-faintWhite bg-darkerBg/40 p-8 text-center">
-						<p className="text-white/60">No devices yet.</p>
+						<p className="text-white/60">No devices at this location yet.</p>
 						<p className="mt-2 text-sm text-white/40">
 							Pair a device using the section below, then it will appear here.
 						</p>
 					</div>
 				) : null}
 
-				{devices.length > 0 ? (
+				{hasValidLocation && locationDevices.length > 0 ? (
 					<div className="flex flex-col gap-3">
-						{devices.map((device) => (
+						{locationDevices.map((device) => (
 							<DeviceRow
 								key={device.deviceId}
 								device={device}
@@ -198,7 +245,10 @@ export default function DevicesPage() {
 				) : null}
 			</section>
 
-			<DeviceActivationPanel onApprove={handleApprove} />
+			{/* Manual code entry fallback */}
+			<DeviceActivationPanel
+				onApprove={(input) => handleApprove({ activationCode: input.activationCode, locationId: input.locationId })}
+			/>
 
 			<DeviceAccessModal
 				device={modalDevice}
@@ -207,7 +257,6 @@ export default function DevicesPage() {
 				onGrant={handleGrant}
 				onRevoke={handleRevoke}
 			/>
-
 		</div>
 	);
 }

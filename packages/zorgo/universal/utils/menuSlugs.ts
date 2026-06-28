@@ -13,9 +13,9 @@ export interface BaseMenuSlugRecord {
 }
 
 function requireApiKey(apiKey?: string): string {
-	const resolvedApiKey = apiKey ?? process.env.NEXT_PUBLIC_ZORGO_API_KEY;
+	const resolvedApiKey = apiKey ?? process.env.ZORGO_API_KEY;
 	if (!resolvedApiKey) {
-		throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
+		throw new Error("ZORGO_API_KEY is not set");
 	}
 	return resolvedApiKey;
 }

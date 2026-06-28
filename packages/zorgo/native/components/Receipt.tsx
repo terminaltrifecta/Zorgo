@@ -7,7 +7,9 @@ import { ChargeSchema, type ReceiptConfig } from "../../universal/schemas";
 import type { OrderConfig } from "../../universal/schemas";
 import {
 	getOrderMethod,
+	getTableDisplay,
 } from "../../universal/utils/orderUtils";
+import useTableStore from "../../universal/store/TableStore";
 import {
 	aggergateCharges,
 	calculateItemPrice,
@@ -41,6 +43,9 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	if (!order) {
 		throw new Error("No order selected");
 	}
+
+	const tables = useTableStore((s) => s.tables);
+	const tableDisplay = getTableDisplay(order.table_number, tables);
 
 	const { global, header, body, footer } = config;
 
@@ -164,6 +169,13 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 										" ",
 									)}>
 									{formatPhone(order.customer.phone)}
+								</Text>
+							)}
+							{tableDisplay && (
+								<Text
+									numberOfLines={1}
+									className={[sizes.headerText, alignment, "text-gray-600"].join(" ")}>
+									Table {tableDisplay}
 								</Text>
 							)}
 						</View>

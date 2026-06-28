@@ -16,11 +16,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 import DashboardFilters from "./components/DashboardFilters";
-<<<<<<< HEAD:apps/zorgo_site/app/(dashboard)/dashboard/page.tsx
 import { devShellClass, devSectionClass } from "@/lib/devMetricsUi";
-=======
-import { devSectionClass } from "./developer/devMetricsUi";
->>>>>>> main:apps/zorgo_site/app/(dashboard)/performance/page.tsx
 import PastOrders from "./components/PastOrders";
 import { MetricCard, gridSpanClass } from "./components/MetricCard";
 import { TimeseriesSummary } from "./components/metricTypes/summary/TimeseriesSummary";
@@ -222,17 +218,6 @@ export default function DashboardPage() {
                     <h1 className="text-2xl font-semibold text-white tracking-tight">
                         Overview
                     </h1>
-<<<<<<< HEAD:apps/zorgo_site/app/(dashboard)/dashboard/page.tsx
-=======
-                    {showDevLink && (
-                        <Link
-                            href="/performance/developer"
-                            className="text-sm text-white/75 hover:text-white transition-colors"
-                        >
-                            Developer metrics
-                        </Link>
-                    )}
->>>>>>> main:apps/zorgo_site/app/(dashboard)/performance/page.tsx
                 </header>
 
                 <main className="flex-1 flex flex-col gap-6">

@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { apiFetch } from "./misc";
+import { apiFetch } from "./api";
 import type { Customer } from "../interfaces";
 
 export async function getCustomer(phone: string): Promise<Customer | null> {

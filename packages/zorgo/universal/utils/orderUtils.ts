@@ -16,16 +16,23 @@ import {
 	RuleComponent,
 	RuleItem,
 } from "../interfaces";
+import type { Table } from "../schemas";
 import { supabase as defaultSupabase } from "./supabase";
 import { isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
-import { apiFetch } from './misc';
+import { apiFetch } from './api';
+
+export function getTableDisplay(tableNumber: number | undefined, tables: Table[]): string | null {
+	if (tableNumber == null) return null;
+	const table = tables.find((t) => t.table_number === tableNumber);
+	return table ? (table.label || String(table.table_number)) : String(tableNumber);
+}
 
 // ─── Shared order-processing helpers ───────────────────────────────────────
 
 const RESERVED_GUEST_PHONE_NUMBER = 0;
 
-function isGuestCustomer(
+export function isGuestCustomer(
 	customer: Partial<Customer> | null | undefined,
 ): boolean {
 	if (!customer) return true;
@@ -617,55 +624,6 @@ export async function updateOrder(
 	if (error) throw error;
 }
 
-export async function getOrderCharges(
-	orderId: number,
-	supabaseOverride?: SupabaseClient,
-): Promise<Charge[]> {
-	try {
-		const supabase = supabaseOverride || defaultSupabase;
-
-		const { data: chargesData, error: chargesError } = await supabase
-			.from("charges")
-			.select("*")
-			.eq("order_id", orderId);
-
-		if (chargesError) {
-			console.error("[ORDER] Failed to fetch charges:", chargesError);
-			throw chargesError;
-		}
-
-		return chargesData || [];
-	} catch (error) {
-		console.error("[ORDER] Failed to get charges:", error);
-		throw new Error(`Failed to retrieve charges: ${error}`);
-	}
-}
-
-export async function getOrderRow(
-	orderId: number,
-	supabaseOverride?: SupabaseClient,
-): Promise<Order> {
-	try {
-		const supabase = supabaseOverride || defaultSupabase;
-
-		const { data: orderData, error: orderError } = await supabase
-			.from("orders")
-			.select("*")
-			.eq("order_id", orderId)
-			.single();
-
-		if (orderError) {
-			console.error("[ORDER] Failed to fetch order row:", orderError);
-			throw orderError;
-		}
-
-		return orderData;
-	} catch (error) {
-		console.error("[ORDER] Failed to get order row:", error);
-		throw new Error(`Failed to retrieve order row: ${error}`);
-	}
-}
-
 export function createOrderItemFromVariant(
 	variant: ItemVariant,
 	parent: MenuItem,
@@ -934,17 +892,25 @@ export function mapOrderRow(orderRow: any): Order {
 	const placedAt = orderRow.time_placed;
 	const items = (orderRow.order_items || []).map(mapOrderItem);
 	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
+	const meta = orderRow.meta ?? {};
+
+	// Guest orders with a typed name stash it in meta.name_override on insert;
+	// surface it here so every UI keeps reading customer.first_name/last_name.
+	const nameOverride: string | undefined = meta.name_override;
+	const [overrideFirst, ...overrideRest] = (nameOverride ?? '').trim().split(/\s+/);
+	const overrideLast = overrideRest.join(' ');
 
 	return {
 		order_id: orderRow.order_id,
 		customer: {
 			customer_id: customer?.customer_id,
-			first_name: customer?.first_name || '',
-			last_name: customer?.last_name || '',
+			first_name: nameOverride ? overrideFirst : (customer?.first_name || ''),
+			last_name: nameOverride ? overrideLast : (customer?.last_name || ''),
 			phone: customer?.phone_number?.toString() || '',
 			email: customer?.email,
 		},
 		location_id: orderRow.location_id,
+		location_name: orderRow.locations?.name,
 		method_id: orderRow.order_method,
 		type_id: orderRow.order_type_id,
 		time_placed: placedAt ?? new Date(),
@@ -964,6 +930,7 @@ export function mapOrderRow(orderRow: any): Order {
 		table_number: orderRow.table_number ?? undefined,
 		is_catering: orderRow.is_catering ?? false,
 		meta: {
+			...meta,
 			is_catering: orderRow.is_catering ?? false,
 		},
 	};

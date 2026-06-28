@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import React from "react";
-import { ZorgoProvider } from "@zorgo-website-core/src";
+import { ZorgoProvider, fetchSiteToken } from "@zorgo-website-core/src";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "../components/ui/Footer";
 
@@ -37,11 +37,12 @@ export const metadata: Metadata = {
 
 
 
-export default function RootLayout({
+export default async function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
+	const token = await fetchSiteToken();
 	return (
 		<html
 			className={`dark ${kalam.variable}`}
@@ -49,7 +50,7 @@ export default function RootLayout({
 		>
 			<head></head>
 			<body>
-				<ZorgoProvider apiKey={process.env.NEXT_PUBLIC_ZORGO_API_KEY}>
+				<ZorgoProvider token={token}>
 					<Navbar />
 					<main className="site-shell">{children}</main>
 				</ZorgoProvider>

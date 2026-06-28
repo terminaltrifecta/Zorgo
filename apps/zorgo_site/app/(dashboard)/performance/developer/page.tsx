@@ -3,25 +3,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { startOfDay, endOfDay } from "date-fns";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
-<<<<<<<< HEAD:apps/zorgo_site/app/dev/(portal)/developer/page.tsx
-import { API_BASE_URL } from "@zorgo/universal/constants";
-========
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import { isDeveloperEmail } from "@zorgo/universal/constants";
->>>>>>>> main:apps/zorgo_site/app/(dashboard)/performance/developer/page.tsx
 import type {
 	DiagnosticCommandType,
 	DiagnosticRunReport,
 } from "@zorgo/universal/diagnosticSchemas";
 import { cn } from "@/lib/utils";
-<<<<<<<< HEAD:apps/zorgo_site/app/dev/(portal)/developer/page.tsx
-import supabase from "@/lib/supabase";
-import DashboardFilters from "@/app/(dashboard)/dashboard/components/DashboardFilters";
-========
 import { apiFetch } from "@zorgo/universal/utils/api";
 import DashboardFilters from "../components/DashboardFilters";
->>>>>>>> main:apps/zorgo_site/app/(dashboard)/performance/developer/page.tsx
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
 import { InventoryInternalsSection } from "./components/InventoryInternalsSection";
@@ -50,6 +42,8 @@ type ManagedDevice = {
 
 
 export default function DeveloperDashboardPage() {
+    const router = useRouter();
+    const user = AuthStore((s) => s.user);
     const selectedLocation = useGetSelectedLocation();
 
 	const [startDate, setStartDate] = useState<Date>(() =>
@@ -63,6 +57,7 @@ export default function DeveloperDashboardPage() {
 	const [activeRunId, setActiveRunId] = useState<string | null>(null);
 	const [activeReport, setActiveReport] = useState<DiagnosticRunReport | null>(null);
 
+	const isDev = isDeveloperEmail(user?.email ?? null);
 	const filteredDevices = useMemo(() => {
 		return devices.filter((device) => {
 			if ((device.appSource ?? "").toLowerCase() !== "pos") {
@@ -78,15 +73,12 @@ export default function DeveloperDashboardPage() {
 	}, [devices, selectedLocation?.location_id]);
 
 	useEffect(() => {
-<<<<<<<< HEAD:apps/zorgo_site/app/dev/(portal)/developer/page.tsx
-========
 		if (user !== undefined && !isDev) {
             router.replace("/performance");
         }
     }, [user, isDev, router]);
 
 	useEffect(() => {
->>>>>>>> main:apps/zorgo_site/app/(dashboard)/performance/developer/page.tsx
 		const loadDevices = async () => {
 			try {
 				const response = await apiFetch("/device-auth/devices");
@@ -193,6 +185,10 @@ export default function DeveloperDashboardPage() {
     const isAllLocations = rawLocId == null || Number(rawLocId) === 0;
     const locationId = isAllLocations ? [] : [Number(rawLocId)];
 
+    if (user !== undefined && !isDev) {
+		return null;
+	}
+
     return (
         <div
             className={cn(
@@ -203,14 +199,10 @@ export default function DeveloperDashboardPage() {
             <header className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <Link
-<<<<<<<< HEAD:apps/zorgo_site/app/dev/(portal)/developer/page.tsx
-                        href="/"
-========
                         href="/performance"
->>>>>>>> main:apps/zorgo_site/app/(dashboard)/performance/developer/page.tsx
                         className="text-white/75 hover:text-white transition-colors"
                     >
-                        ← Sales
+                        ← Overview
                     </Link>
                     <h1 className="text-2xl font-semibold text-white tracking-tight">
                         Developer Metrics

@@ -55,12 +55,19 @@
       "Bash(npx turbo *)",
       "Bash(echo \"sales EXIT=$?\")",
       "WebFetch(domain:juancrg90.me)",
-      "WebFetch(domain:developers.google.com)"
+      "WebFetch(domain:developers.google.com)",
+      "mcp__plan__get-plan-blocks",
+      "mcp__plan__create-visual-recap",
+      "mcp__plan__update-visual-plan",
+      "mcp__plan__create-visual-plan"
     ],
     "deny": []
   },
   "enabledMcpjsonServers": [
     "supabase"
+  ],
+  "disabledMcpjsonServers": [
+    "plan"
   ],
   "enabledPlugins": {
     "ponytail@ponytail": true

@@ -1,8 +1,8 @@
-import { API_BASE_URL } from "../constants";
 import { supabase } from "./supabase";
-import { getAuthHeaders } from "./misc";
+import { apiFetch } from "./api";
 import type {
 	AnalyticsData,
+	Category,
 	Component,
 	ComponentType,
 	ConfidenceEntry,
@@ -35,11 +35,7 @@ async function inventoryFetch(
 ): Promise<{ res: Response; error?: string }> {
 	const limit = opts.retry409 ? CAS_RETRY_LIMIT : 0;
 	for (let attempt = 0; ; attempt++) {
-		const headers = await getAuthHeaders();
-		const res = await fetch(`${API_BASE_URL}${path}`, {
-			...init,
-			headers: { ...headers, ...(init.headers as Record<string, string>) },
-		});
+		const res = await apiFetch(path, init);
 		if (res.status === 409 && attempt < limit) {
 			await sleep(CAS_RETRY_DELAY_MS);
 			continue;
@@ -483,6 +479,16 @@ export async function loadFranchiseComponents(franchiseId: number) {
 			servings_per_item: Number(row.servings_per_item) || 1,
 		})),
 	};
+}
+
+export async function fetchFranchiseCategories(franchiseId: number): Promise<Category[]> {
+	const { data, error } = await supabase
+		.from("categories")
+		.select("*")
+		.eq("franchise_id", franchiseId)
+		.order("name");
+	if (error) console.error("[INVENTORY] fetchFranchiseCategories error:", error);
+	return (data ?? []) as Category[];
 }
 
 export async function insertComponent(

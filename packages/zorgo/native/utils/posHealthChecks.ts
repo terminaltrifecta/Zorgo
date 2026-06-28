@@ -36,7 +36,7 @@ import {
 } from "../../universal/posHealthChecks";
 import NetInfo from "@react-native-community/netinfo";
 import { supabase } from "../../universal/utils/supabase";
-import DeviceStore from "../store/DeviceStore";
+import { DeviceStore } from "../../universal/store";
 import PrinterStore from "../store/PrinterStore";
 import SessionStore from "../store/SessionStore";
 import StripeStore from "../store/StripeStore";
@@ -72,7 +72,7 @@ export function collectPosHealthChecks(sessionValid: boolean): DeviceHealthCheck
 	return [
 		check(
 			"device_verified",
-			DeviceStore.getState().status === "verified" && Boolean(DeviceStore.getState().device),
+			DeviceStore.getState().status === "authenticated" && Boolean(DeviceStore.getState().device),
 			"Device is not verified",
 		),
 		check(
@@ -160,7 +160,7 @@ export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollection
 			order_listener_active: Boolean(OrderStore.getState().channel),
 			session_authenticated: sessionValid,
 			session_expires_at: liveSession?.expires_at ?? null,
-			device_verified: DeviceStore.getState().status === "verified",
+			device_verified: DeviceStore.getState().status === "authenticated",
 		},
 	};
 }

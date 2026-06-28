@@ -1,6 +1,6 @@
 export * from "./priceUtils";
 export { formatPrice, formatPhone } from "./receiptUtils";
-export * from "./supabase";
+export { supabase } from "./supabase";
 export * from "./cateringUtils";
 export * from "./orderUtils";
 export * from "./orderPaymentUtils";
@@ -17,7 +17,7 @@ export {
 	type DeviceActivationStatus,
 	type DeviceActivationState,
 	type DeviceCredentialsResponse,
-} from "./deviceAuth";
+} from "./authUtils";
 export {
 	createDeviceAuthStorage,
 	type SecureStorage,
@@ -101,6 +101,7 @@ export {
 } from "./tableLayout";
 
 export * from "./visibilityConditions";
+export * from "./haptics";
 export * from "./customerUtils";
 export * from "./locationUtils";
 export * from "./deviceSettingsUtils";

@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import useStripeStore from "../store/StripeStore";
 import { useLocationStore } from "../../universal/store/LocationStore";
+import useDeviceStore from "../../universal/store/DeviceStore";
 import {
 	useStripeTerminal,
 	StripeTerminalProvider,
@@ -23,10 +24,12 @@ export const StripeContext = ({ children }: { children: React.ReactNode }) => {
 	const locationId = useLocationStore(
 		(state) => state.selectedLocation?.location_id
 	);
+	const deviceStatus = useDeviceStore((state) => state.status);
 
-	// Don't initialize Stripe Terminal until a location is selected,
-	// otherwise the token provider will fail and the SDK can get stuck.
-	if (!locationId) {
+	// Don't initialize Stripe Terminal until a location is selected AND the device
+	// is authenticated — otherwise getConnectionToken fires with a null token and
+	// the gateway returns 401 silently (no auth header = no gateway log).
+	if (!locationId || deviceStatus !== "authenticated") {
 		return <>{children}</>;
 	}
 

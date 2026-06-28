@@ -12,8 +12,8 @@ export default function FieldLabel({
 }: {
     children: React.ReactNode
     required: boolean
-    className: string
-    asteriskClassName: string
+    className?: string
+    asteriskClassName?: string
 }) {
     return (
         <label className={className}>

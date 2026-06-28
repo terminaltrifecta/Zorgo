@@ -6,8 +6,7 @@ import {
 	type OutboundMessage,
 	OutboundMessageSchema,
 } from "../messagingSchemas";
-import { API_BASE_URL } from "../constants";
-import { getAuthHeaders } from "../utils/misc";
+import { apiFetch } from "../utils/api";
 
 // dependencies
 import { immer } from "zustand/middleware/immer";
@@ -207,10 +206,8 @@ const PromotionStore = create<PromotionState>()(
 				franchiseId: number,
 				promotionId: number,
 			): Promise<PersonalMarketerRun> => {
-				const headers = await getAuthHeaders();
-				const response = await fetch(`${API_BASE_URL}/marketing/create-run`, {
+				const response = await apiFetch(`/marketing/create-run`, {
 					method: "POST",
-					headers: { ...headers, "Content-Type": "application/json" },
 					body: JSON.stringify({
 						franchiseId,
 						source: "blast",

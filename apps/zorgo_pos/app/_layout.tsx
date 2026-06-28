@@ -1,5 +1,9 @@
 import { Stack } from "expo-router";
 import "../global.css";
+import { registerTokenProvider } from "@zorgo/universal/utils/api";
+import { DeviceStore } from "@zorgo/native/store";
+
+registerTokenProvider(() => DeviceStore.getState().getToken());
 import { Mount } from "./components/Mount";
 import { useMemo } from "react";
 import { View } from "react-native";

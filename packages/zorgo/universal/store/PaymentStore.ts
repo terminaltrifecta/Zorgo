@@ -2,8 +2,8 @@ import { loadStripe, Stripe } from "@stripe/stripe-js";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { Order, Location, Customer } from "../interfaces";
-import { API_BASE_URL } from "../constants";
 import { formatPhoneForStripe } from "../utils/misc";
+import { apiFetch } from "../utils/api";
 import { CartStore, LocationStore } from "./";
 import websiteCoreStore from "./WebsiteCoreStore";
 
@@ -18,7 +18,7 @@ export interface PaymentState {
 	orderId: number | null;
 	finalAmount: number | null;
 
-	start: (apiKey: string) => void;
+	start: () => void;
 	createOrder: (
 		order: Order,
 		location: Location,
@@ -65,7 +65,7 @@ const PaymentStore = create<PaymentState>()(
 		(set, get) => ({
 			...initialState,
 
-			start: async (apiKey: string) => {
+			start: async () => {
 				const selectedLocation = LocationStore.getState().selectedLocation;
 				const key = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
 
@@ -86,8 +86,7 @@ const PaymentStore = create<PaymentState>()(
 			createOrder: async (order: Order, location: Location) => {
 				if (
 					!order?.items?.length ||
-					!location?.location_id ||
-					order?.time_requested === undefined
+					!location?.location_id
 				) {
 					throw new Error("Order, location, and time_requested are required");
 				}
@@ -98,9 +97,8 @@ const PaymentStore = create<PaymentState>()(
 				};
 
 				const { franchiseId } = websiteCoreStore.getState().config;
-				const response = await fetch(`${API_BASE_URL}/create-order`, {
+				const response = await apiFetch(`/create-order`, {
 					method: "POST",
-					headers: websiteCoreStore.getState().getAuthHeaders(),
 					body: JSON.stringify({
 						order: orderData,
 						anonymous_id: websiteCoreStore.getState().getAnonymousId(),
@@ -122,9 +120,8 @@ const PaymentStore = create<PaymentState>()(
 			tipAmount: number | undefined,
 			deliveryFeeCents?: number,
 		) => {
-			const response = await fetch(`${API_BASE_URL}/create-payment-intent`, {
+			const response = await apiFetch(`/create-payment-intent`, {
 				method: "POST",
-				headers: websiteCoreStore.getState().getAuthHeaders(),
 				body: JSON.stringify({ orderId, tipAmount, deliveryFeeCents: deliveryFeeCents || 0 }),
 			});
 
@@ -242,10 +239,10 @@ const PaymentStore = create<PaymentState>()(
 					error: null,
 				});
 
-			const order = CartStore.getState().workingOrder;
-			const location = LocationStore.getState().selectedLocation;
-			const tipAmount = CartStore.getState().selectedTip ?? 0;
-			const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
+				const order = CartStore.getState().workingOrder;
+				const location = LocationStore.getState().selectedLocation;
+				const tipAmount = CartStore.getState().selectedTip ?? 0;
+				const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
 
 				if (!location) {
 					throw new Error("Cannot start checkout without a selected location");
@@ -269,8 +266,8 @@ const PaymentStore = create<PaymentState>()(
 						set({ orderId });
 					}
 
-				const { clientSecret, amount, intentType } =
-					await get().createPaymentIntentForOrder(orderId, tipAmount, deliveryFeeCents);
+					const { clientSecret, amount, intentType } =
+						await get().createPaymentIntentForOrder(orderId, tipAmount, deliveryFeeCents);
 
 					set({
 						clientSecret,

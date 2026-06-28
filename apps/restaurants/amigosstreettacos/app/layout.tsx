@@ -4,7 +4,7 @@ import "./globals.css";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import React from "react";
-import { ZorgoProvider } from "@zorgo-website-core/src";
+import { ZorgoProvider, fetchSiteToken } from "@zorgo-website-core/src";
 
 const oswald = Oswald({
 	subsets: ["latin"],
@@ -17,16 +17,17 @@ export const metadata: Metadata = {
 		"The best, most authentic Mexican food in the metro Detroit area!",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
+	const token = await fetchSiteToken();
 	return (
 		<html className={`${oswald.variable}`} lang="en">
 			<head></head>
 			<body>
-				<ZorgoProvider apiKey={process.env.NEXT_PUBLIC_ZORGO_API_KEY}>
+				<ZorgoProvider token={token}>
 					<Navbar />
 					<div className="spacer" />
 

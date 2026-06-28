@@ -6,6 +6,7 @@ import {
 	POS_SOURCE_LOCATIONS,
 	POS_SYNC_CHECK_KEY_LIST,
 	KIOSK_PERIODIC_CHECK_KEY_LIST,
+	KDS_PERIODIC_CHECK_KEY_LIST,
 	type NativePosCheckKey,
 } from "../native/health/posHealthRegistry";
 
@@ -192,16 +193,21 @@ export type PosSignalKey = keyof typeof POS_SIGNALS;
 export const POS_PERIODIC_CHECK_KEYS = POS_PERIODIC_CHECK_KEY_LIST;
 export const POS_SYNC_CHECK_KEYS = POS_SYNC_CHECK_KEY_LIST;
 export const KIOSK_PERIODIC_CHECK_KEYS = KIOSK_PERIODIC_CHECK_KEY_LIST;
+export const KDS_PERIODIC_CHECK_KEYS = KDS_PERIODIC_CHECK_KEY_LIST;
 
+// Keys match devices.device_types.device_type_name (lowercased) so the backend liveness math
+// resolves each device type. kitchen_display = the KDS app_source.
 export const PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE = {
 	pos: POS_PERIODIC_CHECK_KEYS,
 	kiosk: KIOSK_PERIODIC_CHECK_KEYS,
+	kitchen_display: KDS_PERIODIC_CHECK_KEYS,
 } as const;
 
 /** Liveness checks expected per heartbeat by device type name. */
 export const LIVENESS_CHECKS_PER_HEARTBEAT_BY_DEVICE_TYPE = {
 	pos: PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE.pos.length,
 	kiosk: PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE.kiosk.length,
+	kitchen_display: PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE.kitchen_display.length,
 } as const;
 
 // ── Zod enum schemas (for POS-specific validation in backend / site) ──────────

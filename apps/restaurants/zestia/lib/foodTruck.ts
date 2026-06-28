@@ -1,3 +1,5 @@
+// !!! TODO: ZOR-272
+
 export interface FoodTruckInfo {
     meta: {
         serviceFee: number; // percent of subtotal
@@ -18,6 +20,7 @@ export interface FoodTruckInfo {
     }[];
     addOns: {
         item: string;
+        description: string;
         pricePerPerson: number;
     }[];
 }
@@ -104,21 +107,31 @@ export const foodTruckInfo: FoodTruckInfo = {
     ],
     addOns: [
         {
-            item: "Greek Fries (feta, olive oil & oregano)",
+            item: "Greek Fries",
+            description: "A side of golden french fries, topped with imported feta cheese, extra virgin olive oil, and oregano.",
             pricePerPerson: 200,
         },
         {
             item: "Bottled Water or Soda",
+            description: "Gotta wash down your gyro! Choice of bottled water or one of our canned pops.",
             pricePerPerson: 250,
         },
         {
             item: "Hummus + Side of Pita Chips",
+            description: "A side of golden crispy pita chips paired with creamy hummus.",
             pricePerPerson: 300,
         },
         {
             item: "Greek Salad",
+            description: "A side of our delicious Greek Salad. Romaine lettuce, cucumbers, tomatoes, red onion, Kalamata olives, beets, feta cheese, and a side of our house-made Greek dressing.",
             pricePerPerson: 300,
         },
+        {
+            item: "Bowls",
+            description: "Craving more than just gyros? Upgrade the food truck to include custom bowls alongside gyros! Includes a base of rice pilaf, and choice of chickpeas, tomatoes, sliced purple onion, feta, YCG and our Freaky Greeky sauce.",
+            pricePerPerson: 300
+
+        }
 
     ]
 };

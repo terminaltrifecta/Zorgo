@@ -13,7 +13,7 @@ const AccountSettingsPage = () => {
 		? "Authenticated"
 		: activation?.status === "pending"
 			? "Pending activation"
-			: deviceStatus === "verified"
+			: deviceStatus === "authenticated"
 				? "Registered, waiting on sign-in"
 				: "Activation required";
 
@@ -52,7 +52,7 @@ const AccountSettingsPage = () => {
 				) : null}
 				<Pressable
 					className="p-4 bg-zirple-200 rounded-lg"
-					onPress={() => void DeviceStore.getState().startActivation(true)}
+					onPress={() => void DeviceStore.getState().activate(true)}
 				>
 					<View>
 						<Text className="text-white text-2xl font-bold">Re-activate device</Text>

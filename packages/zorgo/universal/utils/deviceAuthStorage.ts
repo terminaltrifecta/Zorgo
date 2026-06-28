@@ -7,7 +7,7 @@ import {
 	DEVICE_SECRET_KEY,
 	PENDING_DEVICE_SECRET_KEY,
 	type DeviceActivationState,
-} from "./deviceAuth";
+} from "./authUtils";
 
 export interface SecureStorage {
 	getItem(key: string): Promise<string | null>;
@@ -28,15 +28,20 @@ export interface DeviceAuthStorage {
 	clearStoredActivationState: () => Promise<void>;
 }
 
-export function createDeviceAuthStorage(storage: SecureStorage): DeviceAuthStorage {
+export function createDeviceAuthStorage(
+	storage: SecureStorage,
+): DeviceAuthStorage {
 	const getDeviceSecret = () => storage.getItem(DEVICE_SECRET_KEY);
-	const setDeviceSecret = (secret: string) => storage.setItem(DEVICE_SECRET_KEY, secret);
+	const setDeviceSecret = (secret: string) =>
+		storage.setItem(DEVICE_SECRET_KEY, secret);
 	const deleteDeviceSecret = () => storage.deleteItem(DEVICE_SECRET_KEY);
 
-	const getPendingDeviceSecret = () => storage.getItem(PENDING_DEVICE_SECRET_KEY);
+	const getPendingDeviceSecret = () =>
+		storage.getItem(PENDING_DEVICE_SECRET_KEY);
 	const setPendingDeviceSecret = (secret: string) =>
 		storage.setItem(PENDING_DEVICE_SECRET_KEY, secret);
-	const clearPendingDeviceSecret = () => storage.deleteItem(PENDING_DEVICE_SECRET_KEY);
+	const clearPendingDeviceSecret = () =>
+		storage.deleteItem(PENDING_DEVICE_SECRET_KEY);
 
 	const promotePendingDeviceSecret = async () => {
 		const pending = await getPendingDeviceSecret();
@@ -45,21 +50,23 @@ export function createDeviceAuthStorage(storage: SecureStorage): DeviceAuthStora
 		await clearPendingDeviceSecret();
 	};
 
-	const getStoredActivationState = async (): Promise<DeviceActivationState | null> => {
-		const raw = await storage.getItem(DEVICE_ACTIVATION_KEY);
-		if (!raw) return null;
-		try {
-			return JSON.parse(raw) as DeviceActivationState;
-		} catch {
-			await storage.deleteItem(DEVICE_ACTIVATION_KEY);
-			return null;
-		}
-	};
+	const getStoredActivationState =
+		async (): Promise<DeviceActivationState | null> => {
+			const raw = await storage.getItem(DEVICE_ACTIVATION_KEY);
+			if (!raw) return null;
+			try {
+				return JSON.parse(raw) as DeviceActivationState;
+			} catch {
+				await storage.deleteItem(DEVICE_ACTIVATION_KEY);
+				return null;
+			}
+		};
 
 	const setStoredActivationState = (state: DeviceActivationState) =>
 		storage.setItem(DEVICE_ACTIVATION_KEY, JSON.stringify(state));
 
-	const clearStoredActivationState = () => storage.deleteItem(DEVICE_ACTIVATION_KEY);
+	const clearStoredActivationState = () =>
+		storage.deleteItem(DEVICE_ACTIVATION_KEY);
 
 	return {
 		getDeviceSecret,

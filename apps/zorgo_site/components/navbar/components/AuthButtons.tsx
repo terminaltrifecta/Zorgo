@@ -115,7 +115,7 @@ export default function AuthButtons({
 
             <button
                 type="button"
-                onClick={() => router.push("/dashboard")}
+                onClick={() => router.push("/franchises")}
                 className={primaryPillButton}
             >
                 Dashboard

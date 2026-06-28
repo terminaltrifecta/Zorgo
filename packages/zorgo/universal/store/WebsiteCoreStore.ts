@@ -20,24 +20,22 @@ export const SESSION_DATA_KEYS = {
 interface WebsiteCoreState {
 	logLevel: number;
 
-	apiKey?: string;
+	token?: string;
 	config: ZorgoConfig;
 
-	// primarily used by premade website-core components to improve experience
 	sessionData: Record<string, unknown>;
 
 	consentGiven: boolean;
 	consentAnswered: boolean;
 	anonymousId: string | null;
 
-	getAuthHeaders: () => Record<string, string> | undefined;
 	getSiteUrl: () => string | undefined;
 	getAnonymousId: () => string | null;
 
 	setConsent: (granted: boolean) => void;
 
 	mergeSessionData: (partial: Record<string, unknown>) => void;
-	initialize: (params: { apiKey?: string; config?: ZorgoConfig }) => void;
+	initialize: (params: { token?: string; config?: ZorgoConfig }) => void;
 }
 
 const websiteCoreStore = create<WebsiteCoreState>()(
@@ -49,19 +47,6 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 			consentGiven: getCookie("zorgo_consent") === "1",
 			consentAnswered: getCookie("zorgo_consent") !== null,
 			anonymousId: getCookie("zorgo_anon_id"),
-
-			getAuthHeaders: () => {
-				if (!get().apiKey) {
-					get().logLevel <= 3 &&
-						console.error("Cannot get auth headers without an API key");
-					return;
-				}
-
-				return {
-					"Content-Type": "application/json",
-					"X-Zorgo-Api-Key": get().apiKey!,
-				};
-			},
 
 			getSiteUrl: () => {
 				const configSiteUrl = get().config.siteUrl;
@@ -115,11 +100,11 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 				}
 			},
 
-			initialize: ({ apiKey, config }: { apiKey?: string; config?: ZorgoConfig }) => {
+			initialize: ({ token, config }: { token?: string; config?: ZorgoConfig }) => {
 				const parsedConfig = ZorgoConfigSchema.parse(config || {});
 
 				set({
-					apiKey,
+					token,
 					config: parsedConfig,
 					consentGiven: getCookie("zorgo_consent") === "1",
 					consentAnswered: getCookie("zorgo_consent") !== null,
