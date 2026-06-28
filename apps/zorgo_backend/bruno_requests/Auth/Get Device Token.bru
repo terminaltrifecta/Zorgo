@@ -1,0 +1,38 @@
+meta {
+  name: Get Device Token
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/auth/device-token
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "androidId": "{{device_android_id}}",
+    "deviceSecret": "{{device_secret}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("device_token", res.body.token);
+  }
+}
+
+docs {
+  # Get Device Token
+
+  Exchanges androidId + deviceSecret for a gateway JWT scoped to the device's locations.
+  Token is auto-stored in `device_token` for use in subsequent requests.
+
+  ## Setup (one-time)
+  Open environment secrets (Cmd+E → local → Secrets) and set:
+  - `device_secret`: bruno-device-secret-zcs
+
+  `device_android_id` is already set to `bruno-test-device` in the environment.
+  Test device: device_id 681, location 15 (Jacob), franchise 11 (Zorgo Culinary Services).
+}
