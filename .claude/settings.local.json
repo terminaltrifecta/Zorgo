@@ -55,7 +55,9 @@
       "mcp__plan__get-plan-blocks",
       "mcp__plan__create-visual-recap",
       "mcp__plan__update-visual-plan",
-      "mcp__plan__create-visual-plan"
+      "mcp__plan__create-visual-plan",
+      "Bash(stripe --version)",
+      "Bash(stripe config *)"
     ],
     "deny": []
   },
