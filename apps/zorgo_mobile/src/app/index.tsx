@@ -1,15 +1,73 @@
-import { Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { View } from 'react-native';
+import {
+  Bot,
+  Building2,
+  ChefHat,
+  CircleDollarSign,
+  LayoutGrid,
+  MapPin,
+  Package,
+  Palette,
+  Settings,
+  Star,
+  TabletSmartphone,
+  UtensilsCrossed,
+} from 'lucide-react-native';
 
-export default function HomeScreen() {
+import { colors } from '@/constants/colors';
+import ExamplePage from '@/screens/ExamplePage';
+
+export default function AppShell() {
+  const accountPages = [
+    [{ name: 'Franchises', icon: Building2, page: ExamplePage }],
+  ];
+  const franchisePages = [
+    [
+      { name: 'Locations', icon: MapPin, page: ExamplePage },
+      { name: 'Details', icon: Palette, page: ExamplePage },
+      { name: 'Performance', icon: CircleDollarSign, page: ExamplePage },
+    ],
+    [
+      { name: 'Menu', icon: ChefHat, page: ExamplePage },
+      { name: 'Components', icon: Package, page: ExamplePage },
+      { name: 'Catering', icon: UtensilsCrossed, page: ExamplePage },
+    ],
+    [
+      { name: 'Promotions', icon: Star, page: ExamplePage },
+      { name: 'Skills', icon: Bot, page: ExamplePage },
+    ],
+  ];
+
+  const locationPages = [
+    [
+      { name: 'Configure Location', icon: Settings, page: ExamplePage },
+      { name: 'Performance', icon: CircleDollarSign, page: ExamplePage },
+    ],
+    [
+      { name: 'Ingredient Inventory', icon: Package, page: ExamplePage },
+      { name: 'Batch Prep', icon: ChefHat, page: ExamplePage },
+    ],
+    [
+      { name: 'Devices', icon: TabletSmartphone, page: ExamplePage },
+      { name: 'Tables', icon: LayoutGrid, page: ExamplePage },
+    ],
+  ];
+
+  const pages = {
+    Account: accountPages,
+    Franchise: franchisePages,
+    Location: locationPages,
+  };
+
+  const [currentScope, setCurrentScope] = useState<
+    'Account' | 'Franchise' | 'Location'
+  >('Account');
+  const [currentPage, setCurrentPage] = useState(0);
+
   return (
-    <SafeAreaView className="flex-1 bg-slate-950">
-      <View className="flex-1 items-center justify-center px-6">
-        <Text className="text-4xl font-bold text-white">Hello, World!</Text>
-        <Text className="mt-3 text-center text-base text-slate-400">
-          Styled with NativeWind
-        </Text>
-      </View>
-    </SafeAreaView>
+    <View style={{ flex: 1, backgroundColor: colors.primaryBg }}>
+      <ExamplePage />
+    </View>
   );
 }
