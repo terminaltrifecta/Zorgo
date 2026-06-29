@@ -6,6 +6,7 @@ import { logger } from "hono/logger";
 import pino from "pino";
 import { z, ZodError } from "zod";
 import { startBoss } from "@zorgo/backend/messaging";
+import { createBackendLog, events } from "@zorgo/backend/log";
 import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
 import { devMiddleware } from "./middleware/dev";
 import { healthApp } from "./health";
@@ -27,6 +28,10 @@ export const log = pino({
 	level: process.env.LOG_LEVEL ?? "info",
 	...(env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
 });
+
+// Named `event` (not `log`) because `log` is taken by the pino instance above.
+// All structured event-catalog logging goes through this.
+export const event = createBackendLog("main_service", log);
 
 startBoss().catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"));
 
@@ -65,6 +70,7 @@ import menuRoute from "./routes/menu";
 
 const app = new Hono<AppEnv>();
 
+app.use(event.middleware());
 app.use(cors());
 app.use(logger());
 
@@ -116,7 +122,21 @@ app.onError((err, c) => {
 	if (err instanceof ZodError) {
 		return c.json({ error: err.flatten() }, 400);
 	}
-	log.error(err);
+	// ponytail: heuristic detection of supabase/postgrest errors via shape. swap to a wrapper if false positives appear.
+	const pg = err as unknown as { code?: string; table?: string; details?: string };
+	if (pg.code && pg.table) {
+		event.error(
+			events.api.supabase_failed,
+			{ table: pg.table, op: "unknown", code: pg.code ?? null, message: err.message },
+			err,
+		);
+	} else {
+		event.error(
+			events.api.unhandled,
+			{ message: err.message, where: c.req.path },
+			err,
+		);
+	}
 	return c.json(
 		{ error: env.NODE_ENV === "development" ? err.message : "Internal server error" },
 		500,

@@ -1,7 +1,7 @@
 import { jwtVerify } from "jose";
 import type { MiddlewareHandler } from "hono";
 import type { AuthContext } from "@zorgo/universal";
-import { log } from "../logger";
+import { log, event } from "../logger";
 
 function getJwtSecret() {
 	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);
@@ -37,5 +37,9 @@ export const auth: MiddlewareHandler = async (c, next) => {
 	const ctx = await verifyJWT(token);
 	if (!ctx) return c.json({ error: "Unauthorized" }, 401);
 	c.set("auth", ctx);
+	event.context({
+		user_id: "userId" in ctx ? ctx.userId : null,
+		device_id: "deviceId" in ctx ? ctx.deviceId : null,
+	});
 	return next();
 };

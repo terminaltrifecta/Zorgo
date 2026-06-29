@@ -10,7 +10,8 @@ import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 import { linkAnonToCustomer } from "../../lib/utils";
-import { log } from "../server";
+import { log, event } from "../server";
+import { events } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -83,6 +84,16 @@ app.post("/", async (c) => {
 			location_id: order.location_id || undefined,
 		},
 	);
+
+	event.context({
+		franchise_id: franchise_id ? Number(franchise_id) : null,
+		location_id: order.location_id ?? null,
+	});
+	event.info(events.order.placed, {
+		orderId,
+		total: processedOrder.total ?? 0,
+		itemCount: order.items.length,
+	});
 
 	if (franchise_id) {
 		notifyZorgoEvent("order.placed", Number(franchise_id), {
