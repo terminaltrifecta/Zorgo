@@ -3,7 +3,6 @@ import { format } from "date-fns";
 import type { Franchise, Order, OrderComponent } from "../universal";
 import { formatPhone, formatPrice, getComponentDisplayQuantity } from "../universal";
 
-// ponytail: lazy import so CJS bundles don't require() this ESM-only package at startup
 async function getPdf() {
 	return import("@react-pdf/renderer");
 }

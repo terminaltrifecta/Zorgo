@@ -59,7 +59,7 @@ export async function sendCateringOrderEmails(
         resend.emails.send({
           from: "confirmation@zorgotech.com",
           to: notificationEmail,
-          subject: `${order.location_name ?? franchiseName} — New ${franchiseName} Catering Request — #${order.order_code ?? order.order_id.toString()}`,
+          subject: ` [${order.location_name}] — New ${franchiseName} Catering Request — #${order.order_code ?? order.order_id.toString()}`,
           html,
           attachments: [{ filename: `catering-brief-${order.order_id}.pdf`, content: pdfBuffer }],
         })

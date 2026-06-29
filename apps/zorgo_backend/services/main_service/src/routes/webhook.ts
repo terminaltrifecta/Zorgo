@@ -11,6 +11,7 @@ import {
 	CHARGE_STATUSES,
 	getFranchiseForLocation,
 	ORDER_STORE_CONSTANTS,
+	getOrder,
 } from "@zorgo/universal";
 import { fetchOrder } from "../../lib/orders";
 import {
@@ -164,12 +165,15 @@ export async function handleSetupIntentSucceeded(event: Stripe.Event) {
 			return;
 		}
 
-		sendCateringOrderEmails(order, franchise, {
-			redis,
-			supabase,
-			resend,
-			siteUrl: process.env.ZORGO_SITE_URL!,
-		}).catch((err) => log.error(err, "[sendCateringOrderEmails]"));
+		// fetchOrder omits item_components for selected items; getOrder populates them for the PDF/email breakdown
+		getOrder(orderId, supabase).then((fullOrder) =>
+			sendCateringOrderEmails(fullOrder ?? order, franchise, {
+				redis,
+				supabase,
+				resend,
+				siteUrl: process.env.ZORGO_SITE_URL!,
+			})
+		).catch((err) => log.error(err, "[sendCateringOrderEmails]"));
 	}
 }
 
