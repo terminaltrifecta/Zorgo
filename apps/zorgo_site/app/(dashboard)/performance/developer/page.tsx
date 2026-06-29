@@ -21,7 +21,7 @@ import {
 	devMutedClass,
 	devSectionClass,
 	devShellClass,
-} from "./devMetricsUi";
+} from "@/lib/devMetricsUi";
 import { Button } from "@/components/ui/button";
 
 type ManagedLocation = {

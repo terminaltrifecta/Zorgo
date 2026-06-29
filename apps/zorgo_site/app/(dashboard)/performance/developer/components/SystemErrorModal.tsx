@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
-import { formatEstDateTime } from "../devMetricsUi";
+import { formatEstDateTime } from "@/lib/devMetricsUi";
 
 interface LogEntry {
 	level?: string;

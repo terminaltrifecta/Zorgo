@@ -4,7 +4,7 @@ import { useMemo, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { useMetric, useModalStore } from "@zorgo";
 import type { MetricRequestParams } from "@zorgo";
-import { formatEstDateTime } from "../devMetricsUi";
+import { formatEstDateTime } from "@/lib/devMetricsUi";
 
 export type BucketBreakdown = Record<
 	string,
