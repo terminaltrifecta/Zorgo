@@ -57,7 +57,8 @@
       "mcp__plan__update-visual-plan",
       "mcp__plan__create-visual-plan",
       "Bash(stripe --version)",
-      "Bash(stripe config *)"
+      "Bash(stripe config *)",
+      "mcp__claude_ai_Supabase__execute_sql"
     ],
     "deny": []
   },
