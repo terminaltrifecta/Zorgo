@@ -29,6 +29,7 @@
 		"restaurant:zestia:start": "cd apps/restaurants/zestia && pnpm dev",
 		
 		"site:start": "cd apps/zorgo_site && pnpm dev",
+		"dev:portal": "cd apps/zorgo_dev_portal && pnpm dev",
 		"backend:dev:workers": "cd apps/zorgo_backend/services/background_workers && pnpm run dev",
 		"agent:dev": "cd apps/zorgo_backend/services/agent_service && pnpm run dev",
 		"agent:build": "cd apps/zorgo_backend/services/agent_service && pnpm run build",
