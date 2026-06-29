@@ -24,6 +24,30 @@ const config: Config = {
                 backgroundBlack: "#151519",
                 faintWhite: "rgba(255,255,255,0.3)",
 
+                // dev portal — severity / health / source palettes
+                sev: {
+                    debug: "rgba(255,255,255,0.4)",
+                    info: "#60A5FA",
+                    warn: "#FBBF24",
+                    error: "#FB7185",
+                },
+                health: {
+                    healthy: "#34D399",
+                    degraded: "#FBBF24",
+                    unhealthy: "#FB7185",
+                    offline: "rgba(255,255,255,0.4)",
+                },
+                source: {
+                    gateway: "#818CF8",
+                    main_service: "#2DD4BF",
+                    agent_service: "#A78BFA",
+                    background_workers: "#A8A29E",
+                    pos: "#FB923C",
+                    kds: "#34D399",
+                    kiosk: "#F472B6",
+                    site: "#38BDF8",
+                },
+
                 // old light theme colors
                 zirple: {
                     "100": "#9B7BD5",

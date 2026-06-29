@@ -4,12 +4,13 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, TrendingUp, Activity } from "lucide-react";
+import { LogOut } from "lucide-react";
+import { GraphUp, Activity } from "iconoir-react";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 
 const NAV_ITEMS = [
-    { title: "Sales", href: "/portal", icon: TrendingUp },
-    { title: "Developer Metrics", href: "/portal/developer", icon: Activity },
+    { title: "Sales", href: "/portal/sales", icon: GraphUp },
+    { title: "Developer", href: "/portal", icon: Activity },
 ];
 
 export default function DevPortalLayout({
@@ -41,9 +42,11 @@ export default function DevPortalLayout({
                     <nav className="flex items-center gap-1">
                         {NAV_ITEMS.map((item) => {
                             const Icon = item.icon;
+                            // Developer link active for /portal and any developer subroute except /portal/sales.
                             const isActive =
                                 item.href === "/portal"
-                                    ? pathname === "/portal" || (pathname.startsWith("/portal/") && !pathname.startsWith("/portal/developer"))
+                                    ? pathname === "/portal" ||
+                                      (pathname.startsWith("/portal/") && !pathname.startsWith("/portal/sales"))
                                     : pathname.startsWith(item.href);
                             return (
                                 <Link
@@ -55,7 +58,7 @@ export default function DevPortalLayout({
                                             : "text-white/60 hover:bg-white/5 hover:text-white"
                                     }`}
                                 >
-                                    <Icon size={16} />
+                                    <Icon className="h-4 w-4" />
                                     <span className="hidden sm:inline">{item.title}</span>
                                 </Link>
                             );

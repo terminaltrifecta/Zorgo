@@ -9,6 +9,7 @@
 		"lint": "next lint"
 	},
 	"dependencies": {
+		"@headlessui/react": "^2.2.10",
 		"@radix-ui/react-alert-dialog": "^1.1.14",
 		"@radix-ui/react-dialog": "^1.1.13",
 		"@supabase/ssr": "^0.5.2",
@@ -19,6 +20,7 @@
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"date-fns": "^4.1.0",
+		"iconoir-react": "^7.8.0",
 		"lucide-react": "^0.571.0",
 		"next": "^16",
 		"react": "19.1.0",
