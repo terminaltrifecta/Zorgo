@@ -823,7 +823,7 @@ function groupRuleSelections(
 				})),
 			);
 		} else if (selectionData && typeof selectionData === 'object') {
-			grouped[key].selections.push({
+			const base = {
 				type,
 				id:
 					type === 'component'
@@ -834,7 +834,18 @@ function groupRuleSelections(
 				quantity: selectionRow.quantity ?? 1,
 				name: selectionData.name ?? '',
 				upcharge: selectionRow.upcharge_price ?? 0,
-			} as Selection);
+			};
+			grouped[key].selections.push(
+				type === 'component'
+					? {
+						...base,
+						component_type_id: selectionData.component_type_id,
+						serving_weight: selectionData.serving_weight,
+						measurement_type: selectionData.measurement_type,
+						display_unit: selectionData.display_unit,
+					} as Selection
+					: base as Selection,
+			);
 		}
 	});
 	return Object.values(grouped);

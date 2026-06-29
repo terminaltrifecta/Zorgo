@@ -153,9 +153,11 @@ export async function handleSetupIntentSucceeded(event: Stripe.Event) {
 	});
 
 	const order = await fetchOrder(orderId);
+	log.info({ orderId, orderFound: !!order, isCatering: order?.is_catering }, "[CATERING] fetchOrder result");
 
 	if (order?.is_catering) {
 		const franchise = await getFranchiseForLocation(order.location_id, supabase);
+		log.info({ orderId, franchiseFound: !!franchise, locationId: order.location_id }, "[CATERING] getFranchiseForLocation result");
 
 		if (!franchise) {
 			log.error({ orderId: order.order_id, locationId: order.location_id }, "[CATERING] No franchise found, cannot send emails");
