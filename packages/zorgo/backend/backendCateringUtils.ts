@@ -37,7 +37,20 @@ export async function sendCateringOrderEmails(
   const sends: Promise<unknown>[] = []
 
   if (notificationEmail && franchise) {
+    console.log("[sendCateringOrderEmails] order.location_name:", order.location_name)
+    console.log("[sendCateringOrderEmails] order items components/selections:", JSON.stringify(
+      order.items.map(i => ({
+        name: i.name,
+        components: i.components?.map(c => ({ name: c.name, measurement_type: c.measurement_type, display_unit: c.display_unit, serving_weight: c.serving_weight, quantity_servings: c.quantity_servings })),
+        selections: i.selections?.flatMap(s => s.selections.filter(sel => sel.type === "component").map(sel => ({ name: sel.name, measurement_type: (sel as any).measurement_type, display_unit: (sel as any).display_unit, serving_weight: (sel as any).serving_weight, quantity: sel.quantity }))),
+      })),
+      null, 2
+    ))
     const components = getOrderComponentBreakdown(order)
+    console.log("[sendCateringOrderEmails] component breakdown:", JSON.stringify(
+      components.map(c => ({ name: c.name, measurement_type: c.measurement_type, display_unit: c.display_unit, serving_weight: c.serving_weight, quantity_servings: c.quantity_servings })),
+      null, 2
+    ))
     sends.push(
       Promise.all([
         render(FranchiseCateringRequestEmail({ franchiseName, primaryColor, confirmUrl, order })),
@@ -46,7 +59,7 @@ export async function sendCateringOrderEmails(
         resend.emails.send({
           from: "confirmation@zorgotech.com",
           to: notificationEmail,
-          subject: `[order.location_name] — New ${franchiseName} Catering Request — #${order.order_code ?? order.order_id.toString()}`,
+          subject: ` [${order.location_name}] — New ${franchiseName} Catering Request — #${order.order_code ?? order.order_id.toString()}`,
           html,
           attachments: [{ filename: `catering-brief-${order.order_id}.pdf`, content: pdfBuffer }],
         })

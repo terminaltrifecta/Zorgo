@@ -33,13 +33,11 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 					id: sel.id,
 					name: sel.name,
 					component_type_id: sel.component_type_id ?? 0,
-					serving_weight: sel.serving_weight != null && componentCount > 1
-						? sel.serving_weight / componentCount
-						: sel.serving_weight,
+					serving_weight: sel.serving_weight,
 					measurement_type: sel.measurement_type,
 					display_unit: sel.display_unit,
 					quantity_servings: sel.serving_weight != null
-						? item.quantity
+						? item.quantity / componentCount
 						: sel.quantity * item.quantity,
 				}));
 			});
@@ -47,12 +45,14 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 			return [...base, ...fromSelections];
 		})
 		.reduce<Map<number, OrderComponent>>((map, c) => {
-			const value = (c.serving_weight ?? 1) * c.quantity_servings;
 			const existing = map.get(c.id);
 			if (existing) {
-				existing.quantity_servings += value;
+				const existingTotal = (existing.serving_weight ?? 1) * existing.quantity_servings;
+				const cTotal = (c.serving_weight ?? 1) * c.quantity_servings;
+				existing.serving_weight = 1;
+				existing.quantity_servings = existingTotal + cTotal;
 			} else {
-				map.set(c.id, { ...c, serving_weight: 1, quantity_servings: value });
+				map.set(c.id, { ...c });
 			}
 			return map;
 		}, new Map());

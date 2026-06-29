@@ -9,7 +9,6 @@ const nextConfig: NextConfig = {
         root: monorepoRoot,
     },
     experimental: {
-        // ponytail: limits workerd parallelism during opennextjs-cloudflare build to prevent SQLite lock contention
         cpus: 1,
     },
     async redirects() {
