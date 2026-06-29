@@ -37,9 +37,6 @@ export default function DevPortalLayout({
                             height={96}
                             className="h-7 w-auto"
                         />
-                        <span className="text-sm font-semibold tracking-tight text-white/80">
-                            Dev
-                        </span>
                     </div>
                     <nav className="flex items-center gap-1">
                         {NAV_ITEMS.map((item) => {
