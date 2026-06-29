@@ -4,10 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
     Receipt,
-    Building2,
     Package,
     ChefHat,
-    HomeIcon,
     Star,
     Bot,
     TabletSmartphone,
@@ -16,17 +14,13 @@ import {
     UtensilsCrossed,
     LayoutGrid,
     ChevronLeft,
-    MapPin,
-    Settings,
     Palette,
     CircleDollarSign,
-    ShelvingUnit,
     CookingPot,
+    Box,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
-import { FranchiseSelector } from "./FranchiseSelector";
-import { LocationSelector } from "./LocationSelector";
 import { twMerge } from "tailwind-merge";
 import DashboardLoading from "@/app/(dashboard)/loading";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
@@ -40,6 +34,13 @@ import {
 interface SidebarProps {
     children: React.ReactNode;
 }
+
+export const DASHBOARD_ROUTES = [
+    "/locations",
+    "/franchises",
+    "/sales",
+    "/configure-location",
+];
 
 export const menuItems = [
     {
@@ -69,7 +70,7 @@ export const menuItems = [
     },
     {
         title: "Ingredient Inventory",
-        icon: ShelvingUnit,
+        icon: Box,
         route: "/ingredient-inventory",
     },
     {
