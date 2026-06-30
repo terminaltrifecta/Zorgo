@@ -9,10 +9,12 @@ function fmt(cents: number) {
 // eventually, make this use the same price calc logic as a regular order
 // should be done once we redo backend to account for different types of 
 // catering orders, like the food truck one'
+
+
 function extraHoursFromTimes(start: string, end: string, included: number): number {
     const [sh, sm] = start.split(":").map(Number)
     const [eh, em] = end.split(":").map(Number)
-    const totalHours = (eh * 60 + em - (sh * 60 + sm)) / 60
+    const totalHours = ((eh ?? 0) * 60 + (em ?? 0) - ((sh ?? 0) * 60 + (sm ?? 0))) / 60
     return Math.max(0, Math.round(totalHours - included))
 }
 
