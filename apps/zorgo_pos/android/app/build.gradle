@@ -92,8 +92,8 @@ android {
         applicationId 'com.kcjayd69.zorgo_pos'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 67
-        versionName "5.2.5"
+        versionCode 69
+        versionName "5.2.7"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
