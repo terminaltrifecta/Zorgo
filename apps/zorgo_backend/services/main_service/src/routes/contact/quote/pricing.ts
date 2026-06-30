@@ -48,21 +48,21 @@ export function getQuotePricing(q: FoodTruckQuoteBody) {
   const guests = Number.isFinite(q.guests) ? Math.max(1, q.guests) : 1
   const extraHours = Number.isFinite(q.extraHours) ? Math.max(0, q.extraHours) : 0
   const perPersonCents = getPerPersonCents(Array.isArray(q.addOns) ? q.addOns : [])
-  const foodSubtotalCents = perPersonCents * guests
-  const serviceFeeCents = foodSubtotalCents * (SERVICE_FEE_PERCENT / 100)
-  const taxCents = (foodSubtotalCents + serviceFeeCents) * (SALES_TAX_PERCENT / 100)
   const extraHoursCents = extraHours * ADDITIONAL_HOUR_RATE_CENTS
-  const rawTotalCents = foodSubtotalCents + serviceFeeCents + taxCents + extraHoursCents
+  const subtotalCents = perPersonCents * guests + extraHoursCents
+  const serviceFeeCents = Math.round(subtotalCents * (SERVICE_FEE_PERCENT / 100))
+  const taxCents = Math.round((subtotalCents + serviceFeeCents) * (SALES_TAX_PERCENT / 100))
+  const rawTotalCents = subtotalCents + serviceFeeCents + taxCents
   const estimatedTotalDollars = Math.ceil(rawTotalCents / 100)
 
   return {
     guests,
     extraHours,
     perPersonCents,
-    foodSubtotalCents,
+    extraHoursCents,
+    subtotalCents,
     serviceFeeCents,
     taxCents,
-    extraHoursCents,
     rawTotalCents,
     estimatedTotalDollars,
   }
