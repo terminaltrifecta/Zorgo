@@ -6,13 +6,26 @@ function fmt(cents: number) {
     return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })
 }
 
+// eventually, make this use the same price calc logic as a regular order
+// should be done once we redo backend to account for different types of 
+// catering orders, like the food truck one'
+function extraHoursFromTimes(start: string, end: string, included: number): number {
+    const [sh, sm] = start.split(":").map(Number)
+    const [eh, em] = end.split(":").map(Number)
+    const totalHours = (eh * 60 + em - (sh * 60 + sm)) / 60
+    return Math.max(0, Math.round(totalHours - included))
+}
 
 export function computeFoodTruckTotal(values: Record<string, unknown>) {
     const { meta, addOns } = foodTruckInfo
     const { basePricePerPerson } = foodTruckBase
     const guests = Math.max(1, Number(values.guestCount) || 1)
     const selectedAddOns = (values.addOns as string[] | undefined) ?? []
-    const extraHours = Number(values.extraHours) || 0
+    const startTime = values.startTime as string | undefined
+    const endTime = values.endTime as string | undefined
+    const extraHours = (startTime && endTime)
+        ? extraHoursFromTimes(startTime, endTime, meta.defaultServiceHours)
+        : 0
 
     const addOnCents = addOns
         .filter(a => selectedAddOns.includes(a.item))
@@ -50,7 +63,7 @@ function CalcRow({ label, value, isTotal }: CalcRowProps) {
 export default function FoodTruckPriceEstimate() {
     const values = useFormValues()
     const { meta } = foodTruckInfo
-    const { guests, perPerson, subtotal, serviceFee, tax, extraHours, extraHoursCents, rawTotal, grandTotal } =
+    const { guests, perPerson, serviceFee, tax, extraHours, extraHoursCents, rawTotal } =
         computeFoodTruckTotal(values)
 
     return (
@@ -67,6 +80,9 @@ export default function FoodTruckPriceEstimate() {
             <CalcRow isTotal value={fmt(rawTotal)} label="" />
             <p className="text-xs text-stone-400 pt-3 leading-relaxed">
                 Final pricing confirmed at booking. {fmt(meta.dateHoldDeposit)} deposit required to hold your date; credited towards your final invoice.
+            </p>
+            <p className="text-xs text-stone-400 pt-3 leading-relaxed">
+                First three hours of food truck service are included in the base price. Additional hours are rounded to the nearest hour and billed at $150/hour.
             </p>
         </div>
     )
