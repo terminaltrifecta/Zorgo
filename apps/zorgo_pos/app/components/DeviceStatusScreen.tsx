@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { View, Text } from 'react-native';
 import { SmartphoneDevice, QrCode, WarningTriangle, WifiOff } from 'iconoir-react-native';
 import { DeviceStore } from '@zorgo/native/store';
@@ -11,13 +11,6 @@ export default function DeviceStatusScreen() {
   const activate = DeviceStore((s) => s.activate);
 
   const [loading, setLoading] = useState(false);
-  const startedRef = useRef(false);
-
-  useEffect(() => {
-    if (activation || startedRef.current || status !== 'activation_required') return;
-    startedRef.current = true;
-    void activate(false);
-  }, [activation, activate, status]);
 
   const isExpiredOrRejected =
     activation?.status === 'rejected' ||
