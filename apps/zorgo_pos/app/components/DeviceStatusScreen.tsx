@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
-import { Smartphone, QrCode, WarningTriangle, WifiOff } from 'iconoir-react-native';
+import { SmartphoneDevice, QrCode, WarningTriangle, WifiOff } from 'iconoir-react-native';
 import { DeviceStore } from '@zorgo/native/store';
 import Button from '@zorgo/native/components/Button';
 
@@ -35,7 +35,7 @@ export default function DeviceStatusScreen() {
     }
   };
 
-  let IconComp = Smartphone;
+  let IconComp = SmartphoneDevice;
   let heading = 'Pair this device';
   let body = 'Generate an activation code and approve it in the Zorgo dashboard under Devices.';
 
