@@ -113,7 +113,7 @@ export const foodTruckInfo: FoodTruckInfo = {
         },
         {
             item: "Bottled Water or Soda",
-            description: "Gotta wash down your gyro! Choice of bottled water or one of our canned pops.",
+            description: "Gotta wash down your gyro! Choice of bottled water or one of our canned sodas.",
             pricePerPerson: 250,
         },
         {
@@ -123,12 +123,12 @@ export const foodTruckInfo: FoodTruckInfo = {
         },
         {
             item: "Greek Salad",
-            description: "A side of our delicious Greek Salad. Romaine lettuce, cucumbers, tomatoes, red onion, Kalamata olives, beets, feta cheese, and a side of our house-made Greek dressing.",
+            description: "A side of our delicious Greek Salad made with Romaine lettuce, topped with Tomatoes, Red Onions, Chickpeas, Olives, Feta, and Greek Dressing.",
             pricePerPerson: 300,
         },
         {
             item: "Bowls",
-            description: "Craving more than just gyros? Upgrade the food truck to include custom bowls alongside gyros! Includes a base of rice pilaf, and choice of chickpeas, tomatoes, sliced purple onion, feta, YCG and our Freaky Greeky sauce.",
+            description: "Rice Pilaf, topped with your choice of Lamb, Chicken or Falafel, Cabbage, Chickpeas, YCG, Tomato, Red Onions, Feta and Freaky Greeky (Spicy Mayo) sauce.",
             pricePerPerson: 300
 
         }

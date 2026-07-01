@@ -54,10 +54,11 @@ export function buildFoodTruckQuoteEmail(q: FoodTruckQuoteBody): string {
     `)}
 
     ${emailSection("Estimate", `
-      ${emailInvoiceRow("Food subtotal", `${pricing.guests} × ${fmtCents(pricing.perPersonCents)}`, fmtCents(pricing.foodSubtotalCents))}
-      ${emailInvoiceRow("Service fee", `${getServiceFeePercent()}% of ${fmtCents(pricing.foodSubtotalCents)}`, fmtCents(pricing.serviceFeeCents))}
-      ${emailInvoiceRow("Sales tax", `${getSalesTaxPercent()}% of ${fmtCents(pricing.foodSubtotalCents + pricing.serviceFeeCents)}`, fmtCents(pricing.taxCents))}
+      ${emailInvoiceRow("Food", `${pricing.guests} × ${fmtCents(pricing.perPersonCents)}`, fmtCents(pricing.perPersonCents * pricing.guests))}
       ${pricing.extraHours > 0 ? emailInvoiceRow("Additional hours", `${pricing.extraHours} × ${fmtCents(getAdditionalHourRateCents())}`, fmtCents(pricing.extraHoursCents)) : ""}
+      ${pricing.extraHours > 0 ? emailInvoiceRow("Subtotal", `${fmtCents(pricing.perPersonCents * pricing.guests)} + ${fmtCents(pricing.extraHoursCents)}`, fmtCents(pricing.subtotalCents)) : ""}
+      ${emailInvoiceRow("Service fee", `${getServiceFeePercent()}% of subtotal`, fmtCents(pricing.serviceFeeCents))}
+      ${emailInvoiceRow("Sales tax", `${getSalesTaxPercent()}% of subtotal + service fee`, fmtCents(pricing.taxCents))}
       ${emailHighlightRow("Estimated Total", fmtCents(pricing.rawTotalCents))}
     `)}
 

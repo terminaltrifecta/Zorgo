@@ -28,6 +28,7 @@ export { default as IncrementField } from "./fields/Increment"
 // composites - groups of different fields to form a single field
 export { default as NameFields } from "./composites/NameFields"
 export { default as DateTime } from "./composites/DateTime"
+export { default as DateTimeRange } from "./composites/DateTimeRange"
 export { default as GuestCountField } from "./composites/GuestCountField"
 export { default as PromoCode } from "./composites/PromoCode"
 export { default as CartSubmitButton } from "./composites/CartSubmitButton"

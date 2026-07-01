@@ -7,6 +7,7 @@ export interface FoodTruckQuoteBody {
   eventType: string
   eventDate: string
   startTime: string
+  endTime: string
   eventLocation: string
   guests: number
   addOns: string[]
