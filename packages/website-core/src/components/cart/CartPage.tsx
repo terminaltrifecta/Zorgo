@@ -45,7 +45,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	const t = useCheckoutToneStyles();
 	const isDark = useCheckoutToneIsDark();
 	const router = useRouter();
-	const { items, getOrder, setCustomer } = useCart();
+	const { items, getOrder, setCustomer, setLocationId } = useCart();
 	const { items: menuItems } = useMenu();
 	const { selectedLocation, locations } = useLocation();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
@@ -54,7 +54,13 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 
 	const handleCheckout = useCallback(
 		async (values: Record<string, unknown>) => {
-			console.log("values:", values)
+			// Gate: workingOrder.location_id is only ever set once at CartStore init, before
+			// LocationStore finishes loading, so it can go stale/missing (0). Resync from the
+			// selected location here — the last point before the order is sent — and refuse to
+			// proceed without one, rather than letting create-order reject it downstream.
+			if (!selectedLocation?.location_id) return;
+			setLocationId(selectedLocation.location_id);
+
 			setCustomer({
 				first_name: values.firstName as string,
 				last_name: values.lastName as string,
@@ -64,7 +70,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 			});
 			router.push("/payment");
 		},
-		[setCustomer, router],
+		[selectedLocation, setLocationId, setCustomer, router],
 	);
 
 	const handleEditItem = useCallback(

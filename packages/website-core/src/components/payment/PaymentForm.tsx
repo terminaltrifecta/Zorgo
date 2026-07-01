@@ -11,6 +11,7 @@ import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useLocation } from "../../hooks/useLocation";
 import { usePayment } from "../../hooks/usePayment";
 import { CartStore } from "@zorgo/universal/store";
+import { logPaymentServerEvent } from "../../utils/paymentServerLog";
 
 export function PaymentForm() {
 	const t = useCheckoutToneStyles();
@@ -35,11 +36,17 @@ export function PaymentForm() {
 		if (!stripe || !elements || !clientSecret) return;
 
 		const { error: submitError } = await elements.submit();
-		if (submitError) return;
+		if (submitError) {
+			logPaymentServerEvent("elements_submit_failed", { error: submitError.message });
+			return;
+		}
 
 		const returnUrl = `${getReturnUrl()}/payment-processed?amount=${total ?? 0}`;
 		const customer = CartStore.getState().workingOrder.customer;
-		await submitPayment(stripe, elements, clientSecret, returnUrl, customer);
+		const result = await submitPayment(stripe, elements, clientSecret, returnUrl, customer);
+		if (!result.success) {
+			logPaymentServerEvent("confirm_payment_failed", { error: result.error, intentType });
+		}
 	};
 	return (
 		<form onSubmit={handlePaymentSubmit} className={twMerge(t.paymentForm, "flex flex-col h-full")}>

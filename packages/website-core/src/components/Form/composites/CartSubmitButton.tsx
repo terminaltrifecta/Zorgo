@@ -22,7 +22,7 @@ export default function CartSubmitButton(raw: CartSubmitButtonInput = {}) {
     const isFormValid = useFormValidity()
     const { isSubmitting } = useFormStatus()
     const { items } = useCart()
-    const { getIsCurrentLocationOpen } = useLocation()
+    const { getIsCurrentLocationOpen, selectedLocation } = useLocation()
 
     if (!getIsCurrentLocationOpen()) {
         return (
@@ -32,7 +32,7 @@ export default function CartSubmitButton(raw: CartSubmitButtonInput = {}) {
         )
     }
 
-    const isDisabled = !isFormValid || isSubmitting || items.length === 0
+    const isDisabled = !isFormValid || isSubmitting || items.length === 0 || !selectedLocation
 
     return (
         <button

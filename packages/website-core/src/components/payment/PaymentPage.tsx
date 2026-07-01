@@ -11,6 +11,7 @@ import type { CheckoutTone } from "../checkout/checkoutToneStyles";
 import { usePayment } from "../../hooks/usePayment";
 import { PaymentForm } from "./PaymentForm";
 import { CartStore, LocationStore, PaymentStore } from "@zorgo/universal/store";
+import { logPaymentServerEvent } from "../../utils/paymentServerLog";
 
 export interface PaymentPageProps {
 	/** Optional sidebar content (e.g. image, promo) shown next to the form on large screens */
@@ -25,6 +26,7 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 	const t = useCheckoutToneStyles();
 	const {
 		clientSecret,
+		intentType,
 		stripe,
 		elementOptions,
 		isLoading,
@@ -43,9 +45,36 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 
 	useEffect(() => {
 		if (hasItems && selectedLocation && !clientSecret && !isLoading && !error) {
+			logPaymentServerEvent("checkout_start_triggered", { locationId: selectedLocation.location_id });
 			startCheckout();
 		}
 	}, [hasItems, selectedLocation, clientSecret, isLoading, error, startCheckout]);
+
+	// One log per branch below, mirroring the render outcome so Cloudflare logs match what the user saw.
+	useEffect(() => {
+		if (!hasItems && !isLoading && !clientSecret) {
+			logPaymentServerEvent("session_expired", { hasItems, hasLocation: !!selectedLocation });
+			return;
+		}
+		if (isLoading) {
+			logPaymentServerEvent("loading");
+			return;
+		}
+		if (error) {
+			logPaymentServerEvent("checkout_error", { error });
+			return;
+		}
+		if (!isReady || !clientSecret || !elementOptions || !stripe) {
+			logPaymentServerEvent("setup_incomplete", {
+				isReady,
+				hasClientSecret: !!clientSecret,
+				hasElementOptions: !!elementOptions,
+				hasStripe: !!stripe,
+			});
+			return;
+		}
+		logPaymentServerEvent("ready", { intentType });
+	}, [hasItems, selectedLocation, isLoading, error, isReady, clientSecret, elementOptions, stripe, intentType]);
 
 	if (!hasItems && !isLoading && !clientSecret) {
 		return (
