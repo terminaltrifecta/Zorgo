@@ -33,24 +33,29 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 		startCheckout,
 	} = usePayment();
 
+	// Reactive so the effect re-fires if location/items arrive after mount (async initialize race)
+	const selectedLocation = LocationStore((s) => s.selectedLocation);
+	const hasItems = CartStore((s) => s.workingOrder.items.length > 0);
+
 	useEffect(() => {
 		PaymentStore.getState().reset();
 	}, []);
 
 	useEffect(() => {
-		const workingOrder = CartStore.getState().workingOrder;
-		const location = LocationStore.getState().selectedLocation;
-
-		if (
-			workingOrder.items.length > 0 &&
-			location &&
-			!clientSecret &&
-			!isLoading &&
-			!error
-		) {
+		if (hasItems && selectedLocation && !clientSecret && !isLoading && !error) {
 			startCheckout();
 		}
-	}, [clientSecret, isLoading, error, startCheckout]);
+	}, [hasItems, selectedLocation, clientSecret, isLoading, error, startCheckout]);
+
+	if (!hasItems && !isLoading && !clientSecret) {
+		return (
+			<div className={t.paymentShell}>
+				<div className={t.paymentMessageError}>
+					Payment session expired. Please restart your order.
+				</div>
+			</div>
+		);
+	}
 
 	if (isLoading) {
 		return (
