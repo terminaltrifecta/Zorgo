@@ -1,23 +1,4 @@
-export const DEV_METRICS_TZ = "America/New_York";
-
-export function formatEstDateTime(
-	value: string | Date,
-	withSeconds = false,
-): string {
-	const d = typeof value === "string" ? new Date(value) : value;
-	if (Number.isNaN(d.getTime())) return "—";
-	return d.toLocaleString("en-US", {
-		month: "short",
-		day: "numeric",
-		hour: "numeric",
-		minute: "2-digit",
-		...(withSeconds ? { second: "2-digit" } : {}),
-		timeZone: DEV_METRICS_TZ,
-		timeZoneName: "short",
-	});
-}
-
-/** Shared shell classes for developer metrics page (backgroundBlack + white text). */
+/** Shared shell classes for dark dashboard surfaces. */
 export const devShellClass =
 	"bg-backgroundBlack text-white [&_a]:text-white/90 [&_a:hover]:text-white";
 

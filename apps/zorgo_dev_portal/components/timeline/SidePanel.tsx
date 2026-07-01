@@ -9,13 +9,9 @@ import { ContextRow } from "./ContextRow";
 import { Fold } from "./Fold";
 import { SourcePill } from "./SourcePill";
 import type { Severity } from "@/lib/events";
+import { SEVERITY_BG } from "./SeverityBar";
 
-const DOT_BG: Record<Severity, string> = {
-    debug: "bg-sev-debug",
-    info: "bg-sev-info",
-    warn: "bg-sev-warn",
-    error: "bg-sev-error",
-};
+const DOT_BG = SEVERITY_BG;
 
 type Props = {
     event: EventRow | null;

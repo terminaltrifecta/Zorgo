@@ -23,13 +23,6 @@ export const API_BASE_URL =
 /** Emails allowed to access developer-only metrics (e.g. /performance/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
 
-/** Metric IDs that require developer email auth (backend returns 403 otherwise). */
-export const DEVELOPER_METRIC_IDS = new Set([
-	"device_health",
-	"device_health_device_detail",
-	"system_errors_list",
-]);
-
 export function isDeveloperEmail(email?: string | null): boolean {
 	return !!email && (DEVELOPER_EMAILS as readonly string[]).includes(email);
 }

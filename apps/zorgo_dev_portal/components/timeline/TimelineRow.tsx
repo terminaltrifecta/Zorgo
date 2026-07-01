@@ -3,6 +3,7 @@
 import { formatDistanceToNowStrict } from "date-fns";
 import type { EventRow, Severity } from "@/lib/events";
 import { SourcePill } from "./SourcePill";
+import { SEVERITY_BG } from "./SeverityBar";
 import {
     formatRelative,
     formatAbsolute,
@@ -10,12 +11,7 @@ import {
     isIsoDateTime,
 } from "./PayloadView";
 
-const DOT_BG: Record<Severity, string> = {
-    debug: "bg-sev-debug",
-    info: "bg-sev-info",
-    warn: "bg-sev-warn",
-    error: "bg-sev-error",
-};
+const DOT_BG = SEVERITY_BG;
 
 type Props = {
     event: EventRow;

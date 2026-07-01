@@ -12,4 +12,14 @@ export const api = build("api", {
 		message: z.string(),
 		where: z.string().nullable(),
 	}),
+	rate_limited: z.object({
+		path: z.string(),
+		method: z.string(),
+		retryAfterMs: z.number().nullable(),
+	}),
+	timeout: z.object({
+		path: z.string(),
+		method: z.string(),
+		durationMs: z.number(),
+	}),
 });

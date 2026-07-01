@@ -1,10 +1,10 @@
 import type { Severity } from "@/lib/events";
 
 const BAR: Record<Severity, string> = {
-    debug: "bg-sev-debug",
-    info: "bg-sev-info",
-    warn: "bg-sev-warn",
-    error: "bg-sev-error",
+    debug: "bg-white/40",
+    info: "bg-blue-400",
+    warn: "bg-warning",
+    error: "bg-destructive",
 };
 
 /** 2px left bar + 6px dot. Semantic, never decorative. */

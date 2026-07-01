@@ -5,6 +5,7 @@ import type { Descriptor } from "./define";
 
 export { build, type Descriptor } from "./define";
 export * as events from "./events";
+export * from "./health";
 
 export type Source =
 	| "pos"

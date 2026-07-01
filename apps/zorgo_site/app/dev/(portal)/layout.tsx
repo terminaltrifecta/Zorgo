@@ -4,14 +4,13 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, TrendingUp, Activity } from "lucide-react";
+import { LogOut, TrendingUp } from "lucide-react";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import { FranchiseSelector } from "@/components/FranchiseSelector";
 import { LocationSelector } from "@/components/LocationSelector";
 
 const NAV_ITEMS = [
     { title: "Sales", href: "/", icon: TrendingUp },
-    { title: "Developer Metrics", href: "/developer", icon: Activity },
 ];
 
 export default function DevPortalLayout({

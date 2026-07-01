@@ -55,7 +55,7 @@ function CopyableText({ value }: { value: string }) {
             <Copy
                 className={`h-3 w-3 transition-opacity ${
                     copied
-                        ? "opacity-100 text-health-healthy"
+                        ? "opacity-100 text-success"
                         : "opacity-0 group-hover:opacity-60"
                 }`}
             />

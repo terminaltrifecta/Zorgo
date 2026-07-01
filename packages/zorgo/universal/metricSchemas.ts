@@ -117,13 +117,6 @@ export type MetricResult = z.infer<typeof MetricResultSchema>;
 export type MetricResultKind = MetricResult["kind"];
 
 export const METRIC_CATALOG = {
-	// System / Device
-	system_errors_count: { kind: "timeseries", category: "system" },
-	system_errors_list: { kind: "table", category: "system" },
-	device_health: { kind: "multi_timeseries", category: "system" },
-	device_health_by_check: { kind: "multi_timeseries", category: "system" },
-	device_health_bucket_detail: { kind: "table", category: "system" },
-	device_health_device_detail: { kind: "table", category: "system" },
 	// Orders / Revenue
 	revenue: { kind: "timeseries", category: "orders" },
 	order_count: { kind: "timeseries", category: "orders" },
@@ -198,20 +191,7 @@ export const MetricRequestSchema = z.object({
 	metricId: MetricIdSchema,
 	franchiseId: z.union([z.string(), z.number()]),
 	locationId: z.array(z.union([z.string(), z.number()])).optional(),
-	/** When set, loads per-device health detail rows (developer metric). */
 	deviceId: z.string().optional(),
-	/** When set, loads bucket-scoped health detail rows for one device bucket. */
-	bucketStart: z.iso.datetime().optional(),
-	/**
-	 * When set with device_health_device_detail, returns sync signal history for that
-	 * command family only (printer_image = sendImageToPrinters, drawer_open = openRegister).
-	 */
-	syncCommandFamily: z.enum(["printer_image", "drawer_open"]).optional(),
-	/**
-	 * When set with device_health_device_detail, returns periodic health check history
-	 * for that check_key only (newest first).
-	 */
-	periodicCheckKey: z.string().optional(),
 	/** Optional Personal Marketer filter for one strategy id/key. */
 	strategyId: z.string().optional(),
 	startDate: z.iso.datetime(),

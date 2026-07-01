@@ -1,12 +1,11 @@
 "use client";
 
-import { use, useMemo, useState, useEffect } from "react";
+import { use, useMemo, useState } from "react";
 import { Tv } from "iconoir-react";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { Timeline } from "@/components/timeline";
 import { FilterBar, useFilters, type FilterAxis } from "@/components/filter";
-import { getSampleEvents } from "@/lib/sampleEvents";
 import type { EventRow, Severity } from "@/lib/events";
 
 const axes: FilterAxis[] = [
@@ -41,12 +40,8 @@ export default function DeviceDetailPage({
 }) {
     const { id } = use(params);
     const { values, setValue } = useFilters(axes);
-    const [events, setEvents] = useState<EventRow[]>([]);
-
-    // Generate sample events client-side on mount so timestamps stay "now"-relative.
-    useEffect(() => {
-        setEvents(getSampleEvents());
-    }, []);
+    // ponytail: empty until Bucket 1 wires real event_list metric fetch
+    const [events] = useState<EventRow[]>([]);
 
     const window = parseTimeWindow(values.time);
     const filtered = useMemo(
@@ -58,7 +53,6 @@ export default function DeviceDetailPage({
         <Page>
             <PageHeader
                 title={`Device #${id}`}
-                description="Hardcoded sample events — Pass 4 wires real data and entity header chips."
                 icon={<Tv className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
             <FilterBar axes={axes} />

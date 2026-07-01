@@ -7,4 +7,15 @@ export const payment = build("payment", {
 		amount: z.number(),
 		method: z.string(),
 	}),
+	failed: z.object({
+		orderId: z.number(),
+		amount: z.number(),
+		method: z.string(),
+		reason: z.string(),
+	}),
+	refunded: z.object({
+		orderId: z.number(),
+		amount: z.number(),
+		method: z.string(),
+	}),
 });

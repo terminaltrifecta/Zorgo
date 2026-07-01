@@ -3,14 +3,10 @@
 import { useMemo, useRef, useState } from "react";
 import { format } from "date-fns";
 import type { EventRow, Severity } from "@/lib/events";
+import { SEVERITY_BG } from "./SeverityBar";
 
 const SEVERITY_ORDER: Severity[] = ["debug", "info", "warn", "error"];
-const COLOR: Record<Severity, string> = {
-    debug: "bg-sev-debug",
-    info: "bg-sev-info",
-    warn: "bg-sev-warn",
-    error: "bg-sev-error",
-};
+const COLOR = SEVERITY_BG;
 
 type Bucket = {
     /** ms */

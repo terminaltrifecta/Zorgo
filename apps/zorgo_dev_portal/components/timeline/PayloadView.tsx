@@ -88,7 +88,7 @@ function ValueRenderer({
             <span
                 className={`inline-flex rounded-full px-2 py-1 text-xs ${
                     value
-                        ? "bg-health-healthy/15 text-health-healthy"
+                        ? "bg-success/15 text-success"
                         : "bg-white/5 text-white/60"
                 }`}
             >
@@ -145,7 +145,7 @@ function UuidValue({ value }: { value: string }) {
             <Copy
                 className={`h-3 w-3 transition-opacity ${
                     copied
-                        ? "opacity-100 text-health-healthy"
+                        ? "opacity-100 text-success"
                         : "opacity-0 group-hover:opacity-60"
                 }`}
             />
