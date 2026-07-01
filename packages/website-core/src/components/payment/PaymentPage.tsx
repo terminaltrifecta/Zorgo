@@ -48,17 +48,6 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 	}, [hasItems, selectedLocation, clientSecret, isLoading, error, startCheckout]);
 
 
-	useEffect(() => {
-		let error: string[] = [];
-
-		if (!isReady) error.push("not ready");
-		if (!clientSecret) error.push("no client secret");
-		if (!elementOptions) error.push("no element options");
-		if (!stripe) error.push("no stripe");
-
-		console.log("DEBUGGING: " + error.join(", "));
-	}, [isReady, clientSecret, elementOptions, stripe]);
-
 
 	if (!hasItems && !isLoading && !clientSecret) {
 		return (
