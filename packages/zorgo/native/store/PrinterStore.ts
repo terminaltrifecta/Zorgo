@@ -21,7 +21,6 @@ import {
   discoverPrinterDevices,
 } from "./PrinterUtils";
 import { immer } from "zustand/middleware/immer";
-import { current } from "immer";
 import deepObjectUpdate from "../../universal/utils/deepObjectUpdate";
 import { enableMapSet } from "immer";
 import { Printer } from "./PrinterUtils/Printer";
@@ -194,7 +193,7 @@ const usePrintStore = create<PrintState>()(
           if (result.success) {
             const configKey = `${storedPrinter.provider}:${printerId}`;
             state.savedPrinterConfigs[configKey] = {
-              ...current(state.savedPrinterConfigs[configKey] ?? {}),
+              ...(state.savedPrinterConfigs[configKey] ?? {}),
               wasConnected: true,
               model: storedPrinter.info.model.value ? String(storedPrinter.info.model.value) : undefined,
             };
@@ -337,7 +336,7 @@ const usePrintStore = create<PrintState>()(
 
           const configKey = `${printer.provider}:${printer.id}`;
           const { isConnnected: _c, status: _s, error: _e, interfaceType: _i, model: _m, ...configurable } = nextInfo;
-          const existing = current(state.savedPrinterConfigs[configKey]);
+          const existing = state.savedPrinterConfigs[configKey];
           state.savedPrinterConfigs[configKey] = {
             ...configurable,
             wasConnected: existing?.wasConnected,
@@ -402,7 +401,7 @@ const usePrintStore = create<PrintState>()(
               const configKey = `${printer.provider}:${printer.id}`;
               const saved = state.savedPrinterConfigs[configKey];
               if (saved) {
-                printer.info = { ...printer.info, ...current(saved) } as PrinterInfo;
+                printer.info = { ...printer.info, ...saved } as PrinterInfo;
               }
               state.printers.set(printer.id, printer);
             });
