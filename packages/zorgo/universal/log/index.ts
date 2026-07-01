@@ -20,12 +20,13 @@ export type Source =
 export type EventContext = {
 	device_id?: number | null;
 	session_id?: string | null;
+	request_id?: string | null;
 	franchise_id?: number | null;
 	location_id?: number | null;
 	user_id?: string | null;
 };
 
-type Severity = "info" | "warn" | "error";
+export type Severity = "debug" | "info" | "warn" | "error";
 
 type Payload<D extends Descriptor> = z.input<D["schema"]>;
 
@@ -70,6 +71,7 @@ export function createLog(opts: CreateLogOptions): Logger {
 				source,
 				device_id: ctx.device_id ?? null,
 				session_id: ctx.session_id ?? null,
+				request_id: ctx.request_id ?? null,
 				franchise_id: ctx.franchise_id ?? null,
 				location_id: ctx.location_id ?? null,
 				user_id: ctx.user_id ?? null,

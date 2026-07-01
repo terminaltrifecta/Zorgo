@@ -9,6 +9,7 @@ create table events (
   source       text not null,
   device_id    bigint references devices(device_id) on delete set null,
   session_id   uuid,
+  request_id   uuid,
   franchise_id bigint,
   location_id  bigint,
   user_id      uuid,
@@ -20,6 +21,7 @@ create index events_device_created_at_idx     on events (device_id, created_at d
 create index events_errors_idx        on events (created_at desc) where severity = 'error';
 create index events_franchise_loc_idx on events (franchise_id, location_id, created_at desc);
 create index events_name_created_at_idx       on events (event_name, created_at desc);
+create index events_request_id_idx             on events (request_id) where request_id is not null;
 
 alter table events enable row level security;
 -- ponytail: deny-by-default. service_role bypasses RLS; reads go through backend metric API.

@@ -2,6 +2,7 @@
 
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Xmark } from "iconoir-react";
+import { format } from "date-fns";
 import { AxisEditor } from "./AxisEditor";
 import { DEFAULT_TIME_PRESETS, type FilterAxis, type FilterOption } from "./types";
 
@@ -80,6 +81,13 @@ function formatValue(axis: FilterAxis, value: string | undefined): string {
     }
     if (axis.type === "select") return findLabel(axis.options, value);
     if (axis.type === "time") {
+        if (value.startsWith("from:")) {
+            const m = /^from:(\d+),to:(\d+)$/.exec(value);
+            if (m) {
+                const fmt = (ms: string) => format(Number(ms), "h:mm a");
+                return `${fmt(m[1]!)} – ${fmt(m[2]!)}`;
+            }
+        }
         const presets = axis.presets ?? DEFAULT_TIME_PRESETS;
         return findLabel(presets, value);
     }

@@ -1,0 +1,90 @@
+"use client";
+
+import { formatDistanceToNowStrict } from "date-fns";
+import type { EventRow, Severity } from "@/lib/events";
+import { SourcePill } from "./SourcePill";
+import {
+    formatRelative,
+    formatAbsolute,
+    isUuid,
+    isIsoDateTime,
+} from "./PayloadView";
+
+const DOT_BG: Record<Severity, string> = {
+    debug: "bg-sev-debug",
+    info: "bg-sev-info",
+    warn: "bg-sev-warn",
+    error: "bg-sev-error",
+};
+
+type Props = {
+    event: EventRow;
+    selected?: boolean;
+    onClick: () => void;
+    /** Set when this row is a group head; renders ×N badge. */
+    groupCount?: number;
+};
+
+export function TimelineRow({ event, selected, onClick, groupCount }: Props) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            className={`group flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left transition-colors ${
+                selected ? "bg-white/10" : "hover:bg-white/[0.04]"
+            }`}
+        >
+            <span
+                title={formatAbsolute(new Date(event.created_at))}
+                className="w-28 shrink-0 truncate text-right text-xs tabular-nums text-white/40"
+            >
+                {formatDistanceToNowStrict(new Date(event.created_at))}
+            </span>
+
+            <span
+                className={`h-2 w-2 shrink-0 rounded-full ${DOT_BG[event.severity]}`}
+                aria-label={event.severity}
+            />
+
+            <span className="shrink-0 truncate font-mono text-sm text-white">
+                {event.event_name}
+            </span>
+
+            {groupCount && groupCount > 1 ? (
+                <span className="shrink-0 rounded-full bg-white/10 px-2 py-1 text-xs tabular-nums text-white/70">
+                    ×{groupCount}
+                </span>
+            ) : null}
+
+            <span className="shrink-0">
+                <SourcePill source={event.source} />
+            </span>
+
+            <span className="min-w-0 flex-1 truncate text-xs text-white/50">
+                {previewPayload(event.payload)}
+            </span>
+        </button>
+    );
+}
+
+function previewPayload(payload: Record<string, unknown>): string {
+    const parts: string[] = [];
+    for (const [k, v] of Object.entries(payload).slice(0, 3)) {
+        parts.push(`${k}=${formatPreviewValue(v)}`);
+    }
+    return parts.join(" · ");
+}
+
+function formatPreviewValue(v: unknown): string {
+    if (v === null || v === undefined) return "—";
+    if (typeof v === "boolean") return String(v);
+    if (typeof v === "number") return v.toLocaleString();
+    if (typeof v === "string") {
+        if (isUuid(v)) return `${v.slice(0, 8)}…`;
+        if (isIsoDateTime(v)) return formatRelative(new Date(v));
+        return v.length > 30 ? v.slice(0, 30) + "…" : v;
+    }
+    if (Array.isArray(v)) return `[${v.length}]`;
+    if (typeof v === "object") return "{…}";
+    return String(v);
+}

@@ -7,7 +7,7 @@ import { createLog, type EventContext, type Source } from "../../universal/log";
 export { events } from "../../universal/log";
 import { createBackendSupabase } from "../supabase";
 
-const als = new AsyncLocalStorage<EventContext & { request_id?: string }>();
+const als = new AsyncLocalStorage<EventContext>();
 
 const REQUEST_ID_HEADER = "x-request-id";
 
