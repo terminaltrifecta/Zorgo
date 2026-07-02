@@ -67,22 +67,25 @@ export type PosChecks   = z.infer<typeof PosChecksSchema>;
 export type KioskChecks = z.infer<typeof KioskChecksSchema>;
 export type KdsChecks   = z.infer<typeof KdsChecksSchema>;
 
-// ── Health table row (discriminated by platform) ──────────────────────────────
-
-const BaseHealth = z.object({
-    device_id:         z.number(),
-    status:            z.enum(["healthy", "degraded", "unhealthy", "offline"]),
-    last_heartbeat_at: z.iso.datetime().nullable(),
-    updated_at:        z.iso.datetime(),
-});
+// ── Health row schema (what devices POST) + full DB row type ─────────────────
 
 export const HealthRowSchema = z.discriminatedUnion("platform", [
-    BaseHealth.extend({ platform: z.literal("pos"),             checks: PosChecksSchema }),
-    BaseHealth.extend({ platform: z.literal("kiosk"),           checks: KioskChecksSchema }),
-    BaseHealth.extend({ platform: z.literal("kitchen_display"), checks: KdsChecksSchema }),
+    z.object({ platform: z.literal("pos"),             checks: PosChecksSchema }),
+    z.object({ platform: z.literal("kiosk"),           checks: KioskChecksSchema }),
+    z.object({ platform: z.literal("kitchen_display"), checks: KdsChecksSchema }),
 ]);
-export type HealthRow      = z.infer<typeof HealthRowSchema>;
-export type HealthPlatform = HealthRow["platform"];
+
+export type HealthSnapshot = z.infer<typeof HealthRowSchema>;
+
+// Server-populated fields present in every DB row but not sent by devices.
+export type HealthRow = HealthSnapshot & {
+    device_id:         number;
+    status:            "healthy" | "degraded" | "unhealthy" | "offline";
+    last_heartbeat_at: string | null;
+    updated_at:        string;
+};
+
+export type HealthPlatform = HealthSnapshot["platform"];
 
 // ── Status derivation ─────────────────────────────────────────────────────────
 

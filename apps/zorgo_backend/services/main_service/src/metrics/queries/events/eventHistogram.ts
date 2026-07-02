@@ -16,9 +16,11 @@ export const getEventHistogram: MetricHandler = async (params, pool) => {
 	const gran = granularity(startMs, endMs);
 
 	const locIds = params.locationId?.length ? params.locationId.map(Number) : null;
-	const severities = params.eventFilters?.severity ?? null;
-	const sources = params.eventFilters?.source ?? null;
+	const severities = params.severity ?? null;
+	const sources = params.source ?? null;
 	const deviceId = params.deviceId ? Number(params.deviceId) : null;
+	// ponytail: skip franchise filter when deviceId is set
+	const franchiseId = deviceId != null ? null : params.franchiseId;
 
 	const result = await pool.query<{ severity: Severity; bucket: Date; count: number }>(
 		`
@@ -35,7 +37,7 @@ export const getEventHistogram: MetricHandler = async (params, pool) => {
 		GROUP BY 1, 2
 		ORDER BY 2 ASC
 		`,
-		[gran, params.startDate, params.endDate, params.franchiseId, locIds, deviceId, severities, sources],
+		[gran, params.startDate, params.endDate, franchiseId, locIds, deviceId, severities, sources],
 	);
 
 	// Build one series per severity, always 4 series so the UI can always stack all bars.

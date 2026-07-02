@@ -1,11 +1,13 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { use, useMemo } from "react";
 import { Tv } from "iconoir-react";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { Timeline } from "@/components/timeline";
 import { FilterBar, useFilters, type FilterAxis } from "@/components/filter";
+import { useMetric } from "@zorgo/universal/store/TelemetryStore";
+import { useEvents } from "@/store/EventStore";
 import type { EventRow, Severity } from "@/lib/events";
 
 const axes: FilterAxis[] = [
@@ -20,8 +22,8 @@ const axes: FilterAxis[] = [
         type: "multi",
         options: [
             { value: "debug", label: "Debug" },
-            { value: "info", label: "Info" },
-            { value: "warn", label: "Warn" },
+            { value: "info",  label: "Info"  },
+            { value: "warn",  label: "Warn"  },
             { value: "error", label: "Error" },
         ],
     },
@@ -33,6 +35,8 @@ const axes: FilterAxis[] = [
     },
 ];
 
+const DEFAULT_WINDOW_MS = 24 * 60 * 60_000;
+
 export default function DeviceDetailPage({
     params,
 }: {
@@ -40,14 +44,45 @@ export default function DeviceDetailPage({
 }) {
     const { id } = use(params);
     const { values, setValue } = useFilters(axes);
-    // ponytail: empty until Bucket 1 wires real event_list metric fetch
-    const [events] = useState<EventRow[]>([]);
 
-    const window = parseTimeWindow(values.time);
-    const filtered = useMemo(
-        () => applyFilters(events, values),
-        [events, values],
+    const now = useMemo(() => Date.now(), []);
+    const apiWindow = useMemo(
+        () => parseTimeWindow(values.time) ?? { from: now - DEFAULT_WINDOW_MS, to: now },
+        [values.time, now],
     );
+
+    const startDate = useMemo(() => new Date(apiWindow.from).toISOString(), [apiWindow.from]);
+    const endDate   = useMemo(() => new Date(apiWindow.to).toISOString(),   [apiWindow.to]);
+
+    const { data: histData, loading: histLoading } = useMetric({
+        metricId:   "event_histogram",
+        franchiseId: "1", // ponytail: ignored server-side when deviceId is set
+        deviceId:   id,
+        startDate,
+        endDate,
+        groupSize:  "hour",
+        comparison: "none",
+        timezone:   "UTC",
+        page:       1,
+        pageSize:   50,
+    });
+
+    const { data: listData, loading: listLoading } = useEvents({
+        deviceId:  id,
+        startDate,
+        endDate,
+        page:      1,
+        pageSize:  100,
+    });
+
+    const histogramSeries = useMemo(
+        () => (histData?.result.kind === "multi_timeseries" ? histData.result.series : []),
+        [histData],
+    );
+
+    const allEvents = listData?.rows ?? [];
+    const filtered  = useMemo(() => applyFilters(allEvents, values), [allEvents, values]);
+    const loading   = histLoading || listLoading;
 
     return (
         <Page>
@@ -56,13 +91,16 @@ export default function DeviceDetailPage({
                 icon={<Tv className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
             <FilterBar axes={axes} />
-            <Timeline
-                events={filtered}
-                window={window ?? undefined}
-                onRangeSelect={(fromMs, toMs) =>
-                    setValue("time", `from:${fromMs},to:${toMs}`)
-                }
-            />
+            {loading ? (
+                <p className="text-sm text-white/40">Loading…</p>
+            ) : (
+                <Timeline
+                    events={filtered}
+                    histogramSeries={histogramSeries}
+                    window={apiWindow}
+                    onRangeSelect={(fromMs, toMs) => setValue("time", `from:${fromMs},to:${toMs}`)}
+                />
+            )}
         </Page>
     );
 }
@@ -72,10 +110,8 @@ function applyFilters(
     values: Record<string, string | undefined>,
 ): EventRow[] {
     const win = parseTimeWindow(values.time);
-    const sev = values.severity?.split(",").filter(Boolean) as
-        | Severity[]
-        | undefined;
-    const q = values.q?.trim().toLowerCase();
+    const sev = values.severity?.split(",").filter(Boolean) as Severity[] | undefined;
+    const q   = values.q?.trim().toLowerCase();
 
     return events.filter((e) => {
         if (win) {
@@ -98,10 +134,10 @@ function parseTimeWindow(value: string | undefined): { from: number; to: number 
     const now = Date.now();
     const presets: Record<string, number> = {
         "15m": 15 * 60_000,
-        "1h": 60 * 60_000,
-        "6h": 6 * 60 * 60_000,
+        "1h":  60 * 60_000,
+        "6h":  6 * 60 * 60_000,
         "24h": 24 * 60 * 60_000,
-        "7d": 7 * 24 * 60 * 60_000,
+        "7d":  7 * 24 * 60 * 60_000,
     };
     const ms = presets[value];
     if (!ms) return null;

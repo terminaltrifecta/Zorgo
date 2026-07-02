@@ -3,24 +3,18 @@
 import { FilterChip } from "./FilterChip";
 import { FilterMenu } from "./FilterMenu";
 import { SearchInput } from "./SearchInput";
-import { useFilters } from "./useFilters";
-import type { FilterAxis, TextAxis } from "./types";
+import type { FilterAxis } from "./types";
+import type { useFilters } from "./useFilters";
 
 type Props = {
     axes: FilterAxis[];
+    filters: ReturnType<typeof useFilters>;
 };
 
-/**
- * Generalized filter bar.
- * - text axes render inline as a search input (one on the right)
- * - other axes render as removable chips
- * - "+ Filter" exposes inactive axes
- * - URL-synced via useFilters; scope axes (persist: true) carry across navigation
- */
-export function FilterBar({ axes }: Props) {
-    const { values, setValue } = useFilters(axes);
+export function FilterBar({ axes, filters }: Props) {
+    const { values, setValue } = filters;
 
-    const textAxes = axes.filter((a): a is TextAxis => a.type === "text");
+    const textAxes = axes.filter((a): a is Extract<FilterAxis, { type: "text" }> => a.type === "text");
     const chipAxes = axes.filter((a) => a.type !== "text");
 
     const activeChips = chipAxes.filter((a) => values[a.key] != null);

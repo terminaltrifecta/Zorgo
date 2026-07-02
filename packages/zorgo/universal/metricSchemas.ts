@@ -104,6 +104,15 @@ export const MetricResultSchema = z.discriminatedUnion("kind", [
 ]);
 export type MetricResult = z.infer<typeof MetricResultSchema>;
 
+// --------------- Paged result (shared between backend routes and frontend stores) ---------------
+
+export type PagedResult<T> = {
+	rows: T[];
+	total: number;
+	page: number;
+	pageSize: number;
+};
+
 // --------------- Metric catalog (single source of truth) ---------------
 
 export type MetricResultKind = MetricResult["kind"];
@@ -148,7 +157,6 @@ export const METRIC_CATALOG = {
 	// Events / Health
 	fleet_health:    { kind: "table",            category: "events" },
 	event_histogram: { kind: "multi_timeseries", category: "events" },
-	event_list:      { kind: "table",            category: "events" },
 } as const satisfies Record<
 	string,
 	{ kind: MetricResultKind; category: string }
@@ -198,13 +206,9 @@ export const MetricRequestSchema = z.object({
 	timezone: z.string().default("UTC"),
 	page: z.number().int().min(1).default(1),
 	pageSize: z.number().int().min(1).max(500).default(50),
-	/** Filters only applied by event_histogram and event_list handlers. */
-	eventFilters: z.object({
-		severity: z.array(z.enum(["debug", "info", "warn", "error"])).optional(),
-		source: z.array(SourceSchema).optional(),
-		eventName: z.string().optional(),
-		requestId: z.uuid().optional(),
-	}).optional(),
+	/** Optional filters for event_histogram. */
+	severity: z.array(z.enum(["debug", "info", "warn", "error"])).optional(),
+	source: z.array(SourceSchema).optional(),
 });
 export type MetricRequest = z.infer<typeof MetricRequestSchema>;
 

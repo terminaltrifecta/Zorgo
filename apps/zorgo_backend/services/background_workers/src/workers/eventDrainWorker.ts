@@ -1,0 +1,15 @@
+import { Worker } from "bullmq";
+import { supabase } from "../lib/supabase";
+
+const connection = { url: process.env.REDIS_URL! };
+
+export function registerEventDrainWorker() {
+	new Worker(
+		"events",
+		async (job) => {
+			const { error } = await supabase.from("events").insert(job.data);
+			if (error) throw new Error(error.message);
+		},
+		{ connection, concurrency: 10 },
+	);
+}

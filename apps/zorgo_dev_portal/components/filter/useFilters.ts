@@ -6,15 +6,6 @@ import type { FilterAxis, FilterValues } from "./types";
 
 const STORAGE_PREFIX = "devportal.filter:";
 
-function readFromSearch(sp: URLSearchParams, axes: FilterAxis[]): FilterValues {
-    const out: FilterValues = {};
-    for (const axis of axes) {
-        const v = sp.get(axis.key);
-        if (v !== null) out[axis.key] = v;
-    }
-    return out;
-}
-
 /**
  * URL-synced filter state with optional sessionStorage persistence for `persist: true` axes.
  * Scope filters (franchise, location) persist across navigation; transient ones reset.
@@ -24,10 +15,14 @@ export function useFilters(axes: FilterAxis[]) {
     const pathname = usePathname();
     const sp = useSearchParams();
 
-    const values = useMemo(
-        () => readFromSearch(new URLSearchParams(sp.toString()), axes),
-        [sp, axes],
-    );
+    const values = useMemo(() => {
+        const out: FilterValues = {};
+        for (const axis of axes) {
+            const v = sp.get(axis.key);
+            if (v !== null) out[axis.key] = v;
+        }
+        return out;
+    }, [sp, axes]);
 
     // Hydrate persisted axes on mount if URL doesn't already specify them.
     useEffect(() => {

@@ -43,7 +43,6 @@ import {
 import { getPromoMessages } from "./queries/personal_marketer/messageQueue";
 import { getFleetHealth } from "./queries/events/fleetHealth";
 import { getEventHistogram } from "./queries/events/eventHistogram";
-import { getEventList } from "./queries/events/eventList";
 
 export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	// Orders / Revenue
@@ -83,5 +82,4 @@ export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	// Events / Health
 	fleet_health:    getFleetHealth,
 	event_histogram: getEventHistogram,
-	event_list:      getEventList,
 };

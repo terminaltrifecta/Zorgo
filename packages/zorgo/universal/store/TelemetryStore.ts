@@ -27,6 +27,8 @@ export function cacheKey(params: MetricRequestParams): string {
 		params.timezone,
 		params.page,
 		params.pageSize,
+		params.severity ?? null,
+		params.source ?? null,
 	])}`;
 }
 
@@ -62,21 +64,20 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
 				const res = await apiFetch(`/metrics`, {
 					method: "POST",
 					body: JSON.stringify({
-						request: {
-							metricId: params.metricId,
-							franchiseId: params.franchiseId,
-							locationId: params.locationId,
-							deviceId: params.deviceId,
-							startDate: params.startDate,
-							endDate: params.endDate,
-							groupSize: params.groupSize,
-							comparison: params.comparison ?? "none",
-							timezone: params.timezone ?? "UTC",
-							page: params.page,
-							pageSize: params.pageSize,
-						},
-						windowWidth: params.windowWidth ?? 1920,
+						metricId: params.metricId,
+						franchiseId: params.franchiseId,
+						locationId: params.locationId,
+						deviceId: params.deviceId,
+						startDate: params.startDate,
+						endDate: params.endDate,
 						groupSize: params.groupSize,
+						comparison: params.comparison ?? "none",
+						timezone: params.timezone ?? "UTC",
+						page: params.page,
+						pageSize: params.pageSize,
+						windowWidth: params.windowWidth ?? 1920,
+						severity: params.severity,
+					source: params.source,
 					}),
 				});
 
