@@ -73,7 +73,7 @@ export function PaymentForm() {
 				you would like to change this, go back to the menu and refresh the site.
 			</div>
 
-			<div className="sticky bottom-0 z-10 bg-inherit pt-2 lg:static lg:pt-0">
+			<div className="sticky bottom-0 z-10 bg-inherit pt-2 pb-4 lg:static lg:pt-0 lg:pb-0">
 				<button
 					type="submit"
 					disabled={isLoading}
@@ -83,7 +83,7 @@ export function PaymentForm() {
 					{isLoading
 						? "Processing ..."
 						: isCatering
-							? "Save card & confirm order"
+							? "Save card & submit request"
 							: `Pay $${((total ?? 0) / 100).toFixed(2)}`}
 				</button>
 			</div>

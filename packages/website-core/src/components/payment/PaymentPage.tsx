@@ -115,12 +115,12 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 		<div className={t.paymentShell}>
 			{hasChildren ? (
 				<div className={twMerge(t.paymentGrid, reverseOrder && "flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6")}>
-					<div className="h-full">
+					<div>
 						<Elements stripe={stripe} options={elementOptions}>
 							<PaymentForm />
 						</Elements>
 					</div>
-					<div className={twMerge("flex flex-col h-full", reverseOrder && "order-first")}>{children}</div>
+					<div className={twMerge("flex flex-col", reverseOrder && "order-first lg:sticky lg:top-[12vh] lg:self-start")}>{children}</div>
 				</div>
 			) : (
 				<div className="w-full max-w-xl">
