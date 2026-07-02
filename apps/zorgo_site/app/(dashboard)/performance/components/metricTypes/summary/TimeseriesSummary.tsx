@@ -2,7 +2,7 @@
 
 import type {
 	MetricComparison,
-	MetricTimeseriesPoint,
+	TimeseriesPoint,
 } from "@zorgo/universal/schemas";
 import {
 	aggregatePoints,
@@ -12,7 +12,7 @@ import {
 import { ScalarSummary } from "./ScalarSummary";
 
 interface TimeseriesSummaryProps {
-	points: MetricTimeseriesPoint[];
+	points: TimeseriesPoint[];
 	label: string;
 	aggregate: Aggregate;
 	format: MetricFormat;

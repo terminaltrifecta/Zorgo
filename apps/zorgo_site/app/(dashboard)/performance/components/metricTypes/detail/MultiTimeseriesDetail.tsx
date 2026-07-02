@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import type {
 	MetricComparison,
-	MetricMultiTimeseriesSeries,
+	TimeseriesSeries,
 } from "@zorgo/universal/schemas";
 import {
 	LineChart,
@@ -27,7 +27,7 @@ const SERIES_COLORS = [
 ];
 
 interface MultiTimeseriesDetailProps {
-	series: MetricMultiTimeseriesSeries[];
+	series: TimeseriesSeries[];
 	label: string;
 	format?: MetricFormat;
 	comparison?: MetricComparison | null;

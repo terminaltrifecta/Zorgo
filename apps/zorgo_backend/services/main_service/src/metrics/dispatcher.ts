@@ -1,8 +1,5 @@
 import type { Pool } from "pg";
-import type {
-	MetricId,
-	InteractionsMetricRequest,
-} from "@zorgo/universal/schemas";
+import type { MetricId } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "./queries/types";
 import { getRevenue } from "./queries/orders/revenue";
 import { getOrderCount } from "./queries/orders/orderCount";
@@ -44,6 +41,9 @@ import {
 	getItemPageToOrderRate,
 } from "./queries/website/insightsMetrics";
 import { getPromoMessages } from "./queries/personal_marketer/messageQueue";
+import { getFleetHealth } from "./queries/events/fleetHealth";
+import { getEventHistogram } from "./queries/events/eventHistogram";
+import { getEventList } from "./queries/events/eventList";
 
 export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	// Orders / Revenue
@@ -80,4 +80,8 @@ export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	blast_to_site_followup: getBlastToSiteFollowup,
 	item_page_to_order_rate: getItemPageToOrderRate,
 	promo_messages: getPromoMessages,
+	// Events / Health
+	fleet_health:    getFleetHealth,
+	event_histogram: getEventHistogram,
+	event_list:      getEventList,
 };

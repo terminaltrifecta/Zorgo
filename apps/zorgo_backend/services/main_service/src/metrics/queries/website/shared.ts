@@ -1,11 +1,11 @@
-import type { InteractionsMetricRequest } from "@zorgo/universal/schemas";
+import type { MetricRequest } from "@zorgo/universal/schemas";
 import { computePreviousPeriod } from "../shared/comparison";
 
 /**
  * Standard filter params for website interaction queries (franchise-wide only).
  * Website rows typically have location_id NULL; dashboard location filter must not exclude them.
  */
-export function websiteBaseParams(params: InteractionsMetricRequest) {
+export function websiteBaseParams(params: MetricRequest) {
 	return {
 		groupSize: params.groupSize,
 		franchiseId: String(params.franchiseId),
@@ -32,11 +32,11 @@ export const websiteScalarWhere = `
 	AND i.timestamp <= $3::timestamptz
 `.trim();
 
-export function scalarParams(params: InteractionsMetricRequest) {
+export function scalarParams(params: MetricRequest) {
 	return [String(params.franchiseId), params.startDate, params.endDate];
 }
 
-export function timeseriesParams(params: InteractionsMetricRequest) {
+export function timeseriesParams(params: MetricRequest) {
 	return [
 		params.groupSize,
 		String(params.franchiseId),
@@ -45,7 +45,7 @@ export function timeseriesParams(params: InteractionsMetricRequest) {
 	];
 }
 
-export function previousPeriodParams(params: InteractionsMetricRequest) {
+export function previousPeriodParams(params: MetricRequest) {
 	const { prevStart, prevEnd } = computePreviousPeriod(
 		params.startDate,
 		params.endDate,

@@ -1,4 +1,4 @@
-import type { InteractionsMetricRequest, MetricTableColumn } from "@zorgo/universal/schemas";
+import type { TableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { websiteScalarWhere } from "./shared";
 
@@ -69,7 +69,7 @@ export const getTrafficSources: MetricHandler = async (params, pool) => {
 		pct: string;
 	}>(query, [String(params.franchiseId), params.startDate, params.endDate]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "source", label: "Source", dataType: "string" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
 		{ key: "pct", label: "Share (%)", dataType: "number" },
@@ -134,7 +134,7 @@ export const getMobileDesktopSplit: MetricHandler = async (params, pool) => {
 		pct: string;
 	}>(query, [String(params.franchiseId), params.startDate, params.endDate]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "device_type", label: "Device", dataType: "string" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
 		{ key: "pct", label: "Share (%)", dataType: "number" },
@@ -180,7 +180,7 @@ export const getPeakTrafficHours: MetricHandler = async (params, pool) => {
 		tz,
 	]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "hour", label: "Hour (local)", dataType: "integer" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
 	];
@@ -245,7 +245,7 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 
 	const row = result.rows[0] ?? { recipients: 0, visited_after: 0, follow_up_pct: "0" };
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "measure", label: "Measure", dataType: "string" },
 		{ key: "value", label: "Value", dataType: "number" },
 	];

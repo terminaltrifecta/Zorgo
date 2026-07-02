@@ -1,3 +1,5 @@
+// THIS FILE IS NOW DEPRECATED. USE @events FOLDER INSTEAD. ANTIPATTERNS HERE
+
 import { z } from "zod";
 import {
 	AgentAlertChannelSchema,

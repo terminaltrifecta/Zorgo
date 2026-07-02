@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { InteractionsMetricRequest, MetricFunnelStage } from "@zorgo/universal/schemas";
+import type { FunnelStage } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { computePreviousPeriod } from "../shared/comparison";
 
@@ -116,7 +116,7 @@ export const getWebsiteConversionFunnel: MetricHandler = async (params, pool) =>
 
 	const withComparison = params.comparison === "previous_period";
 
-	const stages: MetricFunnelStage[] = [
+	const stages: FunnelStage[] = [
 		{
 			stageId: "sessions",
 			label: "Sessions",

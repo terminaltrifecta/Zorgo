@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { InteractionsMetricRequest, MetricMultiTimeseriesSeries, MetricTableColumn } from "@zorgo/universal/schemas";
+import type { TimeseriesSeries, TableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { timeseriesParams, websiteWhereClause } from "./shared";
 
@@ -47,7 +47,7 @@ export const getNewVsReturning: MetricHandler = async (params, pool) => {
 
 	const allBuckets = Array.from(new Set([...newMap.keys(), ...returningMap.keys()])).sort();
 
-	const series: MetricMultiTimeseriesSeries[] = [
+	const series: TimeseriesSeries[] = [
 		{
 			seriesId: "new",
 			label: "New Visitors",
@@ -88,7 +88,7 @@ export const getPeakActivity: MetricHandler = async (params, pool) => {
 		sessions: number;
 	}>(query, [String(params.franchiseId), params.startDate, params.endDate]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "day_of_week", label: "Day of Week", dataType: "integer" },
 		{ key: "hour_of_day", label: "Hour", dataType: "integer" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },

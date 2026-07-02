@@ -5,13 +5,13 @@ import { useEffect, useCallback } from "react";
 import type {
 	MetricId,
 	MetricResponse,
-	InteractionsMetricRequest,
+	MetricRequest,
 } from "../schemas";
 import { MetricResponseSchema } from "../schemas";
 import { apiFetch } from "../utils/api";
 
 export type MetricRequestParams = Omit<
-	InteractionsMetricRequest,
+	MetricRequest,
 	"windowWidth"
 > & { windowWidth?: number };
 

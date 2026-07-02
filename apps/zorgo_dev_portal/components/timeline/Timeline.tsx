@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import type { TimeseriesSeries } from "@zorgo/universal/schemas";
 import type { EventRow } from "@/lib/events";
 import { TimelineRow } from "./TimelineRow";
 import { Histogram } from "./Histogram";
@@ -11,14 +12,19 @@ const ROW_HEIGHT = 36;
 
 type Props = {
     events: EventRow[];
+    /** Pre-bucketed series from event_histogram metric. */
+    histogramSeries?: TimeseriesSeries[];
     /** Pin the histogram to this window so bars stay in place after filtering. */
     window?: { from: number; to: number };
     onRangeSelect?: (fromMs: number, toMs: number) => void;
 };
 
-export function Timeline({ events, window, onRangeSelect }: Props) {
+export function Timeline({ events, histogramSeries = [], window, onRangeSelect }: Props) {
     const [selected, setSelected] = useState<EventRow | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
+
+    // Derive window bounds for histogram: prefer explicit window, else events time range.
+    const histogramWindow = window ?? deriveWindow(events);
 
     const virtualizer = useVirtualizer({
         count: events.length,
@@ -29,12 +35,14 @@ export function Timeline({ events, window, onRangeSelect }: Props) {
 
     return (
         <div className="flex flex-col gap-3">
-            <Histogram
-                events={events}
-                from={window?.from}
-                to={window?.to}
-                onRangeSelect={onRangeSelect}
-            />
+            {histogramWindow ? (
+                <Histogram
+                    series={histogramSeries}
+                    from={histogramWindow.from}
+                    to={histogramWindow.to}
+                    onRangeSelect={onRangeSelect}
+                />
+            ) : null}
 
             {events.length === 0 ? (
                 <div className="flex items-center justify-center py-12 text-sm text-white/40">
@@ -56,10 +64,7 @@ export function Timeline({ events, window, onRangeSelect }: Props) {
                                 <div
                                     key={event.id}
                                     className="absolute inset-x-0 px-2"
-                                    style={{
-                                        top: vi.start,
-                                        height: vi.size,
-                                    }}
+                                    style={{ top: vi.start, height: vi.size }}
                                 >
                                     <TimelineRow
                                         event={event}
@@ -76,4 +81,10 @@ export function Timeline({ events, window, onRangeSelect }: Props) {
             <SidePanel event={selected} onClose={() => setSelected(null)} />
         </div>
     );
+}
+
+function deriveWindow(events: EventRow[]): { from: number; to: number } | null {
+    if (events.length === 0) return null;
+    const times = events.map((e) => new Date(e.created_at).getTime());
+    return { from: Math.min(...times), to: Math.max(...times) };
 }

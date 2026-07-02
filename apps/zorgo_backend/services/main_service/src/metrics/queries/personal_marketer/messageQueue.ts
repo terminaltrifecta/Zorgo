@@ -1,4 +1,4 @@
-import type { MetricTableColumn } from "@zorgo/universal/schemas";
+import type { TableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { OutboundMessage } from "@zorgo/universal/messagingSchemas";
 import { Order, MessageResult } from "@zorgo/universal/interfaces";

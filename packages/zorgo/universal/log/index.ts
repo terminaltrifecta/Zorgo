@@ -1,22 +1,31 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as defaultClient } from "../utils/supabase";
 import type { Descriptor } from "./define";
+import { SourceSchema } from "../types/sources";
+import type { Source } from "../types/sources";
 
 export { build, type Descriptor } from "./define";
 export * as events from "./events";
 export * from "./health";
+export type { Source, Service } from "../types/sources";
 
-export type Source =
-	| "pos"
-	| "kds"
-	| "kiosk"
-	| "site"
-	| "gateway"
-	| "main_service"
-	| "agent_service"
-	| "background_workers"
-	| "test";
+export const EventSchema = z.object({
+	id: z.number(),
+	created_at: z.string(),
+	severity: z.enum(["debug", "info", "warn", "error"]),
+	event_name: z.string(),
+	source: SourceSchema,
+	device_id: z.number().nullable(),
+	session_id: z.string().nullable(),
+	request_id: z.string().nullable(),
+	franchise_id: z.number().nullable(),
+	location_id: z.number().nullable(),
+	user_id: z.string().nullable(),
+	payload: z.record(z.string(), z.unknown()),
+	stack_trace: z.string().nullable(),
+});
+export type EventRow = z.infer<typeof EventSchema>;
 
 export type EventContext = {
 	device_id?: number | null;

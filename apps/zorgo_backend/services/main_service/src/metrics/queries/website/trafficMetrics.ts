@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { InteractionsMetricRequest, MetricResponse } from "@zorgo/universal/schemas";
+import type { MetricRequest, MetricResponse } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { scalarParams, timeseriesParams, websiteScalarWhere, websiteWhereClause } from "./shared";
 

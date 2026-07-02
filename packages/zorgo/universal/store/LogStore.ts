@@ -9,25 +9,7 @@ import {
 	InteractionSchema,
 	InteractionSignature,
 } from "../schemas";
-import {
-	interactionEvents,
-	type InteractionEventName,
-} from "../interactionEvents";
-import {
-	buildUniversalSignal,
-	deriveOverallDeviceHealthStatus,
-	HEARTBEAT_INTERVAL_MS,
-	type DerivedHealthCheckState,
-	type DeviceHealthCheckEventContent,
-	type DeviceHealthSignalEventContent,
-	type DeviceHealthStatus,
-} from "../deviceHealth";
 import type { DiagnosticEventContext } from "./logDiagnostics";
-import { LocationStore, LogStore } from ".";
-
-type TrackContent<E extends string> = E extends InteractionEventName
-	? import("zod").z.infer<(typeof interactionEvents)[E]>
-	: InteractionContent;
 
 interface ConnectivityStatus {
 	wifi: boolean;
@@ -35,12 +17,6 @@ interface ConnectivityStatus {
 	bluetooth: boolean;
 	api: boolean;
 	lastChecked: string | null;
-}
-
-export interface HeartbeatCollectionResult {
-	healthChecks: DeviceHealthCheckEventContent[];
-	connectivityStatus?: Partial<Omit<ConnectivityStatus, "lastChecked">>;
-	diagnosticContext?: Record<string, unknown>;
 }
 
 const DEFAULT_CONNECTIVITY_STATUS: ConnectivityStatus = {

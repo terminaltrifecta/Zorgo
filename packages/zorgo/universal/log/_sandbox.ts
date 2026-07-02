@@ -9,7 +9,7 @@
 import { createLog, events } from ".";
 
 const log = createLog({
-	source: "test",
+	source: "backend",
 	getContext: () => ({ franchise_id: 1, location_id: 1 }),
 });
 
@@ -23,4 +23,4 @@ log.error(
 // @ts-expect-error intentional bad payload
 log.info(events.order.placed, { orderId: "nope" });
 
-console.log("sandbox emitted: check events table for source='test' rows");
+console.log("sandbox emitted: check events table for source='backend' rows");

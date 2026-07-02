@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Source, SourceSchema } from "./types/sources";
 
 // =================================================================
 // Metrics (interactions-based)
@@ -14,14 +15,14 @@ export const MetricValueSchema = z.union([
 ]);
 export type MetricValue = z.infer<typeof MetricValueSchema>;
 
-export const MetricTimeseriesPointSchema = z.object({
+export const TimeseriesPointSchema = z.object({
 	bucket: z.string(),
 	value: z.number(),
 	meta: z.record(z.string(), z.unknown()).optional(),
 });
-export type MetricTimeseriesPoint = z.infer<typeof MetricTimeseriesPointSchema>;
+export type TimeseriesPoint = z.infer<typeof TimeseriesPointSchema>;
 
-export const MetricTableColumnSchema = z.object({
+export const TableColumnSchema = z.object({
 	key: z.string(),
 	label: z.string(),
 	dataType: z
@@ -36,56 +37,47 @@ export const MetricTableColumnSchema = z.object({
 		])
 		.optional(),
 });
-export type MetricTableColumn = z.infer<typeof MetricTableColumnSchema>;
+export type TableColumn = z.infer<typeof TableColumnSchema>;
 
-export const MetricTableRowSchema = z.array(MetricValueSchema);
-export type MetricTableRow = z.infer<typeof MetricTableRowSchema>;
-
-export const MetricMultiTimeseriesSeriesSchema = z.object({
+export const TimeseriesSeriesSchema = z.object({
 	seriesId: z.string(),
 	label: z.string(),
 	meta: z.record(z.string(), z.unknown()).optional(),
-	points: z.array(MetricTimeseriesPointSchema),
+	points: z.array(TimeseriesPointSchema),
 });
-export type MetricMultiTimeseriesSeries = z.infer<
-	typeof MetricMultiTimeseriesSeriesSchema
->;
+export type TimeseriesSeries = z.infer<typeof TimeseriesSeriesSchema>;
 
-export const MetricFunnelStageComparisonSchema = z.object({
-	previousValue: z.number(),
-	valueDelta: z.object({ absolute: z.number(), percent: z.number() }),
-	previousConversionRate: z.number().optional(),
-});
-
-export const MetricFunnelStageSchema = z.object({
+export const FunnelStageSchema = z.object({
 	stageId: z.string(),
 	label: z.string(),
 	value: z.number(),
 	conversionRate: z.number().optional(),
-	comparison: MetricFunnelStageComparisonSchema.optional(),
+	comparison: z.object({
+		previousValue: z.number(),
+		valueDelta: z.object({ absolute: z.number(), percent: z.number() }),
+		previousConversionRate: z.number().optional(),
+	}).optional(),
 });
-export type MetricFunnelStage = z.infer<typeof MetricFunnelStageSchema>;
+export type FunnelStage = z.infer<typeof FunnelStageSchema>;
 
 // --------------- Named result schemas ---------------
 
 export const TimeseriesResultSchema = z.object({
 	kind: z.literal("timeseries"),
-	points: z.array(MetricTimeseriesPointSchema),
+	points: z.array(TimeseriesPointSchema),
 });
 export type TimeseriesResult = z.infer<typeof TimeseriesResultSchema>;
 
 export const MultiTimeseriesResultSchema = z.object({
 	kind: z.literal("multi_timeseries"),
-	series: z.array(MetricMultiTimeseriesSeriesSchema),
+	series: z.array(TimeseriesSeriesSchema),
 });
-export type MultiTimeseriesResult = z.infer<
-	typeof MultiTimeseriesResultSchema
->;
+export type MultiTimeseriesResult = z.infer<typeof MultiTimeseriesResultSchema>;
 
 export const TableResultSchema = z.object({
 	kind: z.literal("table"),
-	columns: z.array(MetricTableColumnSchema),
-	rows: z.array(MetricTableRowSchema),
+	columns: z.array(TableColumnSchema),
+	rows: z.array(z.array(MetricValueSchema)),
 	totalRows: z.number().optional(),
 });
 export type TableResult = z.infer<typeof TableResultSchema>;
@@ -99,7 +91,7 @@ export type ScalarResult = z.infer<typeof ScalarResultSchema>;
 
 export const FunnelResultSchema = z.object({
 	kind: z.literal("funnel"),
-	stages: z.array(MetricFunnelStageSchema),
+	stages: z.array(FunnelStageSchema),
 });
 export type FunnelResult = z.infer<typeof FunnelResultSchema>;
 
@@ -153,6 +145,10 @@ export const METRIC_CATALOG = {
 	item_page_to_order_rate: { kind: "scalar", category: "conversion" },
 	// Personal Marketer
 	promo_messages: { kind: "table", category: "marketing" },
+	// Events / Health
+	fleet_health:    { kind: "table",            category: "events" },
+	event_histogram: { kind: "multi_timeseries", category: "events" },
+	event_list:      { kind: "table",            category: "events" },
 } as const satisfies Record<
 	string,
 	{ kind: MetricResultKind; category: string }
@@ -202,8 +198,15 @@ export const MetricRequestSchema = z.object({
 	timezone: z.string().default("UTC"),
 	page: z.number().int().min(1).default(1),
 	pageSize: z.number().int().min(1).max(500).default(50),
+	/** Filters only applied by event_histogram and event_list handlers. */
+	eventFilters: z.object({
+		severity: z.array(z.enum(["debug", "info", "warn", "error"])).optional(),
+		source: z.array(SourceSchema).optional(),
+		eventName: z.string().optional(),
+		requestId: z.uuid().optional(),
+	}).optional(),
 });
-export type InteractionsMetricRequest = z.infer<typeof MetricRequestSchema>;
+export type MetricRequest = z.infer<typeof MetricRequestSchema>;
 
 // --------------- Response envelope ---------------
 

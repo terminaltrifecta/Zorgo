@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { InteractionsMetricRequest, MetricTableColumn, MetricMultiTimeseriesSeries } from "@zorgo/universal/schemas";
+import type { TableColumn, TimeseriesSeries } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { timeseriesParams, websiteWhereClause } from "./shared";
 
@@ -74,7 +74,7 @@ export const getReferralBreakdown: MetricHandler = async (params, pool) => {
 		other: "Other",
 	};
 
-	const series: MetricMultiTimeseriesSeries[] = Array.from(seriesMap.entries()).map(
+	const series: TimeseriesSeries[] = Array.from(seriesMap.entries()).map(
 		([sourceId, buckets]) => ({
 			seriesId: sourceId,
 			label: sourceLabels[sourceId] ?? sourceId,
@@ -156,7 +156,7 @@ export const getUtmCampaignPerformance: MetricHandler = async (params, pool) => 
 		offset,
 	]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "utm_source", label: "Source", dataType: "string" },
 		{ key: "utm_medium", label: "Medium", dataType: "string" },
 		{ key: "utm_campaign", label: "Campaign", dataType: "string" },
@@ -245,7 +245,7 @@ export const getShortUrlPerformance: MetricHandler = async (params, pool) => {
 		offset,
 	]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "slug", label: "Short URL", dataType: "string" },
 		{ key: "clicks", label: "Total Clicks", dataType: "integer" },
 		{ key: "unique_referrers", label: "Traffic Sources", dataType: "integer" },

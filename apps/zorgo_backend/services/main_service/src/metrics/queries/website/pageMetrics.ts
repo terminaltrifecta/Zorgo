@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { InteractionsMetricRequest, MetricTableColumn } from "@zorgo/universal/schemas";
+import type { TableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 
 export const getPagePerformance: MetricHandler = async (params, pool) => {
@@ -63,7 +63,7 @@ export const getPagePerformance: MetricHandler = async (params, pool) => {
 		offset,
 	]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "path", label: "Page", dataType: "string" },
 		{ key: "views", label: "Views", dataType: "integer" },
 		{ key: "avg_time_on_page_s", label: "Avg. Time on Page (s)", dataType: "number" },
@@ -120,7 +120,7 @@ export const getTopLandingPages: MetricHandler = async (params, pool) => {
 		offset,
 	]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "landing_page", label: "Landing Page", dataType: "string" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
 	];
@@ -168,7 +168,7 @@ export const getTopExitPages: MetricHandler = async (params, pool) => {
 		offset,
 	]);
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "path", label: "Page", dataType: "string" },
 		{ key: "exits", label: "Exits", dataType: "integer" },
 	];

@@ -2,7 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import type { Logger as PinoLogger } from "pino";
-import { createLog, type EventContext, type Source } from "../../universal/log";
+import { createLog, type EventContext } from "../../universal/log";
+import type { Service } from "../../universal/types/sources";
 
 export { events } from "../../universal/log";
 import { createBackendSupabase } from "../supabase";
@@ -11,10 +12,10 @@ const als = new AsyncLocalStorage<EventContext>();
 
 const REQUEST_ID_HEADER = "x-request-id";
 
-export function createBackendLog(source: Source, pino?: PinoLogger) {
-	const client = createBackendSupabase(source);
+export function createBackendLog(service: Service, pino?: PinoLogger) {
+	const client = createBackendSupabase(service);
 	const baseLog = createLog({
-		source,
+		source: "backend",
 		client,
 		getContext: () => als.getStore() ?? {},
 		onEmit: pino
