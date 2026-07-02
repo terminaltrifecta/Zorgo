@@ -10,6 +10,7 @@ import type { Order } from '@zorgo';
 import { useKdsOrders } from '@zorgo/universal/hooks/useKDSOrders';
 import useOrderStore from '@zorgo/universal/store/OrderStore';
 import { useKdsDeviceSettings } from '@/hooks/useKdsDeviceSettings';
+import { useKdsScale } from '@/hooks/useKdsScale';
 import { useKdsModificationHighlights, type OrderModificationHighlight } from '@/hooks/useKdsModificationHighlights';
 import { useKdsVoidedOrders } from '@/hooks/useKdsVoidedOrders';
 import { useOrderChime } from '@/hooks/useOrderChime';
@@ -98,6 +99,7 @@ export default function KdsBoard() {
 	const orderModifications = useKdsModificationHighlights(orders);
 	const twoRowLayout = settings.display.twoRowLayout;
 	const hapticsEnabled = settings.haptics.enabled;
+	useKdsScale(settings.display.scale);
 
 	useEffect(() => setHapticsEnabled(hapticsEnabled), [hapticsEnabled]);
 	useEffect(() => setupAudioUnlock(), []);
