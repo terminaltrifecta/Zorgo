@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
-import { FranchiseEligibilitySchema, computeScore, type FranchiseEligibility, getFranchiseRequests } from "../utils/salesUtils";
 import { getToken } from "../utils/api";
+import { FranchiseEligibilitySchema, computeScore, type FranchiseEligibility, type LeadStatus, getFranchiseRequests } from "../utils/salesUtils";
 import { SALES_API_URL } from "../constants";
 
 export type SalesRecord = FranchiseEligibility & {
@@ -10,6 +10,9 @@ export type SalesRecord = FranchiseEligibility & {
 	place_id: string;
 	name: string;
 	address: string;
+	status: LeadStatus;
+	meeting_at: string | null;
+	drive_seconds: number | null;
 	fetched_at: Date;
 };
 
@@ -19,7 +22,9 @@ interface FranchiseSalesState {
 	error: Record<string, string | null>;
 	recordsLoading: boolean;
 
-	assess: (place_id: string, name: string, address: string) => Promise<void>;
+	// force re-runs the assessment even if the lead is already loaded (refine-in-place).
+	assess: (place_id: string, name: string, address: string, force?: boolean) => Promise<void>;
+	setStatus: (id: number, status: LeadStatus, meeting_at: string | null) => Promise<void>;
 	initialize: () => Promise<void>;
 	clear: () => void;
 }
@@ -32,8 +37,8 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 			error: {},
 			recordsLoading: false,
 
-			assess: async (place_id, name, address) => {
-				if (get().records[place_id]) return;
+			assess: async (place_id, name, address, force = false) => {
+				if (!force && get().records[place_id]) return;
 
 				set((state) => {
 					state.loading[place_id] = true;
@@ -54,7 +59,7 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 					}
 
 					const json = await res.json();
-					const { id, ...rest } = json;
+					const { id, status, meeting_at, drive_seconds, ...rest } = json;
 					// parse() strips the computed score (not part of the LLM schema), so re-derive it from factors.
 					const parsed = FranchiseEligibilitySchema.parse(rest);
 					const eligibility: FranchiseEligibility = { ...parsed, score: computeScore(parsed.factors) };
@@ -66,6 +71,9 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 							place_id,
 							name,
 							address,
+							status: (status as LeadStatus) ?? "researched",
+							meeting_at: meeting_at ?? null,
+							drive_seconds: drive_seconds ?? null,
 							fetched_at: new Date(),
 						};
 						state.loading[place_id] = false;
@@ -78,21 +86,56 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 				}
 			},
 
+			setStatus: async (id, status, meeting_at) => {
+				// optimistic: reflect immediately, then persist via the service (service-role write).
+				const apply = (s: LeadStatus, m: string | null) =>
+					set((state) => {
+						for (const rec of Object.values(state.records)) {
+							if (rec.id === id) {
+								rec.status = s;
+								rec.meeting_at = m;
+							}
+						}
+					});
+
+				const prev = Object.values(get().records).find((r) => r.id === id);
+				apply(status, meeting_at);
+
+				try {
+					const token = await getToken();
+					const res = await fetch(`${SALES_API_URL}/eligibility/${id}`, {
+						method: "PATCH",
+						headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+						body: JSON.stringify({ status, meeting_at }),
+					});
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+					const data = await res.json();
+					apply(data.status, data.meeting_at ?? null);
+				} catch {
+					if (prev) apply(prev.status, prev.meeting_at); // roll back on failure
+				}
+			},
+
 			initialize: async () => {
 				set((state) => { state.recordsLoading = true; });
 				try {
 					const queries = await getFranchiseRequests();
 					set((state) => {
 						for (const q of queries) {
-							const key = q.id.toString();
-							if (state.records[key]) continue;
 							if (!q.metadata) continue;
+							// Key by place_id so a live re-assessment lands on the same entry
+							// (legacy rows without one fall back to their id).
+							const key = q.place_id ?? q.id.toString();
+							if (state.records[key]) continue;
 							state.records[key] = {
 								...q.metadata,
 								id: q.id,
 								place_id: key,
 								name: q.franchise_name ?? "",
 								address: "",
+								status: q.status,
+								meeting_at: q.meeting_at,
+								drive_seconds: q.drive_seconds,
 								fetched_at: new Date(q.created_at),
 							};
 						}

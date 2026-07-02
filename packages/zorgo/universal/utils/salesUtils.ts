@@ -206,6 +206,28 @@ export function computeScore(factors: EligibilityFactors): number {
 	return Math.round(total);
 }
 
+// ─── Lead lifecycle ───────────────────────────────────────────────────────────
+// Where a lead sits in the acquisition process. Stored as a text column (not a PG
+// enum) so stages can grow with a one-line CHECK change. Mirrored in the DB CHECK
+// constraint on acquisition.franchise_eligibility_queries.status.
+export const LEAD_STATUSES = ["researched", "reached_out", "meeting_scheduled", "declined"] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+
+export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
+	researched: "Researched",
+	reached_out: "Reached Out",
+	meeting_scheduled: "Meeting Scheduled",
+	declined: "Declined",
+};
+
+// Badge colors, applied inline like the score colors (valueToColor, below).
+export const LEAD_STATUS_COLOR: Record<LeadStatus, string> = {
+	researched: "#9CA3AF",        // gray  — assessed, not yet contacted
+	reached_out: "#3B82F6",       // blue  — outreach started
+	meeting_scheduled: "#22C55E", // green — meeting booked
+	declined: "#EF4444",          // red   — dead lead
+};
+
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
 export type DisplaySection = {
 	id: string;
@@ -242,6 +264,11 @@ export function scoreToLabel(score: number): string {
 	if (score >= 45) return "Worth the Effort";
 	if (score >= 25) return "Long Shot";
 	return "Hard Pass";
+}
+
+/** 0–100 value → red→green hue. Used inline for scores and tip sentiment in the sales UI. */
+export function valueToColor(value: number): string {
+	return `hsl(${value * 1.2}deg, 75%, 55%)`;
 }
 
 export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySection[] {
@@ -348,16 +375,20 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 export type FranchiseEligibilityQuery = {
 	id: number;
 	created_at: string;
+	place_id: string | null;
 	franchise_name: string | null;
 	eligibility: number | null;
 	metadata: FranchiseEligibility | null;
+	status: LeadStatus;
+	meeting_at: string | null;
+	drive_seconds: number | null;
 };
 
 export async function getFranchiseRequests(): Promise<FranchiseEligibilityQuery[]> {
 	const { data, error } = await supabase
 		.schema("acquisition")
 		.from("franchise_eligibility_queries")
-		.select("id, created_at, franchise_name, eligibility, metadata")
+		.select("id, created_at, place_id, franchise_name, eligibility, metadata, status, meeting_at, drive_seconds")
 		.order("created_at", { ascending: false })
 		.limit(200);
 	if (error) throw error;

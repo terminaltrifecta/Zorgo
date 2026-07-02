@@ -1,9 +1,26 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
+import { ArrowLeft, TrendingUp, ChevronRight, RefreshCw, ChevronDown, Check, CalendarClock } from "lucide-react";
 import dynamic from "next/dynamic";
+import dayjs from "dayjs";
+import utc from "dayjs/plugin/utc";
+import timezone from "dayjs/plugin/timezone";
 import type { PlaceSelection } from "./components/PlacesAutocomplete";
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+// Meetings are entered and shown in Eastern time (handles EST/EDT via DST), stored as UTC ISO.
+const MEETING_TZ = "America/New_York";
 
 const PlacesAutocomplete = dynamic(
     () => import("./components/PlacesAutocomplete").then((m) => m.PlacesAutocomplete),
@@ -11,11 +28,15 @@ const PlacesAutocomplete = dynamic(
 );
 import {
     scoreToLabel,
+    valueToColor,
     toDisplaySections,
+    LEAD_STATUSES,
+    LEAD_STATUS_LABEL,
+    LEAD_STATUS_COLOR,
     type DisplaySection,
     type BaseTip,
+    type LeadStatus,
 } from "@zorgo";
-import { valueToColor } from "@zorgo/universal/utils/misc";
 import FranchiseSalesStore, { type SalesRecord } from "@zorgo/universal/store/FranchiseSalesStore";
 
 import { usePagination } from "@/components/Paginator";
@@ -90,6 +111,191 @@ function SectionCard({ section }: { section: DisplaySection }) {
     );
 }
 
+// ─── Status Control ───────────────────────────────────────────────────────────
+
+// Themed time picker using plain text boxes (hour / minute) + an AM/PM toggle, to avoid the
+// native <input type="time"> blue segment highlights. Works in 24h "HH:mm" strings.
+function TimeSelect({ value, onChange }: { value: string; onChange: (hhmm: string) => void }) {
+    const [h24, m] = value.split(":").map((n) => parseInt(n, 10));
+    const ampm = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+
+    // Local draft strings so partial typing (e.g. clearing the box) feels natural.
+    const [hStr, setHStr] = useState(String(h12));
+    const [mStr, setMStr] = useState(String(m).padStart(2, "0"));
+
+    // Re-sync the boxes when the underlying value changes (e.g. picking another day).
+    useEffect(() => {
+        setHStr(String(h12));
+        setMStr(String(m).padStart(2, "0"));
+    }, [h12, m]);
+
+    const emit = (nextH12: number, nextMin: number, nextAmPm: string) => {
+        let hour = nextH12 % 12;
+        if (nextAmPm === "PM") hour += 12;
+        onChange(`${String(hour).padStart(2, "0")}:${String(nextMin).padStart(2, "0")}`);
+    };
+
+    const commitHour = () => {
+        const n = Math.min(12, Math.max(1, parseInt(hStr, 10) || h12));
+        setHStr(String(n));
+        emit(n, m, ampm);
+    };
+    const commitMinute = () => {
+        const n = Math.min(59, Math.max(0, parseInt(mStr, 10) || 0));
+        setMStr(String(n).padStart(2, "0"));
+        emit(h12, n, ampm);
+    };
+
+    const boxCls =
+        "w-9 h-8 text-center text-xs bg-lighterBg border border-white/10 rounded-lg text-white/80 outline-none focus:border-white/30 [color-scheme:dark]";
+
+    return (
+        <div className="flex items-center gap-1 ml-auto">
+            <input
+                type="text"
+                inputMode="numeric"
+                value={hStr}
+                onChange={(e) => setHStr(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                onBlur={commitHour}
+                onKeyDown={(e) => e.key === "Enter" && commitHour()}
+                className={boxCls}
+                aria-label="Hour"
+            />
+            <span className="text-white/40 text-xs">:</span>
+            <input
+                type="text"
+                inputMode="numeric"
+                value={mStr}
+                onChange={(e) => setMStr(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                onBlur={commitMinute}
+                onKeyDown={(e) => e.key === "Enter" && commitMinute()}
+                className={boxCls}
+                aria-label="Minute"
+            />
+            <button
+                type="button"
+                onClick={() => emit(h12, m, ampm === "AM" ? "PM" : "AM")}
+                className="h-8 px-2.5 text-xs bg-lighterBg border border-white/10 rounded-lg text-white/80 hover:border-white/30 transition-colors"
+            >
+                {ampm}
+            </button>
+        </div>
+    );
+}
+
+// Calendar + time popover for a meeting, all in Eastern time. `value` is a stored UTC ISO
+// string; `onChange` receives a UTC ISO string (or null when cleared).
+function MeetingPicker({ value, onChange }: { value: string | null; onChange: (iso: string | null) => void }) {
+    const et = value ? dayjs.utc(value).tz(MEETING_TZ) : null;
+    const [open, setOpen] = useState(false);
+    // Time-of-day in ET, defaults to 9:00 AM until a meeting has one.
+    const time = et ? et.format("HH:mm") : "09:00";
+    // A local-midnight Date for the picked ET day, so the calendar highlights the right cell.
+    const selectedDay = et ? new Date(et.year(), et.month(), et.date()) : undefined;
+
+    const commit = (day: Date | undefined, hhmm: string) => {
+        if (!day) return;
+        const iso = dayjs
+            .tz(`${dayjs(day).format("YYYY-MM-DD")} ${hhmm}`, MEETING_TZ)
+            .toISOString();
+        onChange(iso);
+    };
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <button className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border border-white/15 text-white/70 hover:border-white/30 hover:text-white whitespace-nowrap transition-colors">
+                    <CalendarClock className="w-3.5 h-3.5" />
+                    {et ? `${et.format("MMM D, h:mm A")} ET` : "Set time"}
+                </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto p-0 bg-darkerBg border-white/10 text-white [color-scheme:dark]">
+                <Calendar
+                    mode="single"
+                    selected={selectedDay}
+                    onSelect={(day) => commit(day, time)}
+                    showOutsideDays={false}
+                    initialFocus
+                    classNames={{
+                        weekday: "text-white/40 w-9 font-normal text-[0.8rem] flex items-center justify-center",
+                        selected: "[&>button]:bg-white [&>button]:text-black [&>button:hover]:bg-white [&>button:hover]:text-black rounded-md",
+                        today: "[&>button]:bg-white/10 [&>button]:text-white rounded-md",
+                    }}
+                />
+                <div className="flex items-center gap-2 border-t border-white/10 p-3">
+                    <span className="text-white/50 text-xs">Time (ET)</span>
+                    <TimeSelect value={time} onChange={(hhmm) => commit(selectedDay ?? new Date(), hhmm)} />
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+const statusBadgeStyle = (status: LeadStatus) => {
+    const color = LEAD_STATUS_COLOR[status];
+    return { color, borderColor: color, backgroundColor: `${color}18` };
+};
+
+function formatDriveTime(seconds: number | null): string | null {
+    if (seconds == null) return null;
+    const mins = Math.round(seconds / 60);
+    if (mins < 60) return `${mins} min away`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m ? `${h} hr ${m} min away` : `${h} hr away`;
+}
+
+function DriveTime({ seconds }: { seconds: number | null }) {
+    const text = formatDriveTime(seconds);
+    return text ? <span className="text-white/30 text-xs">{text}</span> : null;
+}
+
+function StatusControl({ record }: { record: SalesRecord }) {
+    const setStatus = FranchiseSalesStore((s) => s.setStatus);
+
+    const badge = (
+        <span
+            className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap cursor-pointer"
+            style={statusBadgeStyle(record.status)}
+        >
+            {LEAD_STATUS_LABEL[record.status]}
+            {record.id != null && <ChevronDown className="w-3 h-3" />}
+        </span>
+    );
+
+    // Not yet persisted (no id) — read-only badge.
+    if (record.id == null) return badge;
+    const id = record.id;
+
+    return (
+        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>{badge}</DropdownMenuTrigger>
+                <DropdownMenuContent className="w-48 bg-darkerBg border-white/10 p-1 shadow-lg">
+                    {LEAD_STATUSES.map((s) => (
+                        <DropdownMenuItem
+                            key={s}
+                            onClick={() => setStatus(id, s, s === "meeting_scheduled" ? record.meeting_at : null)}
+                            className="text-white/80 hover:bg-white/10 rounded-md gap-2"
+                        >
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: LEAD_STATUS_COLOR[s] }} />
+                            {LEAD_STATUS_LABEL[s]}
+                            {record.status === s && <Check className="w-3.5 h-3.5 ml-auto text-white/60" />}
+                        </DropdownMenuItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {record.status === "meeting_scheduled" && (
+                <MeetingPicker
+                    value={record.meeting_at}
+                    onChange={(iso) => setStatus(id, "meeting_scheduled", iso)}
+                />
+            )}
+        </div>
+    );
+}
+
 // ─── Search View ─────────────────────────────────────────────────────────────
 
 function SearchView({
@@ -130,18 +336,26 @@ function SearchView({
                         <p className="text-white/40 text-sm px-1">No recent searches.</p>
                     ) : (
                         recentList.map((r) => (
-                            <button
+                            // div (not button) so the status dropdown + datetime input nest validly
+                            <div
                                 key={r.place_id}
+                                role="button"
+                                tabIndex={0}
                                 onClick={() => onSelectResult({ placeId: r.place_id, name: r.name, address: r.address })}
-                                className="w-full flex items-center justify-between rounded-xl bg-lighterBg border border-white/10 px-4 py-3.5 hover:border-white/30 transition-colors group"
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") onSelectResult({ placeId: r.place_id, name: r.name, address: r.address });
+                                }}
+                                className="w-full flex items-center justify-between rounded-xl bg-lighterBg border border-white/10 px-4 py-3.5 hover:border-white/30 transition-colors group cursor-pointer"
                             >
                                 <div className="flex flex-col items-start gap-0.5">
                                     <span className="text-white text-sm font-medium">{r.name}</span>
                                     {r.owner?.name && r.owner.name !== r.name && (
                                         <span className="text-white/40 text-xs">{r.owner.name}</span>
                                     )}
+                                    <DriveTime seconds={r.drive_seconds} />
                                 </div>
-                                <div className="flex items-center gap-2 flex-shrink-0">
+                                <div className="flex items-center gap-3 flex-shrink-0">
+                                    <StatusControl record={r} />
                                     <span
                                         className="text-xs font-bold"
                                         style={{ color: valueToColor(r.score) }}
@@ -150,7 +364,7 @@ function SearchView({
                                     </span>
                                     <ChevronRight className="w-4 h-4 text-white/30 group-hover:text-white/60 transition-colors" />
                                 </div>
-                            </button>
+                            </div>
                         ))
                     )}
                 </div>
@@ -227,11 +441,24 @@ function ResultView({
 
     return (
         <div className="flex flex-col gap-8">
-            {backButton}
+            <div className="flex items-center justify-between">
+                {backButton}
+                <button
+                    onClick={() => FranchiseSalesStore.getState().assess(placeId, result.name, result.address, true)}
+                    className="flex items-center gap-1.5 text-white/50 hover:text-white transition-colors text-sm"
+                >
+                    <RefreshCw className="w-4 h-4" />
+                    Re-assess
+                </button>
+            </div>
 
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-2">
                 <h2 className="text-2xl font-semibold tracking-tight">{result.name}</h2>
                 <p className="text-white/40 text-sm">{result.address}</p>
+                <DriveTime seconds={result.drive_seconds} />
+                <div className="pt-1">
+                    <StatusControl record={result} />
+                </div>
             </div>
 
             <ScoreCircle score={result.score} />
@@ -287,6 +514,7 @@ function TableView({
                             <thead>
                                 <tr className="border-b border-white/10">
                                     <th className="text-left text-white/40 font-medium px-5 py-3.5">Restaurant</th>
+                                    <th className="text-left text-white/40 font-medium px-5 py-3.5">Status</th>
                                     <th className="text-right text-white/40 font-medium px-5 py-3.5">Score</th>
                                     <th className="text-right text-white/40 font-medium px-5 py-3.5 hidden md:table-cell">Date</th>
                                 </tr>
@@ -306,7 +534,11 @@ function TableView({
                                                 {r.owner?.name && r.owner.name !== r.name && (
                                                     <span className="text-white/40 text-xs">{r.owner.name}</span>
                                                 )}
+                                                <DriveTime seconds={r.drive_seconds} />
                                             </div>
+                                        </td>
+                                        <td className="px-5 py-4">
+                                            <StatusControl record={r} />
                                         </td>
                                         <td className="px-5 py-4 text-right">
                                             <span
