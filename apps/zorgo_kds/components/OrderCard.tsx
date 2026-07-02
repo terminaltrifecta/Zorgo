@@ -16,7 +16,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { haptics } from '@zorgo/universal/utils/haptics';
-import { getAllowedComponents } from '@/lib/kdsComponents';
 import { getRandomColor } from '@zorgo/universal/utils/misc';
 import { playChangeMadeChime } from '@/lib/playOrderChime';
 import {
@@ -28,7 +27,6 @@ import {
   cardTransition,
   type CardMotionState,
 } from '@/lib/kdsMotion';
-import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import useTableStore from '@zorgo/universal/store/TableStore';
 import { getTableDisplay } from '@zorgo/universal/utils/orderUtils';
 
@@ -36,7 +34,6 @@ const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: '
 const AGING_MIN = 10;
 const OVERDUE_MIN = 20;
 
-const NEUTRAL_DOT = { backgroundColor: 'rgba(255,255,255,0.25)' };
 const BUMP_HALO_CLASS =
   'absolute -inset-2 rounded-[1.15rem] bg-emerald-400/20 blur-lg pointer-events-none';
 const REMOVED_LINE = 'text-red-300/75 line-through';
@@ -249,8 +246,6 @@ export default function OrderCard({
     };
   }, [focusActive, order.order_id, onActiveChange, bump.disarm]);
   const newItemIdSet = new Set(newItemIds);
-  const inventoryComponents = useInventoryStore((state) => state.components);
-  const itemComponents = useInventoryStore((state) => state.itemComponents);
 
   const tables = useTableStore((s) => s.tables);
   const tableDisplay = getTableDisplay(order.table_number, tables);
@@ -299,11 +294,11 @@ export default function OrderCard({
           transition={{ duration: 0.22, ease: CARD_EASE }}
         />
 
-        <div className="relative h-full flex flex-col">
+        <div className="relative h-full flex flex-col min-h-0">
           <motion.div
             initial={false}
             onClick={voided ? () => onClearVoid?.(order.order_id) : bump.onHeaderTap}
-            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg min-h-0 ${twoRowMode ? 'h-full' : 'max-h-full'} ${voided ? VOID_BORDER : TIER_BORDER[tier]}`}
+            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg min-h-0 ${twoRowMode ? 'h-full' : 'max-h-[calc(100vh-1.5rem)]'} ${voided ? VOID_BORDER : TIER_BORDER[tier]}`}
           >
             {voided ? <div aria-hidden className={VOID_WASH_CLASS} /> : null}
             {/* No onClick — taps bubble to the card so header/deadspace both arm the bump. */}
@@ -329,7 +324,9 @@ export default function OrderCard({
               )}
             </div>
 
-            <div className={`relative z-[2] px-5 py-4 space-y-4 overflow-y-auto min-h-0 ${twoRowMode ? 'flex-1' : ''}`}>
+            {/* flex-1 in both layouts: the item list is the scroll region, so the card caps at
+                the row height (viewport minus the board's py-2) and only then scrolls. */}
+            <div className="relative z-[2] px-5 py-4 space-y-4 overflow-y-auto min-h-0 flex-1">
                {allItems.map((item, idx) => {
                 const noComponents = (item.components || []).filter((c) => c.name?.startsWith('No '));
                 const isLast = idx === allItems.length - 1;
@@ -339,12 +336,6 @@ export default function OrderCard({
                   !isRemoved &&
                   item.order_item_id != null &&
                   newItemIdSet.has(item.order_item_id);
-
-                const allowed = getAllowedComponents(
-                  item,
-                  itemComponents,
-                  inventoryComponents,
-                );
 
                 return (
                   <div
@@ -393,21 +384,6 @@ export default function OrderCard({
                         {c.name}
                       </p>
                     ))}
-
-                    {/* Allowed components for this item — name only; serving counts are nudged
-                        recipe values and not useful on the line. */}
-                    {allowed.map(({ component }) => (
-                        <div
-                          key={component.id}
-                          className="text-sm ml-2 font-medium flex items-center gap-1.5 mt-1 text-white/45"
-                        >
-                          <span
-                            className="w-1.5 h-1.5 rounded-full shrink-0"
-                            style={NEUTRAL_DOT}
-                          />
-                          <span>{component.name}</span>
-                        </div>
-                      ))}
 
                     {!isLast && <div className="w-full h-px mt-4 bg-white/5" />}
                   </div>
