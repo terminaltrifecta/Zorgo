@@ -1,10 +1,8 @@
 import { create } from "zustand";
-import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
 	endOfDay,
-	isValid,
-	parseISO,
 	startOfDay,
 } from "date-fns";
 import { immer } from "zustand/middleware/immer";
@@ -18,6 +16,7 @@ import {
 	Charge,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
+import { apiFetch } from "../utils/api";
 import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
@@ -26,6 +25,7 @@ import LogStore from "./LogStore";
 import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
+import { mapOrderRow } from '../utils/orderUtils';
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
@@ -42,17 +42,9 @@ export function isVisibleOrder(o: Order): boolean {
 	);
 }
 
-async function authHeaders(client: SupabaseClient): Promise<Record<string, string>> {
-	const { data: { session } } = await client.auth.getSession();
-	if (!session) throw new Error("No auth session");
-	return { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
-}
-
 // interface for the store
 interface OrderState {
 	logLevel: number;
-	supabaseClient: SupabaseClient;
-	setSupabaseClient: (client: SupabaseClient) => void;
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
@@ -78,6 +70,7 @@ interface OrderState {
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
+	markKitchenComplete: (order_id: number) => Promise<void>;
 	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
@@ -90,153 +83,6 @@ interface OrderState {
 	/** `Date.now()` when `orderListenerSubscribeStatus` last changed. */
 	orderListenerSubscribeStatusAt: number | null;
 }
-
-
-
-// convert various date formats to Date object or undefined
-const toDate = (dateValue: any) => {
-	const parsedDate =
-		dateValue instanceof Date
-			? dateValue
-			: typeof dateValue === "string"
-				? parseISO(dateValue)
-				: new Date(dateValue);
-	return isValid(parsedDate) ? parsedDate : undefined;
-};
-
-// group rule selections by rule_id and group_name
-const groupRuleSelections = (
-	selectionRows: any[] = [],
-	type: "component" | "item",
-): RuleSelection[] => {
-	const grouped: Record<string, RuleSelection> = {};
-	selectionRows.forEach((selectionRow) => {
-		const key = `${selectionRow.rule_id ?? 0}:${selectionRow.item_rules?.group_name ?? ""}`;
-		if (!grouped[key]) {
-			grouped[key] = {
-				rule_id: selectionRow.rule_id ?? 0,
-				group_name: selectionRow.item_rules?.group_name ?? "",
-				selections: [],
-			};
-		}
-
-		const selectionData =
-			type === "component" ? selectionRow.components : selectionRow.items;
-		if (Array.isArray(selectionData)) {
-			grouped[key].selections.push(
-				...selectionData.map((selection: any) => ({
-					type,
-					id: selection.id ?? selection.item_id,
-					quantity: selection.quantity,
-					name: selection.name,
-					upcharge: selection.upcharge,
-				})),
-			);
-		} else if (selectionData && typeof selectionData === "object") {
-			grouped[key].selections.push({
-				type,
-				id:
-					type === "component"
-						? (selectionData.id ?? selectionRow.component_id)
-						: (selectionData.item_id ??
-							selectionRow.item_id ??
-							selectionData.id),
-				quantity: selectionRow.quantity ?? 1,
-				name: selectionData.name ?? "",
-				upcharge: selectionRow.upcharge_price ?? 0,
-			} as Selection);
-		}
-	});
-	return Object.values(grouped);
-};
-
-// transform SQL order item data to OrderItem object
-const mapOrderItem = (orderItemRow: any): OrderItem => {
-	const itemData = Array.isArray(orderItemRow.items)
-		? orderItemRow.items[0]
-		: orderItemRow.items;
-	const baseItems = Array.isArray(itemData?.base_items)
-		? itemData?.base_items[0]
-		: itemData?.base_items;
-	const categories = Array.isArray(baseItems?.categories)
-		? baseItems?.categories[0]
-		: baseItems?.categories;
-
-	// components with quantity_servings of 0 are "removed" components
-	const removedComponents = (orderItemRow.order_item_components || [])
-		.filter((component: any) => component.quantity_servings === 0)
-		.map(
-			(component: any) =>
-				({
-					id: component.component_id,
-					quantity_servings: 0,
-					is_base: component.is_base,
-					name: "No " + (component.components?.name ?? component.name ?? ""),
-				}) as OrderComponent,
-		);
-
-	return {
-		order_item_id: orderItemRow.order_item_id,
-		item_id: orderItemRow.item_id,
-		status: orderItemRow.status ?? undefined,
-		name: baseItems?.name && itemData?.name && baseItems.name !== itemData.name
-			? `${baseItems.name} (${itemData.name})`
-			: baseItems?.name || itemData?.name || "",
-		price: orderItemRow.price_at_order || itemData?.price,
-		quantity: orderItemRow.quantity,
-		base_item_id: itemData.base_items.base_item_id,
-		comments: orderItemRow.comments,
-		category_id: categories?.category_id,
-		category_name: categories?.name,
-		is_catering: categories?.is_catering ?? false,
-		applied_promo_id: orderItemRow.applied_promo_id ?? undefined,
-		discount_amount: orderItemRow.discount_amount ?? 0,
-		components: removedComponents,
-		selections: [
-			...groupRuleSelections(
-				orderItemRow.order_item_selected_components,
-				"component",
-			),
-			...groupRuleSelections(orderItemRow.order_item_selected_items, "item"),
-		],
-	} as OrderItem;
-};
-
-// transform SQL order data to Order object
-const mapOrderRow = (orderRow: any): Order => {
-	const customer = orderRow.customers
-	const placedAt = orderRow.time_placed
-	const items = (orderRow.order_items || []).map(mapOrderItem);
-	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
-
-	return {
-		order_id: orderRow.order_id,
-		customer: {
-			customer_id: customer?.customer_id,
-			first_name: customer?.first_name || "",
-			last_name: customer?.last_name || "",
-			phone: customer?.phone_number?.toString() || "",
-			email: customer?.email,
-		},
-		location_id: orderRow.location_id,
-		method_id: orderRow.order_method,
-		type_id: orderRow.order_type_id,
-		time_placed: placedAt ?? new Date(),
-		time_requested: orderRow.time_requested,
-		order_status: orderRow.order_status ?? 0,
-		subtotal: orderRow.subtotal ?? undefined,
-		total: orderRow.total ?? undefined,
-		tax: orderRow.tax ?? undefined,
-		service_fee: orderRow.service_fee ?? undefined,
-		discount: orderRow.discount ?? undefined,
-		items,
-		promo_code: orderRow.promo_code,
-		charges,
-		revision: orderRow.revision ?? 1,
-		updated_at: orderRow.updated_at ?? undefined,
-		table_number: orderRow.table_number ?? undefined,
-	};
-};
 
 /**
  * Sets all occuppied tables to be in use and all available tables to be available as the statuses change.
@@ -262,12 +108,11 @@ function syncTableAvailability(orders: Order[]) {
 
 // fetch orders within a time range
 const fetchOrdersForRange = async (
-	client: SupabaseClient,
 	location_id: number,
 	startIso: string,
 	endIso: string,
 ) => {
-	const { data: orderRows, error } = await client
+	const { data: orderRows, error } = await supabase
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.eq("location_id", location_id)
@@ -280,9 +125,9 @@ const fetchOrdersForRange = async (
 	return orderRows.map(mapOrderRow);
 };
 
-const fetchOrdersByIds = async (client: SupabaseClient, order_ids: number[]) => {
+const fetchOrdersByIds = async (order_ids: number[]) => {
 	if (!order_ids.length) return [];
-	const { data: orderRows, error } = await client
+	const { data: orderRows, error } = await supabase
 		.from("orders")
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.in("order_id", order_ids);
@@ -297,8 +142,6 @@ const useOrderStore = create<OrderState>()(
 			persist(
 				(set, get) => ({
 					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
-					supabaseClient: supabase,
-					setSupabaseClient: (client) => set({ supabaseClient: client }),
 
 				location_id: null,
 				channel: null,
@@ -376,7 +219,7 @@ const useOrderStore = create<OrderState>()(
 
 					buildOrderObjects: async (order_ids: number[]) => {
 						try {
-							return await fetchOrdersByIds(get().supabaseClient, order_ids);
+							return await fetchOrdersByIds(order_ids);
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error(error, "error getting orders");
@@ -399,7 +242,7 @@ const useOrderStore = create<OrderState>()(
 									endIso: endOfDay(now).toISOString(),
 								};
 						try {
-							const orders = await fetchOrdersForRange(get().supabaseClient, location_id, startIso, endIso);
+							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
 							// Drop results if another `start()` switched location while we were in flight.
 							if (
 								get().location_id != null &&
@@ -439,13 +282,13 @@ const useOrderStore = create<OrderState>()(
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
-								(get().supabaseClient as any).removeChannel?.(prevChannel);
+								(supabase as any).removeChannel?.(prevChannel);
 							} catch (error) {
 								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
 
-						const client = get().supabaseClient;
+						const client = supabase;
 						const channel = client
 							.channel(`orders-changes-${location_id}`)
 							.on(
@@ -564,7 +407,7 @@ const useOrderStore = create<OrderState>()(
 						if (channel) {
 							try {
 								channel.unsubscribe();
-								(get().supabaseClient as any).removeChannel?.(channel);
+								(supabase as any).removeChannel?.(channel);
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
@@ -592,7 +435,7 @@ const useOrderStore = create<OrderState>()(
 					completeOrder: async (order_id: number) => {
 						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED);
 						try {
-							await get().supabaseClient
+							await supabase
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
@@ -600,6 +443,25 @@ const useOrderStore = create<OrderState>()(
 							console.error(error, "error completing order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
+						}
+					},
+
+					markKitchenComplete: async (order_id: number) => {
+						const previousStatus =
+							get().orders.find((o) => o.order_id === order_id)?.order_status ??
+							ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING;
+						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.KITCHEN_DONE);
+						try {
+							const res = await apiFetch(`/orders/${order_id}/kitchenComplete`, { method: "POST" });
+							const data = await res.json();
+							get().updateOrderStatus(order_id, data.status);
+							if (res.status === 409) {
+								LogStore.getState().reportError(new Error("Device state is stale. Try restarting."));
+							}
+						} catch (error) {
+							console.error(error, "error marking kitchen complete");
+							if (error instanceof Error) LogStore.getState().reportError(error);
+							get().updateOrderStatus(order_id, previousStatus);
 						}
 					},
 
@@ -629,10 +491,8 @@ const useOrderStore = create<OrderState>()(
 							},
 						));
 
-							const headers = await authHeaders(get().supabaseClient);
-							const response = await fetch(`${API_BASE_URL}/create-order`, {
+							const response = await apiFetch(`/create-order`, {
 								method: "POST",
-								headers,
 								body: JSON.stringify({
 									order: {
 										...cartOrder,
@@ -707,12 +567,10 @@ const useOrderStore = create<OrderState>()(
 							throw new Error("No source order selected for modification.");
 						}
 
-						const headers = await authHeaders(get().supabaseClient);
-						const response = await fetch(
-							`${API_BASE_URL}/orders/${cartOrder.order_id}/modify`,
+						const response = await apiFetch(
+							`/orders/${cartOrder.order_id}/modify`,
 							{
 								method: "POST",
-								headers,
 								body: JSON.stringify({ order: cartOrder }),
 							},
 						);
@@ -730,13 +588,11 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					refundOrder: async (orderId: number, amount?: number) => {
-						const headers = await authHeaders(get().supabaseClient);
 						const body: Record<string, unknown> = { orderId };
 						if (typeof amount === "number") body.amount = amount;
 
-						const response = await fetch(`${API_BASE_URL}/refund`, {
+						const response = await apiFetch(`/refund`, {
 							method: "POST",
-							headers,
 							body: JSON.stringify(body),
 						});
 
@@ -764,10 +620,9 @@ const useOrderStore = create<OrderState>()(
 						get().updateOrderStatus(orderId, 4);
 
 						try {
-							const headers = await authHeaders(get().supabaseClient);
-							const response = await fetch(
-								`${API_BASE_URL}/orders/${orderId}/void`,
-								{ method: "POST", headers },
+							const response = await apiFetch(
+								`/orders/${orderId}/void`,
+								{ method: "POST" },
 							);
 
 							if (!response.ok) {
@@ -784,10 +639,9 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					confirmStagingOrder: async (orderId: number) => {
-						const headers = await authHeaders(get().supabaseClient);
-						const response = await fetch(
-							`${API_BASE_URL}/orders/${orderId}/confirm`,
-							{ method: "POST", headers },
+						const response = await apiFetch(
+							`/orders/${orderId}/confirm`,
+							{ method: "POST" },
 						);
 						if (!response.ok) {
 							const data = await response.json();

@@ -2,8 +2,8 @@ import { loadStripe, Stripe } from "@stripe/stripe-js";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { Order, Location, Customer } from "../interfaces";
-import { API_BASE_URL } from "../constants";
 import { formatPhoneForStripe } from "../utils/misc";
+import { apiFetch } from "../utils/api";
 import { CartStore, LocationStore } from "./";
 import websiteCoreStore from "./WebsiteCoreStore";
 
@@ -12,12 +12,13 @@ export interface PaymentState {
 	logLevel: number;
 	stripe?: Stripe;
 	clientSecret: string | null;
+	intentType: "payment_intent" | "setup_intent" | null;
 	isLoading: boolean;
 	error: string | null;
 	orderId: number | null;
 	finalAmount: number | null;
 
-	start: (apiKey: string) => void;
+	start: () => void;
 	createOrder: (
 		order: Order,
 		location: Location,
@@ -25,7 +26,8 @@ export interface PaymentState {
 	createPaymentIntentForOrder: (
 		orderId: number,
 		tipAmount: number | undefined,
-	) => Promise<{ clientSecret: string; amount: number }>;
+		deliveryFeeCents?: number,
+	) => Promise<{ clientSecret: string; amount: number; intentType: "payment_intent" | "setup_intent" }>;
 	confirmPayment: (
 		stripe: unknown,
 		elements: unknown,
@@ -46,18 +48,24 @@ export interface PaymentState {
 const initialState = {
 	logLevel: 1,
 	clientSecret: null as string | null,
+	intentType: null as "payment_intent" | "setup_intent" | null,
 	isLoading: false,
 	error: null as string | null,
 	orderId: null as number | null,
 	finalAmount: null as number | null,
 };
 
+// Outside the store so PaymentStore.reset() cannot clear it.
+// Prevents double order creation when React StrictMode unmounts/remounts the payment page
+// mid-flight and the mount reset clears isLoading before the first beginCheckout finishes.
+let beginCheckoutInFlight = false;
+
 const PaymentStore = create<PaymentState>()(
 	devtools(
 		(set, get) => ({
 			...initialState,
 
-			start: async (apiKey: string) => {
+			start: async () => {
 				const selectedLocation = LocationStore.getState().selectedLocation;
 				const key = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
 
@@ -78,22 +86,20 @@ const PaymentStore = create<PaymentState>()(
 			createOrder: async (order: Order, location: Location) => {
 				if (
 					!order?.items?.length ||
-					!location?.location_id ||
-					order?.time_requested === undefined
+					!location?.location_id
 				) {
 					throw new Error("Order, location, and time_requested are required");
 				}
 
 				const orderData = {
 					...order,
-					location_id: location.location_id,
 					method_id: 2, // website
+					location_id: location.location_id
 				};
 
 				const { franchiseId } = websiteCoreStore.getState().config;
-				const response = await fetch(`${API_BASE_URL}/create-order`, {
+				const response = await apiFetch(`/create-order`, {
 					method: "POST",
-					headers: websiteCoreStore.getState().getAuthHeaders(),
 					body: JSON.stringify({
 						order: orderData,
 						anonymous_id: websiteCoreStore.getState().getAnonymousId(),
@@ -110,15 +116,15 @@ const PaymentStore = create<PaymentState>()(
 				return data.orderId;
 			},
 
-			createPaymentIntentForOrder: async (
-				orderId: number,
-				tipAmount: number | undefined,
-			) => {
-				const response = await fetch(`${API_BASE_URL}/create-payment-intent`, {
-					method: "POST",
-					headers: websiteCoreStore.getState().getAuthHeaders(),
-					body: JSON.stringify({ orderId, tipAmount }),
-				});
+		createPaymentIntentForOrder: async (
+			orderId: number,
+			tipAmount: number | undefined,
+			deliveryFeeCents?: number,
+		) => {
+			const response = await apiFetch(`/create-payment-intent`, {
+				method: "POST",
+				body: JSON.stringify({ orderId, tipAmount, deliveryFeeCents: deliveryFeeCents || 0 }),
+			});
 
 				if (!response.ok) {
 					const err = await response.json();
@@ -127,9 +133,11 @@ const PaymentStore = create<PaymentState>()(
 
 				const data = await response.json();
 				const amount = data.charges?.total ?? data.amount ?? 0;
+				const intentType: "payment_intent" | "setup_intent" = data.type === "setup_intent" ? "setup_intent" : "payment_intent";
 				return {
 					clientSecret: data.clientSecret,
 					amount,
+					intentType,
 				};
 			},
 
@@ -147,81 +155,86 @@ const PaymentStore = create<PaymentState>()(
 						confirmParams: {
 							return_url: string;
 							payment_method_data: {
-								billing_details: {
-									name?: string;
-									email?: string;
-									phone?: string;
-								};
+								billing_details: { name?: string; email?: string; phone?: string };
 							};
 						};
 					}) => Promise<{ error?: { message?: string } }>;
-					retrievePaymentIntent: (
-						clientSecret: string,
-					) => Promise<{ paymentIntent?: { id?: string } }>;
+					confirmSetup: (params: {
+						elements: unknown;
+						clientSecret: string;
+						confirmParams: {
+							return_url: string;
+							payment_method_data: {
+								billing_details: { name?: string; email?: string; phone?: string };
+							};
+						};
+					}) => Promise<{ error?: { message?: string } }>;
+					retrievePaymentIntent: (clientSecret: string) => Promise<{ paymentIntent?: { id?: string } }>;
 				};
 
-				const { error } = await stripeInstance.confirmPayment({
-					elements,
-					clientSecret,
-					confirmParams: {
-						return_url: returnUrl,
-						payment_method_data: {
-							billing_details: {
-								name:
-									`${customer.first_name} ${customer.last_name}`.trim() ||
-									undefined,
-								email: customer.email,
-								phone: formatPhoneForStripe(customer.phone),
-							},
-						},
-					},
-				});
+				const billingDetails = {
+					name: `${customer.first_name} ${customer.last_name}`.trim() || undefined,
+					email: customer.email,
+					phone: formatPhoneForStripe(customer.phone),
+				};
+
+				const intentType = get().intentType;
+				const confirmParams = { return_url: returnUrl, payment_method_data: { billing_details: billingDetails } };
+
+				let error: { message?: string } | undefined;
+
+				if (intentType === "setup_intent") {
+					({ error } = await stripeInstance.confirmSetup({ elements, clientSecret, confirmParams }));
+				} else {
+					({ error } = await stripeInstance.confirmPayment({ elements, clientSecret, confirmParams }));
+				}
 
 				if (error) {
 					return { success: false, error: error.message };
 				}
 
-				const paymentIntent =
-					await stripeInstance.retrievePaymentIntent(clientSecret);
-				return {
-					success: true,
-					paymentIntentId: paymentIntent.paymentIntent?.id,
-				};
+				if (intentType !== "setup_intent") {
+					const paymentIntent = await stripeInstance.retrievePaymentIntent(clientSecret);
+					return { success: true, paymentIntentId: paymentIntent.paymentIntent?.id };
+				}
+
+				return { success: true };
 			},
 
 			getReturnStatus: (url: string | URL) => {
 				const urlObj = typeof url === "string" ? new URL(url) : url;
 				const redirectStatus = urlObj.searchParams.get("redirect_status");
-				const paymentIntent = urlObj.searchParams.get("payment_intent");
+				const intentId =
+					urlObj.searchParams.get("payment_intent") ??
+					urlObj.searchParams.get("setup_intent") ??
+					undefined;
 				const amount = urlObj.searchParams.get("amount");
 
 				if (!redirectStatus) {
-					return {
-						succeeded: false,
-						error: "No payment status found in URL",
-					};
+					return { succeeded: false, error: "No payment status found in URL" };
 				}
 
 				if (redirectStatus === "succeeded") {
 					return {
 						succeeded: true,
 						amount: amount ? parseFloat(amount) : undefined,
-						paymentIntentId: paymentIntent || undefined,
+						paymentIntentId: intentId,
 					};
 				}
 
 				return {
 					succeeded: false,
 					error: `Payment ${redirectStatus}`,
-					paymentIntentId: paymentIntent || undefined,
+					paymentIntentId: intentId,
 				};
 			},
 
 			beginCheckout: async (
 			) => {
-				if (get().isLoading) {
+				if (get().isLoading || beginCheckoutInFlight) {
 					return;
 				}
+				beginCheckoutInFlight = true;
 				set({
 					isLoading: true,
 					error: null,
@@ -230,6 +243,7 @@ const PaymentStore = create<PaymentState>()(
 				const order = CartStore.getState().workingOrder;
 				const location = LocationStore.getState().selectedLocation;
 				const tipAmount = CartStore.getState().selectedTip ?? 0;
+				const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
 
 				if (!location) {
 					throw new Error("Cannot start checkout without a selected location");
@@ -253,11 +267,12 @@ const PaymentStore = create<PaymentState>()(
 						set({ orderId });
 					}
 
-					const { clientSecret, amount } =
-						await get().createPaymentIntentForOrder(orderId, tipAmount);
+					const { clientSecret, amount, intentType } =
+						await get().createPaymentIntentForOrder(orderId, tipAmount, deliveryFeeCents);
 
 					set({
 						clientSecret,
+						intentType,
 						orderId,
 						finalAmount: amount,
 						isLoading: false,
@@ -271,6 +286,8 @@ const PaymentStore = create<PaymentState>()(
 						error: message,
 					});
 					throw err;
+				} finally {
+					beginCheckoutInFlight = false;
 				}
 			},
 

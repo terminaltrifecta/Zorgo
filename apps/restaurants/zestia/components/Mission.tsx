@@ -4,7 +4,7 @@ import Button from "./Button"
 type ButtonConfig = {
     text: string
     url: string
-    variant?: "ghost" | "default" | "outline" // adjust to match your Button variants
+    variant?: "ghost" | "primary" | "outline"
 }
 
 type MissionProps = {

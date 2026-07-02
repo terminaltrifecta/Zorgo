@@ -6,7 +6,7 @@ import { CartStore, WebsiteCoreStore } from "@zorgo/universal/store";
 import { calculateOrderTotal, calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 
 export function useCart() {
-	const apiKey = WebsiteCoreStore((state) => state.apiKey);
+	const apiKey = WebsiteCoreStore((state) => state.token);
 	const workingOrder = CartStore((state) => state.workingOrder);
 	const store = CartStore.getState();
 
@@ -29,13 +29,13 @@ export function useCart() {
 		removeItem: store.removeItem,
 		updateItem: store.updateItem,
 		getItemTotal: (item: OrderItem) => calculateItemPrice(item),
-		resetCart: store.resetOrder,
+		resetCart: () => { store.resetOrder(); store.setOrderType(2); },
 		setCustomer: store.setCustomer,
 		customer: workingOrder.customer,
 		setLocationId: store.setLocationId,
 		setOrderType: store.setOrderType,
-		setTimeRequested: (t: number) =>
-			store.setOrder({ ...workingOrder, time_requested: t }),
+		applyCateringPreflight: store.applyCateringPreflight,
+		setTimeRequested: store.setTimeRequested,
 		getOrder: () => workingOrder,
 		setPromoCode: store.setPromoCode,
 		setTip: store.setTip,

@@ -13,18 +13,18 @@ export function isOrderFullyPaidFromCharges(order: Order): boolean {
         return true;
 
     // If we can't determine the order total, don't assume it's paid.
-    const orderSubtotal = order.subtotal;
-    if (orderSubtotal == null) return false;
+    const orderTotal = order.total;
+    if (orderTotal == null) return false;
 
     // Treat $0 orders as paid.
-    if (orderSubtotal <= 0) return true;
+    if (orderTotal <= 0) return true;
 
     const charges = order.charges ?? [];
     const amountPaid = charges.reduce((sum, c) => {
         // In backend/webhook + cash flows: `1 = complete/paid`, `2 = pending`, `3 = refunded`.
         if (c?.charge_status !== 1) return sum;
-        return sum + (c.subtotal || 0);
+        return sum + (c.total || 0);
     }, 0);
 
-    return amountPaid >= orderSubtotal;
+    return amountPaid >= orderTotal;
 }

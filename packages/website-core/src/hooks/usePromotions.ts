@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { PromotionStore } from "@zorgo/universal/store";
 import { CartStore } from "@zorgo/universal/store";
 import {
-	calculateOrderTotal,
+	calculateOrderSubtotal,
 	calculatePromoDiscount,
 } from "@zorgo/universal/utils/priceUtils";
 import { useLocation } from "./useLocation";
@@ -26,7 +26,7 @@ export function usePromotions() {
 	const [loading, setLoading] = useState(false);
 	const appliedUrlPromoRef = useRef<string | null>(null);
 
-	const cartTotal = useMemo(() => calculateOrderTotal(workingOrder), [workingOrder]);
+	const cartTotal = useMemo(() => calculateOrderSubtotal({ order: workingOrder }), [workingOrder]);
 
 	const discountAmount = useMemo(() => {
 		if (!selectedPromotion) return itemDiscountTotal;
@@ -160,7 +160,8 @@ export function usePromotions() {
 
 	const removePromo = useCallback(() => {
 		setError(null);
-		CartStore.getState().removeOrderPromotion();
+		appliedUrlPromoRef.current = null;
+		CartStore.getState().overrideOrderPromotion(null);
 		if (typeof window !== "undefined") {
 			const url = new URL(window.location.href);
 			if (url.searchParams.has("promo")) {

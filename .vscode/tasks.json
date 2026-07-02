@@ -2,6 +2,14 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
+			"label": "Backend: Gateway",
+			"type": "shell",
+			"command": "trap 'kill 0' EXIT; pnpm backend:gateway:start",
+			"options": { "cwd": "${workspaceFolder}" },
+			"presentation": { "reveal": "always", "panel": "dedicated" },
+			"problemMatcher": []
+		},
+		{
 			"label": "Backend: Main Service",
 			"type": "shell",
 			"command": "trap 'kill 0' EXIT; pnpm backend:start",
@@ -66,9 +74,33 @@
 			"problemMatcher": []
 		},
 		{
-			"label": "restaurant site: Amigos Street Tacos",
+			"label": "Restaurant site: Amigos Street Tacos",
 			"type": "shell",
 			"command": "trap 'kill 0' EXIT; pnpm restaurant:amigos:start",
+			"options": { "cwd": "${workspaceFolder}" },
+			"presentation": { "reveal": "always", "panel": "dedicated" },
+			"problemMatcher": []
+		},
+		{
+			"label": "Restaurant site: Zestia",
+			"type": "shell",
+			"command": "trap 'kill 0' EXIT; pnpm restaurant:zestia:start",
+			"options": { "cwd": "${workspaceFolder}" },
+			"presentation": { "reveal": "always", "panel": "dedicated" },
+			"problemMatcher": []
+		},
+		{
+			"label": "Preview Emails",
+			"type": "shell",
+			"command": "trap 'kill 0' EXIT; pnpm emails:preview",
+			"options": { "cwd": "${workspaceFolder}" },
+			"presentation": { "reveal": "always", "panel": "dedicated" },
+			"problemMatcher": []
+		},
+		{
+			"label": "KDS",
+			"type": "shell",
+			"command": "trap 'kill 0' EXIT; pnpm kds:start",
 			"options": { "cwd": "${workspaceFolder}" },
 			"presentation": { "reveal": "always", "panel": "dedicated" },
 			"problemMatcher": []

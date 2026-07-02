@@ -5,13 +5,21 @@ meta {
 }
 
 post {
-  url: https://railway.zorgotech.com/connection-token
+  url: {{base_url}}/connection-token
   body: json
-  auth: inherit
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{device_token}}
 }
 
 body:json {
   {
     "locationId": 15
   }
+}
+
+docs {
+  Run "Get Device Token" first to populate {{device_token}}.
 }

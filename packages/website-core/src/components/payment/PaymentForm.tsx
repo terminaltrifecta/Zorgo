@@ -6,6 +6,7 @@ import {
 	useElements,
 } from "@stripe/react-stripe-js";
 import React from "react";
+import { twMerge } from "tailwind-merge";
 import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useLocation } from "../../hooks/useLocation";
 import { usePayment } from "../../hooks/usePayment";
@@ -18,6 +19,7 @@ export function PaymentForm() {
 	const { selectedLocation } = useLocation();
 	const {
 		total,
+		intentType,
 		submitPayment,
 		paymentElementOptions,
 		error,
@@ -25,6 +27,8 @@ export function PaymentForm() {
 		clientSecret,
 		getReturnUrl,
 	} = usePayment();
+
+	const isCatering = intentType === "setup_intent";
 
 	const handlePaymentSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
@@ -38,7 +42,7 @@ export function PaymentForm() {
 		await submitPayment(stripe, elements, clientSecret, returnUrl, customer);
 	};
 	return (
-		<form onSubmit={handlePaymentSubmit} className={t.paymentForm}>
+		<form onSubmit={handlePaymentSubmit} className={twMerge(t.paymentForm, "flex flex-col h-full")}>
 			<div className={t.paymentFormTitle}>Complete Your Payment</div>
 
 			<PaymentElement options={paymentElementOptions} />
@@ -51,19 +55,31 @@ export function PaymentForm() {
 				</div>
 			)}
 
+			{isCatering && (
+				<div className={t.paymentFormHint}>
+					Your card will be saved securely; you won&apos;t be charged until a staff member confirms your catering order.
+				</div>
+			)}
+
 			<div className={t.paymentFormHint}>
 				This order will be placed at the {selectedLocation?.name} location. If
 				you would like to change this, go back to the menu and refresh the site.
 			</div>
 
-			<button
-				type="submit"
-				disabled={isLoading}
-				className={isLoading ? t.paymentSubmitOff : t.paymentSubmitOn}
-				aria-busy={isLoading}
-			>
-				{isLoading ? "Processing ..." : `Pay $${((total ?? 0) / 100).toFixed(2)}`}
-			</button>
+			<div className="sticky bottom-0 z-10 bg-inherit pt-2 lg:static lg:pt-0">
+				<button
+					type="submit"
+					disabled={isLoading}
+					className={isLoading ? t.paymentSubmitOff : t.paymentSubmitOn}
+					aria-busy={isLoading}
+				>
+					{isLoading
+						? "Processing ..."
+						: isCatering
+							? "Save card & confirm order"
+							: `Pay $${((total ?? 0) / 100).toFixed(2)}`}
+				</button>
+			</div>
 		</form>
 	);
 }

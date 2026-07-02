@@ -2,6 +2,7 @@ import { createClient, processLock } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createBrowserClient } from "@supabase/ssr";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../constants";
+import { deviceFetch } from "./deviceToken";
 
 declare global {
 	/** Webpack leaves this `require` out of the bundle graph (avoids pulling `react-native`). */
@@ -19,7 +20,6 @@ const isBrowser =
 
 function getStorage() {
 	if (isNode) return undefined;
-
 	if (isReactNative) {
 		try {
 			return require("@react-native-async-storage/async-storage").default;
@@ -27,13 +27,14 @@ function getStorage() {
 			return undefined;
 		}
 	}
-
 	return undefined;
 }
 
 function createSupabaseClient() {
 	if (isBrowser) {
-		return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+		return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+			global: { fetch: deviceFetch },
+		});
 	}
 
 	return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -44,6 +45,7 @@ function createSupabaseClient() {
 			...(getStorage() ? { storage: getStorage() } : {}),
 			lock: processLock,
 		},
+		global: { fetch: deviceFetch },
 	});
 }
 

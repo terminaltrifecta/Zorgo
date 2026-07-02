@@ -1,10 +1,10 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import './globals.css'
-import { ZorgoProvider } from '@/app/providers'
+import { ZorgoProvider, fetchSiteToken } from '@zorgo-website-core'
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   metadataBase: new URL('https://gozestia.com'),
   title: 'Best Greek Food in Metro Detroit | Zestia Greek Street Food',
   description:
@@ -65,6 +65,12 @@ export const metadata: Metadata = {
     'business:contact_data:phone_number': '+15862484999',
     'business:contact_data:website': 'https://gozestia.com/',
   },
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 }
 
 const jsonLd = {
@@ -192,7 +198,8 @@ const jsonLd = {
 
 
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const token = await fetchSiteToken();
   return (
     <html lang="en">
       <head>
@@ -202,7 +209,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <ZorgoProvider>
+        <ZorgoProvider token={token}>
           <Header />
           {children}
           <Footer />

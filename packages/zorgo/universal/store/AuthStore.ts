@@ -4,6 +4,8 @@ import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import LogStore from "./LogStore";
 import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
+import { API_BASE_URL } from "../constants";
+import { decodeJwtPayload } from "../utils/authUtils";
 
 interface AuthState {
 	session: Session | null;
@@ -12,6 +14,7 @@ interface AuthState {
 	error: Error | null;
 	isInitialized: boolean;
 	franchiseStatus: FranchiseStatus;
+	dashboardToken: string | null;
 	setSession: (session: Session | null) => Promise<void>;
 	setLoading: (loading: boolean) => void;
 	setError: (error: Error | null) => void;
@@ -19,6 +22,7 @@ interface AuthState {
 	setInitialized: (initialized: boolean) => void;
 	setFranchiseStatus: (status: FranchiseStatus) => void;
 	getFranchiseStatus: () => Promise<FranchiseStatus>;
+	getToken: () => Promise<string | null>;
 	signInWithGoogle: (options?: { forceAccountReselection?: boolean }) => Promise<void>;
 	signOut: () => Promise<void>;
 	initializeAuthListener: () => () => void;
@@ -27,12 +31,13 @@ interface AuthState {
 const AuthStore = create<AuthState>()(
 	devtools(
 		(set, get) => ({
-			session: null,
-			user: null,
+			session: null as Session | null,
+			user: null as User | null,
 			loading: false,
-			error: null,
+			error: null as Error | null,
 			isInitialized: false,
-			franchiseStatus: "guest",
+			franchiseStatus: "guest" as FranchiseStatus,
+			dashboardToken: null as string | null,
 
 			setFranchiseStatus: (status: FranchiseStatus) => set({ franchiseStatus: status }),
 
@@ -102,7 +107,26 @@ const AuthStore = create<AuthState>()(
 					loading: false,
 					error: null,
 					franchiseStatus: "guest",
+					dashboardToken: null,
 				}),
+
+			getToken: async () => {
+				const { dashboardToken } = AuthStore.getState();
+				if (dashboardToken) {
+					const { exp } = decodeJwtPayload(dashboardToken);
+					if (typeof exp === "number" && exp * 1000 > Date.now() + 60_000) return dashboardToken;
+				}
+				const { data: { session } } = await supabase.auth.getSession();
+				if (!session?.access_token) return null;
+				const res = await fetch(`${API_BASE_URL}/auth/dashboard-token`, {
+					method: "POST",
+					headers: { Authorization: `Bearer ${session.access_token}` },
+				});
+				if (!res.ok) return null;
+				const { token } = await res.json();
+				AuthStore.setState({ dashboardToken: token });
+				return token as string;
+			},
 			setInitialized: (initialized) => set({ isInitialized: initialized }),
 
 			/**
@@ -225,6 +249,7 @@ const AuthStore = create<AuthState>()(
 								break;
 							case "SIGNED_OUT":
 								clearAuthStore();
+								AuthStore.setState({ dashboardToken: null });
 								break;
 							case "PASSWORD_RECOVERY":
 								// Handle password recovery if needed

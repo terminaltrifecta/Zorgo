@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { apiFetch } from "./misc";
+import { apiFetch } from "./api";
 import type { Customer } from "../interfaces";
 
 export async function getCustomer(phone: string): Promise<Customer | null> {
@@ -36,8 +36,10 @@ export async function searchCustomers(filters: {
 	if (filters.name?.trim()) {
 		const nameParts = filters.name.trim().split(/\s+/);
 		if (nameParts[0]) params.set("firstName", nameParts[0]);
-		if (nameParts.length > 1)
-			params.set("lastName", nameParts[nameParts.length - 1]);
+		if (nameParts.length > 1) {
+			const lastName = nameParts[nameParts.length - 1];
+			if (lastName) params.set("lastName", lastName);
+		}
 	}
 
 	if (filters.phone?.trim()) params.set("phone", filters.phone.trim());

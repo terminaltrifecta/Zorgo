@@ -1,6 +1,7 @@
 import { View, InteractionManager } from "react-native";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
+import MonthlyReport from "@zorgo/native/components/MonthlyReport";
 import { Text } from "react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ViewShot from "react-native-view-shot";
@@ -28,7 +29,8 @@ export function PosHiddenPrintSurfaces() {
   const isCapturing =
     currentJob?.status === "capturing" &&
     (currentJob.data.requestType === "PrintOrderRequest" ||
-      currentJob.data.requestType === "PrintDrawerReportRequest");
+      currentJob.data.requestType === "PrintDrawerReportRequest" ||
+      currentJob.data.requestType === "PrintMonthlyReportRequest");
 
   const [contentHeight, setContentHeight] = useState<number | null>(null);
 
@@ -162,6 +164,9 @@ function PrintSurface({
   }
   if (job.data.requestType === "PrintDrawerReportRequest") {
     return <DrawerReport key={jobId} data={job.data.drawerReport} layoutWidth={layoutWidth} />;
+  }
+  if (job.data.requestType === "PrintMonthlyReportRequest") {
+    return <MonthlyReport key={jobId} data={job.data.report} layoutWidth={layoutWidth} />;
   }
   return null;
 }

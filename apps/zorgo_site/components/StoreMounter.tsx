@@ -13,6 +13,9 @@ import {
 	AgentSkillConfigStore,
 	PromotionStore,
 } from "@zorgo";
+import { registerTokenProvider } from "@zorgo/universal/utils/api";
+
+registerTokenProvider(() => AuthStore.getState().getToken());
 
 export function StoreMounter() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
@@ -29,7 +32,7 @@ export function StoreMounter() {
 		if (!user) return;
 
 		if (franchiseStatus === "healthy") {
-			LocationStore.getState().initialize({ user });
+			LocationStore.getState().initialize({ userId: user?.id });
 		} else if (franchiseStatus !== "guest") {
 			OnboardingStore.getState().initialize();
 		}

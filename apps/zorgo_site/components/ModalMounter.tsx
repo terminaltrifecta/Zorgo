@@ -15,17 +15,20 @@ import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { BlastModal } from "@/app/(dashboard)/promotions/components/BlastModal";
 import { PromoMessageModal } from "@/app/(dashboard)/promotions/components/PromoMessageModal";
-import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { ComponentDefinitionModal } from "@/app/(dashboard)/components/components/ComponentDefinitionModal";
+import { ComponentStockModal } from "@/app/(dashboard)/batch-prep/components/ComponentStockModal";
 import { AddComponentModal } from "@/app/(dashboard)/components/components/AddComponentModal";
 import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
 import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
-import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
-import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
-import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
-import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthDetailModal";
-import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
+import { LocationModal } from "@/app/(dashboard)/franchise-details/components/LocationModal";
+import { OrderPreviewModal } from "@/app/(dashboard)/performance/components/OrderPreviewModal";
+import { SystemErrorModal } from "@/app/(dashboard)/performance/developer/components/SystemErrorModal";
+import { DeviceHealthDetailModal } from "@/app/(dashboard)/performance/developer/components/DeviceHealthDetailModal";
+import { DeviceHealthBucketModal } from "@/app/(dashboard)/performance/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
-import { ConfirmationModalProps } from "@zorgo/universal/types/props";
+import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
+import { ScalingBehaviorModal, type ScalingBehaviorModalProps } from "@/components/ScalingBehaviorModal";
+import { ConfirmationModalProps } from "@zorgo/universal";
 import { cn } from "@/lib/utils";
 
 interface RuleModalProps {
@@ -49,7 +52,8 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     PROMOTION_MODAL: PromotionModal,
     BLAST_MODAL: BlastModal,
     PROMO_MESSAGE_MODAL: PromoMessageModal,
-    COMPONENT_MODAL: ComponentModal,
+    COMPONENT_DEFINITION_MODAL: ComponentDefinitionModal,
+    COMPONENT_STOCK_MODAL: ComponentStockModal,
     ADD_COMPONENT_MODAL: AddComponentModal,
     INGREDIENT_MODAL: IngredientModal,
     ADD_INGREDIENT_MODAL: AddIngredientModal,
@@ -59,6 +63,8 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     SYSTEM_ERROR_MODAL: SystemErrorModal,
     DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
     DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
+    SKILL_CONFIG_MODAL: SkillConfigModal,
+    SCALING_BEHAVIOR_MODAL: ScalingBehaviorModal,
 };
 
 export function openItemModal(
@@ -120,7 +126,14 @@ export function openPromoMessageModal(message: MessageResult) {
 
 export function openComponentModal(component?: Component) {
     useModalStore.getState().openModal({
-        type: "COMPONENT_MODAL",
+        type: "COMPONENT_DEFINITION_MODAL",
+        props: { component },
+    });
+}
+
+export function openComponentStockModal(component: Component) {
+    useModalStore.getState().openModal({
+        type: "COMPONENT_STOCK_MODAL",
         props: { component },
     });
 }
@@ -139,10 +152,10 @@ export function openAddIngredientModal() {
 	});
 }
 
-export function openAddComponentModal() {
+export function openAddComponentModal(opts?: { prepAheadOnly?: boolean }) {
 	useModalStore.getState().openModal({
 		type: "ADD_COMPONENT_MODAL",
-		props: {},
+		props: opts ?? {},
 	});
 }
 
@@ -171,6 +184,21 @@ export function openOrderPreviewModal(order: Order) {
     useModalStore.getState().openModal({
         type: "ORDER_PREVIEW_MODAL",
         props: { order },
+    });
+}
+
+export function openSkillConfigModal(skillId: string, skillName: string) {
+    useModalStore.getState().openModal({
+        type: "SKILL_CONFIG_MODAL",
+        props: { skillId, skillName },
+    });
+}
+
+export function openScalingBehaviorModal(props: ScalingBehaviorModalProps) {
+    useModalStore.getState().openModal({
+        type: "SCALING_BEHAVIOR_MODAL",
+        props,
+        displayStyle: "dialog",
     });
 }
 

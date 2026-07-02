@@ -1,10 +1,9 @@
 import { PermissionsAndroid } from "react-native";
-import {
-	PrinterStore,
-	SessionStore,
-	MenuStore,
-	OrderStore,
-} from "../../universal/store";
+import PrinterStore from "../store/PrinterStore";
+import SessionStore from "../store/SessionStore";
+import MenuStore from "../../universal/store/MenuStore";
+import OrderStore from "../../universal/store/OrderStore";
+import LocationStore from "../../universal/store/LocationStore";
 
 // request essential permissions to connect to hardware
 export const requestPermissions = async (
@@ -46,7 +45,10 @@ export const initStores = async (
 		MenuStore.getState().start();
 	}
 	if (StartOrderStore === true) {
-		OrderStore.getState().start();
+		const locationId = LocationStore.getState().selectedLocation?.location_id;
+		if (locationId != null) {
+			OrderStore.getState().start(locationId);
+		}
 	}
 	if (StartPrinterStore === true) {
 		PrinterStore.getState().initialize();

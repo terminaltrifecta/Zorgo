@@ -17,6 +17,7 @@ export * from "./constants";
 // Types & Interfaces
 // =================================================================
 export * from "./interfaces";
+export * from "./types/props";
 
 // =================================================================
 // Stores (Zustand)
@@ -32,6 +33,7 @@ export * from "./utils";
 // Zod Schemas (Database validation layers)
 // =================================================================
 export * from "./schemas";
+export * from "./franchiseFeatureConfigs";
 export * from "./interactionEvents";
 export * from "./deviceHealth";
 export * from "./posHealthChecks";

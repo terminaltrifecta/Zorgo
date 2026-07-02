@@ -32,7 +32,7 @@ export function collectKioskHealthChecks(): DeviceHealthCheckEventContent[] {
 	return [
 		check(
 			"device_verified",
-			DeviceStore.getState().status === "verified" && Boolean(DeviceStore.getState().device),
+			DeviceStore.getState().status === "authenticated" && Boolean(DeviceStore.getState().device),
 			"Device is not verified",
 		),
 		check(

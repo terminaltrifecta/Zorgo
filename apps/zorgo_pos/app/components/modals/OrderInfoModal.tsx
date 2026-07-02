@@ -7,8 +7,9 @@ import {
     ActivityIndicator,
 } from "react-native";
 
-import { printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
-import { getOrderMethod, Order, CartStore, aggergateCharges } from "@zorgo";
+import { autoPrintOrder, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
+import { getOrderMethod, getTableDisplay, Order, CartStore, aggergateCharges } from "@zorgo";
+import useTableStore from "@zorgo/universal/store/TableStore";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -27,6 +28,7 @@ import {
     Undo,
     NavArrowLeft,
     Trash,
+    Table,
 } from "iconoir-react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openConfirmationModal } from "../ModalMounter";
@@ -158,6 +160,8 @@ export function OrderInfoContent({ order }: { order: Order }) {
     const router = useRouter();
     const { close, openModal } = useModalStore();
     const voidOrder = useOrderStore((state) => state.voidOrder);
+    const tables = useTableStore((s) => s.tables);
+    const tableDisplay = getTableDisplay(order.table_number, tables);
 
     const completed = isOrderCompleted(order);
     const cancelled = isOrderCancelled(order);
@@ -216,7 +220,13 @@ export function OrderInfoContent({ order }: { order: Order }) {
                 <OrderDetailHeaderButton
                     onPress={() => printCustomerReceipt(order)}
                     icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
-                    label="Print"
+                    label="Customer"
+                    height={contentHeight}
+                />
+                <OrderDetailHeaderButton
+                    onPress={() => autoPrintOrder(order)}
+                    icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
+                    label="Kitchen"
                     height={contentHeight}
                 />
 
@@ -292,8 +302,16 @@ export function OrderInfoContent({ order }: { order: Order }) {
                         label="Dining Destination"
                         icon={<Cutlery width={24} height={24} strokeWidth={2} color="white" />}
                         value={order.type_id === 1 ? "Dine In" : "To Go"}
-                        noBorder
+                        noBorder={!tableDisplay}
                     />
+                    {tableDisplay && (
+                        <OrderDetail
+                            label="Table"
+                            icon={<Table width={24} height={24} strokeWidth={2} color="white" />}
+                            value={tableDisplay}
+                            noBorder
+                        />
+                    )}
                 </View>
 
                 {/* Right: Price Breakdown */}

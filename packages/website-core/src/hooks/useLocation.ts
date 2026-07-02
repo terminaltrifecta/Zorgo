@@ -2,35 +2,30 @@
 
 "use client";
 
+import { useCallback, useMemo } from "react";
 import { LocationStore } from "@zorgo/universal/store";
 
 export function useLocation(requireLocation: boolean = true) {
 	const locations = LocationStore((state) => state.locations);
 	const selectedLocation = LocationStore((state) => state.selectedLocation);
-	const franchiseId = LocationStore((state) => state.franchiseId);
+	const franchises = LocationStore((state) => state.franchises);
 	const setSelectedLocation = LocationStore((state) => state.setSelectedLocation);
-	const fetchLocations = LocationStore((state) => state.fetchLocations);
+	const getIsCurrentLocationOpen = LocationStore((state) => state.getIsCurrentLocationOpen);
 
-	const validatedSelectedLocation =
-		selectedLocation?.location_id &&
-			selectedLocation.franchise_id === franchiseId
-			? selectedLocation
-			: null;
 
-	const filteredLocations =
-		franchiseId != null
-			? locations.filter((loc) => loc.franchise_id === franchiseId)
-			: locations;
+	const filteredLocations = useMemo(
+		() => {
+			return locations.filter((l) => franchises.find((f) => f.franchise_id === l.franchise_id));
+		}, [franchises, locations]);
 
-	const shouldShowLocationModal =
-		requireLocation &&
-		(!validatedSelectedLocation || validatedSelectedLocation.location_id === 0);
+	const shouldShowLocationModal = requireLocation && !selectedLocation;
 
 	return {
 		locations: filteredLocations,
-		selectedLocation: validatedSelectedLocation ?? null,
+		selectedLocation,
 		setSelectedLocation,
-		loadLocations: fetchLocations,
+		getIsCurrentLocationOpen,
+		requireLocation,
 		shouldShowLocationModal,
 	};
 }

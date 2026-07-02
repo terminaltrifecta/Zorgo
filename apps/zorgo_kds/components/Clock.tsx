@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 
-export default function Clock() {
+export default function Clock({ className }: { className?: string }) {
   const [time, setTime] = useState(new Date());
 
   useEffect(() => {
@@ -24,7 +24,7 @@ export default function Clock() {
   };
 
   return (
-    <div className="text-3xl font-semibold text-white tabular-nums tracking-tight">
+    <div className={className ?? 'text-3xl font-semibold text-white tabular-nums tracking-tight'}>
       {formatTime(time)}
     </div>
   );

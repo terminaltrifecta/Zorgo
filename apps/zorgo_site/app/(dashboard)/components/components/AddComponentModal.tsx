@@ -26,7 +26,7 @@ const COMBO_OPTION =
 	"cursor-default items-center rounded-xl px-4 py-3 select-none text-white data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70";
 const LABEL = "text-white/60";
 
-export function AddComponentModal() {
+export function AddComponentModal({ prepAheadOnly = false }: { prepAheadOnly?: boolean }) {
 	const goBack = useModalStore((state) => state.goBack);
 	const selectedLocation = LocationStore((s) => s.selectedLocation);
 	const franchiseId = LocationStore((s) => s.franchiseId);
@@ -49,8 +49,13 @@ export function AddComponentModal() {
 	}, [locationId]);
 
 	const available = useMemo(
-		() => components.filter((c) => !trackedIds.has(c.id)),
-		[components, trackedIds],
+		() =>
+			components.filter((c) => {
+				if (trackedIds.has(c.id)) return false;
+				if (prepAheadOnly && c.prep_ahead === false) return false;
+				return true;
+			}),
+		[components, trackedIds, prepAheadOnly],
 	);
 
 	const filtered = useMemo(() => {
@@ -81,8 +86,12 @@ export function AddComponentModal() {
 
 	return (
 		<ModalBase
-			title="Track Component at Location"
-			description="Choose an existing franchise component to start tracking its stock here. To define a new prep recipe, create the component first."
+			title={prepAheadOnly ? "Track batch" : "Track Component at Location"}
+			description={
+				prepAheadOnly
+					? "Choose a prep-ahead component to start tracking its batch stock at this location."
+					: "Choose an existing franchise component to start tracking its stock here. To define a new prep recipe, create the component first."
+			}
 			saveLabel={saving ? "Saving..." : "Start tracking"}
 			onSave={handleSave}
 			saveDisabled={!selected || saving}
@@ -111,7 +120,9 @@ export function AddComponentModal() {
 							{filtered.length === 0 ? (
 								<div className="relative cursor-default select-none p-4 text-white/50">
 									{available.length === 0
-										? "All components are already tracked here."
+										? prepAheadOnly
+											? "All prep-ahead components are already tracked here."
+											: "All components are already tracked here."
 										: "Nothing found."}
 								</div>
 							) : (

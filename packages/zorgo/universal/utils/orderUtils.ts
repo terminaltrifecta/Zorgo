@@ -4,6 +4,8 @@ import {
 	Customer,
 	OrderItem,
 	OrderComponent,
+	Component,
+	ScalingBehavior,
 	Selection,
 	RuleSelection,
 	Charge,
@@ -14,16 +16,23 @@ import {
 	RuleComponent,
 	RuleItem,
 } from "../interfaces";
+import type { Table } from "../schemas";
 import { supabase as defaultSupabase } from "./supabase";
 import { isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
-import { apiFetch } from './misc';
+import { apiFetch } from './api';
+
+export function getTableDisplay(tableNumber: number | undefined, tables: Table[]): string | null {
+	if (tableNumber == null) return null;
+	const table = tables.find((t) => t.table_number === tableNumber);
+	return table ? (table.label || String(table.table_number)) : String(tableNumber);
+}
 
 // ─── Shared order-processing helpers ───────────────────────────────────────
 
 const RESERVED_GUEST_PHONE_NUMBER = 0;
 
-function isGuestCustomer(
+export function isGuestCustomer(
 	customer: Partial<Customer> | null | undefined,
 ): boolean {
 	if (!customer) return true;
@@ -126,6 +135,72 @@ export async function getOrCreateCustomerID(
 		.single();
 	if (error) throw error;
 	return data.customer_id;
+}
+
+function computeQuantityServings(
+	itemQuantity: number,
+	servingsPerItem: number,
+	behavior: ScalingBehavior | null,
+): number {
+	if (!behavior) return servingsPerItem;
+	const headcountThreshold = Number(behavior.headcount_threshold ?? 0);
+	const stepInterval = Number(behavior.step_interval ?? 1);
+	const startingAmount = Number(behavior.starting_amount ?? 0);
+	const stepSize = Number(behavior.step_size ?? 0);
+	const maximum =
+		behavior.maximum == null ? Infinity : Number(behavior.maximum);
+
+	if (itemQuantity < headcountThreshold) return 0;
+	if (!Number.isFinite(stepInterval) || stepInterval <= 0) return servingsPerItem;
+
+	const steps = Math.floor(
+		(itemQuantity - headcountThreshold) / stepInterval,
+	);
+	const total = startingAmount + steps * stepSize;
+	return parseFloat((Math.min(total, maximum) / itemQuantity).toPrecision(10));
+}
+
+
+export function processOrderComponents(
+	items: OrderItem[],
+	itemComponents: Component[],
+): OrderItem[] {
+	const byItemId = new Map<number, Component[]>();
+	for (const ic of itemComponents) {
+		if (ic.item_id == null) continue;
+		const list = byItemId.get(ic.item_id) ?? [];
+		list.push(ic);
+		byItemId.set(ic.item_id, list);
+	}
+
+	return items.map((item) => {
+		const removedIds = new Set(
+			(item.components ?? [])
+				.filter((c) => c.quantity_servings === 0)
+				.map((c) => c.id),
+		);
+
+		const components: OrderComponent[] = (byItemId.get(item.item_id) ?? []).map(
+			(ic) => ({
+				id: ic.id,
+				name: ic.name,
+				component_type_id: ic.component_type_id,
+				serving_weight: ic.serving_weight,
+				price_per_serving: ic.price_per_serving,
+				measurement_type: ic.measurement_type,
+				display_unit: ic.display_unit,
+				is_base: ic.is_base ?? false,
+				quantity_servings: removedIds.has(ic.id)
+					? 0
+					: computeQuantityServings(
+						item.quantity,
+						ic.servings_per_item ?? 1,
+						ic.behavior ?? null,
+					),
+			}),
+		);
+		return { ...item, components };
+	});
 }
 
 /**
@@ -264,7 +339,7 @@ export async function getOrder(
 		// 1. Fetch the main order
 		const { data: orderData, error: orderError } = await supabase
 			.from("orders")
-			.select("*")
+			.select("*, locations(name)")
 			.eq("order_id", orderId)
 			.single();
 
@@ -320,15 +395,15 @@ export async function getOrder(
 			await Promise.all([
 				supabase
 					.from("order_item_components")
-					.select("*, components(id, name, component_type_id, serving_weight)")
+					.select("*, components(id, name, component_type_id, serving_weight, measurement_type, display_unit)")
 					.in("order_item_id", orderItemIds),
 				supabase
 					.from("order_item_selected_items")
-					.select("*, items(name), item_rules(group_name)")
+					.select("*, items(name, item_components(servings_per_item, behavior_id, component_quantity_behaviors(headcount_threshold, starting_amount, step_size, step_interval, maximum), components(id, name, component_type_id, serving_weight, measurement_type, display_unit))), item_rules(group_name)")
 					.in("order_item_id", orderItemIds),
 				supabase
 					.from("order_item_selected_components")
-					.select("*, components(id, name), item_rules(group_name)")
+					.select("*, components(id, name, component_type_id, serving_weight, measurement_type, display_unit), item_rules(group_name)")
 					.in("order_item_id", orderItemIds),
 			]);
 
@@ -364,18 +439,53 @@ export async function getOrder(
 
 			// Build components array
 			const componentsRaw = componentsByOrderItem.get(orderItemId) || [];
-			const components: OrderComponent[] = componentsRaw.map((comp: any) => ({
+			const directComponents: OrderComponent[] = componentsRaw.map((comp: any) => ({
 				id: comp.component_id,
 				name: comp.components?.name || "",
 				component_type_id: comp.components?.component_type_id || 0,
 				price_per_serving: comp.components?.price_per_serving,
 				serving_weight: comp.components?.serving_weight,
+				measurement_type: comp.components?.measurement_type,
+				display_unit: comp.components?.display_unit,
 				quantity_servings: comp.quantity_servings,
 				is_base: comp.is_base,
 			}));
 
 			// Build selections from selected items and components
 			const selectedItems = selectedItemsByOrderItem.get(orderItemId) || [];
+
+			// Merge in components contributed by item-type selections (e.g. Greek Salad → Greek Dressing).
+			// quantity_servings is stored as a per-selection-unit amount so getOrderComponentBreakdown
+			// can multiply by item.quantity (guest count) to get the total, same as direct components.
+			const fromSelectedItems: OrderComponent[] = selectedItems.flatMap((si: any) =>
+				(si.items?.item_components ?? []).map((ic: any) => ({
+					id: ic.components?.id,
+					name: ic.components?.name || "",
+					component_type_id: ic.components?.component_type_id || 0,
+					serving_weight: ic.components?.serving_weight,
+					measurement_type: ic.components?.measurement_type,
+					display_unit: ic.components?.display_unit,
+					quantity_servings:
+						(si.quantity ?? 1) *
+						computeQuantityServings(
+							item.quantity,
+							ic.servings_per_item ?? 1,
+							ic.component_quantity_behaviors ?? null,
+						),
+					is_base: false,
+				})),
+			);
+
+			const mergedComponentMap = new Map<number, OrderComponent>();
+			for (const c of [...directComponents, ...fromSelectedItems]) {
+				const existing = mergedComponentMap.get(c.id);
+				if (existing) {
+					existing.quantity_servings += c.quantity_servings;
+				} else {
+					mergedComponentMap.set(c.id, { ...c });
+				}
+			}
+			const components = Array.from(mergedComponentMap.values());
 			const selectedComponents =
 				selectedComponentsByOrderItem.get(orderItemId) || [];
 
@@ -416,6 +526,10 @@ export async function getOrder(
 					quantity: selComp.quantity,
 					upcharge: selComp.upcharge_price || 0,
 					name: selComp.components?.name || "",
+					component_type_id: selComp.components?.component_type_id,
+					serving_weight: selComp.components?.serving_weight,
+					measurement_type: selComp.components?.measurement_type,
+					display_unit: selComp.components?.display_unit,
 				});
 			}
 
@@ -468,6 +582,7 @@ export async function getOrder(
 			order_id: orderData.order_id,
 			customer,
 			location_id: orderData.location_id,
+			location_name: orderData.locations?.name,
 			method_id: orderData.order_method,
 			type_id: orderData.order_type_id,
 			time_placed: new Date(orderData.time_placed),
@@ -486,6 +601,7 @@ export async function getOrder(
 				? new Date(orderData.updated_at)
 				: undefined,
 			order_code: orderData.order_code,
+			is_catering: orderData.is_catering,
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);
@@ -506,55 +622,6 @@ export async function updateOrder(
 		.update(fields)
 		.eq("order_id", orderId);
 	if (error) throw error;
-}
-
-export async function getOrderCharges(
-	orderId: number,
-	supabaseOverride?: SupabaseClient,
-): Promise<Charge[]> {
-	try {
-		const supabase = supabaseOverride || defaultSupabase;
-
-		const { data: chargesData, error: chargesError } = await supabase
-			.from("charges")
-			.select("*")
-			.eq("order_id", orderId);
-
-		if (chargesError) {
-			console.error("[ORDER] Failed to fetch charges:", chargesError);
-			throw chargesError;
-		}
-
-		return chargesData || [];
-	} catch (error) {
-		console.error("[ORDER] Failed to get charges:", error);
-		throw new Error(`Failed to retrieve charges: ${error}`);
-	}
-}
-
-export async function getOrderRow(
-	orderId: number,
-	supabaseOverride?: SupabaseClient,
-): Promise<Order> {
-	try {
-		const supabase = supabaseOverride || defaultSupabase;
-
-		const { data: orderData, error: orderError } = await supabase
-			.from("orders")
-			.select("*")
-			.eq("order_id", orderId)
-			.single();
-
-		if (orderError) {
-			console.error("[ORDER] Failed to fetch order row:", orderError);
-			throw orderError;
-		}
-
-		return orderData;
-	} catch (error) {
-		console.error("[ORDER] Failed to get order row:", error);
-		throw new Error(`Failed to retrieve order row: ${error}`);
-	}
 }
 
 export function createOrderItemFromVariant(
@@ -756,7 +823,7 @@ function groupRuleSelections(
 				})),
 			);
 		} else if (selectionData && typeof selectionData === 'object') {
-			grouped[key].selections.push({
+			const base = {
 				type,
 				id:
 					type === 'component'
@@ -767,7 +834,18 @@ function groupRuleSelections(
 				quantity: selectionRow.quantity ?? 1,
 				name: selectionData.name ?? '',
 				upcharge: selectionRow.upcharge_price ?? 0,
-			} as Selection);
+			};
+			grouped[key].selections.push(
+				type === 'component'
+					? {
+						...base,
+						component_type_id: selectionData.component_type_id,
+						serving_weight: selectionData.serving_weight,
+						measurement_type: selectionData.measurement_type,
+						display_unit: selectionData.display_unit,
+					} as Selection
+					: base as Selection,
+			);
 		}
 	});
 	return Object.values(grouped);
@@ -825,17 +903,25 @@ export function mapOrderRow(orderRow: any): Order {
 	const placedAt = orderRow.time_placed;
 	const items = (orderRow.order_items || []).map(mapOrderItem);
 	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
+	const meta = orderRow.meta ?? {};
+
+	// Guest orders with a typed name stash it in meta.name_override on insert;
+	// surface it here so every UI keeps reading customer.first_name/last_name.
+	const nameOverride: string | undefined = meta.name_override;
+	const [overrideFirst, ...overrideRest] = (nameOverride ?? '').trim().split(/\s+/);
+	const overrideLast = overrideRest.join(' ');
 
 	return {
 		order_id: orderRow.order_id,
 		customer: {
 			customer_id: customer?.customer_id,
-			first_name: customer?.first_name || '',
-			last_name: customer?.last_name || '',
+			first_name: nameOverride ? overrideFirst : (customer?.first_name || ''),
+			last_name: nameOverride ? overrideLast : (customer?.last_name || ''),
 			phone: customer?.phone_number?.toString() || '',
 			email: customer?.email,
 		},
 		location_id: orderRow.location_id,
+		location_name: orderRow.locations?.name,
 		method_id: orderRow.order_method,
 		type_id: orderRow.order_type_id,
 		time_placed: placedAt ?? new Date(),
@@ -844,6 +930,7 @@ export function mapOrderRow(orderRow: any): Order {
 		subtotal: orderRow.subtotal ?? undefined,
 		total: orderRow.total ?? undefined,
 		tax: orderRow.tax ?? undefined,
+		order_code: orderRow.order_code ?? undefined,
 		service_fee: orderRow.service_fee ?? undefined,
 		discount: orderRow.discount ?? undefined,
 		items,
@@ -852,6 +939,11 @@ export function mapOrderRow(orderRow: any): Order {
 		revision: orderRow.revision ?? 1,
 		updated_at: orderRow.updated_at ?? undefined,
 		table_number: orderRow.table_number ?? undefined,
+		is_catering: orderRow.is_catering ?? false,
+		meta: {
+			...meta,
+			is_catering: orderRow.is_catering ?? false,
+		},
 	};
 }
 

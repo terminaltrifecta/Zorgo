@@ -1,11 +1,12 @@
 {
   "name": "zorgo_kds",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "android": "tauri dev android"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.9",

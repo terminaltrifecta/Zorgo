@@ -5,7 +5,7 @@ import { LocationStore } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { useCanvasGestures } from "@zorgo/universal/hooks/useCanvasGestures";
 import { Table } from "@zorgo/universal/schemas";
-import { TableBlock } from "@zorgo/universal/components/tables/TableBlock";
+import { TableBlock } from "@zorgo/universal/components";
 import { TableCanvasCell } from "./TableCanvasCell";
 
 export const PIXELS_PER_UNIT = 80;

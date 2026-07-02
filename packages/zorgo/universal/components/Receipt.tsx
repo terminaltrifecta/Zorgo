@@ -31,9 +31,10 @@ interface ReceiptProps {
 	order: OrderConfig;
 	config: ReceiptConfig;
 	logo?: string;
+	tableDisplay?: string;
 }
 
-export default function Receipt({ order, config, logo }: ReceiptProps) {
+export default function Receipt({ order, config, logo, tableDisplay }: ReceiptProps) {
 	const { global, header, body, footer } = config;
 	const sizes = sizeStyles[global.base_font_size];
 	const fontFamily = fontFamilyMap[global.font_family];
@@ -133,6 +134,9 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 							<div className="text-gray-600">
 								{formatPhone(order.customer.phone)}
 							</div>
+						)}
+						{tableDisplay && (
+							<div className="text-gray-600 truncate">Table {tableDisplay}</div>
 						)}
 					</div>
 				)}
@@ -356,7 +360,7 @@ function ReceiptItem({
 	// all removed components
 	const removals =
 		item.components
-			?.filter((comp) => comp.is_base && comp.quantity_servings === 0)
+			?.filter((comp) => comp.quantity_servings === 0)
 			.map((comp) => comp.name) || [];
 
 	// adds up all the prices of the item and its selections

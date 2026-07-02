@@ -56,6 +56,11 @@
 /* ─── Base Typography (verbatim from Elementor kit CSS) ──── */
 
 @layer base {
+  html,
+  body {
+    background-color: #fff;
+  }
+
   body {
     font-family: 'GothamSSm', sans-serif;
     font-size: 18px;
@@ -165,4 +170,100 @@
   .food-truck-native-picker::-webkit-date-and-time-value {
     text-align: left;
   }
+
+  /* ─── Zestia Form Components ─────────────────────────────── */
+
+  .form-input {
+    @apply w-full min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-4 py-3 text-base text-stone-800 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-zestia-red-500 focus:border-transparent transition;
+    -webkit-appearance: none;
+    box-sizing: border-box;
+  }
+
+  .form-error {
+    @apply text-xs text-zestia-red-500 mb-1 font-medium;
+  }
+
+  .form-option-selected {
+    @apply border-zestia-red-500 bg-red-50;
+  }
+
+  .form-option-selected-label {
+    @apply text-sm font-semibold text-zestia-red-500;
+  }
+
+  .form-option-check {
+    @apply w-4 h-4 shrink-0 accent-zestia-red-500;
+  }
+
+  .form-section-label {
+    @apply text-zestia-red-500;
+  }
+
+  .form-default-label {
+    @apply text-sm font-semibold;
+  }
+
+  /* ─── Zestia Slider ──────────────────────────────────────── */
+
+  .zestia-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+  }
+
+  .zestia-slider::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      #D91418 var(--slider-fill, 0%),
+      #e7e5e4 var(--slider-fill, 0%)
+    );
+  }
+
+  .zestia-slider::-moz-range-track {
+    height: 8px;
+    border-radius: 9999px;
+    background-color: #e7e5e4;
+  }
+
+  .zestia-slider::-moz-range-progress {
+    height: 8px;
+    border-radius: 9999px;
+    background-color: #D91418;
+  }
+
+  .zestia-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: #D91418;
+    border: 3px solid white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    margin-top: -10px;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+
+  .zestia-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+    box-shadow: 0 2px 8px rgba(217, 20, 24, 0.35);
+  }
+
+  .zestia-slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px rgba(217, 20, 24, 0.25);
+  }
+
+  .zestia-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background-color: #D91418;
+    border: 3px solid white;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  }
+
 }

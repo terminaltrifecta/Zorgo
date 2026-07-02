@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import {
   PrintJob,
-  ReceiptStyle,
   DrawerReportData,
+  MonthlyReportData,
   PrintOrderRequest,
   PrintDrawerReportRequest,
+  PrintMonthlyReportRequest,
   PrinterActionRequest,
 } from "../../universal/interfaces";
 import type { RefObject } from "react";
@@ -35,9 +36,6 @@ import type {
 } from "react-native-star-io10";
 import type { Order } from "../../universal/interfaces";
 
-import { fetchReceiptStyles } from "./PrinterUtils/fetch";
-
-
 import type { DeviceInfo, PrintersDiscovery } from "react-native-esc-pos-printer";
 import { PrintProcessor } from "./PrinterUtils/queue";
 
@@ -65,43 +63,6 @@ made with <3 from gio and casey
 
 
 
-export const defaultStyle = {
-  "body": {
-    "show_prices": true,
-    "compact_view": true,
-    "show_modifiers": true,
-    "show_item_notes": true
-  },
-  "footer": {
-    "show_tax": true,
-    "show_tip": true,
-    "show_subtotal": true,
-    "custom_message": "",
-    "show_grand_total": true,
-    "show_service_fee": true,
-    "total_line_label": "Total",
-    "show_tax_breakdown": true,
-    "show_suggested_tips": false,
-    "suggested_tip_percentages": [
-      0.2,
-      0.15,
-      0.1
-    ]
-  },
-  "global": {
-    "font_family": "sans-serif",
-    "base_font_size": "large",
-    "text_alignment": "left"
-  },
-  "header": {
-    "show_logo": true,
-    "show_time_info": true,
-    "show_order_number": false,
-    "order_number_style": "bold",
-    "show_customer_name": true
-  }
-} as ReceiptStyle;
-
 export interface PrintState {
 
   initialize: (franchiseId?: number) => Promise<void>;
@@ -117,6 +78,8 @@ export interface PrintState {
   disconnectPrinter: (printerId: string) => Promise<void>;
 
   disconnectAllPrinters: () => Promise<void>;
+
+  reconcilePrinters: () => Promise<void>;
 
   updatePrinter: (printerId: string, updates: Partial<PrinterInfo>) => void;
 
@@ -148,10 +111,6 @@ export interface PrintState {
   receiptRef: RefObject<ViewShot> | null;
   receiptReady: boolean;
 
-  receiptStyles: Map<"customer" | "kitchen" | "merchant", ReceiptStyle>;
-  setReceiptStyle: (type: "customer" | "kitchen" | "merchant", style: ReceiptStyle) => void;
-  getReceiptStyle: (type: "customer" | "kitchen" | "merchant") => ReceiptStyle;
-
   isProcessing: boolean;
 
   // already printed order ids
@@ -169,7 +128,7 @@ export interface PrintState {
 
   updateJob: (jobId: string, propertyPath: string[], newVal: unknown) => void;
 
-  requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) => void;
+  requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) => void;
 
 }
 
@@ -185,24 +144,8 @@ const usePrintStore = create<PrintState>()(
       // --- State ---
 
       // initializes star manager
-      initialize: async (franchiseId?: number) => {
+      initialize: async (_franchiseId?: number) => {
         enableMapSet();
-
-
-        // step 1. fetch receipt styles
-        const {
-          customerReceipt,
-          kitchenReceipt,
-          merchantReceipt
-        } = await fetchReceiptStyles(franchiseId);
-
-        // step 2. set receipt styles
-
-        set((state) => {
-          state.receiptStyles.set("customer", customerReceipt);
-          state.receiptStyles.set("kitchen", kitchenReceipt);
-          state.receiptStyles.set("merchant", merchantReceipt);
-        });
 
         const starManager = await createStarManager(get().discoveryTimeout);
         const epsonManager = await createEpsonManager();
@@ -215,7 +158,6 @@ const usePrintStore = create<PrintState>()(
         });
 
         await get().discoverPrinters();
-
       },
 
       printers: new Map<string, Printer>(),
@@ -248,6 +190,15 @@ const usePrintStore = create<PrintState>()(
               : String(result.error);
           state.status = result.success ? "connected" : "error";
           state.error = result.success ? null : storedPrinter.info.error.value;
+
+          if (result.success) {
+            const configKey = `${storedPrinter.provider}:${printerId}`;
+            state.savedPrinterConfigs[configKey] = {
+              ...current(state.savedPrinterConfigs[configKey] ?? {}),
+              wasConnected: true,
+              model: storedPrinter.info.model.value ? String(storedPrinter.info.model.value) : undefined,
+            };
+          }
         });
       },
 
@@ -272,6 +223,13 @@ const usePrintStore = create<PrintState>()(
               ? result.error.message
               : String(result.error);
           state.error = result.success ? state.error : storedPrinter.info.error.value;
+
+          console.log(`[PrinterStore] printer ${result.success ? "disconnected" : "failed to disconnect"}`, {
+            printerId,
+            name: storedPrinter.name,
+            provider: storedPrinter.provider,
+            error: storedPrinter.info.error.value,
+          });
         });
       },
 
@@ -287,6 +245,71 @@ const usePrintStore = create<PrintState>()(
           state.status = "initialized";
           state.error = null;
         });
+      },
+
+      reconcilePrinters: async () => {
+        // Re-discover, then compare discovered set against savedPrinterConfigs.wasConnected.
+        // Auto-connect printers that reappeared; surface an error for ones that vanished.
+        await get().discoverPrinters();
+
+        const { printers, savedPrinterConfigs } = get();
+
+        const knownConnectedKeys = new Set(
+          Object.entries(savedPrinterConfigs)
+            .filter(([, cfg]) => cfg.wasConnected)
+            .map(([key]) => key)
+        );
+
+        const discoveredKeys = new Set(
+          Array.from(printers.values()).map((p) => `${p.provider}:${p.id}`)
+        );
+
+        const reconnectTargets = Array.from(printers.values()).filter((p) => {
+          const key = `${p.provider}:${p.id}`;
+          return knownConnectedKeys.has(key) && !p.info.isConnnected.value;
+        });
+
+        const vanishedKeys = Array.from(knownConnectedKeys).filter((key) => !discoveredKeys.has(key));
+
+        // Fallback: for printers whose key vanished (e.g. Star LAN IP changed), try to match
+        // a newly discovered printer by provider + model. If found, migrate the saved config
+        // to the new key and reconnect. Ambiguous if multiple printers share the same model.
+        const modelFallbackTargets: Printer[] = [];
+        for (const vanishedKey of vanishedKeys) {
+          const cfg = savedPrinterConfigs[vanishedKey];
+          if (!cfg?.model) continue;
+          const [vanishedProvider] = vanishedKey.split(":");
+          const match = Array.from(printers.values()).find(
+            (p) =>
+              p.provider === vanishedProvider &&
+              p.info.model.value === cfg.model &&
+              !discoveredKeys.has(`${p.provider}:${p.id}`) === false && // only newly discovered
+              !knownConnectedKeys.has(`${p.provider}:${p.id}`) &&
+              !p.info.isConnnected.value
+          );
+          if (match) {
+            console.log(`[reconcilePrinters] printer identifier changed — migrating saved config`, {
+              vanishedKey,
+              newKey: `${match.provider}:${match.id}`,
+              model: cfg.model,
+            });
+            set((state) => {
+              state.savedPrinterConfigs[`${match.provider}:${match.id}`] = { ...cfg };
+              delete state.savedPrinterConfigs[vanishedKey];
+            });
+            modelFallbackTargets.push(match);
+          } else {
+            console.error(`[reconcilePrinters] previously connected printer did not appear in discovery — it may have gone offline or changed its identifier`, {
+              key: vanishedKey,
+              model: cfg.model ?? "unknown",
+            });
+          }
+        }
+
+        await Promise.allSettled([
+          ...reconnectTargets.map((p) => get().connectPrinter(p.id)),
+          ...modelFallbackTargets.map((p) => get().connectPrinter(p.id)),
+        ]);
       },
 
       updatePrinter: (printerId: string, updates: Partial<PrinterInfo>) => {
@@ -314,7 +337,12 @@ const usePrintStore = create<PrintState>()(
 
           const configKey = `${printer.provider}:${printer.id}`;
           const { isConnnected: _c, status: _s, error: _e, interfaceType: _i, model: _m, ...configurable } = nextInfo;
-          state.savedPrinterConfigs[configKey] = configurable;
+          const existing = current(state.savedPrinterConfigs[configKey]);
+          state.savedPrinterConfigs[configKey] = {
+            ...configurable,
+            wasConnected: existing?.wasConnected,
+            model: existing?.model,
+          };
         });
       },
 
@@ -322,32 +350,12 @@ const usePrintStore = create<PrintState>()(
 
       discoveredPrinters: { star: [], epson: [] },
 
-      receiptStyles: new Map<"customer" | "kitchen" | "merchant", ReceiptStyle>([
-        ["customer", defaultStyle],
-        ["kitchen", defaultStyle],
-        ["merchant", defaultStyle],
-      ]),
       StarManager: null,
       EpsonManager: null,
 
       discoveryTimeout: 10000,
       status: "uninitialized",
       error: null,
-
-      setReceiptStyle: (type: "customer" | "kitchen" | "merchant", style: ReceiptStyle) => {
-        console.log("function called")
-        set((state) => {
-          state.receiptStyles.set(type, style);
-        });
-      },
-
-      getReceiptStyle: (type: "customer" | "kitchen" | "merchant") => {
-        const style = get().receiptStyles.get(type);
-        if (!style) {
-          throw new Error(`Receipt style for ${type} not found`);
-        }
-        return style;
-      },
 
       currentJob: null,
 
@@ -394,10 +402,7 @@ const usePrintStore = create<PrintState>()(
               const configKey = `${printer.provider}:${printer.id}`;
               const saved = state.savedPrinterConfigs[configKey];
               if (saved) {
-                // current() extracts a plain snapshot — without this, spreading the immer
-                // draft proxy leaves live proxy references in printer.info that become
-                // invalid (Proxy handler is null) once the set() callback returns.
-                printer.info = { ...printer.info, ...current(saved) };
+                printer.info = { ...printer.info, ...current(saved) } as PrinterInfo;
               }
               state.printers.set(printer.id, printer);
             });
@@ -425,7 +430,7 @@ const usePrintStore = create<PrintState>()(
         });
       },
 
-      requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) => {
+      requestPrinterJob: (request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) => {
         get().processor.enqueue(request);
 
       },
@@ -439,13 +444,44 @@ const usePrintStore = create<PrintState>()(
       queueIsProcessing: false,
 
 
-
-
     })),
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 11,
+      version: 13,
+      migrate: (persisted, fromVersion) => {
+        const state = persisted as { savedPrinterConfigs?: Record<string, Record<string, unknown>> };
+        const configs = state.savedPrinterConfigs;
+
+        if (fromVersion < 12 && configs) {
+          for (const key of Object.keys(configs)) {
+            const cfg = configs[key];
+            if (!cfg) continue;
+            const isKitchenPrinter = cfg.isKitchenPrinter as { value?: boolean } | undefined;
+            cfg.receiptType = {
+              name: "receiptType",
+              type: "select",
+              value: (isKitchenPrinter?.value ?? true) ? "kitchen" : "merchant",
+              options: ["kitchen", "merchant", "customer"],
+            };
+            delete cfg.isKitchenPrinter;
+            delete cfg.isRegisterPrinter;
+          }
+        }
+
+        if (fromVersion < 13 && configs) {
+          for (const key of Object.keys(configs)) {
+            const cfg = configs[key];
+            if (!cfg) continue;
+            // Any config that existed before wasConnected was tracked was saved
+            // via updatePrinter, which only runs after a printer was interacted with.
+            // Treat all of them as previously connected.
+            cfg.wasConnected = true;
+          }
+        }
+
+        return persisted as PrintState;
+      },
       partialize: (state) => ({
         savedPrinterConfigs: state.savedPrinterConfigs,
       }),
@@ -455,7 +491,7 @@ const usePrintStore = create<PrintState>()(
 
 // --- Exported hooks and actions ---
 
-export const requestPrintJob = (request: PrintOrderRequest | PrintDrawerReportRequest | PrinterActionRequest) =>
+export const requestPrintJob = (request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) =>
   usePrintStore.getState().requestPrinterJob(request);
 
 export function autoPrintOrder(order: Order) {
@@ -503,6 +539,14 @@ export function printDrawerReport(drawerReport: DrawerReportData) {
       source: "manual",
     }
   )
+}
+
+export function printMonthlyReport(report: MonthlyReportData) {
+  usePrintStore.getState().requestPrinterJob({
+    requestType: "PrintMonthlyReportRequest",
+    report,
+    source: "manual",
+  });
 }
 
 export function openRegister() {

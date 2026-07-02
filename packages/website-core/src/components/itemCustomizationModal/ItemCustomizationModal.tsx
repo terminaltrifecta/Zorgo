@@ -142,7 +142,7 @@ export function ItemCustomizationModal({
 		discountedCurrentPrice,
 	} = useItemCustomization({
 		variant: isOpen && selectedVariant !== null ? selectedVariant : null,
-		menuItem: item,
+		menuItem: isOpen ? item : undefined,
 		onSubmit: onAddToCart,
 	});
 

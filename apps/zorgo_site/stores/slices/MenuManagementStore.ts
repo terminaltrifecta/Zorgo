@@ -38,7 +38,10 @@ interface MenuManagementState {
   // creates a base item with no children
 
   // did you know that there is an Omit type that lets you type something without a certain property?
-  createBaseItem: (baseItem: Omit<MenuItem, "base_item_id">) => Promise<void>;
+  // resolves with the created item (so callers can attach children) or null on failure
+  createBaseItem: (
+    baseItem: Omit<MenuItem, "base_item_id">,
+  ) => Promise<MenuItem | null>;
   updateBaseItem: (baseItem: MenuItem) => Promise<void>;
 
   // deletes base item and ALL children
@@ -226,6 +229,8 @@ const MenuManagementStore = create<MenuManagementState>()(
         .select()
         .single();
 
+      let created: MenuItem | null = null;
+
       get().wasCallSuccessful(
         "createBaseItem",
         () => {
@@ -234,6 +239,7 @@ const MenuManagementStore = create<MenuManagementState>()(
             variants: [],
           };
           MenuStore.getState().addItem(newItem);
+          created = newItem;
 
           if (baseItem.variants.length > 0) {
             baseItem.variants.forEach((variant: ItemVariant) => {
@@ -245,6 +251,8 @@ const MenuManagementStore = create<MenuManagementState>()(
         baseItemError,
         baseItemData,
       );
+
+      return created;
     },
 
     updateBaseItem: async (baseItem: MenuItem) => {
@@ -733,6 +741,20 @@ const MenuManagementStore = create<MenuManagementState>()(
         if (error) {
           console.error("[MENU MANAGEMENT] Failed to sync item_components:", error);
           return;
+        }
+
+        // Persist measurement metadata on the component records
+        for (const c of components) {
+          if (c.measurement_type !== undefined) {
+            await supabase
+              .from("components")
+              .update({
+                measurement_type: c.measurement_type,
+                display_unit: c.display_unit ?? null,
+                serving_weight: c.serving_weight ?? null,
+              })
+              .eq("id", c.id);
+          }
         }
       }
 

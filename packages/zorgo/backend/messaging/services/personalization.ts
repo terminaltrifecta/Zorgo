@@ -3,9 +3,7 @@ import { parse, addDays } from "date-fns";
 import type { Promotion, Order } from "../../../universal";
 import { Platforms } from "../../../universal/interfaces";
 import {
-	calculatePromoDiscount,
-	calculateOrderSubtotal,
-	calculateDisplayTotalBeforeTip,
+	calculateCharges,
 	getBestPromoDiscount,
 } from "../../../universal/utils/priceUtils";
 import {
@@ -90,17 +88,7 @@ export async function getPersonalizedContent(params: {
 		if (promo && lastOrder) {
 			const fullOrder = await getOrder(lastOrder.order_id, supabase);
 			if (fullOrder) {
-				const subtotalCents = calculateOrderSubtotal({ order: fullOrder });
-
-				const discountCents = calculatePromoDiscount(
-					promo,
-					fullOrder,
-					new Date(),
-				);
-				const totalCents = calculateDisplayTotalBeforeTip(
-					subtotalCents,
-					discountCents,
-				);
+				const { total: totalCents } = calculateCharges(fullOrder, promo);
 				const totalStr = `$${(totalCents / 100).toFixed(2)}`;
 
 				text = `${franchiseName}: We miss you! Use this link to get your typical order for only ${totalStr}!`;

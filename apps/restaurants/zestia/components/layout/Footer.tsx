@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Button from "../Button"
+import { Heart } from 'lucide-react'
 
 const navLinkClass = "text-zestia-red-500 h-[5vh] content-center text-lg block w-full text-center font-bold tracking-wide hover:text-zestia-red-600 transition-colors"
 
@@ -150,16 +151,14 @@ export default function Footer() {
 
             <hr className="border-t border-zestia-red-500 mx-5 py-[3vh]" />
 
-            {/* Divider + copyright */}
             <div className="w-full h-[15vh] mx-auto px-5  flex ">
                 <p className="text-[#D91418] text-s  md:text-left  w-fit">
                     Copyright &copy; 2026 Zestia. All Rights Reserved.
                     <br />
-                    Made with Magic by{' '}
+                    Made with &lt;3 by{' '}
                     <a href="https://zorgotech.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-zestia-red-600">
-                        Zorgo LLC.
+                        Zorgo Inc.
                     </a>{' '}
-                    Design by Modish Creative Co.
                 </p>
             </div>
         </footer>

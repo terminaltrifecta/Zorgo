@@ -7,14 +7,13 @@ import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import { openConfirmationModal } from "../components/ModalMounter";
 import useCashStore from "@zorgo/native/store/CashStore";
-import useSessionStore from "@zorgo/native/store/SessionStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
 import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 import { openRegister, printCustomerBill } from "@zorgo/native/store/PrinterStore";
-import { API_BASE_URL } from "@zorgo/universal/constants";
 import { calculateCharges } from "@zorgo/universal/utils/priceUtils";
 import { withRetry } from "@zorgo/universal/utils/misc";
+import { apiFetch } from "@zorgo/universal/utils/api";
 
 export type PaymentStep =
 	| { step: "main" }
@@ -223,10 +222,8 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		// Capture orderId before potential unmount (navigateHome replaces the screen)
 		const capturedOrderId = orderId;
 		void withRetry(async () => {
-			const headers = await useSessionStore.getState().getAuthHeaders();
-			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
+			const res = await apiFetch(`/cash-charge`, {
 				method: "POST",
-				headers,
 				body: JSON.stringify({
 					orderId: capturedOrderId,
 					amount: chargeAmount,
@@ -333,19 +330,25 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		}
 	};
 
-	const payLater = async () => {
-		if (orderId !== null) {
-			const { STAGING } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
-			if (order?.order_status === STAGING || order?.order_status === undefined) {
-				try {
-					await useOrderStore.getState().confirmStagingOrder(orderId);
-				} catch {
-					// confirm failed — order remains staging; still navigate home
-				}
-			}
-		}
+	const payLater = () => {
+		const capturedOrderId = orderId;
 		useCartStore.getState().resetOrder();
 		router.replace("/");
+
+		if (capturedOrderId !== null) {
+			const { STAGING } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
+			if (order?.order_status === STAGING || order?.order_status === undefined) {
+				void withRetry(() =>
+					useOrderStore.getState().confirmStagingOrder(capturedOrderId),
+				).catch((err) => {
+					console.error("Pay-later order confirmation failed after retries:", err);
+					Alert.alert(
+						"Order may not have saved",
+						`Order #${capturedOrderId} could not be confirmed. Please verify manually.`,
+					);
+				});
+			}
+		}
 	};
 
 	const printBill = () => {

@@ -29,7 +29,7 @@ export default function GetStartedButton({ className }: Props) {
                     signInWithGoogle();
                     return;
                 }
-                router.push("/dashboard");
+                router.push("/franchises");
             }}
             className={cn(
                 "bg-white w-full text-md text-primaryBg font-semibold px-8 py-3 rounded-full hover:opacity-80 hover:translate-y-[-2px] transition-all duration-200 md:text-xl md:w-fit",

@@ -1,6 +1,7 @@
 export * from "./priceUtils";
-export * from "./supabase";
-
+export { formatPrice, formatPhone } from "./receiptUtils";
+export { supabase } from "./supabase";
+export * from "./cateringUtils";
 export * from "./orderUtils";
 export * from "./orderPaymentUtils";
 export * from "./ordersTimeRange";
@@ -16,7 +17,7 @@ export {
 	type DeviceActivationStatus,
 	type DeviceActivationState,
 	type DeviceCredentialsResponse,
-} from "./deviceAuth";
+} from "./authUtils";
 export {
 	createDeviceAuthStorage,
 	type SecureStorage,
@@ -25,6 +26,8 @@ export {
 export {
 	fitPromosToMenu,
 	getMenu,
+	getComponents,
+	getCateringBaseItemIds,
 	getMenuExclusions,
 	getBaseItemFromVariant,
 	type Menu,
@@ -91,6 +94,7 @@ export {
 } from "./tableLayout";
 
 export * from "./visibilityConditions";
+export * from "./haptics";
 export * from "./customerUtils";
 export * from "./locationUtils";
 export * from "./deviceSettingsUtils";

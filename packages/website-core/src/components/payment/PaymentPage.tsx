@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, type ReactNode } from "react";
+import { twMerge } from "tailwind-merge";
 import { Elements } from "@stripe/react-stripe-js";
 import {
 	CheckoutToneProvider,
@@ -9,16 +10,18 @@ import {
 import type { CheckoutTone } from "../checkout/checkoutToneStyles";
 import { usePayment } from "../../hooks/usePayment";
 import { PaymentForm } from "./PaymentForm";
-import { CartStore, LocationStore } from "@zorgo/universal/store";
+import { CartStore, LocationStore, PaymentStore } from "@zorgo/universal/store";
 
 export interface PaymentPageProps {
 	/** Optional sidebar content (e.g. image, promo) shown next to the form on large screens */
 	children?: ReactNode;
 	/** Default `light` preserves existing styling for other sites. */
 	tone?: CheckoutTone;
+	/** When true, renders children before PaymentForm in DOM order (first on mobile stack, left column on desktop). */
+	reverseOrder?: boolean;
 }
 
-function PaymentPageContent({ children }: { children?: ReactNode }) {
+function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; reverseOrder?: boolean }) {
 	const t = useCheckoutToneStyles();
 	const {
 		clientSecret,
@@ -30,20 +33,31 @@ function PaymentPageContent({ children }: { children?: ReactNode }) {
 		startCheckout,
 	} = usePayment();
 
-	useEffect(() => {
-		const workingOrder = CartStore.getState().workingOrder;
-		const location = LocationStore.getState().selectedLocation;
+	// Reactive so the effect re-fires if location/items arrive after mount (async initialize race)
+	const selectedLocation = LocationStore((s) => s.selectedLocation);
+	const hasItems = CartStore((s) => s.workingOrder.items.length > 0);
 
-		if (
-			workingOrder.items.length > 0 &&
-			location &&
-			!clientSecret &&
-			!isLoading &&
-			!error
-		) {
+	useEffect(() => {
+		PaymentStore.getState().reset();
+	}, []);
+
+	useEffect(() => {
+		if (hasItems && selectedLocation && !clientSecret && !isLoading && !error) {
 			startCheckout();
 		}
-	}, [clientSecret, isLoading, error, startCheckout]);
+	}, [hasItems, selectedLocation, clientSecret, isLoading, error, startCheckout]);
+
+
+
+	if (!hasItems && !isLoading && !clientSecret) {
+		return (
+			<div className={t.paymentShell}>
+				<div className={t.paymentMessageError}>
+					Payment session expired. Please restart your order.
+				</div>
+			</div>
+		);
+	}
 
 	if (isLoading) {
 		return (
@@ -69,23 +83,34 @@ function PaymentPageContent({ children }: { children?: ReactNode }) {
 		);
 	}
 
+	const hasChildren = children != null;
 	return (
 		<div className={t.paymentShell}>
-			<div className={t.paymentGrid}>
-				<Elements stripe={stripe} options={elementOptions}>
-					<PaymentForm />
-				</Elements>
-				{children != null && <div className="flex flex-col">{children}</div>}
-			</div>
+			{hasChildren ? (
+				<div className={twMerge(t.paymentGrid, reverseOrder && "flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6")}>
+					<div className="h-full">
+						<Elements stripe={stripe} options={elementOptions}>
+							<PaymentForm />
+						</Elements>
+					</div>
+					<div className={twMerge("flex flex-col h-full", reverseOrder && "order-first")}>{children}</div>
+				</div>
+			) : (
+				<div className="w-full max-w-xl">
+					<Elements stripe={stripe} options={elementOptions}>
+						<PaymentForm />
+					</Elements>
+				</div>
+			)}
 		</div>
 	);
 }
 
-export function PaymentPage({ children, tone = "light" }: PaymentPageProps) {
+export function PaymentPage({ children, tone = "light", reverseOrder }: PaymentPageProps) {
 	const isDark = tone === "dark";
 	return (
 		<CheckoutToneProvider isDark={isDark}>
-			<PaymentPageContent children={children} />
+			<PaymentPageContent reverseOrder={reverseOrder}>{children}</PaymentPageContent>
 		</CheckoutToneProvider>
 	);
 }

@@ -1,13 +1,9 @@
-// /menu/[slug]/page.tsx
 import { items } from "@/lib/menu"
-import { notFound } from "next/navigation"
+import { notFound } from "next/navigation";
 import type { Metadata } from "next"
-import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs"
-import Image from "next/image"
+import { menuItemNameToSlug } from "@zorgo"
+import Image from "next/image";
 import Button from "@/components/Button"
-import { getDominantColor } from "@/app/utils/getDomColor"
-
-
 
 type MenuItem = {
     name: string
@@ -22,8 +18,6 @@ function getAllItems(): MenuItem[] {
         (i): i is MenuItem => "name" in i && typeof i.name === "string"
     )
 }
-
-
 
 export function generateStaticParams() {
     return getAllItems().map((item) => ({
@@ -96,5 +90,5 @@ export default async function MenuItemPage({
                 </div>
             </div>
         </main >
-    )
+    );
 }

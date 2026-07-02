@@ -1,35 +1,8 @@
-import { API_BASE_URL } from "../constants";
-import { supabase } from "./supabase";
-
 /** Format phone for Stripe billing details: +1 for US 10-digit, + prefix for 11-digit */
 export function formatPhoneForStripe(phone: string): string {
 	const p = (phone || "").replace(/\D/g, "");
 	if (p.length === 11) return `+${p}`;
 	return `+1${p}`;
-}
-
-/** Get auth headers with JWT token for API calls */
-export async function getAuthHeaders(): Promise<Record<string, string>> {
-	const { data } = await supabase.auth.getSession();
-	return {
-		"Content-Type": "application/json",
-		...(data.session && {
-			Authorization: `Bearer ${data.session.access_token}`,
-		}),
-	};
-}
-
-/**
- * Authenticated fetch wrapper for the Zorgo API.
- * Injects the Supabase JWT as a Bearer token. Content-Type and body are
- * the caller's responsibility — this wrapper only handles auth.
- */
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-	const headers = await getAuthHeaders();
-	return fetch(`${API_BASE_URL}${path}`, {
-		...init,
-		headers: { ...headers, ...(init.headers as Record<string, string>) },
-	});
 }
 
 export function getStorage() {
@@ -91,7 +64,21 @@ export function csvFormat(array: any[]): string {
 export function valueToColor(value: number): string {
 	return `hsl(${value * 1.2}deg, 75%, 55%)`;
 }
-const _RANDOM_COLOR_PALETTE = ['#0097a7', '#c0392b', '#2e7d32', '#d35400', '#7b1fa2', '#1565c0'] as const;
+
+const _RANDOM_COLOR_PALETTE = [
+	'#ef4444', // red
+	'#3b82f6', // blue
+	'#22c55e', // green
+	'#eab308', // yellow
+	'#a855f7', // purple
+	'#ec4899', // pink
+	'#6366f1', // indigo
+	'#14b8a6', // teal
+	'#f97316', // orange
+	'#06b6d4', // cyan
+	'#84cc16', // lime
+	'#f43f5e', // rose
+] as const;
 
 /**
  * Deterministically picks a display color from a fixed palette based on any input string.
@@ -107,5 +94,5 @@ export function getRandomColor(str: string): string {
 	// Use bitwise absolute value to handle negative hash results smoothly
 	const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
 
-	return _RANDOM_COLOR_PALETTE[index];
+	return _RANDOM_COLOR_PALETTE[index] as string;
 }

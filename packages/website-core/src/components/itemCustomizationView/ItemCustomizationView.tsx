@@ -83,7 +83,7 @@ function NumberInput({
 
 export type ItemCustomizationTone = "light" | "dark";
 
-interface ItemCustomizationViewProps {
+export interface ItemCustomizationViewProps {
 	item?: MenuItem | null | undefined;
 	itemId?: string | number;
 	/** Dark diner styling (portable hex + CSS variables). Default keeps the original light UI. */

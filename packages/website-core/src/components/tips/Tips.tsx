@@ -1,16 +1,22 @@
 "use client";
 
-import { useCart } from "../../hooks/useCart";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CartStore } from "@zorgo/universal/store";
+import { calculateCharges } from "@zorgo/universal/utils/priceUtils";
 import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 
 const TIP_PRESETS = [10, 18, 20] as const;
 
 export default function Tips() {
 	const t = useCheckoutToneStyles();
-	const { total, tip: tipCentsFromStore } = useCart();
+	const workingOrder = CartStore((s) => s.workingOrder);
+	const selectedPromotion = CartStore((s) => s.selectedPromotion);
+	const tipCentsFromStore = CartStore((s) => s.selectedTip);
 	const setTip = CartStore((s) => s.setTip);
+	const total = useMemo(
+		() => calculateCharges(workingOrder, selectedPromotion ?? undefined).total,
+		[workingOrder, selectedPromotion],
+	);
 	const [selectedTip, setSelectedTip] = useState<number | "custom" | null>(
 		null,
 	);

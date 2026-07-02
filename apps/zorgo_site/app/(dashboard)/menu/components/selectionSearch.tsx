@@ -8,7 +8,7 @@ import {
 	ComboboxOption,
 	ComboboxOptions,
 } from "@headlessui/react";
-import { Check, Search } from "lucide-react";
+import { Check, Loader2, Plus, Search } from "lucide-react";
 import type { MenuItem, Component, RuleItem, RuleComponent } from "@zorgo";
 import { MenuStore, InventoryStore } from "@zorgo";
 import { twMerge } from "tailwind-merge";
@@ -20,16 +20,22 @@ interface SelectionSearchProps {
 	) => void;
 }
 
+type CreateOption = { _create: true; name: string };
+type ComboOption = { id: number; name: string } | CreateOption;
+
+function isCreateOption(o: ComboOption): o is CreateOption {
+	return "_create" in o;
+}
+
 export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 	const items = MenuStore((state) => state.items);
 	const components = InventoryStore((state) => state.components);
+	const componentTypes = InventoryStore((state) => state.componentTypes);
 
-	const [selectionType, setSelectionType] = useState<"item" | "component">(
-		"item"
-	);
+	const [selectionType, setSelectionType] = useState<"item" | "component">("item");
 	const [query, setQuery] = useState("");
+	const [creating, setCreating] = useState(false);
 
-	// Flatten menu items to get all variants for the combobox
 	const itemOptions = useMemo(() => {
 		const options: { id: number; name: string }[] = [];
 		items.forEach((menuItem: MenuItem) => {
@@ -43,10 +49,9 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 		return options;
 	}, [items]);
 
-	// Current options based on selection type
-	const currentOptions = selectionType === "item" ? itemOptions : components;
+	const currentOptions: { id: number; name: string }[] =
+		selectionType === "item" ? itemOptions : components;
 
-	// Filtered options based on search query
 	const filteredOptions =
 		query === ""
 			? currentOptions
@@ -54,33 +59,48 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 					option.name.toLowerCase().includes(query.toLowerCase())
 				);
 
-	// Handle selection
-	const handleSelect = (option: { id: number; name: string } | null) => {
+	const showCreate =
+		selectionType === "component" &&
+		query.trim().length > 0 &&
+		filteredOptions.length === 0;
+
+	const handleSelect = async (option: ComboOption | null) => {
 		if (!option) return;
 
-		if (selectionType === "item") {
-			const ruleItem: RuleItem = {
-				item_id: option.id,
-				name: option.name,
-				quantity: 1,
-				upcharge_price: 0,
-			};
-			onSelect(ruleItem, "item");
-		} else {
-			const ruleComponent: RuleComponent = {
-				component_id: option.id,
-				name: option.name,
-				quantity: 1,
-				upcharge_price: 0,
-			};
-			onSelect(ruleComponent, "component");
+		if (isCreateOption(option)) {
+			setCreating(true);
+			try {
+				const newComponent = await InventoryStore.getState().addComponent({
+					id: 0,
+					name: option.name,
+					component_type_id: componentTypes[0]?.id ?? 0,
+				});
+				if (!newComponent) return;
+				onSelect(
+					{ component_id: newComponent.id, name: newComponent.name, quantity: 1, upcharge_price: 0 } satisfies RuleComponent,
+					"component",
+				);
+			} finally {
+				setCreating(false);
+				setQuery("");
+			}
+			return;
 		}
 
-		// Clear query after selection
+		if (selectionType === "item") {
+			onSelect(
+				{ item_id: option.id, name: option.name, quantity: 1, upcharge_price: 0 } satisfies RuleItem,
+				"item",
+			);
+		} else {
+			onSelect(
+				{ component_id: option.id, name: option.name, quantity: 1, upcharge_price: 0 } satisfies RuleComponent,
+				"component",
+			);
+		}
 		setQuery("");
 	};
 
-	// Reset query when type changes
 	const handleTypeChange = (type: "item" | "component") => {
 		setSelectionType(type);
 		setQuery("");
@@ -88,7 +108,7 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 
 	return (
 		<div className="grid gap-4">
-			{/* Toggle Buttons */}
+			{/* Toggle */}
 			<div className="flex gap-2 rounded-full bg-lighterBg/60 p-2">
 				<Button
 					onClick={() => handleTypeChange("item")}
@@ -114,17 +134,26 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 				</Button>
 			</div>
 
-			{/* Search Combobox */}
+			{/* Combobox */}
 			<Combobox
 				value={null}
 				onChange={handleSelect}
 				onClose={() => setQuery("")}
+				disabled={creating}
 			>
 				<div className="relative">
-					<Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/40 z-10" />
+					{creating ? (
+						<Loader2 className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/40 z-10 animate-spin" />
+					) : (
+						<Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/40 z-10" />
+					)}
 					<ComboboxInput
-						className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 pl-12 shadow-sm text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
-						placeholder={`Search ${selectionType === "item" ? "items" : "components"} to add...`}
+						className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 pl-12 shadow-sm text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:opacity-50"
+						placeholder={
+							creating
+								? "Creating…"
+								: `Search ${selectionType === "item" ? "items" : "components"} to add...`
+						}
 						onChange={(e) => setQuery(e.target.value)}
 						displayValue={() => query}
 					/>
@@ -133,24 +162,37 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 					anchor="bottom start"
 					className="max-h-60 w-[var(--input-width)] overflow-auto rounded-xl bg-primaryBg border-2 border-faintWhite shadow-xl z-[9999] mt-2 [--anchor-gap:8px] text-white"
 				>
-					{filteredOptions.length === 0 && query !== "" ? (
-						<div className="p-4 text-white/60">No results found</div>
-					) : filteredOptions.length === 0 && query === "" ? (
+					{filteredOptions.length === 0 && !showCreate && (
 						<div className="p-4 text-white/60">
-							Start typing to search{" "}
-							{selectionType === "item" ? "items" : "components"}...
+							{query === ""
+								? `Start typing to search ${selectionType === "item" ? "items" : "components"}...`
+								: "No results found"}
 						</div>
-					) : (
-						filteredOptions.map((option) => (
-							<ComboboxOption
-								key={option.id}
-								value={option}
-								className="group flex items-center gap-2 p-4 cursor-pointer data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70"
-							>
-								<Check className="h-5 w-5 text-white invisible group-data-[selected]:visible" />
-								<span className="text-white/90">{option.name}</span>
-							</ComboboxOption>
-						))
+					)}
+
+					{filteredOptions.map((option) => (
+						<ComboboxOption
+							key={option.id}
+							value={option}
+							className="group flex items-center gap-2 p-4 cursor-pointer data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70"
+						>
+							<Check className="h-5 w-5 text-white invisible group-data-[selected]:visible" />
+							<span className="text-white/90">{option.name}</span>
+						</ComboboxOption>
+					))}
+
+					{showCreate && (
+						<ComboboxOption
+							value={{ _create: true, name: query.trim() } satisfies CreateOption}
+							className="flex items-center gap-3 p-4 cursor-pointer data-[focus]:bg-lighterBg/70 border-t border-white/10"
+						>
+							<Plus className="h-4 w-4 text-white/60 shrink-0" />
+							<span className="text-white/90">
+								Create &ldquo;
+								<span className="font-semibold">{query.trim()}</span>
+								&rdquo; component
+							</span>
+						</ComboboxOption>
 					)}
 				</ComboboxOptions>
 			</Combobox>

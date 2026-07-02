@@ -1,3 +1,5 @@
+// !!! TODO: ZOR-272
+
 export interface FoodTruckInfo {
     meta: {
         serviceFee: number; // percent of subtotal
@@ -18,6 +20,7 @@ export interface FoodTruckInfo {
     }[];
     addOns: {
         item: string;
+        description: string;
         pricePerPerson: number;
     }[];
 }
@@ -104,21 +107,31 @@ export const foodTruckInfo: FoodTruckInfo = {
     ],
     addOns: [
         {
-            item: "Greek Fries (feta, olive oil & oregano)",
+            item: "Greek Fries",
+            description: "A side of golden french fries, topped with imported feta cheese, extra virgin olive oil, and oregano.",
             pricePerPerson: 200,
         },
         {
             item: "Bottled Water or Soda",
+            description: "Gotta wash down your gyro! Choice of bottled water or one of our canned sodas.",
             pricePerPerson: 250,
         },
         {
             item: "Hummus + Side of Pita Chips",
+            description: "A side of golden crispy pita chips paired with creamy hummus.",
             pricePerPerson: 300,
         },
         {
             item: "Greek Salad",
+            description: "A side of our delicious Greek Salad made with Romaine lettuce, topped with Tomatoes, Red Onions, Chickpeas, Olives, Feta, and Greek Dressing.",
             pricePerPerson: 300,
         },
+        {
+            item: "Bowls",
+            description: "Rice Pilaf, topped with your choice of Lamb, Chicken or Falafel, Cabbage, Chickpeas, YCG, Tomato, Red Onions, Feta and Freaky Greeky (Spicy Mayo) sauce.",
+            pricePerPerson: 300
+
+        }
 
     ]
 };

@@ -14,7 +14,3 @@ NEXT_PUBLIC_BASE_URL = "https://zorgotech.com"
 
 [observability]
 enabled = true
-
-[build]
-command = "npx opennextjs-cloudflare@latest"
-cwd = "apps/zorgo_site"

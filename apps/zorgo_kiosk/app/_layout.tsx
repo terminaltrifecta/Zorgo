@@ -1,5 +1,9 @@
 import "../global.css";
 import { Stack } from "expo-router";
+import { registerTokenProvider } from "@zorgo/universal/utils/api";
+import { DeviceStore } from "@zorgo/native/store";
+
+registerTokenProvider(() => DeviceStore.getState().getToken());
 import React, { useEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 import MenuStore from "@zorgo/universal/store/MenuStore";

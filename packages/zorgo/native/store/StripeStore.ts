@@ -20,7 +20,7 @@ import {
 import { TerminalInstance } from "../utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getAuthHeaders } from "../../universal/utils/misc";
+import { apiFetch } from "../../universal/utils/api";
 import { supabase } from "../utils/supabase";
 import LogStore from "../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
@@ -508,10 +508,8 @@ const useStripeStore = create<StripeStore>()(
 				}
 
 				try {
-					const headers = await getAuthHeaders();
-					await fetch(`${API_BASE_URL}/pos-payment-failures`, {
+					await apiFetch(`/pos-payment-failures`, {
 						method: "POST",
-						headers,
 						body: JSON.stringify(details),
 					});
 				} catch (reportError) {
@@ -1495,10 +1493,8 @@ const useStripeStore = create<StripeStore>()(
 						console.log(`${API_BASE_URL}/create-order`);
 					}
 
-					const headers = await getAuthHeaders();
-					const response = await fetch(`${API_BASE_URL}/create-order`, {
+					const response = await apiFetch(`/create-order`, {
 						method: "POST",
-						headers,
 						body: JSON.stringify({ order }),
 					});
 
@@ -1536,7 +1532,6 @@ const useStripeStore = create<StripeStore>()(
 						console.log(`${API_BASE_URL}/create-payment-intent`);
 					}
 
-					const headers = await getAuthHeaders();
 					const body: Record<string, unknown> = {
 						orderId,
 						tipAmount: tipAmount || 0,
@@ -1544,11 +1539,10 @@ const useStripeStore = create<StripeStore>()(
 					if (paymentAmountCents != null) {
 						body.amount = paymentAmountCents;
 					}
-					const response = await fetch(
-						`${API_BASE_URL}/create-payment-intent`,
+					const response = await apiFetch(
+						`/create-payment-intent`,
 						{
 							method: "POST",
-							headers,
 							body: JSON.stringify(body),
 						},
 					);
@@ -2224,10 +2218,8 @@ const useStripeStore = create<StripeStore>()(
 						);
 					}
 
-					const headers = await getAuthHeaders();
-					const response = await fetch(`${API_BASE_URL}/connection-token`, {
+					const response = await apiFetch(`/connection-token`, {
 						method: "POST",
-						headers,
 						body: JSON.stringify({
 							locationId: locationId,
 						}),
@@ -2341,7 +2333,28 @@ const useStripeStore = create<StripeStore>()(
 
 			onAvailableUpdate: (update: Reader.SoftwareUpdate) => {
 				set({ lastEvent: "onAvailableUpdate" });
-				//   set({ update });
+				const isRequired =
+					update.requiredAt != null &&
+					update.requiredAt < new Date().toISOString();
+				if (!isRequired) return;
+				recordReaderDiagnostic(
+					"warn",
+					"required_update_detected_while_connected",
+					"Required update detected on already-connected reader",
+					{ requiredAt: update.requiredAt ?? null },
+				);
+				if (get().isCollecting) {
+					// Defer — a payment is in flight. updateRequired flag lets the UI surface this.
+					set({ updateRequired: true });
+					recordReaderDiagnostic(
+						"warn",
+						"required_update_deferred",
+						"Payment in progress — deferring required reader update",
+					);
+					return;
+				}
+				if (!activeTerminal) return;
+				void get().updateReader(activeTerminal);
 			},
 
 			onUpdateProgress: (progress) => {
@@ -2350,8 +2363,10 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			onDidFinishInstallingUpdate: (error: any) => {
-				set({ lastEvent: "onDidFinishInstallingUpdate" });
-				set({ updateProgress: null, updateRequired: false });
+				set({ lastEvent: "onDidFinishInstallingUpdate", updateProgress: null, updateRequired: false });
+				if (!error && activeTerminal) {
+					scheduleReaderRecovery(activeTerminal, "update-finished", DISCONNECT_RECOVERY_DELAY_MS);
+				}
 			},
 
 			onDidStartInstallingUpdate: (update: Reader.SoftwareUpdate) => {
