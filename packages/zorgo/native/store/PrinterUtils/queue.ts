@@ -276,12 +276,10 @@ export class PrintProcessor {
       }
     }
 
-    PrinterStore.setState((state) => {
-      if (state.currentJobId === jobId) {
-        state.currentJobId = null;
-      }
-      state.isProcessing = false;
-    });
+    PrinterStore.setState((state) => ({
+      currentJobId: state.currentJobId === jobId ? null : state.currentJobId,
+      isProcessing: false,
+    }));
 
     void this.processNext();
   }
@@ -371,18 +369,13 @@ export class PrintProcessor {
 
     if (!nextJob) {
       console.log("[print-queue] processNext found no pending job");
-      PrinterStore.setState((state) => {
-        state.isProcessing = false;
-      });
+      PrinterStore.setState({ isProcessing: false });
       return;
     }
 
 
     // what the receipt renders is determined by the current job in the receipt store.
-    PrinterStore.setState((state) => {
-      state.currentJobId = nextJob.id;
-      state.isProcessing = true;
-    });
+    PrinterStore.setState({ currentJobId: nextJob.id, isProcessing: true });
 
 
     try {

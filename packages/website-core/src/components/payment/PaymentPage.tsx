@@ -11,6 +11,7 @@ import type { CheckoutTone } from "../checkout/checkoutToneStyles";
 import { usePayment } from "../../hooks/usePayment";
 import { PaymentForm } from "./PaymentForm";
 import { CartStore, LocationStore, PaymentStore } from "@zorgo/universal/store";
+import { logPaymentServerEvent } from "../../utils/paymentServerLog";
 
 export interface PaymentPageProps {
 	/** Optional sidebar content (e.g. image, promo) shown next to the form on large screens */
@@ -25,6 +26,7 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 	const t = useCheckoutToneStyles();
 	const {
 		clientSecret,
+		intentType,
 		stripe,
 		elementOptions,
 		isLoading,
@@ -33,24 +35,56 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 		startCheckout,
 	} = usePayment();
 
+	// Reactive so the effect re-fires if location/items arrive after mount (async initialize race)
+	const selectedLocation = LocationStore((s) => s.selectedLocation);
+	const hasItems = CartStore((s) => s.workingOrder.items.length > 0);
+
 	useEffect(() => {
 		PaymentStore.getState().reset();
 	}, []);
 
 	useEffect(() => {
-		const workingOrder = CartStore.getState().workingOrder;
-		const location = LocationStore.getState().selectedLocation;
-
-		if (
-			workingOrder.items.length > 0 &&
-			location &&
-			!clientSecret &&
-			!isLoading &&
-			!error
-		) {
+		if (hasItems && selectedLocation && !clientSecret && !isLoading && !error) {
+			logPaymentServerEvent("checkout_start_triggered", { locationId: selectedLocation.location_id });
 			startCheckout();
 		}
-	}, [clientSecret, isLoading, error, startCheckout]);
+	}, [hasItems, selectedLocation, clientSecret, isLoading, error, startCheckout]);
+
+	// One log per branch below, mirroring the render outcome so Cloudflare logs match what the user saw.
+	useEffect(() => {
+		if (!hasItems && !isLoading && !clientSecret) {
+			logPaymentServerEvent("session_expired", { hasItems, hasLocation: !!selectedLocation });
+			return;
+		}
+		if (isLoading) {
+			logPaymentServerEvent("loading");
+			return;
+		}
+		if (error) {
+			logPaymentServerEvent("checkout_error", { error });
+			return;
+		}
+		if (!isReady || !clientSecret || !elementOptions || !stripe) {
+			logPaymentServerEvent("setup_incomplete", {
+				isReady,
+				hasClientSecret: !!clientSecret,
+				hasElementOptions: !!elementOptions,
+				hasStripe: !!stripe,
+			});
+			return;
+		}
+		logPaymentServerEvent("ready", { intentType });
+	}, [hasItems, selectedLocation, isLoading, error, isReady, clientSecret, elementOptions, stripe, intentType]);
+
+	if (!hasItems && !isLoading && !clientSecret) {
+		return (
+			<div className={t.paymentShell}>
+				<div className={t.paymentMessageError}>
+					Payment session expired. Please restart your order.
+				</div>
+			</div>
+		);
+	}
 
 	if (isLoading) {
 		return (
@@ -81,12 +115,12 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 		<div className={t.paymentShell}>
 			{hasChildren ? (
 				<div className={twMerge(t.paymentGrid, reverseOrder && "flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:gap-6")}>
-					<div className="h-full">
+					<div>
 						<Elements stripe={stripe} options={elementOptions}>
 							<PaymentForm />
 						</Elements>
 					</div>
-					<div className={twMerge("flex flex-col h-full", reverseOrder && "order-first")}>{children}</div>
+					<div className={twMerge("flex flex-col", reverseOrder && "order-first lg:sticky lg:top-[12vh] lg:self-start")}>{children}</div>
 				</div>
 			) : (
 				<div className="w-full max-w-xl">

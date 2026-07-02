@@ -288,7 +288,7 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 		tipBtnOff:
 			"flex items-center justify-between rounded-xl px-6 py-2 border-2 border-gray-200 bg-gray-100 text-gray-700 hover:border-gray-300",
 		tipCustomInput: "w-16 bg-transparent text-center text-sm outline-none",
-		paymentShell: "flex justify-center bg-white min-h-[70dvh] p-4",
+		paymentShell: "flex justify-center bg-white p-4",
 		paymentMessage: "w-full min-h-24 h-[25dvh] text-2xl flex justify-center items-center",
 		paymentMessageError:
 			"w-full min-h-24 h-[25dvh] text-2xl flex justify-center items-center text-red-500",

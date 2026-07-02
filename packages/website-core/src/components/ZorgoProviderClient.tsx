@@ -12,6 +12,7 @@ import {
   PromotionStore,
   Platforms,
   calculatePromoDiscount,
+  enableCartPersistence,
 } from "@zorgo/universal";
 import { registerTokenProvider } from "@zorgo/universal/utils/api";
 import type { Promotion } from "@zorgo/universal/interfaces";
@@ -38,6 +39,7 @@ export default function ZorgoProviderClient({
   const [pendingPromo, setPendingPromo] = useState<Promotion | null>(null);
 
   useEffect(() => {
+    enableCartPersistence(); // persist cart for only web orders so page change doesnt clear
     CartStore.getState().setOnBestPromoChange((promo) => setPendingPromo(promo));
     CartStore.setState((state) => {
       state.workingOrder.method_id = 2;
@@ -111,13 +113,13 @@ export default function ZorgoProviderClient({
         callout={
           pendingPromo
             ? (() => {
-                const savings = calculatePromoDiscount(
-                  pendingPromo,
-                  CartStore.getState().workingOrder,
-                  new Date(),
-                );
-                return savings > 0 ? `Save $${(savings / 100).toFixed(2)}` : undefined;
-              })()
+              const savings = calculatePromoDiscount(
+                pendingPromo,
+                CartStore.getState().workingOrder,
+                new Date(),
+              );
+              return savings > 0 ? `Save $${(savings / 100).toFixed(2)}` : undefined;
+            })()
             : undefined
         }
         buttonLayout="column"
