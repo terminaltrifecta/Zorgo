@@ -58,51 +58,48 @@ export function useKdsModificationHighlights(
 			return;
 		}
 
+		// Detect edits and update snapshots in the effect body — NOT inside the
+		// setHighlights updater. State updaters are double-invoked in StrictMode; the
+		// snapshot mutation is a side effect, so the second pass would compare the new
+		// snapshot against itself, find no diff, and silently drop the highlight.
 		const touched = new Set<number>();
+		const detected: Record<number, OrderModificationHighlight> = {};
 
-		setHighlights((prev) => {
-			let changed = false;
-			const next = { ...prev };
+		for (const order of orders) {
+			const id = order.order_id;
+			const existing = snapshots.current.get(id);
+			snapshots.current.set(id, snapshotOrder(order));
 
-			for (const order of orders) {
-				const id = order.order_id;
-				const existing = snapshots.current.get(id);
-				snapshots.current.set(id, snapshotOrder(order));
-
-				if (!existing) {
-					if ((order.revision ?? 1) > 1) {
-						next[id] = {
-							at: Date.now(),
-							newItemIds: order.items
-								.filter(
-									(i) => i.status !== 'removed' && i.order_item_id != null,
-								)
-								.map((i) => i.order_item_id!),
-						};
-						touched.add(id);
-						changed = true;
-					}
-					continue;
+			if (!existing) {
+				if ((order.revision ?? 1) > 1) {
+					detected[id] = {
+						at: Date.now(),
+						newItemIds: order.items
+							.filter((i) => i.status !== 'removed' && i.order_item_id != null)
+							.map((i) => i.order_item_id!),
+					};
+					touched.add(id);
 				}
-
-				if (!isKitchenOrderModified(existing, order)) continue;
-
-				next[id] = {
-					at: Date.now(),
-					newItemIds: getNewItemIds(existing, order),
-				};
-				touched.add(id);
-				changed = true;
+				continue;
 			}
 
-			const currentIds = new Set(orders.map((o) => o.order_id));
-			for (const id of snapshots.current.keys()) {
-				if (!currentIds.has(id)) snapshots.current.delete(id);
-			}
+			if (!isKitchenOrderModified(existing, order)) continue;
 
-			return changed ? next : prev;
-		});
+			detected[id] = {
+				at: Date.now(),
+				newItemIds: getNewItemIds(existing, order),
+			};
+			touched.add(id);
+		}
 
+		const currentIds = new Set(orders.map((o) => o.order_id));
+		for (const id of snapshots.current.keys()) {
+			if (!currentIds.has(id)) snapshots.current.delete(id);
+		}
+
+		if (touched.size === 0) return;
+
+		setHighlights((prev) => ({ ...prev, ...detected }));
 		for (const orderId of touched) scheduleExpiry(orderId);
 	}, [orders, scheduleExpiry]);
 

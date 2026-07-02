@@ -2,8 +2,9 @@
 // + components[] (already "No X" by OrderStore for removed bases).
 //
 // Aging: <10m fresh, 10–20m cool slate, >=20m red overdue. Card surface stays lighterBg.
-// Bump: first header tap arms (card grows + steady wiggle + emerald halo, board dims); second tap
-//   within the window completes (shrink + fade). Tapping the dimmed backdrop cancels the arm.
+// Bump: first tap anywhere on the card except an item (header/deadspace) arms (card grows + steady
+//   wiggle + emerald halo, board dims); second tap within the window completes (shrink + fade).
+//   Tapping an item just toggles it; tapping the dimmed backdrop cancels the arm.
 // Void: a POS-cancelled ticket announces (grow + one-shot shake burst + alert haptic, board dims),
 //   then settles into a struck-through red card with a dashed red ring until tapped or it expires.
 // POS edits (~8s): dashed overlay ring on top of age border — temporary, all tiers. New lines: white rail.
@@ -17,6 +18,7 @@ import { Check } from 'lucide-react';
 import { haptics } from '@zorgo/universal/utils/haptics';
 import { getAllowedComponents } from '@/lib/kdsComponents';
 import { getRandomColor } from '@zorgo/universal/utils/misc';
+import { playChangeMadeChime } from '@/lib/playOrderChime';
 import {
   CARD_EASE,
   BUMP_CONFIRM_MS,
@@ -220,10 +222,23 @@ export default function OrderCard({
     if (announcedAt.current === voidedAt) return;
     announcedAt.current = voidedAt;
     setAnnouncing(true);
+    playChangeMadeChime(); // same alert sound as a POS modification
     if (!reduceMotion) haptics.error();
     const timer = setTimeout(() => setAnnouncing(false), VOID_ANNOUNCE_MS);
     return () => clearTimeout(timer);
   }, [voidedAt, reduceMotion]);
+
+  // Modification announce: replay the void-style enlarge + board dim (without the red void
+  // styling) when a POS edit lands, so a change to a live ticket is as impossible to miss as a void.
+  const modAnnouncedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!isModified || modificationAt == null) return;
+    if (modAnnouncedAt.current === modificationAt) return;
+    modAnnouncedAt.current = modificationAt;
+    setAnnouncing(true);
+    const timer = setTimeout(() => setAnnouncing(false), VOID_ANNOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [isModified, modificationAt]);
 
   // Report focus for both a live arm and a void announce so the board dims + elevates this card.
   const focusActive = bump.armed || bump.completing || announcing;
@@ -286,16 +301,13 @@ export default function OrderCard({
 
         <div className="relative h-full flex flex-col">
           <motion.div
-            key={isModified ? modificationAt : 'idle'}
-            initial={isModified && !reduceMotion ? { opacity: 0.92 } : false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.45, ease: CARD_EASE }}
-            onClick={voided ? () => onClearVoid?.(order.order_id) : undefined}
+            initial={false}
+            onClick={voided ? () => onClearVoid?.(order.order_id) : bump.onHeaderTap}
             className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg min-h-0 ${twoRowMode ? 'h-full' : 'max-h-full'} ${voided ? VOID_BORDER : TIER_BORDER[tier]}`}
           >
             {voided ? <div aria-hidden className={VOID_WASH_CLASS} /> : null}
+            {/* No onClick — taps bubble to the card so header/deadspace both arm the bump. */}
             <div
-              onClick={voided ? undefined : bump.onHeaderTap}
               className={`relative z-[2] px-5 py-4 flex justify-between items-start shrink-0 border-b border-white/5 ${voided ? VOID_HEADER : TIER_HEADER[tier]}`}
             >
               <div className="flex-1 pr-3 min-w-0">
@@ -338,7 +350,12 @@ export default function OrderCard({
                   <div
                     key={item.order_item_id ?? idx}
                     className={`transition-opacity ${done ? 'opacity-40' : ''} ${voided ? 'opacity-60' : ''} ${isNew ? 'border-l-2 border-white/30 pl-2 -ml-0.5 bg-white/[0.03] rounded-r-md' : ''} ${isRemoved ? 'opacity-75' : ''}`}
-                    onClick={() => toggleItem(item.order_item_id, isRemoved)}
+                    onClick={(e) => {
+                      // Stop bubbling so tapping an item only toggles it — the card-level
+                      // tap (deadspace/header) is what arms/completes the order.
+                      e.stopPropagation();
+                      toggleItem(item.order_item_id, isRemoved);
+                    }}
                   >
                     <div className="flex justify-between items-baseline gap-3 mb-1">
                       <span
