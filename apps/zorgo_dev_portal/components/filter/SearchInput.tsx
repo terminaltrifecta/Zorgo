@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search } from "iconoir-react";
-import type { TextAxis } from "./types";
+import type { FilterAxis } from "./types";
 
 type Props = {
-    axis: TextAxis;
+    axis: Extract<FilterAxis, { type: "text" }>;
     value: string | undefined;
     onChange: (value: string | null) => void;
 };

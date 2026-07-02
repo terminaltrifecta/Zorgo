@@ -2,32 +2,66 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import type { Logger as PinoLogger } from "pino";
-import { createLog, type EventContext } from "../../universal/log";
+import type { Descriptor } from "../../universal/log/define";
+import type { EventRow, Severity } from "../../universal/log";
 import type { Service } from "../../universal/types/sources";
+import { z } from "zod";
 
 export { events } from "../../universal/log";
 import { createBackendSupabase } from "../supabase";
 
-const als = new AsyncLocalStorage<EventContext>();
+const als = new AsyncLocalStorage<Partial<EventRow>>();
 
 const REQUEST_ID_HEADER = "x-request-id";
 
 export function createBackendLog(service: Service, pino?: PinoLogger) {
 	const client = createBackendSupabase(service);
-	const baseLog = createLog({
-		source: "backend",
-		client,
-		getContext: () => als.getStore() ?? {},
-		onEmit: pino
-			? ({ severity, name, payload, stack }) => {
-					const fn = pino[severity] ?? pino.info;
-					fn.call(pino, { event: name, payload, ...(stack ? { stack } : {}) }, name);
-				}
-			: undefined,
-	});
 
-	return Object.assign(baseLog, {
-		/** Hono middleware: initializes per-request log context (request_id + source). */
+	const emit = <D extends Descriptor>(
+		severity: Severity,
+		d: D,
+		payload: z.input<D["schema"]>,
+		error?: Error,
+	) => {
+		const parsed = d.schema.safeParse(payload);
+		if (!parsed.success) {
+			console.error(`[log] invalid payload for ${d.name}:`, parsed.error.issues);
+			return;
+		}
+		const ctx = als.getStore() ?? {};
+		const stack =
+			severity === "error" ? (error?.stack ?? new Error().stack ?? null) : null;
+		if (pino) {
+			const fn = pino[severity] ?? pino.info;
+			fn.call(pino, { event: d.name, payload: parsed.data, ...(stack ? { stack } : {}) }, d.name);
+		}
+		void client
+			.from("events")
+			.insert({
+				severity,
+				event_name:   d.name,
+				source:       "backend",
+				device_id:    ctx.device_id    ?? null,
+				session_id:   ctx.session_id   ?? null,
+				request_id:   ctx.request_id   ?? null,
+				franchise_id: ctx.franchise_id ?? null,
+				location_id:  ctx.location_id  ?? null,
+				user_id:      ctx.user_id      ?? null,
+				anonymous_id: ctx.anonymous_id ?? null,
+				customer_id:  ctx.customer_id  ?? null,
+				payload:      parsed.data,
+				stack_trace:  stack,
+			})
+			.then(({ error: insertError }) => {
+				if (insertError) console.error(`[log] insert failed for ${d.name}:`, insertError.message);
+			});
+	};
+
+	return {
+		info: <D extends Descriptor>(d: D, payload: z.input<D["schema"]>) => emit("info", d, payload),
+		warn: <D extends Descriptor>(d: D, payload: z.input<D["schema"]>) => emit("warn", d, payload),
+		error: <D extends Descriptor>(d: D, payload: z.input<D["schema"]>, error?: Error) => emit("error", d, payload, error),
+
 		middleware(): MiddlewareHandler {
 			return async (c, next) => {
 				const request_id = c.req.header(REQUEST_ID_HEADER) ?? randomUUID();
@@ -35,17 +69,17 @@ export function createBackendLog(service: Service, pino?: PinoLogger) {
 				await als.run({ request_id }, next);
 			};
 		},
-		/** Extend the current request's log context (e.g., franchise_id from a route param). */
-		context(partial: Partial<EventContext>): void {
+
+		context(partial: Partial<EventRow>): void {
 			const store = als.getStore();
-			if (!store) return; // outside a request — silently no-op
+			if (!store) return;
 			Object.assign(store, partial);
 		},
-		/** Run a function inside a fresh log context — for non-HTTP entry points (workers, schedulers). */
-		run<R>(ctx: EventContext, fn: () => R): R {
+
+		run<R>(ctx: Partial<EventRow>, fn: () => R): R {
 			return als.run({ request_id: randomUUID(), ...ctx }, fn);
 		},
-	});
+	};
 }
 
 export type BackendLog = ReturnType<typeof createBackendLog>;

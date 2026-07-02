@@ -25,6 +25,7 @@ interface WebsiteCoreState {
 
 	sessionData: Record<string, unknown>;
 
+	sessionId: string;
 	consentGiven: boolean;
 	consentAnswered: boolean;
 	anonymousId: string | null;
@@ -44,6 +45,7 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 			logLevel: 1,
 			config: ZorgoConfigSchema.parse({}),
 			sessionData: {},
+			sessionId: uuidv4(),
 			consentGiven: getCookie("zorgo_consent") === "1",
 			consentAnswered: getCookie("zorgo_consent") !== null,
 			anonymousId: getCookie("zorgo_anon_id"),

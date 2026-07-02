@@ -4,7 +4,7 @@ import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Xmark } from "iconoir-react";
 import { format } from "date-fns";
 import { AxisEditor } from "./AxisEditor";
-import { DEFAULT_TIME_PRESETS, type FilterAxis, type FilterOption } from "./types";
+import { TIME_PRESETS, parseTimeValue, formatMultiValue, type FilterAxis } from "./types";
 
 type Props = {
     axis: FilterAxis;
@@ -14,12 +14,12 @@ type Props = {
 
 /** Active filter rendered as a removable chip. Click body to edit; click X to clear. */
 export function FilterChip({ axis, value, onChange }: Props) {
-    const display = formatValue(axis, value);
+    const display = formatDisplay(axis, value);
 
     // bool axis: no editor needed, the chip's presence IS the "on" state
     if (axis.type === "bool") {
         return (
-            <div className="inline-flex items-center gap-1 rounded-full border border-faintWhite bg-lighterBg pl-3 pr-1 text-sm text-white">
+            <div className="inline-flex items-center gap-2 rounded-full border border-faintWhite bg-lighterBg pl-3 pr-1 text-sm text-white">
                 <span className="text-white/60">{axis.label}</span>
                 <button
                     type="button"
@@ -35,8 +35,8 @@ export function FilterChip({ axis, value, onChange }: Props) {
 
     return (
         <Popover className="relative inline-flex">
-            <div className="inline-flex items-center gap-1 rounded-full border border-faintWhite bg-lighterBg pl-3 pr-1 text-sm text-white">
-                <PopoverButton className="flex items-center gap-1.5 py-1 outline-none">
+            <div className="inline-flex items-center gap-2 rounded-full border border-faintWhite bg-lighterBg pl-3 pr-1 text-sm text-white">
+                <PopoverButton className="flex items-center gap-2 py-1 outline-none">
                     <span className="text-white/60">{axis.label}:</span>
                     <span className="font-medium">{display}</span>
                 </PopoverButton>
@@ -69,32 +69,15 @@ export function FilterChip({ axis, value, onChange }: Props) {
     );
 }
 
-function formatValue(axis: FilterAxis, value: string | undefined): string {
+function formatDisplay(axis: FilterAxis, value: string | undefined): string {
     if (!value) return "—";
-    if (axis.type === "multi") {
-        const parts = value.split(",").filter(Boolean);
-        if (parts.length === 0) return "—";
-        const labels = parts.map((p) => findLabel(axis.options, p));
-        return labels.length <= 2
-            ? labels.join(", ")
-            : `${labels[0]}, ${labels[1]} +${labels.length - 2}`;
-    }
-    if (axis.type === "select") return findLabel(axis.options, value);
+    if (axis.type === "multi") return formatMultiValue(axis.options, value);
+    if (axis.type === "select") return axis.options.find((o) => o.value === value)?.label ?? value;
     if (axis.type === "time") {
-        if (value.startsWith("from:")) {
-            const m = /^from:(\d+),to:(\d+)$/.exec(value);
-            if (m) {
-                const fmt = (ms: string) => format(Number(ms), "h:mm a");
-                return `${fmt(m[1]!)} – ${fmt(m[2]!)}`;
-            }
-        }
-        const presets = axis.presets ?? DEFAULT_TIME_PRESETS;
-        return findLabel(presets, value);
+        const parsed = parseTimeValue(value, axis.presets ?? TIME_PRESETS);
+        if (!parsed) return value;
+        const presetLabel = (axis.presets ?? TIME_PRESETS).find((p) => p.value === value)?.label;
+        return presetLabel ?? `${format(parsed.from, "h:mm a")} – ${format(parsed.to, "h:mm a")}`;
     }
-    if (axis.type === "text") return value;
     return value;
-}
-
-function findLabel(options: FilterOption[], value: string): string {
-    return options.find((o) => o.value === value)?.label ?? value;
 }

@@ -9,7 +9,6 @@ import { create } from "zustand";
 import type { AppSource, DeviceRecord } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { setDeviceToken } from "../utils/deviceToken";
-import LogStore from "./LogStore";
 import {
 	createActivationRequest,
 	decodeJwtPayload,
@@ -94,7 +93,7 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 			}
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Unknown error";
-			LogStore.getState().error(`[Device] Init failed: ${message}`);
+			console.error(`[Device] Init failed: ${message}`);
 			set({ status: "error", error: message });
 		}
 
@@ -137,7 +136,7 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 			supabase.realtime.setAuth(token);
 			set({ device, deviceToken: token, status: "authenticated", error: null, activation: null });
 			await _adapter.authStorage.clearStoredActivationState();
-			LogStore.getState().info(`[Device] Verified: ${deviceId}`);
+			console.info(`[Device] Verified: ${deviceId}`);
 		} catch (err) {
 			if ((err as any).status === 403) {
 				// Device deactivated or not found — must re-register.
@@ -150,14 +149,14 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 			if (currentToken) {
 				const { exp } = decodeJwtPayload(currentToken);
 				if (typeof exp === "number" && exp * 1000 > Date.now()) {
-					LogStore.getState().warn("[Device] Refresh failed, token still valid — staying authenticated");
+					console.warn("[Device] Refresh failed, token still valid — staying authenticated");
 					return;
 				}
 			}
 
 			// Token expired + network down — auto-recovers when connectivity returns.
 			set({ status: "connection_error" });
-			LogStore.getState().warn("[Device] Token expired and refresh failed — connection_error");
+			console.warn("[Device] Token expired and refresh failed — connection_error");
 		} finally {
 			_isVerifying = false;
 		}
@@ -216,7 +215,7 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 				if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
 			}
 		} catch (err) {
-			LogStore.getState().warn(`[Device] Activation poll failed: ${err instanceof Error ? err.message : "unknown"}`);
+			console.warn(`[Device] Activation poll failed: ${err instanceof Error ? err.message : "unknown"}`);
 		}
 	},
 

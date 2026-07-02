@@ -1,14 +1,14 @@
 "use client";
 
-import { use, useMemo } from "react";
+import { use, useEffect, useMemo } from "react";
 import { Tv } from "iconoir-react";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { Timeline } from "@/components/timeline";
 import { FilterBar, useFilters, type FilterAxis } from "@/components/filter";
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
-import { useEvents } from "@/store/EventStore";
-import type { EventRow, Severity } from "@/lib/events";
+import { useEventStore } from "@/store/EventStore";
+import type { EventRow, Severity } from "@zorgo";
 
 const axes: FilterAxis[] = [
     {
@@ -67,13 +67,12 @@ export default function DeviceDetailPage({
         pageSize:   50,
     });
 
-    const { data: listData, loading: listLoading } = useEvents({
-        deviceId:  id,
-        startDate,
-        endDate,
-        page:      1,
-        pageSize:  100,
-    });
+    const { results: listData, loading: listLoading } = useEventStore();
+    const initialize = useEventStore((s) => s.initialize);
+
+    useEffect(() => {
+        void initialize({ deviceId: Number(id), startDate, endDate, page: 1, pageSize: 100 });
+    }, [id, startDate, endDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const histogramSeries = useMemo(
         () => (histData?.result.kind === "multi_timeseries" ? histData.result.series : []),

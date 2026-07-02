@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "iconoir-react";
-import { DEFAULT_TIME_PRESETS, type FilterAxis } from "./types";
+import { TIME_PRESETS, type FilterAxis } from "./types";
 
 type Props = {
     axis: FilterAxis;
@@ -39,7 +39,7 @@ export function AxisEditor({ axis, value, onChange }: Props) {
     }
 
     if (axis.type === "time") {
-        const presets = axis.presets ?? DEFAULT_TIME_PRESETS;
+        const presets = axis.presets ?? TIME_PRESETS;
         return (
             <OptionList
                 options={presets}

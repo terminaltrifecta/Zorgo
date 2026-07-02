@@ -58,7 +58,8 @@ const axes: FilterAxis[] = [
 ];
 
 export default function DevicesPage() {
-    const { values } = useFilters(axes);
+    const filters = useFilters(axes);
+    const { values } = filters;
     const [allDevices, setAllDevices] = useState<Device[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -88,7 +89,7 @@ export default function DevicesPage() {
                 description="POS, kiosk, and KDS devices across all franchises."
                 icon={<Tv className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
-            <FilterBar axes={axes} />
+            <FilterBar axes={axes} filters={filters} />
             <div className="rounded-2xl border border-faintWhite bg-lighterBg overflow-hidden">
                 {loading && <p className="p-6 text-sm text-white/40">Loading…</p>}
                 {!loading && devices.length === 0 && <p className="p-6 text-sm text-white/40">No devices found.</p>}

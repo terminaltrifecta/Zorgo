@@ -7,10 +7,6 @@ import {
 	AlertPageSchema,
 	AlertResponsePathSchema,
 } from "./agentSchemas";
-import {
-	DeviceHealthCheckEventContentSchema,
-	DeviceHealthSignalEventContentSchema,
-} from "./deviceHealth";
 import { DiagnosticContextSchema } from "./diagnosticSchemas";
 
 // ── Shared sub-schemas ──
@@ -249,9 +245,6 @@ export const interactionEvents = {
 		actionSummary: z.string(),
 		result: z.record(z.string(), z.unknown()).optional(),
 	}),
-	device_health_check: DeviceHealthCheckEventContentSchema,
-	device_sync_signal: DeviceHealthSignalEventContentSchema,
-
 	// ── Auth diagnostic events ──
 	auth_session_snapshot: AuthSessionSnapshotContent,
 	auth_signed_out_unexpected: AuthSignedOutUnexpectedContent,

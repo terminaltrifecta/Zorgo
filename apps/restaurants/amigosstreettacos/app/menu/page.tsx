@@ -48,21 +48,6 @@ export default function MenuPage() {
 					show={showLocationPopup}
 					onClose={() => setShowLocationPopup(false)}
 				/>
-
-				<Menu
-					displayType="accordion"
-					onAddToCart={addItem}
-					onLocationSelect={() => setShowLocationPopup(true)}
-					showPrices={true}
-					showDescription={true}
-					requireLocation={true}
-					itemLinkPrefix="/menu"
-					accordionItemClasses={accordionItemClasses}
-					loadingClassNames={{
-						root: "border-[#e2e8f0] bg-white text-inherit",
-						text: "text-[#64748b]",
-					}}
-				/>
 			</div>
 		</div>
 	);
