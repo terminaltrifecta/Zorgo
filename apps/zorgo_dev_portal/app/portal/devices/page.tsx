@@ -6,7 +6,8 @@ import { formatDistanceToNow } from "date-fns";
 import { Tv } from "iconoir-react";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
-import { FilterBar, useFilters, type FilterAxis } from "@/components/filter";
+import { FilterBar } from "@/components/filter";
+import { useFilterStore } from "@/store/FilterStore";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import type { PagedResult } from "@zorgo/universal/schemas";
 
@@ -33,33 +34,8 @@ const STATUS_STYLE: Record<Status, { color: string; bg: string }> = {
     offline:   { color: "text-white/40",  bg: "bg-white/5"      },
 };
 
-const axes: FilterAxis[] = [
-    {
-        key: "platform",
-        label: "Platform",
-        type: "select",
-        options: [
-            { value: "pos",             label: "POS"   },
-            { value: "kiosk",           label: "Kiosk" },
-            { value: "kitchen_display", label: "KDS"   },
-        ],
-    },
-    {
-        key: "status",
-        label: "Status",
-        type: "multi",
-        options: [
-            { value: "healthy",   label: "Healthy"   },
-            { value: "degraded",  label: "Degraded"  },
-            { value: "unhealthy", label: "Unhealthy" },
-            { value: "offline",   label: "Offline"   },
-        ],
-    },
-];
-
 export default function DevicesPage() {
-    const filters = useFilters(axes);
-    const { values } = filters;
+    const values = useFilterStore((s) => s.values);
     const [allDevices, setAllDevices] = useState<Device[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -75,10 +51,7 @@ export default function DevicesPage() {
     const devices = useMemo(() => {
         let out = allDevices;
         if (values.platform) out = out.filter((d) => d.platform === values.platform);
-        if (values.status) {
-            const statuses = new Set(values.status.split(",").filter(Boolean));
-            out = out.filter((d) => statuses.has(d.status));
-        }
+        if (values.status)   out = out.filter((d) => values.status!.split(",").includes(d.status));
         return out;
     }, [allDevices, values.platform, values.status]);
 
@@ -89,7 +62,7 @@ export default function DevicesPage() {
                 description="POS, kiosk, and KDS devices across all franchises."
                 icon={<Tv className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
-            <FilterBar axes={axes} filters={filters} />
+            <FilterBar axes={["platform", "status"]} />
             <div className="rounded-2xl border border-faintWhite bg-lighterBg overflow-hidden">
                 {loading && <p className="p-6 text-sm text-white/40">Loading…</p>}
                 {!loading && devices.length === 0 && <p className="p-6 text-sm text-white/40">No devices found.</p>}

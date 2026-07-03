@@ -1,50 +1,69 @@
 "use client";
 
+import { useFilterStore, AXES, type AxisKey } from "@/store/FilterStore";
+import { useLocationStore } from "@zorgo/universal/store/LocationStore";
 import { FilterChip } from "./FilterChip";
 import { FilterMenu } from "./FilterMenu";
 import { SearchInput } from "./SearchInput";
+import { TIME_PRESETS } from "./types";
 import type { FilterAxis } from "./types";
-import type { useFilters } from "./useFilters";
 
-type Props = {
-    axes: FilterAxis[];
-    filters: ReturnType<typeof useFilters>;
-};
+type Props = { axes: AxisKey[] };
 
-export function FilterBar({ axes, filters }: Props) {
-    const { values, setValue } = filters;
+export function FilterBar({ axes: keys }: Props) {
+    const { values, setValue } = useFilterStore();
+    const franchises = useLocationStore((s) => s.franchises);
+    const locations  = useLocationStore((s) => s.locations);
 
-    const textAxes = axes.filter((a): a is Extract<FilterAxis, { type: "text" }> => a.type === "text");
-    const chipAxes = axes.filter((a) => a.type !== "text");
+    const enrichedAxes: Record<string, FilterAxis> = {
+        ...AXES,
+        franchise: { ...AXES.franchise, options: franchises.map((f) => ({ value: String(f.franchise_id), label: f.name })) },
+        location:  { ...AXES.location,  options: locations.map((l)  => ({ value: String(l.location_id),  label: l.name  })) },
+    };
 
-    const activeChips = chipAxes.filter((a) => values[a.key] != null);
-    const inactiveChips = chipAxes.filter((a) => values[a.key] == null);
+    function handleChange(key: AxisKey, raw: string | null) {
+        if (raw && enrichedAxes[key]?.type === "time") {
+            const preset = TIME_PRESETS.find((p) => p.value === raw);
+            if (preset) {
+                const { from, to } = preset.resolve();
+                setValue(key, `from:${from.getTime()},to:${to.getTime()}`);
+                return;
+            }
+        }
+        setValue(key, raw ?? undefined);
+    }
+
+    const textKeys     = keys.filter((k) => enrichedAxes[k]?.type === "text");
+    const chipKeys     = keys.filter((k) => enrichedAxes[k]?.type !== "text");
+    const activeKeys   = chipKeys.filter((k) => values[k] != null);
+    const inactiveAxes = chipKeys
+        .filter((k) => values[k] == null)
+        .map((k) => enrichedAxes[k])
+        .filter((a): a is FilterAxis => a != null);
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            {activeChips.map((axis) => (
+            {activeKeys.map((key) => (
                 <FilterChip
-                    key={axis.key}
-                    axis={axis}
-                    value={values[axis.key]}
-                    onChange={(v) => setValue(axis.key, v)}
+                    key={key}
+                    axis={enrichedAxes[key]}
+                    value={values[key]}
+                    onChange={(v) => handleChange(key, v)}
                 />
             ))}
-
-            <FilterMenu axes={inactiveChips} onChoose={setValue} />
-
-            {textAxes.length > 0 ? (
+            <FilterMenu axes={inactiveAxes} onChoose={(key, value) => handleChange(key as AxisKey, value)} />
+            {textKeys.length > 0 && (
                 <div className="ml-auto flex items-center gap-2">
-                    {textAxes.map((axis) => (
+                    {textKeys.map((key) => (
                         <SearchInput
-                            key={axis.key}
-                            axis={axis}
-                            value={values[axis.key]}
-                            onChange={(v) => setValue(axis.key, v)}
+                            key={key}
+                            axis={enrichedAxes[key] as Extract<FilterAxis, { type: "text" }>}
+                            value={values[key]}
+                            onChange={(v) => handleChange(key, v)}
                         />
                     ))}
                 </div>
-            ) : null}
+            )}
         </div>
     );
 }

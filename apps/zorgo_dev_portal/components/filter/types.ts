@@ -13,9 +13,6 @@ export type FilterAxis =
 
 export type FilterOption = { value: string; label: string };
 
-/** Raw URL-serialized values, keyed by axis key. */
-export type FilterValues = Record<string, string | undefined>;
-
 // ----- Time presets -----
 
 export type TimePreset = FilterOption & { resolve: () => { from: Date; to: Date } };

@@ -4,28 +4,15 @@ import { useMemo } from "react";
 import { Activity } from "iconoir-react";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
-import { FilterBar, useFilters, type FilterAxis } from "@/components/filter";
+import { FilterBar } from "@/components/filter";
 import { Histogram } from "@/components/timeline";
 import { FleetStatusTiles } from "@/components/overview/FleetStatusTiles";
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
-import { useLocationStore } from "@zorgo/universal/store/LocationStore";
+import { useFilterStore } from "@/store/FilterStore";
 import type { TableResult, MultiTimeseriesResult } from "@zorgo/universal/schemas";
 
 export default function OverviewPage() {
-    const franchises = useLocationStore((s) => s.franchises);
-
-    const axes = useMemo<FilterAxis[]>(() => [
-        {
-            key: "franchise",
-            label: "Franchise",
-            type: "select",
-            persist: true,
-            options: franchises.map((f) => ({ value: String(f.franchise_id), label: f.name })),
-        },
-    ], [franchises]);
-
-    const filters = useFilters(axes);
-    const franchiseId = filters.values.franchise ?? "1";
+    const franchiseId = useFilterStore((s) => s.values.franchise) ?? "1";
 
     // Stable 24h window — recomputed on mount, not each render.
     const { startDate, endDate, fromMs, toMs } = useMemo(() => {
@@ -58,7 +45,7 @@ export default function OverviewPage() {
                 description="System pulse and entry points into the dev portal surfaces."
                 icon={<Activity className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
-            <FilterBar axes={axes} filters={filters} />
+            <FilterBar axes={["franchise"]} />
             <FleetStatusTiles result={fleetResult} loading={fleet.loading} />
             <div className="rounded-2xl border border-faintWhite bg-lighterBg p-4">
                 <p className="mb-3 text-xs font-medium uppercase tracking-wide text-white/50">
