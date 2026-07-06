@@ -14,7 +14,7 @@
 		"verify-exports": "node scripts/verify-exports.mjs"
 	},
 	"publishConfig": {
-		"name": "@zorgo/next",
+		"name": "@terminaltrifecta/next",
 		"registry": "https://npm.pkg.github.com",
 		"access": "restricted",
 		"main": "./dist/index.js",
