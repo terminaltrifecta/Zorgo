@@ -1,21 +1,121 @@
 # The Zorgo Logging System
 
-Our systems are always going to have bugs. We need to be the first to know if they exist, whats happening, and how to solve them. We had a primitive logging / health polling system that didn't have the sustainable code practices to be used in the long term, but with the `zorgo_dev_portal`, we are redoing a complete redesign of the system to match its elevated new home.
+Our systems are always going to have bugs. We need to be the first to know if they exist, what's happening, and how to solve them. This document describes the current logging and health architecture, which powers the `zorgo_dev_portal`.
 
 ## Overview
 
-- Events table now logs important events (interactions deprecated)
+Two orthogonal data streams feed the portal:
 
-- Health table is a one-to-one link between devices and health where the transitions of health are events (device_health deprecated)
+- **Events** — discrete facts emitted by devices and services (`events` table). Replaces the deprecated `interactions` table.
+- **Health** — a one-to-one snapshot of each device's current status (`health` table). Transitions emit events automatically on the backend.
 
-- The Portal presents a hierarchial view of issues starting from an overview of whats healthy, with a global filtering system that allows you to filter by franchise, location, time, etc. This filter changes the overview page, persists into zooming in (clicking the `unhealthy` devices button after selecting a franchise), and is efficiently used in managing your data
+The Portal presents a hierarchical view starting from a fleet overview, with a global filter system (franchise, location, time) that persists across all views.
 
-- `request_id`s are a new addition that let you track the entire lifecycle of an API request, letting you track a certain bug to its root, making debugging easy.
+---
 
-## Infrastructure
 
-- The `main_service`'s metrics system is used to grab the data powering the portal.
 
-- Devices report their health regularly by running a centrally defined function that returns the proper structure and push it to one of our backend endpoints where it is upserted. If the health status changes, this endpoint inserts a proper new event that marks the transition.
+## Events
 
-- Events are reported through a central
+
+
+### `createLog` (device/web)
+
+Every device-facing app creates a module-level logger singleton:
+
+```ts
+// e.g. apps/zorgo_pos/app/log.ts
+export const log = createLog({
+  source: "pos",
+  dev: __DEV__,
+  getContext: () => ({
+    session_id:   SessionStore.getState().sessionId,
+    location_id:  LocationStore.getState().selectedLocation?.location_id ?? null,
+    franchise_id: LocationStore.getState().franchiseId ?? null,
+  }),
+});
+```
+
+Options:
+
+- `source` — identifies which app sent the event; validated server-side against the auth token
+- `getContext` — called at emit time; injects session/location/franchise/anonymous IDs into every event
+- `dev` — when `true`, `console.log`s instead of POSTing (keeps dev noise out of prod)
+
+When `dev` is false, each `log.info/warn/error(descriptor, payload)` call validates the payload against the event's Zod schema, then POSTs to `POST /events`.
+
+### Event namespaces (`@zorgo/universal/log/events`)
+
+All event descriptors are colocated by domain:
+
+
+| File         | Events                                                           |
+| ------------ | ---------------------------------------------------------------- |
+| `device.ts`  | `status_changed`, `check_failed`, `check_recovered`              |
+| `order.ts`   | order lifecycle events                                           |
+| `payment.ts` | payment lifecycle events                                         |
+| `api.ts`     | API-level events                                                 |
+| `website.ts` | `session_started`, `session_ended`, `page_viewed`, `page_exited` |
+
+
+Import pattern:
+
+```ts
+import { events } from "@zorgo/universal/log";
+log.info(events.website.page_viewed, { path, referrer });
+```
+
+
+
+### Backend transport
+
+`POST /events` (main_service) validates source against auth context, then enqueues to a BullMQ `events` queue. A background worker batch-inserts into the `events` Supabase table. Returns `{ ok: true }` immediately.
+
+### `createBackendLog` (backend only)
+
+Backend services use `createBackendLog` from `@zorgo/backend/log`, which writes directly via the Supabase service_role client — no HTTP hop.
+
+---
+
+
+
+## Device Health
+
+
+
+### `HealthStore`
+
+Each native app starts a heartbeat on device initialization:
+
+```ts
+HealthStore.getState().startHeartbeat(collectPosHeartbeatSnapshot, 10 * 60 * 1000);
+```
+
+`startHeartbeat(collect, intervalMs?)`:
+
+- Calls `collect()` immediately, then on the interval
+- POSTs `{ platform, checks }` to `POST /device-health`
+- On success, caches the returned `HealthRow` in `HealthStore.health` and updates `lastHeartbeatAt`
+
+
+
+### Health snapshot collectors
+
+
+| File                                               | Platform  |
+| -------------------------------------------------- | --------- |
+| `packages/zorgo/native/utils/posHealthChecks.ts`   | `"pos"`   |
+| `packages/zorgo/native/utils/kioskHealthChecks.ts` | `"kiosk"` |
+
+
+Each returns a `HealthSnapshot = { platform, checks }` where `checks` is a map of check keys to `{ healthy: boolean }`.
+
+### Backend `/device-health`
+
+1. Validates platform matches auth token
+2. Derives overall status via `deriveHealthStatus`
+3. Upserts the `health` row
+4. Emits `events.device.status_changed` / `check_failed` / `check_recovered` events for any transitions
+
+---
+

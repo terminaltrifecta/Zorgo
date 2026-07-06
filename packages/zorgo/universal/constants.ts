@@ -15,7 +15,7 @@ export const SALES_API_URL = process.env.NODE_ENV === "production"
 	? "https://sales.zorgotech.com" // TODO: set production URL when deployed
 	: "http://localhost:4002";
 
-export const API_BASE_URL =
+export const API_BASE_URL = "http://localhost:4000";
 	process.env.NODE_ENV === "production"
 		? "https://api.zorgotech.com"
 		: "https://staging.zorgo.ai";

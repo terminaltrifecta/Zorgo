@@ -5,7 +5,7 @@ import { SourceSchema } from "../types/sources";
 import type { Source } from "../types/sources";
 
 export { build, type Descriptor } from "./define";
-export * as events from "./events";
+export * from "./events";
 export * from "./health";
 export type { Source, Service } from "../types/sources";
 
@@ -15,6 +15,7 @@ export const EventSchema = z.object({
 	severity: z.enum(["debug", "info", "warn", "error"]),
 	event_name: z.string(),
 	source: SourceSchema,
+	service: z.string().nullable(),
 	device_id: z.number().nullable(),
 	session_id: z.string().nullable(),
 	request_id: z.string().nullable(),
@@ -32,17 +33,30 @@ export type Severity = "debug" | "info" | "warn" | "error";
 
 type Payload<D extends Descriptor> = z.input<D["schema"]>;
 
+export type EmitTrace = { request_id: string };
+
 type Logger = {
-	info: <D extends Descriptor>(d: D, payload: Payload<D>) => void;
-	warn: <D extends Descriptor>(d: D, payload: Payload<D>) => void;
+	info: <D extends Descriptor>(d: D, payload: Payload<D>, trace?: EmitTrace) => void;
+	warn: <D extends Descriptor>(d: D, payload: Payload<D>, trace?: EmitTrace) => void;
 	error: <D extends Descriptor>(
 		d: D,
 		payload: Payload<D>,
-		error?: Error,
+		error?: unknown,
+		trace?: EmitTrace,
 	) => void;
 };
 
 const noContext: () => Partial<EventRow> = () => ({});
+
+let _log: Logger | null = null;
+
+// Universal proxy logger — auto-configured when any app calls createLog().
+// Silent no-op until then (safe in SSR and tests).
+export const log: Logger = new Proxy({} as Logger, {
+	get(_, key: string) {
+		return _log?.[key as keyof Logger] ?? (() => {});
+	},
+});
 
 export type CreateLogOptions = {
 	source: Source;
@@ -56,7 +70,8 @@ export function createLog(opts: CreateLogOptions): Logger {
 		severity: Severity,
 		d: D,
 		payload: Payload<D>,
-		error?: Error,
+		error?: unknown,
+		trace?: EmitTrace,
 	) => {
 		const parsed = d.schema.safeParse(payload);
 		if (!parsed.success) {
@@ -68,7 +83,9 @@ export function createLog(opts: CreateLogOptions): Logger {
 		}
 		const ctx = getContext();
 		const stack =
-			severity === "error" ? (error?.stack ?? new Error().stack ?? null) : null;
+			severity === "error"
+				? (error instanceof Error ? error.stack : null) ?? new Error().stack ?? null
+				: null;
 		if (dev) {
 			console.log(`[${severity}] ${d.name}`, parsed.data);
 			return;
@@ -80,7 +97,7 @@ export function createLog(opts: CreateLogOptions): Logger {
 				event_name:   d.name,
 				source,
 				session_id:   ctx.session_id   ?? null,
-				request_id:   ctx.request_id   ?? null,
+				request_id:   trace?.request_id ?? ctx.request_id ?? null,
 				location_id:  ctx.location_id  ?? null,
 				franchise_id: ctx.franchise_id ?? null,
 				anonymous_id: ctx.anonymous_id ?? null,
@@ -92,9 +109,11 @@ export function createLog(opts: CreateLogOptions): Logger {
 			console.error(`[log] POST /events failed for ${d.name}:`, err);
 		});
 	};
-	return {
-		info: (d, p) => emit("info", d, p),
-		warn: (d, p) => emit("warn", d, p),
-		error: (d, p, err) => emit("error", d, p, err),
+	const logger: Logger = {
+		info: (d, p, trace) => emit("info", d, p, undefined, trace),
+		warn: (d, p, trace) => emit("warn", d, p, undefined, trace),
+		error: (d, p, err, trace) => emit("error", d, p, err, trace),
 	};
+	_log = logger;
+	return logger;
 }

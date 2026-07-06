@@ -3,6 +3,7 @@
 import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
 import { Fragment, useEffect, useState } from "react";
 import { Xmark } from "iconoir-react";
+import Link from "next/link";
 import type { EventRow } from "@/lib/events";
 import { PayloadView, formatAbsolute } from "./PayloadView";
 import { ContextRow } from "./ContextRow";
@@ -90,9 +91,12 @@ function PanelBody({ event, onClose }: { event: EventRow; onClose: () => void })
 
                 {event.request_id ? (
                     <Fold title="Trace" count={undefined}>
-                        <p className="text-xs text-white/40">
-                            Sibling-event mini-timeline lands in Pass 4.
-                        </p>
+                        <Link
+                            href={`/portal/trace/${event.request_id}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-faintWhite/30 px-3 py-2 text-xs text-white/60 transition-colors hover:border-white/20 hover:text-white"
+                        >
+                            View full trace →
+                        </Link>
                     </Fold>
                 ) : null}
 

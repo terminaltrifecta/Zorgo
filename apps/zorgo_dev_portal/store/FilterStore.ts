@@ -4,6 +4,13 @@ import { create } from "zustand";
 import { SourceSchema } from "@zorgo";
 import type { FilterAxis } from "../components/filter/types";
 
+const SERVICE_OPTIONS = [
+    { value: "gateway",            label: "Gateway" },
+    { value: "main_service",       label: "Main Service" },
+    { value: "agent_service",      label: "Agent Service" },
+    { value: "background_workers", label: "Workers" },
+];
+
 // ─── Axis registry ────────────────────────────────────────────────────────────
 // ponytail: franchise/location options are empty here; enriched at render time from LocationStore
 
@@ -31,6 +38,12 @@ export const AXES = {
 		label: "Search",
 		type: "text" as const,
 		placeholder: "search…",
+	},
+	service: {
+		key: "service",
+		label: "Service",
+		type: "select" as const,
+		options: SERVICE_OPTIONS,
 	},
 	platform: {
 		key: "platform",

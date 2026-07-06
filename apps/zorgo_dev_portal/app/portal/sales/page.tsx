@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import type { PlaceSelection } from "./components/PlacesAutocomplete";
@@ -95,9 +96,11 @@ function SectionCard({ section }: { section: DisplaySection }) {
 function SearchView({
     onSelectResult,
     onTableView,
+    initialQuery,
 }: {
     onSelectResult: (selection: PlaceSelection) => void;
     onTableView: () => void;
+    initialQuery?: string;
 }) {
     const records = FranchiseSalesStore((s) => s.records);
     const recentList: SalesRecord[] = Object.values(records);
@@ -112,7 +115,7 @@ function SearchView({
                 <p className="text-white/50 text-sm">Find a restaurant to assess franchise eligibility.</p>
             </div>
 
-            <PlacesAutocomplete onSelect={onSelectResult} />
+            <PlacesAutocomplete onSelect={onSelectResult} initialValue={initialQuery} />
 
             {/* Recent */}
             <div className="flex flex-col gap-4">
@@ -356,7 +359,10 @@ function TableView({
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function SalesPage() {
+function SalesPageInner() {
+    const searchParams = useSearchParams();
+    const initialQuery = searchParams.get("q") ?? undefined;
+
     const [view, setView] = useState<View>("search");
     const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
 
@@ -386,6 +392,7 @@ export default function SalesPage() {
                 <SearchView
                     onSelectResult={handleSelectResult}
                     onTableView={() => setView("table")}
+                    initialQuery={initialQuery}
                 />
             )}
 
@@ -402,5 +409,13 @@ export default function SalesPage() {
                 />
             )}
         </div>
+    );
+}
+
+export default function SalesPage() {
+    return (
+        <Suspense>
+            <SalesPageInner />
+        </Suspense>
     );
 }

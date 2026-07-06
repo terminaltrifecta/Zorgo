@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 const connection = { url: process.env.REDIS_URL! };
 
 export function registerEventDrainWorker() {
-	new Worker(
+	return new Worker(
 		"events",
 		async (job) => {
 			const { error } = await supabase.from("events").insert(job.data);

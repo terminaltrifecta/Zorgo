@@ -27,6 +27,7 @@ import {
 	getMenu,
 	getMenuExclusions,
 } from "../utils/menuUtils";
+import { log } from "@shared/log";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
@@ -410,13 +411,6 @@ const MenuStore = create<MenuState>()(
 						}, 60_000);
 					}
 
-					LogStore.getState().info(
-						"[Menu] Refreshed: " +
-						items.length +
-						" items, " +
-						categories.length +
-						" categories",
-					);
 					set({ lastUpdatedAt: new Date() });
 				},
 
@@ -463,10 +457,10 @@ const MenuStore = create<MenuState>()(
 						if (status === "SUBSCRIBED") {
 							if (get().logLevel <= 1)
 								console.log(`[MenuStore] Subscribed to menu changes`);
-							LogStore.getState().info("[Menu] Listener subscribed");
-							trackPosTelemetry("realtime", "menu_subscribed", undefined, {
-								franchise_id: franchiseId,
-							});
+								// LogStore.getState().info("[Menu] Listener subscribed");
+								trackPosTelemetry("realtime", "menu_subscribed", undefined, {
+									franchise_id: franchiseId,
+								});
 							return;
 						}
 
@@ -491,9 +485,6 @@ const MenuStore = create<MenuState>()(
 
 						console.warn(
 							`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`,
-						);
-						LogStore.getState().warn(
-							"[Menu] Listener status: " + status + ", reconnecting",
 						);
 						trackPosTelemetry("realtime", "menu_channel_reconnecting", status, {
 							franchise_id: franchiseId,

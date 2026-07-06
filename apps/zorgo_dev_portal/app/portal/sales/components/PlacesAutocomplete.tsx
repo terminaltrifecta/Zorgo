@@ -11,8 +11,10 @@ export type PlaceSelection = {
 
 export function PlacesAutocomplete({
     onSelect,
+    initialValue,
 }: {
     onSelect: (selection: PlaceSelection) => void;
+    initialValue?: string;
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
     const onSelectRef = useRef(onSelect);
@@ -50,6 +52,8 @@ export function PlacesAutocomplete({
                 "block w-full rounded-2xl border border-white/15 bg-lighterBg transition-colors focus-within:border-white/30";
 
             container.appendChild(element);
+
+            if (initialValue) element.value = initialValue;
 
             element.addEventListener("gmp-select", async (event: Event) => {
                 const e = event as CustomEvent & { placePrediction: google.maps.places.PlacePrediction };

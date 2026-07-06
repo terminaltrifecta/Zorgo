@@ -21,11 +21,10 @@ import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
 import useTableStore from "./TableStore";
-import LogStore from "./LogStore";
-import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 import { mapOrderRow } from '../utils/orderUtils';
+import { log, order } from "../log";
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
@@ -258,8 +257,6 @@ const useOrderStore = create<OrderState>()(
 								syncTableAvailability(get().orders);
 						} catch (error) {
 							console.error(error, "error fetching orders");
-							LogStore.getState().error(`[Orders] Fetch failed`);
-							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							// On error keep existing orders visible rather than clearing to empty.
 						}
 					},
@@ -309,21 +306,17 @@ const useOrderStore = create<OrderState>()(
 									if (!orderRow?.order_id) return;
 
 									console.log(`[Orders] Realtime event received: ${payload.eventType} for order #${orderRow.order_id}`);
-									LogStore.getState().info(`[Orders] Realtime event received: ${payload.eventType} for order #${orderRow.order_id}`);
 
 									try {
 										const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
 										if (!newOrder) {
 											console.warn(`[Orders] buildOrderObjects returned null/empty for order #${orderRow.order_id}`);
-											LogStore.getState().warn(`[Orders] buildOrderObjects returned null/empty for order #${orderRow.order_id}`);
 											return;
 										}
 										console.log(`[Orders] Mapped order #${orderRow.order_id} successfully. Revision: ${newOrder.revision}`);
-										LogStore.getState().info(`[Orders] Mapped order #${orderRow.order_id} successfully. Revision: ${newOrder.revision}`);
 										get().addOrders([newOrder]);
 									} catch (error) {
 										console.error(`[Orders] Error processing order #${orderRow.order_id}:`, error);
-										LogStore.getState().error(`[Orders] Error processing order #${orderRow.order_id}: ${error instanceof Error ? error.message : String(error)}`);
 									}
 								},
 							);
@@ -345,16 +338,6 @@ const useOrderStore = create<OrderState>()(
 						});
 
 						if (status === "SUBSCRIBED") {
-							LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
-					void LogStore.getState().trackHealthSignal(buildUniversalSignal(
-						"realtime_listener_subscribed",
-						{
-							details: {
-								location_id,
-								realtime_status: status,
-							},
-						},
-					));
 							trackPosTelemetry("realtime", "orders_subscribed", undefined, {
 								location_id,
 							});
@@ -371,17 +354,8 @@ const useOrderStore = create<OrderState>()(
 						trackPosTelemetry("realtime", "orders_channel_status", status, {
 							location_id,
 						});
-					void LogStore.getState().trackHealthSignal(buildUniversalSignal(
-						"realtime_listener_failed",
-						{
-							failureReason: `Order listener status: ${status}`,
-							details: {
-								location_id,
-								realtime_status: status,
-							},
-						},
-					));
 						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
+						log.warn(order.realtime_disconnected, { status, location_id });
 						const t = setTimeout(() => {
 							const loc = get().location_id;
 							if (loc != null) get().orderListener(loc);
@@ -418,13 +392,6 @@ const useOrderStore = create<OrderState>()(
 								orderListenerSubscribeStatusAt: Date.now(),
 							});
 							if (prevLoc != null) {
-							void LogStore.getState().trackHealthSignal(buildUniversalSignal(
-								"realtime_listener_cleaned_up",
-								{
-									failureReason: "Order listener cleaned up",
-									details: { location_id: prevLoc },
-								},
-							));
 								trackPosTelemetry("realtime", "orders_channel_cleaned_up", undefined, {
 									location_id: prevLoc,
 								});
@@ -441,7 +408,6 @@ const useOrderStore = create<OrderState>()(
 								.eq("order_id", order_id);
 						} catch (error) {
 							console.error(error, "error completing order");
-							if (error instanceof Error) LogStore.getState().reportError(error);
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
 						}
 					},
@@ -455,19 +421,16 @@ const useOrderStore = create<OrderState>()(
 							const res = await apiFetch(`/orders/${order_id}/kitchenComplete`, { method: "POST" });
 							const data = await res.json();
 							get().updateOrderStatus(order_id, data.status);
-							if (res.status === 409) {
-								LogStore.getState().reportError(new Error("Device state is stale. Try restarting."));
-							}
 						} catch (error) {
 							console.error(error, "error marking kitchen complete");
-							if (error instanceof Error) LogStore.getState().reportError(error);
 							get().updateOrderStatus(order_id, previousStatus);
 						}
 					},
 
 					createPosOrder: async (orderOverride?: Order) => {
+						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
+						let requestId: string | null = null;
 						try {
-							const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
 							const locationId =
 								orderOverride?.location_id ??
 								LocationStore.getState().selectedLocation?.location_id;
@@ -481,82 +444,57 @@ const useOrderStore = create<OrderState>()(
 								console.log(`${API_BASE_URL}/create-order`);
 							}
 
-						void LogStore.getState().trackHealthSignal(buildUniversalSignal(
-							"order_submit_started",
-							{
-								details: {
+						const response = await apiFetch(`/create-order`, {
+							method: "POST",
+							body: JSON.stringify({
+								order: {
+									...cartOrder,
+									method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID, // POS = 3
 									location_id: locationId,
-									item_count: cartOrder.items.length,
 								},
-							},
-						));
+							}),
+						});
+						requestId = response.headers.get("x-request-id");
 
-							const response = await apiFetch(`/create-order`, {
-								method: "POST",
-								body: JSON.stringify({
-									order: {
-										...cartOrder,
-										method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID, // POS = 3
-										location_id: locationId,
-									},
-									diagnosticContext:
-										LogStore.getState().activeDiagnosticContext ?? undefined,
-								}),
-							});
+						if (!response.ok) {
+							const err = await response.json();
+							throw new Error(err.error || `Server error: ${response.status}`);
+						}
 
-							if (!response.ok) {
-								const err = await response.json();
-								throw new Error(err.error || `Server error: ${response.status}`);
-							}
+						const data = await response.json() as { orderId: number; charge?: Charge };
+						const { orderId, charge } = data;
 
-							const data = await response.json() as { orderId: number; charge?: Charge };
-							const { orderId, charge } = data;
-							const activeDiagnosticContext =
-								LogStore.getState().activeDiagnosticContext;
-							if (activeDiagnosticContext) {
-								LogStore.getState().registerDiagnosticOrderContext(orderId, activeDiagnosticContext);
-							}
+						if (get().logLevel <= 1) {
+							console.log("POS Order created with ID:", orderId);
+						}
 
-						void LogStore.getState().trackHealthSignal(buildUniversalSignal(
-							"order_submit_succeeded",
-							{
-								details: {
-									location_id: locationId,
-									order_id: orderId,
-								},
-							},
-						));
-
-							if (get().logLevel <= 1) {
-								console.log("POS Order created with ID:", orderId);
-							}
-
-							// Staging orders are invisible — write the ID back to CartStore for
-							// idempotent reuse across back/forward navigations, but do not add
-							// to the order store (isVisibleOrder would filter it out anyway).
-							useCartStore.getState().setCart({
-								...useCartStore.getState().workingOrder,
-								order_id: orderId,
-							});
-							LogStore.getState().info(`[Orders] POS staging order created: ${orderId}`);
-							trackPosTelemetry("orders", "pos_order_created", String(orderId), {
-								location_id: locationId,
-							});
+						// Staging orders are invisible — write the ID back to CartStore for
+						// idempotent reuse across back/forward navigations, but do not add
+						// to the order store (isVisibleOrder would filter it out anyway).
+						useCartStore.getState().setCart({
+							...useCartStore.getState().workingOrder,
+							order_id: orderId,
+						});
+						trackPosTelemetry("orders", "pos_order_created", String(orderId), {
+							location_id: locationId,
+						});
+						log.info(order.placed, {
+							orderId,
+							total: cartOrder.total ?? 0,
+							itemCount: cartOrder.items?.length ?? 0,
+						}, requestId ? { request_id: requestId } : undefined);
 
 							return orderId;
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error("Error creating POS order:", error);
 							}
-						void LogStore.getState().trackHealthSignal(buildUniversalSignal(
-							"order_submit_failed",
-							{
-								failureReason:
-									error instanceof Error ? error.message : String(error),
-							},
-						));
-							LogStore.getState().error(`[Orders] POS order creation failed`);
-							if (error instanceof Error) LogStore.getState().reportError(error, true);
+							log.error(order.failed, {
+								orderId: cartOrder.order_id ?? null,
+								total: cartOrder.total ?? 0,
+								reason: error instanceof Error ? error.message : "unknown",
+								phase: "create",
+							}, error instanceof Error ? error : undefined, requestId ? { request_id: requestId } : undefined);
 							throw error;
 						}
 					},

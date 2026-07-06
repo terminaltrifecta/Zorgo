@@ -8,7 +8,7 @@ import {
 	deriveHealthStatus,
 } from "@zorgo";
 import type { HealthRow, HealthPlatform } from "@zorgo";
-import { events } from "@zorgo/backend/log";
+import { device } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
 import { supabase } from "../../lib/clients";
 import { event } from "../server";
@@ -52,15 +52,15 @@ app.post("/", zValidator("json", HealthRowSchema), async (c) => {
 	if (prev) {
 		if (prev.status !== status) {
 			const emit = status === "unhealthy" ? event.error : status === "degraded" ? event.warn : event.info;
-			emit(events.device.status_changed, { from: prev.status, to: status, reason: null });
+			emit(device.status_changed, { from: prev.status, to: status, reason: null });
 		}
 
 		const prevChecks = (prev.checks ?? {}) as CheckMap;
 		for (const key of Object.keys(checks)) {
 			const was = prevChecks[key]?.healthy;
 			const now = checks[key]?.healthy;
-			if (was === true  && now === false) event.warn(events.device.check_failed,    { check_key: key, reason: "Heartbeat reported unhealthy" });
-			if (was === false && now === true)  event.info(events.device.check_recovered, { check_key: key });
+			if (was === true  && now === false) event.warn(device.check_failed,    { check_key: key, reason: "Heartbeat reported unhealthy" });
+			if (was === false && now === true)  event.info(device.check_recovered, { check_key: key });
 		}
 	}
 

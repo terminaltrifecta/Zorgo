@@ -6,7 +6,7 @@ import { logger } from "hono/logger";
 import pino from "pino";
 import { z, ZodError } from "zod";
 import { startBoss } from "@zorgo/backend/messaging";
-import { createBackendLog, events } from "@zorgo/backend/log";
+import { createBackendLog, api } from "@zorgo/backend/log";
 import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
 import { devMiddleware } from "./middleware/dev";
 import { healthApp } from "./health";
@@ -132,13 +132,13 @@ app.onError((err, c) => {
 	const pg = err as unknown as { code?: string; table?: string; details?: string };
 	if (pg.code && pg.table) {
 		event.error(
-			events.api.supabase_failed,
+			api.supabase_failed,
 			{ table: pg.table, op: "unknown", code: pg.code ?? null, message: err.message },
 			err,
 		);
 	} else {
 		event.error(
-			events.api.unhandled,
+			api.unhandled,
 			{ message: err.message, where: c.req.path },
 			err,
 		);

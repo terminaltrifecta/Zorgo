@@ -28,7 +28,7 @@ export function build<T extends Tree>(prefix: string, tree: T): Built<T> {
 }
 
 // self-check
-if (process.env.NODE_ENV !== "production" && require.main === module) {
+if (process.env.NODE_ENV !== "production") {
 	const sample = build("order", {
 		placed: z.object({ orderId: z.number() }),
 		catering: { placed: z.object({ orderId: z.number(), headcount: z.number() }) },

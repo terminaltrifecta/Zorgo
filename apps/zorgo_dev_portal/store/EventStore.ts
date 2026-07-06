@@ -13,6 +13,7 @@ export type EventQuery = {
     endDate:      string;
     severity?:    Severity[];
     source?:      Source[];
+    service?:     string[];
     eventName?:   string;
     requestId?:   string;
     page:         number;

@@ -8,7 +8,7 @@ import type { AuthContext } from "@zorgo/universal";
 
 export { log } from "./logger";
 import { log, event } from "./logger";
-import { events } from "@zorgo/backend/log";
+import { api } from "@zorgo/backend/log";
 import { auth } from "./middleware/auth";
 import { rateLimit } from "./middleware/rateLimit";
 import { forward } from "./middleware/forward";
@@ -24,7 +24,7 @@ app.use(logger());
 
 app.onError((err, c) => {
 	event.error(
-		events.api.unhandled,
+		api.unhandled,
 		{ message: err.message, where: c.req.path },
 		err,
 	);

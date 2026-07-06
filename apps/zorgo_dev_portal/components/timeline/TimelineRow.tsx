@@ -19,9 +19,22 @@ type Props = {
     onClick: () => void;
     /** Set when this row is a group head; renders ×N badge. */
     groupCount?: number;
+    /** When set, shows elapsed time from this base instead of "X ago". */
+    baseMs?: number;
 };
 
-export function TimelineRow({ event, selected, onClick, groupCount }: Props) {
+function formatElapsed(deltaMs: number): string {
+    if (deltaMs < 1000)  return `+${deltaMs}ms`;
+    if (deltaMs < 60000) return `+${(deltaMs / 1000).toFixed(1)}s`;
+    return `+${(deltaMs / 60000).toFixed(1)}m`;
+}
+
+export function TimelineRow({ event, selected, onClick, groupCount, baseMs }: Props) {
+    const eventMs = new Date(event.created_at).getTime();
+    const timeLabel = baseMs != null
+        ? formatElapsed(eventMs - baseMs)
+        : formatDistanceToNowStrict(new Date(event.created_at));
+
     return (
         <button
             type="button"
@@ -34,7 +47,7 @@ export function TimelineRow({ event, selected, onClick, groupCount }: Props) {
                 title={formatAbsolute(new Date(event.created_at))}
                 className="w-28 shrink-0 truncate text-right text-xs tabular-nums text-white/40"
             >
-                {formatDistanceToNowStrict(new Date(event.created_at))}
+                {timeLabel}
             </span>
 
             <span

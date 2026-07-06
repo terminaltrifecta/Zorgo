@@ -16,4 +16,37 @@ export const device = build("device", {
 	check_recovered: z.object({
 		check_key: z.string(),
 	}),
+
+	// Device auth (DeviceStore)
+	auth_failed: z.object({
+		phase: z.enum(["init", "verify_403"]),
+		reason: z.string(),
+	}),
+	connection_error: z.object({
+		reason: z.string(),
+	}),
+	verified: z.object({
+		device_id: z.number(),
+	}),
+
+	// Peripherals — printers (PrinterStore)
+	printer_disconnected: z.object({
+		printer_id: z.string(),
+		reason: z.string(),
+	}),
+	print_failed: z.object({
+		printer_id: z.string(),
+		job_type: z.string(),
+		reason: z.string(),
+	}),
+
+	// Peripherals — Stripe reader (StripeStore)
+	reader_disconnected: z.object({
+		reader_serial: z.string().nullable(),
+		reason: z.string(),
+	}),
+	reader_connect_failed: z.object({
+		reader_serial: z.string().nullable(),
+		reason: z.string(),
+	}),
 });

@@ -11,9 +11,14 @@ export const order = build("order", {
 		orderId: z.number().nullable(),
 		total: z.number(),
 		reason: z.string(),
+		phase: z.enum(["create", "modify", "refund", "complete", "kitchen_complete"]).optional(),
 	}),
 	cancelled: z.object({
 		orderId: z.number(),
 		reason: z.string().nullable(),
+	}),
+	realtime_disconnected: z.object({
+		status: z.string(),
+		location_id: z.number().nullable(),
 	}),
 });

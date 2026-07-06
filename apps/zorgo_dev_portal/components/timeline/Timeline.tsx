@@ -17,10 +17,15 @@ type Props = {
     /** Pin the histogram to this window so bars stay in place after filtering. */
     window?: { from: number; to: number };
     onRangeSelect?: (fromMs: number, toMs: number) => void;
+    /** Show elapsed time from the first event instead of "X ago". */
+    relative?: boolean;
 };
 
-export function Timeline({ events, histogramSeries = [], window, onRangeSelect }: Props) {
+export function Timeline({ events, histogramSeries = [], window, onRangeSelect, relative }: Props) {
     const [selected, setSelected] = useState<EventRow | null>(null);
+    const baseMs = relative && events.length > 0
+        ? new Date(events[0]!.created_at).getTime()
+        : undefined;
     const scrollRef = useRef<HTMLDivElement>(null);
 
     // Derive window bounds for histogram: prefer explicit window, else events time range.
@@ -70,6 +75,7 @@ export function Timeline({ events, histogramSeries = [], window, onRangeSelect }
                                         event={event}
                                         selected={selected?.id === event.id}
                                         onClick={() => setSelected(event)}
+                                        baseMs={baseMs}
                                     />
                                 </div>
                             );

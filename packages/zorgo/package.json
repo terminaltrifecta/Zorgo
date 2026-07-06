@@ -84,8 +84,8 @@
 		}
 	},
 	"devDependencies": {
-		"@react-pdf/renderer": "^4.0.0",
 		"@react-email/ui": "latest",
+		"@react-pdf/renderer": "^4.0.0",
 		"@types/diff": "^8.0.0",
 		"@types/pg": "^8.15.6",
 		"@types/react": "^18.x.x",

@@ -16,6 +16,7 @@ import {
   type VisibilityTimeRangeValue,
   type VisibilityTimeRuleNode,
 } from "../interfaces";
+import { uuid } from "./misc";
 
 const DAY_CODES: VisibilityDayCode[] = ["m", "t", "w", "th", "f", "sa", "su"];
 const DAY_LABELS: Record<VisibilityDayCode, string> = {
@@ -42,11 +43,7 @@ export class VisibilityConditionError extends Error {
 }
 
 export function createVisibilityNodeId(): string {
-  if (typeof globalThis.crypto?.randomUUID === "function") {
-    return globalThis.crypto.randomUUID();
-  }
-
-  return `vis_${Math.random().toString(36).slice(2, 10)}`;
+  return uuid();
 }
 
 export function createVisibilityConditionDocument(): VisibilityConditionDocument {

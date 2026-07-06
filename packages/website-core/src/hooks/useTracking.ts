@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { WebsiteCoreStore } from "@zorgo/universal/store";
+import WebsiteCoreStore from "@zorgo/universal/store/WebsiteCoreStore";
+import { website } from "@zorgo/universal";
 import { log } from "../log";
-import { events } from "@zorgo/universal/log";
 
 function parseUtmParams(search: string | null) {
 	if (!search) return undefined;
@@ -46,7 +46,7 @@ export function useTracking() {
 		if (!sessionTrackedRef.current) {
 			sessionTrackedRef.current = true;
 			sessionEndedRef.current = false;
-			log.info(events.website.session_started, {
+			log.info(website.session_started, {
 				landing_page: pathname,
 				referrer,
 				utm: utmRef.current,
@@ -60,13 +60,13 @@ export function useTracking() {
 			sessionEndedRef.current = true;
 
 			if (prevPathRef.current) {
-				log.info(events.website.page_exited, {
+				log.info(website.page_exited, {
 					path: prevPathRef.current,
 					duration_ms: Date.now() - pageEnteredAtRef.current,
 				});
 			}
 
-			log.info(events.website.session_ended, {
+			log.info(website.session_ended, {
 				duration_ms: Date.now() - sessionStartRef.current,
 				pages_visited: pagesVisitedRef.current,
 			});
@@ -89,7 +89,7 @@ export function useTracking() {
 		if (!consentGiven || !sessionTrackedRef.current) return;
 
 		if (prevPathRef.current && prevPathRef.current !== pathname) {
-			log.info(events.website.page_exited, {
+			log.info(website.page_exited, {
 				path: prevPathRef.current,
 				duration_ms: Date.now() - pageEnteredAtRef.current,
 			});
@@ -97,7 +97,7 @@ export function useTracking() {
 
 		if (prevPathRef.current !== pathname) {
 			const isFirst = prevPathRef.current === null;
-			log.info(events.website.page_viewed, {
+			log.info(website.page_viewed, {
 				path: pathname,
 				referrer: typeof document !== "undefined" ? document.referrer || undefined : undefined,
 				utm: isFirst ? utmRef.current : undefined,

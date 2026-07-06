@@ -41,12 +41,15 @@ export default function DevicesPage() {
 
     useEffect(() => {
         setLoading(true);
-        apiFetch("/devices?page=1&pageSize=500")
-            .then((r) => r.json() as Promise<PagedResult<Device>>)
+        const params = new URLSearchParams({ page: "1", pageSize: "500" });
+        if (values.franchise) params.set("franchiseId", values.franchise);
+        if (values.location)  params.set("locationId",  values.location);
+        apiFetch(`/devices?${params}`)
+            .then((r) => { if (!r.ok) throw new Error(r.statusText); return r.json() as Promise<PagedResult<Device>>; })
             .then((d) => setAllDevices(d.rows))
             .catch(console.error)
             .finally(() => setLoading(false));
-    }, []);
+    }, [values.franchise, values.location]);
 
     const devices = useMemo(() => {
         let out = allDevices;
@@ -62,7 +65,7 @@ export default function DevicesPage() {
                 description="POS, kiosk, and KDS devices across all franchises."
                 icon={<Tv className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
-            <FilterBar axes={["platform", "status"]} />
+            <FilterBar axes={["franchise", "location", "platform", "status"]} />
             <div className="rounded-2xl border border-faintWhite bg-lighterBg overflow-hidden">
                 {loading && <p className="p-6 text-sm text-white/40">Loading…</p>}
                 {!loading && devices.length === 0 && <p className="p-6 text-sm text-white/40">No devices found.</p>}

@@ -1,3 +1,21 @@
+/**
+ * Platform-safe RFC-4122 v4 UUID — the single sanctioned id generator across @zorgo.
+ * Uses native crypto.randomUUID when present (web/node/webview — secure, fast);
+ * otherwise a self-contained Math.random v4 so React Native / Hermes works with no
+ * polyfill or native module. Output is always valid v4 (passes backend z.uuid()).
+ * ponytail: the Math.random branch is unique but NOT a CSPRNG. Fine for request/session
+ * ids; generateDeviceSecret rides on it too (matches prior RN behavior). If device
+ * secrets ever need real entropy, add react-native-get-random-values + uuid there only.
+ */
+export const uuid = (): string => {
+	if (typeof globalThis.crypto?.randomUUID === "function")
+		return globalThis.crypto.randomUUID();
+	return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+		const r = (Math.random() * 16) | 0;
+		return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+	});
+};
+
 /** Format phone for Stripe billing details: +1 for US 10-digit, + prefix for 11-digit */
 export function formatPhoneForStripe(phone: string): string {
 	const p = (phone || "").replace(/\D/g, "");

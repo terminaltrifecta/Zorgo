@@ -1,6 +1,4 @@
-import dotenv from "dotenv";
-
-dotenv.config();
+import "dotenv/config";
 
 import type { Server } from "node:http";
 import express from "express";
@@ -55,6 +53,7 @@ app.use(
 );
 
 let httpServer: Server | undefined;
+let eventDrainWorker: ReturnType<typeof registerEventDrainWorker> | undefined;
 
 function listenPort(): number {
 	return parseInt(process.env.PORT || "3001", 10);
@@ -82,7 +81,7 @@ async function main() {
 	await registerImageProcessingWorker();
 	await registerVectorEmbeddingWorker();
 	await registerOrderTransitionWorker();
-	registerEventDrainWorker();
+	eventDrainWorker = registerEventDrainWorker();
 	startHttpServer();
 
 	console.log("[BACKGROUND_WORKERS] All workers registered.");
@@ -91,7 +90,9 @@ async function main() {
 function shutdown(signal: string) {
 	console.log(`[BACKGROUND_WORKERS] Received ${signal}. Shutting down...`);
 	const finish = () => {
-		stopBoss()
+		const closeWorker = eventDrainWorker ? eventDrainWorker.close() : Promise.resolve();
+		closeWorker
+			.then(() => stopBoss())
 			.then(() => process.exit(0))
 			.catch((err) => {
 				console.error("[BACKGROUND_WORKERS] Error during shutdown:", err);

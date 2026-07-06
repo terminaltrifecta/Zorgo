@@ -63,7 +63,8 @@
       "Bash(stripe --version)",
       "Bash(stripe config *)",
       "mcp__claude_ai_Supabase__execute_sql",
-      "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)"
+      "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)",
+      "mcp__linear-server__save_issue"
     ],
     "deny": []
   },
