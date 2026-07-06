@@ -16,11 +16,10 @@ import { usePosFranchiseStores } from "../hooks/usePosFranchiseStores";
 import { usePosIncomingOrderPrinting } from "../hooks/usePosIncomingOrderPrinting";
 import { usePosLocationAccess } from "../hooks/usePosLocationAccess";
 import { usePosLocationStores } from "../hooks/usePosLocationStores";
-import { usePosLogging } from "../hooks/usePosLogging";
 import { initClientsWithNoDeps } from "../hooks/usePosRuntimeBootstrap";
 import useStartPrinters from "../hooks/useStartPrinters";
 import HealthStore from "@zorgo/universal/store/HealthStore";
-import { checkPOSHealth } from "@zorgo/native/utils/posHealthChecks";
+import { collectPosHealth } from "@zorgo/native/utils/posHealthChecks";
 
 export function Mount() {
 	// ======= zustand selectors =======
@@ -48,7 +47,7 @@ export function Mount() {
 			.getState()
 			.initialize(device.device_id, Platforms.Pos);
 		HealthStore.getState().startHeartbeat(
-			checkPOSHealth,
+			collectPosHealth,
 			10 * 60 * 1000, // 10 minutes
 		);
 		return () => {

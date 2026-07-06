@@ -87,23 +87,24 @@ const useLogStore = create<LogState>()(
 				const batch = [...trackingQueue];
 				set({ trackingQueue: [] });
 
-				const { error: insertError } = await supabase.from("interactions").insert(batch);
-
-				if (insertError) {
-					console.error("[LogStore] pushInteractionQueue failed:", insertError.message);
-					set((state) => ({
-						trackingQueue: [...batch, ...state.trackingQueue],
-						lastInteractionFlushFailed: true,
-					}));
-					return;
-				}
-
-				const deviceIds = Array.from(
-					new Set(batch.map((i) => i.device_id).filter((id): id is string => Boolean(id))),
-				);
-				await updateDevicesLastSeen(deviceIds);
-
-				if (get().lastInteractionFlushFailed) set({ lastInteractionFlushFailed: false });
+				// @deprecated — interactions insert disabled; migrate callers to createLog() + POST /events.
+				// const { error: insertError } = await supabase.from("interactions").insert(batch);
+				//
+				// if (insertError) {
+				// 	console.error("[LogStore] pushInteractionQueue failed:", insertError.message);
+				// 	set((state) => ({
+				// 		trackingQueue: [...batch, ...state.trackingQueue],
+				// 		lastInteractionFlushFailed: true,
+				// 	}));
+				// 	return;
+				// }
+				//
+				// const deviceIds = Array.from(
+				// 	new Set(batch.map((i) => i.device_id).filter((id): id is string => Boolean(id))),
+				// );
+				// await updateDevicesLastSeen(deviceIds);
+				//
+				// if (get().lastInteractionFlushFailed) set({ lastInteractionFlushFailed: false });
 			},
 
 			flushNow: () => { void get().pushInteractionQueue(); },

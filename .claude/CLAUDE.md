@@ -99,7 +99,9 @@ Turborepo monorepo managed with pnpm. See root `package.json` for all dev/build/
 | `apps/zorgo_pos` | staff-facing POS system |
 | `apps/zorgo_kiosk` | customer-facing kiosk |
 | `apps/zorgo_site` | zorgo control center |
-| `apps/zorgo_kds` | KDS; currently unused artifact; will be revitalized soon |
+| `apps/zorgo_kds` | KDS; currently being demoed |
+| `apps/zorgo_dev_portal` | The develoepr dashboard where zorgo representatives can debug & work | 
+| `apps/zorgo_backend/api/gateway` | the home of our authentication / rate limiting and where all requests initially go |
 | `apps/zorgo_backend/api/main_service` | the central monolithic api suite |
 | `apps/zorgo_backend/api/agent_service` | zorgo's suite of intelligence. handles asynchronous restaurant operations. we want to expand usage of it whenever possible |
 | `apps/zorgo_backend/api/background_workers` | where workers live |
@@ -131,3 +133,7 @@ We use Supabase PostgreSQL. Migrations live in `supabase/migrations/` but we app
 Issues are tracked in Linear (project: Zorgo). See `docs/agents/issue-tracker.md`.
 
 Multi-context layout — `CONTEXT-MAP.md` at the root points to per-area `CONTEXT.md` files under `docs/`. See `docs/agents/domain.md`.
+
+## Tool Usage Directives
+- ALWAYS use the dedicated Read tool to read files.
+- ALWAYS use the dedicated Glob tool to search for files.

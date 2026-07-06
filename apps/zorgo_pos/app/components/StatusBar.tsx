@@ -12,7 +12,6 @@ import {
 import { useConnectivity } from "../hooks/useConnectivity";
 import useStripeStore from "@zorgo/native/store/StripeStore";
 import { PrinterStore } from "@zorgo/native/store";
-import { Printer } from "@zorgo/universal/interfaces";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -39,7 +38,7 @@ export default function AppStatusBar() {
 	const [now, setNow] = useState(new Date());
 
 	// subscription
-	const discoveredPrintersLenwgth = PrinterStore((state) => state.discoveredPrinters.star.length + state.discoveredPrinters.epson.length);
+	const discoveredPrintersLength = PrinterStore((state) => state.discoveredPrinters.star.length + state.discoveredPrinters.epson.length);
 	const connectedPrintersLength = PrinterStore((state) => Array.from(state.printers.entries()).filter(([_, printer]) => printer.info.isConnnected).length);
 
 	useEffect(() => {

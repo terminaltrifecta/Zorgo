@@ -19,9 +19,11 @@ type Props = {
     onRangeSelect?: (fromMs: number, toMs: number) => void;
     /** Show elapsed time from the first event instead of "X ago". */
     relative?: boolean;
+    /** Show the per-row source pill — for mixed-source views (e.g. request trace). Off when grouped by source. */
+    showSource?: boolean;
 };
 
-export function Timeline({ events, histogramSeries = [], window, onRangeSelect, relative }: Props) {
+export function Timeline({ events, histogramSeries = [], window, onRangeSelect, relative, showSource }: Props) {
     const [selected, setSelected] = useState<EventRow | null>(null);
     const baseMs = relative && events.length > 0
         ? new Date(events[0]!.created_at).getTime()
@@ -76,6 +78,7 @@ export function Timeline({ events, histogramSeries = [], window, onRangeSelect, 
                                         selected={selected?.id === event.id}
                                         onClick={() => setSelected(event)}
                                         baseMs={baseMs}
+                                        showSource={showSource}
                                     />
                                 </div>
                             );

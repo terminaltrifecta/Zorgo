@@ -44,6 +44,46 @@ Options:
 
 When `dev` is false, each `log.info/warn/error(descriptor, payload)` call validates the payload against the event's Zod schema, then POSTs to `POST /events`.
 
+### Wiring a new app
+
+**Expo Router (POS, Kiosk)**
+
+- Create `app/log.ts` — expo-router auto-runs all files under `app/`; no explicit import needed
+- Pass `source`, `dev`, `getContext`
+
+```ts
+export const log = createLog({
+  source: "pos",
+  dev: __DEV__,
+  getContext: () => ({
+    session_id:   SessionStore.getState().sessionId,
+    location_id:  LocationStore.getState().selectedLocation?.location_id ?? null,
+    franchise_id: LocationStore.getState().franchiseId ?? null,
+  }),
+});
+```
+
+- In `Mount.tsx`: start heartbeat when device is ready; cleanup on unmount
+
+```ts
+useEffect(() => {
+  if (!device) return;
+  HealthStore.getState().startHeartbeat(collectPosHealth, 10 * 60 * 1000);
+  return () => HealthStore.getState().stopHeartbeat();
+}, [device]);
+```
+
+**Next.js (KDS, zorgo_site)**
+
+- Create `lib/log.ts` with the same `createLog` options (`dev: process.env.NODE_ENV !== 'production'`)
+- Side-effect import in root layout: `import "@/lib/log"`
+- Device apps: wire `HealthStore.startHeartbeat(collect<Platform>Health, intervalMs)` in a hook or mount component when authenticated (KDS: `useKdsHeartbeat`)
+
+**Adding a new event type**
+
+- Add a descriptor in `packages/zorgo/universal/log/events/<domain>.ts` using `build()`
+- Emit: `log.info(events.<domain>.<event>, payload)`
+
 ### Event namespaces (`@zorgo/universal/log/events`)
 
 All event descriptors are colocated by domain:
@@ -52,10 +92,10 @@ All event descriptors are colocated by domain:
 | File         | Events                                                           |
 | ------------ | ---------------------------------------------------------------- |
 | `device.ts`  | `status_changed`, `check_failed`, `check_recovered`              |
-| `order.ts`   | order lifecycle events                                           |
-| `payment.ts` | payment lifecycle events                                         |
+| `order.ts`   | `placed`, `failed`, `completed`, `cancelled`, `realtime_disconnected` |
+| `payment.ts` | `captured`, `failed`, `refunded`                                 |
 | `api.ts`     | API-level events                                                 |
-| `website.ts` | `session_started`, `session_ended`, `page_viewed`, `page_exited` |
+| `website.ts` | `session_started`, `session_ended`, `page_viewed`, `page_exited`, `short_url_clicked` |
 
 
 Import pattern:
@@ -88,10 +128,10 @@ Backend services use `createBackendLog` from `@zorgo/backend/log`, which writes 
 Each native app starts a heartbeat on device initialization:
 
 ```ts
-HealthStore.getState().startHeartbeat(collectPosHeartbeatSnapshot, 10 * 60 * 1000);
+HealthStore.getState().startHeartbeat(collectPosHealth, 10 * 60 * 1000);
 ```
 
-`startHeartbeat(collect, intervalMs?)`:
+`startHeartbeat(collect: () => Promise<HealthSnapshot>, intervalMs?: number)` — default interval 30s:
 
 - Calls `collect()` immediately, then on the interval
 - POSTs `{ platform, checks }` to `POST /device-health`
@@ -104,18 +144,61 @@ HealthStore.getState().startHeartbeat(collectPosHeartbeatSnapshot, 10 * 60 * 100
 
 | File                                               | Platform  |
 | -------------------------------------------------- | --------- |
-| `packages/zorgo/native/utils/posHealthChecks.ts`   | `"pos"`   |
-| `packages/zorgo/native/utils/kioskHealthChecks.ts` | `"kiosk"` |
+| `packages/zorgo/native/utils/posHealthChecks.ts`   | `"pos"`             |
+| `packages/zorgo/native/utils/kioskHealthChecks.ts` | `"kiosk"`           |
+| `apps/zorgo_kds/lib/kdsHealthChecks.ts`            | `"kitchen_display"` |
 
 
 Each returns a `HealthSnapshot = { platform, checks }` where `checks` is a map of check keys to `{ healthy: boolean }`.
 
+### Check severity & per-device overrides
+
+Each check has a registry severity in `health.ts` (`critical | warning | info`):
+
+- `critical` failure → device `unhealthy`
+- `warning` failure → device `degraded`
+- `info` failure → ignored (shown, but doesn't affect status)
+
+Severity is per-device tunable via `health.check_overrides` (a `{ check_key: severity }`
+map, server-owned — the device never sends it). Example: a new location's POS starts as
+an online-order viewing tablet with no printer, so it overrides `printer_connected → info`;
+once printing goes live, clear the override to restore `critical`. `deriveHealthStatus`
+reads `override ?? registry default`. Set via `PATCH /device-health/:deviceId/overrides`
+(dashboard auth); status is recomputed immediately so the change lands without waiting for
+the next beat.
+
 ### Backend `/device-health`
 
 1. Validates platform matches auth token
-2. Derives overall status via `deriveHealthStatus`
-3. Upserts the `health` row
-4. Emits `events.device.status_changed` / `check_failed` / `check_recovered` events for any transitions
+2. Derives overall status via `deriveHealthStatus(defs, checks, check_overrides)`
+3. Stamps `franchise_id`/`location_id` from the device's binding (`devices → locations`),
+   never from the client; `check_overrides` is preserved (not clobbered) on the upsert
+4. Upserts the `health` row
+5. Emits `events.device.status_changed` / `check_failed` / `check_recovered` events for any
+   transitions (auth middleware stamps `device_id`; the route adds franchise/location scope)
+
+### Device liveness (offline detection)
+
+Heartbeats stopping is the failure that matters most and the one a device can't self-report.
+A **dead man's switch** covers it: each `POST /device-health` re-arms a BullMQ delayed job
+(`device-liveness` queue, `jobId = deadman:<deviceId>`, delay = 2× the 10-min POS beat).
+While a device beats, the deadline keeps getting pushed back and the job never fires. If a
+device goes silent past the window, `deviceLivenessWorker` fires, re-checks `last_heartbeat_at`
+staleness (guards against races), flips the row to `offline`, and emits
+`events.device.status_changed → offline`. Recovery is automatic: the next beat re-derives a
+live status and re-arms the switch. This materialized `offline` transition is the substrate
+for alerting (Slack/email) — a stored status that can't lie when a device goes dark.
 
 ---
+
+## Teardown Checklist
+
+Run `supabase/migrations/20260706_drop_interactions.sql` only after all boxes are checked:
+
+- [ ] All POS/kiosk/KDS devices updated and confirmed emitting to `events`
+- [ ] Website metrics confirmed showing data from `events` (spot-check in portal)
+- [ ] `trackServerInteraction` callers audited or migrated
+- [ ] `diagnostics.ts` `loadRunInteractions` still reads `interactions` — decide before drop
+- [ ] Run `supabase/migrations/20260706_drop_interactions.sql` after checking all boxes
+
 

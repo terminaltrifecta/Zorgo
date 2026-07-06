@@ -49,7 +49,7 @@ export default function TracePage({ params }: { params: Promise<{ requestId: str
             {loading ? (
                 <p className="text-sm text-white/40">Loading…</p>
             ) : (
-                <Timeline events={events} relative />
+                <Timeline events={events} relative showSource />
             )}
         </Page>
     );

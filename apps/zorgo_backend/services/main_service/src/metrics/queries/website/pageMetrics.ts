@@ -9,27 +9,27 @@ export const getPagePerformance: MetricHandler = async (params, pool) => {
 	const query = `
 		WITH page_views AS (
 			SELECT
-				i.properties->'content'->>'path' AS path,
+				i.payload->>'path' AS path,
 				COUNT(*)::int AS views
-			FROM interactions i
-			WHERE i.event_name = 'page_view'
-			  AND (i.properties->'content'->>'path') IS NOT NULL
+			FROM events i
+			WHERE i.event_name = 'website.page_viewed'
+			  AND (i.payload->>'path') IS NOT NULL
 			  AND i.franchise_id = $1
-			  AND i.timestamp >= $2::timestamptz
-			  AND i.timestamp <= $3::timestamptz
+			  AND i.created_at >= $2::timestamptz
+			  AND i.created_at <= $3::timestamptz
 			GROUP BY path
 		),
 		page_exits AS (
 			SELECT
-				i.properties->'content'->>'path' AS path,
-				AVG((i.properties->'content'->>'duration_ms')::numeric) AS avg_duration_ms,
+				i.payload->>'path' AS path,
+				AVG((i.payload->>'duration_ms')::numeric) AS avg_duration_ms,
 				COUNT(*)::int AS exit_count
-			FROM interactions i
-			WHERE i.event_name = 'page_exit'
-			  AND (i.properties->'content'->>'path') IS NOT NULL
+			FROM events i
+			WHERE i.event_name = 'website.page_exited'
+			  AND (i.payload->>'path') IS NOT NULL
 			  AND i.franchise_id = $1
-			  AND i.timestamp >= $2::timestamptz
-			  AND i.timestamp <= $3::timestamptz
+			  AND i.created_at >= $2::timestamptz
+			  AND i.created_at <= $3::timestamptz
 			GROUP BY path
 		),
 		combined AS (
@@ -94,15 +94,15 @@ export const getTopLandingPages: MetricHandler = async (params, pool) => {
 
 	const query = `
 		SELECT
-			i.properties->'content'->>'landing_page' AS landing_page,
+			i.payload->>'landing_page' AS landing_page,
 			COUNT(*)::int AS sessions,
 			COUNT(*) OVER () AS total_rows
-		FROM interactions i
-		WHERE i.event_name = 'session_start'
-		  AND (i.properties->'content'->>'landing_page') IS NOT NULL
+		FROM events i
+		WHERE i.event_name = 'website.session_started'
+		  AND (i.payload->>'landing_page') IS NOT NULL
 		  AND i.franchise_id = $1
-		  AND i.timestamp >= $2::timestamptz
-		  AND i.timestamp <= $3::timestamptz
+		  AND i.created_at >= $2::timestamptz
+		  AND i.created_at <= $3::timestamptz
 		GROUP BY landing_page
 		ORDER BY sessions DESC
 		LIMIT $4 OFFSET $5;
@@ -142,15 +142,15 @@ export const getTopExitPages: MetricHandler = async (params, pool) => {
 
 	const query = `
 		SELECT
-			i.properties->'content'->>'path' AS path,
+			i.payload->>'path' AS path,
 			COUNT(*)::int AS exits,
 			COUNT(*) OVER () AS total_rows
-		FROM interactions i
-		WHERE i.event_name = 'page_exit'
-		  AND (i.properties->'content'->>'path') IS NOT NULL
+		FROM events i
+		WHERE i.event_name = 'website.page_exited'
+		  AND (i.payload->>'path') IS NOT NULL
 		  AND i.franchise_id = $1
-		  AND i.timestamp >= $2::timestamptz
-		  AND i.timestamp <= $3::timestamptz
+		  AND i.created_at >= $2::timestamptz
+		  AND i.created_at <= $3::timestamptz
 		GROUP BY path
 		ORDER BY exits DESC
 		LIMIT $4 OFFSET $5;

@@ -6,9 +6,8 @@ import { SourceSchema } from "@zorgo";
 import type { EventRow } from "@zorgo";
 import type { AppEnv, AuthContext } from "../middleware/auth";
 import { getPool } from "../../lib/db";
-import { paginate } from "../../lib/pagination";
+import type { PagedResult } from "../../lib/pagination";
 import { cached } from "../../lib/cache";
-import { logger } from "hono/logger";
 
 const connection = { url: process.env.REDIS_URL! };
 export const eventsQueue = new Queue("events", { connection });
@@ -41,8 +40,6 @@ const app = new Hono<AppEnv>();
 app.post("/", zValidator("json", IngestSchema), async (c) => {
 	const body = c.req.valid("json");
 	const auth = c.get("auth");
-
-	console.log("Ingesting event", body);
 
 	if (!auth) return c.json({ error: "Unauthorized" }, 401);
 	if (!validateSource(auth, body.source)) return c.json({ error: "Source does not match auth context" }, 403);
@@ -103,30 +100,26 @@ app.post("/query", zValidator("json", QuerySchema), async (c) => {
 		  AND ($9::text[] IS NULL OR service      = ANY($9))
 	`;
 	const baseParams = [q.startDate, q.endDate, franchiseId, deviceId, severities, sources, eventName, requestId, services];
+	const offset     = (q.page - 1) * q.pageSize;
 	const cacheKey   = `events:query:${JSON.stringify(baseParams)}:p${q.page}:${q.pageSize}`;
 
-	const result = await cached(cacheKey, 30, () =>
-		paginate<EventRow>(
-			q.page,
-			q.pageSize,
-			(limit, offset) =>
-				pool
-					.query(
-						`SELECT id, created_at, severity, event_name, source, service, device_id,
-						        session_id, request_id, franchise_id, location_id, user_id,
-						        anonymous_id, customer_id, payload, stack_trace
-						 FROM events ${where}
-						 ORDER BY created_at DESC
-						 LIMIT $10 OFFSET $11`,
-						[...baseParams, limit, offset],
-					)
-					.then((r) => r.rows as EventRow[]),
-			() =>
-				pool
-					.query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM events ${where}`, baseParams)
-					.then((r) => r.rows[0]?.total ?? 0),
-		),
-	);
+	// No COUNT(*): every consumer fetches a single page and reads only `rows` — a full-table
+	// count on a growing events table was the bulk of the query cost. ORDER BY created_at DESC
+	// is served by the events_created_at_idx index.
+	const result = await cached<PagedResult<EventRow>>(cacheKey, 30, async () => {
+		const rows = await pool
+			.query(
+				`SELECT id, created_at, severity, event_name, source, service, device_id,
+				        session_id, request_id, franchise_id, location_id, user_id,
+				        anonymous_id, customer_id, payload, stack_trace
+				 FROM events ${where}
+				 ORDER BY created_at DESC
+				 LIMIT $10 OFFSET $11`,
+				[...baseParams, q.pageSize, offset],
+			)
+			.then((r) => r.rows as EventRow[]);
+		return { rows, total: rows.length, page: q.page, pageSize: q.pageSize };
+	});
 
 	return c.json(result);
 });

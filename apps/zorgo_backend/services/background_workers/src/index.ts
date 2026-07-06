@@ -10,6 +10,7 @@ import { registerImageProcessingWorker } from "./workers/imageProcessingWorker";
 import { registerVectorEmbeddingWorker } from "./workers/vectorEmbeddingWorker";
 import { registerOrderTransitionWorker } from "./workers/orderTransitionWorker";
 import { registerEventDrainWorker } from "./workers/eventDrainWorker";
+import { registerDeviceLivenessWorker } from "./workers/deviceLivenessWorker";
 import { healthRouter } from "./health";
 
 const app = express();
@@ -54,6 +55,7 @@ app.use(
 
 let httpServer: Server | undefined;
 let eventDrainWorker: ReturnType<typeof registerEventDrainWorker> | undefined;
+let deviceLivenessWorker: ReturnType<typeof registerDeviceLivenessWorker> | undefined;
 
 function listenPort(): number {
 	return parseInt(process.env.PORT || "3001", 10);
@@ -82,6 +84,7 @@ async function main() {
 	await registerVectorEmbeddingWorker();
 	await registerOrderTransitionWorker();
 	eventDrainWorker = registerEventDrainWorker();
+	deviceLivenessWorker = registerDeviceLivenessWorker();
 	startHttpServer();
 
 	console.log("[BACKGROUND_WORKERS] All workers registered.");
@@ -90,8 +93,11 @@ async function main() {
 function shutdown(signal: string) {
 	console.log(`[BACKGROUND_WORKERS] Received ${signal}. Shutting down...`);
 	const finish = () => {
-		const closeWorker = eventDrainWorker ? eventDrainWorker.close() : Promise.resolve();
-		closeWorker
+		const closeWorkers = Promise.all([
+			eventDrainWorker?.close(),
+			deviceLivenessWorker?.close(),
+		]);
+		closeWorkers
 			.then(() => stopBoss())
 			.then(() => process.exit(0))
 			.catch((err) => {

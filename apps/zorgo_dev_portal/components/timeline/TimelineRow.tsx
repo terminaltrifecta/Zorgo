@@ -21,6 +21,8 @@ type Props = {
     groupCount?: number;
     /** When set, shows elapsed time from this base instead of "X ago". */
     baseMs?: number;
+    /** Show the source pill. Redundant when the view is already grouped by source; on for mixed-source views (e.g. request trace). */
+    showSource?: boolean;
 };
 
 function formatElapsed(deltaMs: number): string {
@@ -29,7 +31,7 @@ function formatElapsed(deltaMs: number): string {
     return `+${(deltaMs / 60000).toFixed(1)}m`;
 }
 
-export function TimelineRow({ event, selected, onClick, groupCount, baseMs }: Props) {
+export function TimelineRow({ event, selected, onClick, groupCount, baseMs, showSource }: Props) {
     const eventMs = new Date(event.created_at).getTime();
     const timeLabel = baseMs != null
         ? formatElapsed(eventMs - baseMs)
@@ -65,9 +67,11 @@ export function TimelineRow({ event, selected, onClick, groupCount, baseMs }: Pr
                 </span>
             ) : null}
 
-            <span className="shrink-0">
-                <SourcePill source={event.source} />
-            </span>
+            {showSource ? (
+                <span className="shrink-0">
+                    <SourcePill source={event.source} />
+                </span>
+            ) : null}
 
             <span className="min-w-0 flex-1 truncate text-xs text-white/50">
                 {previewPayload(event.payload)}

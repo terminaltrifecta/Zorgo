@@ -5,7 +5,7 @@ import useStripeStore from "../../native/store/StripeStore";
 import PrinterStore from "../../native/store/PrinterStore";
 import { OrderStore } from "../../universal/store";
 
-export async function checkPOSHealth(): Promise<HealthSnapshot> {
+export async function collectPosHealth(): Promise<HealthSnapshot> {
 	const { status } = DeviceStore.getState();
 	const { items, categories } = MenuStore.getState();
 	const { connectedReader } = useStripeStore.getState();

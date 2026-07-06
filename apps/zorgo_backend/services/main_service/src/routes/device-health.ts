@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
+import { Queue } from "bullmq";
 import {
 	HealthRowSchema,
 	PosCheckDefs,
@@ -7,25 +9,52 @@ import {
 	KdsCheckDefs,
 	deriveHealthStatus,
 } from "@zorgo";
-import type { HealthRow, HealthPlatform } from "@zorgo";
+import type { HealthRow, HealthPlatform, CheckSeverity } from "@zorgo";
 import { device } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
-import { supabase } from "../../lib/clients";
+import { supabase, redis } from "../../lib/clients";
+import { cached } from "../../lib/cache";
 import { event } from "../server";
 
-type CheckMap = Record<string, { healthy: boolean }>;
+type CheckMap  = Record<string, { healthy: boolean }>;
+type Overrides = Record<string, CheckSeverity>;
 
-const DEFS: Record<HealthPlatform, Record<string, { severity: "critical" | "warning" }>> = {
-	pos:              PosCheckDefs,
-	kiosk:            KioskCheckDefs,
-	kitchen_display:  KdsCheckDefs,
+const DEFS: Record<HealthPlatform, Record<string, { severity: CheckSeverity }>> = {
+	pos:             PosCheckDefs,
+	kiosk:           KioskCheckDefs,
+	kitchen_display: KdsCheckDefs,
 };
 
 const app = new Hono<AppEnv>();
 
+// Dead man's switch: a delayed "offline" job, re-armed on every heartbeat. If a device
+// goes silent for LIVENESS_DELAY_MS (2× the 10-min POS beat), the job fires and the
+// liveness worker flips it offline. Re-arming means it never fires while a device is alive.
+const livenessQueue     = new Queue("device-liveness", { connection: { url: process.env.REDIS_URL! } });
+const LIVENESS_DELAY_MS  = 20 * 60 * 1000; // keep in sync with deviceLivenessWorker.ts
+
+async function armLiveness(deviceId: number): Promise<void> {
+	const jobId = `deadman:${deviceId}`;
+	const existing = await livenessQueue.getJob(jobId);
+	if (existing) await existing.changeDelay(LIVENESS_DELAY_MS);
+	else await livenessQueue.add("offline", { deviceId }, { jobId, delay: LIVENESS_DELAY_MS, removeOnComplete: true, removeOnFail: true });
+}
+
+// Resolve a device's home franchise/location from its binding (devices → locations),
+// never from the client. Only hit until the health row has been stamped.
+async function resolveDeviceScope(deviceId: number): Promise<{ franchise_id: number | null; location_id: number | null }> {
+	const { data } = await supabase
+		.from("devices")
+		.select("location_id, locations(franchise_id)")
+		.eq("device_id", deviceId)
+		.maybeSingle();
+	const location = (data?.locations ?? null) as { franchise_id: number | null } | null;
+	return { location_id: data?.location_id ?? null, franchise_id: location?.franchise_id ?? null };
+}
+
 app.post("/", zValidator("json", HealthRowSchema), async (c) => {
-	const body   = c.req.valid("json");
-	const auth   = c.get("auth");
+	const body = c.req.valid("json");
+	const auth = c.get("auth");
 
 	if (!auth?.deviceId) return c.json({ error: "Unauthorized" }, 401);
 	if (auth.platform !== body.platform) return c.json({ error: "Platform mismatch" }, 403);
@@ -33,21 +62,57 @@ app.post("/", zValidator("json", HealthRowSchema), async (c) => {
 	const deviceId = auth.deviceId;
 	const now      = new Date().toISOString();
 	const checks   = body.checks as CheckMap;
-	const status   = deriveHealthStatus(DEFS[body.platform], checks);
 
-	const { data: prev } = await supabase
-		.from("health")
-		.select("status, checks")
-		.eq("device_id", deviceId)
-		.single();
+	const [overrides, scope, { data: prev }] = await Promise.all([
+		cached<Overrides>(
+			`health:overrides:${deviceId}`,
+			60,
+			async () => {
+				const { data } = await supabase
+					.from("health")
+					.select("check_overrides")
+					.eq("device_id", deviceId)
+					.maybeSingle();
+				return (data?.check_overrides ?? {}) as Overrides;
+			},
+		),
+		cached<{ franchise_id: number | null; location_id: number | null }>(
+			`health:scope:${deviceId}`,
+			86400,
+			() => resolveDeviceScope(deviceId),
+		),
+		supabase
+			.from("health")
+			.select("status, checks")
+			.eq("device_id", deviceId)
+			.maybeSingle(),
+	]);
 
+	const status = deriveHealthStatus(DEFS[body.platform], checks, overrides);
+
+	// device_id is already stamped by the auth middleware; add scope so transition events are franchise-filterable.
+	event.context({ franchise_id: scope.franchise_id, location_id: scope.location_id });
+
+	// check_overrides intentionally omitted → preserved on the conflict update (device is not its authority).
 	const { data: upserted, error: upsertError } = await supabase
 		.from("health")
-		.upsert({ device_id: deviceId, platform: body.platform, status, checks: body.checks, last_heartbeat_at: now, updated_at: now })
+		.upsert({
+			device_id:         deviceId,
+			platform:          body.platform,
+			status,
+			checks:            body.checks,
+			last_heartbeat_at: now,
+			updated_at:        now,
+			franchise_id:      scope.franchise_id,
+			location_id:       scope.location_id,
+		})
 		.select()
 		.single();
 
 	if (upsertError) return c.json({ error: upsertError.message }, 500);
+
+	// Push the offline deadline back; a Redis hiccup must not fail the heartbeat.
+	void armLiveness(deviceId).catch((err) => console.error("[device-health] armLiveness failed:", err));
 
 	if (prev) {
 		if (prev.status !== status) {
@@ -57,14 +122,54 @@ app.post("/", zValidator("json", HealthRowSchema), async (c) => {
 
 		const prevChecks = (prev.checks ?? {}) as CheckMap;
 		for (const key of Object.keys(checks)) {
-			const was = prevChecks[key]?.healthy;
-			const now = checks[key]?.healthy;
-			if (was === true  && now === false) event.warn(device.check_failed,    { check_key: key, reason: "Heartbeat reported unhealthy" });
-			if (was === false && now === true)  event.info(device.check_recovered, { check_key: key });
+			const was   = prevChecks[key]?.healthy;
+			const isNow = checks[key]?.healthy;
+			if (was === true  && isNow === false) event.warn(device.check_failed,    { check_key: key, reason: "Heartbeat reported unhealthy" });
+			if (was === false && isNow === true)  event.info(device.check_recovered, { check_key: key });
 		}
 	}
 
 	return c.json({ data: upserted as HealthRow });
+});
+
+// Dashboard-only: set or clear one check's severity override for a device.
+// severity: null clears the override (revert to the registry default). Status is
+// recomputed immediately so the override lands without waiting for the next beat.
+const OverrideSchema = z.object({
+	check_key: z.string().min(1),
+	severity:  z.enum(["critical", "warning", "info"]).nullable(),
+});
+
+app.patch("/:deviceId/overrides", zValidator("json", OverrideSchema), async (c) => {
+	const auth = c.get("auth");
+	if (auth?.type !== "dashboard") return c.json({ error: "Unauthorized" }, 401);
+
+	const deviceId = Number(c.req.param("deviceId"));
+	if (!Number.isInteger(deviceId) || deviceId <= 0) return c.json({ error: "Invalid deviceId" }, 400);
+	const { check_key, severity } = c.req.valid("json");
+
+	const { data: row } = await supabase
+		.from("health")
+		.select("platform, checks, check_overrides")
+		.eq("device_id", deviceId)
+		.maybeSingle();
+	if (!row) return c.json({ error: "Device health not found" }, 404);
+
+	const overrides = { ...((row.check_overrides ?? {}) as Overrides) };
+	if (severity === null) delete overrides[check_key];
+	else overrides[check_key] = severity;
+
+	const status = deriveHealthStatus(DEFS[row.platform as HealthPlatform], (row.checks ?? {}) as CheckMap, overrides);
+
+	const { error } = await supabase
+		.from("health")
+		.update({ check_overrides: overrides, status, updated_at: new Date().toISOString() })
+		.eq("device_id", deviceId);
+	if (error) return c.json({ error: error.message }, 500);
+
+	await redis.del(`health:overrides:${deviceId}`);
+
+	return c.json({ ok: true, check_overrides: overrides, status });
 });
 
 export default app;

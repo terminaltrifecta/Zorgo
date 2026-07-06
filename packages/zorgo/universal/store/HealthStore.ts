@@ -1,5 +1,3 @@
-// ponytail: LogStore (interactions/track system) is deprecated and ready to delete — migrate all LogStore.track() callers then delete LogStore. See docs/Logging.md for architecture overview.
-
 import { create } from "zustand";
 import { apiFetch } from "../utils/api";
 import type { HealthRow, HealthSnapshot } from "../log/health";

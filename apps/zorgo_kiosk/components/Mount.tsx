@@ -1,25 +1,24 @@
 import { useEffect } from "react";
-import { View, PermissionsAndroid, Platform } from "react-native";
+import { View, PermissionsAndroid } from "react-native";
 import DeviceInfo from "react-native-device-info";
 import { SessionStore, DeviceStore } from "@zorgo/native/store";
 import { storage } from "@zorgo/native/utils/deviceAuth";
-import { collectKioskHealthChecks } from "@zorgo/native/utils/kioskHealthChecks";
+import { collectKioskHealth } from "@zorgo/native/utils/kioskHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
 import {
   BrandingStore,
   CartStore,
   LocationStore,
-  LogStore,
   ReceiptStore,
 } from "@zorgo/universal/store";
+import HealthStore from "@zorgo/universal/store/HealthStore";
 
 export function Mount() {
   const user = SessionStore((state) => state.user) || undefined;
   const authBootstrapStatus = SessionStore(
     (state) => state.authBootstrapStatus,
   );
-  const sessionId = SessionStore((state) => state.sessionId);
   const deviceStatus = DeviceStore((state) => state.status);
   const device = DeviceStore((state) => state.device) || undefined;
   const activation = DeviceStore((state) => state.activation);
@@ -31,7 +30,7 @@ export function Mount() {
 
   /*
 	non-conditionals:
-	start session store, start logStore
+	start session store, start heartbeat
 	*/
   useEffect(() => {
     const init = async () => {
@@ -42,6 +41,7 @@ export function Mount() {
         authStorage: storage,
       });
       await SessionStore.getState().start();
+      HealthStore.getState().startHeartbeat(collectKioskHealth, 10 * 60 * 1000);
 
       try {
         const permissions = await PermissionsAndroid.requestMultiple([
@@ -64,43 +64,8 @@ export function Mount() {
     };
 
     void init();
+    return () => HealthStore.getState().stopHeartbeat();
   }, []);
-
-  /*
-	conditionals based on having a device object:
-	set interaction metadata/signature, start heartbeat
-	*/
-  useEffect(() => {
-    if (!device) return;
-    LogStore.getState().setMetadata({
-      app_version: DeviceInfo.getVersion(),
-      device_model: device.device_name || undefined,
-      os: Platform.OS,
-    });
-  }, [device]);
-
-  useEffect(() => {
-    if (!device) return;
-    LogStore.getState().setSignature({
-      project_id: "kiosk",
-      device_id: String(device.device_id),
-      session_id: sessionId,
-      ...(franchiseId != null ? { franchise_id: String(franchiseId) } : {}),
-      ...(locationId != null ? { location_id: locationId } : {}),
-    });
-  }, [device, sessionId, franchiseId, locationId]);
-
-  useEffect(() => {
-    if (!device) return;
-    const stopFlush = LogStore.getState().initialize();
-    return stopFlush;
-  }, [device, sessionId]);
-
-  useEffect(() => {
-    if (!device) return;
-    LogStore.getState().startHeartbeat(collectKioskHealthChecks);
-    return () => LogStore.getState().stopHeartbeat();
-  }, [device, locationId]);
 
   /*
 	conditionals based on having a VALID device object:

@@ -2,7 +2,7 @@ import type { MetricRequest } from "@zorgo/universal/schemas";
 import { computePreviousPeriod } from "../shared/comparison";
 
 /**
- * Standard filter params for website interaction queries (franchise-wide only).
+ * Standard filter params for website event queries (franchise-wide only).
  * Website rows typically have location_id NULL; dashboard location filter must not exclude them.
  */
 export function websiteBaseParams(params: MetricRequest) {
@@ -19,8 +19,8 @@ export function websiteBaseParams(params: MetricRequest) {
  */
 export const websiteWhereClause = `
 	i.franchise_id = $2
-	AND i.timestamp >= $3::timestamptz
-	AND i.timestamp <= $4::timestamptz
+	AND i.created_at >= $3::timestamptz
+	AND i.created_at <= $4::timestamptz
 `.trim();
 
 /**
@@ -28,8 +28,8 @@ export const websiteWhereClause = `
  */
 export const websiteScalarWhere = `
 	i.franchise_id = $1
-	AND i.timestamp >= $2::timestamptz
-	AND i.timestamp <= $3::timestamptz
+	AND i.created_at >= $2::timestamptz
+	AND i.created_at <= $3::timestamptz
 `.trim();
 
 export function scalarParams(params: MetricRequest) {

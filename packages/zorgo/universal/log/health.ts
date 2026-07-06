@@ -1,13 +1,18 @@
 import { z } from "zod";
 
 // ── Check definition (static registry metadata) ───────────────────────────────
+// severity: critical → device unhealthy, warning → degraded, info → ignored.
+// Per-device overrides (health.check_overrides) swap a check's severity for one device,
+// e.g. a viewing-tablet with no printer overrides printer_connected → "info".
+
+export type CheckSeverity = "critical" | "warning" | "info";
 
 type CheckDef<TDetail = unknown> = {
-    severity: "critical" | "warning";
+    severity: CheckSeverity;
     detail?: z.ZodType<TDetail>;
 };
 
-export function check<T = unknown>(severity: "critical" | "warning", detail?: z.ZodType<T>): CheckDef<T> {
+export function check<T = unknown>(severity: CheckSeverity, detail?: z.ZodType<T>): CheckDef<T> {
     return { severity, detail };
 }
 
@@ -91,10 +96,27 @@ export type HealthPlatform = HealthSnapshot["platform"];
 
 export function deriveHealthStatus(
     defs: Record<string, CheckDef>,
-    checks: Record<string, { healthy: boolean }>
+    checks: Record<string, { healthy: boolean }>,
+    overrides: Record<string, CheckSeverity> = {},
 ): "healthy" | "degraded" | "unhealthy" {
-    const failed = Object.entries(defs).filter(([k]) => !checks[k]?.healthy);
-    if (failed.some(([, d]) => d.severity === "critical")) return "unhealthy";
-    if (failed.length > 0) return "degraded";
+    const failed = Object.entries(defs)
+        .filter(([k]) => !checks[k]?.healthy)
+        .map(([k, d]) => overrides[k] ?? d.severity);
+    if (failed.includes("critical")) return "unhealthy";
+    if (failed.includes("warning")) return "degraded"; // info-severity failures are ignored
     return "healthy";
+}
+
+// self-check
+if (process.env.NODE_ENV !== "production") {
+    const defs = { a: check("critical"), b: check("warning"), c: check("info") };
+    const assert = (cond: unknown, msg: string) => {
+        if (!cond) throw new Error(`health.ts assert: ${msg}`);
+    };
+    const ok = { healthy: true }, bad = { healthy: false };
+    assert(deriveHealthStatus(defs, { a: ok, b: ok, c: ok }) === "healthy", "all pass → healthy");
+    assert(deriveHealthStatus(defs, { a: bad, b: ok, c: ok }) === "unhealthy", "critical fail → unhealthy");
+    assert(deriveHealthStatus(defs, { a: ok, b: bad, c: ok }) === "degraded", "warning fail → degraded");
+    assert(deriveHealthStatus(defs, { a: ok, b: ok, c: bad }) === "healthy", "info fail → ignored");
+    assert(deriveHealthStatus(defs, { a: bad, b: ok, c: ok }, { a: "info" }) === "healthy", "override critical→info ignores it");
 }

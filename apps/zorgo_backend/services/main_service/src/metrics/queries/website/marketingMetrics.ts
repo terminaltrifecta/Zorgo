@@ -24,21 +24,17 @@ export const getReferralBreakdown: MetricHandler = async (params, pool) => {
 		WITH session_entry AS (
 			SELECT DISTINCT ON (i.session_id)
 				i.session_id,
-				i.timestamp,
-				COALESCE(
-					NULLIF(TRIM(i.properties->'content'->>'referrer'), ''),
-					NULLIF(TRIM(i.properties->'metadata'->>'referrer'), ''),
-					''
-				) AS referrer,
-				COALESCE(i.properties->'content'->'utm'->>'source', '') AS utm_source
-			FROM interactions i
-			WHERE i.event_name = 'page_view'
+				i.created_at,
+				COALESCE(NULLIF(TRIM(i.payload->>'referrer'), ''), '') AS referrer,
+				COALESCE(i.payload->'utm'->>'source', '') AS utm_source
+			FROM events i
+			WHERE i.event_name = 'website.page_viewed'
 			  AND i.session_id IS NOT NULL
 			  AND ${websiteWhereClause}
-			ORDER BY i.session_id, i.timestamp ASC
+			ORDER BY i.session_id, i.created_at ASC
 		)
 		SELECT
-			date_trunc($1::text, se.timestamp) AS bucket,
+			date_trunc($1::text, se.created_at) AS bucket,
 			se.referrer,
 			se.utm_source
 		FROM session_entry se
@@ -97,25 +93,25 @@ export const getUtmCampaignPerformance: MetricHandler = async (params, pool) => 
 	const query = `
 		WITH sessions AS (
 			SELECT
-				COALESCE(i.properties->'content'->'utm'->>'source', '') AS utm_source,
-				COALESCE(i.properties->'content'->'utm'->>'medium', '') AS utm_medium,
-				COALESCE(i.properties->'content'->'utm'->>'campaign', '') AS utm_campaign,
+				COALESCE(i.payload->'utm'->>'source', '') AS utm_source,
+				COALESCE(i.payload->'utm'->>'medium', '') AS utm_medium,
+				COALESCE(i.payload->'utm'->>'campaign', '') AS utm_campaign,
 				i.anonymous_id
-			FROM interactions i
-			WHERE i.event_name = 'session_start'
-			  AND i.properties->'content'->'utm' IS NOT NULL
-			  AND i.properties->'content'->>'utm' != 'null'
+			FROM events i
+			WHERE i.event_name = 'website.session_started'
+			  AND i.payload->'utm' IS NOT NULL
+			  AND i.payload->>'utm' != 'null'
 			  AND i.franchise_id = $1
-			  AND i.timestamp >= $2::timestamptz
-			  AND i.timestamp <= $3::timestamptz
+			  AND i.created_at >= $2::timestamptz
+			  AND i.created_at <= $3::timestamptz
 		),
 		completed AS (
 			SELECT DISTINCT anonymous_id
-			FROM interactions
-			WHERE event_name = 'order_completed'
+			FROM events
+			WHERE event_name = 'order.completed'
 			  AND franchise_id = $1
-			  AND timestamp >= $2::timestamptz
-			  AND timestamp <= $3::timestamptz
+			  AND created_at >= $2::timestamptz
+			  AND created_at <= $3::timestamptz
 		),
 		agg AS (
 			SELECT
@@ -186,9 +182,9 @@ export const getUtmCampaignPerformance: MetricHandler = async (params, pool) => 
 
 export const getShortUrlClicks: MetricHandler = async (params, pool) => {
 	const query = `
-		SELECT date_trunc($1::text, i.timestamp) AS bucket, COUNT(*)::int AS value
-		FROM interactions i
-		WHERE i.event_name = 'short_url_click'
+		SELECT date_trunc($1::text, i.created_at) AS bucket, COUNT(*)::int AS value
+		FROM events i
+		WHERE i.event_name = 'website.short_url_clicked'
 		  AND ${websiteWhereClause}
 		GROUP BY bucket
 		ORDER BY bucket;
@@ -217,16 +213,16 @@ export const getShortUrlPerformance: MetricHandler = async (params, pool) => {
 
 	const query = `
 		SELECT
-			i.properties->'content'->>'slug' AS slug,
+			i.payload->>'slug' AS slug,
 			COUNT(*)::int AS clicks,
-			COUNT(DISTINCT COALESCE(NULLIF(i.properties->'content'->>'referrer', ''), 'direct')) AS unique_referrers,
+			COUNT(DISTINCT COALESCE(NULLIF(i.payload->>'referrer', ''), 'direct')) AS unique_referrers,
 			COUNT(*) OVER () AS total_rows
-		FROM interactions i
-		WHERE i.event_name = 'short_url_click'
-		  AND (i.properties->'content'->>'slug') IS NOT NULL
+		FROM events i
+		WHERE i.event_name = 'website.short_url_clicked'
+		  AND (i.payload->>'slug') IS NOT NULL
 		  AND i.franchise_id = $1
-		  AND i.timestamp >= $2::timestamptz
-		  AND i.timestamp <= $3::timestamptz
+		  AND i.created_at >= $2::timestamptz
+		  AND i.created_at <= $3::timestamptz
 		GROUP BY slug
 		ORDER BY clicks DESC
 		LIMIT $4 OFFSET $5;

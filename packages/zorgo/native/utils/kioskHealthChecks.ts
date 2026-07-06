@@ -3,7 +3,7 @@ import DeviceStore from "@zorgo/universal/store/DeviceStore";
 import { MenuStore } from "@zorgo/universal/store";
 import useStripeStore from "@zorgo/native/store/StripeStore";
 
-export async function collectKioskHeartbeatSnapshot(): Promise<HealthSnapshot> {
+export async function collectKioskHealth(): Promise<HealthSnapshot> {
 	const { status } = DeviceStore.getState();
 	const { items, categories } = MenuStore.getState();
 	const { connectedReader } = useStripeStore.getState();

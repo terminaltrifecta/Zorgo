@@ -14,12 +14,12 @@ async function queryStageCount(
 	const extra = extraCondition ? `AND ${extraCondition}` : "";
 	const query = `
 		SELECT COUNT(DISTINCT i.anonymous_id)::int AS cnt
-		FROM interactions i
+		FROM events i
 		WHERE i.event_name = $1
 		  AND i.anonymous_id IS NOT NULL
 		  AND i.franchise_id = $2
-		  AND i.timestamp >= $3::timestamptz
-		  AND i.timestamp <= $4::timestamptz
+		  AND i.created_at >= $3::timestamptz
+		  AND i.created_at <= $4::timestamptz
 		  ${extra}
 	`;
 	const result = await pool.query<{ cnt: number }>(query, [
@@ -41,11 +41,11 @@ async function queryBrowsedCount(
 		SELECT COUNT(DISTINCT session_id)::int AS cnt
 		FROM (
 			SELECT i.session_id, COUNT(*)::int AS page_count
-			FROM interactions i
-			WHERE i.event_name = 'page_view'
+			FROM events i
+			WHERE i.event_name = 'website.page_viewed'
 			  AND i.franchise_id = $1
-			  AND i.timestamp >= $2::timestamptz
-			  AND i.timestamp <= $3::timestamptz
+			  AND i.created_at >= $2::timestamptz
+			  AND i.created_at <= $3::timestamptz
 			GROUP BY i.session_id
 			HAVING COUNT(*) >= 2
 		) sub;
@@ -66,11 +66,11 @@ async function querySessionCount(
 ): Promise<number> {
 	const query = `
 		SELECT COUNT(*)::int AS cnt
-		FROM interactions i
-		WHERE i.event_name = 'session_start'
+		FROM events i
+		WHERE i.event_name = 'website.session_started'
 		  AND i.franchise_id = $1
-		  AND i.timestamp >= $2::timestamptz
-		  AND i.timestamp <= $3::timestamptz;
+		  AND i.created_at >= $2::timestamptz
+		  AND i.created_at <= $3::timestamptz;
 	`;
 	const result = await pool.query<{ cnt: number }>(query, [
 		franchiseId,
@@ -99,8 +99,8 @@ export const getWebsiteConversionFunnel: MetricHandler = async (params, pool) =>
 	const [sessions, browsed, placed, completed] = await Promise.all([
 		querySessionCount(pool, franchiseId, startDate, endDate),
 		queryBrowsedCount(pool, franchiseId, startDate, endDate),
-		queryStageCount(pool, "order_placed", franchiseId, startDate, endDate),
-		queryStageCount(pool, "order_completed", franchiseId, startDate, endDate),
+		queryStageCount(pool, "order.placed", franchiseId, startDate, endDate),
+		queryStageCount(pool, "order.completed", franchiseId, startDate, endDate),
 	]);
 
 	let prevSessions = 0, prevBrowsed = 0, prevPlaced = 0, prevCompleted = 0;
@@ -109,8 +109,8 @@ export const getWebsiteConversionFunnel: MetricHandler = async (params, pool) =>
 		[prevSessions, prevBrowsed, prevPlaced, prevCompleted] = await Promise.all([
 			querySessionCount(pool, franchiseId, prevStart, prevEnd),
 			queryBrowsedCount(pool, franchiseId, prevStart, prevEnd),
-			queryStageCount(pool, "order_placed", franchiseId, prevStart, prevEnd),
-			queryStageCount(pool, "order_completed", franchiseId, prevStart, prevEnd),
+			queryStageCount(pool, "order.placed", franchiseId, prevStart, prevEnd),
+			queryStageCount(pool, "order.completed", franchiseId, prevStart, prevEnd),
 		]);
 	}
 
@@ -180,21 +180,21 @@ export const getVisitToOrderRate: MetricHandler = async (params, pool) => {
 	const query = `
 		WITH session_visitors AS (
 			SELECT DISTINCT i.anonymous_id
-			FROM interactions i
-			WHERE i.event_name = 'session_start'
+			FROM events i
+			WHERE i.event_name = 'website.session_started'
 			  AND i.anonymous_id IS NOT NULL
 			  AND i.franchise_id = $1
-			  AND i.timestamp >= $2::timestamptz
-			  AND i.timestamp <= $3::timestamptz
+			  AND i.created_at >= $2::timestamptz
+			  AND i.created_at <= $3::timestamptz
 		),
 		ordering_visitors AS (
 			SELECT DISTINCT i.anonymous_id
-			FROM interactions i
-			WHERE i.event_name = 'order_completed'
+			FROM events i
+			WHERE i.event_name = 'order.completed'
 			  AND i.anonymous_id IS NOT NULL
 			  AND i.franchise_id = $1
-			  AND i.timestamp >= $2::timestamptz
-			  AND i.timestamp <= $3::timestamptz
+			  AND i.created_at >= $2::timestamptz
+			  AND i.created_at <= $3::timestamptz
 		)
 		SELECT
 			COUNT(DISTINCT sv.anonymous_id)::int AS total_visitors,
