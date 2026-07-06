@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
     Bot,
     Building2,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react-native";
 
 import ExamplePage from "./pages/ExamplePage";
+import NavMenu from "./components/NavMenu";
 import Navbar from "./components/Navbar";
 
 export default function AppShell() {
@@ -63,15 +65,32 @@ export default function AppShell() {
     const [currentScope, setCurrentScope] = useState<
         "Account" | "Franchise" | "Location"
     >("Franchise");
-    const [currentCategory, setCurrentCategory] = useState(0);
+    const [currentCategory, setCurrentCategory] = useState(1);
     const [currentPage, setCurrentPage] = useState(0);
+    const [menuOpen, setMenuOpen] = useState(false);
+    const insets = useSafeAreaInsets();
 
     return (
-        <View className="flex-1 bg-primaryBg px-4 pb-4" style={{ flex: 1 }}>
-            <ExamplePage />
-            <Navbar
-                pagesInCategory={pages[currentScope][currentCategory]}
+        <View className="flex-1 bg-primaryBg" style={{ flex: 1 }}>
+            <View className="flex-1">
+                <ExamplePage />
+            </View>
+            <View className="px-2" style={{ paddingBottom: 8 + insets.bottom }}>
+                <Navbar
+                    pagesInCategory={pages[currentScope][currentCategory]}
+                    currentPage={currentPage}
+                    setCurrentPage={setCurrentPage}
+                    onMenuPress={() => setMenuOpen(true)}
+                />
+            </View>
+            <NavMenu
+                visible={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                pages={pages}
+                currentScope={currentScope}
+                currentCategory={currentCategory}
                 currentPage={currentPage}
+                setCurrentCategory={setCurrentCategory}
                 setCurrentPage={setCurrentPage}
             />
         </View>

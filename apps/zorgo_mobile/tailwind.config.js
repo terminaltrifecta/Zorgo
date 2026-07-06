@@ -3,7 +3,7 @@ module.exports = {
     content: [
         "./app/**/*.{js,jsx,ts,tsx}",
         "./components/**/*.{js,jsx,ts,tsx}",
-        "./app/components/**/*.{js,jsx,ts,tsx}"
+        "./app/components/**/*.{js,jsx,ts,tsx}",
     ],
     presets: [require("nativewind/preset")],
     theme: {
@@ -14,10 +14,11 @@ module.exports = {
                     200: "#9943E9",
                     300: "#6636BF",
                 },
-                faintWhite: "rgba(255,255,255,0.15)",
-                primaryBg: "#32323C",
-                darkerBg: "#292932",
-                lighterBg: "#44444E",
+                faintWhite: "rgba(255,255,255,0.10)",
+                primaryBg: "#1E1E24",
+                lighterBg: "#32323C",
+                lightestBg: "#515159",
+                darkerBg: "#151519",
                 primary: "var(--primary)",
                 primaryText: "var(--primary-text)",
                 accent: "var(--accent)",
