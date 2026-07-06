@@ -61,7 +61,12 @@
       "mcp__claude_ai_Supabase__execute_sql",
       "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)",
       "Bash(npx tsup *)",
-      "Bash(echo \"exit: $?\")"
+      "Bash(echo \"exit: $?\")",
+      "Read(//home/casey/**)",
+      "Bash(xargs -I{} sh -c 'echo ==={}===; cat {}')",
+      "Bash(echo 'const x: number = 1; console.log\\(x\\);')",
+      "Bash(cp /tmp/t.ts scripts/_test.ts)",
+      "Bash(node_modules/.bin/ts-node scripts/_test.ts)"
     ],
     "deny": []
   },

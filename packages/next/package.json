@@ -11,7 +11,7 @@
 		"build": "tsup",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
-		"verify-exports": "node scripts/verify-exports.mjs"
+		"init-env": "tsx scripts/init-env.ts"
 	},
 	"publishConfig": {
 		"name": "@terminaltrifecta/next",
@@ -36,9 +36,11 @@
 	"devDependencies": {
 		"@changesets/cli": "^2.31.0",
 		"@config/typescript-config": "workspace:*",
+		"@types/node": "^22.15.21",
 		"@zorgo": "workspace:*",
 		"dts-bundle-generator": "^9.5.1",
 		"tsup": "^8.0.0",
+		"tsx": "^4.19.2",
 		"typescript": "^5.3.3"
 	},
 	"exports": {
