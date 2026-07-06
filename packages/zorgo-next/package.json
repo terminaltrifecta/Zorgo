@@ -1,12 +1,57 @@
 {
-  "name": "zorgo/next",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC"
+	"name": "@zorgo-next",
+	"version": "0.2.0",
+	"main": "./src/index.ts",
+	"types": "./src/index.ts",
+	"sideEffects": false,
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsup",
+		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
+		"clean": "rm -rf dist",
+		"verify-exports": "node scripts/verify-exports.mjs"
+	},
+	"publishConfig": {
+		"name": "@zorgo/next",
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted",
+		"main": "./dist/index.js",
+		"types": "./dist/index.d.ts",
+		"exports": {
+			".": {
+				"import": "./dist/index.mjs",
+				"require": "./dist/index.js",
+				"types": "./dist/index.d.ts"
+			},
+			"./cli": {
+				"import": "./dist/cli.mjs",
+				"require": "./dist/cli.js",
+				"types": "./dist/cli.d.ts"
+			},
+			"./package.json": "./package.json"
+		}
+	},
+	"devDependencies": {
+		"@changesets/cli": "^2.31.0",
+		"@config/typescript-config": "workspace:*",
+		"@zorgo": "workspace:*",
+		"dts-bundle-generator": "^9.5.1",
+		"tsup": "^8.0.0",
+		"typescript": "^5.3.3"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.mjs",
+			"require": "./dist/index.js"
+		},
+		"./cli": {
+			"types": "./dist/cli.d.ts",
+			"import": "./dist/cli.mjs",
+			"require": "./dist/cli.js"
+		},
+		"./package.json": "./package.json"
+	}
 }

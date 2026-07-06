@@ -60,7 +60,8 @@
       "Bash(stripe config *)",
       "mcp__claude_ai_Supabase__execute_sql",
       "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)",
-      "Bash(npx tsup *)"
+      "Bash(npx tsup *)",
+      "Bash(echo \"exit: $?\")"
     ],
     "deny": []
   },
