@@ -73,7 +73,12 @@
       "Bash(cat next.config.ts)",
       "Bash(cat tsconfig.json)",
       "Bash(cat .gitignore)",
-      "Bash(cat /home/casey/Documents/GitHub/Zorgo/apps/restaurants/amigosstreettacos/open-next.config.ts)"
+      "Bash(cat /home/casey/Documents/GitHub/Zorgo/apps/restaurants/amigosstreettacos/open-next.config.ts)",
+      "Bash(npm view *)",
+      "Bash(rm -rf /tmp/scaffold-test)",
+      "Bash(npm run *)",
+      "Bash(npm install *)",
+      "Bash(rm -f /tmp/terminaltrifecta-next-*.tgz)"
     ],
     "deny": []
   },

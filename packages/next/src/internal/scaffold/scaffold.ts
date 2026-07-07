@@ -5,7 +5,10 @@ import writeGeneratedFile from "./write-file";
 import type { ScaffoldOptions } from "./types";
 
 import generatePackageJson from "./templates/tree/package.json.gen";
+import generateWranglerConfig from "./templates/tree/wrangler.jsonc.gen";
 import generateGlobalsCss from "./templates/tree/app/globals.css.gen";
+import generateLayout from "./templates/tree/app/layout.tsx.gen";
+import generateIcon from "./templates/tree/app/icon.tsx.gen";
 
 // static + generated files live side by side under templates/tree, mirroring
 // the scaffolded project's own layout; "templates/" itself only exists so
@@ -18,7 +21,10 @@ const GENERATED_FILES: {
 	generate: (opts: ScaffoldOptions) => string
 }[] = [
 		{ path: "package.json", generate: generatePackageJson },
+		{ path: "wrangler.jsonc", generate: generateWranglerConfig },
 		{ path: "app/globals.css", generate: generateGlobalsCss },
+		{ path: "app/layout.tsx", generate: generateLayout },
+		{ path: "app/icon.tsx", generate: generateIcon },
 	];
 
 export default async function scaffold(
