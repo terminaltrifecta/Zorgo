@@ -1,15 +1,14 @@
 "use client";
 
-import { Dialog, DialogPanel, Transition, TransitionChild } from "@headlessui/react";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Xmark } from "iconoir-react";
 import Link from "next/link";
 import type { EventRow } from "@/lib/events";
+import { SlideOver, Section } from "@/components/SlideOver";
 import { PayloadView, formatAbsolute } from "./PayloadView";
 import { ContextRow } from "./ContextRow";
 import { Fold } from "./Fold";
 import { SourcePill } from "./SourcePill";
-import type { Severity } from "@/lib/events";
 import { SEVERITY_BG } from "./SeverityBar";
 
 const DOT_BG = SEVERITY_BG;
@@ -28,23 +27,9 @@ export function SidePanel({ event, onClose }: Props) {
     }, [event]);
 
     return (
-        <Transition show={event != null} as={Fragment}>
-            <Dialog onClose={onClose} className="relative z-50">
-                <TransitionChild
-                    as={Fragment}
-                    enter="ease-out duration-250"
-                    enterFrom="translate-x-full"
-                    enterTo="translate-x-0"
-                    leave="ease-in duration-200"
-                    leaveFrom="translate-x-0"
-                    leaveTo="translate-x-full"
-                >
-                    <DialogPanel className="fixed inset-y-0 right-0 w-full max-w-[480px] overflow-y-auto border-l border-faintWhite bg-primaryBg shadow-[-12px_0_32px_-12px_rgba(0,0,0,0.6)]">
-                        {active ? <PanelBody event={active} onClose={onClose} /> : null}
-                    </DialogPanel>
-                </TransitionChild>
-            </Dialog>
-        </Transition>
+        <SlideOver open={event != null} onClose={onClose}>
+            {active ? <PanelBody event={active} onClose={onClose} /> : null}
+        </SlideOver>
     );
 }
 
@@ -114,15 +99,6 @@ function PanelBody({ event, onClose }: { event: EventRow; onClose: () => void })
                     </pre>
                 </Fold>
             </div>
-        </div>
-    );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-    return (
-        <div className="flex flex-col gap-3">
-            <h3 className="text-xs uppercase tracking-wide text-white/40">{title}</h3>
-            {children}
         </div>
     );
 }

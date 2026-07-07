@@ -114,3 +114,8 @@ export function getRandomColor(str: string): string {
 
 	return _RANDOM_COLOR_PALETTE[index] as string;
 }
+
+/** snake/underscore key → Title Case label. order_listener → "Order Listener". */
+export function titleCase(str: string): string {
+	return str.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}

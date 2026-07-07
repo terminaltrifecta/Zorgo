@@ -11,8 +11,8 @@ import { cached } from "../../lib/cache";
 
 type HealthDevice = {
 	device_id: number;
-	platform: string;
-	status: string;
+	platform: string | null;
+	status: string | null;
 	last_heartbeat_at: string | null;
 	updated_at: string | null;
 	franchise_id: number | null;
@@ -41,18 +41,23 @@ app.get("/", zValidator("query", QuerySchema), async (c) => {
 			(limit, offset) =>
 				pool
 					.query(
-						`SELECT device_id, platform, status, last_heartbeat_at, updated_at, franchise_id, location_id
-						 FROM health
-						 WHERE ($1::bigint IS NULL OR franchise_id = $1)
-						   AND ($2::bigint IS NULL OR location_id  = $2)
+						`SELECT d.device_id, h.platform, h.status, h.last_heartbeat_at, h.updated_at,
+							        loc.franchise_id AS franchise_id,
+							        d.location_id      AS location_id
+						 FROM devices d
+						 LEFT JOIN health h USING (device_id)
+							 LEFT JOIN locations loc ON loc.location_id = d.location_id
+						 WHERE ($1::bigint IS NULL OR loc.franchise_id = $1)
+						   AND ($2::bigint IS NULL OR d.location_id = $2)
 						 ORDER BY
-						     CASE status
+						     CASE h.status
 						         WHEN 'unhealthy' THEN 0
 						         WHEN 'degraded'  THEN 1
 						         WHEN 'offline'   THEN 2
-						         ELSE 3
+						         WHEN 'healthy'   THEN 3
+						         ELSE 4
 						     END,
-						     last_heartbeat_at DESC NULLS LAST
+						     h.last_heartbeat_at DESC NULLS LAST
 						 LIMIT $3 OFFSET $4`,
 						[franchiseId ?? null, locationId ?? null, limit, offset],
 					)
@@ -60,9 +65,12 @@ app.get("/", zValidator("query", QuerySchema), async (c) => {
 			() =>
 				pool
 					.query<{ total: number }>(
-						`SELECT COUNT(*)::int AS total FROM health
-						 WHERE ($1::bigint IS NULL OR franchise_id = $1)
-						   AND ($2::bigint IS NULL OR location_id  = $2)`,
+						`SELECT COUNT(*)::int AS total
+						 FROM devices d
+						 LEFT JOIN health h USING (device_id)
+							 LEFT JOIN locations loc ON loc.location_id = d.location_id
+						 WHERE ($1::bigint IS NULL OR loc.franchise_id = $1)
+						   AND ($2::bigint IS NULL OR d.location_id = $2)`,
 						[franchiseId ?? null, locationId ?? null],
 					)
 					.then((r) => r.rows[0]?.total ?? 0),

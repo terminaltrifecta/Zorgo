@@ -40,7 +40,7 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 	const hasItems = CartStore((s) => s.workingOrder.items.length > 0);
 
 	useEffect(() => {
-		PaymentStore.getState().reset();
+		PaymentStore.setState({ clientSecret: null, intentType: null, error: null, isLoading: false, finalAmount: null });
 	}, []);
 
 	useEffect(() => {

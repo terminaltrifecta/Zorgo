@@ -8,34 +8,28 @@ import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { FilterBar } from "@/components/filter";
 import { useFilterStore } from "@/store/FilterStore";
+import { useLocationStore } from "@zorgo/universal/store/LocationStore";
 import { apiFetch } from "@zorgo/universal/utils/api";
+import { getRandomColor, titleCase } from "@zorgo";
 import type { PagedResult } from "@zorgo/universal/schemas";
-
-type Platform = "pos" | "kiosk" | "kitchen_display";
-type Status = "healthy" | "degraded" | "unhealthy" | "offline";
+import type { HealthStatus, HealthPlatform } from "@zorgo";
+import { statusTone } from "@/components/health/tone";
 
 type Device = {
     device_id: number;
-    platform: Platform;
-    status: Status;
+    platform: HealthPlatform | null;
+    status: HealthStatus | null;
     last_heartbeat_at: string | null;
+    franchise_id: number | null;
+    location_id: number | null;
 };
 
-const PLATFORM_STYLE: Record<Platform, { label: string; color: string; bg: string }> = {
-    pos:             { label: "POS",   color: "text-blue-400",   bg: "bg-blue-400/10"   },
-    kiosk:           { label: "Kiosk", color: "text-purple-400", bg: "bg-purple-400/10" },
-    kitchen_display: { label: "KDS",   color: "text-amber-400",  bg: "bg-amber-400/10"  },
-};
-
-const STATUS_STYLE: Record<Status, { color: string; bg: string }> = {
-    healthy:   { color: "text-green-400", bg: "bg-green-400/10" },
-    degraded:  { color: "text-amber-400", bg: "bg-amber-400/10" },
-    unhealthy: { color: "text-red-400",   bg: "bg-red-400/10"   },
-    offline:   { color: "text-white/40",  bg: "bg-white/5"      },
-};
+const NEUTRAL = "text-white/40 bg-white/5";
 
 export default function DevicesPage() {
     const values = useFilterStore((s) => s.values);
+    const franchises = useLocationStore((s) => s.franchises);
+    const locations = useLocationStore((s) => s.locations);
     const [allDevices, setAllDevices] = useState<Device[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -54,7 +48,7 @@ export default function DevicesPage() {
     const devices = useMemo(() => {
         let out = allDevices;
         if (values.platform) out = out.filter((d) => d.platform === values.platform);
-        if (values.status)   out = out.filter((d) => values.status!.split(",").includes(d.status));
+        if (values.status)   out = out.filter((d) => d.status != null && values.status!.split(",").includes(d.status));
         return out;
     }, [allDevices, values.platform, values.status]);
 
@@ -71,7 +65,16 @@ export default function DevicesPage() {
                 {!loading && devices.length === 0 && <p className="p-6 text-sm text-white/40">No devices found.</p>}
                 {!loading && devices.length > 0 && (
                     <ul className="divide-y divide-faintWhite">
-                        {devices.map((d) => <DeviceRow key={d.device_id} device={d} />)}
+                        {devices.map((d) => (
+                            <DeviceRow
+                                key={d.device_id}
+                                device={d}
+                                // eslint-disable-next-line eqeqeq
+                                franchise={values.franchise ? undefined : franchises.find(f => f.franchise_id == d.franchise_id)?.name}
+                                // eslint-disable-next-line eqeqeq
+                                location={values.location ? undefined : locations.find(l => l.location_id == d.location_id)?.name}
+                            />
+                        ))}
                     </ul>
                 )}
             </div>
@@ -79,9 +82,19 @@ export default function DevicesPage() {
     );
 }
 
-function DeviceRow({ device }: { device: Device }) {
-    const platform = PLATFORM_STYLE[device.platform] ?? { label: device.platform, color: "text-white/60", bg: "bg-white/5" };
-    const status   = STATUS_STYLE[device.status]     ?? { color: "text-white/60", bg: "bg-white/5" };
+function Chip({ label, seed }: { label: string; seed: string | null }) {
+    const color = seed ? getRandomColor(seed) : null;
+    return (
+        <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${color ? "" : NEUTRAL}`}
+            style={color ? { color, backgroundColor: `${color}1a` } : undefined}
+        >
+            {label}
+        </span>
+    );
+}
+
+function DeviceRow({ device, franchise, location }: { device: Device; franchise?: string; location?: string }) {
     const lastSeen = device.last_heartbeat_at
         ? formatDistanceToNow(new Date(device.last_heartbeat_at), { addSuffix: true })
         : "never";
@@ -92,12 +105,12 @@ function DeviceRow({ device }: { device: Device }) {
                 href={`/portal/devices/${device.device_id}`}
                 className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-white/[0.03]"
             >
-                <span className={`w-14 shrink-0 rounded-full px-2 py-0.5 text-center text-xs font-medium ${platform.color} ${platform.bg}`}>
-                    {platform.label}
-                </span>
+                <Chip label={device.platform ? titleCase(device.platform) : "—"} seed={device.platform} />
+                {franchise && <Chip label={franchise} seed={franchise} />}
+                {location && <Chip label={location} seed={location} />}
                 <span className="flex-1 font-mono text-sm text-white/80">Device #{device.device_id}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${status.color} ${status.bg}`}>
-                    {device.status}
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${device.status ? statusTone(device.status) : NEUTRAL}`}>
+                    {device.status ?? "no data"}
                 </span>
                 <span className="w-32 shrink-0 text-right text-xs tabular-nums text-white/40">{lastSeen}</span>
             </Link>

@@ -6,6 +6,7 @@ import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { Timeline } from "@/components/timeline";
 import { FilterBar } from "@/components/filter";
+import { DeviceHealth } from "@/components/health/DeviceHealth";
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
 import { useEventStore } from "@/store/EventStore";
 import { useFilterStore } from "@/store/FilterStore";
@@ -79,6 +80,7 @@ export default function DeviceDetailPage({
                 title={`Device #${id}`}
                 icon={<Tv className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
+            <DeviceHealth deviceId={Number(id)} />
             <FilterBar axes={["time", "severity", "search"]} />
             {loading ? (
                 <p className="text-sm text-white/40">Loading…</p>

@@ -42,7 +42,7 @@ app.post("/", async (c) => {
 		auth?.platform === Platforms.Pos &&
 		orderPayload.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID;
 
-	const processedOrder = await processNewOrder(orderPayload, supabase, { staging: isPos });
+	const processedOrder = await processNewOrder(orderPayload, supabase, { staging: true });
 
 	const customerId = String(processedOrder.customer.customer_id);
 	const orderId = processedOrder.order_id;

@@ -12,42 +12,56 @@ type Props = {
     onChange: (value: string | null) => void;
 };
 
-/** Active filter rendered as a removable chip. Click body to edit; click X to clear. */
+/** Filter axis rendered inline. Selected → chip with value + ✕ to clear. Unselected → muted opener showing "All". Click body to edit. */
 export function FilterChip({ axis, value, onChange }: Props) {
-    const display = formatDisplay(axis, value);
+    const isSet = value != null && value !== "";
+    const display = isSet ? formatDisplay(axis, value) : "All";
 
-    // bool axis: no editor needed, the chip's presence IS the "on" state
+    // bool axis: no editor. Set → presence is the "on" state (✕ clears). Unset → click enables.
     if (axis.type === "bool") {
+        if (isSet) {
+            return (
+                <div className="inline-flex items-center gap-2 rounded-full border border-faintWhite bg-lighterBg pl-3 pr-1 text-sm text-white">
+                    <span className="text-white/60">{axis.label}</span>
+                    <button
+                        type="button"
+                        onClick={() => onChange(null)}
+                        className="rounded-full p-1 text-white/40 transition-colors hover:bg-white/10 hover:text-white"
+                        aria-label={`Remove ${axis.label}`}
+                    >
+                        <Xmark className="h-3 w-3" />
+                    </button>
+                </div>
+            );
+        }
         return (
-            <div className="inline-flex items-center gap-2 rounded-full border border-faintWhite bg-lighterBg pl-3 pr-1 text-sm text-white">
-                <span className="text-white/60">{axis.label}</span>
-                <button
-                    type="button"
-                    onClick={() => onChange(null)}
-                    className="rounded-full p-1 text-white/40 transition-colors hover:bg-white/10 hover:text-white"
-                    aria-label={`Remove ${axis.label}`}
-                >
-                    <Xmark className="h-3 w-3" />
-                </button>
-            </div>
+            <button
+                type="button"
+                onClick={() => onChange("1")}
+                className="inline-flex items-center rounded-full border border-faintWhite bg-lighterBg px-3 py-1 text-sm text-white/50 transition-colors hover:text-white"
+            >
+                {axis.label}
+            </button>
         );
     }
 
     return (
         <Popover className="relative inline-flex">
-            <div className="inline-flex items-center gap-2 rounded-full border border-faintWhite bg-lighterBg pl-3 pr-1 text-sm text-white">
+            <div className={`inline-flex items-center gap-2 rounded-full border border-faintWhite bg-lighterBg pl-3 text-sm ${isSet ? "pr-1 text-white" : "pr-3 text-white/50"}`}>
                 <PopoverButton className="flex items-center gap-2 py-1 outline-none">
-                    <span className="text-white/60">{axis.label}:</span>
-                    <span className="font-medium">{display}</span>
+                    <span className="text-white/60">{axis.label}{isSet ? ":" : ""}</span>
+                    <span className={isSet ? "font-medium" : ""}>{display}</span>
                 </PopoverButton>
-                <button
-                    type="button"
-                    onClick={() => onChange(null)}
-                    className="rounded-full p-1 text-white/40 transition-colors hover:bg-white/10 hover:text-white"
-                    aria-label={`Remove ${axis.label}`}
-                >
-                    <Xmark className="h-3 w-3" />
-                </button>
+                {isSet ? (
+                    <button
+                        type="button"
+                        onClick={() => onChange(null)}
+                        className="rounded-full p-1 text-white/40 transition-colors hover:bg-white/10 hover:text-white"
+                        aria-label={`Remove ${axis.label}`}
+                    >
+                        <Xmark className="h-3 w-3" />
+                    </button>
+                ) : null}
             </div>
             <PopoverPanel
                 anchor={{ to: "bottom start", gap: 4 }}

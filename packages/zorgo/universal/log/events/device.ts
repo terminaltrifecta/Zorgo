@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { build } from "../define";
+import { HEALTH_STATUSES } from "../health";
 
-const Status = z.enum(["healthy", "degraded", "unhealthy", "offline"]);
+const Status = z.enum(HEALTH_STATUSES);
 
 export const device = build("device", {
 	status_changed: z.object({

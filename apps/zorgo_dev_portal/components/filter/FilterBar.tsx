@@ -1,9 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { useFilterStore, AXES, type AxisKey } from "@/store/FilterStore";
 import { useLocationStore } from "@zorgo/universal/store/LocationStore";
 import { FilterChip } from "./FilterChip";
-import { FilterMenu } from "./FilterMenu";
 import { SearchInput } from "./SearchInput";
 import { TIME_PRESETS } from "./types";
 import type { FilterAxis } from "./types";
@@ -15,10 +15,22 @@ export function FilterBar({ axes: keys }: Props) {
     const franchises = useLocationStore((s) => s.franchises);
     const locations  = useLocationStore((s) => s.locations);
 
+    // Location options are scoped to the selected franchise (a location belongs to one franchise).
+    const scopedLocations = values.franchise
+        ? locations.filter((l) => String(l.franchise_id) === values.franchise)
+        : locations;
+
+    // If the franchise changes to one that doesn't contain the selected location, drop it.
+    useEffect(() => {
+        if (values.location && !scopedLocations.some((l) => String(l.location_id) === values.location)) {
+            setValue("location", undefined);
+        }
+    }, [values.franchise]); // eslint-disable-line react-hooks/exhaustive-deps
+
     const enrichedAxes: Record<string, FilterAxis> = {
         ...AXES,
         franchise: { ...AXES.franchise, options: franchises.map((f) => ({ value: String(f.franchise_id), label: f.name })) },
-        location:  { ...AXES.location,  options: locations.map((l)  => ({ value: String(l.location_id),  label: l.name  })) },
+        location:  { ...AXES.location,  options: scopedLocations.map((l) => ({ value: String(l.location_id), label: l.name })) },
     };
 
     function handleChange(key: AxisKey, raw: string | null) {
@@ -33,25 +45,25 @@ export function FilterBar({ axes: keys }: Props) {
         setValue(key, raw ?? undefined);
     }
 
-    const textKeys     = keys.filter((k) => enrichedAxes[k]?.type === "text");
-    const chipKeys     = keys.filter((k) => enrichedAxes[k]?.type !== "text");
-    const activeKeys   = chipKeys.filter((k) => values[k] != null);
-    const inactiveAxes = chipKeys
-        .filter((k) => values[k] == null)
-        .map((k) => enrichedAxes[k])
-        .filter((a): a is FilterAxis => a != null);
+    const textKeys = keys.filter((k) => enrichedAxes[k]?.type === "text");
+    const chipKeys = keys.filter((k) => enrichedAxes[k]?.type !== "text" && enrichedAxes[k] != null);
+    // Selected axes first, then unselected. Array.sort is stable, so original order holds within each group.
+    const orderedChipKeys = [...chipKeys].sort((a, b) => Number(values[a] == null) - Number(values[b] == null));
 
     return (
         <div className="flex flex-wrap items-center gap-2">
-            {activeKeys.map((key) => (
-                <FilterChip
-                    key={key}
-                    axis={enrichedAxes[key]}
-                    value={values[key]}
-                    onChange={(v) => handleChange(key, v)}
-                />
-            ))}
-            <FilterMenu axes={inactiveAxes} onChoose={(key, value) => handleChange(key as AxisKey, value)} />
+            {orderedChipKeys.map((key) => {
+                const axis = enrichedAxes[key];
+                if (!axis) return null;
+                return (
+                    <FilterChip
+                        key={key}
+                        axis={axis}
+                        value={values[key]}
+                        onChange={(v) => handleChange(key, v)}
+                    />
+                );
+            })}
             {textKeys.length > 0 && (
                 <div className="ml-auto flex items-center gap-2">
                     {textKeys.map((key) => (

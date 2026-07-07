@@ -104,4 +104,4 @@ export * from "./haptics";
 export * from "./customerUtils";
 export * from "./locationUtils";
 export * from "./deviceSettingsUtils";
-export { getRandomColor } from "./misc";
+export { getRandomColor, titleCase } from "./misc";
