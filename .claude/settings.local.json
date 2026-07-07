@@ -66,7 +66,14 @@
       "Bash(xargs -I{} sh -c 'echo ==={}===; cat {}')",
       "Bash(echo 'const x: number = 1; console.log\\(x\\);')",
       "Bash(cp /tmp/t.ts scripts/_test.ts)",
-      "Bash(node_modules/.bin/ts-node scripts/_test.ts)"
+      "Bash(node_modules/.bin/ts-node scripts/_test.ts)",
+      "Bash(npx javascript-obfuscator *)",
+      "Bash(cp /tmp/claude-1000/-home-casey-Documents-GitHub-Zorgo/8a9b85f9-c481-43bf-b691-5917f0bc880a/scratchpad/wipe-playground.sh ~/wipe-playground.sh)",
+      "Bash(chmod +x ~/wipe-playground.sh)",
+      "Bash(cat next.config.ts)",
+      "Bash(cat tsconfig.json)",
+      "Bash(cat .gitignore)",
+      "Bash(cat /home/casey/Documents/GitHub/Zorgo/apps/restaurants/amigosstreettacos/open-next.config.ts)"
     ],
     "deny": []
   },

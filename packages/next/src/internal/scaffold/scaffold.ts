@@ -1,0 +1,43 @@
+import { cp, rename } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import writeGeneratedFile from "./write-file";
+import type { ScaffoldOptions } from "./types";
+
+import generatePackageJson from "./templates/tree/package.json.gen";
+import generateGlobalsCss from "./templates/tree/app/globals.css.gen";
+
+// static + generated files live side by side under templates/tree, mirroring
+// the scaffolded project's own layout; "templates/" itself only exists so
+// tsup's publicDir has a single folder to copy into dist as "tree"
+const TREE_DIR = join(__dirname, "tree");
+
+// dynamic files, keyed by their output path relative to the target directory
+const GENERATED_FILES: {
+	path: string;
+	generate: (opts: ScaffoldOptions) => string
+}[] = [
+		{ path: "package.json", generate: generatePackageJson },
+		{ path: "app/globals.css", generate: generateGlobalsCss },
+	];
+
+export default async function scaffold(
+	targetDir: string,
+	opts: ScaffoldOptions
+) {
+	await cp(TREE_DIR, targetDir, {
+		recursive: true,
+		// .gen.ts files are source for GENERATED_FILES above, not output to copy
+		filter: (src) => !src.endsWith(".gen.ts"),
+	});
+
+	// npm/git tooling treats a checked-in ".gitignore" as hidden; template ships it dotless
+	const gitignore = join(targetDir, "gitignore");
+	if (existsSync(gitignore)) {
+		await rename(gitignore, join(targetDir, ".gitignore"));
+	}
+
+	for (const file of GENERATED_FILES) {
+		writeGeneratedFile(targetDir, file.path, file.generate(opts));
+	}
+}

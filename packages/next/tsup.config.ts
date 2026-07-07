@@ -1,10 +1,3 @@
-/*
-/tsup.config.ts
-
-for generateing types based on
-what is used in the package
-*/
-
 import { defineConfig } from "tsup";
 
 export default defineConfig({
@@ -13,7 +6,11 @@ export default defineConfig({
 		cli: "src/cli.ts",
 	},
 	format: ["cjs", "esm"],
-	dts: { resolve: true },
+	dts: true,
+	noExternal: ["@zorgo"],
 	clean: true,
 	sourcemap: true,
+	minify: true,
+	shims: true,
+	publicDir: "src/internal/scaffold/templates",
 });

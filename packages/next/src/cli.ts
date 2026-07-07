@@ -1,5 +1,12 @@
-#!/usr/bin/env node
-// ponytail: generator/scaffolding logic isn't covered by ZOR-293/294/295/296 —
-// this entry exists so the "./cli" export resolves. Fill in when the
-// generator itself gets picked up.
-export {};
+import scaffold from "./internal/scaffold/scaffold";
+
+const [targetDir, name] = process.argv.slice(2);
+
+if (!targetDir || !name) {
+	console.error("Usage: zorgo-next <targetDir> <projectName>");
+	process.exit(1);
+}
+
+scaffold(targetDir, { projectName: name }).then(() => {
+	console.log(`Scaffolded ${name} into ${targetDir}`);
+});

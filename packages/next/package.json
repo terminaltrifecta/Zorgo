@@ -8,7 +8,7 @@
 		"dist"
 	],
 	"scripts": {
-		"build": "tsup",
+		"build": "tsup && tsx scripts/obfuscate.ts",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
 		"init-env": "tsx scripts/init-env.ts"
@@ -39,6 +39,7 @@
 		"@types/node": "^22.15.21",
 		"@zorgo": "workspace:*",
 		"dts-bundle-generator": "^9.5.1",
+		"javascript-obfuscator": "^5.4.3",
 		"tsup": "^8.0.0",
 		"tsx": "^4.19.2",
 		"typescript": "^5.3.3"
