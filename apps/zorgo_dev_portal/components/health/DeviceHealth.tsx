@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatDistanceToNowStrict } from "date-fns";
+import Link from "next/link";
 import { Xmark } from "iconoir-react";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import { titleCase } from "@zorgo";
-import type { HealthView, HealthState, CheckSeverity } from "@zorgo";
+import type { HealthView, HealthState, CheckSeverity, HealthStatus } from "@zorgo";
 import { SlideOver, Section } from "@/components/SlideOver";
 import { PayloadView, formatRelative } from "@/components/timeline";
+import { useEventStore } from "@/store/EventStore";
 import { statusTone, severityTone } from "./tone";
 
 const SEVERITIES: CheckSeverity[] = ["critical", "warning", "info"];
@@ -15,7 +17,7 @@ const SEVERITIES: CheckSeverity[] = ["critical", "warning", "info"];
 // The device health control surface: status header + registry-driven checks grid,
 // each check opening a panel with the severity-override control. Self-fetches its
 // own HealthView and applies override PATCHes optimistically from the returned row.
-export function DeviceHealth({ deviceId }: { deviceId: number }) {
+export function DeviceHealth({ deviceId, onStatusLoad }: { deviceId: number; onStatusLoad: (s: HealthStatus | null) => void }) {
 	const [view, setView] = useState<HealthView | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [notFound, setNotFound] = useState(false);
@@ -34,12 +36,18 @@ export function DeviceHealth({ deviceId }: { deviceId: number }) {
 			.then((r) => {
 				if (r.status === 404) {
 					setNotFound(true);
+					onStatusLoad(null);
 					return null;
 				}
 				if (!r.ok) throw new Error(r.statusText);
 				return r.json() as Promise<{ data: HealthView }>;
 			})
-			.then((d) => d && setView(d.data))
+			.then((d) => {
+				if (d) {
+					setView(d.data);
+					onStatusLoad(d.data.status);
+				}
+			})
 			.catch(console.error)
 			.finally(() => setLoading(false));
 	}, [deviceId]);
@@ -116,17 +124,8 @@ export function DeviceHealth({ deviceId }: { deviceId: number }) {
 	);
 }
 
-function batteryPct(detail: unknown): number | null {
-	if (detail && typeof detail === "object" && "percentage" in detail) {
-		const p = (detail as { percentage: unknown }).percentage;
-		if (typeof p === "number") return p;
-	}
-	return null;
-}
-
 function CheckCard({ state, onClick }: { state: HealthState; onClick: () => void }) {
 	const tone = state.healthy ? "text-success bg-success/10" : severityTone(state.severity);
-	const pct = batteryPct(state.detail);
 	return (
 		<button
 			type="button"
@@ -134,14 +133,9 @@ function CheckCard({ state, onClick }: { state: HealthState; onClick: () => void
 			className="flex flex-col gap-2 rounded-xl border border-faintWhite/40 bg-darkerBg/50 p-3 text-left transition-colors hover:border-white/20"
 		>
 			<span className="text-sm text-white/80">{titleCase(state.key)}</span>
-			<div className="flex items-center gap-2">
-				<span className={`rounded-full px-2 py-0.5 text-xs capitalize ${tone}`}>
-					{state.healthy ? "healthy" : state.severity}
-				</span>
-				{pct != null ? (
-					<span className="text-xs tabular-nums text-white/40">{pct}%</span>
-				) : null}
-			</div>
+			<span className={`w-fit rounded-full px-2 py-0.5 text-xs capitalize ${tone}`}>
+				{state.healthy ? "healthy" : state.severity}
+			</span>
 		</button>
 	);
 }
@@ -160,6 +154,15 @@ function CheckPanel({
 		state.detail && typeof state.detail === "object"
 			? (state.detail as Record<string, unknown>)
 			: null;
+	const latestFailure = useEventStore((s) =>
+		!state.healthy
+			? (s.results?.rows.find(
+					(e) =>
+						e.event_name === "device.check_failed" &&
+						(e.payload as { check_key?: string }).check_key === state.key,
+				) ?? null)
+			: null,
+	);
 
 	return (
 		<div className="flex flex-col">
@@ -181,6 +184,22 @@ function CheckPanel({
 			</div>
 
 			<div className="flex flex-col gap-6 px-5 py-5">
+				{latestFailure ? (
+					<Section title="Last failure">
+						<p className="text-sm text-white/70">
+							{(latestFailure.payload as { reason?: string }).reason ?? "No reason recorded"}
+						</p>
+						{latestFailure.request_id ? (
+							<Link
+								href={`/portal/trace/${latestFailure.request_id}`}
+								className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-faintWhite/30 px-3 py-2 text-xs text-white/60 transition-colors hover:border-white/20 hover:text-white"
+							>
+								View full trace →
+							</Link>
+						) : null}
+					</Section>
+				) : null}
+
 				{detail ? (
 					<Section title="Detail">
 						<PayloadView value={detail} />

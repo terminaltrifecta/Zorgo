@@ -4,11 +4,12 @@ import OrderStore from '@zorgo/universal/store/OrderStore';
 
 export async function collectKdsHealth(): Promise<HealthSnapshot> {
 	const { status } = DeviceStore.getState();
-	const { orderListenerSubscribeStatus } = OrderStore.getState();
+	const { orderListenerSubscribeStatus, location_id } = OrderStore.getState();
 
 	const checks: KdsChecks = {
 		authenticated: { healthy: status === 'authenticated' },
-		order_listener: { healthy: orderListenerSubscribeStatus === 'SUBSCRIBED' },
+		// ponytail: null location_id means start() hasn't been called yet — not a listener failure
+		order_listener: { healthy: location_id == null || orderListenerSubscribeStatus === 'SUBSCRIBED' },
 		battery_healthy: { healthy: true },
 	};
 

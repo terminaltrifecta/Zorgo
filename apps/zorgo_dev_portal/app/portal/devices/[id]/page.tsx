@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useMemo } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import { Tv } from "iconoir-react";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,7 +10,7 @@ import { DeviceHealth } from "@/components/health/DeviceHealth";
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
 import { useEventStore } from "@/store/EventStore";
 import { useFilterStore } from "@/store/FilterStore";
-import type { Severity } from "@zorgo";
+import type { Severity, HealthStatus } from "@zorgo";
 
 const DEFAULT_WINDOW_MS = 24 * 60 * 60_000;
 
@@ -21,6 +21,8 @@ export default function DeviceDetailPage({
 }) {
     const { id } = use(params);
     const values = useFilterStore((s) => s.values);
+    // undefined = health not yet loaded; null = loaded but no health row (404)
+    const [currentStatus, setCurrentStatus] = useState<HealthStatus | null | undefined>(undefined);
 
     const now = useMemo(() => Date.now(), []);
 
@@ -67,12 +69,16 @@ export default function DeviceDetailPage({
     );
 
     const allEvents  = listData?.rows ?? [];
+    const statusChangedEvents = useMemo(
+        () => allEvents.filter((e) => e.event_name === "device.status_changed"),
+        [allEvents],
+    );
     const search     = values.search?.toLowerCase();
     const filtered   = useMemo(
         () => search ? allEvents.filter((e) => e.event_name.toLowerCase().includes(search)) : allEvents,
         [allEvents, search],
     );
-    const loading = histLoading || listLoading;
+    const loading = histLoading || listLoading || currentStatus === undefined;
 
     return (
         <Page>
@@ -80,7 +86,7 @@ export default function DeviceDetailPage({
                 title={`Device #${id}`}
                 icon={<Tv className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
-            <DeviceHealth deviceId={Number(id)} />
+            <DeviceHealth deviceId={Number(id)} onStatusLoad={setCurrentStatus} />
             <FilterBar axes={["time", "severity", "search"]} />
             {loading ? (
                 <p className="text-sm text-white/40">Loading…</p>
@@ -92,6 +98,8 @@ export default function DeviceDetailPage({
                     onRangeSelect={(fromMs, toMs) =>
                         useFilterStore.getState().setValue("time", `from:${fromMs},to:${toMs}`)
                     }
+                    statusChangedEvents={statusChangedEvents}
+                    currentStatus={currentStatus ?? null}
                 />
             )}
         </Page>

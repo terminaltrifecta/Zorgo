@@ -12,12 +12,7 @@ const app = new Hono<AppEnv>();
 
 app.post("/", async (c) => {
 	const rawBody = await c.req.json();
-	const body = {
-		...rawBody.request,
-		windowWidth: rawBody.windowWidth,
-		groupSize: rawBody.groupSize,
-	};
-	const parsed = MetricRequestSchema.safeParse(body);
+	const parsed = MetricRequestSchema.safeParse(rawBody);
 
 	if (!parsed.success) {
 		return c.json({ error: "Invalid request", details: parsed.error.flatten() }, 400);

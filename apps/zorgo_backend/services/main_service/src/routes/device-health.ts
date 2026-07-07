@@ -104,7 +104,7 @@ app.post("/", zValidator("json", HealthRowSchema), async (c) => {
 	if (upsertError) return c.json({ error: upsertError.message }, 500);
 
 	// Push the offline deadline back; a Redis hiccup must not fail the heartbeat.
-	const jobId = `deadman:${deviceId}`;
+	const jobId = `deadman_${deviceId}`;
 	const existing = await livenessQueue.getJob(jobId);
 	if (existing) await existing.changeDelay(LIVENESS_DELAY_MS);
 	else
@@ -119,7 +119,9 @@ app.post("/", zValidator("json", HealthRowSchema), async (c) => {
 			},
 		);
 
-	if (prev) {
+	if (!prev) {
+		event.info(device.status_changed, { from: null, to: status, reason: "first heartbeat" });
+	} else {
 		if (prev.status !== status) {
 			const emit =
 				status === "unhealthy"
