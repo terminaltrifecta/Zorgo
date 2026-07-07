@@ -22,7 +22,6 @@ import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../../universal/utils/api";
 import { supabase } from "../utils/supabase";
-import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import { device, log, payment } from "../../universal/log";
 
 let CommonError: any = { Canceled: "Canceled" };
@@ -1346,7 +1345,6 @@ const useStripeStore = create<StripeStore>()(
 						set({ updateRequired: false }); // do nothing if its optional. the user will be able to continue
 					}
 
-						trackPosTelemetry("peripheral", "stripe_reader_connected", reader.serialNumber ?? undefined);
 						resetDiscoveryLoopCounter("connect_succeeded");
 						recordReaderDiagnostic(
 							"info",
@@ -2299,11 +2297,6 @@ const useStripeStore = create<StripeStore>()(
 							get().lastConnectedReaderSerial ?? null,
 					},
 				);
-				trackPosTelemetry(
-					"peripheral",
-					"stripe_reader_disconnected",
-					reason != null ? String(reason) : undefined,
-				);
 				log.warn(device.reader_disconnected, {
 					reader_serial: get().lastConnectedReaderSerial ?? null,
 					reason: reason != null ? String(reason) : "unknown",
@@ -2394,7 +2387,6 @@ const useStripeStore = create<StripeStore>()(
 				// reconnectTrigger was already incremented by onDidDisconnect, so we
 				// increment again to start a second attempt once the BT settle time
 				// has passed.
-				trackPosTelemetry("peripheral", "stripe_reader_reconnect_failed");
 				if (get().logLevel <= 1) {
 					console.log("onDidFailReaderReconnect - SDK auto-reconnect failed");
 				}

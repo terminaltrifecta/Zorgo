@@ -18,7 +18,6 @@ import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import useLocationStore from "./LocationStore";
 import PromotionStore from "./PromotionStore";
-import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 import {
 	filterBySchedule,
 	fitPromosToMenu,
@@ -418,7 +417,6 @@ const MenuStore = create<MenuState>()(
 								"[MenuStore] Cannot subscribe to menu changes without franchiseId",
 							);
 						}
-						trackPosTelemetry("menu", "realtime_skipped", "no_franchise_id");
 						return;
 					}
 					// Ensure we don't accumulate realtime channels / retry timers over long runtimes
@@ -453,9 +451,6 @@ const MenuStore = create<MenuState>()(
 						if (status === "SUBSCRIBED") {
 							if (get().logLevel <= 1)
 								console.log(`[MenuStore] Subscribed to menu changes`);
-								trackPosTelemetry("realtime", "menu_subscribed", undefined, {
-									franchise_id: franchiseId,
-								});
 							return;
 						}
 
@@ -472,18 +467,12 @@ const MenuStore = create<MenuState>()(
 							if (get().logLevel <= 2) {
 								console.warn(`[MenuStore] Subscription status: ${status}`);
 							}
-							trackPosTelemetry("realtime", "menu_channel_status", status, {
-								franchise_id: franchiseId,
-							});
 							return;
 						}
 
 						console.warn(
 							`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`,
 						);
-						trackPosTelemetry("realtime", "menu_channel_reconnecting", status, {
-							franchise_id: franchiseId,
-						});
 						// Always cleanup the old channel before retrying
 						try {
 							__zorgoMenuChannel?.unsubscribe?.();

@@ -22,7 +22,6 @@ import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
 import useTableStore from "./TableStore";
 import { ORDER_STORE_CONSTANTS } from "../constants";
-import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 import { mapOrderRow } from '../utils/orderUtils';
 import { log, order } from "../log";
 
@@ -338,9 +337,6 @@ const useOrderStore = create<OrderState>()(
 						});
 
 						if (status === "SUBSCRIBED") {
-							trackPosTelemetry("realtime", "orders_subscribed", undefined, {
-								location_id,
-							});
 							if (get().logLevel <= 1) {
 								console.log(
 									`[OrderStore] Subscribed to orders for location ${location_id}`,
@@ -351,9 +347,6 @@ const useOrderStore = create<OrderState>()(
 							return;
 						}
 
-						trackPosTelemetry("realtime", "orders_channel_status", status, {
-							location_id,
-						});
 						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
 						log.warn(order.realtime_disconnected, { status, location_id });
 						const t = setTimeout(() => {
@@ -385,17 +378,11 @@ const useOrderStore = create<OrderState>()(
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
-							const prevLoc = get().location_id;
 							set({
 								channel: null,
 								orderListenerSubscribeStatus: "cleaned_up",
 								orderListenerSubscribeStatusAt: Date.now(),
 							});
-							if (prevLoc != null) {
-								trackPosTelemetry("realtime", "orders_channel_cleaned_up", undefined, {
-									location_id: prevLoc,
-								});
-							}
 						}
 					},
 
@@ -474,9 +461,6 @@ const useOrderStore = create<OrderState>()(
 						useCartStore.getState().setCart({
 							...useCartStore.getState().workingOrder,
 							order_id: orderId,
-						});
-						trackPosTelemetry("orders", "pos_order_created", String(orderId), {
-							location_id: locationId,
 						});
 						log.info(order.placed, {
 							orderId,
