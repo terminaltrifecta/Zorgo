@@ -16,11 +16,9 @@ import {
 } from "../franchiseFeatureConfigs";
 import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
-import LogStore from "./LogStore";
 import useLocationStore from "./LocationStore";
 import PromotionStore from "./PromotionStore";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
-import useLogStore from "./LogStore";
 import {
 	filterBySchedule,
 	fitPromosToMenu,
@@ -47,11 +45,7 @@ function parseMenuStartInput(
 }
 
 function getCurrentMenuPlatform(): Platforms {
-	const platform = useLogStore.getState().interactionSignature?.project_id;
-
-	return Object.values(Platforms).includes(platform as Platforms)
-		? (platform as Platforms)
-		: Platforms.Website;
+	return MenuStore.getState().platform ?? Platforms.Website;
 }
 
 
@@ -62,6 +56,7 @@ export interface MenuState {
 
 	lastUpdatedAt: Date;
 	franchiseId?: number;
+	platform: Platforms;
 	franchiseCateringConfig: FranchiseFeatureConfig<"catering">;
 	franchiseDeliveryConfig: FranchiseFeatureConfig<"delivery">;
 	remoteMenuLastUpdated: () => Promise<Date>;
@@ -134,7 +129,7 @@ const MenuStore = create<MenuState>()(
 					max_delivery_radius_miles: null,
 					cents_per_mile: null,
 				},
-				visibilityPlatform: undefined,
+				platform: Platforms.Website,
 				visibilityMode: "editor",
 				lastUpdatedAt: new Date(0),
 
@@ -180,6 +175,7 @@ const MenuStore = create<MenuState>()(
 					}
 
 					set({ franchiseId });
+					if (options.platform) set({ platform: options.platform });
 
 					// get menu
 					get().refreshLocalMenu();
@@ -457,7 +453,6 @@ const MenuStore = create<MenuState>()(
 						if (status === "SUBSCRIBED") {
 							if (get().logLevel <= 1)
 								console.log(`[MenuStore] Subscribed to menu changes`);
-								// LogStore.getState().info("[Menu] Listener subscribed");
 								trackPosTelemetry("realtime", "menu_subscribed", undefined, {
 									franchise_id: franchiseId,
 								});

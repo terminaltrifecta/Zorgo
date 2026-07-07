@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { supabase } from "../../../native/utils/supabase";
 import { SessionStore, DeviceStore } from "../../../native/store";
-import LogStore from "../../../universal/store/LogStore";
 
 /**
  * Verifies the Supabase session is live whenever the app returns to the
@@ -31,32 +30,7 @@ export function useAuthGuard() {
 					(session.expires_at != null && session.expires_at < nowSecs + 60);
 				const zustandUser = SessionStore.getState().user;
 
-				const sessionState: "null" | "expired" | "valid" =
-					session == null ? "null" : isExpired ? "expired" : "valid";
-
-				LogStore.getState().track("auth_session_snapshot", {
-					has_access_token: session != null,
-					access_token_seconds_remaining:
-						session?.expires_at != null ? session.expires_at - nowSecs : null,
-					has_refresh_token: session?.refresh_token != null,
-					zustand_user_id: zustandUser?.id ?? null,
-					session_user_id: session?.user?.id ?? null,
-					zustand_matches_session: zustandUser?.id === session?.user?.id,
-					device_id: DeviceStore.getState().device?.device_id ?? null,
-				});
-
 				if (isExpired && zustandUser != null) {
-					LogStore.getState().warn(
-						"[AuthGuard] Session absent or expiring — triggering recovery",
-					);
-					LogStore.getState().track("auth_guard_stale_session", {
-						zustand_user_id: zustandUser.id,
-						session_state: sessionState,
-						expires_at_unix: session?.expires_at ?? null,
-						seconds_remaining:
-							session?.expires_at != null ? session.expires_at - nowSecs : null,
-					});
-					LogStore.getState().flushNow();
 					await SessionStore.getState().resolveDeviceSession(
 						DeviceStore.getState().device,
 					);

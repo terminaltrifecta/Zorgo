@@ -45,9 +45,6 @@ export { default as BrandingStore } from "./BrandingStore";
 export { default as ReceiptStore } from "./ReceiptStore";
 export * from "./ReceiptStore";
 
-// Log Management
-export { default as LogStore } from "./LogStore";
-
 // Onboarding Management
 export { default as OnboardingStore } from "./OnboardingStore";
 export * from "./OnboardingStore";

@@ -35,7 +35,6 @@ export * from "./utils";
 // =================================================================
 export * from "./schemas";
 export * from "./franchiseFeatureConfigs";
-export * from "./interactionEvents";
 // ponytail: deviceHealth + posHealthChecks removed from index; direct-path imports
 // in native/* still work until ZOR-280 deletes the files entirely.
 export * from "./diagnosticSchemas";
