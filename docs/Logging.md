@@ -24,7 +24,7 @@ The Portal presents a hierarchical view starting from a fleet overview, with a g
 Every device-facing app creates a module-level logger singleton:
 
 ```ts
-// e.g. apps/zorgo_pos/app/log.ts
+// e.g. apps/zorgo_pos/lib/log.ts
 export const log = createLog({
   source: "pos",
   dev: __DEV__,
@@ -46,15 +46,17 @@ When `dev` is false, each `log.info/warn/error(descriptor, payload)` call valida
 
 ### Wiring a new app
 
-**Expo Router (POS, Kiosk)**
+Every app follows the same three steps. **The logger only activates when its file is
+imported at boot.** There is no framework auto-loading — the import must be explicit
+(a `createLog` module that nothing imports is a silent no-op).
 
-- Create `app/log.ts` — expo-router auto-runs all files under `app/`; no explicit import needed
-- Pass `source`, `dev`, `getContext`
+**1. Create the log file** at `lib/log.ts` (outside any framework routes directory):
 
 ```ts
+// e.g. apps/zorgo_pos/lib/log.ts
 export const log = createLog({
-  source: "pos",
-  dev: __DEV__,
+  source: "pos", // must be a value in SourceSchema (packages/zorgo/universal/types/sources.ts)
+  dev: __DEV__,  // Next.js: process.env.NODE_ENV !== "production"
   getContext: () => ({
     session_id:   SessionStore.getState().sessionId,
     location_id:  LocationStore.getState().selectedLocation?.location_id ?? null,
@@ -63,7 +65,22 @@ export const log = createLog({
 });
 ```
 
-- In `Mount.tsx`: start heartbeat when device is ready; cleanup on unmount
+**2. Import it at boot** — a side-effect import in the app's root layout so `createLog`
+runs on startup:
+
+```ts
+// expo-router (POS, kiosk) — no @/ alias, use a relative path, in app/_layout.tsx:
+import "../lib/log";
+
+// Next.js (KDS, zorgo_site) — @/ alias available, in app/layout.tsx:
+import "@/lib/log";
+```
+
+> Keep `log.ts` **out** of the expo-router `app/` directory — files there are treated as
+> routes, producing a phantom `/log` route and a "missing default export" warning.
+
+**3. Devices only — start the health heartbeat** in the app's Mount component / hook once
+the device is authenticated; cleanup on unmount:
 
 ```ts
 useEffect(() => {
@@ -73,16 +90,11 @@ useEffect(() => {
 }, [device]);
 ```
 
-**Next.js (KDS, zorgo_site)**
-
-- Create `lib/log.ts` with the same `createLog` options (`dev: process.env.NODE_ENV !== 'production'`)
-- Side-effect import in root layout: `import "@/lib/log"`
-- Device apps: wire `HealthStore.startHeartbeat(collect<Platform>Health, intervalMs)` in a hook or mount component when authenticated (KDS: `useKdsHeartbeat`)
-
 **Adding a new event type**
 
 - Add a descriptor in `packages/zorgo/universal/log/events/<domain>.ts` using `build()`
-- Emit: `log.info(events.<domain>.<event>, payload)`
+- Each domain is exported by name (`order`, `payment`, `device`, `api`, `website`)
+- Emit: `log.info(<domain>.<event>, payload)`
 
 ### Event namespaces (`@zorgo/universal/log/events`)
 
@@ -101,8 +113,8 @@ All event descriptors are colocated by domain:
 Import pattern:
 
 ```ts
-import { events } from "@zorgo/universal/log";
-log.info(events.website.page_viewed, { path, referrer });
+import { website } from "@zorgo/universal/log";
+log.info(website.page_viewed, { path, referrer });
 ```
 
 
@@ -149,7 +161,9 @@ HealthStore.getState().startHeartbeat(collectPosHealth, 10 * 60 * 1000);
 | `apps/zorgo_kds/lib/kdsHealthChecks.ts`            | `"kitchen_display"` |
 
 
-Each returns a `HealthSnapshot = { platform, checks }` where `checks` is a map of check keys to `{ healthy: boolean }`.
+Each file exports one collector named `collect<Platform>Health` (e.g. `collectPosHealth`,
+`collectKioskHealth`, `collectKdsHealth`) returning a `HealthSnapshot = { platform, checks }`,
+where `checks` is a map of check keys to `{ healthy: boolean }`.
 
 ### Check severity & per-device overrides
 
