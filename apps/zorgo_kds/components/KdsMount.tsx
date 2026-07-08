@@ -3,6 +3,9 @@
 import { useEffect } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import useDeviceStore from '@zorgo/universal/store/DeviceStore';
+import { registerTokenProvider } from '@zorgo/universal/utils/api';
+
+registerTokenProvider(() => useDeviceStore.getState().getToken());
 import { setDeviceSettingsPersistStorage } from '@zorgo/universal/store/DeviceSettingsStore';
 import { createTauriPersistStorage } from '@/lib/tauriPersistStorage';
 import { authStorage, getOrCreateAndroidId } from '@/lib/deviceAuth';

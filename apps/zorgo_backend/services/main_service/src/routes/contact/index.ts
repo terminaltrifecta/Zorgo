@@ -40,7 +40,7 @@ app.post("/", async (c) => {
   );
 
   const { error } = await resend.emails.send({
-    from: "Zestia Website Contact Form <noreply@forms.zorgotech.com>",
+    from: "Zestia Website Contact Form <forms@zorgo.ai>",
     to: toEmail,
     replyTo: email,
     subject: `${subjectPrefix} ${subject}`,
@@ -72,7 +72,7 @@ app.post("/quote", async (c) => {
   const { firstName, lastName, email } = body;
 
   const { error } = await resend.emails.send({
-    from: "Zestia Website Contact Form <noreply@forms.zorgotech.com>",
+    from: "Zestia Website Contact Form <forms@zorgo.ai>",
     to: FOOD_TRUCK_EMAIL,
     replyTo: email,
     subject: `[Food Truck Quote] ${firstName} ${lastName}`,

@@ -3,9 +3,11 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { cors } from "hono/cors";
+import { logger } from "hono/logger";
 import type { AuthContext } from "@zorgo/universal";
 
 export { log } from "./logger";
+import { log } from "./logger";
 import { auth } from "./middleware/auth";
 import { rateLimit } from "./middleware/rateLimit";
 import { forward } from "./middleware/forward";
@@ -16,6 +18,7 @@ const app = new Hono<{ Variables: Variables }>();
 
 app.use(requestId());
 app.use(cors());
+app.use(logger());
 
 // Public routes — resolved before auth middleware fires
 app.route("/auth", authRoutes);
@@ -24,6 +27,7 @@ app.all("/stripe-config", forward("main"));
 app.all("/metrics", forward("main"));
 app.all("/s/*", forward("main"));
 app.all("/catering", forward("main"));
+app.all("/catering/*", forward("main"));
 app.all("/contact", forward("main"));
 app.all("/contact/*", forward("main"));
 app.all("/device-auth/activate/request", forward("main"));
@@ -38,4 +42,6 @@ app.use(rateLimit);
 app.all("/agent/*", forward("agent"));
 app.all("/*", forward("main"));
 
-serve({ fetch: app.fetch, port: Number(process.env.PORT ?? 3000) });
+const port = Number(process.env.PORT ?? 3000);
+serve({ fetch: app.fetch, port });
+log.info({ port }, "[gateway] listening");

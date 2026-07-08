@@ -11,7 +11,6 @@ import {
 	updateOrder,
 	getLocationsForFranchise,
 } from "@zorgo/universal";
-import { fetchCustomer } from "../../lib/customers";
 import { fetchOrder } from "../../lib/orders";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
@@ -248,7 +247,7 @@ app.post("/:orderId/modify", async (c) => {
 		}
 	}
 
-	const customerId = await fetchCustomer(normalizedOrder.customer.phone);
+	const customerId = existingOrder.customer.customer_id; // modify keeps the order's customer
 	const settledCharges = getSettledCharges(existingOrder);
 	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
 	const nextOrderStatus =

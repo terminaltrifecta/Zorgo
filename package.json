@@ -14,7 +14,7 @@
 		"pos:build": "turbo run build --filter=zorgo_pos",
 		"kiosk:build": "turbo run build --filter=zorgo_kiosk",
 
-		"kds:start": "cd apps/zorgo_kds && pnpm android",
+		"kds:start": "cd apps/zorgo_kds && pnpm dev",
 		"dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo --filter=!zorgo_pos",
 		"db:stop": "cd supabase && supabase stop",
 		"db:reset": "cd supabase && supabase db reset",
@@ -102,7 +102,8 @@
 			"@expo/vector-icons": "15.0.2",
 			"ansi-regex": "^5.0.1",
 			"strip-ansi": "^6.0.1",
-			"@react-email/ui>next": "^16"
+			"@react-email/ui>next": "^16",
+			"immer": "10.2.0"
 		},
 		"peerDependencyRules": {
 			"ignoreMissing": [

@@ -192,7 +192,6 @@ export default function CustomerCatalog() {
 				reject: {
 					text: "Ignore & Proceed",
 					handle: () => {
-						console.log("SETTING NAME OVERRIDE TO", name.trim(), nameParts[0]);
 						setCustomer({
 							first_name: nameParts[0],
 							last_name:

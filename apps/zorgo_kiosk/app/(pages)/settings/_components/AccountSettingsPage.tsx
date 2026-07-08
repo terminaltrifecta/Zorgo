@@ -13,7 +13,7 @@ const AccountSettingsPage = () => {
 		? "Authenticated"
 		: activation?.status === "pending"
 			? "Pending activation"
-			: deviceStatus === "verified"
+			: deviceStatus === "authenticated"
 				? "Registered, waiting on sign-in"
 				: "Activation required";
 

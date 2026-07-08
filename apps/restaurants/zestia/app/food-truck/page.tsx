@@ -7,7 +7,7 @@ import {
     NameFields,
     PhoneField,
     EmailField,
-    DateTime,
+    DateTimeRange,
     LocationField,
     DiscreteNumberField,
     ClickableField,
@@ -15,15 +15,13 @@ import {
     SubmitButton,
     TextField,
     useFormStatus,
-    Header,
 } from "@zorgo-website-core/src/components/Form"
-import FoodTruckAdditionalHours from "@/components/FoodTruckAdditionalHours"
 import FoodTruckPriceEstimate, { computeFoodTruckTotal } from "@/components/FoodTruckPriceEstimate"
 import DetailCard from "@/components/DetailCard"
 import Title from "@/components/layout/Title"
 import { API_BASE_URL } from "@zorgo/universal/constants"
 
-const EVENT_TYPES = ["Private Party", "Corporate Event", "Public Event", "Other"]
+const EVENT_TYPES = ["Private Party/Corporate Event - Host Prepaid", "Public Event - Guests Pay Their Own"]
 
 function SubmitError() {
     const { isError } = useFormStatus()
@@ -41,11 +39,6 @@ function FoodTruckForm() {
     const [submittedEmail, setSubmittedEmail] = useState("")
     const [sent, setSent] = useState(false)
 
-    const now = new Date()
-    const pad = (n: number) => n.toString().padStart(2, "0")
-    const defaultDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-    const defaultTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`
-
     async function handleSubmit(raw: Record<string, unknown>) {
         const total = computeFoodTruckTotal(raw)
         const res = await fetch(`${API_BASE_URL}/contact/quote`, {
@@ -59,11 +52,12 @@ function FoodTruckForm() {
                 phone: raw.phone,
                 eventType: (raw.eventType as string[])?.[0] ?? "",
                 eventDate: raw.date,
-                startTime: raw.time,
+                startTime: raw.startTime,
+                endTime: raw.endTime,
                 eventLocation: raw.eventLocation,
                 guests: Number(raw.guestCount),
                 addOns: raw.addOns ?? [],
-                extraHours: Number(raw.extraHours) || 0,
+                extraHours: total.extraHours,
                 estimatedTotalCents: total.rawTotal,
                 estimatedTotalDollars: total.grandTotal,
                 notes: raw.notes ?? "",
@@ -119,17 +113,14 @@ function FoodTruckForm() {
                 options={EVENT_TYPES.map(t => ({ label: t, value: t, disabled: false }))}
             />
 
-            <DateTime
+            <DateTimeRange
                 fieldClassName="form-input"
                 fieldLabelClassName="form-default-label"
                 fieldErrorClassName="form-error"
-                dateLabel="Event date"
-                timeLabel="Start time"
                 minDate={new Date()}
-                minimumNoticeHours={0}
-                dateInitialValue={defaultDate}
-                timeInitialValue={defaultTime}
             />
+
+
 
             <LocationField
                 fieldClassName="form-input"
@@ -169,7 +160,6 @@ function FoodTruckForm() {
                 }))}
             />
 
-            <FoodTruckAdditionalHours />
 
             <FoodTruckPriceEstimate />
 
@@ -249,8 +239,7 @@ export default function FoodTruck() {
                         {
                             itemHeader: "Gyros",
                             itemDescription:
-                                `Hand-cut meat wrapped in hand-pressed golden pita,
-                                topped with vegetables and house-made YCG.`
+                                `Your choice of Lamb, Chicken or Falafel, wrapped in a golden pita, topped with tomatoes, onions, fries and house-made YCG.`
                         },
                         {
                             itemHeader: "Service",

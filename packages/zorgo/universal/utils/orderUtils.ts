@@ -32,7 +32,7 @@ export function getTableDisplay(tableNumber: number | undefined, tables: Table[]
 
 const RESERVED_GUEST_PHONE_NUMBER = 0;
 
-function isGuestCustomer(
+export function isGuestCustomer(
 	customer: Partial<Customer> | null | undefined,
 ): boolean {
 	if (!customer) return true;
@@ -823,7 +823,7 @@ function groupRuleSelections(
 				})),
 			);
 		} else if (selectionData && typeof selectionData === 'object') {
-			grouped[key].selections.push({
+			const base = {
 				type,
 				id:
 					type === 'component'
@@ -834,7 +834,18 @@ function groupRuleSelections(
 				quantity: selectionRow.quantity ?? 1,
 				name: selectionData.name ?? '',
 				upcharge: selectionRow.upcharge_price ?? 0,
-			} as Selection);
+			};
+			grouped[key].selections.push(
+				type === 'component'
+					? {
+						...base,
+						component_type_id: selectionData.component_type_id,
+						serving_weight: selectionData.serving_weight,
+						measurement_type: selectionData.measurement_type,
+						display_unit: selectionData.display_unit,
+					} as Selection
+					: base as Selection,
+			);
 		}
 	});
 	return Object.values(grouped);
@@ -892,17 +903,29 @@ export function mapOrderRow(orderRow: any): Order {
 	const placedAt = orderRow.time_placed;
 	const items = (orderRow.order_items || []).map(mapOrderItem);
 	const charges = (orderRow.charges || []).map((charge: any) => ({ ...charge }));
+	const meta = orderRow.meta ?? {};
+
+	// Guest orders with a typed name stash it in meta.name_override on insert;
+	// surface it here so every UI keeps reading customer.first_name/last_name.
+	// Guests only — a real linked customer always shows its own name, so a stale/garbage
+	// override can't mask "gio mandwee" as "Customer Customer". Only touches the name string.
+	const nameOverride: string | undefined = isGuestCustomer(customer)
+		? meta.name_override
+		: undefined;
+	const [overrideFirst, ...overrideRest] = (nameOverride ?? '').trim().split(/\s+/);
+	const overrideLast = overrideRest.join(' ');
 
 	return {
 		order_id: orderRow.order_id,
 		customer: {
 			customer_id: customer?.customer_id,
-			first_name: customer?.first_name || '',
-			last_name: customer?.last_name || '',
+			first_name: nameOverride ? overrideFirst : (customer?.first_name || ''),
+			last_name: nameOverride ? overrideLast : (customer?.last_name || ''),
 			phone: customer?.phone_number?.toString() || '',
 			email: customer?.email,
 		},
 		location_id: orderRow.location_id,
+		location_name: orderRow.locations?.name,
 		method_id: orderRow.order_method,
 		type_id: orderRow.order_type_id,
 		time_placed: placedAt ?? new Date(),
@@ -922,6 +945,7 @@ export function mapOrderRow(orderRow: any): Order {
 		table_number: orderRow.table_number ?? undefined,
 		is_catering: orderRow.is_catering ?? false,
 		meta: {
+			...meta,
 			is_catering: orderRow.is_catering ?? false,
 		},
 	};

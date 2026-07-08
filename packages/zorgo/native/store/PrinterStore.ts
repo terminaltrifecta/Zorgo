@@ -20,10 +20,7 @@ import {
   discoverEpsonPrinters as discoverRawEpsonPrinters,
   discoverPrinterDevices,
 } from "./PrinterUtils";
-import { immer } from "zustand/middleware/immer";
-import { current } from "immer";
 import deepObjectUpdate from "../../universal/utils/deepObjectUpdate";
-import { enableMapSet } from "immer";
 import { Printer } from "./PrinterUtils/Printer";
 
 
@@ -41,7 +38,7 @@ import { PrintProcessor } from "./PrinterUtils/queue";
 
 import { PrinterInfo, PersistedPrinterConfig } from "../../universal/interfaces";
 
-/** Plain copy of printer.info — class instances are not immer drafts, so current() cannot be used. */
+/** Plain shallow copy of printer.info, field by field, for building a next-info object. */
 function clonePrinterInfo(info: PrinterInfo): PrinterInfo {
   const next = {} as PrinterInfo;
   (Object.keys(info) as (keyof PrinterInfo)[]).forEach((key) => {
@@ -140,13 +137,11 @@ export type SetPrintState = (
 
 const usePrintStore = create<PrintState>()(
   persist(
-    immer((set, get) => ({
+    (set, get) => ({
       // --- State ---
 
       // initializes star manager
       initialize: async (_franchiseId?: number) => {
-        enableMapSet();
-
         const starManager = await createStarManager(get().discoveryTimeout);
         const epsonManager = await createEpsonManager();
 
@@ -164,7 +159,9 @@ const usePrintStore = create<PrintState>()(
 
       addPrinter: (printer: Printer) => {
         set((state) => {
-          state.printers.set(printer.id, printer);
+          const printers = new Map(state.printers);
+          printers.set(printer.id, printer);
+          return { printers };
         });
       },
 
@@ -179,7 +176,7 @@ const usePrintStore = create<PrintState>()(
 
         set((state) => {
           const storedPrinter = state.printers.get(printerId);
-          if (!storedPrinter) return;
+          if (!storedPrinter) return {};
 
           storedPrinter.info.isConnnected.value = result.success;
           storedPrinter.info.status.value = result.success ? "connected" : "disconnected";
@@ -188,17 +185,29 @@ const usePrintStore = create<PrintState>()(
             : result.error instanceof Error
               ? result.error.message
               : String(result.error);
-          state.status = result.success ? "connected" : "error";
-          state.error = result.success ? null : storedPrinter.info.error.value;
 
+          const printers = new Map(state.printers);
+          printers.set(printerId, storedPrinter);
+
+          let savedPrinterConfigs = state.savedPrinterConfigs;
           if (result.success) {
             const configKey = `${storedPrinter.provider}:${printerId}`;
-            state.savedPrinterConfigs[configKey] = {
-              ...current(state.savedPrinterConfigs[configKey] ?? {}),
-              wasConnected: true,
-              model: storedPrinter.info.model.value ? String(storedPrinter.info.model.value) : undefined,
+            savedPrinterConfigs = {
+              ...state.savedPrinterConfigs,
+              [configKey]: {
+                ...(state.savedPrinterConfigs[configKey] ?? {}),
+                wasConnected: true,
+                model: storedPrinter.info.model.value ? String(storedPrinter.info.model.value) : undefined,
+              },
             };
           }
+
+          return {
+            printers,
+            savedPrinterConfigs,
+            status: result.success ? "connected" : "error",
+            error: result.success ? null : storedPrinter.info.error.value,
+          };
         });
       },
 
@@ -213,7 +222,7 @@ const usePrintStore = create<PrintState>()(
 
         set((state) => {
           const storedPrinter = state.printers.get(printerId);
-          if (!storedPrinter) return;
+          if (!storedPrinter) return {};
 
           storedPrinter.info.isConnnected.value = false;
           storedPrinter.info.status.value = result.success ? "disconnected" : "disconnect_failed";
@@ -222,7 +231,6 @@ const usePrintStore = create<PrintState>()(
             : result.error instanceof Error
               ? result.error.message
               : String(result.error);
-          state.error = result.success ? state.error : storedPrinter.info.error.value;
 
           console.log(`[PrinterStore] printer ${result.success ? "disconnected" : "failed to disconnect"}`, {
             printerId,
@@ -230,6 +238,14 @@ const usePrintStore = create<PrintState>()(
             provider: storedPrinter.provider,
             error: storedPrinter.info.error.value,
           });
+
+          const printers = new Map(state.printers);
+          printers.set(printerId, storedPrinter);
+
+          return {
+            printers,
+            error: result.success ? state.error : storedPrinter.info.error.value,
+          };
         });
       },
 
@@ -238,12 +254,12 @@ const usePrintStore = create<PrintState>()(
         await Promise.allSettled(printers.map((printer) => printer.disconnect()));
 
         set((state) => {
-          state.printers.forEach((printer) => {
+          const nextPrinters = new Map(state.printers);
+          nextPrinters.forEach((printer) => {
             printer.info.isConnnected.value = false;
             printer.info.status.value = "disconnected";
           });
-          state.status = "initialized";
-          state.error = null;
+          return { printers: nextPrinters, status: "initialized", error: null };
         });
       },
 
@@ -294,8 +310,10 @@ const usePrintStore = create<PrintState>()(
               model: cfg.model,
             });
             set((state) => {
-              state.savedPrinterConfigs[`${match.provider}:${match.id}`] = { ...cfg };
-              delete state.savedPrinterConfigs[vanishedKey];
+              const savedPrinterConfigs = { ...state.savedPrinterConfigs };
+              savedPrinterConfigs[`${match.provider}:${match.id}`] = { ...cfg };
+              delete savedPrinterConfigs[vanishedKey];
+              return { savedPrinterConfigs };
             });
             modelFallbackTargets.push(match);
           } else {
@@ -317,10 +335,9 @@ const usePrintStore = create<PrintState>()(
           const printer = state.printers.get(printerId);
           if (!printer) {
             console.warn(`Printer ${printerId} not found`);
-            return;
+            return {};
           }
 
-          // Class instances are not immer-draftable — clone fields to plain objects before replacing info.
           const nextInfo = clonePrinterInfo(printer.info);
           (Object.entries(updates) as [keyof PrinterInfo, PrinterInfo[keyof PrinterInfo]][]).forEach(([key, fieldUpdate]) => {
             const currentField = nextInfo[key];
@@ -333,16 +350,23 @@ const usePrintStore = create<PrintState>()(
           });
 
           printer.info = nextInfo;
-          state.printers.set(printerId, printer);
+
+          const printers = new Map(state.printers);
+          printers.set(printerId, printer);
 
           const configKey = `${printer.provider}:${printer.id}`;
           const { isConnnected: _c, status: _s, error: _e, interfaceType: _i, model: _m, ...configurable } = nextInfo;
-          const existing = current(state.savedPrinterConfigs[configKey]);
-          state.savedPrinterConfigs[configKey] = {
-            ...configurable,
-            wasConnected: existing?.wasConnected,
-            model: existing?.model,
+          const existing = state.savedPrinterConfigs[configKey];
+          const savedPrinterConfigs = {
+            ...state.savedPrinterConfigs,
+            [configKey]: {
+              ...configurable,
+              wasConnected: existing?.wasConnected,
+              model: existing?.model,
+            },
           };
+
+          return { printers, savedPrinterConfigs };
         });
       },
 
@@ -398,15 +422,16 @@ const usePrintStore = create<PrintState>()(
           console.log("new printers", newPrinters);
 
           set((state) => {
+            const printers = new Map(state.printers);
             newPrinters.forEach((printer) => {
               const configKey = `${printer.provider}:${printer.id}`;
               const saved = state.savedPrinterConfigs[configKey];
               if (saved) {
-                printer.info = { ...printer.info, ...current(saved) } as PrinterInfo;
+                printer.info = { ...printer.info, ...saved } as PrinterInfo;
               }
-              state.printers.set(printer.id, printer);
+              printers.set(printer.id, printer);
             });
-            state.status = state.printers.size > 0 ? "discovered" : "initialized";
+            return { printers, status: printers.size > 0 ? "discovered" : "initialized" };
           });
         } catch (error) {
           set({ status: "error", error: error instanceof Error ? error.message : String(error) });
@@ -415,9 +440,10 @@ const usePrintStore = create<PrintState>()(
 
       _createJob: (request: PrintJob) => {
         set((state) => {
-          state.jobs.set(request.id, request);
+          const jobs = new Map(state.jobs);
+          jobs.set(request.id, request);
+          return { jobs };
         });
-
       },
 
       updateJob: (jobId: string, propertyPath: string[], newVal: unknown) => {
@@ -426,7 +452,9 @@ const usePrintStore = create<PrintState>()(
           if (!job) {
             throw new Error(`Job with id ${jobId} not found`);
           }
-          state.jobs.set(jobId, deepObjectUpdate(job, propertyPath, newVal));
+          const jobs = new Map(state.jobs);
+          jobs.set(jobId, deepObjectUpdate(job, propertyPath, newVal));
+          return { jobs };
         });
       },
 
@@ -444,45 +472,16 @@ const usePrintStore = create<PrintState>()(
       queueIsProcessing: false,
 
 
-    })),
+    }),
     {
       name: "printer",
       storage: createJSONStorage(() => AsyncStorage),
-      version: 13,
+      version: 16,
       migrate: (persisted, fromVersion) => {
-        const state = persisted as { savedPrinterConfigs?: Record<string, Record<string, unknown>> };
-        const configs = state.savedPrinterConfigs;
-
-        if (fromVersion < 12 && configs) {
-          for (const key of Object.keys(configs)) {
-            const cfg = configs[key];
-            if (!cfg) continue;
-            const isKitchenPrinter = cfg.isKitchenPrinter as { value?: boolean } | undefined;
-            cfg.receiptType = {
-              name: "receiptType",
-              type: "select",
-              value: (isKitchenPrinter?.value ?? true) ? "kitchen" : "merchant",
-              options: ["kitchen", "merchant", "customer"],
-            };
-            delete cfg.isKitchenPrinter;
-            delete cfg.isRegisterPrinter;
-          }
-        }
-
-        if (fromVersion < 13 && configs) {
-          for (const key of Object.keys(configs)) {
-            const cfg = configs[key];
-            if (!cfg) continue;
-            // Any config that existed before wasConnected was tracked was saved
-            // via updatePrinter, which only runs after a printer was interacted with.
-            // Treat all of them as previously connected.
-            cfg.wasConnected = true;
-          }
-        }
-
         return persisted as PrintState;
       },
       partialize: (state) => ({
+
         savedPrinterConfigs: state.savedPrinterConfigs,
       }),
     },

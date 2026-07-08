@@ -92,8 +92,8 @@ android {
         applicationId 'com.kcjayd69.zorgo_pos'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 62
-        versionName "5.2.0"
+        versionCode 85
+        versionName "5.4.2"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }
@@ -179,4 +179,15 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+}
+
+// The React Native Gradle Plugin's JS-bundling task only fingerprints JS/TS files
+// under this app's own directory (react.root, default "../.."). Shared code in
+// packages/zorgo (the @zorgo workspace package) lives outside that tree, so edits
+// there are invisible to Gradle's up-to-date check: the task gets skipped and a
+// stale JS bundle silently gets repackaged into a fresh-looking APK. Since this is
+// a monorepo where every release build pulls in packages/zorgo, always re-bundle
+// rather than trust the (incomplete) input tracking.
+tasks.matching { it.name == "createBundleReleaseJsAndAssets" }.configureEach {
+    outputs.upToDateWhen { false }
 }

@@ -55,7 +55,11 @@
       "mcp__plan__get-plan-blocks",
       "mcp__plan__create-visual-recap",
       "mcp__plan__update-visual-plan",
-      "mcp__plan__create-visual-plan"
+      "mcp__plan__create-visual-plan",
+      "Bash(stripe --version)",
+      "Bash(stripe config *)",
+      "mcp__claude_ai_Supabase__execute_sql",
+      "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)"
     ],
     "deny": []
   },

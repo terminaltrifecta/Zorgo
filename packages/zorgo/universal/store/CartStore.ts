@@ -24,6 +24,13 @@ function normalizeOrderType(typeId: number | null | undefined) {
 	return typeId === 2 ? 2 : 1;
 }
 
+// only for web so stripe doesnt tweak about
+// missing items on first render
+let persistWorkingOrder = false;
+export function enableCartPersistence() {
+	persistWorkingOrder = true;
+}
+
 interface CartState {
 	workingOrder: Order;
 	selectedTip?: number;
@@ -659,6 +666,11 @@ const useCartStore = create<CartState>()(
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => ({
 				editingSourceOrder: state.editingSourceOrder,
+				...(persistWorkingOrder && {
+					workingOrder: state.workingOrder,
+					selectedTip: state.selectedTip,
+					deliveryFeeCents: state.deliveryFeeCents,
+				}),
 			}),
 		},
 	),

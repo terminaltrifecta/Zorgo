@@ -44,25 +44,34 @@ export function getAddOnPriceCents(addOn: string): number {
   return ADD_ON_PRICE_MAP[addOn] ?? 0
 }
 
+function extraHoursFromTimes(start: string, end: string): number {
+  const [sh, sm] = start.split(":").map(Number)
+  const [eh, em] = end.split(":").map(Number)
+  const totalHours = (eh * 60 + em - (sh * 60 + sm)) / 60
+  return Math.max(0, Math.round(totalHours - DEFAULT_SERVICE_HOURS))
+}
+
 export function getQuotePricing(q: FoodTruckQuoteBody) {
   const guests = Number.isFinite(q.guests) ? Math.max(1, q.guests) : 1
-  const extraHours = Number.isFinite(q.extraHours) ? Math.max(0, q.extraHours) : 0
+  const extraHours = (q.startTime && q.endTime)
+    ? extraHoursFromTimes(q.startTime, q.endTime)
+    : (Number.isFinite(q.extraHours) ? Math.max(0, q.extraHours) : 0)
   const perPersonCents = getPerPersonCents(Array.isArray(q.addOns) ? q.addOns : [])
-  const foodSubtotalCents = perPersonCents * guests
-  const serviceFeeCents = foodSubtotalCents * (SERVICE_FEE_PERCENT / 100)
-  const taxCents = (foodSubtotalCents + serviceFeeCents) * (SALES_TAX_PERCENT / 100)
   const extraHoursCents = extraHours * ADDITIONAL_HOUR_RATE_CENTS
-  const rawTotalCents = foodSubtotalCents + serviceFeeCents + taxCents + extraHoursCents
+  const subtotalCents = perPersonCents * guests + extraHoursCents
+  const serviceFeeCents = Math.round(subtotalCents * (SERVICE_FEE_PERCENT / 100))
+  const taxCents = Math.round((subtotalCents + serviceFeeCents) * (SALES_TAX_PERCENT / 100))
+  const rawTotalCents = subtotalCents + serviceFeeCents + taxCents
   const estimatedTotalDollars = Math.ceil(rawTotalCents / 100)
 
   return {
     guests,
     extraHours,
     perPersonCents,
-    foodSubtotalCents,
+    extraHoursCents,
+    subtotalCents,
     serviceFeeCents,
     taxCents,
-    extraHoursCents,
     rawTotalCents,
     estimatedTotalDollars,
   }

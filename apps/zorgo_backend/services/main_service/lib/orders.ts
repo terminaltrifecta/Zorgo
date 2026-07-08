@@ -13,6 +13,8 @@ export async function fetchOrder(orderId: number): Promise<Order | null> {
 				*
 			),
 
+			locations (name),
+
 			customers
 			(customer_id, first_name, last_name, phone_number, email),
 
@@ -39,11 +41,11 @@ export async function fetchOrder(orderId: number): Promise<Order | null> {
 				),
 				order_item_selected_components (
 					order_item_id, rule_id, component_id, quantity, upcharge_price,
-					components (id, name, component_type_id), item_rules (rule_id, group_name)
+					components (id, name, component_type_id, serving_weight, measurement_type, display_unit), item_rules (rule_id, group_name)
 				),
 				order_item_components (
 					order_item_id, component_id, quantity_servings, is_base,
-					components (id, name, component_type_id)
+					components (id, name, component_type_id, serving_weight, measurement_type, display_unit)
 				)
 			)`,
 		)
