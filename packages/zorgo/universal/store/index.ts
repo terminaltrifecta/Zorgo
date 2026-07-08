@@ -16,6 +16,7 @@ export * from "./LocationStore";
 
 // Auth Management
 export { AuthStore } from "./AuthStore";
+export type { AuthState } from "./AuthStore";
 
 // Modal Management
 export { default as ModalStore, useModalStore } from "./ModalStore";
