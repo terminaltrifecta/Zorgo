@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AuthStore, type AuthState } from "@zorgo/universal/store/AuthStore";
 import {
     Bot,
     Building2,
@@ -16,7 +17,12 @@ import {
     UtensilsCrossed,
 } from "lucide-react-native";
 
+// page imports
 import ExamplePage from "./pages/ExamplePage";
+import SignInPage from "./pages/sign-in/SignInPage";
+import NotApprovedPage from "./pages/not-approved/NotApprovedPage";
+
+// navigation
 import NavMenu from "./components/NavMenu";
 import Navbar from "./components/Navbar";
 
@@ -69,6 +75,27 @@ export default function AppShell() {
     const [currentPage, setCurrentPage] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
     const insets = useSafeAreaInsets();
+
+    const user = AuthStore((state: AuthState) => state.user);
+    const loading = AuthStore((state: AuthState) => state.loading);
+    const isInitialized = AuthStore((state: AuthState) => state.isInitialized);
+    const franchiseStatus = AuthStore((state: AuthState) => state.franchiseStatus);
+
+    if (!isInitialized || (loading && !user)) {
+        return (
+            <View className="flex-1 bg-primaryBg items-center justify-center">
+                <ActivityIndicator size="large" color="#ffffff" />
+            </View>
+        );
+    }
+
+    if (!user) {
+        return <SignInPage />;
+    }
+
+    if (franchiseStatus !== "healthy") {
+        return <NotApprovedPage />;
+    }
 
     return (
         <View className="flex-1 bg-primaryBg" style={{ flex: 1 }}>

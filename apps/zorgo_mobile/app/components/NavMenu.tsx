@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import {
+    ActivityIndicator,
     Pressable,
     StyleSheet,
     useWindowDimensions,
@@ -14,6 +15,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft, LogOut } from "lucide-react-native";
+import { AuthStore, type AuthState } from "@zorgo/universal/store/AuthStore";
+
+import { markPreferAccountPickerOnNextSignIn } from "../utils/mobileAuth";
 
 const SPACING = 8;
 
@@ -38,6 +42,15 @@ export default function NavMenu({
     currentPage,
     setCurrentPage,
 }: NavMenuProps) {
+    const loading = AuthStore((state: AuthState) => state.loading);
+    const signOut = AuthStore((state: AuthState) => state.signOut);
+
+    const handleSignOut = () => {
+        markPreferAccountPickerOnNextSignIn();
+        onClose();
+        void signOut();
+    };
+
     const { height: screenHeight } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     const menuHeight = screenHeight * 0.75;
@@ -154,17 +167,24 @@ export default function NavMenu({
                                     )}
                                     {categoryIndex <
                                         pages[currentScope].length - 1 && (
-                                        <View className="h-px w-full bg-white/10" />
+                                        <View
+                                            className="h-px w-full bg-white/10"
+                                            key={categoryIndex + 100}
+                                        />
                                     )}
                                 </>
                             ),
                         )}
-                        {/* log out button */}
                         <Pressable
-                            onPress={() => {}}
+                            onPress={handleSignOut}
+                            disabled={loading}
                             className="flex-row items-center gap-2 mt-8"
                         >
-                            <LogOut size={30} color="rgb(255,100,100)" />
+                            {loading ? (
+                                <ActivityIndicator color="rgb(255,100,100)" />
+                            ) : (
+                                <LogOut size={30} color="rgb(255,100,100)" />
+                            )}
                             <Text className="text-[rgb(255,100,100)] text-xl font-medium">
                                 Log out
                             </Text>
