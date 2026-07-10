@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import "@/lib/log";
 import "./globals.css";
 import RootShell from "./RootShell";
 import { StoreMounter } from "@/components/StoreMounter";

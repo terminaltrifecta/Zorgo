@@ -8,6 +8,7 @@
 // Flow: createActivationRequest → poll getActivationStatus → fetchDeviceCredentials → signInWithPassword
 
 import { API_BASE_URL } from "../constants";
+import { uuid } from "./misc";
 import type { AppSource } from "../interfaces";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -47,11 +48,7 @@ export interface DeviceTokenResponse {
 }
 
 export function generateDeviceSecret(): string {
-	if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-		return `${crypto.randomUUID()}${crypto.randomUUID()}`;
-	}
-	const chunk = () => Math.random().toString(36).slice(2);
-	return `${chunk()}${chunk()}${Date.now().toString(36)}`;
+	return `${uuid()}${uuid()}`;
 }
 
 // SHA-256 hex — must match server hashDeviceSecret (Node crypto.createHash).

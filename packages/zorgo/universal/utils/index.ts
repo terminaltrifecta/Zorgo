@@ -48,13 +48,16 @@ export * from "./inventoryUtils";
 
 export { default as testOrder } from "./testOrder.json";
 export { default as mockSalesResponses } from "./mockSalesResponses.json";
-export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 export {
 	BaseTipSchema,
 	IncentiveSchema,
 	RiskSchema,
 	TechProductSchema,
+	EligibilityFactorSchema,
+	EligibilityFactorsSchema,
+	ELIGIBILITY_FACTORS,
 	FranchiseEligibilitySchema,
+	computeScore,
 	scoreToLabel,
 	toDisplaySections,
 	getFranchiseRequests,
@@ -62,6 +65,9 @@ export {
 	type Incentive,
 	type Risk,
 	type TechProduct,
+	type EligibilityFactor,
+	type EligibilityFactorKey,
+	type EligibilityFactors,
 	type FranchiseEligibility,
 	type DisplaySection,
 	type FranchiseEligibilityQuery,
@@ -98,3 +104,4 @@ export * from "./haptics";
 export * from "./customerUtils";
 export * from "./locationUtils";
 export * from "./deviceSettingsUtils";
+export { getRandomColor, titleCase } from "./misc";

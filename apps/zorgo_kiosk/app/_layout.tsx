@@ -1,3 +1,4 @@
+import "../lib/log";
 import "../global.css";
 import { Stack } from "expo-router";
 import { registerTokenProvider } from "@zorgo/universal/utils/api";

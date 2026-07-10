@@ -567,8 +567,8 @@ export default function Catering() {
                     <Header
                         titleClassName={"text-5xl font-extrabold"}
                         subtitleClassName={"text-zestia-gray-500 text-lg font-bold"}
-                        title="Order Catering with Zestia"
-                        subtitle="Place a catering order in minutes directly from our site!"
+                        title="Greek Catering in Metro Detroit"
+                        subtitle="Gyro bar catering for offices, parties & events — order online in minutes."
                     />
                 </div>
 

@@ -16,20 +16,12 @@ export const SALES_API_URL = process.env.NODE_ENV === "production"
 	: "http://localhost:4002";
 
 export const API_BASE_URL =
-	process.env.NEXT_PUBLIC_API_BASE_URL ??
-	(process.env.NODE_ENV === "production"
+	process.env.NODE_ENV === "production"
 		? "https://api.zorgotech.com"
-		: "https://staging.zorgo.ai");
+		: "https://staging.zorgo.ai";
 
 /** Emails allowed to access developer-only metrics (e.g. /performance/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
-
-/** Metric IDs that require developer email auth (backend returns 403 otherwise). */
-export const DEVELOPER_METRIC_IDS = new Set([
-	"device_health",
-	"device_health_device_detail",
-	"system_errors_list",
-]);
 
 export function isDeveloperEmail(email?: string | null): boolean {
 	return !!email && (DEVELOPER_EMAILS as readonly string[]).includes(email);

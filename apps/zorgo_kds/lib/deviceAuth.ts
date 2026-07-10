@@ -5,7 +5,7 @@
 // Layer 3: this file                                  (Tauri plugin-store, or getStorage() in dev)
 
 import { isTauri } from '@tauri-apps/api/core';
-import { getStorage } from '@zorgo/universal/utils/misc';
+import { getStorage, uuid } from '@zorgo/universal/utils/misc';
 import {
 	createDeviceAuthStorage,
 	type SecureStorage,
@@ -60,10 +60,7 @@ export async function getOrCreateAndroidId(): Promise<string> {
 	const existing = await storage.getItem(DEVICE_UUID_KEY);
 	if (existing) return existing;
 
-	const id =
-		typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-			? crypto.randomUUID()
-			: `kds_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+	const id = uuid();
 
 	await storage.setItem(DEVICE_UUID_KEY, id);
 	return id;

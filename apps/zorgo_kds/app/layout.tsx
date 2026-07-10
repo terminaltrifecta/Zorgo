@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
+import '@/lib/log';
 import KdsMount from '@/components/KdsMount';
 import './globals.css';
 

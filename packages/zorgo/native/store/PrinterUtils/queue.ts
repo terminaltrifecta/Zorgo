@@ -1,3 +1,4 @@
+import { log, device } from "../../../universal/log";
 import { PrinterStore } from "..";
 import { PrinterActionRequest, PrintJob } from "../../../universal/interfaces";
 import { Order, PrintOrderRequest, PrintDrawerReportRequest, PrintMonthlyReportRequest } from "../../../universal/interfaces";
@@ -266,6 +267,17 @@ export class PrintProcessor {
         );
         const failedJob = PrinterStore.getState().jobs.get(jobId);
         if (failedJob?.targetPrinterId) {
+          const reason = error instanceof Error ? error.message : String(error);
+          const jobType = failedJob.data.requestType
+            .replace("PrintOrderRequest", "order")
+            .replace("PrintDrawerReportRequest", "drawer_report")
+            .replace("PrintMonthlyReportRequest", "monthly_report")
+            .replace("PrinterActionRequest", "action");
+          log.error(device.print_failed, {
+            printer_id: failedJob.targetPrinterId,
+            job_type: jobType,
+            reason,
+          }, error);
           PrinterStore.getState().updatePrinter(failedJob.targetPrinterId, {
             isConnnected: { name: "isConnnected", type: "boolean", value: false },
             status: { name: "status", type: "readonly", value: "disconnected" },

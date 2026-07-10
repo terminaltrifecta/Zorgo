@@ -27,6 +27,67 @@ export const RiskSchema = BaseTipSchema.extend({
 });
 export type Risk = z.infer<typeof RiskSchema>;
 
+// ─── Confidence ───────────────────────────────────────────────────────────────
+export const ConfidenceClaimSchema = z.object({
+	claim: z.string().describe(
+		"The specific claim being rated, e.g. 'Owner identity', 'POS provider', 'Annual revenue'."
+	),
+	level: z.enum(["high", "medium", "low"]).describe(
+		"high = confirmed by multiple sources, medium = single source, low = inference/guess."
+	),
+});
+export type ConfidenceClaim = z.infer<typeof ConfidenceClaimSchema>;
+
+// ─── Scoring factors (objective rubric) ───────────────────────────────────────
+// The final 0–100 score is computed deterministically from these factor ratings
+// (see computeScore) rather than emitted holistically by the model — a single
+// gestalt score clusters tightly and doesn't discriminate between leads.
+export const EligibilityFactorSchema = z.object({
+	rating: z.number().int().min(1).max(5).describe(
+		"1 = worst case for this factor, 5 = best case. Higher always means easier to convert. Be discriminating and use the full range — do not default to the middle. Rate 1 when you have no supporting evidence."
+	),
+	evidence: z.string().describe(
+		"The specific fact(s) justifying this rating — quote a review or cite a source. No concrete evidence means rate it low."
+	),
+});
+export type EligibilityFactor = z.infer<typeof EligibilityFactorSchema>;
+
+// Single source of truth for factor keys, display labels, and weights. Weights
+// sum to 100. Drives both computeScore and the UI breakdown.
+export const ELIGIBILITY_FACTORS = [
+	{ key: "decision_maker",      label: "Decision-Maker Access & Rapport", weight: 25 },
+	{ key: "switching_incentive", label: "Switching Incentive",             weight: 20 },
+	{ key: "operational_pain",    label: "Operational Pain",                weight: 20 },
+	{ key: "digital_gap",         label: "Digital Gap",                     weight: 15 },
+	{ key: "business_fit",        label: "Business-Size Fit",               weight: 10 },
+	{ key: "contract_freedom",    label: "Contract Freedom",                weight: 10 },
+] as const;
+export type EligibilityFactorKey = (typeof ELIGIBILITY_FACTORS)[number]["key"];
+
+export const EligibilityFactorsSchema = z.object({
+	decision_maker: EligibilityFactorSchema.describe(
+		"DECISION-MAKER ACCESS & RAPPORT: can we reach the real decision-maker, AND how well can our team personally connect with and win them over? 5 = owner-operated, on-site, reachable, and highly relatable to us (shared background, founder-to-founder, cultural common ground we can authentically lean into); 1 = absentee/corporate, gatekept, or someone we'd struggle to build rapport with."
+	),
+	switching_incentive: EligibilityFactorSchema.describe(
+		"SWITCHING INCENTIVE: how much money/pain does moving to Zorgo save? 5 = expensive locked-in provider with large quantifiable savings; 1 = already cheap or no clear savings."
+	),
+	operational_pain: EligibilityFactorSchema.describe(
+		"OPERATIONAL PAIN: review-evidenced problems Zorgo fixes (slow service, order errors, broken checkout, payment issues). 5 = severe, repeated, recent; 1 = none found."
+	),
+	digital_gap: EligibilityFactorSchema.describe(
+		"DIGITAL GAP: missing or weak online ordering, website, or kiosk that Zorgo directly fills. 5 = major visible gap; 1 = already strong digital setup."
+	),
+	business_fit: EligibilityFactorSchema.describe(
+		"BUSINESS-SIZE FIT: is revenue/scale in our sweet spot? 5 = single or few locations with healthy volume that can afford Zorgo and decide quickly; 1 = too tiny to afford or too large/corporate."
+	),
+	contract_freedom: EligibilityFactorSchema.describe(
+		"CONTRACT FREEDOM: freedom from existing lock-in. 5 = month-to-month or no contract; 1 = mid long-term contract or expensive owned hardware."
+	),
+}).describe(
+	"Objective 1–5 ratings for each conversion factor, each with evidence. The final 0–100 score is computed from these — do NOT output an overall score."
+);
+export type EligibilityFactors = z.infer<typeof EligibilityFactorsSchema>;
+
 // ─── Tech Product ─────────────────────────────────────────────────────────────
 export const TechProductSchema = z.object({
 	provider: z.string().describe(
@@ -49,9 +110,7 @@ export type TechProduct = z.infer<typeof TechProductSchema>;
 
 // ─── Root Schema ──────────────────────────────────────────────────────────────
 export const FranchiseEligibilitySchema = z.object({
-	score: z.number().min(1).max(100).describe(
-		"Overall sales eligibility 1–100. 1 = impossible sell, 100 = lowest-hanging fruit imaginable."
-	),
+	factors: EligibilityFactorsSchema,
 
 	owner: z.object({
 		name: z.string().optional(),
@@ -84,8 +143,68 @@ export const FranchiseEligibilitySchema = z.object({
 	risk: z.array(RiskSchema).describe(
 		"Factors likely to kill the deal. Prepare objection responses for each."
 	),
+
+	business_size: z.object({
+		scope: z.string().optional().describe(
+			"Single vs multi-location, with count if known, e.g. 'Single location' or '4 locations across Metro Detroit'."
+		),
+		estimated_revenue: z.string().optional().describe(
+			"Estimated annual revenue if findable, e.g. '~$1.2M/yr'. Use review volume × average ticket as a proxy and mark unconfirmed when estimated."
+		),
+		cuisine: z.string().optional().describe(
+			"Cuisine type and service category, e.g. 'Mexican, fast-casual' or 'Italian, full-service'."
+		),
+		catering: z.string().optional().describe(
+			"Catering presence and whether it appears to be a major revenue stream."
+		),
+		notes: z.array(BaseTipSchema).optional().describe(
+			"Other size/scale intel worth knowing."
+		),
+	}).optional().describe("Business size and scale intel."),
+
+	pain_points: z.array(BaseTipSchema).optional().describe(
+		"Specific friction pulled from reviews (slow service, ordering problems, broken checkout, payment issues, missing online ordering). Quote the review in the body where possible."
+	),
+
+	approach: z.object({
+		best_time: z.string().optional().describe(
+			"Best time of day to visit based on hours/rush patterns."
+		),
+		ask_for: z.string().optional().describe(
+			"Best person to ask for at the door (owner or manager name)."
+		),
+		cultural_notes: z.array(BaseTipSchema).optional().describe(
+			"Cultural/community rapport guidance tied to the owner's background (e.g. a short greeting in their language, family-run so address both spouses). Embed origin/ethnicity context here naturally where it helps the salesperson connect."
+		),
+	}).optional().describe("How to approach this restaurant in person."),
+
+	confidence: z.object({
+		claims: z.array(ConfidenceClaimSchema).optional().describe(
+			"Confidence rating for each major claim (owner identity, tech stack, business size)."
+		),
+		verify_in_person: z.array(z.string()).optional().describe(
+			"Specific things the salesperson should confirm on-site."
+		),
+	}).optional().describe("How much to trust this report and what to double-check."),
 });
-export type FranchiseEligibility = z.infer<typeof FranchiseEligibilitySchema>;
+// The model emits everything except the score; computeScore derives it from the
+// factors. The stored/displayed record carries the computed score.
+export type FranchiseEligibility = z.infer<typeof FranchiseEligibilitySchema> & {
+	score: number;
+};
+
+// ─── Score computation ────────────────────────────────────────────────────────
+// Deterministic weighted blend of the factor ratings → 0–100. Each rating (1–5)
+// is normalized to 0–1 ((rating−1)/4) so a factor at its worst contributes 0 and
+// at its best contributes its full weight. Weights sum to 100, so the result is
+// already on a 0–100 scale.
+export function computeScore(factors: EligibilityFactors): number {
+	const total = ELIGIBILITY_FACTORS.reduce(
+		(sum, f) => sum + ((factors[f.key].rating - 1) / 4) * f.weight,
+		0,
+	);
+	return Math.round(total);
+}
 
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
 export type DisplaySection = {
@@ -128,6 +247,20 @@ export function scoreToLabel(score: number): string {
 export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySection[] {
 	const sections: DisplaySection[] = [];
 
+	// Score breakdown — the objective factor ratings that produced the score.
+	// Guarded for legacy records assessed before factors existed.
+	if (eligibility.factors) {
+		const items: BaseTip[] = ELIGIBILITY_FACTORS.map((f) => {
+			const factor = eligibility.factors[f.key];
+			return {
+				title: `${f.label} (${factor.rating}/5)`,
+				body: factor.evidence,
+				value: Math.round(((factor.rating - 1) / 4) * 100),
+			};
+		});
+		sections.push({ id: "score_breakdown", title: "Score Breakdown", variant: "tips", items });
+	}
+
 	// Owner — contact fields as null-value facts, intel tips with AI scores
 	const ownerItems: BaseTip[] = [
 		...([ ["Name", eligibility.owner.name], ["Phone", eligibility.owner.phone], ["Email", eligibility.owner.email] ] as [string, string | undefined][])
@@ -137,6 +270,19 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 	];
 	if (ownerItems.length > 0)
 		sections.push({ id: "owner", title: "Owner", variant: "contact", items: ownerItems });
+
+	// Business size — facts plus any extra notes
+	if (eligibility.business_size) {
+		const bs = eligibility.business_size;
+		const items: BaseTip[] = [
+			...([ ["Scope", bs.scope], ["Est. Revenue", bs.estimated_revenue], ["Cuisine", bs.cuisine], ["Catering", bs.catering] ] as [string, string | undefined][])
+				.filter(([, v]) => v)
+				.map(([title, body]) => ({ title, body: body!, value: null })),
+			...(bs.notes ?? []),
+		];
+		if (items.length > 0)
+			sections.push({ id: "business_size", title: "Business Size", variant: "contact", items });
+	}
 
 	// Tech — Platforms enum drives known products, then catch-all
 	for (const platform of Object.values(Platforms)) {
@@ -157,6 +303,10 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 		});
 	}
 
+	// Pain points pulled from reviews
+	if (eligibility.pain_points?.length)
+		sections.push({ id: "pain_points", title: "Pain Points", variant: "tips", items: eligibility.pain_points });
+
 	// Tips
 	const tipSections: [string, string, BaseTip[]][] = [
 		["incentives",     "Incentives",     eligibility.incentives],
@@ -165,6 +315,30 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 	];
 	for (const [id, title, items] of tipSections) {
 		if (items.length > 0) sections.push({ id, title, variant: "tips", items });
+	}
+
+	// Approach — door strategy facts plus cultural rapport tips
+	if (eligibility.approach) {
+		const ap = eligibility.approach;
+		const items: BaseTip[] = [
+			...([ ["Best Time", ap.best_time], ["Ask For", ap.ask_for] ] as [string, string | undefined][])
+				.filter(([, v]) => v)
+				.map(([title, body]) => ({ title, body: body!, value: null })),
+			...(ap.cultural_notes ?? []),
+		];
+		if (items.length > 0)
+			sections.push({ id: "approach", title: "Approach", variant: "tips", items });
+	}
+
+	// Confidence — per-claim ratings and things to verify on-site
+	if (eligibility.confidence) {
+		const cf = eligibility.confidence;
+		const items: BaseTip[] = [
+			...(cf.claims ?? []).map((c) => ({ title: c.claim, body: c.level.toUpperCase(), value: null })),
+			...(cf.verify_in_person ?? []).map((v) => ({ title: "Verify on-site", body: v, value: null })),
+		];
+		if (items.length > 0)
+			sections.push({ id: "confidence", title: "Confidence", variant: "contact", items });
 	}
 
 	return sections;

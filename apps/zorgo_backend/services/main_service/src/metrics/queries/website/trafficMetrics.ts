@@ -1,13 +1,13 @@
 import type { Pool } from "pg";
-import type { InteractionsMetricRequest, MetricResponse } from "@zorgo/universal/schemas";
+import type { MetricRequest, MetricResponse } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { scalarParams, timeseriesParams, websiteScalarWhere, websiteWhereClause } from "./shared";
 
 export const getSessionCount: MetricHandler = async (params, pool) => {
 	const query = `
-		SELECT date_trunc($1::text, i.timestamp) AS bucket, COUNT(*)::int AS value
-		FROM interactions i
-		WHERE i.event_name = 'session_start'
+		SELECT date_trunc($1::text, i.created_at) AS bucket, COUNT(*)::int AS value
+		FROM events i
+		WHERE i.event_name = 'website.session_started'
 		  AND ${websiteWhereClause}
 		GROUP BY bucket
 		ORDER BY bucket;
@@ -31,9 +31,9 @@ export const getSessionCount: MetricHandler = async (params, pool) => {
 
 export const getUniqueVisitors: MetricHandler = async (params, pool) => {
 	const query = `
-		SELECT date_trunc($1::text, i.timestamp) AS bucket, COUNT(DISTINCT i.anonymous_id)::int AS value
-		FROM interactions i
-		WHERE i.event_name = 'session_start'
+		SELECT date_trunc($1::text, i.created_at) AS bucket, COUNT(DISTINCT i.anonymous_id)::int AS value
+		FROM events i
+		WHERE i.event_name = 'website.session_started'
 		  AND i.anonymous_id IS NOT NULL
 		  AND ${websiteWhereClause}
 		GROUP BY bucket
@@ -58,10 +58,10 @@ export const getUniqueVisitors: MetricHandler = async (params, pool) => {
 
 export const getAvgSessionDuration: MetricHandler = async (params, pool) => {
 	const query = `
-		SELECT AVG((i.properties->'content'->>'duration_ms')::numeric) AS avg_ms
-		FROM interactions i
-		WHERE i.event_name = 'session_end'
-		  AND (i.properties->'content'->>'duration_ms') IS NOT NULL
+		SELECT AVG((i.payload->>'duration_ms')::numeric) AS avg_ms
+		FROM events i
+		WHERE i.event_name = 'website.session_ended'
+		  AND (i.payload->>'duration_ms') IS NOT NULL
 		  AND ${websiteScalarWhere}
 	`;
 	const result = await pool.query<{ avg_ms: string | null }>(
@@ -80,11 +80,11 @@ export const getAvgSessionDuration: MetricHandler = async (params, pool) => {
 export const getBounceRate: MetricHandler = async (params, pool) => {
 	const query = `
 		SELECT
-			COUNT(*) FILTER (WHERE (i.properties->'content'->>'pages_visited')::int <= 1)::numeric
+			COUNT(*) FILTER (WHERE (i.payload->>'pages_visited')::int <= 1)::numeric
 				/ NULLIF(COUNT(*), 0) * 100 AS bounce_rate
-		FROM interactions i
-		WHERE i.event_name = 'session_end'
-		  AND (i.properties->'content'->>'pages_visited') IS NOT NULL
+		FROM events i
+		WHERE i.event_name = 'website.session_ended'
+		  AND (i.payload->>'pages_visited') IS NOT NULL
 		  AND ${websiteScalarWhere}
 	`;
 	const result = await pool.query<{ bounce_rate: string | null }>(
@@ -101,10 +101,10 @@ export const getBounceRate: MetricHandler = async (params, pool) => {
 
 export const getPagesPerSession: MetricHandler = async (params, pool) => {
 	const query = `
-		SELECT AVG((i.properties->'content'->>'pages_visited')::numeric) AS avg_pages
-		FROM interactions i
-		WHERE i.event_name = 'session_end'
-		  AND (i.properties->'content'->>'pages_visited') IS NOT NULL
+		SELECT AVG((i.payload->>'pages_visited')::numeric) AS avg_pages
+		FROM events i
+		WHERE i.event_name = 'website.session_ended'
+		  AND (i.payload->>'pages_visited') IS NOT NULL
 		  AND ${websiteScalarWhere}
 	`;
 	const result = await pool.query<{ avg_pages: string | null }>(

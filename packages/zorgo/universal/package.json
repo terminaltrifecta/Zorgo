@@ -31,6 +31,16 @@
 			"import": "./schemas/*.ts",
 			"require": "./schemas/*.ts"
 		},
+		"./log": {
+			"types": "./log/index.ts",
+			"import": "./log/index.ts",
+			"require": "./log/index.ts"
+		},
+		"./log/*": {
+			"types": "./log/*.ts",
+			"import": "./log/*.ts",
+			"require": "./log/*.ts"
+		},
 		"./store": {
 			"types": "./store/index.ts",
 			"import": "./store/index.ts",

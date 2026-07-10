@@ -13,7 +13,6 @@ import {
     CartStore,
     ReceiptStore,
     BrandingStore,
-    LogStore,
     PromotionStore,
 } from "@zorgo/universal/store";
 
@@ -319,7 +318,6 @@ export default function DebugPage() {
     const receiptState = ReceiptStore((s) => s);
     const brandingState = BrandingStore((s) => s);
     const printerState = PrinterStore((s) => s);
-    const logState = LogStore((s) => s);
     const promotionState = PromotionStore((s) => s);
 
     const orderExpectedChannelName =
@@ -338,7 +336,6 @@ export default function DebugPage() {
                 ],
             },
             buildStoreSection("LocationStore", locationState),
-            buildStoreSection("LogStore", logState),
             buildStoreSection("MenuStore", menuState),
             buildStoreSection("OrderStore", orderState),
             buildStoreSection("PrinterStore", printerState),
@@ -352,7 +349,6 @@ export default function DebugPage() {
             cashState,
             deviceState,
             locationState,
-            logState,
             menuState,
             orderExpectedChannelName,
             orderState,

@@ -2,7 +2,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
+import { website } from "@zorgo/backend/log";
 import { ShortenedUrlMetadataSchema } from "@zorgo/universal";
+import { event } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -61,11 +63,11 @@ app.get("/:slug", async (c) => {
 	};
 	const tags = { franchise_id: undefined as string | undefined };
 
-	trackServerInteraction(supabase, "short_url_click", "website", {
+	event.info(website.short_url_clicked, {
 		...eventBase,
 		referrer: rawReferrer,
 		dry_run: metadata.dryRun,
-	}, tags);
+	});
 
 	if (row.run_id || row.outbound_message_id) {
 		trackServerInteraction(supabase, "marketing_message_clicked", "marketer", eventBase, tags);

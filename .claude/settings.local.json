@@ -52,6 +52,10 @@
       "Bash(awk 'NR<=5 || /438/{print NR\": \"$0}')",
       "Bash(git *)",
       "mcp__supabase__get_logs",
+      "Bash(npx turbo *)",
+      "Bash(echo \"sales EXIT=$?\")",
+      "WebFetch(domain:juancrg90.me)",
+      "WebFetch(domain:developers.google.com)",
       "mcp__plan__get-plan-blocks",
       "mcp__plan__create-visual-recap",
       "mcp__plan__update-visual-plan",
@@ -59,7 +63,8 @@
       "Bash(stripe --version)",
       "Bash(stripe config *)",
       "mcp__claude_ai_Supabase__execute_sql",
-      "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)"
+      "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)",
+      "mcp__linear-server__save_issue"
     ],
     "deny": []
   },

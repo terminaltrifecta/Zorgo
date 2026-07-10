@@ -3,15 +3,15 @@
 import { cn } from "@/lib/utils";
 import type {
 	MetricComparison,
-	MetricTableColumn,
-	MetricTableRow,
+	MetricValue,
+	TableColumn,
 } from "@zorgo/universal/schemas";
 import { formatCell } from "../shared/formatters";
 import { ComparisonBadge } from "../shared/ComparisonBadge";
 
 interface TableDetailProps {
-	columns: MetricTableColumn[];
-	rows: MetricTableRow[];
+	columns: TableColumn[];
+	rows: MetricValue[][];
 	comparison?: MetricComparison | null;
 	dashboardDark?: boolean;
 }

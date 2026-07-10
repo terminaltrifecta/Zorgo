@@ -1,8 +1,5 @@
 import type { Pool } from "pg";
-import type {
-	InteractionsMetricRequest,
-	MetricTableColumn,
-} from "@zorgo/universal/schemas";
+import type { TableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { computePreviousPeriod } from "../shared/comparison";
 
@@ -88,7 +85,7 @@ export const getItemsSold: MetricHandler = async (params, pool) => {
 		);
 	}
 
-	const columns: MetricTableColumn[] = [
+	const columns: TableColumn[] = [
 		{ key: "name", label: "Item", dataType: "string" },
 		{ key: "revenue", label: "Revenue", dataType: "currency" },
 		{ key: "quantity", label: "Quantity", dataType: "integer" },

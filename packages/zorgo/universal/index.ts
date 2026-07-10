@@ -18,6 +18,7 @@ export * from "./constants";
 // =================================================================
 export * from "./interfaces";
 export * from "./types/props";
+export * from "./types/sources";
 
 // =================================================================
 // Stores (Zustand)
@@ -34,9 +35,8 @@ export * from "./utils";
 // =================================================================
 export * from "./schemas";
 export * from "./franchiseFeatureConfigs";
-export * from "./interactionEvents";
-export * from "./deviceHealth";
-export * from "./posHealthChecks";
+// ponytail: deviceHealth + posHealthChecks removed from index; direct-path imports
+// in native/* still work until ZOR-280 deletes the files entirely.
 export * from "./diagnosticSchemas";
 
 // =================================================================
@@ -54,3 +54,8 @@ export * from "./agentRegistry";
 // Zorgo domain events (cross-service registry for routing to agent skills)
 // =================================================================
 export * from "./zorgoEvents";
+
+// =================================================================
+// Logging v2 (createLog + event catalog)
+// =================================================================
+export * from "./log";

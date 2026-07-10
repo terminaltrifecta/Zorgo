@@ -24,8 +24,6 @@ import {
 import { Image } from "./Image";
 
 import usePrinterStore from "../store/PrinterStore";
-import LogStore from "../../universal/store/LogStore";
-import { buildPosSignal } from "../utils/posHealthChecks";
 import type {
 	Order,
 	OrderItem,

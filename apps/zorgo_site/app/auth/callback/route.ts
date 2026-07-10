@@ -6,8 +6,13 @@ export async function GET(request: NextRequest) {
 	const { searchParams, origin } = new URL(request.url);
 	const code = searchParams.get("code");
 
+	const host = (request.headers.get("host") ?? "").split(":")[0] ?? "";
+	const isDevHost = host.startsWith("dev.");
+	const landingPath = isDevHost ? "/" : "/dashboard";
+	const loginPath = isDevHost ? "/login" : "/auth/login";
+
 	if (code) {
-		const response = NextResponse.redirect(`${origin}/franchises`);
+		const response = NextResponse.redirect(`${origin}${landingPath}`);
 
 		const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 			cookies: {
@@ -24,5 +29,5 @@ export async function GET(request: NextRequest) {
 		if (!error) return response;
 	}
 
-	return NextResponse.redirect(`${origin}/auth/login`);
+	return NextResponse.redirect(`${origin}${loginPath}`);
 }

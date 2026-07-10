@@ -572,14 +572,6 @@ export interface Error {
 }
 
 
-export interface MetricRequest {
-	franchiseId: number;
-	metricId: number;
-	locationId?: number[]; // if no location is provided, franchise wide metric
-	startDate: string;
-	endDate: string;
-}
-
 // the types of data a single data point can hold
 export type MetricDataTypes =
 	| "number"
