@@ -1,7 +1,7 @@
 import { Router } from "express";
 import z from "zod";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { FranchiseEligibilitySchema, computeScore, LEAD_STATUSES } from "@zorgo/universal/utils/salesUtils";
+import { FranchiseEligibilitySchema, computeScore } from "@zorgo/universal/utils/salesUtils";
 import { generateText, Output, stepCountIs } from "ai";
 import { getPlaceDetails } from "../../utils/places";
 import { getDriveSecondsFromHQ } from "../../utils/distance";
@@ -97,8 +97,7 @@ eligibilityRouter.post("/", async (req, res) => {
 
 // ─── Lead lifecycle update ────────────────────────────────────────────────────
 const StatusUpdateSchema = z.object({
-	status: z.enum(LEAD_STATUSES).optional(),
-	meeting_at: z.string().nullable().optional(), // ISO string; Postgres parses it
+	pipeline_stage: z.enum(['new', 'contacted', 'demoing', 'won', 'lost']).optional(),
 });
 
 eligibilityRouter.patch("/:id", async (req, res) => {

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { Platforms } from "../interfaces";
-import { supabase } from "./supabase";
 
 // ─── Base Tip ─────────────────────────────────────────────────────────────────
 export const BaseTipSchema = z.object({
@@ -207,25 +206,23 @@ export function computeScore(factors: EligibilityFactors): number {
 }
 
 // ─── Lead lifecycle ───────────────────────────────────────────────────────────
-// Where a lead sits in the acquisition process. Stored as a text column (not a PG
-// enum) so stages can grow with a one-line CHECK change. Mirrored in the DB CHECK
-// constraint on acquisition.franchise_eligibility_queries.status.
-export const LEAD_STATUSES = ["researched", "reached_out", "meeting_scheduled", "declined"] as const;
-export type LeadStatus = (typeof LEAD_STATUSES)[number];
+// Pipeline stage — mirrors the DB CHECK constraint on public.leads.pipeline_stage.
+export const PIPELINE_STAGES = ['new', 'contacted', 'demoing', 'won', 'lost'] as const;
+export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
-export const LEAD_STATUS_LABEL: Record<LeadStatus, string> = {
-	researched: "Researched",
-	reached_out: "Reached Out",
-	meeting_scheduled: "Meeting Scheduled",
-	declined: "Declined",
-};
-
-// Badge colors, applied inline like the score colors (valueToColor, below).
-export const LEAD_STATUS_COLOR: Record<LeadStatus, string> = {
-	researched: "#9CA3AF",        // gray  — assessed, not yet contacted
-	reached_out: "#3B82F6",       // blue  — outreach started
-	meeting_scheduled: "#22C55E", // green — meeting booked
-	declined: "#EF4444",          // red   — dead lead
+// Flat lead record — matches the public.leads table row.
+export type Lead = {
+	id: string;
+	place_id: string;
+	name: string;
+	address: string;
+	pipeline_stage: PipelineStage;
+	assigned_rep: string | null;
+	run_status: 'queued' | 'processing' | 'completed' | 'failed' | null;
+	score: number | null;
+	metadata: FranchiseEligibility | null;
+	researched_at: string | null;
+	created_at: string;
 };
 
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
@@ -371,26 +368,3 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 	return sections;
 }
 
-// ─── Franchise Eligibility Query (DB record) ──────────────────────────────────
-export type FranchiseEligibilityQuery = {
-	id: number;
-	created_at: string;
-	place_id: string | null;
-	franchise_name: string | null;
-	eligibility: number | null;
-	metadata: FranchiseEligibility | null;
-	status: LeadStatus;
-	meeting_at: string | null;
-	drive_seconds: number | null;
-};
-
-export async function getFranchiseRequests(): Promise<FranchiseEligibilityQuery[]> {
-	const { data, error } = await supabase
-		.schema("acquisition")
-		.from("franchise_eligibility_queries")
-		.select("id, created_at, place_id, franchise_name, eligibility, metadata, status, meeting_at, drive_seconds")
-		.order("created_at", { ascending: false })
-		.limit(200);
-	if (error) throw error;
-	return (data ?? []) as FranchiseEligibilityQuery[];
-}

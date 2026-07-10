@@ -70,6 +70,7 @@ import distanceMatrixRoute from "./routes/distance-matrix";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
 import cateringRoute from "./routes/catering";
 import menuRoute from "./routes/menu";
+import leadsRoute from "./routes/leads";
 
 const app = new Hono<AppEnv>();
 
@@ -117,6 +118,7 @@ app.route("/diagnostics", diagnosticsRoute);
 app.route("/distance-matrix", distanceMatrixRoute);
 app.route("/get-monthly-report", getMonthlyReportRoute);
 app.route("/menu", menuRoute);
+app.route("/leads", leadsRoute);
 
 // Dev-only routes
 app.use("/dev/*", devMiddleware);

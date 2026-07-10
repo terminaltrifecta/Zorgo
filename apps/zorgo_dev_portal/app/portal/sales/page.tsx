@@ -15,11 +15,10 @@ import {
     toDisplaySections,
     type DisplaySection,
     type BaseTip,
+    type Lead,
 } from "@zorgo";
 import { valueToColor } from "@zorgo/universal/utils/misc";
-import FranchiseSalesStore, { type SalesRecord } from "@zorgo/universal/store/FranchiseSalesStore";
-
-import { usePagination } from "@/components/Paginator";
+import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
 
 type View = "search" | "result" | "table";
 
@@ -102,8 +101,8 @@ function SearchView({
     onTableView: () => void;
     initialQuery?: string;
 }) {
-    const records = FranchiseSalesStore((s) => s.records);
-    const recentList: SalesRecord[] = Object.values(records);
+    const leads = FranchiseSalesStore((s) => s.leads);
+    const recentList: Lead[] = Object.values(leads);
 
     return (
         <div className="flex flex-col gap-6">
@@ -132,25 +131,27 @@ function SearchView({
                     {recentList.length === 0 ? (
                         <p className="text-white/40 text-sm px-1">No recent searches.</p>
                     ) : (
-                        recentList.map((r) => (
+                        recentList.map((lead) => (
                             <button
-                                key={r.place_id}
-                                onClick={() => onSelectResult({ placeId: r.place_id, name: r.name, address: r.address })}
+                                key={lead.id}
+                                onClick={() => onSelectResult({ placeId: lead.place_id, name: lead.name, address: lead.address })}
                                 className="w-full flex items-center justify-between rounded-xl bg-lighterBg border border-white/10 px-4 py-3.5 hover:border-white/30 transition-colors group"
                             >
                                 <div className="flex flex-col items-start gap-0.5">
-                                    <span className="text-white text-sm font-medium">{r.name}</span>
-                                    {r.owner?.name && r.owner.name !== r.name && (
-                                        <span className="text-white/40 text-xs">{r.owner.name}</span>
+                                    <span className="text-white text-sm font-medium">{lead.name}</span>
+                                    {lead.metadata?.owner?.name && lead.metadata.owner.name !== lead.name && (
+                                        <span className="text-white/40 text-xs">{lead.metadata.owner.name}</span>
                                     )}
                                 </div>
                                 <div className="flex items-center gap-2 flex-shrink-0">
-                                    <span
-                                        className="text-xs font-bold"
-                                        style={{ color: valueToColor(r.score) }}
-                                    >
-                                        {r.score}
-                                    </span>
+                                    {lead.score != null && (
+                                        <span
+                                            className="text-xs font-bold"
+                                            style={{ color: valueToColor(lead.score) }}
+                                        >
+                                            {lead.score}
+                                        </span>
+                                    )}
                                     <ChevronRight className="w-4 h-4 text-white/30 group-hover:text-white/60 transition-colors" />
                                 </div>
                             </button>
@@ -165,16 +166,15 @@ function SearchView({
 // ─── Result View ──────────────────────────────────────────────────────────────
 
 function ResultView({
-    placeId,
+    leadId,
     onBack,
 }: {
-    placeId: string;
+    leadId: string;
     onBack: () => void;
 }) {
-    const records = FranchiseSalesStore((s) => s.records);
-    const isLoading = FranchiseSalesStore((s) => s.loading[placeId] ?? false);
-    const errorMsg = FranchiseSalesStore((s) => s.error[placeId] ?? null);
-    const result = records[placeId];
+    const lead = FranchiseSalesStore((s) => s.leads[leadId]);
+    const isLoading = lead?.run_status === 'queued' || lead?.run_status === 'processing';
+    const errorMsg = lead?.run_status === 'failed' ? 'Research failed — try again.' : null;
 
     const backButton = (
         <div className="flex items-center gap-3">
@@ -217,7 +217,7 @@ function ResultView({
         );
     }
 
-    if (!result) {
+    if (!lead || !lead.metadata) {
         return (
             <div className="flex flex-col gap-8">
                 {backButton}
@@ -226,18 +226,18 @@ function ResultView({
         );
     }
 
-    const sections = toDisplaySections(result);
+    const sections = toDisplaySections(lead.metadata);
 
     return (
         <div className="flex flex-col gap-8">
             {backButton}
 
             <div className="flex flex-col gap-1">
-                <h2 className="text-2xl font-semibold tracking-tight">{result.name}</h2>
-                <p className="text-white/40 text-sm">{result.address}</p>
+                <h2 className="text-2xl font-semibold tracking-tight">{lead.name}</h2>
+                <p className="text-white/40 text-sm">{lead.address}</p>
             </div>
 
-            <ScoreCircle score={result.score} />
+            {lead.score != null && <ScoreCircle score={lead.score} />}
 
             <div className="flex flex-col gap-4">
                 {sections.map((section) => (
@@ -255,14 +255,17 @@ function TableView({
     onSelect,
 }: {
     onBack: () => void;
-    onSelect: (placeId: string) => void;
+    onSelect: (leadId: string) => void;
 }) {
-    const records = FranchiseSalesStore((s) => s.records);
+    const leads = FranchiseSalesStore((s) => s.leads);
     const recordsLoading = FranchiseSalesStore((s) => s.recordsLoading);
-    const sorted = Object.values(records).sort(
-        (a, b) => new Date(b.fetched_at).getTime() - new Date(a.fetched_at).getTime()
+    const total = FranchiseSalesStore((s) => s.total);
+    const page = FranchiseSalesStore((s) => s.page);
+    const pageSize = FranchiseSalesStore((s) => s.pageSize);
+    const sorted = Object.values(leads).sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
-    const { page, setPage, pages, visible } = usePagination<SalesRecord>(sorted, 30);
+    const pages = Math.ceil(total / pageSize);
 
     return (
         <div className="flex flex-col gap-8">
@@ -295,32 +298,34 @@ function TableView({
                                 </tr>
                             </thead>
                             <tbody>
-                                {visible.map((r, i) => (
+                                {sorted.map((lead, i) => (
                                     <tr
-                                        key={r.place_id}
-                                        onClick={() => onSelect(r.place_id)}
-                                        className={`cursor-pointer hover:bg-white/5 transition-colors ${i !== visible.length - 1 ? "border-b border-white/10" : ""}`}
+                                        key={lead.id}
+                                        onClick={() => onSelect(lead.id)}
+                                        className={`cursor-pointer hover:bg-white/5 transition-colors ${i !== sorted.length - 1 ? "border-b border-white/10" : ""}`}
                                     >
                                         <td className="px-5 py-4">
                                             <div className="flex flex-col gap-0.5">
                                                 <span className="text-white font-medium">
-                                                    {r.name || <span className="text-white/30">—</span>}
+                                                    {lead.name || <span className="text-white/30">—</span>}
                                                 </span>
-                                                {r.owner?.name && r.owner.name !== r.name && (
-                                                    <span className="text-white/40 text-xs">{r.owner.name}</span>
+                                                {lead.metadata?.owner?.name && lead.metadata.owner.name !== lead.name && (
+                                                    <span className="text-white/40 text-xs">{lead.metadata.owner.name}</span>
                                                 )}
                                             </div>
                                         </td>
                                         <td className="px-5 py-4 text-right">
-                                            <span
-                                                className="font-bold"
-                                                style={{ color: valueToColor(r.score) }}
-                                            >
-                                                {r.score}
-                                            </span>
+                                            {lead.score != null && (
+                                                <span
+                                                    className="font-bold"
+                                                    style={{ color: valueToColor(lead.score) }}
+                                                >
+                                                    {lead.score}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-5 py-4 text-right text-white/40 hidden md:table-cell">
-                                            {new Date(r.fetched_at).toLocaleDateString("en-US", {
+                                            {new Date(lead.created_at).toLocaleDateString("en-US", {
                                                 month: "short",
                                                 day: "numeric",
                                                 year: "numeric",
@@ -335,7 +340,7 @@ function TableView({
                     {pages > 1 && (
                         <div className="flex items-center justify-between text-white/50 text-sm px-1">
                             <button
-                                onClick={() => setPage((p) => Math.max(p - 1, 1))}
+                                onClick={() => FranchiseSalesStore.getState().initialize(page - 1)}
                                 disabled={page === 1}
                                 className="disabled:opacity-30 hover:text-white transition-colors"
                             >
@@ -343,7 +348,7 @@ function TableView({
                             </button>
                             <span>Page {page} of {pages}</span>
                             <button
-                                onClick={() => setPage((p) => Math.min(p + 1, pages))}
+                                onClick={() => FranchiseSalesStore.getState().initialize(page + 1)}
                                 disabled={page === pages}
                                 className="disabled:opacity-30 hover:text-white transition-colors"
                             >
@@ -364,26 +369,31 @@ function SalesPageInner() {
     const initialQuery = searchParams.get("q") ?? undefined;
 
     const [view, setView] = useState<View>("search");
-    const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+    const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
 
     useEffect(() => {
         FranchiseSalesStore.getState().initialize();
     }, []);
 
-    function handleSelectResult({ placeId, name, address }: PlaceSelection) {
-        setSelectedPlaceId(placeId);
-        setView("result");
-        FranchiseSalesStore.getState().assess(placeId, name, address);
+    async function handleSelectResult({ placeId, name, address }: PlaceSelection) {
+        const existing = FranchiseSalesStore.getState().findByPlaceId(placeId);
+        if (existing) {
+            setSelectedLeadId(existing.id);
+            setView("result");
+            return;
+        }
+        try {
+            const leadId = await FranchiseSalesStore.getState().queueResearch(placeId, name, address);
+            setSelectedLeadId(leadId);
+            setView("result");
+        } catch {
+            // error is in store
+        }
     }
 
     function handleBack() {
         setView("search");
-        setSelectedPlaceId(null);
-    }
-
-    function handleTableSelect(placeId: string) {
-        setSelectedPlaceId(placeId);
-        setView("result");
+        setSelectedLeadId(null);
     }
 
     return (
@@ -396,16 +406,19 @@ function SalesPageInner() {
                 />
             )}
 
-            {view === "result" && selectedPlaceId && (
+            {view === "result" && selectedLeadId && (
                 <ResultView
-                    placeId={selectedPlaceId}
+                    leadId={selectedLeadId}
                     onBack={handleBack}
                 />
             )}
             {view === "table" && (
                 <TableView
                     onBack={handleBack}
-                    onSelect={handleTableSelect}
+                    onSelect={(leadId) => {
+                        setSelectedLeadId(leadId);
+                        setView("result");
+                    }}
                 />
             )}
         </div>
