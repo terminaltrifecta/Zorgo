@@ -28,7 +28,7 @@ export default function Navbar({
     }
 
     return (
-        <View className="flex-row justify-between items-center bg-darkerBg p-2 rounded-full border-2 border-white/10">
+        <View className="flex-row justify-between items-center bg-darkerBg p-2 rounded-full border-0 border-white/10">
             {firstFourPages.map((page, index) => {
                 const Icon = page.icon;
                 const isActive = index === currentPage;
