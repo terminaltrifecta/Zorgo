@@ -110,14 +110,14 @@ export default function NavMenu({
                     },
                     panelStyle,
                 ]}
-                className="p-8"
+                className="p-8 border-2 border-white/10"
             >
                 <Pressable
                     onPress={() => {}}
                     className="flex-row items-center gap-2 mb-8"
                 >
                     <ChevronLeft size={30} color="white" />
-                    <Text className="text-white text-xl font-medium">
+                    <Text className="text-white text-xl font-semibold">
                         Zorgo Culinary Services
                     </Text>
                 </Pressable>
@@ -145,12 +145,12 @@ export default function NavMenu({
                                                         onClose();
                                                     }}
                                                     className={
-                                                        "flex-row items-center gap-2 p-2 rounded-2xl " +
+                                                        "flex-row items-center gap-3 p-3 pl-4 rounded-2xl " +
                                                         (pageIndex ===
                                                             currentPage &&
                                                         categoryIndex ===
                                                             currentCategory
-                                                            ? "bg-white/10"
+                                                            ? "bg-white/5"
                                                             : "opacity-50")
                                                     }
                                                 >
@@ -175,10 +175,11 @@ export default function NavMenu({
                                 </>
                             ),
                         )}
+                        <View className="h-px w-full bg-white/10" />
                         <Pressable
                             onPress={handleSignOut}
                             disabled={loading}
-                            className="flex-row items-center gap-2 mt-8"
+                            className="flex-row items-center gap-3 p-3 pl-4"
                         >
                             {loading ? (
                                 <ActivityIndicator color="rgb(255,100,100)" />

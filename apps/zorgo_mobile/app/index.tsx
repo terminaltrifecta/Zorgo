@@ -71,7 +71,7 @@ export default function AppShell() {
     const [currentScope, setCurrentScope] = useState<
         "Account" | "Franchise" | "Location"
     >("Franchise");
-    const [currentCategory, setCurrentCategory] = useState(1);
+    const [currentCategory, setCurrentCategory] = useState(0);
     const [currentPage, setCurrentPage] = useState(0);
     const [menuOpen, setMenuOpen] = useState(false);
     const insets = useSafeAreaInsets();
@@ -79,9 +79,14 @@ export default function AppShell() {
     const user = AuthStore((state: AuthState) => state.user);
     const loading = AuthStore((state: AuthState) => state.loading);
     const isInitialized = AuthStore((state: AuthState) => state.isInitialized);
-    const franchiseStatus = AuthStore((state: AuthState) => state.franchiseStatus);
+    const franchiseStatus = AuthStore(
+        (state: AuthState) => state.franchiseStatus,
+    );
+    const franchiseStatusResolved = AuthStore(
+        (state: AuthState) => state.franchiseStatusResolved,
+    );
 
-    if (!isInitialized || (loading && !user)) {
+    if (!isInitialized || loading || (user && !franchiseStatusResolved)) {
         return (
             <View className="flex-1 bg-primaryBg items-center justify-center">
                 <ActivityIndicator size="large" color="#ffffff" />

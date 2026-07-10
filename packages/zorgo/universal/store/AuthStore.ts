@@ -14,6 +14,7 @@ export interface AuthState {
     error: Error | null;
     isInitialized: boolean;
     franchiseStatus: FranchiseStatus;
+    franchiseStatusResolved: boolean;
     dashboardToken: string | null;
     setSession: (session: Session | null) => Promise<void>;
     setLoading: (loading: boolean) => void;
@@ -39,17 +40,20 @@ const AuthStore = create<AuthState>()(
             error: null as Error | null,
             isInitialized: false,
             franchiseStatus: "guest" as FranchiseStatus,
+            franchiseStatusResolved: true,
             dashboardToken: null as string | null,
 
             setFranchiseStatus: (status: FranchiseStatus) =>
-                set({ franchiseStatus: status }),
+                set({ franchiseStatus: status, franchiseStatusResolved: true }),
 
             getFranchiseStatus: async (): Promise<FranchiseStatus> => {
                 const userId = get().user?.id;
                 if (!userId) {
-                    set({ franchiseStatus: "guest" });
+                    set({ franchiseStatus: "guest", franchiseStatusResolved: true });
                     return "guest";
                 }
+
+                set({ franchiseStatusResolved: false });
 
                 try {
                     // 1. Check permissions — if any exist, user is healthy
@@ -60,7 +64,10 @@ const AuthStore = create<AuthState>()(
                         .limit(1);
 
                     if (!permErr && perms && perms.length > 0) {
-                        set({ franchiseStatus: "healthy" });
+                        set({
+                            franchiseStatus: "healthy",
+                            franchiseStatusResolved: true,
+                        });
                         return "healthy";
                     }
 
@@ -72,19 +79,25 @@ const AuthStore = create<AuthState>()(
                         .maybeSingle();
 
                     if (reqErr || !request) {
-                        set({ franchiseStatus: "guest" });
+                        set({
+                            franchiseStatus: "guest",
+                            franchiseStatusResolved: true,
+                        });
                         return "guest";
                     }
 
                     const status = FranchiseStatusSchema.parse(request.status);
-                    set({ franchiseStatus: status });
+                    set({ franchiseStatus: status, franchiseStatusResolved: true });
                     return status;
                 } catch (err) {
                     console.error(
                         "[AuthStore] Error determining franchise status:",
                         err,
                     );
-                    set({ franchiseStatus: "guest" });
+                    set({
+                        franchiseStatus: "guest",
+                        franchiseStatusResolved: true,
+                    });
                     return "guest";
                 }
             },
@@ -95,13 +108,17 @@ const AuthStore = create<AuthState>()(
                     user: session?.user ?? null,
                     loading: false,
                     error: null,
+                    franchiseStatusResolved: !session?.user,
                 });
 
                 // Determine franchise status whenever session changes
                 if (session?.user) {
                     await get().getFranchiseStatus();
                 } else {
-                    set({ franchiseStatus: "guest" });
+                    set({
+                        franchiseStatus: "guest",
+                        franchiseStatusResolved: true,
+                    });
                 }
             },
             setLoading: (loading) => set({ loading }),
@@ -113,6 +130,7 @@ const AuthStore = create<AuthState>()(
                     loading: false,
                     error: null,
                     franchiseStatus: "guest",
+                    franchiseStatusResolved: true,
                     dashboardToken: null,
                 }),
 

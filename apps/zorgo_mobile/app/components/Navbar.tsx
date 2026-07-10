@@ -28,7 +28,7 @@ export default function Navbar({
     }
 
     return (
-        <View className="flex-row justify-between items-center bg-darkerBg p-2 rounded-full">
+        <View className="flex-row justify-between items-center bg-darkerBg p-2 rounded-full border-2 border-white/10">
             {firstFourPages.map((page, index) => {
                 const Icon = page.icon;
                 const isActive = index === currentPage;
@@ -38,7 +38,7 @@ export default function Navbar({
                         key={page.name}
                         accessibilityLabel={page.name}
                         onPress={() => setCurrentPage(index)}
-                        className={`p-3 rounded-[100px] ${isActive ? "bg-white/10" : "opacity-50"}`}
+                        className={`p-3 rounded-[100px] ${isActive ? "bg-white/5" : "opacity-50"}`}
                     >
                         <Icon size={30} color="white" />
                     </Pressable>
