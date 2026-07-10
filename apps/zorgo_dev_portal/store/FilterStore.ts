@@ -64,6 +64,7 @@ export const AXES = {
 			{ value: "degraded", label: "Degraded" },
 			{ value: "unhealthy", label: "Unhealthy" },
 			{ value: "offline", label: "Offline" },
+			{ value: "no_data", label: "No data" },
 		],
 	},
 	franchise: {

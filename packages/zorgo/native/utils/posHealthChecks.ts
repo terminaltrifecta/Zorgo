@@ -1,4 +1,4 @@
-import * as Battery from "expo-battery";
+import DeviceInfo from "react-native-device-info";
 import type { HealthSnapshot, PosChecks } from "../../universal/log";
 import DeviceStore from "../../universal/store/DeviceStore";
 import { MenuStore } from "../../universal/store";
@@ -14,7 +14,7 @@ export async function collectPosHealth(): Promise<HealthSnapshot> {
 		(p) => p.info.isConnnected.value === true,
 	);
 	const { orderListenerSubscribeStatus, location_id } = OrderStore.getState();
-	const batteryLevel = await Battery.getBatteryLevelAsync(); // 0–1, or -1 if unavailable
+	const batteryLevel = await DeviceInfo.getBatteryLevel(); // 0–1, or -1 if unavailable
 
 	const checks: PosChecks = {
 		authenticated: { healthy: status === "authenticated" },

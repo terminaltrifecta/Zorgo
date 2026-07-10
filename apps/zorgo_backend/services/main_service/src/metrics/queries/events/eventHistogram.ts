@@ -19,8 +19,8 @@ export const getEventHistogram: MetricHandler = async (params, pool) => {
 	const severities = params.severity ?? null;
 	const sources = params.source ?? null;
 	const deviceId = params.deviceId ? Number(params.deviceId) : null;
-	// ponytail: skip franchise filter when deviceId is set
-	const franchiseId = deviceId != null ? null : params.franchiseId;
+	// skip franchise filter when deviceId is set, or when backend is a requested source (backend events have franchise_id = null)
+	const franchiseId = deviceId != null || sources?.includes("backend") ? null : (params.franchiseId ?? null);
 
 	const result = await pool.query<{ severity: Severity; bucket: Date; count: number }>(
 		`

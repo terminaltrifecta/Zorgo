@@ -28,11 +28,10 @@ export default function BackendPage() {
 
     const severity  = values.severity?.split(",").filter(Boolean) as Severity[] | undefined;
     const service   = values.service ? [values.service] : undefined;
-    const franchiseId = values.franchise;
 
     const { data: histData, loading: histLoading } = useMetric({
         metricId:    "event_histogram",
-        franchiseId: franchiseId ?? "1",
+        franchiseId: values.franchise,
         startDate,
         endDate,
         groupSize:   "hour",
@@ -50,7 +49,7 @@ export default function BackendPage() {
         void initialize({
             source:      ["backend"],
             service,
-            franchiseId: franchiseId ? Number(franchiseId) : undefined,
+            franchiseId: values.franchise ? Number(values.franchise) : undefined,
             severity:    severity?.length ? severity : undefined,
             startDate,
             endDate,

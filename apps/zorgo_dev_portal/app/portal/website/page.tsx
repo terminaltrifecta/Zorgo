@@ -27,12 +27,11 @@ export default function WebsitePage() {
     const endDate   = useMemo(() => new Date(apiWindow.to).toISOString(),   [apiWindow.to]);
 
     const severity    = values.severity?.split(",").filter(Boolean) as Severity[] | undefined;
-    const franchiseId = values.franchise;
 
     // ponytail: full session analytics (page views, conversion funnels) intended here; needs metrics integration
     const { data: histData, loading: histLoading } = useMetric({
         metricId:    "event_histogram",
-        franchiseId: franchiseId ?? "1",
+        franchiseId: values.franchise,
         startDate,
         endDate,
         groupSize:   "hour",
@@ -49,7 +48,7 @@ export default function WebsitePage() {
     useEffect(() => {
         void initialize({
             source:      ["restaurant_site", "zorgo_site"],
-            franchiseId: franchiseId ? Number(franchiseId) : undefined,
+            franchiseId: values.franchise ? Number(values.franchise) : undefined,
             severity:    severity?.length ? severity : undefined,
             startDate,
             endDate,

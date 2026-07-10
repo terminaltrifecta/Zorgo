@@ -48,7 +48,10 @@ export default function DevicesPage() {
     const devices = useMemo(() => {
         let out = allDevices;
         if (values.platform) out = out.filter((d) => d.platform === values.platform);
-        if (values.status)   out = out.filter((d) => d.status != null && values.status!.split(",").includes(d.status));
+        if (values.status) {
+            const wanted = values.status.split(",");
+            out = out.filter((d) => wanted.includes(d.status ?? "no_data"));
+        }
         return out;
     }, [allDevices, values.platform, values.status]);
 
@@ -109,7 +112,7 @@ function DeviceRow({ device, franchise, location }: { device: Device; franchise?
                 {franchise && <Chip label={franchise} seed={franchise} />}
                 {location && <Chip label={location} seed={location} />}
                 <span className="flex-1 font-mono text-sm text-white/80">Device #{device.device_id}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${device.status ? statusTone(device.status) : NEUTRAL}`}>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${statusTone(device.status)}`}>
                     {device.status ?? "no data"}
                 </span>
                 <span className="w-32 shrink-0 text-right text-xs tabular-nums text-white/40">{lastSeen}</span>

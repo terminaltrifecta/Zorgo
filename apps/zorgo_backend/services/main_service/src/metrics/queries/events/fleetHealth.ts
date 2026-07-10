@@ -1,14 +1,19 @@
 import type { MetricHandler } from "../types";
 
 const statusQuery = `
-	SELECT s.status, COALESCE(COUNT(h.device_id), 0)::int AS count
-	FROM (VALUES ('healthy'),('degraded'),('unhealthy'),('offline')) AS s(status)
-	LEFT JOIN health h USING (status)
-	GROUP BY s.status
-	ORDER BY s.status
+	WITH device_status AS (
+		SELECT d.device_id, COALESCE(h.status, 'no_data') AS status
+		FROM devices d
+		LEFT JOIN health h USING (device_id)
+	)
+	SELECT b.status, COALESCE(COUNT(ds.device_id), 0)::int AS count
+	FROM (VALUES ('healthy'),('degraded'),('unhealthy'),('offline'),('no_data')) AS b(status)
+	LEFT JOIN device_status ds ON ds.status = b.status
+	GROUP BY b.status
+	ORDER BY b.status
 `;
 
-const totalQuery = `SELECT COUNT(*)::int AS total FROM health`;
+const totalQuery = `SELECT COUNT(*)::int AS total FROM devices`;
 
 export const getFleetHealth: MetricHandler = async (params, pool) => {
 	const [statusResult, totalResult] = await Promise.all([

@@ -1,18 +1,19 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Activity } from "iconoir-react";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { FilterBar } from "@/components/filter";
-import { Histogram } from "@/components/timeline";
+import { Timeline } from "@/components/timeline";
 import { FleetStatusTiles } from "@/components/overview/FleetStatusTiles";
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
 import { useFilterStore } from "@/store/FilterStore";
+import { useEventStore } from "@/store/EventStore";
 import type { TableResult, MultiTimeseriesResult } from "@zorgo/universal/schemas";
 
 export default function OverviewPage() {
-    const franchiseId = useFilterStore((s) => s.values.franchise) ?? "1";
+    const rawFranchiseId = useFilterStore((s) => s.values.franchise);
 
     // Stable 24h window — recomputed on mount, not each render.
     const { startDate, endDate, fromMs, toMs } = useMemo(() => {
@@ -26,7 +27,7 @@ export default function OverviewPage() {
         };
     }, []);
 
-    const base = { franchiseId, startDate, endDate, groupSize: "hour" as const, comparison: "none" as const, timezone: "UTC", page: 1, pageSize: 50 };
+    const base = { franchiseId: rawFranchiseId, startDate, endDate, groupSize: "hour" as const, comparison: "none" as const, timezone: "UTC", page: 1, pageSize: 50 };
 
     const fleet     = useMetric({ ...base, metricId: "fleet_health" });
     const histogram = useMetric({ ...base, metricId: "event_histogram" });
@@ -38,6 +39,17 @@ export default function OverviewPage() {
         ? (histogram.data.result as MultiTimeseriesResult)
         : null;
 
+    const { results: eventsData, initialize: initEvents } = useEventStore();
+    useEffect(() => {
+        void initEvents({
+            franchiseId: Number(rawFranchiseId) || undefined,
+            startDate,
+            endDate,
+            page: 1,
+            pageSize: 200,
+        });
+    }, [rawFranchiseId, startDate, endDate]); // eslint-disable-line react-hooks/exhaustive-deps
+
     return (
         <Page>
             <PageHeader
@@ -47,16 +59,15 @@ export default function OverviewPage() {
             />
             <FilterBar axes={["franchise"]} />
             <FleetStatusTiles result={fleetResult} loading={fleet.loading} />
-            <div className="rounded-2xl border border-faintWhite bg-lighterBg p-4">
-                <p className="mb-3 text-xs font-medium uppercase tracking-wide text-white/50">
-                    Activity — last 24h
-                </p>
-                <Histogram
-                    series={histogramResult?.series ?? []}
-                    from={fromMs}
-                    to={toMs}
-                />
-            </div>
+            <p className="text-xs font-medium uppercase tracking-wide text-white/50">
+                Activity — last 24h
+            </p>
+            <Timeline
+                events={eventsData?.rows ?? []}
+                histogramSeries={histogramResult?.series ?? []}
+                window={{ from: fromMs, to: toMs }}
+                showSource
+            />
         </Page>
     );
 }

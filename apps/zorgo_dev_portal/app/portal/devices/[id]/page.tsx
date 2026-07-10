@@ -38,7 +38,6 @@ export default function DeviceDetailPage({
 
     const { data: histData, loading: histLoading } = useMetric({
         metricId:    "event_histogram",
-        franchiseId: "1",
         deviceId:    id,
         startDate,
         endDate,

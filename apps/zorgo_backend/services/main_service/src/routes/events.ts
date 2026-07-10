@@ -81,10 +81,11 @@ app.post("/query", zValidator("json", QuerySchema), async (c) => {
 	const pool = getPool();
 
 	const deviceId    = q.deviceId    ?? null;
-	// ponytail: skip franchise filter when deviceId is set — device already uniquely scopes the query
-	const franchiseId = deviceId != null ? null : (q.franchiseId ?? null);
-	const severities  = q.severity ?? null;
 	const sources     = q.source   ?? null;
+	// ponytail: skip franchise filter when deviceId is set (device already uniquely scopes the query),
+	// or when backend is a requested source (backend events have franchise_id = null)
+	const franchiseId = deviceId != null || sources?.includes("backend") ? null : (q.franchiseId ?? null);
+	const severities  = q.severity ?? null;
 	const services    = q.service  ?? null;
 	const eventName   = q.eventName ?? null;
 	const requestId   = q.requestId ?? null;

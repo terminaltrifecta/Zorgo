@@ -10,6 +10,8 @@ import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
+const FRANCHISE_OPTIONAL_METRICS = new Set(["fleet_health", "event_histogram"]);
+
 app.post("/", async (c) => {
 	const rawBody = await c.req.json();
 	const parsed = MetricRequestSchema.safeParse(rawBody);
@@ -19,6 +21,10 @@ app.post("/", async (c) => {
 	}
 
 	const params = parsed.data;
+
+	if (!FRANCHISE_OPTIONAL_METRICS.has(params.metricId) && params.franchiseId == null) {
+		return c.json({ error: "franchiseId is required for this metric" }, 400);
+	}
 
 	const handler = metricsDispatcher[params.metricId];
 	const raw = await handler(params, getPool());

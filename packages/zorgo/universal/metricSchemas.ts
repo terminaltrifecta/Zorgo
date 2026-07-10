@@ -193,7 +193,7 @@ export type MetricComparisonMode = z.infer<typeof MetricComparisonModeSchema>;
 
 export const MetricRequestSchema = z.object({
 	metricId: MetricIdSchema,
-	franchiseId: z.union([z.string(), z.number()]),
+	franchiseId: z.union([z.string(), z.number()]).optional(),
 	locationId: z.array(z.union([z.string(), z.number()])).optional(),
 	deviceId: z.string().optional(),
 	/** Optional Personal Marketer filter for one strategy id/key. */
