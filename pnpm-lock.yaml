@@ -971,6 +971,9 @@ importers:
       '@types/node':
         specifier: ^20.0.0
         version: 20.19.37
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@2.6.1)(postcss@8.5.3)(tsx@4.22.4)(typescript@5.9.3)(yaml@2.8.3)
       tsx:
         specifier: ^4.19.4
         version: 4.22.4
@@ -2856,7 +2859,7 @@ packages:
     hasBin: true
     peerDependencies:
       '@cloudflare/workers-types': ^4.20240208.0
-      next: 15.5.9
+      next: '>=14.3.0 && <=15.5.2'
       vercel: '>=30.0.0 && <=47.0.4'
       wrangler: ^3.28.2 || ^4.0.0
     peerDependenciesMeta:
@@ -5164,7 +5167,7 @@ packages:
     resolution: {integrity: sha512-xVmWHGdptJgVhQivuoeAYqsWpIgGoDEeZJC6AYMgvQYisDicGuS7gh10Z8MEmrgsJxNGdZ0arCCDieGxM88afw==}
     hasBin: true
     peerDependencies:
-      next: 15.5.9
+      next: '>=15.5.15 <16 || >=16.2.3'
 
   '@opennextjs/aws@4.0.2':
     resolution: {integrity: sha512-nXQPT8GZDV+NWMJV9mD/Ywxyo+tCZfFvrR6jpEOYNcxK/AqiEDlJzPybGOrHUDWAYdR1b6tmh+MoR3VbqIao3w==}
@@ -5183,7 +5186,7 @@ packages:
     resolution: {integrity: sha512-sRJmLFz6DqGzoToSTPyyQhxozXGgF/YsnHpgiCe2XTugfZZnfetMoI4BolFP65XAzIV3tdSSzCb+etK5s8UEUg==}
     hasBin: true
     peerDependencies:
-      next: '>=15.5.15 <16 || >=16.2.3'
+      next: 15.5.9
       wrangler: ^4.84.1
 
   '@opentelemetry/api@1.9.0':
@@ -6659,7 +6662,7 @@ packages:
       '@react-navigation/native': ^7.2.1
       react: 19.1.0
       react-native: 0.81.4
-      react-native-safe-area-context: '>= 4.0.0'
+      react-native-safe-area-context: 5.6.1
     peerDependenciesMeta:
       '@react-native-masked-view/masked-view':
         optional: true
@@ -8125,7 +8128,7 @@ packages:
     peerDependencies:
       '@remix-run/react': ^2
       '@sveltejs/kit': ^1 || ^2
-      next: '>= 13'
+      next: 15.5.9
       react: 19.1.0
       svelte: '>= 4'
       vue: ^3

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import supabase from "@/lib/supabase";
+import { supabase } from "@zorgo";
 import { Button } from "@/components/ui/button";
 import {
     Card,

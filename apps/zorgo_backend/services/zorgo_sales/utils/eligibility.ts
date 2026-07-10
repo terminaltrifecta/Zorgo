@@ -1,10 +1,18 @@
-export function buildPrompt(place: any): string {
+export function buildPrompt(place: any, prior?: unknown): string {
 	const reviews = (place.reviews ?? [])
 		.slice(0, 5)
 		.map((r: any) => `  - "${(r.text ?? "").slice(0, 200)}" (${r.rating}★)`)
 		.join("\n");
 
+	const priorBlock = prior
+		? `\n--- PRIOR RESEARCH (this restaurant was assessed before) ---
+Refine and correct the findings below rather than starting from scratch. Keep what still holds, update what's stale, and fill gaps. Pay attention to anything that may have changed since.
+${JSON.stringify(prior, null, 2)}
+`
+		: "";
+
 	return `You are a Zorgo sales intelligence agent researching a restaurant for our sales team. Your goal is to give the salesperson everything they need to walk in confidently and pitch like they did serious homework.
+${priorBlock}
 
 Zorgo sells: POS (replaces Toast, Square, Clover, Lightspeed, Aloha, Micros), kiosk ordering, KDS, and restaurant websites with online ordering. Pricing: 2% on digital orders, no monthly fees, no contracts, Zorgo-owned hardware. Proof point: one client (Amigos) grew online revenue 2.5x in a year ($8k/mo → $22k/mo).
 
