@@ -21,10 +21,11 @@ interface FranchiseSalesState {
 	updateLead: (id: string, patch: Partial<Lead>) => Promise<void>;
 	initialize: (page?: number) => Promise<void>;
 	findByPlaceId: (place_id: string) => Lead | undefined;
+	subscribeUser: (userId: string) => void;
 	clear: () => void;
 }
 
-let realtimeSubscribed = false;
+let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 
 const FranchiseSalesStore = create<FranchiseSalesState>()(
 	devtools(
@@ -115,28 +116,39 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 				}
 			},
 
+			subscribeUser: (userId) => {
+				if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+
+				realtimeChannel = supabase
+					.channel(`agent-user:${userId}`)
+					.on("broadcast", { event: "new-alert" }, (payload) => {
+						const skillData = (payload.payload as any)?.skill_data as Record<string, unknown> | undefined;
+						if (!skillData?.leadId) return;
+						const { leadId, run_status, score, metadata, researched_at } = skillData as any;
+						set((state) => {
+							if (state.leads[leadId]) {
+								Object.assign(state.leads[leadId], { run_status, score, metadata, researched_at });
+								delete state.loading[state.leads[leadId].place_id];
+							}
+						});
+					})
+					.on("broadcast", { event: "lead-update" }, (payload) => {
+						const { leadId, run_status } = payload.payload as { leadId: string; run_status: string };
+						set((state) => {
+							if (state.leads[leadId]) {
+								state.leads[leadId].run_status = run_status as Lead["run_status"];
+								if (run_status === "failed") {
+									state.error[state.leads[leadId].place_id] = "Research failed";
+									delete state.loading[state.leads[leadId].place_id];
+								}
+							}
+						});
+					})
+					.subscribe();
+			},
+
 			initialize: async (page = 1) => {
 				set((state) => { state.recordsLoading = true; });
-
-				// Wire realtime once — clears loading state when research finishes.
-				if (!realtimeSubscribed) {
-					realtimeSubscribed = true;
-					supabase
-						.channel('leads-changes')
-						.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'leads' }, (payload) => {
-							const lead = payload.new as Lead;
-							set((state) => {
-								state.leads[lead.id] = lead;
-								if (lead.run_status === 'completed' || lead.run_status === 'failed') {
-									delete state.loading[lead.place_id];
-									if (lead.run_status === 'failed') {
-										state.error[lead.place_id] = 'Research failed';
-									}
-								}
-							});
-						})
-						.subscribe();
-				}
 
 				try {
 					const token = await getToken();

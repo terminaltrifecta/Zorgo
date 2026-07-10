@@ -1,7 +1,11 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText, Output, stepCountIs } from "ai";
+import { Resend } from "resend";
+import { render } from "@react-email/render";
 import { FranchiseEligibilitySchema, computeScore } from "@zorgo/universal/utils/salesUtils";
+import type { AlertPage, TriggerResult } from "@zorgo/universal";
 import type { SkillDefinition, SkillTriggerContext } from "../../engine/types";
+import { EligibilityCompletionEmail } from "../../emails/EligibilityCompletion";
 
 const PLACES_API = "https://maps.googleapis.com/maps/api/place";
 
@@ -18,7 +22,6 @@ async function getPlaceDetails(placeId: string) {
 	}
 	return data.result;
 }
-
 
 function buildPrompt(place: any, prior?: unknown): string {
 	const reviews = (place.reviews ?? [])
@@ -69,19 +72,20 @@ Be direct and specific. Every recommendation and rating must tie to a concrete f
 }
 
 const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY! });
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const eligibilityResearch: SkillDefinition = {
 	skillId: "eligibility-research",
 	skillName: "Eligibility Research",
 	description: "Researches a restaurant lead for franchise eligibility using Gemini + web search.",
 	version: 1,
-	channel: "none" as any,
+	channel: "tech",
 	trigger: { request: true },
 
 	async onTrigger(context: SkillTriggerContext) {
 		if (context.invokedBy.type !== "request") return [];
 
-		const { payload } = context.invokedBy;
+		const { payload, userId } = context.invokedBy;
 		const leadId = payload.leadId as string;
 		const place_id = payload.place_id as string;
 
@@ -104,21 +108,46 @@ const eligibilityResearch: SkillDefinition = {
 		});
 
 		const score = computeScore(output.factors);
+		const metadata = { ...output, score };
+		const researched_at = new Date().toISOString();
+
 		await context.supabase
 			.from("leads")
-			.update({
-				run_status: "completed",
-				score,
-				metadata: { ...output, score },
-				researched_at: new Date().toISOString(),
-			})
+			.update({ run_status: "completed", score, metadata, researched_at })
 			.eq("id", leadId);
 
 		console.log(`[ELIGIBILITY] Research complete for ${place.name} — score: ${score}`);
-		return [];
+
+		// Send completion email to the rep who triggered research
+		const portalUrl = process.env.PORTAL_URL;
+		if (portalUrl && resend) {
+			const { data: user } = await context.supabase.auth.admin.getUserById(userId);
+			if (user?.user?.email) {
+				const html = await render(EligibilityCompletionEmail({ name: place.name, score, leadId, portalUrl }));
+				await resend.emails.send({
+					from: "Zorgo Agent <agent@zorgotech.com>",
+					to: user.user.email,
+					subject: `Research complete: ${place.name} (score ${score})`,
+					html,
+				}).catch((err) => console.error("[ELIGIBILITY] Email send failed:", err));
+			}
+		}
+
+		return [{
+			severity: "info" as const,
+			skillData: { leadId, name: place.name, score, metadata, researched_at, run_status: "completed" },
+		}];
 	},
 
-	buildAlert: () => null,
+	buildAlert(triggerResult: TriggerResult): AlertPage | null {
+		const { name, score, leadId } = triggerResult.skillData as { name: string; score: number; leadId: string };
+		return {
+			pageId: "eligibility-result",
+			title: `Research complete: ${name}`,
+			body: `Score: ${score}/100. View the full report in the Sales portal.`,
+			options: [],
+		};
+	},
 };
 
 export default eligibilityResearch;

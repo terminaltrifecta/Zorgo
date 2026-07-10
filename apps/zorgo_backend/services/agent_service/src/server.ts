@@ -11,6 +11,8 @@ import invokeRoutes from "./routes/invoke";
 import { healthRouter } from "./health";
 import { startRequestWorker } from "./workers/requestWorker";
 
+if (!process.env.PORTAL_URL) throw new Error("[AGENT] PORTAL_URL is required but not set");
+
 const app = express();
 const PORT = parseInt(process.env.PORT || "3001", 10);
 

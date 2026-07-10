@@ -1,6 +1,7 @@
 import { Worker } from "bullmq";
 import { supabase } from "../../lib/clients";
 import { skills } from "../engine/registry";
+import { dispatchAlert } from "../engine/alertManager";
 import { REQUEST_QUEUE } from "../lib/bullmq";
 import type { SkillTriggerContext } from "../engine/types";
 
@@ -36,16 +37,17 @@ export function startRequestWorker() {
 			};
 
 			try {
-				await skill.onTrigger(context);
+				for (const r of await skill.onTrigger(context)) {
+					const tr = { ...r, franchiseId: r.franchiseId ?? 0, locationId: r.locationId };
+					const page = skill.buildAlert(tr);
+					if (page) await dispatchAlert(skill, tr, page, userId).catch((e) => console.error(`[REQUEST_WORKER] dispatch failed:`, e));
+				}
 			} catch (err) {
-				console.error(
-					`[REQUEST_WORKER] Skill "${skillId}" failed for lead ${leadId}:`,
-					err,
-				);
-				await supabase
-					.from("leads")
-					.update({ run_status: "failed" })
-					.eq("id", leadId);
+				console.error(`[REQUEST_WORKER] Skill "${skillId}" failed for lead ${leadId}:`, err);
+				await supabase.from("leads").update({ run_status: "failed" }).eq("id", leadId);
+				await supabase.channel(`agent-user:${userId}`)
+					.send({ type: "broadcast", event: "lead-update", payload: { leadId, run_status: "failed" } })
+					.catch(() => {});
 			}
 		},
 		{ connection, concurrency: 5 },

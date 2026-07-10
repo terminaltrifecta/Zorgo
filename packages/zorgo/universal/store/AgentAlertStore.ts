@@ -49,6 +49,7 @@ interface AgentAlertState {
 		locationId?: number,
 		channel?: AgentAlertChannel,
 	) => void;
+	subscribeUser: (userId: string) => void;
 	unsubscribe: () => void;
 
 	respond: (
@@ -142,6 +143,21 @@ const useAgentAlertStore = create<AgentAlertState>()(
 						set((state) => ({
 							alerts: [alert, ...state.alerts],
 						}));
+					})
+					.subscribe();
+
+				set({ channel: ch });
+			},
+
+			subscribeUser: (userId) => {
+				const existing = get().channel;
+				if (existing) supabase.removeChannel(existing);
+
+				const ch = supabase
+					.channel(`agent-user:${userId}`)
+					.on("broadcast", { event: "new-alert" }, (payload) => {
+						const alert = payload.payload as AgentAlert;
+						set((state) => ({ alerts: [alert, ...state.alerts] }));
 					})
 					.subscribe();
 
