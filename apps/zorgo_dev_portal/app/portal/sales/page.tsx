@@ -4,6 +4,8 @@ import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
+import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/react";
+import supabase from "@/lib/supabase";
 import type { PlaceSelection } from "./components/PlacesAutocomplete";
 
 const PlacesAutocomplete = dynamic(
@@ -21,6 +23,63 @@ import { valueToColor } from "@zorgo/universal/utils/misc";
 import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
 
 type View = "search" | "result" | "table";
+
+type PortalUser = { user_id: string; portal_role: string };
+
+// ─── Rep Pill ─────────────────────────────────────────────────────────────────
+
+function RepPill({
+    value,
+    users,
+    onChange,
+}: {
+    leadId: string;
+    value: string | null;
+    users: PortalUser[];
+    onChange: (userId: string | null) => void;
+}) {
+    const current = users.find((u) => u.user_id === value);
+    const label = current ? current.user_id.slice(0, 8) : "Unassigned";
+
+    return (
+        <Listbox value={value} onChange={onChange}>
+            <div className="relative">
+                <ListboxButton
+                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                    className="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border border-white/10 bg-lighterBg text-white/60 hover:text-white hover:border-white/30 transition-colors"
+                >
+                    {label}
+                    {current && (
+                        <span className="ml-1 px-1 py-0.5 rounded text-white/40 bg-white/5 text-xs">
+                            {current.portal_role}
+                        </span>
+                    )}
+                </ListboxButton>
+                <ListboxOptions
+                    onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                    className="absolute z-10 mt-1 min-w-40 rounded-xl border border-white/10 bg-darkerBg py-1 shadow-lg focus:outline-none"
+                >
+                    <ListboxOption
+                        value={null}
+                        className="cursor-pointer px-3 py-2 text-xs text-white/50 hover:text-white hover:bg-white/5 transition-colors"
+                    >
+                        Unassigned
+                    </ListboxOption>
+                    {users.map((u) => (
+                        <ListboxOption
+                            key={u.user_id}
+                            value={u.user_id}
+                            className="cursor-pointer px-3 py-2 text-xs text-white/70 hover:text-white hover:bg-white/5 transition-colors flex items-center gap-2"
+                        >
+                            <span>{u.user_id.slice(0, 8)}</span>
+                            <span className="text-white/30">{u.portal_role}</span>
+                        </ListboxOption>
+                    ))}
+                </ListboxOptions>
+            </div>
+        </Listbox>
+    );
+}
 
 // ─── Score Circle ────────────────────────────────────────────────────────────
 
@@ -267,6 +326,16 @@ function TableView({
     );
     const pages = Math.ceil(total / pageSize);
 
+    const [portalUsers, setPortalUsers] = useState<PortalUser[]>([]);
+
+    useEffect(() => {
+        supabase
+            .from("permissions")
+            .select("user_id, portal_role")
+            .not("portal_role", "is", null)
+            .then(({ data }) => { if (data) setPortalUsers(data as PortalUser[]); });
+    }, []);
+
     return (
         <div className="flex flex-col gap-8">
             <div className="flex items-center justify-between">
@@ -295,6 +364,7 @@ function TableView({
                                     <th className="text-left text-white/40 font-medium px-5 py-3.5">Restaurant</th>
                                     <th className="text-right text-white/40 font-medium px-5 py-3.5">Score</th>
                                     <th className="text-right text-white/40 font-medium px-5 py-3.5 hidden md:table-cell">Date</th>
+                                    <th className="text-right text-white/40 font-medium px-5 py-3.5 hidden lg:table-cell">Rep</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -330,6 +400,19 @@ function TableView({
                                                 day: "numeric",
                                                 year: "numeric",
                                             })}
+                                        </td>
+                                        <td
+                                            className="px-5 py-4 text-right hidden lg:table-cell"
+                                            onClick={(e) => e.stopPropagation()}
+                                        >
+                                            <RepPill
+                                                leadId={lead.id}
+                                                value={lead.assigned_rep}
+                                                users={portalUsers}
+                                                onChange={(userId) =>
+                                                    FranchiseSalesStore.getState().updateLead(lead.id, { assigned_rep: userId })
+                                                }
+                                            />
                                         </td>
                                     </tr>
                                 ))}

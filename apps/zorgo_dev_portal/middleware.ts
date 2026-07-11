@@ -49,6 +49,26 @@ export default async function middleware(request: NextRequest) {
 		return NextResponse.redirect(new URL("/portal", request.url));
 	}
 
+	// Role-gate: check portal_role for authenticated users on portal routes
+	if (user && pathname.startsWith("/portal")) {
+		const { data: perm } = await supabase
+			.from("permissions")
+			.select("portal_role")
+			.eq("user_id", user.id)
+			.not("portal_role", "is", null)
+			.maybeSingle();
+
+		// No portal_role — unauthorized
+		if (!perm?.portal_role) {
+			return NextResponse.redirect(new URL("/", request.url));
+		}
+
+		// Reps can only access /portal/sales
+		if (perm.portal_role === "rep" && !pathname.startsWith("/portal/sales")) {
+			return NextResponse.redirect(new URL("/portal/sales", request.url));
+		}
+	}
+
 	return supabaseResponse;
 }
 

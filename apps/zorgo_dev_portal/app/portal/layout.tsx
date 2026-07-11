@@ -11,6 +11,7 @@ import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import useAgentAlertStore from "@zorgo/universal/store/AgentAlertStore";
 import type { AgentAlert } from "@zorgo/universal/store/AgentAlertStore";
 import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
+import { supabase } from "@zorgo";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useSyncFilters } from "@/hooks/useSyncFilters";
 
@@ -26,6 +27,10 @@ const SUB_NAV_ITEMS = [
     { title: "Devices", href: "/portal/devices" },
     { title: "Backend", href: "/portal/backend" },
     { title: "Website", href: "/portal/website" },
+];
+
+const ADMIN_SUB_NAV_ITEMS = [
+    { title: "Settings", href: "/portal/settings" },
 ];
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
@@ -158,6 +163,20 @@ export default function DevPortalLayout({
 }) {
     const pathname = usePathname();
     const router = useRouter();
+    const [portalRole, setPortalRole] = useState<string | null>(null);
+
+    useEffect(() => {
+        supabase.auth.getUser().then(({ data: { user } }) => {
+            if (!user) return;
+            supabase
+                .from("permissions")
+                .select("portal_role")
+                .eq("user_id", user.id)
+                .not("portal_role", "is", null)
+                .maybeSingle()
+                .then(({ data }) => setPortalRole(data?.portal_role ?? null));
+        });
+    }, []);
 
     const handleSignOut = async () => {
         await AuthStore.getState().signOut();
@@ -217,7 +236,7 @@ export default function DevPortalLayout({
                 {/* Developer sub-nav */}
                 {pathname.startsWith("/portal") && !pathname.startsWith("/portal/sales") && (
                     <nav className="flex items-center gap-1 border-t border-white/5 px-4 pb-2 pt-1 sm:px-6">
-                        {SUB_NAV_ITEMS.map((item) => {
+                        {[...SUB_NAV_ITEMS, ...(portalRole === "admin" ? ADMIN_SUB_NAV_ITEMS : [])].map((item) => {
                             const isActive = item.href === "/portal"
                                 ? pathname === "/portal"
                                 : pathname.startsWith(item.href);
