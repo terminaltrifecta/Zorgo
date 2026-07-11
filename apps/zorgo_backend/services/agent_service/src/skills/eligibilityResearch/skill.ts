@@ -124,20 +124,31 @@ const eligibilityResearch: SkillDefinition = {
 
 		console.log(`[ELIGIBILITY] Research complete for ${place.name} — score: ${score}`);
 
-		// Send completion email to the rep who triggered research
-		const portalUrl = process.env.PORTAL_URL;
-		if (portalUrl && resend) {
-			const { data: user } = await context.supabase.auth.admin.getUserById(userId);
-			if (user?.user?.email) {
-				const html = await render(EligibilityCompletionEmail({ name: place.name, score, leadId, portalUrl }));
-				await resend.emails.send({
-					from: "Zorgo Agent <agent@zorgotech.com>",
-					to: user.user.email,
-					subject: `Research complete: ${place.name} (score ${score})`,
-					html,
-				}).catch((err) => console.error("[ELIGIBILITY] Email send failed:", err));
-			}
-		}
+		void (async () => {
+			await new Promise((r) => setTimeout(r, 20_000));
+			const { data: alert } = await context.supabase
+				.from("agent_alerts")
+				.select("status")
+				.eq("skill_id", "eligibility-research")
+				.eq("user_id", userId)
+				.contains("skill_data", { leadId })
+				.order("created_at", { ascending: false })
+				.limit(1)
+				.maybeSingle();
+			if (!alert || alert.status !== "pending") return;
+
+			const portalUrl = process.env.PORTAL_URL;
+			if (!portalUrl || !resend) return;
+			const { data: userData } = await context.supabase.auth.admin.getUserById(userId);
+			if (!userData?.user?.email) return;
+			const html = await render(EligibilityCompletionEmail({ name: place.name, score, leadId, portalUrl }));
+			await resend.emails.send({
+				from: "Zorgo Agent <agent@zorgotech.com>",
+				to: userData.user.email,
+				subject: `Research complete: ${place.name} (score ${score})`,
+				html,
+			}).catch((err) => console.error("[ELIGIBILITY] Email send failed:", err));
+		})();
 
 		return [{
 			severity: "info" as const,

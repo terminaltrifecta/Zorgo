@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import { SourceSchema } from "@zorgo";
+import { SourceSchema, PIPELINE_STAGES } from "@zorgo";
 import type { FilterAxis } from "../components/filter/types";
 
 const SERVICE_OPTIONS = [
@@ -14,7 +14,7 @@ const SERVICE_OPTIONS = [
 // ─── Axis registry ────────────────────────────────────────────────────────────
 // ponytail: franchise/location options are empty here; enriched at render time from LocationStore
 
-export const AXES = {
+export const ALL_AXES = {
 	severity: {
 		key: "severity",
 		label: "Severity",
@@ -79,25 +79,31 @@ export const AXES = {
 		type: "select" as const,
 		options: [] as { value: string; label: string }[],
 	},
+	pipeline_stage: {
+		key: "pipeline_stage",
+		label: "Stage",
+		type: "select" as const,
+		options: PIPELINE_STAGES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) })),
+	},
+	assigned_rep: {
+		key: "assigned_rep",
+		label: "Rep",
+		type: "select" as const,
+		options: [] as { value: string; label: string }[],
+	},
 } satisfies Record<string, FilterAxis>;
-
-export type AxisKey = keyof typeof AXES;
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
 type State = {
-	values: Record<AxisKey, string | undefined>;
-	setValue: (key: AxisKey, value: string | undefined) => void;
+	values: Record<string, string | undefined>;
+	setValue: (key: string, value: string | undefined) => void;
 	clearAll: () => void;
 };
 
-const EMPTY = Object.fromEntries(
-	Object.keys(AXES).map((k) => [k, undefined]),
-) as Record<AxisKey, string | undefined>;
-
 export const useFilterStore = create<State>((set) => ({
-	values: { ...EMPTY },
+	values: {},
 	setValue: (key, value) =>
 		set((s) => ({ values: { ...s.values, [key]: value } })),
-	clearAll: () => set({ values: { ...EMPTY } }),
+	clearAll: () => set({ values: {} }),
 }));
