@@ -32,8 +32,8 @@ export default async function middleware(request: NextRequest) {
 		data: { user },
 	} = await supabase.auth.getUser();
 
-	// Allow OAuth callback untouched
-	if (pathname.startsWith("/auth/callback")) {
+	// Public routes — let through unconditionally
+	if (pathname.startsWith("/auth/callback") || pathname === "/no-access") {
 		return supabaseResponse;
 	}
 
@@ -58,13 +58,13 @@ export default async function middleware(request: NextRequest) {
 			.not("portal_role", "is", null)
 			.maybeSingle();
 
-		// No portal_role — unauthorized
+		// No portal_role — show no-access page instead of looping back to login
 		if (!perm?.portal_role) {
-			return NextResponse.redirect(new URL("/", request.url));
+			return NextResponse.redirect(new URL("/no-access", request.url));
 		}
 
-		// Reps can only access /portal/sales
-		if (perm.portal_role === "rep" && !pathname.startsWith("/portal/sales")) {
+		// Reps cannot access settings
+		if (perm.portal_role === "rep" && pathname.startsWith("/portal/settings")) {
 			return NextResponse.redirect(new URL("/portal/sales", request.url));
 		}
 	}

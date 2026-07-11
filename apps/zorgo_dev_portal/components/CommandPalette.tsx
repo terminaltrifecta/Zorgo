@@ -73,7 +73,7 @@ function useSources(): CommandSource[] {
 				const NAV = [
 					{
 						id: "nav-overview",
-						label: "Developer Overview",
+						label: "Analytics Overview",
 						icon: <Activity className="h-4 w-4" />,
 						href: "/portal",
 					},

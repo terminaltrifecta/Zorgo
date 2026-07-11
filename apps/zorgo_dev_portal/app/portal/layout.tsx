@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { GraphUp, Activity, LogOut, Bell } from "iconoir-react";
+import { GraphUp, Activity, LogOut, Bell, Settings } from "iconoir-react";
 import { Suspense } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
@@ -19,18 +19,16 @@ function FilterSync() { useSyncFilters(); return null; }
 
 const NAV_ITEMS = [
     { title: "Sales", href: "/portal/sales", icon: GraphUp },
-    { title: "Developer", href: "/portal", icon: Activity },
+    { title: "Analytics", href: "/portal", icon: Activity },
 ];
+
+const SETTINGS_NAV_ITEM = { title: "Settings", href: "/portal/settings", icon: Settings };
 
 const SUB_NAV_ITEMS = [
     { title: "Overview", href: "/portal" },
     { title: "Devices", href: "/portal/devices" },
     { title: "Backend", href: "/portal/backend" },
     { title: "Website", href: "/portal/website" },
-];
-
-const ADMIN_SUB_NAV_ITEMS = [
-    { title: "Settings", href: "/portal/settings" },
 ];
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
@@ -136,24 +134,6 @@ function NotificationBell() {
     );
 }
 
-// ─── Alert subscription bootstrap ────────────────────────────────────────────
-
-function AlertBootstrap() {
-    useEffect(() => {
-        const userId = AuthStore.getState().user?.id;
-        if (!userId) return;
-
-        const { fetchAlerts, subscribeUser, unsubscribe } = useAgentAlertStore.getState();
-        fetchAlerts(0);
-        subscribeUser(userId);
-        FranchiseSalesStore.getState().subscribeUser(userId);
-
-        return () => unsubscribe();
-    }, []);
-
-    return null;
-}
-
 // ─── Layout ───────────────────────────────────────────────────────────────────
 
 export default function DevPortalLayout({
@@ -197,12 +177,14 @@ export default function DevPortalLayout({
                             className="h-7 w-auto"
                         />
                         <nav className="flex items-center gap-1">
-                            {NAV_ITEMS.map((item) => {
+                            {[...NAV_ITEMS, ...(portalRole === "admin" ? [SETTINGS_NAV_ITEM] : [])].map((item) => {
                                 const Icon = item.icon;
                                 const isActive =
                                     item.href === "/portal"
                                         ? pathname === "/portal" ||
-                                          (pathname.startsWith("/portal/") && !pathname.startsWith("/portal/sales"))
+                                          (pathname.startsWith("/portal/") &&
+                                              !pathname.startsWith("/portal/sales") &&
+                                              !pathname.startsWith("/portal/settings"))
                                         : pathname.startsWith(item.href);
                                 return (
                                     <Link
@@ -234,9 +216,9 @@ export default function DevPortalLayout({
                 </div>
 
                 {/* Developer sub-nav */}
-                {pathname.startsWith("/portal") && !pathname.startsWith("/portal/sales") && (
+                {pathname.startsWith("/portal") && !pathname.startsWith("/portal/sales") && !pathname.startsWith("/portal/settings") && (
                     <nav className="flex items-center gap-1 border-t border-white/5 px-4 pb-2 pt-1 sm:px-6">
-                        {[...SUB_NAV_ITEMS, ...(portalRole === "admin" ? ADMIN_SUB_NAV_ITEMS : [])].map((item) => {
+                        {SUB_NAV_ITEMS.map((item) => {
                             const isActive = item.href === "/portal"
                                 ? pathname === "/portal"
                                 : pathname.startsWith(item.href);
@@ -258,7 +240,6 @@ export default function DevPortalLayout({
                 )}
             </header>
 
-            <AlertBootstrap />
             <Suspense><FilterSync /></Suspense>
             <CommandPalette />
             <main className="flex-1 min-w-0">{children}</main>

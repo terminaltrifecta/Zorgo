@@ -30,14 +30,16 @@ export async function dispatchAlert(
 		throw insertError ?? new Error("Insert returned no data");
 	}
 
-	await supabase
-		.channel(`agent-alerts:${triggerResult.franchiseId}`)
-		.send({ type: "broadcast", event: "new-alert", payload: alert });
+	const alertsCh = supabase.channel(`agent-alerts:${triggerResult.franchiseId}`);
+	const franchiseSendResult = await alertsCh.httpSend("new-alert", alert);
+	console.log(`[ALERT_MANAGER] httpSend agent-alerts:${triggerResult.franchiseId} →`, franchiseSendResult);
+	supabase.removeChannel(alertsCh);
 
 	if (userId) {
-		await supabase
-			.channel(`agent-user:${userId}`)
-			.send({ type: "broadcast", event: "new-alert", payload: alert });
+		const userCh = supabase.channel(`agent-user:${userId}`);
+		const userSendResult = await userCh.httpSend("new-alert", alert);
+		console.log(`[ALERT_MANAGER] httpSend agent-user:${userId} →`, userSendResult);
+		supabase.removeChannel(userCh);
 	}
 
 	trackServerInteraction(

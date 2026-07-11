@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { Settings } from "iconoir-react";
-import { supabase } from "@zorgo";
+import { apiFetch } from "@zorgo/universal/utils/api";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 
 type PortalUser = {
     user_id: string;
     portal_role: string;
+    email: string | null;
+    name: string | null;
+    avatar_url: string | null;
 };
 
 export default function SettingsPage() {
@@ -21,12 +24,13 @@ export default function SettingsPage() {
 
     async function loadUsers() {
         setLoadingUsers(true);
-        const { data } = await supabase
-            .from("permissions")
-            .select("user_id, portal_role")
-            .not("portal_role", "is", null);
-        setUsers((data as PortalUser[]) ?? []);
-        setLoadingUsers(false);
+        try {
+            const res = await apiFetch("/portal/users");
+            const data = await res.json() as PortalUser[];
+            setUsers(data ?? []);
+        } finally {
+            setLoadingUsers(false);
+        }
     }
 
     useEffect(() => { loadUsers(); }, []);
@@ -36,10 +40,9 @@ export default function SettingsPage() {
         setSubmitting(true);
         setFeedback(null);
         try {
-            const res = await fetch("/portal/settings/invite", {
+            const res = await apiFetch("/portal/invite", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, role }),
+                body: JSON.stringify({ email, role, portalUrl: window.location.origin }),
             });
             const json = await res.json() as { ok?: boolean; error?: string };
             if (!res.ok) {
@@ -123,7 +126,17 @@ export default function SettingsPage() {
                         <ul className="divide-y divide-white/5">
                             {users.map((u) => (
                                 <li key={u.user_id} className="flex items-center justify-between gap-4 px-5 py-3">
-                                    <span className="font-mono text-sm text-white/70">{u.user_id}</span>
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        {u.avatar_url ? (
+                                            <img src={u.avatar_url} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full flex-shrink-0" />
+                                        ) : (
+                                            <div className="h-7 w-7 rounded-full bg-white/10 flex-shrink-0" />
+                                        )}
+                                        <div className="flex flex-col min-w-0">
+                                            {u.name && <span className="text-sm text-white truncate">{u.name}</span>}
+                                            <span className="text-xs text-white/50 truncate">{u.email ?? u.user_id}</span>
+                                        </div>
+                                    </div>
                                     <RoleBadge role={u.portal_role} />
                                 </li>
                             ))}

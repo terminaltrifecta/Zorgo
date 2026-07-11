@@ -3,7 +3,7 @@ import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { getToken } from "../utils/api";
 import { supabase } from "../utils/supabase";
-import { AGENT_URL, API_BASE_URL } from "../constants";
+import { API_BASE_URL } from "../constants";
 import type { Lead } from "../utils/salesUtils";
 
 const PAGE_SIZE = 50;
@@ -46,7 +46,7 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 
 				try {
 					const token = await getToken();
-					const res = await fetch(`${AGENT_URL}/invoke/eligibility-research`, {
+					const res = await fetch(`${API_BASE_URL}/agent/invoke/eligibility-research`, {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/json",
@@ -120,30 +120,19 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 				if (realtimeChannel) supabase.removeChannel(realtimeChannel);
 
 				realtimeChannel = supabase
-					.channel(`agent-user:${userId}`)
-					.on("broadcast", { event: "new-alert" }, (payload) => {
-						const skillData = (payload.payload as any)?.skill_data as Record<string, unknown> | undefined;
-						if (!skillData?.leadId) return;
-						const { leadId, run_status, score, metadata, researched_at } = skillData as any;
-						set((state) => {
-							if (state.leads[leadId]) {
-								Object.assign(state.leads[leadId], { run_status, score, metadata, researched_at });
-								delete state.loading[state.leads[leadId].place_id];
-							}
-						});
-					})
-					.on("broadcast", { event: "lead-update" }, (payload) => {
-						const { leadId, run_status } = payload.payload as { leadId: string; run_status: string };
-						set((state) => {
-							if (state.leads[leadId]) {
-								state.leads[leadId].run_status = run_status as Lead["run_status"];
-								if (run_status === "failed") {
-									state.error[state.leads[leadId].place_id] = "Research failed";
-									delete state.loading[state.leads[leadId].place_id];
+					.channel(`leads-changes:${userId}`)
+					.on(
+						"postgres_changes",
+						{ event: "UPDATE", schema: "public", table: "leads" },
+						(payload) => {
+							const updated = payload.new as Lead;
+							set((state) => {
+								if (state.leads[updated.id]) {
+									Object.assign(state.leads[updated.id], updated);
 								}
-							}
-						});
-					})
+							});
+						},
+					)
 					.subscribe();
 			},
 

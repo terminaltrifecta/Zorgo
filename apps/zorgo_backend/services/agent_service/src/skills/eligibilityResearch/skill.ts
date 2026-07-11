@@ -79,7 +79,7 @@ const eligibilityResearch: SkillDefinition = {
 	skillName: "Eligibility Research",
 	description: "Researches a restaurant lead for franchise eligibility using Gemini + web search.",
 	version: 1,
-	channel: "tech",
+	channel: "dev_portal",
 	trigger: { request: true },
 
 	async onTrigger(context: SkillTriggerContext) {
@@ -99,12 +99,18 @@ const eligibilityResearch: SkillDefinition = {
 
 		console.log(`[ELIGIBILITY] ${existingLead?.metadata ? "Re-assessing" : "Starting research for"} ${place.name}`);
 
-		const { output } = await generateText({
+		// ponytail: two-pass — Gemini rejects tools + responseMimeType in the same request
+		const { text: researchText } = await generateText({
 			model: google("gemini-2.5-flash"),
 			tools: { web_search: google.tools.googleSearch({}) },
-			output: Output.object({ schema: FranchiseEligibilitySchema }),
 			stopWhen: stepCountIs(10),
 			prompt: buildPrompt(place, existingLead?.metadata ?? undefined),
+		});
+
+		const { output } = await generateText({
+			model: google("gemini-2.5-flash"),
+			output: Output.object({ schema: FranchiseEligibilitySchema }),
+			prompt: `Extract the structured research data from the following research report into the required schema.\n\n${researchText}`,
 		});
 
 		const score = computeScore(output.factors);

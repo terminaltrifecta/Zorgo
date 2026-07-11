@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { TrendingUp, ChevronRight } from "lucide-react";
 import dynamic from "next/dynamic";
 import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from "@headlessui/react";
 import supabase from "@/lib/supabase";
@@ -12,17 +12,11 @@ const PlacesAutocomplete = dynamic(
     () => import("./components/PlacesAutocomplete").then((m) => m.PlacesAutocomplete),
     { ssr: false }
 );
-import {
-    scoreToLabel,
-    toDisplaySections,
-    type DisplaySection,
-    type BaseTip,
-    type Lead,
-} from "@zorgo";
+import type { Lead } from "@zorgo";
 import { valueToColor } from "@zorgo/universal/utils/misc";
 import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
 
-type View = "search" | "result" | "table";
+type View = "search" | "table";
 
 type PortalUser = { user_id: string; portal_role: string };
 
@@ -78,74 +72,6 @@ function RepPill({
                 </ListboxOptions>
             </div>
         </Listbox>
-    );
-}
-
-// ─── Score Circle ────────────────────────────────────────────────────────────
-
-function ScoreCircle({ score }: { score: number }) {
-    const color = valueToColor(score);
-    const label = scoreToLabel(score);
-    return (
-        <div className="flex flex-col items-center gap-3">
-            <div
-                className="w-24 h-24 rounded-full flex items-center justify-center border-4 text-3xl font-bold text-white"
-                style={{ borderColor: color }}
-            >
-                <span style={{ color }}>{score}</span>
-            </div>
-            <span
-                className="text-sm font-semibold px-3 py-1 rounded-full border"
-                style={{ color, borderColor: color, backgroundColor: `${color}18` }}
-            >
-                {label}
-            </span>
-        </div>
-    );
-}
-
-// ─── Tip Card ────────────────────────────────────────────────────────────────
-
-function TipCard({ tip }: { tip: BaseTip }) {
-    const hasValue = tip.value != null;
-    return (
-        <div className="rounded-xl bg-darkerBg border border-white/10 p-4 flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-2">
-                <span className="text-white text-sm font-semibold leading-snug">{tip.title}</span>
-                {hasValue && (
-                    <span
-                        className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                        style={{
-                            color: valueToColor(tip.value!),
-                            backgroundColor: `${valueToColor(tip.value!)}20`,
-                        }}
-                    >
-                        {tip.value}
-                    </span>
-                )}
-            </div>
-            <p className="text-white/60 text-xs leading-relaxed">{tip.body}</p>
-        </div>
-    );
-}
-
-// ─── Section Card ─────────────────────────────────────────────────────────────
-
-function SectionCard({ section }: { section: DisplaySection }) {
-    const gridClass =
-        section.variant === "tips"
-            ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
-            : "flex flex-col gap-3";
-
-    return (
-        <div className="rounded-2xl bg-lighterBg border border-white/10 p-5 flex flex-col gap-4">
-            <h3 className="text-white font-semibold text-base">{section.title}</h3>
-            <div className={gridClass}>
-                {section.items.map((tip, i) => (
-                    <TipCard key={i} tip={tip} />
-                ))}
-            </div>
-        </div>
     );
 }
 
@@ -217,91 +143,6 @@ function SearchView({
                         ))
                     )}
                 </div>
-            </div>
-        </div>
-    );
-}
-
-// ─── Result View ──────────────────────────────────────────────────────────────
-
-function ResultView({
-    leadId,
-    onBack,
-}: {
-    leadId: string;
-    onBack: () => void;
-}) {
-    const lead = FranchiseSalesStore((s) => s.leads[leadId]);
-    const isLoading = lead?.run_status === 'queued' || lead?.run_status === 'processing';
-    const errorMsg = lead?.run_status === 'failed' ? 'Research failed — try again.' : null;
-
-    const backButton = (
-        <div className="flex items-center gap-3">
-            <button
-                onClick={onBack}
-                className="flex items-center gap-1.5 text-white/50 hover:text-white transition-colors text-sm"
-            >
-                <ArrowLeft className="w-4 h-4" />
-                Back
-            </button>
-        </div>
-    );
-
-    if (isLoading) {
-        return (
-            <div className="flex flex-col gap-8">
-                {backButton}
-                <p className="text-white/60 text-sm">
-                    Analyzing
-                    <span className="inline-flex gap-0.5 ml-1">
-                        {[0, 1, 2].map((i) => (
-                            <span
-                                key={i}
-                                className="w-1 h-1 rounded-full bg-white/60 animate-bounce"
-                                style={{ animationDelay: `${i * 150}ms` }}
-                            />
-                        ))}
-                    </span>
-                </p>
-            </div>
-        );
-    }
-
-    if (errorMsg) {
-        return (
-            <div className="flex flex-col gap-8">
-                {backButton}
-                <p className="text-red-400 text-sm">{errorMsg}</p>
-            </div>
-        );
-    }
-
-    if (!lead || !lead.metadata) {
-        return (
-            <div className="flex flex-col gap-8">
-                {backButton}
-                <p className="text-white/40 text-sm">No data available.</p>
-            </div>
-        );
-    }
-
-    const sections = toDisplaySections(lead.metadata);
-
-    return (
-        <div className="flex flex-col gap-8">
-            {backButton}
-
-            <div className="flex flex-col gap-1">
-                <h2 className="text-2xl font-semibold tracking-tight">{lead.name}</h2>
-                <p className="text-white/40 text-sm">{lead.address}</p>
-            </div>
-
-            {lead.score != null && <ScoreCircle score={lead.score} />}
-
-            <div className="flex flex-col gap-4">
-                {sections.map((section) => (
-                    <SectionCard key={section.id} section={section} />
-                ))}
             </div>
         </div>
     );
@@ -449,38 +290,49 @@ function TableView({
 
 function SalesPageInner() {
     const searchParams = useSearchParams();
+    const router = useRouter();
     const initialQuery = searchParams.get("q") ?? undefined;
 
     const [view, setView] = useState<View>("search");
-    const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+    const [toast, setToast] = useState<string | null>(null);
 
     useEffect(() => {
         FranchiseSalesStore.getState().initialize();
     }, []);
 
+    function showToast(name: string) {
+        setToast(name);
+        setTimeout(() => setToast(null), 5000);
+    }
+
     async function handleSelectResult({ placeId, name, address }: PlaceSelection) {
         const existing = FranchiseSalesStore.getState().findByPlaceId(placeId);
         if (existing) {
-            setSelectedLeadId(existing.id);
-            setView("result");
+            if (existing.run_status === "queued" || existing.run_status === "processing") {
+                showToast(existing.name);
+                return;
+            }
+            router.push(`/portal/sales/${existing.id}`);
             return;
         }
         try {
-            const leadId = await FranchiseSalesStore.getState().queueResearch(placeId, name, address);
-            setSelectedLeadId(leadId);
-            setView("result");
+            await FranchiseSalesStore.getState().queueResearch(placeId, name, address);
+            showToast(name);
         } catch {
             // error is in store
         }
     }
 
-    function handleBack() {
-        setView("search");
-        setSelectedLeadId(null);
-    }
-
     return (
         <div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6">
+            {toast && (
+                <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-1 rounded-xl bg-white/10 border border-white/20 backdrop-blur-sm px-4 py-3 shadow-lg max-w-xs animate-in slide-in-from-bottom-2 fade-in duration-200">
+                    <span className="text-white text-sm font-semibold leading-snug">Research started</span>
+                    <span className="text-white/60 text-xs leading-snug">
+                        Research for <strong className="text-white/80">{toast}</strong> has begun — we&apos;ll notify you when it&apos;s done.
+                    </span>
+                </div>
+            )}
             {view === "search" && (
                 <SearchView
                     onSelectResult={handleSelectResult}
@@ -488,20 +340,10 @@ function SalesPageInner() {
                     initialQuery={initialQuery}
                 />
             )}
-
-            {view === "result" && selectedLeadId && (
-                <ResultView
-                    leadId={selectedLeadId}
-                    onBack={handleBack}
-                />
-            )}
             {view === "table" && (
                 <TableView
-                    onBack={handleBack}
-                    onSelect={(leadId) => {
-                        setSelectedLeadId(leadId);
-                        setView("result");
-                    }}
+                    onBack={() => setView("search")}
+                    onSelect={(leadId) => router.push(`/portal/sales/${leadId}`)}
                 />
             )}
         </div>

@@ -33,7 +33,7 @@ export function startRequestWorker() {
 				supabase,
 				franchiseId: 0, // ponytail: not franchise-scoped; skill reads leadId from payload
 				skillConfig: {},
-				invokedBy: { type: "request", payload, userId },
+				invokedBy: { type: "request", payload: { ...payload, leadId }, userId },
 			};
 
 			try {
@@ -45,9 +45,9 @@ export function startRequestWorker() {
 			} catch (err) {
 				console.error(`[REQUEST_WORKER] Skill "${skillId}" failed for lead ${leadId}:`, err);
 				await supabase.from("leads").update({ run_status: "failed" }).eq("id", leadId);
-				await supabase.channel(`agent-user:${userId}`)
-					.send({ type: "broadcast", event: "lead-update", payload: { leadId, run_status: "failed" } })
-					.catch(() => {});
+				const errCh = supabase.channel(`agent-user:${userId}`);
+				await errCh.httpSend("lead-update", { leadId, run_status: "failed" }).catch(() => {});
+				supabase.removeChannel(errCh);
 			}
 		},
 		{ connection, concurrency: 5 },
