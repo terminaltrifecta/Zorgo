@@ -11,7 +11,7 @@
 		"build": "tsup && tsx scripts/obfuscate.ts",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
-		"test:scaffold": "tsup && rm -f /tmp/terminaltrifecta-next-*.tgz && pnpm pack --pack-destination /tmp && rm -rf /tmp/scaffold-test && node dist/cli.js /tmp/scaffold-test test-app && cd /tmp/scaffold-test && pnpm pkg set \"dependencies.@terminaltrifecta/next=file:$(ls /tmp/terminaltrifecta-next-*.tgz)\" && pnpm i",
+		"test:scaffold": "tsup && tsx scripts/test-scaffold.ts",
 		"init-env": "tsx scripts/init-env.ts"
 	},
 	"publishConfig": {
