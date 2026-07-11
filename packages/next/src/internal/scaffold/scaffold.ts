@@ -11,6 +11,7 @@ import generateLayout from "./templates/tree/app/layout.tsx.gen";
 import generateIcon from "./templates/tree/app/icon.tsx.gen";
 import generateTermsPage from "./templates/tree/app/terms/page.tsx.gen";
 import generatePrivacyPage from "./templates/tree/app/privacy/page.tsx.gen";
+import generateEnvFile from "./templates/tree/.env.gen";
 
 // static + generated files live side by side under templates/tree, mirroring
 // the scaffolded project's own layout; "templates/" itself only exists so
@@ -29,6 +30,7 @@ const GENERATED_FILES: {
 		{ path: "app/icon.tsx", generate: generateIcon },
 		{ path: "app/terms/page.tsx", generate: generateTermsPage },
 		{ path: "app/privacy/page.tsx", generate: generatePrivacyPage },
+		{ path: ".env", generate: generateEnvFile },
 	];
 
 export default async function scaffold(

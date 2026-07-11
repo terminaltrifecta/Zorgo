@@ -6,4 +6,5 @@ export interface ScaffoldOptions {
 	backgroundColor?: string;
 	includeTermsPage: boolean;
 	includePrivacyPage: boolean;
+	stripeSecretKey?: string;
 }

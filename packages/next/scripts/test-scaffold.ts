@@ -25,7 +25,7 @@ const tarball = readdirSync(TMP).find(
 );
 if (!tarball) throw new Error("pnpm pack did not produce a tarball");
 
-execFileSync("node", [join("dist", "cli.js"), SCAFFOLD_DIR, "test-app"], {
+execFileSync("node", [join("dist", "cli.js"), SCAFFOLD_DIR], {
 	stdio: "inherit",
 });
 
