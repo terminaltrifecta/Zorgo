@@ -9,6 +9,8 @@ import generateWranglerConfig from "./templates/tree/wrangler.jsonc.gen";
 import generateGlobalsCss from "./templates/tree/app/globals.css.gen";
 import generateLayout from "./templates/tree/app/layout.tsx.gen";
 import generateIcon from "./templates/tree/app/icon.tsx.gen";
+import generateTermsPage from "./templates/tree/app/terms/page.tsx.gen";
+import generatePrivacyPage from "./templates/tree/app/privacy/page.tsx.gen";
 
 // static + generated files live side by side under templates/tree, mirroring
 // the scaffolded project's own layout; "templates/" itself only exists so
@@ -18,13 +20,15 @@ const TREE_DIR = join(__dirname, "tree");
 // dynamic files, keyed by their output path relative to the target directory
 const GENERATED_FILES: {
 	path: string;
-	generate: (opts: ScaffoldOptions) => string
+	generate: (opts: ScaffoldOptions) => string | undefined
 }[] = [
 		{ path: "package.json", generate: generatePackageJson },
 		{ path: "wrangler.jsonc", generate: generateWranglerConfig },
 		{ path: "app/globals.css", generate: generateGlobalsCss },
 		{ path: "app/layout.tsx", generate: generateLayout },
 		{ path: "app/icon.tsx", generate: generateIcon },
+		{ path: "app/terms/page.tsx", generate: generateTermsPage },
+		{ path: "app/privacy/page.tsx", generate: generatePrivacyPage },
 	];
 
 export default async function scaffold(
@@ -44,6 +48,9 @@ export default async function scaffold(
 	}
 
 	for (const file of GENERATED_FILES) {
-		writeGeneratedFile(targetDir, file.path, file.generate(opts));
+		const content = file.generate(opts);
+		if (content !== undefined) {
+			writeGeneratedFile(targetDir, file.path, content);
+		}
 	}
 }

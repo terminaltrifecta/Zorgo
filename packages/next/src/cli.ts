@@ -1,3 +1,4 @@
+import { ScaffoldOptions } from "./internal/scaffold/types";
 import scaffold from "./internal/scaffold/scaffold";
 
 const [targetDir, name] = process.argv.slice(2);
@@ -7,6 +8,11 @@ if (!targetDir || !name) {
 	process.exit(1);
 }
 
-scaffold(targetDir, { projectName: name }).then(() => {
+// should be taken from cli args
+scaffold(targetDir, {
+	projectName: name,
+	includeTermsPage: true,
+	includePrivacyPage: true,
+}).then(() => {
 	console.log(`Scaffolded ${name} into ${targetDir}`);
 });
