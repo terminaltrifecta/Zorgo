@@ -57,5 +57,8 @@
 			"require": "./dist/cli.js"
 		},
 		"./package.json": "./package.json"
+	},
+	"dependencies": {
+		"prompts": "^2.4.2"
 	}
 }

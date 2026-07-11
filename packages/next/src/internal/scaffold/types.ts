@@ -7,4 +7,5 @@ export interface ScaffoldOptions {
 	includeTermsPage: boolean;
 	includePrivacyPage: boolean;
 	stripeSecretKey?: string;
+	websiteSecretKey?: string;
 }

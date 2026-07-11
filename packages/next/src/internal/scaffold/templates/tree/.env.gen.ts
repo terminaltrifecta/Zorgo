@@ -1,6 +1,12 @@
-import type { ScaffoldOptions } from "../../types";
+import type { ScaffoldOptions } from "../types";
 
 export default function generateEnvFile(opts: ScaffoldOptions): string | undefined {
-	if (!opts.stripeSecretKey) return undefined;
-	return `STRIPE_SECRET_KEY=${opts.stripeSecretKey}\n`;
+	let content = "";
+	if (opts.stripeSecretKey) {
+		content += `STRIPE_SECRET_KEY=${opts.stripeSecretKey}\n`;
+	}
+	if (opts.websiteSecretKey) {
+		content += `WEBSITE_SECRET_KEY=${opts.websiteSecretKey}\n`;
+	}
+	return content;
 }
