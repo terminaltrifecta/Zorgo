@@ -142,6 +142,25 @@ authRoutes.post("/site-token", async (c) => {
 	return c.json({ token });
 });
 
+// tells if a token is valid. for project gen
+authRoutes.post("/validate-stripe-key", async (c) => {
+	let body: { publishableKey?: string };
+	try {
+		body = await c.req.json();
+	} catch {
+		return c.json({ error: "Invalid JSON" }, 400);
+	}
+
+	if (!body.publishableKey?.startsWith("pk_")) return c.json({ valid: false });
+
+	const stripeRes = await fetch("https://api.stripe.com/v1/tokens", {
+		method: "POST",
+		headers: { Authorization: `Bearer ${body.publishableKey}` },
+	});
+
+	return c.json({ valid: stripeRes.status !== 401 });
+});
+
 authRoutes.post("/device-token", async (c) => {
 	let body: { androidId?: string; deviceSecret?: string };
 	try {
