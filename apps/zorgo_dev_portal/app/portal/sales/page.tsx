@@ -1,421 +1,501 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { ArrowLeft, TrendingUp, ChevronRight } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
+import {
+    useReactTable,
+    getCoreRowModel,
+    getSortedRowModel,
+    getFilteredRowModel,
+    createColumnHelper,
+    flexRender,
+    type SortingState,
+    type ColumnFiltersState,
+    type RowSelectionState,
+} from "@tanstack/react-table";
+import { StatsUpSquare, WarningTriangle, RefreshDouble, Trash, Check } from "iconoir-react";
+import { apiFetch } from "@zorgo/universal/utils/api";
+import { Page } from "@/components/Page";
+import { PageHeader } from "@/components/PageHeader";
+import { FilterBar } from "@/components/filter";
+import { SlideOver } from "@/components/SlideOver";
+import { useFilterStore } from "@/store/FilterStore";
+import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
+import { PIPELINE_STAGES, type Lead, type PipelineStage } from "@zorgo";
+import { valueToColor } from "@zorgo/universal/utils/misc";
+import { EditableCell } from "./components/EditableCell";
+import { LeadPanel } from "./components/LeadPanel";
 import type { PlaceSelection } from "./components/PlacesAutocomplete";
 
 const PlacesAutocomplete = dynamic(
     () => import("./components/PlacesAutocomplete").then((m) => m.PlacesAutocomplete),
     { ssr: false }
 );
-import {
-    scoreToLabel,
-    toDisplaySections,
-    type DisplaySection,
-    type BaseTip,
-} from "@zorgo";
-import { valueToColor } from "@zorgo/universal/utils/misc";
-import FranchiseSalesStore, { type SalesRecord } from "@zorgo/universal/store/FranchiseSalesStore";
 
-import { usePagination } from "@/components/Paginator";
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-type View = "search" | "result" | "table";
+type PortalUser = { user_id: string; portal_role: string; name: string | null; email: string | null; avatar_url: string | null };
 
-// ─── Score Circle ────────────────────────────────────────────────────────────
+// ─── Constants ────────────────────────────────────────────────────────────────
 
-function ScoreCircle({ score }: { score: number }) {
-    const color = valueToColor(score);
-    const label = scoreToLabel(score);
-    return (
-        <div className="flex flex-col items-center gap-3">
-            <div
-                className="w-24 h-24 rounded-full flex items-center justify-center border-4 text-3xl font-bold text-white"
-                style={{ borderColor: color }}
-            >
-                <span style={{ color }}>{score}</span>
-            </div>
+const STAGE_COLORS: Record<PipelineStage, string> = {
+    new: "#94a3b8",
+    contacted: "#60a5fa",
+    demoing: "#f59e0b",
+    won: "#4ade80",
+    lost: "#f87171",
+};
+
+const stageOptions = PIPELINE_STAGES.map((s) => ({
+    value: s,
+    label: s[0].toUpperCase() + s.slice(1),
+    color: STAGE_COLORS[s],
+}));
+
+const RUN_STATUS_ORDER: Record<string, number> = {
+    failed: 0,
+    queued: 1,
+    processing: 2,
+    completed: 3,
+};
+
+// ─── Column helper ────────────────────────────────────────────────────────────
+
+const columnHelper = createColumnHelper<Lead>();
+
+// ─── Run status indicator ─────────────────────────────────────────────────────
+
+function RunStatusIcon({ status }: { status: Lead["run_status"] }) {
+    if (status === "failed") {
+        return <WarningTriangle className="w-4 h-4 text-red-400 shrink-0" />;
+    }
+    if (status === "queued") {
+        return (
             <span
-                className="text-sm font-semibold px-3 py-1 rounded-full border"
-                style={{ color, borderColor: color, backgroundColor: `${color}18` }}
-            >
-                {label}
-            </span>
-        </div>
-    );
-}
-
-// ─── Tip Card ────────────────────────────────────────────────────────────────
-
-function TipCard({ tip }: { tip: BaseTip }) {
-    const hasValue = tip.value != null;
-    return (
-        <div className="rounded-xl bg-darkerBg border border-white/10 p-4 flex flex-col gap-2">
-            <div className="flex items-start justify-between gap-2">
-                <span className="text-white text-sm font-semibold leading-snug">{tip.title}</span>
-                {hasValue && (
-                    <span
-                        className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                        style={{
-                            color: valueToColor(tip.value!),
-                            backgroundColor: `${valueToColor(tip.value!)}20`,
-                        }}
-                    >
-                        {tip.value}
-                    </span>
-                )}
-            </div>
-            <p className="text-white/60 text-xs leading-relaxed">{tip.body}</p>
-        </div>
-    );
-}
-
-// ─── Section Card ─────────────────────────────────────────────────────────────
-
-function SectionCard({ section }: { section: DisplaySection }) {
-    const gridClass =
-        section.variant === "tips"
-            ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
-            : "flex flex-col gap-3";
-
-    return (
-        <div className="rounded-2xl bg-lighterBg border border-white/10 p-5 flex flex-col gap-4">
-            <h3 className="text-white font-semibold text-base">{section.title}</h3>
-            <div className={gridClass}>
-                {section.items.map((tip, i) => (
-                    <TipCard key={i} tip={tip} />
-                ))}
-            </div>
-        </div>
-    );
-}
-
-// ─── Search View ─────────────────────────────────────────────────────────────
-
-function SearchView({
-    onSelectResult,
-    onTableView,
-    initialQuery,
-}: {
-    onSelectResult: (selection: PlaceSelection) => void;
-    onTableView: () => void;
-    initialQuery?: string;
-}) {
-    const records = FranchiseSalesStore((s) => s.records);
-    const recentList: SalesRecord[] = Object.values(records);
-
-    return (
-        <div className="flex flex-col gap-6">
-            <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-3">
-                    <TrendingUp className="w-7 h-7 text-white/60" />
-                    <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">Sales</h1>
-                </div>
-                <p className="text-white/50 text-sm">Find a restaurant to assess franchise eligibility.</p>
-            </div>
-
-            <PlacesAutocomplete onSelect={onSelectResult} initialValue={initialQuery} />
-
-            {/* Recent */}
-            <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                    <span className="text-white/60 text-sm font-medium">Recent</span>
-                    <button
-                        onClick={onTableView}
-                        className="text-xs font-semibold px-3 py-1.5 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors"
-                    >
-                        Table View
-                    </button>
-                </div>
-                <div className="flex flex-col gap-2">
-                    {recentList.length === 0 ? (
-                        <p className="text-white/40 text-sm px-1">No recent searches.</p>
-                    ) : (
-                        recentList.map((r) => (
-                            <button
-                                key={r.place_id}
-                                onClick={() => onSelectResult({ placeId: r.place_id, name: r.name, address: r.address })}
-                                className="w-full flex items-center justify-between rounded-xl bg-lighterBg border border-white/10 px-4 py-3.5 hover:border-white/30 transition-colors group"
-                            >
-                                <div className="flex flex-col items-start gap-0.5">
-                                    <span className="text-white text-sm font-medium">{r.name}</span>
-                                    {r.owner?.name && r.owner.name !== r.name && (
-                                        <span className="text-white/40 text-xs">{r.owner.name}</span>
-                                    )}
-                                </div>
-                                <div className="flex items-center gap-2 flex-shrink-0">
-                                    <span
-                                        className="text-xs font-bold"
-                                        style={{ color: valueToColor(r.score) }}
-                                    >
-                                        {r.score}
-                                    </span>
-                                    <ChevronRight className="w-4 h-4 text-white/30 group-hover:text-white/60 transition-colors" />
-                                </div>
-                            </button>
-                        ))
-                    )}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-// ─── Result View ──────────────────────────────────────────────────────────────
-
-function ResultView({
-    placeId,
-    onBack,
-}: {
-    placeId: string;
-    onBack: () => void;
-}) {
-    const records = FranchiseSalesStore((s) => s.records);
-    const isLoading = FranchiseSalesStore((s) => s.loading[placeId] ?? false);
-    const errorMsg = FranchiseSalesStore((s) => s.error[placeId] ?? null);
-    const result = records[placeId];
-
-    const backButton = (
-        <div className="flex items-center gap-3">
-            <button
-                onClick={onBack}
-                className="flex items-center gap-1.5 text-white/50 hover:text-white transition-colors text-sm"
-            >
-                <ArrowLeft className="w-4 h-4" />
-                Back
-            </button>
-        </div>
-    );
-
-    if (isLoading) {
-        return (
-            <div className="flex flex-col gap-8">
-                {backButton}
-                <p className="text-white/60 text-sm">
-                    Analyzing
-                    <span className="inline-flex gap-0.5 ml-1">
-                        {[0, 1, 2].map((i) => (
-                            <span
-                                key={i}
-                                className="w-1 h-1 rounded-full bg-white/60 animate-bounce"
-                                style={{ animationDelay: `${i * 150}ms` }}
-                            />
-                        ))}
-                    </span>
-                </p>
-            </div>
+                className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white/40 animate-spin shrink-0"
+                style={{ animationDuration: "1.5s" }}
+            />
         );
     }
-
-    if (errorMsg) {
+    if (status === "processing") {
         return (
-            <div className="flex flex-col gap-8">
-                {backButton}
-                <p className="text-red-400 text-sm">{errorMsg}</p>
-            </div>
+            <span className="w-4 h-4 rounded-full border-2 border-blue-400/40 border-t-blue-400 animate-spin shrink-0" />
         );
     }
+    return null;
+}
 
-    if (!result) {
-        return (
-            <div className="flex flex-col gap-8">
-                {backButton}
-                <p className="text-white/40 text-sm">No data available.</p>
-            </div>
-        );
-    }
+// ─── Checkbox ─────────────────────────────────────────────────────────────────
 
-    const sections = toDisplaySections(result);
-
+function Checkbox({ checked, indeterminate, onToggle }: { checked: boolean; indeterminate?: boolean; onToggle: () => void }) {
     return (
-        <div className="flex flex-col gap-8">
-            {backButton}
-
-            <div className="flex flex-col gap-1">
-                <h2 className="text-2xl font-semibold tracking-tight">{result.name}</h2>
-                <p className="text-white/40 text-sm">{result.address}</p>
-            </div>
-
-            <ScoreCircle score={result.score} />
-
-            <div className="flex flex-col gap-4">
-                {sections.map((section) => (
-                    <SectionCard key={section.id} section={section} />
-                ))}
-            </div>
-        </div>
+        <button
+            onClick={(e) => { e.stopPropagation(); onToggle(); }}
+            className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-colors ${
+                checked ? "bg-white border-white" : indeterminate ? "bg-white/30 border-white/50" : "border-white/20 hover:border-white/50"
+            }`}
+        >
+            {checked && <Check className="w-2.5 h-2.5 text-black" />}
+            {!checked && indeterminate && <span className="w-2 h-px bg-black rounded-full" />}
+        </button>
     );
 }
 
-// ─── Table View ───────────────────────────────────────────────────────────────
+// ─── Action button ────────────────────────────────────────────────────────────
 
-function TableView({
-    onBack,
-    onSelect,
-}: {
-    onBack: () => void;
-    onSelect: (placeId: string) => void;
-}) {
-    const records = FranchiseSalesStore((s) => s.records);
-    const recordsLoading = FranchiseSalesStore((s) => s.recordsLoading);
-    const sorted = Object.values(records).sort(
-        (a, b) => new Date(b.fetched_at).getTime() - new Date(a.fetched_at).getTime()
-    );
-    const { page, setPage, pages, visible } = usePagination<SalesRecord>(sorted, 30);
-
+function ActionBtn({ icon: Icon, label, onClick }: { icon: React.ElementType; label: string; onClick: (e: React.MouseEvent) => void }) {
     return (
-        <div className="flex flex-col gap-8">
-            <div className="flex items-center justify-between">
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-3">
-                        <TrendingUp className="w-7 h-7 text-white/60" />
-                        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">Sales</h1>
-                    </div>
-                </div>
-                <button
-                    onClick={onBack}
-                    className="text-xs font-semibold px-3 py-1.5 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors"
-                >
-                    ← Search
-                </button>
-            </div>
-
-            {recordsLoading ? (
-                <p className="text-white/40 text-sm">Loading records…</p>
-            ) : (
-                <>
-                    <div className="rounded-2xl bg-lighterBg border border-white/10 overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-white/10">
-                                    <th className="text-left text-white/40 font-medium px-5 py-3.5">Restaurant</th>
-                                    <th className="text-right text-white/40 font-medium px-5 py-3.5">Score</th>
-                                    <th className="text-right text-white/40 font-medium px-5 py-3.5 hidden md:table-cell">Date</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {visible.map((r, i) => (
-                                    <tr
-                                        key={r.place_id}
-                                        onClick={() => onSelect(r.place_id)}
-                                        className={`cursor-pointer hover:bg-white/5 transition-colors ${i !== visible.length - 1 ? "border-b border-white/10" : ""}`}
-                                    >
-                                        <td className="px-5 py-4">
-                                            <div className="flex flex-col gap-0.5">
-                                                <span className="text-white font-medium">
-                                                    {r.name || <span className="text-white/30">—</span>}
-                                                </span>
-                                                {r.owner?.name && r.owner.name !== r.name && (
-                                                    <span className="text-white/40 text-xs">{r.owner.name}</span>
-                                                )}
-                                            </div>
-                                        </td>
-                                        <td className="px-5 py-4 text-right">
-                                            <span
-                                                className="font-bold"
-                                                style={{ color: valueToColor(r.score) }}
-                                            >
-                                                {r.score}
-                                            </span>
-                                        </td>
-                                        <td className="px-5 py-4 text-right text-white/40 hidden md:table-cell">
-                                            {new Date(r.fetched_at).toLocaleDateString("en-US", {
-                                                month: "short",
-                                                day: "numeric",
-                                                year: "numeric",
-                                            })}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {pages > 1 && (
-                        <div className="flex items-center justify-between text-white/50 text-sm px-1">
-                            <button
-                                onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                                disabled={page === 1}
-                                className="disabled:opacity-30 hover:text-white transition-colors"
-                            >
-                                ←
-                            </button>
-                            <span>Page {page} of {pages}</span>
-                            <button
-                                onClick={() => setPage((p) => Math.min(p + 1, pages))}
-                                disabled={page === pages}
-                                className="disabled:opacity-30 hover:text-white transition-colors"
-                            >
-                                →
-                            </button>
-                        </div>
-                    )}
-                </>
-            )}
-        </div>
+        <button
+            title={label}
+            onClick={onClick}
+            className="flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+        >
+            <Icon className="w-3 h-3" />
+        </button>
     );
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-function SalesPageInner() {
-    const searchParams = useSearchParams();
-    const initialQuery = searchParams.get("q") ?? undefined;
+export default function SalesPage() {
+    const leads = FranchiseSalesStore((s) => s.leads);
+    const recordsLoading = FranchiseSalesStore((s) => s.recordsLoading);
+    const total = FranchiseSalesStore((s) => s.total);
+    const page = FranchiseSalesStore((s) => s.page);
+    const pageSize = FranchiseSalesStore((s) => s.pageSize);
+    const pages = Math.ceil(total / pageSize);
 
-    const [view, setView] = useState<View>("search");
-    const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+    const values = useFilterStore((s) => s.values);
+
+    const [portalUsers, setPortalUsers] = useState<PortalUser[]>([]);
+    const [selectedPlace, setSelectedPlace] = useState<PlaceSelection | null>(null);
+    const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+    const [sorting, setSorting] = useState<SortingState>([]);
+    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+
+    const leadList = useMemo(() => Object.values(leads), [leads]);
+
+    const repOptions = useMemo(
+        () => portalUsers.map((u) => ({
+            value: u.user_id,
+            label: u.name ?? u.email ?? u.user_id.slice(0, 8),
+            avatarUrl: u.avatar_url,
+            sublabel: u.portal_role,
+        })),
+        [portalUsers]
+    );
+
+    const columnFilters = useMemo<ColumnFiltersState>(() => {
+        const filters: ColumnFiltersState = [];
+        if (values.pipeline_stage) filters.push({ id: "pipeline_stage", value: values.pipeline_stage });
+        if (values.assigned_rep) filters.push({ id: "assigned_rep", value: values.assigned_rep });
+        return filters;
+    }, [values.pipeline_stage, values.assigned_rep]);
 
     useEffect(() => {
         FranchiseSalesStore.getState().initialize();
     }, []);
 
-    function handleSelectResult({ placeId, name, address }: PlaceSelection) {
-        setSelectedPlaceId(placeId);
-        setView("result");
-        FranchiseSalesStore.getState().assess(placeId, name, address);
-    }
+    useEffect(() => {
+        apiFetch("/portal/users")
+            .then((r) => r.json())
+            .then((data: PortalUser[]) => { if (data) setPortalUsers(data); })
+            .catch(console.error);
+    }, []);
 
-    function handleBack() {
-        setView("search");
-        setSelectedPlaceId(null);
-    }
+    // ─── Actions ───────────────────────────────────────────────────────────────
 
-    function handleTableSelect(placeId: string) {
-        setSelectedPlaceId(placeId);
-        setView("result");
-    }
+    const ACTIONS = [
+        {
+            key: "rerun",
+            label: "Re-run",
+            icon: RefreshDouble,
+            handler: async (ids: string[]) => {
+                for (const id of ids) {
+                    const lead = FranchiseSalesStore.getState().leads[id];
+                    if (lead) await FranchiseSalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address);
+                }
+            },
+        },
+        {
+            key: "delete",
+            label: "Delete",
+            icon: Trash,
+            noBulk: true,
+            handler: async (_ids: string[]) => {
+                // TODO: wire delete API
+            },
+        },
+    ];
 
-    return (
-        <div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6">
-            {view === "search" && (
-                <SearchView
-                    onSelectResult={handleSelectResult}
-                    onTableView={() => setView("table")}
-                    initialQuery={initialQuery}
+    // ─── Place actions ─────────────────────────────────────────────────────────
+
+    const PLACE_ACTIONS = [
+        {
+            key: "research",
+            label: "Research",
+            handler: async (place: PlaceSelection) => {
+                await FranchiseSalesStore.getState().queueResearch(place.placeId, place.name, place.address);
+                setSelectedPlace(null);
+            },
+        },
+    ];
+
+    // ─── Columns ───────────────────────────────────────────────────────────────
+
+    const columns = useMemo(() => [
+        columnHelper.display({
+            id: "select",
+            header: ({ table }) => (
+                <Checkbox
+                    checked={table.getIsAllRowsSelected()}
+                    indeterminate={table.getIsSomeRowsSelected()}
+                    onToggle={() => table.toggleAllRowsSelected()}
                 />
-            )}
+            ),
+            cell: ({ row }) => (
+                <Checkbox
+                    checked={row.getIsSelected()}
+                    onToggle={() => row.toggleSelected()}
+                />
+            ),
+        }),
+        columnHelper.accessor("name", {
+            header: "Restaurant",
+            sortingFn: (a, b) => {
+                const sa = RUN_STATUS_ORDER[a.original.run_status ?? "completed"] ?? 3;
+                const sb = RUN_STATUS_ORDER[b.original.run_status ?? "completed"] ?? 3;
+                if (sa !== sb) return sa - sb;
+                return a.original.name.localeCompare(b.original.name);
+            },
+            filterFn: (row, _id, filterValue: string) =>
+                row.original.name.toLowerCase().includes(filterValue.toLowerCase()),
+            cell: ({ row }) => {
+                const lead = row.original;
+                return (
+                    <div className="flex items-center gap-2">
+                        <RunStatusIcon status={lead.run_status} />
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                            <span className="text-white font-medium truncate">{lead.name}</span>
+                            {lead.metadata?.owner?.name && lead.metadata.owner.name !== lead.name && (
+                                <span className="text-white/40 text-xs truncate">{lead.metadata.owner.name}</span>
+                            )}
+                        </div>
+                    </div>
+                );
+            },
+        }),
+        columnHelper.accessor("score", {
+            header: "Score",
+            cell: ({ row }) => {
+                const score = row.original.score;
+                if (score == null) return <span className="text-white/30">—</span>;
+                const color = valueToColor(score);
+                return (
+                    <div
+                        className="px-2 py-0.5 rounded text-center"
+                        style={{
+                            background: `linear-gradient(to right, ${color}15 ${score}%, transparent ${score}%)`,
+                        }}
+                    >
+                        <span className="font-bold tabular-nums" style={{ color }}>{score}</span>
+                    </div>
+                );
+            },
+        }),
+        columnHelper.accessor("pipeline_stage", {
+            header: "Stage",
+            filterFn: (row, _id, filterValue: string) => row.original.pipeline_stage === filterValue,
+            cell: ({ row }) => (
+                <EditableCell
+                    leadId={row.original.id}
+                    field="pipeline_stage"
+                    value={row.original.pipeline_stage}
+                    editor="listbox"
+                    options={stageOptions}
+                />
+            ),
+        }),
+        columnHelper.accessor("assigned_rep", {
+            header: "Rep",
+            filterFn: (row, _id, filterValue: string) => row.original.assigned_rep === filterValue,
+            cell: ({ row }) => (
+                <EditableCell
+                    leadId={row.original.id}
+                    field="assigned_rep"
+                    value={row.original.assigned_rep}
+                    editor="listbox"
+                    options={repOptions}
+                />
+            ),
+        }),
+        columnHelper.accessor("created_at", {
+            header: "Added",
+            cell: ({ getValue }) => (
+                <span className="text-white/40 tabular-nums text-xs">
+                    {new Date(getValue()).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                </span>
+            ),
+        }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    ], [repOptions]);
 
-            {view === "result" && selectedPlaceId && (
-                <ResultView
-                    placeId={selectedPlaceId}
-                    onBack={handleBack}
-                />
-            )}
-            {view === "table" && (
-                <TableView
-                    onBack={handleBack}
-                    onSelect={handleTableSelect}
-                />
-            )}
-        </div>
+    const table = useReactTable({
+        data: leadList,
+        columns,
+        state: {
+            sorting,
+            columnFilters,
+            globalFilter: values.search ?? "",
+            rowSelection,
+        },
+        onSortingChange: setSorting,
+        onRowSelectionChange: setRowSelection,
+        getCoreRowModel: getCoreRowModel(),
+        getSortedRowModel: getSortedRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+        globalFilterFn: (row, _columnId, filterValue: string) =>
+            row.original.name.toLowerCase().includes(filterValue.toLowerCase()),
+    });
+
+    const selectedRows = table.getSelectedRowModel().rows;
+    const selectedIds = selectedRows.map((r) => r.original.id);
+    const bulkVisible = selectedIds.length > 0;
+
+    const handleRowAction = useCallback(
+        async (action: (typeof ACTIONS)[number], ids: string[], e: React.MouseEvent) => {
+            e.stopPropagation();
+            await action.handler(ids);
+        },
+        []
     );
-}
 
-export default function SalesPage() {
     return (
-        <Suspense>
-            <SalesPageInner />
-        </Suspense>
+        <Page>
+            <PageHeader
+                title="Sales"
+                description="Franchise eligibility research and pipeline."
+                icon={<StatsUpSquare className="h-8 w-8 sm:h-10 sm:w-10" />}
+            />
+
+            <FilterBar
+                axes={["pipeline_stage", "assigned_rep", "search"]}
+                axisOverrides={{ assigned_rep: { options: portalUsers.map((u) => ({ value: u.user_id, label: u.name ?? u.email ?? u.user_id.slice(0, 8) })) } }}
+            />
+
+            {/* Place search + action strip */}
+            <div className="flex flex-col gap-2">
+                <PlacesAutocomplete onSelect={setSelectedPlace} />
+                {selectedPlace && (
+                    <div className="flex items-center gap-2 px-1">
+                        <span className="text-sm text-white/60 truncate flex-1">{selectedPlace.name}</span>
+                        {PLACE_ACTIONS.map((action) => (
+                            <button
+                                key={action.key}
+                                onClick={() => action.handler(selectedPlace)}
+                                className="flex items-center px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors"
+                            >
+                                {action.label}
+                            </button>
+                        ))}
+                        <button
+                            onClick={() => setSelectedPlace(null)}
+                            className="text-xs text-white/40 hover:text-white transition-colors px-1"
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {/* Table */}
+            <div className="rounded-2xl border border-faintWhite bg-lighterBg overflow-hidden">
+                {recordsLoading && <p className="p-6 text-sm text-white/40">Loading…</p>}
+                {!recordsLoading && leadList.length === 0 && (
+                    <p className="p-6 text-sm text-white/40">No leads yet. Search for a restaurant above.</p>
+                )}
+                {!recordsLoading && leadList.length > 0 && (
+                    <table className="w-full text-sm">
+                        <thead>
+                            {table.getHeaderGroups().map((hg) => (
+                                <tr key={hg.id} className="border-b border-faintWhite">
+                                    {hg.headers.map((header) => (
+                                        <th
+                                            key={header.id}
+                                            onClick={header.column.getToggleSortingHandler()}
+                                            className={`text-left text-white/40 font-medium px-5 py-3.5 cursor-pointer select-none${header.column.id === "created_at" ? " hidden md:table-cell" : ""}`}
+                                        >
+                                            {header.isPlaceholder ? null : (
+                                                <span className="flex items-center gap-1">
+                                                    {flexRender(header.column.columnDef.header, header.getContext())}
+                                                    {header.column.getIsSorted() === "asc" && " ↑"}
+                                                    {header.column.getIsSorted() === "desc" && " ↓"}
+                                                </span>
+                                            )}
+                                        </th>
+                                    ))}
+                                    <th className="w-16" />
+                                </tr>
+                            ))}
+                        </thead>
+                        <tbody className="divide-y divide-faintWhite">
+                            {table.getRowModel().rows.map((row) => (
+                                <tr
+                                    key={row.id}
+                                    onClick={() => setSelectedLeadId(row.original.id)}
+                                    className="group cursor-pointer hover:bg-white/[0.03] transition-colors"
+                                >
+                                    {row.getVisibleCells().map((cell) => {
+                                        const isDate = cell.column.id === "created_at";
+                                        return (
+                                            <td
+                                                key={cell.id}
+                                                className={`px-5 py-3.5 ${isDate ? "hidden md:table-cell" : ""}`}
+                                                onClick={
+                                                    cell.column.id === "select" ||
+                                                    cell.column.id === "pipeline_stage" ||
+                                                    cell.column.id === "assigned_rep"
+                                                        ? (e) => e.stopPropagation()
+                                                        : undefined
+                                                }
+                                            >
+                                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                            </td>
+                                        );
+                                    })}
+                                    {/* Row hover actions */}
+                                    <td className="px-2 py-3.5">
+                                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            {ACTIONS.map((action) => (
+                                                <ActionBtn
+                                                    key={action.key}
+                                                    icon={action.icon}
+                                                    label={action.label}
+                                                    onClick={(e) => handleRowAction(action, [row.original.id], e)}
+                                                />
+                                            ))}
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </div>
+
+            {/* Pagination */}
+            {pages > 1 && (
+                <div className="flex items-center justify-between text-white/50 text-sm px-1">
+                    <button
+                        onClick={() => FranchiseSalesStore.getState().initialize(page - 1)}
+                        disabled={page === 1}
+                        className="disabled:opacity-30 hover:text-white transition-colors"
+                    >
+                        ←
+                    </button>
+                    <span>Page {page} of {pages}</span>
+                    <button
+                        onClick={() => FranchiseSalesStore.getState().initialize(page + 1)}
+                        disabled={page === pages}
+                        className="disabled:opacity-30 hover:text-white transition-colors"
+                    >
+                        →
+                    </button>
+                </div>
+            )}
+
+            {/* Bulk bar */}
+            <div
+                className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-2xl border border-white/20 bg-darkerBg px-4 py-3 shadow-xl transition-all duration-200 ${
+                    bulkVisible ? "opacity-100 translate-y-0" : "opacity-0 pointer-events-none translate-y-2"
+                }`}
+            >
+                <span className="text-sm text-white/60 font-medium">{selectedIds.length} selected</span>
+                <div className="h-4 w-px bg-white/20" />
+                {ACTIONS.filter((a) => !a.noBulk).map((action) => (
+                    <button
+                        key={action.key}
+                        onClick={(e) => handleRowAction(action, selectedIds, e)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+                    >
+                        <action.icon className="w-4 h-4" />
+                        {action.label}
+                    </button>
+                ))}
+                <button
+                    onClick={() => setRowSelection({})}
+                    className="text-white/40 hover:text-white transition-colors text-sm px-1"
+                >
+                    ✕
+                </button>
+            </div>
+
+            {/* SlideOver */}
+            <SlideOver open={!!selectedLeadId} onClose={() => setSelectedLeadId(null)}>
+                {selectedLeadId && (
+                    <LeadPanel leadId={selectedLeadId} onClose={() => setSelectedLeadId(null)} />
+                )}
+            </SlideOver>
+        </Page>
     );
 }

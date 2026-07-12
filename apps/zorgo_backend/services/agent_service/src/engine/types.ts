@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export interface SkillTriggerConfig {
 	cron?: string;
 	events?: string[];
+	request?: true;
 }
 
 export interface SkillTriggerContext {
@@ -19,11 +20,8 @@ export interface SkillTriggerContext {
 	skillConfig: Record<string, unknown>;
 	invokedBy:
 		| { type: "cron" }
-		| {
-				type: "event";
-				eventName: string;
-				eventPayload: Record<string, unknown>;
-		  };
+		| { type: "event"; eventName: string; eventPayload: Record<string, unknown> }
+		| { type: "request"; payload: Record<string, unknown>; userId: string };
 }
 
 /** What skills return from onTrigger; the worker fills franchiseId and default locationId. */

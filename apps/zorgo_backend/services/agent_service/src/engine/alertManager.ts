@@ -7,6 +7,7 @@ export async function dispatchAlert(
 	skill: SkillDefinition,
 	triggerResult: TriggerResult,
 	alertPage: AlertPage,
+	userId?: string,
 ): Promise<{ id: string }> {
 	const { data: alert, error: insertError } = await supabase
 		.from("agent_alerts")
@@ -19,6 +20,7 @@ export async function dispatchAlert(
 			alert_page: alertPage,
 			skill_data: triggerResult.skillData,
 			status: "pending",
+			...(userId ? { user_id: userId } : {}),
 		})
 		.select()
 		.single();
@@ -28,13 +30,17 @@ export async function dispatchAlert(
 		throw insertError ?? new Error("Insert returned no data");
 	}
 
-	await supabase
-		.channel(`agent-alerts:${triggerResult.franchiseId}`)
-		.send({
-			type: "broadcast",
-			event: "new-alert",
-			payload: alert,
-		});
+	const alertsCh = supabase.channel(`agent-alerts:${triggerResult.franchiseId}`);
+	const franchiseSendResult = await alertsCh.httpSend("new-alert", alert);
+	console.log(`[ALERT_MANAGER] httpSend agent-alerts:${triggerResult.franchiseId} →`, franchiseSendResult);
+	supabase.removeChannel(alertsCh);
+
+	if (userId) {
+		const userCh = supabase.channel(`agent-user:${userId}`);
+		const userSendResult = await userCh.httpSend("new-alert", alert);
+		console.log(`[ALERT_MANAGER] httpSend agent-user:${userId} →`, userSendResult);
+		supabase.removeChannel(userCh);
+	}
 
 	trackServerInteraction(
 		supabase,

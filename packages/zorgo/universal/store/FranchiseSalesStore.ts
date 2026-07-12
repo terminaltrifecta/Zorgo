@@ -1,40 +1,44 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
-import { FranchiseEligibilitySchema, computeScore, type FranchiseEligibility, getFranchiseRequests } from "../utils/salesUtils";
 import { getToken } from "../utils/api";
-import { SALES_API_URL } from "../constants";
+import { supabase } from "../utils/supabase";
+import { API_BASE_URL } from "../constants";
+import type { Lead } from "../utils/salesUtils";
 
-export type SalesRecord = FranchiseEligibility & {
-	id?: number;
-	place_id: string;
-	name: string;
-	address: string;
-	fetched_at: Date;
-};
+const PAGE_SIZE = 50;
 
 interface FranchiseSalesState {
-	records: Record<string, SalesRecord>;
-	loading: Record<string, boolean>;
-	error: Record<string, string | null>;
+	leads: Record<string, Lead>;  // keyed by lead.id
+	total: number;
+	page: number;
+	pageSize: number;
+	loading: Record<string, boolean>;  // keyed by place_id
+	error: Record<string, string | null>;  // keyed by place_id
 	recordsLoading: boolean;
 
-	assess: (place_id: string, name: string, address: string) => Promise<void>;
-	initialize: () => Promise<void>;
+	queueResearch: (place_id: string, name: string, address: string) => Promise<string>;
+	updateLead: (id: string, patch: Partial<Lead>) => Promise<void>;
+	initialize: (page?: number) => Promise<void>;
+	findByPlaceId: (place_id: string) => Lead | undefined;
+	subscribeUser: (userId: string) => void;
 	clear: () => void;
 }
+
+let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 
 const FranchiseSalesStore = create<FranchiseSalesState>()(
 	devtools(
 		immer((set, get) => ({
-			records: {},
+			leads: {},
+			total: 0,
+			page: 1,
+			pageSize: PAGE_SIZE,
 			loading: {},
 			error: {},
 			recordsLoading: false,
 
-			assess: async (place_id, name, address) => {
-				if (get().records[place_id]) return;
-
+			queueResearch: async (place_id, name, address) => {
 				set((state) => {
 					state.loading[place_id] = true;
 					state.error[place_id] = null;
@@ -42,10 +46,13 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 
 				try {
 					const token = await getToken();
-					const res = await fetch(`${SALES_API_URL}/eligibility`, {
+					const res = await fetch(`${API_BASE_URL}/agent/invoke/eligibility-research`, {
 						method: "POST",
-						headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
-						body: JSON.stringify({ place_id }),
+						headers: {
+							"Content-Type": "application/json",
+							...(token && { Authorization: `Bearer ${token}` }),
+						},
+						body: JSON.stringify({ place_id, name, address }),
 					});
 
 					if (!res.ok) {
@@ -53,49 +60,96 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 						throw new Error(body?.error || `HTTP ${res.status}`);
 					}
 
-					const json = await res.json();
-					const { id, ...rest } = json;
-					// parse() strips the computed score (not part of the LLM schema), so re-derive it from factors.
-					const parsed = FranchiseEligibilitySchema.parse(rest);
-					const eligibility: FranchiseEligibility = { ...parsed, score: computeScore(parsed.factors) };
+					const { leadId } = await res.json();
 
 					set((state) => {
-						state.records[place_id] = {
-							...eligibility,
-							id: id ?? undefined,
-							place_id,
-							name,
-							address,
-							fetched_at: new Date(),
-						};
-						state.loading[place_id] = false;
+						// Optimistically stub the lead so the UI shows queued state immediately.
+						// Loading clears via realtime when run_status becomes completed/failed.
+						if (!state.leads[leadId]) {
+							state.leads[leadId] = {
+								id: leadId,
+								place_id,
+								name,
+								address,
+								pipeline_stage: 'new',
+								assigned_rep: null,
+								run_status: 'queued',
+								score: null,
+								metadata: null,
+								researched_at: null,
+								created_at: new Date().toISOString(),
+							};
+						} else {
+							state.leads[leadId].run_status = 'queued';
+						}
 					});
+
+					return leadId;
 				} catch (err: any) {
 					set((state) => {
-						state.error[place_id] = err?.message ?? "Failed to assess";
 						state.loading[place_id] = false;
+						state.error[place_id] = err?.message ?? "Failed to queue research";
 					});
+					throw err;
 				}
 			},
 
-			initialize: async () => {
-				set((state) => { state.recordsLoading = true; });
+			updateLead: async (id, patch) => {
+				const prev = get().leads[id];
+				set((state) => {
+					if (state.leads[id]) Object.assign(state.leads[id], patch);
+				});
+
 				try {
-					const queries = await getFranchiseRequests();
+					const token = await getToken();
+					const res = await fetch(`${API_BASE_URL}/leads/${id}`, {
+						method: "PATCH",
+						headers: {
+							"Content-Type": "application/json",
+							...(token && { Authorization: `Bearer ${token}` }),
+						},
+						body: JSON.stringify(patch),
+					});
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				} catch {
+					if (prev) set((state) => { state.leads[id] = prev; });
+				}
+			},
+
+			subscribeUser: (userId) => {
+				if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+
+				realtimeChannel = supabase
+					.channel(`leads-changes:${userId}`)
+					.on(
+						"postgres_changes",
+						{ event: "UPDATE", schema: "public", table: "leads" },
+						(payload) => {
+							const updated = payload.new as Lead;
+							set((state) => {
+								if (state.leads[updated.id]) {
+									Object.assign(state.leads[updated.id], updated);
+								}
+							});
+						},
+					)
+					.subscribe();
+			},
+
+			initialize: async (page = 1) => {
+				set((state) => { state.recordsLoading = true; });
+
+				try {
+					const token = await getToken();
+					const res = await fetch(`${API_BASE_URL}/leads?page=${page}&pageSize=${PAGE_SIZE}`, {
+						headers: token ? { Authorization: `Bearer ${token}` } : {},
+					});
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+					const { rows, total } = await res.json();
 					set((state) => {
-						for (const q of queries) {
-							const key = q.id.toString();
-							if (state.records[key]) continue;
-							if (!q.metadata) continue;
-							state.records[key] = {
-								...q.metadata,
-								id: q.id,
-								place_id: key,
-								name: q.franchise_name ?? "",
-								address: "",
-								fetched_at: new Date(q.created_at),
-							};
-						}
+						state.leads = Object.fromEntries((rows as Lead[]).map((l) => [l.id, l]));
+						state.total = total;
+						state.page = page;
 						state.recordsLoading = false;
 					});
 				} catch {
@@ -103,11 +157,16 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 				}
 			},
 
+			findByPlaceId: (place_id) =>
+				Object.values(get().leads).find((l) => l.place_id === place_id),
+
 			clear: () => {
 				set((state) => {
-					state.records = {};
+					state.leads = {};
 					state.loading = {};
 					state.error = {};
+					state.total = 0;
+					state.page = 1;
 				});
 			},
 		})),

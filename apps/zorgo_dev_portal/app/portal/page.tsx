@@ -53,7 +53,7 @@ export default function OverviewPage() {
     return (
         <Page>
             <PageHeader
-                title="Developer"
+                title="Analytics"
                 description="System pulse and entry points into the dev portal surfaces."
                 icon={<Activity className="h-8 w-8 sm:h-10 sm:w-10" />}
             />

@@ -7,13 +7,10 @@ export const ZORGO_PURPLE = "rgb(153,67,233)";
 export const expoGoGoogleClientId =
 	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
-export const AGENT_URL = process.env.NODE_ENV === "production"
-	? "https://api.zorgotech.com/agent"
-	: "https://railway.zorgotech.com/agent";
-
-export const SALES_API_URL = process.env.NODE_ENV === "production"
-	? "https://sales.zorgotech.com" // TODO: set production URL when deployed
-	: "http://localhost:4002";
+/** Zorgo HQ — the origin for "distance from us" on sales leads. Hardcoded so no runtime geocoding is needed. */
+export const HQ_ADDRESS = "4478 Bloomfield Drive, Sterling Heights, MI 48310";
+export const HQ_LAT = 42.573383105854376;
+export const HQ_LNG = -83.06426706069063;
 
 export const API_BASE_URL =
 	process.env.NODE_ENV === "production"

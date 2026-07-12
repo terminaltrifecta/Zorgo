@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { useFilterStore, AXES, type AxisKey } from "@/store/FilterStore";
+import { useFilterStore, ALL_AXES } from "@/store/FilterStore";
 import { useLocationStore } from "@zorgo/universal/store/LocationStore";
 import { FilterChip } from "./FilterChip";
 import { SearchInput } from "./SearchInput";
 import { TIME_PRESETS } from "./types";
 import type { FilterAxis } from "./types";
 
-type Props = { axes: AxisKey[] };
+type Props = { axes: string[]; axisOverrides?: Record<string, Partial<FilterAxis>> };
 
-export function FilterBar({ axes: keys }: Props) {
+export function FilterBar({ axes: keys, axisOverrides }: Props) {
     const { values, setValue } = useFilterStore();
     const franchises = useLocationStore((s) => s.franchises);
     const locations  = useLocationStore((s) => s.locations);
@@ -28,12 +28,15 @@ export function FilterBar({ axes: keys }: Props) {
     }, [values.franchise]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const enrichedAxes: Record<string, FilterAxis> = {
-        ...AXES,
-        franchise: { ...AXES.franchise, options: franchises.map((f) => ({ value: String(f.franchise_id), label: f.name })) },
-        location:  { ...AXES.location,  options: scopedLocations.map((l) => ({ value: String(l.location_id), label: l.name })) },
+        ...ALL_AXES,
+        franchise: { ...ALL_AXES.franchise, options: franchises.map((f) => ({ value: String(f.franchise_id), label: f.name })) },
+        location:  { ...ALL_AXES.location,  options: scopedLocations.map((l) => ({ value: String(l.location_id), label: l.name })) },
+        ...Object.fromEntries(
+            Object.entries(axisOverrides ?? {}).map(([k, v]) => [k, { ...ALL_AXES[k], ...v }])
+        ),
     };
 
-    function handleChange(key: AxisKey, raw: string | null) {
+    function handleChange(key: string, raw: string | null) {
         if (raw && enrichedAxes[key]?.type === "time") {
             const preset = TIME_PRESETS.find((p) => p.value === raw);
             if (preset) {

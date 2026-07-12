@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { Platforms } from "../interfaces";
-import { supabase } from "./supabase";
 
 // ─── Base Tip ─────────────────────────────────────────────────────────────────
 export const BaseTipSchema = z.object({
@@ -206,6 +205,26 @@ export function computeScore(factors: EligibilityFactors): number {
 	return Math.round(total);
 }
 
+// ─── Lead lifecycle ───────────────────────────────────────────────────────────
+// Pipeline stage — mirrors the DB CHECK constraint on public.leads.pipeline_stage.
+export const PIPELINE_STAGES = ['new', 'contacted', 'demoing', 'won', 'lost'] as const;
+export type PipelineStage = (typeof PIPELINE_STAGES)[number];
+
+// Flat lead record — matches the public.leads table row.
+export type Lead = {
+	id: string;
+	place_id: string;
+	name: string;
+	address: string;
+	pipeline_stage: PipelineStage;
+	assigned_rep: string | null;
+	run_status: 'queued' | 'processing' | 'completed' | 'failed' | null;
+	score: number | null;
+	metadata: FranchiseEligibility | null;
+	researched_at: string | null;
+	created_at: string;
+};
+
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
 export type DisplaySection = {
 	id: string;
@@ -242,6 +261,11 @@ export function scoreToLabel(score: number): string {
 	if (score >= 45) return "Worth the Effort";
 	if (score >= 25) return "Long Shot";
 	return "Hard Pass";
+}
+
+/** 0–100 value → red→green hue. Used inline for scores and tip sentiment in the sales UI. */
+export function valueToColor(value: number): string {
+	return `hsl(${value * 1.2}deg, 75%, 55%)`;
 }
 
 export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySection[] {
@@ -344,22 +368,3 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 	return sections;
 }
 
-// ─── Franchise Eligibility Query (DB record) ──────────────────────────────────
-export type FranchiseEligibilityQuery = {
-	id: number;
-	created_at: string;
-	franchise_name: string | null;
-	eligibility: number | null;
-	metadata: FranchiseEligibility | null;
-};
-
-export async function getFranchiseRequests(): Promise<FranchiseEligibilityQuery[]> {
-	const { data, error } = await supabase
-		.schema("acquisition")
-		.from("franchise_eligibility_queries")
-		.select("id, created_at, franchise_name, eligibility, metadata")
-		.order("created_at", { ascending: false })
-		.limit(200);
-	if (error) throw error;
-	return (data ?? []) as FranchiseEligibilityQuery[];
-}
