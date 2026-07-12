@@ -70,4 +70,17 @@ app.patch("/:id", async (c) => {
 	return c.json(data);
 });
 
+app.delete("/", async (c) => {
+	const auth = c.get("auth");
+	if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
+
+	const body = await c.req.json().catch(() => ({}));
+	const parsed = z.object({ ids: z.array(z.string().uuid()).min(1) }).safeParse(body);
+	if (!parsed.success) return c.json({ error: "Invalid body" }, 400);
+
+	const { error } = await supabase.from("leads").delete().in("id", parsed.data.ids);
+	if (error) return c.json({ error: error.message }, 500);
+	return c.json({ ok: true });
+});
+
 export default app;

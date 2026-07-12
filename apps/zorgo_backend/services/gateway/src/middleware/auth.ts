@@ -13,6 +13,8 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 			issuer: "zorgo-gateway",
 		});
 		let ctx: AuthContext | null = null;
+
+		console.log("[PAYLOAD]", payload);
 		if (payload.type === "site") {
 			ctx = { type: "site", franchiseIds: payload.franchise_ids as number[], locationIds: payload.location_ids as number[] };
 		} else if (payload.type === "device") {
@@ -22,7 +24,9 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 		}
 		logAuth(ctx, payload as Record<string, unknown>);
 		return ctx;
-	} catch {
+	} catch (error) {
+
+		console.error("[ERROR]", error);
 		return null;
 	}
 }

@@ -136,7 +136,7 @@ authRoutes.post("/site-token", async (c) => {
 			location_ids: locationIds,
 			role: "authenticated",
 		},
-		"4h",
+		"7d",
 	);
 
 	return c.json({ token });

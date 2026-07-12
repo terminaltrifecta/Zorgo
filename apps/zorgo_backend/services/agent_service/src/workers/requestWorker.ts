@@ -42,6 +42,7 @@ export function startRequestWorker() {
 					const page = skill.buildAlert(tr);
 					if (page) await dispatchAlert(skill, tr, page, userId).catch((e) => console.error(`[REQUEST_WORKER] dispatch failed:`, e));
 				}
+				await supabase.from("leads").update({ run_status: "completed" }).eq("id", leadId);
 			} catch (err) {
 				console.error(`[REQUEST_WORKER] Skill "${skillId}" failed for lead ${leadId}:`, err);
 				await supabase.from("leads").update({ run_status: "failed" }).eq("id", leadId);

@@ -50,4 +50,10 @@ export const device = build("device", {
 		reader_serial: z.string().nullable(),
 		reason: z.string(),
 	}),
+
+	// Order lifecycle
+	order_received: z.object({
+		orderId: z.number(),
+		method_id: z.number().nullable(),
+	}),
 });

@@ -14,6 +14,7 @@ import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
 import { supabase } from "@zorgo";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useSyncFilters } from "@/hooks/useSyncFilters";
+import ToastStore from "@/store/ToastStore";
 
 function FilterSync() { useSyncFilters(); return null; }
 
@@ -31,29 +32,25 @@ const SUB_NAV_ITEMS = [
     { title: "Website", href: "/portal/website" },
 ];
 
-// ─── Toast ────────────────────────────────────────────────────────────────────
+// ─── Toaster ──────────────────────────────────────────────────────────────────
 
-interface Toast {
-    id: string;
-    title: string;
-    body: string;
-    href: string;
-}
-
-function Toaster({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: string) => void }) {
+function Toaster() {
+    const toasts = ToastStore((s) => s.toasts);
+    const remove = ToastStore((s) => s.remove);
     return (
         <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
-            {toasts.map((t) => (
-                <a
-                    key={t.id}
-                    href={t.href}
-                    onClick={() => onDismiss(t.id)}
-                    className="pointer-events-auto flex flex-col gap-1 rounded-xl bg-white/10 border border-white/20 backdrop-blur px-4 py-3 shadow-lg max-w-xs animate-in slide-in-from-bottom-2 fade-in duration-200 hover:bg-white/15 transition-colors"
-                >
-                    <span className="text-white text-sm font-semibold leading-snug">{t.title}</span>
-                    <span className="text-white/60 text-xs leading-snug">{t.body}</span>
-                </a>
-            ))}
+            {toasts.map((t) => {
+                const cls = "pointer-events-auto flex flex-col gap-1 rounded-xl bg-white/10 border border-white/20 backdrop-blur px-4 py-3 shadow-lg max-w-xs cursor-pointer hover:bg-white/15 transition-colors";
+                const inner = (
+                    <>
+                        <span className="text-white text-sm font-semibold leading-snug">{t.title}</span>
+                        {t.body && <span className="text-white/60 text-xs leading-snug">{t.body}</span>}
+                    </>
+                );
+                return t.href
+                    ? <a key={t.id} href={t.href} onClick={() => remove(t.id)} className={cls}>{inner}</a>
+                    : <div key={t.id} onClick={() => remove(t.id)} className={cls}>{inner}</div>;
+            })}
         </div>
     );
 }
@@ -68,7 +65,6 @@ function alertLeadHref(alert: AgentAlert): string {
 function NotificationBell() {
     const alerts = useAgentAlertStore((s) => s.alerts);
     const markSeen = useAgentAlertStore((s) => s.markSeen);
-    const [toasts, setToasts] = useState<Toast[]>([]);
     const prevCountRef = useRef(alerts.length);
 
     const unread = alerts.filter((a) => a.status === "pending").length;
@@ -77,9 +73,7 @@ function NotificationBell() {
         if (alerts.length > prevCountRef.current) {
             const newest = alerts[0];
             if (newest) {
-                const toast: Toast = { id: newest.id, title: newest.alert_page.title, body: newest.alert_page.body, href: alertLeadHref(newest) };
-                setToasts((prev) => [...prev, toast]);
-                setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== toast.id)), 5000);
+                ToastStore.getState().add(newest.alert_page.title, newest.alert_page.body, alertLeadHref(newest));
             }
         }
         prevCountRef.current = alerts.length;
@@ -128,8 +122,6 @@ function NotificationBell() {
                     )}
                 </PopoverPanel>
             </Popover>
-
-            <Toaster toasts={toasts} onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))} />
         </>
     );
 }
@@ -243,6 +235,7 @@ export default function DevPortalLayout({
             <Suspense><FilterSync /></Suspense>
             <CommandPalette />
             <main className="flex-1 min-w-0">{children}</main>
+            <Toaster />
         </div>
     );
 }

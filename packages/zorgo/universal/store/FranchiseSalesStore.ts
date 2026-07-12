@@ -19,6 +19,7 @@ interface FranchiseSalesState {
 
 	queueResearch: (place_id: string, name: string, address: string) => Promise<string>;
 	updateLead: (id: string, patch: Partial<Lead>) => Promise<void>;
+	deleteLeads: (ids: string[]) => Promise<void>;
 	initialize: (page?: number) => Promise<void>;
 	findByPlaceId: (place_id: string) => Lead | undefined;
 	subscribeUser: (userId: string) => void;
@@ -154,6 +155,22 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 					});
 				} catch {
 					set((state) => { state.recordsLoading = false; });
+				}
+			},
+
+			deleteLeads: async (ids) => {
+				const prev = { ...get().leads };
+				set((state) => { ids.forEach((id) => { delete state.leads[id]; }); });
+				try {
+					const token = await getToken();
+					const res = await fetch(`${API_BASE_URL}/leads`, {
+						method: "DELETE",
+						headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+						body: JSON.stringify({ ids }),
+					});
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				} catch {
+					set((state) => { Object.assign(state.leads, prev); });
 				}
 			},
 

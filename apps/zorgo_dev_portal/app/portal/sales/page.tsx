@@ -26,6 +26,7 @@ import { valueToColor } from "@zorgo/universal/utils/misc";
 import { EditableCell } from "./components/EditableCell";
 import { LeadPanel } from "./components/LeadPanel";
 import type { PlaceSelection } from "./components/PlacesAutocomplete";
+import ToastStore from "@/store/ToastStore";
 
 const PlacesAutocomplete = dynamic(
     () => import("./components/PlacesAutocomplete").then((m) => m.PlacesAutocomplete),
@@ -53,9 +54,9 @@ const stageOptions = PIPELINE_STAGES.map((s) => ({
 }));
 
 const RUN_STATUS_ORDER: Record<string, number> = {
-    failed: 0,
+    processing: 0,
     queued: 1,
-    processing: 2,
+    failed: 2,
     completed: 3,
 };
 
@@ -70,12 +71,7 @@ function RunStatusIcon({ status }: { status: Lead["run_status"] }) {
         return <WarningTriangle className="w-4 h-4 text-red-400 shrink-0" />;
     }
     if (status === "queued") {
-        return (
-            <span
-                className="w-4 h-4 rounded-full border-2 border-white/20 border-t-white/40 animate-spin shrink-0"
-                style={{ animationDuration: "1.5s" }}
-            />
-        );
+        return <span className="w-4 h-4 rounded-full border-2 border-white/20 shrink-0" />;
     }
     if (status === "processing") {
         return (
@@ -130,8 +126,9 @@ export default function SalesPage() {
     const [portalUsers, setPortalUsers] = useState<PortalUser[]>([]);
     const [selectedPlace, setSelectedPlace] = useState<PlaceSelection | null>(null);
     const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
-    const [sorting, setSorting] = useState<SortingState>([]);
+    const [sorting, setSorting] = useState<SortingState>([{ id: "name", desc: false }]);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [resetKey, setResetKey] = useState(0);
 
     const leadList = useMemo(() => Object.values(leads), [leads]);
 
@@ -173,7 +170,10 @@ export default function SalesPage() {
             handler: async (ids: string[]) => {
                 for (const id of ids) {
                     const lead = FranchiseSalesStore.getState().leads[id];
-                    if (lead) await FranchiseSalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address);
+                    if (lead) {
+                        await FranchiseSalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address);
+                        ToastStore.getState().add(`Re-running research for ${lead.name}`, "We'll notify you when it's done.");
+                    }
                 }
             },
         },
@@ -181,25 +181,29 @@ export default function SalesPage() {
             key: "delete",
             label: "Delete",
             icon: Trash,
-            noBulk: true,
-            handler: async (_ids: string[]) => {
-                // TODO: wire delete API
+            handler: async (ids: string[]) => {
+                await FranchiseSalesStore.getState().deleteLeads(ids);
+                setRowSelection({});
             },
         },
     ];
 
-    // ─── Place actions ─────────────────────────────────────────────────────────
+    // ─── Research action ───────────────────────────────────────────────────────
 
-    const PLACE_ACTIONS = [
-        {
-            key: "research",
-            label: "Research",
-            handler: async (place: PlaceSelection) => {
-                await FranchiseSalesStore.getState().queueResearch(place.placeId, place.name, place.address);
-                setSelectedPlace(null);
-            },
-        },
-    ];
+    const handleResearch = useCallback(async () => {
+        if (!selectedPlace) return;
+        const { name, placeId, address } = selectedPlace;
+        setSelectedPlace(null);
+        setResetKey((k) => k + 1);
+        await FranchiseSalesStore.getState().queueResearch(placeId, name, address);
+        ToastStore.getState().add(`Research for ${name} has begun`, "We'll notify you when it's done.");
+    }, [selectedPlace]);
+
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Enter") handleResearch(); };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [handleResearch]);
 
     // ─── Columns ───────────────────────────────────────────────────────────────
 
@@ -343,29 +347,18 @@ export default function SalesPage() {
                 axisOverrides={{ assigned_rep: { options: portalUsers.map((u) => ({ value: u.user_id, label: u.name ?? u.email ?? u.user_id.slice(0, 8) })) } }}
             />
 
-            {/* Place search + action strip */}
-            <div className="flex flex-col gap-2">
-                <PlacesAutocomplete onSelect={setSelectedPlace} />
-                {selectedPlace && (
-                    <div className="flex items-center gap-2 px-1">
-                        <span className="text-sm text-white/60 truncate flex-1">{selectedPlace.name}</span>
-                        {PLACE_ACTIONS.map((action) => (
-                            <button
-                                key={action.key}
-                                onClick={() => action.handler(selectedPlace)}
-                                className="flex items-center px-3 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors"
-                            >
-                                {action.label}
-                            </button>
-                        ))}
-                        <button
-                            onClick={() => setSelectedPlace(null)}
-                            className="text-xs text-white/40 hover:text-white transition-colors px-1"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                )}
+            {/* Place search + research button */}
+            <div className="flex items-center gap-2">
+                <div className="flex-1">
+                    <PlacesAutocomplete key={resetKey} onSelect={setSelectedPlace} />
+                </div>
+                <button
+                    onClick={handleResearch}
+                    disabled={!selectedPlace}
+                    className="w-24 shrink-0 rounded-2xl border border-white/20 bg-white/10 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                    Research
+                </button>
             </div>
 
             {/* Table */}
@@ -403,7 +396,10 @@ export default function SalesPage() {
                                 <tr
                                     key={row.id}
                                     onClick={() => setSelectedLeadId(row.original.id)}
-                                    className="group cursor-pointer hover:bg-white/[0.03] transition-colors"
+                                    className={`group cursor-pointer hover:bg-white/[0.03] transition-colors ${
+                                        row.original.run_status === "processing" ? "animate-pulse" :
+                                        row.original.run_status === "queued" ? "opacity-50" : ""
+                                    }`}
                                 >
                                     {row.getVisibleCells().map((cell) => {
                                         const isDate = cell.column.id === "created_at";

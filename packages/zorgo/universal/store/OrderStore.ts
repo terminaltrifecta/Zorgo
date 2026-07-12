@@ -23,7 +23,7 @@ import useCartStore from "./CartStore";
 import useTableStore from "./TableStore";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { mapOrderRow } from '../utils/orderUtils';
-import { log, order } from "../log";
+import { log, order, device } from "../log";
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
@@ -304,6 +304,13 @@ const useOrderStore = create<OrderState>()(
 
 									if (!orderRow?.order_id) return;
 
+									if (payload.eventType === "INSERT") {
+										log.info(device.order_received, {
+											orderId: orderRow.order_id,
+											method_id: orderRow.order_method ?? null,
+										});
+									}
+
 									console.log(`[Orders] Realtime event received: ${payload.eventType} for order #${orderRow.order_id}`);
 
 									try {
@@ -393,6 +400,7 @@ const useOrderStore = create<OrderState>()(
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
+							log.info(order.completed, { orderId: order_id });
 						} catch (error) {
 							console.error(error, "error completing order");
 							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
