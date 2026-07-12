@@ -1,7 +1,7 @@
-import type { HealthSnapshot, KioskChecks } from "@zorgo/universal/log";
-import DeviceStore from "@zorgo/universal/store/DeviceStore";
-import { MenuStore } from "@zorgo/universal/store";
-import useStripeStore from "@zorgo/native/store/StripeStore";
+import type { HealthSnapshot, KioskChecks } from "../../universal/log";
+import DeviceStore from "../../universal/store/DeviceStore";
+import { MenuStore } from "../../universal/store";
+import useStripeStore from "../store/StripeStore";
 import DeviceInfo from "react-native-device-info";
 
 export async function collectKioskHealth(): Promise<HealthSnapshot> {
