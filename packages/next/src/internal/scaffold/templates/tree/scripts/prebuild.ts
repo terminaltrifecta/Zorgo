@@ -1,14 +1,18 @@
 import { writeFileSync, mkdirSync } from 'fs';
 import path from 'path';
 import { loadEnvConfig } from '@next/env';
+import { Menu } from '@zorgo/universal';
 
 loadEnvConfig(process.cwd());
 
 const API_BASE_URL = "http://localhost:3000";
 
-async function fetchSiteToken(): Promise<string> {
-    const secret = process.env.WEBSITE_SECRET;
-    if (!secret) throw new Error("Missing WEBSITE_SECRET env var");
+interface FetchArgs {
+    franchiseId: number;
+    token: string;
+}
+
+async function fetchSiteToken(secret: string): Promise<string> {
 
     const res = await fetch(`${API_BASE_URL}/auth/site-token`, {
         method: "POST",
@@ -19,39 +23,64 @@ async function fetchSiteToken(): Promise<string> {
     return token;
 }
 
-function getFranchiseId(token: string): number {
-    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
-    return payload.franchise_ids[0];
-}
 
 async function prebuild() {
     console.log("running prebuild script...")
 
+    const secret = process.env.WEBSITE_SECRET;
+    if (!secret) throw new Error("Missing WEBSITE_SECRET env var");
 
-    const token = await fetchSiteToken();
+    const token = await fetchSiteToken(secret);
+    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+    const franchiseId = payload.franchise_ids[0];
 
-    console.log("token:", token);
-    const franchiseId = getFranchiseId(token);
 
-    console.log("franchiseId:", franchiseId);
+    await Promise.all([
+        logo({ franchiseId, token }).catch((err) => console.error("logo failed:", err)),
+        menu({ franchiseId, token }).catch((err) => console.error("menu failed:", err)),
+        hours({ franchiseId, token }).catch((err) => console.error("hours failed:", err)),
+    ]);
 
+    console.log("prebuild script completed");
 }
 
+async function logo({ franchiseId, token }: FetchArgs) {
+    const logoResponse = await fetch(`${API_BASE_URL}/franchise-info/logo/${franchiseId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+    });
 
-async function fetchLogo(franchiseId: number) {
-    const res = await fetch(`${process.env.API_URL}/branding/${API_BASE_URL}/logo`);
-
-    if (!res.ok) {
-        throw new Error(`Logo fetch failed for ${API_BASE_URL}: ${res.status}`);
-    }
-
-    const arrayBuffer = await res.arrayBuffer();
+    const arrayBuffer = await logoResponse.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const outDir = path.join(process.cwd(), `public/assets/${API_BASE_URL}`);
+    const outDir = path.join(process.cwd(), `public/images/`);
+
     mkdirSync(outDir, { recursive: true });
 
     writeFileSync(path.join(outDir, 'logo.png'), buffer);
+    writeFileSync(path.join(outDir, 'logo.jpg'), buffer);
+
+}
+
+async function menu({ franchiseId, token }: FetchArgs) {
+    const menuResponse = await fetch(`${API_BASE_URL}/franchise-info/menu/${franchiseId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const menu: Menu = await menuResponse.json();
+
+    const outDir = path.join(process.cwd(), `public/menu/`);
+    mkdirSync(outDir, { recursive: true });
+
+    writeFileSync(path.join(outDir, 'menu.json'), JSON.stringify(menu, null, 2));
+}
+
+async function hours({ franchiseId, token }: FetchArgs) {
+    const hoursResponse = await fetch(`${API_BASE_URL}/franchise-info/hours/${franchiseId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const hours = await hoursResponse.json();
+    console.log("hours:", hours);
 }
 
 

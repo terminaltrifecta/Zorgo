@@ -1,0 +1,37 @@
+import { Hono } from "hono";
+import { fetchLogo } from "../../lib/logo";
+import { fetchMenu } from "../../lib/menu";
+import type { AppContext, AppEnv } from "../middleware/auth";
+
+const app = new Hono<AppEnv>();
+
+function authorizedFranchiseId(c: AppContext): number | null {
+    const franchiseId = Number(c.req.param("franchiseId"));
+    if (!Number.isInteger(franchiseId)) return null;
+    if (!c.get("auth")?.franchiseIds.includes(franchiseId)) return null;
+    return franchiseId;
+}
+
+// logo route
+app.get("/logo/:franchiseId", async (c) => {
+    const franchiseId = authorizedFranchiseId(c);
+    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
+
+    const logo = await fetchLogo(franchiseId);
+    if (!logo) return c.json({ error: "Logo not found" }, 404);
+
+    return c.body(await logo.blob.arrayBuffer(), 200, { "Content-Type": logo.contentType });
+});
+
+// menu route
+app.get("/menu/:franchiseId", async (c) => {
+    const franchiseId = authorizedFranchiseId(c);
+    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
+
+    const menu = await fetchMenu(franchiseId);
+    return c.json({ data: menu });
+});
+
+// add more routes for fetching info about a franchise
+
+export default app;
