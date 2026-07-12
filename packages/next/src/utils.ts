@@ -1,6 +1,6 @@
 import { ZORGO_API_BASE_URL } from "./cli";
 
-export async function validateWebsiteSecretKey(value: string): Promise<boolean> {
+export async function validateWebsiteSecret(value: string): Promise<boolean> {
     try {
         const res = await fetch(`${ZORGO_API_BASE_URL}/auth/site-token`, {
             method: "POST",

@@ -39,7 +39,6 @@ export default async function scaffold(
 ) {
 	await cp(TREE_DIR, targetDir, {
 		recursive: true,
-		// .gen.ts files are source for GENERATED_FILES above, not output to copy
 		filter: (src) => !src.endsWith(".gen.ts"),
 	});
 

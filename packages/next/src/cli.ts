@@ -7,7 +7,7 @@ import scaffold from "./internal/scaffold/scaffold";
 import prompts from "prompts";
 import {
 	validateStripePublicKey,
-	validateWebsiteSecretKey,
+	validateWebsiteSecret,
 } from "./utils";
 
 const targetDir = process.argv[2];
@@ -70,13 +70,13 @@ const questions = [
 	},
 	{
 		type: "password",
-		name: "websiteSecretKey",
+		name: "websiteSecret",
 		message: "Enter ZORGO_SITE_SECRET",
 		validate: async (value: string) => {
 			if (!value) {
 				return "Data cannot be fetched without a secret";
 			}
-			if (!(await validateWebsiteSecretKey(value))) {
+			if (!(await validateWebsiteSecret(value))) {
 				return "That's not a valid ZORGO_SITE_SECRET";
 			}
 			return true;
@@ -104,7 +104,7 @@ async function main(targetDir: string) {
 		includeTermsPage: answers.includeTermsPage,
 		includePrivacyPage: answers.includePrivacyPage,
 		stripePublishableKey: answers.stripePublishableKey,
-		websiteSecretKey: answers.websiteSecretKey,
+		websiteSecret: answers.websiteSecret,
 	};
 
 	// generate project

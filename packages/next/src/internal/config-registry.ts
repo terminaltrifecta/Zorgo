@@ -39,7 +39,9 @@ export const DEV_DEPENDENCIES = {
 	"eslint": "9.39.4",
 	"eslint-config-next": "16.2.10",
 	"tailwindcss": "4.3.2",
-	"typescript": "5.9.3"
+	"typescript": "5.9.3",
+	"tsx": "4.23.0",
+	"@next/env": "16.2.10"
 }
 
 export type PinnedPackage = keyof typeof PINNED_VERSIONS;
