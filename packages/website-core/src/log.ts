@@ -3,7 +3,7 @@ import WebsiteCoreStore from "@zorgo/universal/store/WebsiteCoreStore";
 
 export const log = createLog({
 	source: "restaurant_site",
-	// dev: process.env.NODE_ENV === "development",
+	dev: false, // process.env.NODE_ENV === "development",
 	getContext: () => {
 		const { sessionId, anonymousId, config } = WebsiteCoreStore.getState();
 		const { selectedLocation, franchiseId } = LocationStore.getState();

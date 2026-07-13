@@ -24,6 +24,7 @@ export const EventSchema = z.object({
 	user_id: z.string().nullable(),
 	anonymous_id: z.string().nullable(),
 	customer_id: z.number().nullable(),
+	order_id: z.number().nullable(),
 	payload: z.record(z.string(), z.unknown()),
 	stack_trace: z.string().nullable(),
 });

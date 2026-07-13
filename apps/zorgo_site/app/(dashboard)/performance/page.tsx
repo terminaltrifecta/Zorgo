@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { startOfDay, endOfDay } from "date-fns";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
-import { OrderStore, useMetric } from "@zorgo";
+import { useMetric } from "@zorgo";
 import type { MetricId, MetricResponse } from "@zorgo/universal/schemas";
 import type { MetricRequestParams } from "@zorgo";
 import {
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 
 import DashboardFilters from "./components/DashboardFilters";
 import { devShellClass, devSectionClass } from "@/lib/devMetricsUi";
-import PastOrders from "./components/PastOrders";
+import { OrderTable } from "@zorgo/universal/components";
 import { MetricCard, gridSpanClass } from "./components/MetricCard";
 import { TimeseriesSummary } from "./components/metricTypes/summary/TimeseriesSummary";
 import { TableSummary } from "./components/metricTypes/summary/TableSummary";
@@ -189,15 +189,6 @@ export default function DashboardPage() {
 
     const { data: selectedData } = useMetric(selectedParams);
 
-    const orders = OrderStore((state) => state.orders);
-    const fetchOrders = OrderStore((state) => state.fetchOrders);
-
-    useEffect(() => {
-        if (selectedLocation?.location_id === 0) return;
-        if (!selectedLocation?.location_id) return;
-        fetchOrders(selectedLocation.location_id);
-    }, [selectedLocation, fetchOrders]);
-
     useEffect(() => {
         if (!isMobile) setIsModalOpen(false);
     }, [isMobile]);
@@ -302,7 +293,10 @@ export default function DashboardPage() {
                                 Select a location to see past orders.
                             </p>
                         ) : (
-                            <PastOrders orders={orders} dashboardDark />
+                            <OrderTable
+                                franchiseId={franchiseId}
+                                locationId={selectedLocation.location_id}
+                            />
                         )}
                     </section>
                 </main>

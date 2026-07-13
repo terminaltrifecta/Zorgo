@@ -10,7 +10,8 @@ import { FilterBar } from "@/components/filter";
 import { useFilterStore } from "@/store/FilterStore";
 import { useLocationStore } from "@zorgo/universal/store/LocationStore";
 import { apiFetch } from "@zorgo/universal/utils/api";
-import { getRandomColor, titleCase } from "@zorgo";
+import { titleCase } from "@zorgo";
+import { Chip } from "@zorgo/universal/components";
 import type { PagedResult } from "@zorgo/universal/schemas";
 import type { HealthStatus, HealthPlatform } from "@zorgo";
 import { statusTone } from "@/components/health/tone";
@@ -23,8 +24,6 @@ type Device = {
     franchise_id: number | null;
     location_id: number | null;
 };
-
-const NEUTRAL = "text-white/40 bg-white/5";
 
 export default function DevicesPage() {
     const values = useFilterStore((s) => s.values);
@@ -82,18 +81,6 @@ export default function DevicesPage() {
                 )}
             </div>
         </Page>
-    );
-}
-
-function Chip({ label, seed }: { label: string; seed: string | null }) {
-    const color = seed ? getRandomColor(seed) : null;
-    return (
-        <span
-            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${color ? "" : NEUTRAL}`}
-            style={color ? { color, backgroundColor: `${color}1a` } : undefined}
-        >
-            {label}
-        </span>
     );
 }
 

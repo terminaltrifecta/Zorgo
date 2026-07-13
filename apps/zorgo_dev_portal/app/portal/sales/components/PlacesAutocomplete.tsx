@@ -31,7 +31,17 @@ export function PlacesAutocomplete({
         let element: google.maps.places.PlaceAutocompleteElement | null = null;
         let cancelled = false;
 
-        importLibrary("places").then((places) => {
+        const getCoords = () =>
+            new Promise<GeolocationCoordinates | null>((resolve) => {
+                if (!navigator.geolocation) return resolve(null);
+                navigator.geolocation.getCurrentPosition(
+                    (p) => resolve(p.coords),
+                    () => resolve(null),
+                    { timeout: 3000 },
+                );
+            });
+
+        Promise.all([importLibrary("places"), getCoords()]).then(([places, coords]) => {
             const container = containerRef.current;
             // Bail if the effect was already cleaned up (React Strict Mode mounts
             // twice in dev) or if an autocomplete element is already present.
@@ -42,6 +52,7 @@ export function PlacesAutocomplete({
 
             element = new PlaceAutocompleteElement({
                 includedPrimaryTypes: ["restaurant", "food"],
+                ...(coords && { locationBias: { lat: coords.latitude, lng: coords.longitude } }),
             });
 
             // The input is in a closed Shadow DOM and can't be reached, but the host

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { FilterBar } from "@/components/filter";
 import { Timeline } from "@/components/timeline";
 import { FleetStatusTiles } from "@/components/overview/FleetStatusTiles";
+import { OrderTable } from "@zorgo/universal/components";
 import { useMetric } from "@zorgo/universal/store/TelemetryStore";
 import { useFilterStore } from "@/store/FilterStore";
 import { useEventStore } from "@/store/EventStore";
@@ -59,7 +60,7 @@ export default function OverviewPage() {
             />
             <FilterBar axes={["franchise"]} />
             <FleetStatusTiles result={fleetResult} loading={fleet.loading} />
-            <p className="text-xs font-medium uppercase tracking-wide text-white/50">
+            {/* <p className="text-xs font-medium uppercase tracking-wide text-white/50">
                 Activity — last 24h
             </p>
             <Timeline
@@ -67,7 +68,11 @@ export default function OverviewPage() {
                 histogramSeries={histogramResult?.series ?? []}
                 window={{ from: fromMs, to: toMs }}
                 showSource
-            />
+            /> */}
+            <p className="text-xs font-medium uppercase tracking-wide text-white/50">
+                Orders
+            </p>
+            <OrderTable franchiseId={Number(rawFranchiseId) || undefined} />
         </Page>
     );
 }
