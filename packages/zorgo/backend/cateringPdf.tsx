@@ -1,7 +1,8 @@
 import React from "react";
-import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import type { Franchise, Order, OrderComponent } from "../universal";
 import { formatPhone, formatPrice, getComponentDisplayQuantity } from "../universal";
+import { LOCATION_ORDERING_TIMEZONE } from "../universal/utils/locationOrderingAvailability";
 
 async function getPdf() {
 	return import("@react-pdf/renderer");
@@ -162,6 +163,62 @@ export async function generateCateringOrderPdf(
 		}
 	}
 
+	// Components chosen via rule selections (e.g. spreads) can be drawn from more than one
+	// rule group even though they share the same underlying component id (same YCG picked for
+	// both "Gyro Bar" and "Pita Chip Dip Choice"). Group them by their originating rule group,
+	// mirroring the selectionTotals pattern above, so each group's picks stay distinguishable.
+	// This intentionally re-derives from `order` rather than reusing getOrderComponentBreakdown,
+	// which flattens across the whole order by design (shared with the catering email templates).
+	const mergeComponent = (map: Map<number, OrderComponent>, c: OrderComponent) => {
+		const existing = map.get(c.id);
+		if (existing) {
+			const existingTotal = (existing.serving_weight ?? 1) * existing.quantity_servings;
+			const cTotal = (c.serving_weight ?? 1) * c.quantity_servings;
+			existing.serving_weight = 1;
+			existing.quantity_servings = existingTotal + cTotal;
+		} else {
+			map.set(c.id, { ...c });
+		}
+	};
+
+	const componentGroupTotals = new Map<string, Map<number, OrderComponent>>();
+	const includedComponents = new Map<number, OrderComponent>();
+	for (const item of activeItems) {
+		for (const component of item.components ?? []) {
+			mergeComponent(includedComponents, {
+				...component,
+				quantity_servings: component.quantity_servings * item.quantity,
+			});
+		}
+
+		for (const group of item.selections ?? []) {
+			const componentSels = group.selections.filter(
+				(sel) => sel.type === "component" && sel.status !== "removed" && sel.quantity > 0,
+			);
+			if (componentSels.length === 0) continue;
+
+			const groupName = group.group_name ?? "";
+			if (!componentGroupTotals.has(groupName)) {
+				componentGroupTotals.set(groupName, new Map());
+			}
+			const groupMap = componentGroupTotals.get(groupName)!;
+			const componentCount = componentSels.length;
+			for (const sel of componentSels) {
+				mergeComponent(groupMap, {
+					id: sel.id,
+					name: sel.name,
+					component_type_id: sel.component_type_id ?? 0,
+					serving_weight: sel.serving_weight,
+					measurement_type: sel.measurement_type,
+					display_unit: sel.display_unit,
+					quantity_servings: sel.serving_weight != null
+						? item.quantity / componentCount
+						: sel.quantity * (item.quantity / componentCount),
+				});
+			}
+		}
+	}
+
 	return renderToBuffer(
 		<Document>
 			<Page size="A4" style={styles.page}>
@@ -185,11 +242,11 @@ export async function generateCateringOrderPdf(
 						</View>
 						<View style={styles.tableRow}>
 							<Text style={styles.tableLabelCell}>Pickup Date</Text>
-							<Text style={styles.tableValueCell}>{format(new Date(time_requested!), "MMMM d, yyyy")}</Text>
+							<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(time_requested!), LOCATION_ORDERING_TIMEZONE, "MMMM d, yyyy")}</Text>
 						</View>
 						<View style={styles.tableRow}>
 							<Text style={styles.tableLabelCell}>Pickup Time</Text>
-							<Text style={styles.tableValueCell}>{format(new Date(time_requested!), "h:mm a")}</Text>
+							<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(time_requested!), LOCATION_ORDERING_TIMEZONE, "h:mm a")}</Text>
 						</View>
 						{order.location_name && (
 							<View style={styles.tableRow}>
@@ -253,12 +310,45 @@ export async function generateCateringOrderPdf(
 								<Text style={styles.tableHeaderCell}>Component</Text>
 								<Text style={styles.tableHeaderCellRight}>Quantity</Text>
 							</View>
-							{components.map((c) => (
-								<View key={String(c.id)} style={styles.tableRow}>
-									<Text style={styles.tableNameCell}>{c.name}</Text>
-									<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
-								</View>
+							{Array.from(componentGroupTotals.entries()).map(([groupName, compMap]) => (
+								<React.Fragment key={groupName}>
+									<View style={styles.tableGroupRow}>
+										<Text style={styles.tableGroupCell}>{groupName}</Text>
+									</View>
+									{Array.from(compMap.values()).map((c) => (
+										<View key={`${groupName}-${c.id}`} style={styles.tableRow}>
+											<Text style={styles.tableNameCell}>{c.name}</Text>
+											<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
+										</View>
+									))}
+								</React.Fragment>
 							))}
+							{includedComponents.size > 0 && (
+								<React.Fragment>
+									<View style={styles.tableGroupRow}>
+										<Text style={styles.tableGroupCell}>Included</Text>
+									</View>
+									{Array.from(includedComponents.values()).map((c) => (
+										<View key={`included-${c.id}`} style={styles.tableRow}>
+											<Text style={styles.tableNameCell}>{c.name}</Text>
+											<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
+										</View>
+									))}
+								</React.Fragment>
+							)}
+							{components.length > 0 && (
+								<React.Fragment>
+									<View style={styles.tableGroupRow}>
+										<Text style={styles.tableGroupCell}>Total (All Groups)</Text>
+									</View>
+									{components.map((c) => (
+										<View key={`total-${c.id}`} style={styles.tableRow}>
+											<Text style={styles.tableNameCell}>{c.name}</Text>
+											<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
+										</View>
+									))}
+								</React.Fragment>
+							)}
 						</View>
 					</View>
 				</View>

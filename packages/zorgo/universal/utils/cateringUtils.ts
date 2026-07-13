@@ -38,7 +38,7 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 					display_unit: sel.display_unit,
 					quantity_servings: sel.serving_weight != null
 						? item.quantity / componentCount
-						: sel.quantity * item.quantity,
+						: sel.quantity * (item.quantity / componentCount),
 				}));
 			});
 
@@ -80,9 +80,24 @@ export function getComponentDisplayQuantity(
 		return formatOrderComponentWeight(component, system);
 	} else {
 		return (
-			parseFloat(component.quantity_servings.toPrecision(10)) + " " + (component.display_unit || "units")
+			roundToDecimals(component.quantity_servings) + " " + (component.display_unit || "units")
 		);
 	}
+}
+
+/**
+ * Rounds to a fixed number of decimal places (default 2), eliminating binary
+ * floating-point tail noise (e.g. 5.49999999945 -> 5.5) that a significant-figure
+ * guard like `toPrecision` can miss. `toPrecision` rounds relative to the first
+ * significant digit, so a value that's off in its 10th+ decimal place (as produced
+ * by chained division/multiplication, e.g. computeQuantityServings in orderUtils.ts
+ * dividing a total by headcount and cateringUtils multiplying it back) can still
+ * read as "not exactly N" after a 10-sig-fig round. Rounding relative to the
+ * decimal point instead reliably snaps values close to a "nice" number.
+ */
+function roundToDecimals(value: number, decimals = 2): number {
+	const factor = 10 ** decimals;
+	return Math.round(value * factor) / factor;
 }
 
 export type MeasurementSystem = "imperial" | "metric";

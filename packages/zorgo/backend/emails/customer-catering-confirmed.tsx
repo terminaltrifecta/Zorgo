@@ -34,7 +34,8 @@ import {
   EmailRow,
   EmailSection,
 } from "./components"
-import { format } from "date-fns"
+import { formatInTimeZone } from "date-fns-tz"
+import { LOCATION_ORDERING_TIMEZONE } from "../../universal/utils/locationOrderingAvailability"
 
 export interface CustomerCateringConfirmedProps {
   franchiseName: string
@@ -91,7 +92,7 @@ export function CustomerCateringConfirmedEmail({
         {time_requested ? (
           <EmailRow
             label="Event Date"
-            value={`${format(new Date(time_requested), "EEEE, MMMM d, yyyy")} at ${format(new Date(time_requested), "h:mm a")}`}
+            value={`${formatInTimeZone(new Date(time_requested), LOCATION_ORDERING_TIMEZONE, "EEEE, MMMM d, yyyy")} at ${formatInTimeZone(new Date(time_requested), LOCATION_ORDERING_TIMEZONE, "h:mm a")}`}
           />
         ) : null}
         {guestCount > 0 ? (
