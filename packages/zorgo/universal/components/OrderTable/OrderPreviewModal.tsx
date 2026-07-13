@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { format } from "date-fns";
+import { format, differenceInMilliseconds } from "date-fns";
+import type { SVGProps } from "react";
+import {
+  ShoppingBag,
+  Package,
+  CreditCard,
+  DoubleCheck,
+  BadgeCheck,
+  XmarkCircle,
+  Slash,
+} from "iconoir-react";
 import { Order } from "../../interfaces";
 import type { EventRow } from "../../log";
 import { apiFetch } from "../../utils/api";
@@ -10,23 +20,41 @@ import { OrderConfig, ReceiptConfigSchema } from "../../schemas";
 import { useModalStore } from "../../store/ModalStore";
 import Receipt from "../Receipt";
 
-const ORDER_EVENT_DISPLAY: Record<string, { label: string; color: "blue" | "green" | "red" | "gray" }> = {
-  "order.placed":          { label: "Order placed", color: "blue" },
-  "device.order_received": { label: "Received",     color: "blue" },
-  "order.completed":       { label: "Completed",    color: "green" },
-  "order.failed":          { label: "Failed",       color: "red" },
-  "order.cancelled":       { label: "Cancelled",    color: "red" },
+type IconComponent = React.FC<SVGProps<SVGSVGElement>>;
+
+const ORDER_EVENT_DISPLAY: Record<string, { label: string; color: "blue" | "green" | "red" | "gray"; icon?: IconComponent }> = {
+  "order.placed":               { label: "Order placed",  color: "blue",  icon: ShoppingBag },
+  "device.order_received":      { label: "Received",      color: "blue",  icon: Package },
+  "order.paid":                 { label: "Paid",          color: "green", icon: CreditCard },
+  "device.order_acknowledged":  { label: "Acknowledged",  color: "blue",  icon: DoubleCheck },
+  "order.completed":            { label: "Completed",     color: "green", icon: BadgeCheck },
+  "order.failed":               { label: "Failed",        color: "red",   icon: XmarkCircle },
+  "order.cancelled":            { label: "Cancelled",     color: "red",   icon: Slash },
 };
 
 function resolveDisplay(eventName: string) {
   return ORDER_EVENT_DISPLAY[eventName] ?? getEventDisplay(eventName);
 }
 
-const COLOR_DOT: Record<string, string> = {
-  blue:  "bg-blue-400",
-  green: "bg-green-400",
-  red:   "bg-red-400",
-  gray:  "bg-white/20",
+function fmtDelta(ms: number) {
+  if (ms < 1_000)     return `${ms}ms`;
+  if (ms < 60_000)    return `${Math.round(ms / 1_000)}s`;
+  if (ms < 3_600_000) return `${Math.round(ms / 60_000)}m`;
+  return `${Math.round(ms / 3_600_000)}h`;
+}
+
+const COLOR_BG: Record<string, string> = {
+  blue:  "bg-blue-500/20",
+  green: "bg-green-500/20",
+  red:   "bg-red-500/20",
+  gray:  "bg-white/10",
+};
+
+const COLOR_ICON: Record<string, string> = {
+  blue:  "text-blue-400",
+  green: "text-green-400",
+  red:   "text-red-400",
+  gray:  "text-white/30",
 };
 
 const COLOR_TEXT: Record<string, string> = {
@@ -58,7 +86,7 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
   // ponytail: renders bare content — host ModalMounter provides overlay + panel.
   return (
     <div className="flex flex-col gap-6 min-w-0 text-white">
-      <div className="flex items-center justify-between shrink-0">
+      <div className="flex items-center justify-between shrink-0 bg-white/5 rounded-xl px-4 py-3 -mx-2">
         <span className="font-semibold text-base">Order #{order.order_id}</span>
         <button
           onClick={close}
@@ -75,10 +103,16 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
             {events.map((event, idx) => {
               const display = resolveDisplay(event.event_name);
               const isLast = idx === events.length - 1;
+              const Icon = (display as any).icon as IconComponent | undefined;
               return (
                 <div key={event.id} className="flex items-start shrink-0">
-                  <div className="flex flex-col items-center gap-2 min-w-16">
-                    <div className={`w-4 h-4 rounded-full shrink-0 ${COLOR_DOT[display.color]}`} />
+                  <div className="flex flex-col items-center gap-2 min-w-20">
+                    <div className={`w-10 h-10 rounded-xl shrink-0 flex items-center justify-center ${COLOR_BG[display.color]}`}>
+                      {Icon
+                        ? <Icon width={18} height={18} className={COLOR_ICON[display.color]} />
+                        : <div className={`w-2 h-2 rounded-full ${COLOR_BG[display.color].replace("/20", "/60")}`} />
+                      }
+                    </div>
                     <span className={`text-xs font-medium text-center ${COLOR_TEXT[display.color]}`}>
                       {display.label}
                     </span>
@@ -87,7 +121,12 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
                     </span>
                   </div>
                   {!isLast && (
-                    <div className="h-px w-8 bg-white/20 mt-2 shrink-0" />
+                    <div className="flex flex-col items-center gap-1 mt-4 shrink-0">
+                      <div className="h-px w-8 bg-white/20" />
+                      <span className="text-white/30 text-xs">
+                        {fmtDelta(differenceInMilliseconds(new Date(events[idx + 1].created_at), new Date(event.created_at)))}
+                      </span>
+                    </div>
                   )}
                 </div>
               );
@@ -109,6 +148,6 @@ export function openOrderPreviewModal(order: Order) {
   useModalStore.getState().openModal({
     type: "ORDER_PREVIEW_MODAL",
     props: { order },
-    displayStyle: "dialog",
+    displayStyle: "sheet",
   });
 }

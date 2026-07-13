@@ -56,4 +56,8 @@ export const device = build("device", {
 		orderId: z.number(),
 		method_id: z.number().nullable(),
 	}),
+	order_acknowledged: z.object({
+		orderId: z.number(),
+		method_id: z.number().nullable(),
+	}),
 });

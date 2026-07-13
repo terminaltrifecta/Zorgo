@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import type { Order } from "@zorgo/universal/interfaces";
 import { autoPrintOrder } from "@zorgo/native/store/PrinterStore";
 import { openNewOrderModal } from "../components/ModalMounter";
+import { log } from "../../lib/log";
+import { device } from "@zorgo/universal/log";
 
 export function usePosIncomingOrderPrinting({
 	orders,
@@ -35,8 +37,18 @@ export function usePosIncomingOrderPrinting({
 
 				// only show modal for WEBSITE or KIOSK
 				if (order.method_id === 1 || order.method_id === 2) {
-					openNewOrderModal(() => { });
+					openNewOrderModal(() => {
+						log.info(device.order_acknowledged, {
+							orderId: order.order_id,
+							method_id: order.method_id ?? null,
+						});
+					});
 				}
+
+				log.info(device.order_received, {
+					orderId: order.order_id,
+					method_id: order.method_id ?? null,
+				});
 
 				// always auto print
 				autoPrintOrder(order);

@@ -6,7 +6,7 @@ export interface ModalInstance {
 	type: string; // specific to the app
 	props: any;
 	workingData?: any; // per-modal cached state
-	displayStyle?: "fullscreen" | "dialog";
+	displayStyle?: "fullscreen" | "dialog" | "sheet";
 }
 
 interface ModalState {

@@ -13,9 +13,12 @@ export const order = build("order", {
 		reason: z.string(),
 		phase: z.enum(["create", "modify", "refund", "complete", "kitchen_complete"]).optional(),
 	}),
+	paid: z.object({
+		orderId: z.number(),
+		paymentMethod: z.string(),
+	}),
 	completed: z.object({
 		orderId: z.number(),
-		paymentMethod: z.string().optional(),
 	}),
 	cancelled: z.object({
 		orderId: z.number(),

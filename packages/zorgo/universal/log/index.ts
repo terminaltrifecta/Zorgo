@@ -106,6 +106,8 @@ export function createLog(opts: CreateLogOptions): Logger {
 				payload:      parsed.data,
 				stack_trace:  stack,
 			}),
+		}).then((res) => {
+			if (!res.ok) res.text().then((body) => console.error(`[log] POST /events ${res.status} for ${d.name}:`, body));
 		}).catch((err) => {
 			console.error(`[log] POST /events failed for ${d.name}:`, err);
 		});

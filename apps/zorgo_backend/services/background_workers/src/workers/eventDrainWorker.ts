@@ -8,7 +8,10 @@ export function registerEventDrainWorker() {
 		"events",
 		async (job) => {
 			const { error } = await supabase.from("events").insert(job.data);
-			if (error) throw new Error(error.message);
+			if (error) {
+				console.error("[eventDrainWorker] insert failed:", error.message, "data:", JSON.stringify(job.data));
+				throw new Error(error.message);
+			}
 		},
 		{ connection, concurrency: 10 },
 	);

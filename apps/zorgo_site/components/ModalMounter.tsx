@@ -202,6 +202,7 @@ export function ModalMounter() {
     const isOpen = stack.length > 0;
     const currentModal = stack[stack.length - 1];
     const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
+    const isSheet = currentModal?.displayStyle === "sheet";
     const isDevMetricModal =
         currentModal?.type === "DEVICE_HEALTH_DETAIL_MODAL" ||
         currentModal?.type === "DEVICE_HEALTH_BUCKET_MODAL" ||
@@ -242,7 +243,8 @@ export function ModalMounter() {
                     >
                         <DialogPanel
                             className={cn(
-                                "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
+                                "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] transform rounded-2xl p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
+                                isSheet ? "sm:max-w-5xl" : "sm:max-w-3xl",
                                 isDevMetricModal
                                     ? "bg-backgroundBlack text-white border border-white/15"
                                     : isLightModal

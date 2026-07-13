@@ -1018,7 +1018,7 @@ export async function trackOrderCompleted(
 		franchise_id: orderPlacedEvent?.franchise_id ?? null,
 		location_id: orderPlacedEvent?.location_id ?? null,
 	});
-	backendEvent.info(order.completed, { orderId, paymentMethod });
+	backendEvent.info(order.paid, { orderId, paymentMethod });
 }
 
 export async function updateOrderStatus(

@@ -109,7 +109,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		franchise_id: orderPlacedEvent?.franchise_id ?? null,
 		location_id: orderPlacedEvent?.location_id ?? null,
 	});
-	backendEvent.info(orderEvents.completed, { orderId, paymentMethod: "card" });
+	backendEvent.info(orderEvents.paid, { orderId, paymentMethod: "card" });
 
 	if (orderPlacedEvent?.franchise_id) {
 		notifyZorgoEvent("order.completed", Number(orderPlacedEvent.franchise_id), {

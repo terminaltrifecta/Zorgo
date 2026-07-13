@@ -22,6 +22,7 @@ export function ModalMounter() {
 	const isOpen = stack.length > 0;
 	const currentModal = stack[stack.length - 1];
 	const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
+	const isSheet = currentModal?.displayStyle === "sheet";
 
 	if (!isOpen) return null;
 
@@ -50,7 +51,7 @@ export function ModalMounter() {
 						leaveFrom="opacity-100 scale-100"
 						leaveTo="opacity-0 scale-95"
 					>
-						<DialogPanel className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-2xl border border-white/10 bg-neutral-900 p-6 text-left text-white shadow-xl">
+						<DialogPanel className={`flex max-h-[90vh] w-full flex-col overflow-y-auto rounded-2xl border border-white/10 bg-neutral-900 p-6 text-left text-white shadow-xl ${isSheet ? "max-w-5xl" : "max-w-lg"}`}>
 							{Component && currentModal && (
 								<Component {...currentModal.props} />
 							)}

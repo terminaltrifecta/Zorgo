@@ -76,6 +76,16 @@ const actions: Action<Order>[] = [
 
 const BASE_COLUMNS: ColumnDef<Order>[] = [
   {
+    id: "order_id",
+    header: "Order ID",
+    accessorFn: (o) => o.order_id,
+    cell: ({ getValue }) => (
+      <span className="text-white/40 tabular-nums font-mono text-xs">
+        #{getValue<number>()}
+      </span>
+    ),
+  },
+  {
     id: "total",
     header: "Total",
     accessorFn: orderTotal,
@@ -165,7 +175,8 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
         header: "Franchise",
         enableSorting: false,
         cell: ({ row }) => {
-          const name = franchises.find((f) => f.franchise_id === row.original.franchise_id)?.name;
+          const loc = locations.find((l) => l.location_id === row.original.location_id);
+          const name = franchises.find((f) => f.franchise_id === loc?.franchise_id)?.name;
           return name ? <Chip label={name} seed={name} /> : <span className="text-white/30">—</span>;
         },
       });
