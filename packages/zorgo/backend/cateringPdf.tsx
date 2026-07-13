@@ -336,22 +336,27 @@ export async function generateCateringOrderPdf(
 									))}
 								</React.Fragment>
 							)}
-							{components.length > 0 && (
-								<React.Fragment>
-									<View style={styles.tableGroupRow}>
-										<Text style={styles.tableGroupCell}>Total (All Groups)</Text>
-									</View>
-									{components.map((c) => (
-										<View key={`total-${c.id}`} style={styles.tableRow}>
-											<Text style={styles.tableNameCell}>{c.name}</Text>
-											<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
-										</View>
-									))}
-								</React.Fragment>
-							)}
 						</View>
 					</View>
 				</View>
+
+				{components.length > 0 && (
+					<View style={styles.section}>
+						<Text style={styles.sectionTitle}>Total (All Groups)</Text>
+						<View style={styles.table}>
+							<View style={styles.tableHeaderRow}>
+								<Text style={styles.tableHeaderCell}>Component</Text>
+								<Text style={styles.tableHeaderCellRight}>Quantity</Text>
+							</View>
+							{components.map((c) => (
+								<View key={`total-${c.id}`} style={styles.tableRow}>
+									<Text style={styles.tableNameCell}>{c.name}</Text>
+									<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
+								</View>
+							))}
+						</View>
+					</View>
+				)}
 
 				{subtotal != null || tax != null || total != null ? (
 					<View style={styles.section}>
