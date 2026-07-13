@@ -10,6 +10,7 @@ export const authContext = z.object({
 	locationIds: z.array(z.number()),
 	deviceId: z.number().optional(),
 	platform: z.string().optional(),
+	portalRole: z.enum(["admin", "rep"]).nullish(),
 });
 
 export type AuthContext = z.infer<typeof authContext>;

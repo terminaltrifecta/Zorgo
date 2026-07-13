@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
 	Order,
 	OrderItem,
+	DetailedOrder,
 	ORDER_STORE_CONSTANTS,
 	mapOrderRow,
 	insertOrderItems,
@@ -11,7 +12,9 @@ import {
 	updateOrder,
 	getLocationsForFranchise,
 } from "@zorgo/universal";
+import { fetchCustomer } from "../../lib/customers";
 import { fetchOrder } from "../../lib/orders";
+import { paginate } from "../../lib/pagination";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
 import {
@@ -29,33 +32,96 @@ import type { AppEnv } from "../middleware/auth";
 const app = new Hono<AppEnv>();
 
 const GetOrdersSchema = z.object({
-	customerId: z.coerce.number().int().positive(),
-	franchiseId: z.coerce.number().int().positive(),
-	limit: z.coerce.number().int().min(1).max(50).default(3),
+	franchiseId: z.coerce.number().int().positive().optional(),
+	locationId: z.coerce.number().int().positive().optional(),
+	customerId: z.coerce.number().int().positive().optional(),
+	search: z.string().trim().min(1).optional(),
+	page: z.coerce.number().int().min(1).default(1),
+	pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+// Sole source of orders for the OrderTable component: server-paginated with
+// optional customer-name search. Franchise/location are optional filters — when
+// omitted, spans every location the caller's token can access.
 app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
-	const { customerId, franchiseId, limit } = c.req.valid("query");
+	const { franchiseId, locationId, customerId, search, page, pageSize } =
+		c.req.valid("query");
 	const auth = c.get("auth");
+	// Portal devs/reps have global access — unbounded unless they pin a franchise/location.
+	const isGlobal = auth?.type === "dashboard" && auth.portalRole != null;
 
-	if (!auth!.franchiseIds.includes(franchiseId)) {
+	if (franchiseId != null && !isGlobal && !auth!.franchiseIds.includes(franchiseId)) {
 		return c.json({ error: "Franchise not accessible" }, 403);
 	}
 
-	const locationIds = await getLocationsForFranchise(franchiseId);
-	if (locationIds.length === 0) return c.json({ orders: [] });
+	// Resolve the location scope. null ⇒ no location filter (global dev, no franchise/location pin).
+	let locationIds: number[] | null;
+	if (isGlobal) {
+		if (locationId != null) locationIds = [locationId];
+		else if (franchiseId != null) locationIds = await getLocationsForFranchise(franchiseId);
+		else locationIds = null;
+	} else if (franchiseId != null) {
+		const franchiseLocations = await getLocationsForFranchise(franchiseId);
+		locationIds =
+			locationId != null
+				? franchiseLocations.filter((id) => id === locationId)
+				: franchiseLocations;
+	} else {
+		locationIds =
+			locationId != null
+				? auth!.locationIds.filter((id) => id === locationId)
+				: auth!.locationIds;
+	}
+	if (locationIds != null && locationIds.length === 0) {
+		return c.json({ rows: [], total: 0, page, pageSize });
+	}
 
-	const { data, error } = await supabase
-		.from("orders")
-		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
-		.eq("customer_id", customerId)
-		.in("location_id", locationIds)
-		.order("time_placed", { ascending: false })
-		.limit(limit);
+	// Name search resolves to matching customer_ids first, then filters orders —
+	// avoids an inner-join hint on the shared ORDER_SELECT.
+	// ponytail: single-token ilike; "first last" won't match. Add tsvector if needed.
+	let searchCustomerIds: number[] | null = null;
+	if (search) {
+		const { data: customers, error } = await supabase
+			.from("customers")
+			.select("customer_id")
+			.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%`);
+		if (error) throw error;
+		searchCustomerIds = (customers ?? []).map((row) => row.customer_id);
+		if (searchCustomerIds.length === 0) {
+			return c.json({ rows: [], total: 0, page, pageSize });
+		}
+	}
 
-	if (error) throw error;
+	const applyFilters = <T extends { in: any; eq: any }>(q: T): T => {
+		let query: any = q;
+		if (locationIds != null) query = query.in("location_id", locationIds);
+		if (customerId != null) query = query.eq("customer_id", customerId);
+		if (searchCustomerIds != null) query = query.in("customer_id", searchCustomerIds);
+		return query;
+	};
 
-	return c.json({ orders: (data ?? []).map(mapOrderRow) });
+	const result = await paginate<Order>(
+		page,
+		pageSize,
+		async (limit, offset) => {
+			const { data, error } = await applyFilters(
+				supabase.from("orders").select(ORDER_STORE_CONSTANTS.ORDER_SELECT),
+			)
+				.order("time_placed", { ascending: false })
+				.range(offset, offset + limit - 1);
+			if (error) throw error;
+			return (data ?? []).map(mapOrderRow);
+		},
+		async () => {
+			const { count, error } = await applyFilters(
+				supabase.from("orders").select("*", { count: "exact", head: true }),
+			);
+			if (error) throw error;
+			return count ?? 0;
+		},
+	);
+
+	return c.json(result);
 });
 
 function parseOrderId(raw: string): number | null {
@@ -247,7 +313,7 @@ app.post("/:orderId/modify", async (c) => {
 		}
 	}
 
-	const customerId = existingOrder.customer.customer_id; // modify keeps the order's customer
+	const customerId = await fetchCustomer(normalizedOrder.customer.phone);
 	const settledCharges = getSettledCharges(existingOrder);
 	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
 	const nextOrderStatus =
@@ -422,6 +488,30 @@ app.post("/:orderId/confirm", async (c) => {
 		supabase,
 	);
 	return c.json({ success: true });
+});
+
+app.get("/:orderId/detail", async (c) => {
+	const auth = c.get("auth");
+	if (!auth) return c.json({ error: "Unauthorized" }, 403);
+
+	const orderId = parseOrderId(c.req.param("orderId"));
+	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
+
+	const order = await fetchOrder(orderId);
+	if (!order) return c.json({ error: "Order not found" }, 404);
+	const isGlobal = auth.type === "dashboard" && auth.portalRole != null;
+	if (!isGlobal && !auth.locationIds.includes(order.location_id)) {
+		return c.json({ error: "Unauthorized" }, 403);
+	}
+
+	const { data: events } = await supabase
+		.from("events")
+		.select("*")
+		.eq("order_id", orderId)
+		.order("created_at", { ascending: true });
+
+	const detailedOrder: DetailedOrder = { ...order, events: events ?? [] };
+	return c.json({ order: detailedOrder });
 });
 
 export default app;

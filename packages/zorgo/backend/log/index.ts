@@ -52,6 +52,8 @@ export function createBackendLog(service: Service, pino?: PinoLogger) {
 				user_id:      ctx.user_id      ?? null,
 				anonymous_id: ctx.anonymous_id ?? null,
 				customer_id:  ctx.customer_id  ?? null,
+				// Lift the order correlation key from payload — the one per-event column.
+				order_id:     (parsed.data as { orderId?: number }).orderId ?? null,
 				payload:      parsed.data,
 				stack_trace:  stack,
 			})

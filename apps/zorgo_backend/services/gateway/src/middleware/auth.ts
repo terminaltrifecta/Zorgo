@@ -20,7 +20,7 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 		} else if (payload.type === "device") {
 			ctx = { type: "device", franchiseIds: payload.franchise_ids as number[], locationIds: payload.location_ids as number[], deviceId: payload.device_id as number, platform: payload.platform as string };
 		} else if (payload.type === "dashboard") {
-			ctx = { type: "dashboard", franchiseIds: payload.franchise_ids as number[], locationIds: payload.location_ids as number[], userId: payload.user_id as string };
+			ctx = { type: "dashboard", franchiseIds: payload.franchise_ids as number[], locationIds: payload.location_ids as number[], userId: payload.user_id as string, portalRole: (payload.portal_role as "admin" | "rep" | null) ?? null };
 		}
 		logAuth(ctx, payload as Record<string, unknown>);
 		return ctx;

@@ -1,5 +1,6 @@
 import { OutboundMessage } from "./messagingSchemas";
 import type { MonthlyReportData, ReceiptConfig } from "./schemas";
+import type { EventRow } from "./log";
 
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
@@ -466,6 +467,8 @@ export interface Order {
 	table_number?: number;
 }
 
+export type DetailedOrder = Order & { events: EventRow[] }
+
 export interface Charge {
 	id?: number;
 	order_id?: number;
@@ -660,6 +663,8 @@ export interface AuthContext {
 	deviceId?: number;
 	platform?: string;
 	userId?: string;
+	/** Portal (dev) role. Non-null ⇒ global access across all franchises/locations. */
+	portalRole?: "admin" | "rep" | null;
 }
 
 // Device Health & Error Logging

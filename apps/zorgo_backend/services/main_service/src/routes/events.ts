@@ -57,6 +57,8 @@ app.post("/", zValidator("json", IngestSchema), async (c) => {
 		location_id:  body.location_id  ?? null,
 		franchise_id: body.franchise_id ?? null,
 		user_id:      auth.userId       ?? null,
+		// Lift the order correlation key from payload — the one per-event column.
+		order_id:     (body.payload.orderId as number | undefined) ?? null,
 	});
 
 	return c.json({ ok: true });
@@ -72,6 +74,7 @@ const QuerySchema = z.object({
 	service:     z.array(z.string()).optional(),
 	eventName:   z.string().optional(),
 	requestId:   z.string().uuid().optional(),
+	orderId:     z.number().int().positive().optional(),
 	page:        z.number().int().min(1).default(1),
 	pageSize:    z.number().int().min(1).max(200).default(50),
 });
@@ -89,6 +92,7 @@ app.post("/query", zValidator("json", QuerySchema), async (c) => {
 	const services    = q.service  ?? null;
 	const eventName   = q.eventName ?? null;
 	const requestId   = q.requestId ?? null;
+	const orderId     = q.orderId   ?? null;
 
 	const where = `
 		WHERE created_at BETWEEN $1 AND $2
@@ -99,8 +103,9 @@ app.post("/query", zValidator("json", QuerySchema), async (c) => {
 		  AND ($7::text   IS NULL OR event_name   = $7)
 		  AND ($8::uuid   IS NULL OR request_id   = $8)
 		  AND ($9::text[] IS NULL OR service      = ANY($9))
+		  AND ($10::bigint IS NULL OR order_id    = $10)
 	`;
-	const baseParams = [q.startDate, q.endDate, franchiseId, deviceId, severities, sources, eventName, requestId, services];
+	const baseParams = [q.startDate, q.endDate, franchiseId, deviceId, severities, sources, eventName, requestId, services, orderId];
 	const offset     = (q.page - 1) * q.pageSize;
 	const cacheKey   = `events:query:${JSON.stringify(baseParams)}:p${q.page}:${q.pageSize}`;
 
@@ -112,10 +117,10 @@ app.post("/query", zValidator("json", QuerySchema), async (c) => {
 			.query(
 				`SELECT id, created_at, severity, event_name, source, service, device_id,
 				        session_id, request_id, franchise_id, location_id, user_id,
-				        anonymous_id, customer_id, payload, stack_trace
+				        anonymous_id, customer_id, order_id, payload, stack_trace
 				 FROM events ${where}
 				 ORDER BY created_at DESC
-				 LIMIT $10 OFFSET $11`,
+				 LIMIT $11 OFFSET $12`,
 				[...baseParams, q.pageSize, offset],
 			)
 			.then((r) => r.rows as EventRow[]);

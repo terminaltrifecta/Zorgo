@@ -4,7 +4,7 @@ import { LocationStore } from "@zorgo/universal/store";
 
 export const log = createLog({
 	source: "pos",
-	dev: __DEV__,
+	dev: false, //__DEV__,
 	getContext: () => ({
 		session_id:   SessionStore.getState().sessionId,
 		location_id:  LocationStore.getState().selectedLocation?.location_id ?? null,

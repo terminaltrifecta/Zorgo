@@ -21,7 +21,7 @@ import { AddComponentModal } from "@/app/(dashboard)/components/components/AddCo
 import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
 import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise-details/components/LocationModal";
-import { OrderPreviewModal } from "@/app/(dashboard)/performance/components/OrderPreviewModal";
+import { OrderPreviewModal } from "@zorgo/universal/components";
 import { SystemErrorModal } from "@/app/(dashboard)/performance/developer/components/SystemErrorModal";
 import { DeviceHealthDetailModal } from "@/app/(dashboard)/performance/developer/components/DeviceHealthDetailModal";
 import { DeviceHealthBucketModal } from "@/app/(dashboard)/performance/developer/components/DeviceHealthBucketModal";
@@ -177,13 +177,6 @@ export function openConfirmationModal(props: ConfirmationModalProps) {
     useModalStore.getState().openModal({
         type: "CONFIRMATION_MODAL",
         props,
-    });
-}
-
-export function openOrderPreviewModal(order: Order) {
-    useModalStore.getState().openModal({
-        type: "ORDER_PREVIEW_MODAL",
-        props: { order },
     });
 }
 
