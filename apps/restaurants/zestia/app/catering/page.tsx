@@ -36,7 +36,7 @@ import DetailCard from "@/components/DetailCard";
 
 
 
-
+// move to utils
 function distributePortions(total: number, count: number): number[] {
     const base = Math.floor(total / count)
     const remainder = total % count
@@ -49,9 +49,11 @@ function getCateringButtonLabel(values: Record<string, unknown>): string {
     return "Next"
 }
 
-
+// move to franchise config
 const CATERING_PREFERRED_TIME = "13:15:00"
 
+
+// move to utils
 function getDefaultCateringDateTime(minimumNoticeHours: number) {
     const now = new Date()
     const todayStr = formatInTimeZone(now, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd")
@@ -63,6 +65,7 @@ function getDefaultCateringDateTime(minimumNoticeHours: number) {
     }
 }
 
+// move to menu utils
 function buildRuleOptions(
     rule: Rule,
     allMenuItems: Array<{ variants: Array<{ item_id: number; price: number }>; description?: string | null }> = [],
@@ -92,6 +95,7 @@ function buildRuleOptions(
     ]
 }
 
+// move to menu utils
 function sortCateringRules(rules: Rule[]) {
     return rules
         .filter(r => (r.items?.length ?? 0) + (r.components?.length ?? 0) > 0)
@@ -104,33 +108,28 @@ function sortCateringRules(rules: Rule[]) {
 
 type SubRuleGroup = { subRule: Rule; parentRuleId: number; triggerItemIds: number[] }
 
+// move to menu utils
 function buildSubRuleGroups(primaryRules: Rule[], allMenuItems: MenuItem[]): SubRuleGroup[] {
     const seen = new Set<number>()
     const result: SubRuleGroup[] = []
+    const allVariants = allMenuItems.flatMap(mi => mi.variants)
 
     for (const rule of primaryRules) {
-        const baseItemToItemIds = new Map<number, number[]>()
         for (const ri of rule.items ?? []) {
-            const menuItem = allMenuItems.find(mi => mi.variants.some(v => v.item_id === ri.item_id))
-            if (!menuItem) continue
-            const bid = menuItem.base_item_id
-            const group = baseItemToItemIds.get(bid) ?? []
-            group.push(ri.item_id)
-            baseItemToItemIds.set(bid, group)
-        }
-        for (const [, itemIds] of baseItemToItemIds) {
-            const menuItem = allMenuItems.find(mi => mi.variants.some(v => itemIds.includes(v.item_id)))
-            if (!menuItem?.rules?.length) continue
-            for (const subRule of menuItem.rules) {
-                if (subRule.rule_id == null || seen.has(subRule.rule_id)) continue
+            const variant = allVariants.find(v => v.item_id === ri.item_id)
+            for (const subRule of variant?.rules ?? []) {
+                // category-scoped rules aren't per-variant sub-rules; skip to avoid duplicating them here
+                if (subRule.rule_id == null || seen.has(subRule.rule_id) || subRule.category_id != null) continue
                 seen.add(subRule.rule_id)
-                result.push({ subRule, parentRuleId: rule.rule_id!, triggerItemIds: itemIds })
+                const triggerItemIds = subRule.item_id != null
+                    ? [subRule.item_id]
+                    : allMenuItems.find(mi => mi.base_item_id === subRule.base_item_id)?.variants.map(v => v.item_id) ?? [ri.item_id]
+                result.push({ subRule, parentRuleId: rule.rule_id!, triggerItemIds })
             }
         }
     }
     return result
 }
-// trigger rebuild
 
 function CateringForm() {
     const router = useRouter()
@@ -169,6 +168,7 @@ function CateringForm() {
 
         resetCart()
 
+        // move to menu utils
         function buildRuleSelections(rules: Rule[]): RuleSelection[] {
             return rules
                 .filter(rule => (rule.items?.length ?? 0) + (rule.components?.length ?? 0) > 0)
@@ -343,10 +343,16 @@ function CateringForm() {
                         active_promo_id: cateringPrimaryItem?.active_promo_id,
                     },
                 ]}
-                ruleGroups={sortedRules.map(rule => ({
-                    ruleId: rule.rule_id!,
-                    options: buildRuleOptions(rule, allMenuItems),
-                }))}
+                ruleGroups={[
+                    ...sortedRules.map(rule => ({
+                        ruleId: rule.rule_id!,
+                        options: buildRuleOptions(rule, allMenuItems),
+                    })),
+                    ...subRuleGroups.map(({ subRule }) => ({
+                        ruleId: subRule.rule_id!,
+                        options: buildRuleOptions(subRule, allMenuItems),
+                    })),
+                ]}
                 className="mt-4 rounded-lg bg-white p-4 shadow-sm"
             />
 

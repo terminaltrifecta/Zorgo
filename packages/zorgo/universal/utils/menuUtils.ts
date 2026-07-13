@@ -771,3 +771,4 @@ export async function getActivePromotions(
 
 	return filterBySchedule((data || []) as Promotion[], platform, locationId);
 }
+
