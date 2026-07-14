@@ -25,9 +25,28 @@ const tarball = readdirSync(TMP).find(
 );
 if (!tarball) throw new Error("pnpm pack did not produce a tarball");
 
-execFileSync("node", [join("dist", "cli.js"), SCAFFOLD_DIR], {
-	stdio: "inherit",
-});
+const { TEST_SCAFFOLD_STRIPE_KEY, TEST_SCAFFOLD_WEBSITE_SECRET } = process.env;
+if (!TEST_SCAFFOLD_STRIPE_KEY || !TEST_SCAFFOLD_WEBSITE_SECRET) {
+	throw new Error(
+		"[scripts/test-scaffold]: set TEST_SCAFFOLD_STRIPE_KEY and TEST_SCAFFOLD_WEBSITE_SECRET in .env!",
+	);
+}
+
+// uses flags to inject environment variables from ./.env
+execFileSync(
+	"node",
+	[
+		join("dist", "cli.js"),
+		SCAFFOLD_DIR,
+		"--project-url", "https://some-website.com",
+		"--project-name", "quick-generated-site",
+		"--environment", "local",
+		"--stripe-key", TEST_SCAFFOLD_STRIPE_KEY,
+		"--website-secret", TEST_SCAFFOLD_WEBSITE_SECRET,
+		"--non-interactive",
+	],
+	{ stdio: "inherit" },
+);
 
 execFileSync(
 	"pnpm",

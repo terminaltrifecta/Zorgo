@@ -2,6 +2,7 @@ import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseArgs } from "node:util";
 import { ScaffoldOptions } from "./internal/scaffold/types";
 import scaffold from "./internal/scaffold/scaffold";
 import prompts from "prompts";
@@ -9,8 +10,6 @@ import {
 	validateStripePublicKey,
 	validateWebsiteSecret,
 } from "./utils";
-
-const targetDir = process.argv[2];
 
 // urls for different environments. primarily
 export const ENVIRONMENT_URLS: Record<string, string> = {
@@ -21,13 +20,53 @@ export const ENVIRONMENT_URLS: Record<string, string> = {
 
 export let ZORGO_API_BASE_URL = ENVIRONMENT_URLS.production;
 
+// extract values from cli flags
+// each flag is a property of ScaffoldOptions
+
+const {
+	values: flags,
+	positionals
+} = parseArgs({
+	args: process.argv.slice(2),
+	allowPositionals: true,
+	options: {
+		"project-url": { type: "string" },
+		"project-name": { type: "string" },
+		"terms": { type: "boolean" },
+		"privacy": { type: "boolean" },
+		"environment": { type: "string" },
+		"stripe-key": { type: "string" },
+		"website-secret": { type: "string" },
+		"non-interactive": { type: "boolean" },
+	},
+});
+
+// target directory is a positional argument, comes before any flags
+const targetDir = positionals[0];
 
 if (!targetDir) {
-	console.error("Usage: zorgo-next <targetDir>");
+	console.error(
+		"Usage: zorgo-next <targetDir> [--project-url <url>] [--project-name <name>] [--terms] [--privacy] " +
+		"[--environment local|staging|production] [--stripe-key <key>] [--website-secret <secret>] [--non-interactive]"
+	);
 	process.exit(1);
 }
 
+if (flags["environment"] && !ENVIRONMENT_URLS[flags["environment"]]) {
+	console.error(`Invalid --environment "${flags["environment"]}". Expected one of: ${Object.keys(ENVIRONMENT_URLS).join(", ")}`);
+	process.exit(1);
+}
+if (flags["environment"]) {
+	ZORGO_API_BASE_URL = ENVIRONMENT_URLS[flags["environment"]];
+}
+
+// a question for every property of ScaffoldOptions
 const questions = [
+	{
+		type: "text",
+		name: "projectUrl",
+		message: "What is the site's URL?",
+	},
 	{
 		type: "text",
 		name: "projectName",
@@ -85,24 +124,64 @@ const questions = [
 
 ]
 
-
-// todo: handle if the user quits the prompt
+// extract answers from cli flags
+const flagAnswers: Partial<ScaffoldOptions> & { environment?: string } = {
+	...(flags["project-url"] && { projectUrl: flags["project-url"] }),
+	...(flags["project-name"] && { projectName: flags["project-name"] }),
+	...(flags["terms"] && { includeTermsPage: true }),
+	...(flags["privacy"] && { includePrivacyPage: true }),
+	...(flags["environment"] && { environment: flags["environment"] }),
+	...(flags["stripe-key"] && { stripePublishableKey: flags["stripe-key"] }),
+	...(flags["website-secret"] && { websiteSecret: flags["website-secret"] }),
+};
 
 async function main(targetDir: string) {
+	// --non-interactive has sensible defaults for the boolean/environment toggles
+	if (flags["non-interactive"]) {
+		flagAnswers.includeTermsPage ??= false;
+		flagAnswers.includePrivacyPage ??= false;
+		flagAnswers.environment ??= "local";
+	}
+
+	const remainingQuestions = questions.filter((q) => !(q.name in flagAnswers));
+
+	if (flags["non-interactive"] && remainingQuestions.length > 0) {
+		console.error(
+			`Missing required flags for non-interactive mode: ${remainingQuestions.map((q) => q.name).join(", ")}`
+		);
+		process.exit(1);
+	}
+
+	// validate secrets passed directly via flags (prompts only validates what it asks)
+	if (flags["stripe-key"] && !(await validateStripePublicKey(flags["stripe-key"]))) {
+		console.error("Invalid --stripe-key");
+		process.exit(1);
+	}
+	if (flags["website-secret"] && !(await validateWebsiteSecret(flags["website-secret"]))) {
+		console.error("Invalid --website-secret");
+		process.exit(1);
+	}
+
 	// extract answers from cli
-	const answers = await prompts(questions, {
-		onSubmit: async (question, answer) => { // set base url to localhost if local env selected
-			if (question.name === "environment") {
-				ZORGO_API_BASE_URL = ENVIRONMENT_URLS[answer as string] ?? ENVIRONMENT_URLS.production;
-			}
-		},
-	});
+	const promptedAnswers = remainingQuestions.length
+		? await prompts(remainingQuestions, {
+			onSubmit: async (question, answer) => { // set base url to localhost if local env selected
+				if (question.name === "environment") {
+					ZORGO_API_BASE_URL = ENVIRONMENT_URLS[answer as string] ?? ENVIRONMENT_URLS.production;
+				}
+			},
+		})
+		: {};
+
+	const answers: Partial<ScaffoldOptions> = { ...flagAnswers, ...promptedAnswers };
 
 	// pass opts object into scaffold function
+	// (missing a required ScaffoldOptions field here is a compile error)
 	const opts: ScaffoldOptions = {
-		projectName: answers.projectName,
-		includeTermsPage: answers.includeTermsPage,
-		includePrivacyPage: answers.includePrivacyPage,
+		projectUrl: answers.projectUrl!,
+		projectName: answers.projectName!,
+		includeTermsPage: answers.includeTermsPage!,
+		includePrivacyPage: answers.includePrivacyPage!,
 		stripePublishableKey: answers.stripePublishableKey,
 		websiteSecret: answers.websiteSecret,
 	};

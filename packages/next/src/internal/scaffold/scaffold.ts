@@ -12,6 +12,7 @@ import generateIcon from "./templates/tree/app/icon.tsx.gen";
 import generateTermsPage from "./templates/tree/app/terms/page.tsx.gen";
 import generatePrivacyPage from "./templates/tree/app/privacy/page.tsx.gen";
 import generateEnvFile from "./templates/tree/.env.gen";
+import generateSitemap from "./templates/tree/app/sitemap.ts.gen";
 
 // static + generated files live side by side under templates/tree, mirroring
 // the scaffolded project's own layout; "templates/" itself only exists so
