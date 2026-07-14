@@ -11,7 +11,7 @@
 		"build": "tsup && tsx scripts/obfuscate.ts",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
-		"generate:test-site": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",
+		"generate:test": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",
 		"init-env": "tsx scripts/init-env.ts"
 	},
 	"publishConfig": {

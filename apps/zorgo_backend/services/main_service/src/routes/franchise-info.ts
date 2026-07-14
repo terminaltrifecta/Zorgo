@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { fetchLogo } from "../../lib/logo";
 import { fetchMenu } from "../../lib/menu";
+import { fetchStyles } from "../../lib/styles";
 import type { AppContext, AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -31,6 +32,16 @@ app.get("/menu/:franchiseId", async (c) => {
     const menu = await fetchMenu(franchiseId);
     return c.json({ data: menu });
 });
+
+// styles route
+app.get("/styles/:franchiseId", async (c) => {
+    const franchiseId = authorizedFranchiseId(c);
+    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
+
+    const styles = await fetchStyles(franchiseId);
+    return c.json({ data: styles });
+});
+
 
 // add more routes for fetching info about a franchise
 

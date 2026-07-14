@@ -39,6 +39,7 @@ async function prebuild() {
         logo({ franchiseId, token }).catch((err) => console.error("logo failed:", err)),
         menu({ franchiseId, token }).catch((err) => console.error("menu failed:", err)),
         hours({ franchiseId, token }).catch((err) => console.error("hours failed:", err)),
+        styles({ franchiseId, token }).catch((err) => console.error("styles failed:", err)),
     ]);
 
     console.log("prebuild script completed");
@@ -80,7 +81,19 @@ async function hours({ franchiseId, token }: FetchArgs) {
     });
 
     const hours = await hoursResponse.json();
-    console.log("hours:", hours);
+}
+
+async function styles({ franchiseId, token }: FetchArgs) {
+    const stylesResponse = await fetch(`${API_BASE_URL}/franchise-info/styles/${franchiseId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const styles = await stylesResponse.json();
+
+    const outdir = path.join(process.cwd(), `public/styles/`);
+    mkdirSync(outdir, { recursive: true });
+
+    writeFileSync(path.join(outdir, 'styles.json'), JSON.stringify(styles, null, 2));
 }
 
 

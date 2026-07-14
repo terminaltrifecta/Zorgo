@@ -32,23 +32,26 @@ const GENERATED_FILES: {
 		{ path: "app/terms/page.tsx", generate: generateTermsPage },
 		{ path: "app/privacy/page.tsx", generate: generatePrivacyPage },
 		{ path: ".env", generate: generateEnvFile },
+		{ path: "app/sitemap.ts", generate: generateSitemap },
 	];
 
 export default async function scaffold(
 	targetDir: string,
 	opts: ScaffoldOptions
 ) {
+	// copy non-generated files
 	await cp(TREE_DIR, targetDir, {
 		recursive: true,
 		filter: (src) => !src.endsWith(".gen.ts"),
 	});
 
-	// npm/git tooling treats a checked-in ".gitignore" as hidden; template ships it dotless
+	// rename gitignore to .gitignore
 	const gitignore = join(targetDir, "gitignore");
 	if (existsSync(gitignore)) {
 		await rename(gitignore, join(targetDir, ".gitignore"));
 	}
 
+	// generate all dynamic files
 	for (const file of GENERATED_FILES) {
 		const content = file.generate(opts);
 		if (content !== undefined) {
