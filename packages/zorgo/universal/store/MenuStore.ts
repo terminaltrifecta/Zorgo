@@ -24,7 +24,6 @@ import {
 	getMenu,
 	getMenuExclusions,
 } from "../utils/menuUtils";
-import { log } from "@shared/log";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;

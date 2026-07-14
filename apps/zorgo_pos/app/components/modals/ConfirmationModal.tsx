@@ -2,10 +2,10 @@ import { useState } from "react";
 import { View, Text } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import {
+import type {
     ConfirmationDismissMode,
     ConfirmationModalProps,
-} from "@zorgo/universal/types/props";
+} from "@zorgo";
 
 export default function ConfirmationModal({
     header,

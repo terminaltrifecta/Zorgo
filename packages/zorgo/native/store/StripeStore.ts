@@ -1814,7 +1814,7 @@ const useStripeStore = create<StripeStore>()(
 					const timeout = setTimeout(() => {
 						terminal.cancelCollectPaymentMethod();
 
-						router.push("/cart"); // redirect to cart screen
+						router.push("/(tabs)/menu"); // redirect back to menu on payment timeout
 					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({

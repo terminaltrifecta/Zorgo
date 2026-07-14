@@ -15,55 +15,70 @@ export const mockOrders: Order[] = [
     items: [
       {
         item_id: 1,
+        base_item_id: 1,
         name: 'Chicken Tamales',
+        price: 999,
+        category_id: 1,
         quantity: 2,
         selections: [
           {
             rule_id: 1,
-            selections: [{ type: 'component', id: 5, quantity: 1, upcharge: 0 }],
+            selections: [{ type: 'component', id: 5, quantity: 1, upcharge: 0, name: 'Salsa' }],
           },
         ],
         notes: 'Extra salsa',
       },
       {
         item_id: 2,
+        base_item_id: 2,
         name: 'Beef Tacos',
+        price: 849,
+        category_id: 1,
         quantity: 3,
         selections: [
           {
             rule_id: 2,
             selections: [
-              { type: 'item', id: 45, quantity: 1, upcharge: 0 },
-              { type: 'item', id: 46, quantity: 1, upcharge: 150 },
+              { type: 'item', id: 45, quantity: 1, upcharge: 0, name: 'Corn Tortilla' },
+              { type: 'item', id: 46, quantity: 1, upcharge: 150, name: 'Flour Tortilla' },
             ],
           },
         ],
       },
       {
         item_id: 3,
+        base_item_id: 3,
         name: 'Carne Asada Burrito',
+        price: 1299,
+        category_id: 1,
         quantity: 1,
         selections: [
           {
             rule_id: 3,
-            selections: [{ type: 'component', id: 8, quantity: 1, upcharge: 200 }],
+            selections: [{ type: 'component', id: 8, quantity: 1, upcharge: 200, name: 'Guacamole' }],
           },
         ],
         notes: 'No onions, add cilantro',
       },
       {
         item_id: 4,
+        base_item_id: 4,
         name: 'Rice & Beans',
+        price: 399,
+        category_id: 2,
         quantity: 2,
       },
       {
         item_id: 5,
+        base_item_id: 5,
         name: 'Churros',
+        price: 499,
+        category_id: 3,
         quantity: 4,
         selections: [
           {
             rule_id: 4,
-            selections: [{ type: 'item', id: 50, quantity: 1, upcharge: 75 }],
+            selections: [{ type: 'item', id: 50, quantity: 1, upcharge: 75, name: 'Chocolate Sauce' }],
           },
         ],
       },
@@ -84,19 +99,25 @@ export const mockOrders: Order[] = [
     items: [
       {
         item_id: 6,
+        base_item_id: 6,
         name: 'Chicken Enchiladas',
+        price: 1199,
+        category_id: 1,
         quantity: 2,
         selections: [
           {
             rule_id: 1,
-            selections: [{ type: 'component', id: 12, quantity: 1, upcharge: 0 }],
+            selections: [{ type: 'component', id: 12, quantity: 1, upcharge: 0, name: 'Red Sauce' }],
           },
         ],
         notes: 'Extra salsa',
       },
       {
         item_id: 7,
+        base_item_id: 7,
         name: 'Tamale Plate',
+        price: 1099,
+        category_id: 1,
         quantity: 1,
       },
     ],
@@ -116,12 +137,15 @@ export const mockOrders: Order[] = [
     items: [
       {
         item_id: 8,
+        base_item_id: 8,
         name: 'Enchiladas Verdes',
+        price: 1199,
+        category_id: 1,
         quantity: 4,
         selections: [
           {
             rule_id: 2,
-            selections: [{ type: 'component', id: 15, quantity: 1, upcharge: 0 }],
+            selections: [{ type: 'component', id: 15, quantity: 1, upcharge: 0, name: 'Green Sauce' }],
           },
         ],
         notes: 'No sour cream',
@@ -143,18 +167,21 @@ export const mockOrders: Order[] = [
     items: [
       {
         item_id: 9,
+        base_item_id: 9,
         name: 'Quesadilla',
+        price: 999,
+        category_id: 1,
         quantity: 1,
         selections: [
           {
             rule_id: 1,
-            selections: [{ type: 'component', id: 20, quantity: 1, upcharge: 100 }],
+            selections: [{ type: 'component', id: 20, quantity: 1, upcharge: 100, name: 'Mushrooms' }],
           },
           {
             rule_id: 2,
             selections: [
-              { type: 'item', id: 55, quantity: 1, upcharge: 0 },
-              { type: 'item', id: 56, quantity: 1, upcharge: 50 },
+              { type: 'item', id: 55, quantity: 1, upcharge: 0, name: 'Pico de Gallo' },
+              { type: 'item', id: 56, quantity: 1, upcharge: 50, name: 'Sour Cream' },
             ],
           },
         ],

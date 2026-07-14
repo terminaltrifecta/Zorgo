@@ -128,9 +128,8 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 						(payload) => {
 							const updated = payload.new as Lead;
 							set((state) => {
-								if (state.leads[updated.id]) {
-									Object.assign(state.leads[updated.id], updated);
-								}
+								const lead = state.leads[updated.id];
+								if (lead) Object.assign(lead, updated);
 							});
 						},
 					)

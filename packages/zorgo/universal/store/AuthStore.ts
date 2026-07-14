@@ -109,8 +109,8 @@ const AuthStore = create<AuthState>()(
 					dashboardToken: null,
 				}),
 
-			getToken: async () => {
-				const { dashboardToken } = AuthStore.getState();
+			getToken: async (): Promise<string | null> => {
+				const { dashboardToken } = AuthStore.getState() as AuthState;
 				if (dashboardToken) {
 					const { exp } = decodeJwtPayload(dashboardToken);
 					if (typeof exp === "number" && exp * 1000 > Date.now() + 60_000) return dashboardToken;

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { Plus, Minus, Printer, NavArrowDown, NavArrowRight } from "iconoir-react-native";
-import useCashStore, { PastSession, PastSessionDetails } from "@zorgo/native/store/CashStore";
+import useCashStore from "@zorgo/native/store/CashStore";
+import type { PastSession, PastSessionDetails } from "@zorgo";
 import { printDrawerReport } from "@zorgo/native/store/PrinterStore";
 import { SummaryRow } from "./SummaryRow";
 import { formatCents, formatTimestamp, formatDateTime } from "./cashHelpers";
