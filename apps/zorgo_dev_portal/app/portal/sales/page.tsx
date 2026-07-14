@@ -468,7 +468,7 @@ export default function SalesPage() {
             >
                 <span className="text-sm text-white/60 font-medium">{selectedIds.length} selected</span>
                 <div className="h-4 w-px bg-white/20" />
-                {ACTIONS.filter((a) => !a.noBulk).map((action) => (
+                {ACTIONS.map((action) => (
                     <button
                         key={action.key}
                         onClick={(e) => handleRowAction(action, selectedIds, e)}

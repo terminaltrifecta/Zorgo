@@ -18,7 +18,7 @@ const STAGE_COLORS: Record<PipelineStage, string> = {
 
 const stageOptions = PIPELINE_STAGES.map((s) => ({
     value: s,
-    label: s[0].toUpperCase() + s.slice(1),
+    label: s.charAt(0).toUpperCase() + s.slice(1),
     color: STAGE_COLORS[s],
 }));
 

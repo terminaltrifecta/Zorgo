@@ -83,7 +83,7 @@ export const ALL_AXES = {
 		key: "pipeline_stage",
 		label: "Stage",
 		type: "select" as const,
-		options: PIPELINE_STAGES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) })),
+		options: PIPELINE_STAGES.map((s) => ({ value: s, label: s.charAt(0).toUpperCase() + s.slice(1) })),
 	},
 	assigned_rep: {
 		key: "assigned_rep",

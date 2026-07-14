@@ -110,7 +110,7 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
                     <div className={`w-10 h-10 rounded-xl shrink-0 flex items-center justify-center ${COLOR_BG[display.color]}`}>
                       {Icon
                         ? <Icon width={18} height={18} className={COLOR_ICON[display.color]} />
-                        : <div className={`w-2 h-2 rounded-full ${COLOR_BG[display.color].replace("/20", "/60")}`} />
+                        : <div className={`w-2 h-2 rounded-full ${COLOR_BG[display.color]?.replace("/20", "/60") ?? ""}`} />
                       }
                     </div>
                     <span className={`text-xs font-medium text-center ${COLOR_TEXT[display.color]}`}>
@@ -124,7 +124,7 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
                     <div className="flex flex-col items-center gap-1 mt-4 shrink-0">
                       <div className="h-px w-8 bg-white/20" />
                       <span className="text-white/30 text-xs">
-                        {fmtDelta(differenceInMilliseconds(new Date(events[idx + 1].created_at), new Date(event.created_at)))}
+                        {fmtDelta(differenceInMilliseconds(new Date(events[idx + 1]!.created_at), new Date(event.created_at)))}
                       </span>
                     </div>
                   )}

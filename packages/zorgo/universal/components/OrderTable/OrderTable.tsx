@@ -11,6 +11,7 @@ import { apiFetch } from "../../utils/api";
 import { useModalStore } from "../../store/ModalStore";
 import { useLocationStore } from "../../store/LocationStore";
 import { usePagedData } from "../../utils/usePagedData";
+import type { PagedResult } from "../../metricSchemas";
 import type { ConfirmationModalProps } from "../../types/props";
 import { Table } from "../Table";
 import type { ColumnDef, Action } from "../Table/types";
@@ -160,7 +161,7 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
       if (locationId != null) params.set("locationId", String(locationId));
       if (debounced) params.set("search", debounced);
       return apiFetch(`/orders?${params.toString()}`)
-        .then((res) => { if (!res.ok) throw new Error(`${res.status}`); return res.json(); });
+        .then((res) => { if (!res.ok) throw new Error(`${res.status}`); return res.json() as Promise<PagedResult<Order>>; });
     },
     [franchiseId, locationId, debounced],
   );

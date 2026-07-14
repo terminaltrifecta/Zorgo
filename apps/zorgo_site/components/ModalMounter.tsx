@@ -22,9 +22,6 @@ import { IngredientModal } from "@/app/(dashboard)/ingredients/components/Ingred
 import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise-details/components/LocationModal";
 import { OrderPreviewModal } from "@zorgo/universal/components";
-import { SystemErrorModal } from "@/app/(dashboard)/performance/developer/components/SystemErrorModal";
-import { DeviceHealthDetailModal } from "@/app/(dashboard)/performance/developer/components/DeviceHealthDetailModal";
-import { DeviceHealthBucketModal } from "@/app/(dashboard)/performance/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
 import { ScalingBehaviorModal, type ScalingBehaviorModalProps } from "@/components/ScalingBehaviorModal";
@@ -60,9 +57,6 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     LOCATION_MODAL: LocationModal,
     CONFIRMATION_MODAL: ConfirmationModal,
     ORDER_PREVIEW_MODAL: OrderPreviewModal,
-    SYSTEM_ERROR_MODAL: SystemErrorModal,
-    DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
-    DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
     SKILL_CONFIG_MODAL: SkillConfigModal,
     SCALING_BEHAVIOR_MODAL: ScalingBehaviorModal,
 };
@@ -203,10 +197,6 @@ export function ModalMounter() {
     const currentModal = stack[stack.length - 1];
     const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
     const isSheet = currentModal?.displayStyle === "sheet";
-    const isDevMetricModal =
-        currentModal?.type === "DEVICE_HEALTH_DETAIL_MODAL" ||
-        currentModal?.type === "DEVICE_HEALTH_BUCKET_MODAL" ||
-        currentModal?.type === "SYSTEM_ERROR_MODAL";
     const isLightModal =
         currentModal?.type != null && LIGHT_MODAL_TYPES.has(currentModal.type);
 
@@ -245,11 +235,9 @@ export function ModalMounter() {
                             className={cn(
                                 "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] transform rounded-2xl p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
                                 isSheet ? "sm:max-w-5xl" : "sm:max-w-3xl",
-                                isDevMetricModal
-                                    ? "bg-backgroundBlack text-white border border-white/15"
-                                    : isLightModal
-                                      ? "bg-card text-card-foreground"
-                                      : "bg-primaryBg text-white border-2 border-faintWhite",
+                                isLightModal
+                                    ? "bg-card text-card-foreground"
+                                    : "bg-primaryBg text-white border-2 border-faintWhite",
                             )}
                         >
                             {Component && currentModal && (
