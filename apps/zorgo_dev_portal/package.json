@@ -5,6 +5,7 @@
 	"scripts": {
 		"dev": "next dev",
 		"build": "next build",
+		"build:worker": "opennextjs-cloudflare build && wrangler deploy",
 		"start": "next start",
 		"lint": "next lint"
 	},
@@ -35,6 +36,7 @@
 	"devDependencies": {
 		"@config/eslint-config": "workspace:*",
 		"@config/typescript-config": "workspace:*",
+		"@opennextjs/cloudflare": "^1.20.1",
 		"@types/node": "^20",
 		"@types/react": "~19.1.10",
 		"@types/react-dom": "19.0.0",
@@ -43,6 +45,7 @@
 		"eslint-config-next": "^16",
 		"postcss": "^8",
 		"tailwindcss": "^3.3.0",
-		"typescript": "^5"
+		"typescript": "^5",
+		"wrangler": "^4.110.0"
 	}
 }
