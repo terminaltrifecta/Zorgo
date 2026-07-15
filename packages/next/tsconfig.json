@@ -2,9 +2,13 @@
 	"extends": "@config/typescript-config/base.json",
 	"compilerOptions": {
 		"outDir": "./dist",
+		"rootDir": "../..",
 		"baseUrl": ".",
 		"module": "ESNext",
-		"moduleResolution": "bundler"
+		"moduleResolution": "bundler",
+		// @zorgo/universal transitively pulls in .tsx sources; esbuild handles JSX
+		// implicitly during the JS build, but declaration generation needs it set
+		"jsx": "react-jsx"
 	},
 	"include": ["src/**/*"],
 	"exclude": ["node_modules", "dist", "**/*.test.ts"]

@@ -35,7 +35,7 @@
 		"publish:website-core": "cd packages/website-core && pnpm run build && node ../../scripts/publish-package.mjs .",
 		"publish:typescript-config": "node scripts/publish-package.mjs packages/config/typescript-config",
 		"publish:eslint-config": "node scripts/publish-package.mjs packages/config/eslint-config",
-		"publish:zorgo-next": "cd packages/zorgo-next && pnpm run build && node ../../scripts/publish-package.mjs .",
+		"publish:zorgo-next": "cd packages/next && pnpm run build && node ../../scripts/publish-package.mjs .",
 		"publish:all": "pnpm publish:zorgo && pnpm publish:website-core && pnpm publish:typescript-config && pnpm publish:eslint-config",
 		"emails:preview": "email dev --dir packages/zorgo/backend/emails --port 3030",
 		"changeset": "changeset",
