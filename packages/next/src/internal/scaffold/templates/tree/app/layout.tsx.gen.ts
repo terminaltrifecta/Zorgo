@@ -1,7 +1,7 @@
 import type { ScaffoldOptions } from "../../../types";
 
 export default function generateLayout(opts: ScaffoldOptions): string {
-	return `
+    return `
 import type { Metadata, Viewport } from "next";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
@@ -18,7 +18,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
 		<html lang="en">
-			<body className="min-h-screen flex flex-col">
+			<body className="min-h-screen flex flex-col bg-background text-foreground">
 				<Header />
 				<main className="flex-1">
 					{children}

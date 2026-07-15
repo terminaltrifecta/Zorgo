@@ -12,24 +12,37 @@ interface FetchArgs {
     token: string;
 }
 
-interface BrandingStyles {
-    primary_color?: string;
-    accent_color?: string;
-    background_color?: string;
-    text_color?: string;
-    primary_text?: string;
-    accent_text?: string;
-    background_text?: string;
-}
-
-const DEFAULT_COLORS = {
-    primary: "#171717",
-    accent: "#9943E9",
-    background: "#ffffff",
-    foreground: "#0a0a0a",
-    primaryForeground: "#ffffff",
-    accentForeground: "#ffffff",
+const HARDCODED_BRANDING = {
+    backgroundBase: "#F5F5F5",
+    backgroundElevated: "#FFFFFF",
+    backgroundRecessed: "#E6E6E6",
+    primary: "#3264FF",
+    accent: "#9664FF",
+    fontFamily: "Inter", // Google Font family name
 };
+
+const FONT_ON_LIGHT = "#0a0a0a";
+const FONT_ON_DARK = "#f5f5f5";
+
+/** Off-black on light backgrounds, off-white on dark. */
+function deriveFontColor(background: string): string {
+    const hex = background.trim().replace(/^#/, "");
+    const full =
+        hex.length === 3
+            ? hex
+                    .split("")
+                    .map((c) => c + c)
+                    .join("")
+            : hex;
+    if (full.length !== 6 || Number.isNaN(Number.parseInt(full, 16))) {
+        return FONT_ON_LIGHT;
+    }
+    const r = Number.parseInt(full.slice(0, 2), 16);
+    const g = Number.parseInt(full.slice(2, 4), 16);
+    const b = Number.parseInt(full.slice(4, 6), 16);
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return luminance > 0.5 ? FONT_ON_LIGHT : FONT_ON_DARK;
+}
 
 async function fetchSiteToken(secret: string): Promise<string> {
 
@@ -58,7 +71,7 @@ async function prebuild() {
         logo({ franchiseId, token }).catch((err) => console.error("logo failed:", err)),
         menu({ franchiseId, token }).catch((err) => console.error("menu failed:", err)),
         hours({ franchiseId, token }).catch((err) => console.error("hours failed:", err)),
-        styles({ franchiseId, token }).catch((err) => console.error("styles failed:", err)),
+        styles().catch((err) => console.error("styles failed:", err)),
     ]);
 
     console.log("prebuild script completed");
@@ -102,57 +115,47 @@ async function hours({ franchiseId, token }: FetchArgs) {
     const hours = await hoursResponse.json();
 }
 
-function buildGlobalsCss(branding: BrandingStyles): string {
-    const primary = branding.primary_color ?? DEFAULT_COLORS.primary;
-    const accent = branding.accent_color ?? DEFAULT_COLORS.accent;
-    const background = branding.background_color ?? DEFAULT_COLORS.background;
-    const foreground =
-        branding.text_color ?? branding.background_text ?? DEFAULT_COLORS.foreground;
-    const primaryForeground = branding.primary_text ?? DEFAULT_COLORS.primaryForeground;
-    const accentForeground = branding.accent_text ?? DEFAULT_COLORS.accentForeground;
+function buildGlobalsCss(branding: typeof HARDCODED_BRANDING): string {
+    const fontFamilyParam = branding.fontFamily.replace(/ /g, "+");
+    const foreground = deriveFontColor(branding.backgroundBase);
+    const primaryForeground = deriveFontColor(branding.primary);
+    const accentForeground = deriveFontColor(branding.accent);
 
-    return `@import "tailwindcss";
+    return `@import url("https://fonts.googleapis.com/css2?family=${fontFamilyParam}:wght@400;700&display=swap");
+@import "tailwindcss";
 
 :root {
-  --background: ${background};
+  --background: ${branding.backgroundBase};
+  --background-elevated: ${branding.backgroundElevated};
+  --background-recessed: ${branding.backgroundRecessed};
   --foreground: ${foreground};
-  --primary: ${primary};
+  --primary: ${branding.primary};
   --primary-foreground: ${primaryForeground};
-  --accent: ${accent};
+  --accent: ${branding.accent};
   --accent-foreground: ${accentForeground};
+  --font-sans: "${branding.fontFamily}", sans-serif;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-background-elevated: var(--background-elevated);
+  --color-background-recessed: var(--background-recessed);
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans);
 }
 `;
 }
 
-async function styles({ franchiseId, token }: FetchArgs) {
-    const stylesResponse = await fetch(`${API_BASE_URL}/franchise-info/styles/${franchiseId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
-
-    if (!stylesResponse.ok) {
-        throw new Error(`Failed to fetch styles: ${stylesResponse.status}`);
-    }
-
-    const payload = await stylesResponse.json();
-    const branding: BrandingStyles = payload?.data ?? payload;
-    if (!branding || typeof branding !== "object") {
-        throw new Error("Styles response missing branding data");
-    }
+async function styles() {
+    const branding = HARDCODED_BRANDING;
 
     const stylesDir = path.join(process.cwd(), `public/styles/`);
     mkdirSync(stylesDir, { recursive: true });
-    writeFileSync(path.join(stylesDir, 'styles.json'), JSON.stringify(branding, null, 2));
+    writeFileSync(path.join(stylesDir, "styles.json"), JSON.stringify(branding, null, 2));
 
     writeFileSync(
         path.join(process.cwd(), "app", "globals.css"),
