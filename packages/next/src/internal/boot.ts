@@ -1,18 +1,27 @@
 "use client";
 import {
+	BrandingStore,
+	CartStore,
 	LocationStore,
 	MenuStore,
 	WebsiteCoreStore,
 	Platforms,
+	enableCartPersistence,
 } from "@zorgo/universal";
 import { registerTokenProvider } from "@zorgo/universal/utils/api";
 
-let configuredToken: string | undefined;
 let booted: Promise<void> | null = null;
 
-/** Optional token override; defaults to NEXT_PUBLIC_ZORGO_TOKEN. Call before any hook mounts. */
-export function configureZorgo(config: { token: string }) {
-	configuredToken = config.token;
+
+async function fetchRouteToken(): Promise<string | undefined> {
+	try {
+		const res = await fetch("/api/zorgo-token");
+		if (!res.ok) return undefined;
+		const { token } = await res.json();
+		return token as string | undefined;
+	} catch {
+		return undefined;
+	}
 }
 
 /**
@@ -25,10 +34,19 @@ export function ensureZorgoStarted(): Promise<void> {
 	if (booted) return booted;
 
 	booted = (async () => {
-		const token = configuredToken ?? process.env.NEXT_PUBLIC_ZORGO_TOKEN;
+		// persisted stores skip auto-rehydration in browsers (SSR hydration
+		// mismatch); restore them now that we're safely post-mount
+		enableCartPersistence(); // persist cart for web orders so page change doesn't clear
+		await Promise.all(
+			[LocationStore, MenuStore, CartStore, BrandingStore].map((s) =>
+				s.persist.rehydrate(),
+			),
+		);
+
+		const token = await fetchRouteToken();
 		if (!token) {
 			throw new Error(
-				"Zorgo: missing token. Set NEXT_PUBLIC_ZORGO_TOKEN or call configureZorgo({ token }) before rendering.",
+				"Zorgo: missing token. Ensure app/api/zorgo-token exists and ZORGO_SITE_SECRET is set.",
 			);
 		}
 

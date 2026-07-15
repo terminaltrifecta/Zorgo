@@ -6,7 +6,7 @@ export default function generateEnvFile(opts: ScaffoldOptions): string | undefin
 		content += `NEXT_PUBLIC_STRIPE_PUBLIC_KEY=${opts.stripePublishableKey}\n`;
 	}
 	if (opts.websiteSecret) {
-		content += `WEBSITE_SECRET=${opts.websiteSecret}\n`;
+		content += `ZORGO_SITE_SECRET=${opts.websiteSecret}\n`;
 	}
 	return content;
 }

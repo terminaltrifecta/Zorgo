@@ -16,6 +16,7 @@ import {
 } from "../franchiseFeatureConfigs";
 import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
+import { getStorage, isWebBrowser } from "../utils/misc";
 import LogStore from "./LogStore";
 import useLocationStore from "./LocationStore";
 import PromotionStore from "./PromotionStore";
@@ -625,12 +626,9 @@ const MenuStore = create<MenuState>()(
 				const items = (state as MenuState).items;
 				MenuStore.setState({ items: items ?? [] });
 			},
-			storage: createJSONStorage(() => {
-				const global = globalThis as any;
-				return typeof global.window?.localStorage !== "undefined"
-					? global.window.localStorage
-					: require("@react-native-async-storage/async-storage").default;
-			}),
+			storage: createJSONStorage(() => getStorage()),
+			// web apps rehydrate explicitly after mount to avoid SSR hydration mismatches
+			skipHydration: isWebBrowser,
 		},
 	),
 );

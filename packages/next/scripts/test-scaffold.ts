@@ -19,7 +19,9 @@ const pnpmOpts = { stdio: "inherit" as const, shell: true };
 execFileSync("pnpm", ["pack", "--pack-destination", TMP], pnpmOpts);
 
 if (existsSync(SCAFFOLD_DIR)) {
-	rmSync(SCAFFOLD_DIR, { recursive: true, force: true });
+	for (const entry of readdirSync(SCAFFOLD_DIR)) {
+		rmSync(join(SCAFFOLD_DIR, entry), { recursive: true, force: true });
+	}
 }
 
 const tarball = readdirSync(TMP).find(

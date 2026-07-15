@@ -81,7 +81,10 @@
       "Bash(rm -f /tmp/zorgo-next-*.tgz)",
       "Read(//tmp/scaffold-test/**)",
       "Bash(mv app/sitemap.ts app/sitemap.ts.bak)",
-      "Bash(timeout 120 npx next build)"
+      "Bash(timeout 120 npx next build)",
+      "Bash(rm -rf /tmp/zorgo-scaffold-check)",
+      "Bash(mkdir -p /tmp/zorgo-scaffold-check)",
+      "Read(//tmp/zorgo-scaffold-check/**)"
     ],
     "deny": []
   },
