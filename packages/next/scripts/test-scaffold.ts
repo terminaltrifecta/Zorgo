@@ -14,7 +14,9 @@ for (const file of readdirSync(TMP)) {
 	}
 }
 
-execFileSync("pnpm", ["pack", "--pack-destination", TMP], { stdio: "inherit" });
+const pnpmOpts = { stdio: "inherit" as const, shell: true };
+
+execFileSync("pnpm", ["pack", "--pack-destination", TMP], pnpmOpts);
 
 if (existsSync(SCAFFOLD_DIR)) {
 	rmSync(SCAFFOLD_DIR, { recursive: true, force: true });
@@ -51,7 +53,7 @@ execFileSync(
 execFileSync(
 	"pnpm",
 	["pkg", "set", `dependencies.${PKG_NAME}=file:${join(TMP, tarball)}`],
-	{ cwd: SCAFFOLD_DIR, stdio: "inherit" },
+	{ ...pnpmOpts, cwd: SCAFFOLD_DIR },
 );
 
-execFileSync("pnpm", ["i"], { cwd: SCAFFOLD_DIR, stdio: "inherit" });
+execFileSync("pnpm", ["i"], { ...pnpmOpts, cwd: SCAFFOLD_DIR });
