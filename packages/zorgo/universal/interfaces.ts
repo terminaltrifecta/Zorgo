@@ -998,9 +998,12 @@ export interface PrintJob {
 	id: string; // generated on object init
 	data: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest;
 	attempt: number;
+	createdAt: number; // epoch ms — drives the flat 30-minute expiry, not the attempt count
 	status: "pending" | "capturing" | "captured" | "printing" | "running" | "completed" | "failed";
 	error: string | null;
-	targetPrinterId: string;
+	targetPrinterId: string | null; // null until a matching printer is resolved
+	order_id?: number; // undefined for non-order jobs (drawer/monthly report, register action)
+	order_code?: string;
 
 	// properties for a receipt being processed. does not apply to actions.
 	uri?: string;

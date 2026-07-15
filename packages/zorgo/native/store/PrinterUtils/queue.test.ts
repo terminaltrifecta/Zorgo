@@ -1,0 +1,257 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// ReceiptStore pulls in the universal/store barrel (unrelated stores) just to
+// resolve one export. Not something these tests exercise.
+vi.mock("../../../universal/store/ReceiptStore", () => ({
+	default: { getState: () => ({ receipts: [] }) },
+}));
+
+// universal/log is a real network-calling boundary (POSTs to a backend) — fake it
+// so tests can assert on what gets logged without a real server.
+vi.mock("../../../universal/log", () => ({
+	log: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
+	device: { print_failed: "device.print_failed" },
+}));
+
+// expo-file-system is the real disk boundary for the captured receipt tmpfile.
+const { deleteFile } = vi.hoisted(() => ({ deleteFile: vi.fn() }));
+vi.mock("expo-file-system", () => ({
+	File: vi.fn().mockImplementation((uri: string) => ({ uri, delete: () => deleteFile(uri) })),
+}));
+
+import PrinterStore from "../PrinterStore";
+import { PrintProcessor } from "./queue";
+import { log } from "../../../universal/log";
+import { makeFakePrinter, makeOrderRequest } from "./__tests__/fixtures";
+
+beforeEach(() => {
+	PrinterStore.setState({
+		printers: new Map(),
+		jobs: new Map(),
+		currentJobId: null,
+		isProcessing: false,
+	});
+
+	// PrintProcessor is a singleton; reset it so a leftover reconcile timer or
+	// capture-timeout handle from one test can't affect the next.
+	(PrintProcessor as unknown as { instance: undefined }).instance = undefined;
+
+	vi.mocked(log.warn).mockClear();
+	vi.mocked(log.error).mockClear();
+	deleteFile.mockClear();
+});
+
+describe("PrintProcessor.enqueue", () => {
+	it("still creates a job when no printer is connected, instead of dropping the request", () => {
+		const processor = PrintProcessor.getInstance();
+		const request = makeOrderRequest();
+
+		processor.enqueue(request);
+
+		const jobs = Array.from(PrinterStore.getState().jobs.values());
+		expect(jobs).toHaveLength(1);
+		expect(jobs[0].status).toBe("pending");
+	});
+
+	it("logs a warning-severity event once when no printer can be resolved for the request", () => {
+		const processor = PrintProcessor.getInstance();
+		const request = makeOrderRequest();
+
+		processor.enqueue(request);
+
+		expect(log.warn).toHaveBeenCalledTimes(1);
+		expect(log.warn).toHaveBeenCalledWith(
+			"device.print_failed",
+			expect.objectContaining({ printer_id: null, reason: "no_printer_available" })
+		);
+	});
+});
+
+describe("PrintProcessor lazy printer resolution", () => {
+	it("resolves and starts processing a pending job once a matching printer connects", async () => {
+		const processor = PrintProcessor.getInstance();
+		const request = makeOrderRequest({ requestedStyle: "kitchen" });
+		processor.enqueue(request);
+
+		let job = Array.from(PrinterStore.getState().jobs.values())[0];
+		expect(job.targetPrinterId).toBeNull();
+
+		const printer = makeFakePrinter();
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		job = PrinterStore.getState().jobs.get(job.id)!;
+		expect(job.targetPrinterId).toBe(printer.id);
+		expect(job.status).toBe("capturing");
+	});
+});
+
+describe("PrintProcessor failure logging", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("logs an error event with order_id when an unresolved job expires", async () => {
+		vi.useFakeTimers();
+		const processor = PrintProcessor.getInstance();
+		const request = makeOrderRequest();
+		processor.enqueue(request);
+
+		vi.advanceTimersByTime(31 * 60 * 1000);
+		await processor.processNext();
+
+		expect(log.error).toHaveBeenCalledWith(
+			"device.print_failed",
+			expect.objectContaining({
+				printer_id: null,
+				reason: "expired",
+				order_id: request.order.order_id,
+			}),
+			expect.anything()
+		);
+	});
+});
+
+describe("PrintProcessor terminal cleanup", () => {
+	it("removes the job and deletes its captured tmpfile once it reaches a terminal state", async () => {
+		const processor = PrintProcessor.getInstance();
+		const request = makeOrderRequest({ requestedStyle: "kitchen" });
+		processor.enqueue(request);
+
+		const printer = makeFakePrinter();
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		expect(job.status).toBe("capturing");
+
+		const uri = "file:///tmp/receipt-123.png";
+		processor.notifyStepUpdate(job.id, "capture", "success", uri);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(PrinterStore.getState().jobs.has(job.id)).toBe(false);
+		expect(deleteFile).toHaveBeenCalledWith(uri);
+	});
+});
+
+describe("PrintProcessor connectivity arbitration on failure", () => {
+	it("does NOT mark the printer disconnected when a capture timeout fires — the printer was never contacted", async () => {
+		vi.useFakeTimers();
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter();
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		vi.advanceTimersByTime(16_000); // past the 15s capture timeout
+
+		expect(PrinterStore.getState().printers.get(printer.id)?.info.isConnnected.value).toBe(true);
+		vi.useRealTimers();
+	});
+
+	it("does NOT mark the printer disconnected when a capture failure is reported by the UI — printer never contacted", async () => {
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter();
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+
+		processor.notifyStepUpdate(job.id, "capture", "failure", null, new Error("view render failed"));
+
+		expect(PrinterStore.getState().printers.get(printer.id)?.info.isConnnected.value).toBe(true);
+	});
+
+	it("does NOT mark the printer disconnected when print() fails but a live device-status check says the printer is fine (e.g. a paper jam)", async () => {
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter({
+			print: async () => ({ success: false, error: new Error("paper jam") }),
+			getDeviceStatus: async () => ({ success: true }),
+		});
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+
+		processor.notifyStepUpdate(job.id, "capture", "success", "file:///tmp/r.png");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(PrinterStore.getState().printers.get(printer.id)?.info.isConnnected.value).toBe(true);
+		expect(log.error).toHaveBeenCalledWith(
+			"device.print_failed",
+			expect.objectContaining({ reason: "paper jam" }),
+			expect.anything()
+		);
+	});
+
+	it("marks the printer disconnected when print() fails AND a live device-status check confirms it's actually gone", async () => {
+		const processor = PrintProcessor.getInstance();
+		let connectAttempts = 0;
+		const printer = makeFakePrinter({
+			print: async () => ({ success: false, error: new Error("connection lost") }),
+			getDeviceStatus: async () => ({ success: false, error: new Error("unreachable") }),
+			// Connects fine the first time (initial setup below), but a genuinely gone
+			// printer fails every reconnect attempt after that — otherwise the reconcile
+			// loop this same failure triggers would immediately "fix" it again.
+			connect: async () => {
+				connectAttempts += 1;
+				return connectAttempts === 1
+					? { success: true }
+					: { success: false, error: new Error("unreachable") };
+			},
+		});
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+
+		processor.notifyStepUpdate(job.id, "capture", "success", "file:///tmp/r.png");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(PrinterStore.getState().printers.get(printer.id)?.info.isConnnected.value).toBe(false);
+	});
+});
+
+describe("PrintProcessor background reconcile", () => {
+	it("triggers the reconcile loop when a job is queued with no printer available, without needing a job to fail first", async () => {
+		const processor = PrintProcessor.getInstance();
+		const reconcileSpy = vi
+			.spyOn(PrinterStore.getState(), "reconcilePrinters")
+			.mockResolvedValue(undefined);
+
+		const request = makeOrderRequest();
+		processor.enqueue(request);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(reconcileSpy).toHaveBeenCalled();
+	});
+});
+
+describe("PrintProcessor job expiry", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("expires a pending job after 30 minutes, regardless of attempt count", async () => {
+		const processor = PrintProcessor.getInstance();
+		const request = makeOrderRequest();
+		processor.enqueue(request);
+
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		expect(job.status).toBe("pending");
+
+		vi.advanceTimersByTime(31 * 60 * 1000);
+		await processor.processNext();
+
+		// Expiry is terminal — the job is removed from the queue (behavior verified
+		// in "PrintProcessor terminal cleanup"), not left sitting as "failed".
+		expect(PrinterStore.getState().jobs.has(job.id)).toBe(false);
+	});
+});

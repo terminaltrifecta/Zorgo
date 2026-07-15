@@ -9,6 +9,8 @@ import { getPool } from "../../lib/db";
 import type { PagedResult } from "../../lib/pagination";
 import { cached } from "../../lib/cache";
 
+import { extractOrderId } from "./extractOrderId";
+
 const connection = { url: process.env.REDIS_URL! };
 export const eventsQueue = new Queue("events", { connection });
 
@@ -57,8 +59,7 @@ app.post("/", zValidator("json", IngestSchema), async (c) => {
 		location_id:  body.location_id  ?? null,
 		franchise_id: body.franchise_id ?? null,
 		user_id:      auth.userId       ?? null,
-		// Lift the order correlation key from payload — the one per-event column.
-		order_id:     (body.payload.orderId as number | undefined) ?? null,
+		order_id:     extractOrderId(body.payload),
 	});
 
 	return c.json({ ok: true });

@@ -8,8 +8,6 @@ import {
   PrintMonthlyReportRequest,
   PrinterActionRequest,
 } from "../../universal/interfaces";
-import type { RefObject } from "react";
-import type ViewShot from "react-native-view-shot";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -104,15 +102,7 @@ export interface PrintState {
   | "printing"
   error: string | null;
 
-  // ref to receipt image
-  receiptRef: RefObject<ViewShot> | null;
-  receiptReady: boolean;
-
   isProcessing: boolean;
-
-  // already printed order ids
-  printedOrderIds: Set<number>;
-
 
   // queue data and actions
   processor: PrintProcessor; // processor singleton
@@ -209,6 +199,10 @@ const usePrintStore = create<PrintState>()(
             error: result.success ? null : storedPrinter.info.error.value,
           };
         });
+
+        if (result.success) {
+          void get().processor.processNext();
+        }
       },
 
       disconnectPrinter: async (printerId: string) => {
@@ -382,12 +376,6 @@ const usePrintStore = create<PrintState>()(
       error: null,
 
       currentJob: null,
-
-
-      printedOrderIds: new Set<number>(),
-
-      receiptRef: null,
-      receiptReady: false,
 
       printJobQueue: [],
       currentJobId: null,

@@ -6,13 +6,43 @@ import useStripeStore from "../../native/store/StripeStore";
 import PrinterStore from "../../native/store/PrinterStore";
 import { OrderStore } from "../../universal/store";
 
+// Asks each cached-connected printer for its real device status (a non-printing SDK
+// status query — see Printer.getDeviceStatus()) instead of trusting the cached
+// isConnnected flag. A printer that fails this real check is marked disconnected in
+// PrinterStore, the same shape used when a print job fails (see queue.ts's complete()),
+// so this becomes the ground-truth signal for both this heartbeat and, later, a
+// POS-facing indicator.
+export async function checkPrinterConnected(): Promise<boolean> {
+	const connectedPrinters = Array.from(PrinterStore.getState().printers.values()).filter(
+		(p) => p.info.isConnnected.value === true,
+	);
+
+	const results = await Promise.all(
+		connectedPrinters.map(async (printer) => {
+			const result = await printer.getDeviceStatus();
+			if (!result.success) {
+				console.error(
+					`[posHealthChecks] printer ${printer.id} failed real device-status check`,
+					result.error,
+				);
+				PrinterStore.getState().updatePrinter(printer.id, {
+					isConnnected: { name: "isConnnected", type: "boolean", value: false },
+					status: { name: "status", type: "readonly", value: "disconnected" },
+				});
+				return false;
+			}
+			return true;
+		}),
+	);
+
+	return results.some(Boolean);
+}
+
 export async function collectPosHealth(): Promise<HealthSnapshot> {
 	const { status } = DeviceStore.getState();
 	const { items, categories } = MenuStore.getState();
 	const { connectedReader } = useStripeStore.getState();
-	const hasPrinter = Array.from(PrinterStore.getState().printers.values()).some(
-		(p) => p.info.isConnnected.value === true,
-	);
+	const hasPrinter = await checkPrinterConnected();
 	const { orderListenerSubscribeStatus, location_id } = OrderStore.getState();
 	const batteryLevel = await DeviceInfo.getBatteryLevel(); // 0–1, or -1 if unavailable
 

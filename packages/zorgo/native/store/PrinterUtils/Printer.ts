@@ -212,8 +212,16 @@ export class EpsonPrinter extends PrinterDevice {
     protected async onGetPrintDensity(): Promise<any> {
         return (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PRINTDENSITY);
     }
-    protected async onGetDeviceStatus(): Promise<any> {
-        console.log(await (this.callableObject as EpsonSdkDevice).getStatus());
+    protected async onGetDeviceStatus(): Promise<void> {
+        const status = await (this.callableObject as EpsonSdkDevice).getStatus();
+        const problems: string[] = [];
+        if (status.online.status !== "TRUE") problems.push(`offline (${status.online.status})`);
+        if (status.errorStatus.status !== "NO_ERR") problems.push(`error status: ${status.errorStatus.status}`);
+        if (status.coverOpen.status === "TRUE") problems.push("cover open");
+        if (status.paper.status === "PAPER_EMPTY") problems.push("out of paper");
+        if (problems.length > 0) {
+            throw new Error(`Printer reported a problem: ${problems.join(", ")}`);
+        }
     }
     protected async onOpenCashRegister(): Promise<void> {
         console.log("not yet implemented for epson");
@@ -347,8 +355,15 @@ export class StarPrinter extends PrinterDevice {
 
     protected async onGetPrintDensity(): Promise<any> { return null; }
 
-    protected async onGetDeviceStatus(): Promise<any> {
-        return this.withPrinter(async (printer) => printer.getStatus());
+    protected async onGetDeviceStatus(): Promise<void> {
+        const status = await this.withPrinter(async (printer) => printer.getStatus());
+        const problems: string[] = [];
+        if (status.hasError) problems.push("hardware error");
+        if (status.coverOpen) problems.push("cover open");
+        if (status.paperEmpty) problems.push("out of paper");
+        if (problems.length > 0) {
+            throw new Error(`Printer reported a problem: ${problems.join(", ")}`);
+        }
     }
     protected async onOpenCashRegister(): Promise<void> {
 

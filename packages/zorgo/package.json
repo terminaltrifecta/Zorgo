@@ -55,6 +55,7 @@
 	"peerDependencies": {
 		"@react-native-async-storage/async-storage": "*",
 		"@stripe/stripe-terminal-react-native": "*",
+		"expo-file-system": "*",
 		"expo-web-browser": "*",
 		"react": "*",
 		"react-native": "*",
@@ -63,6 +64,9 @@
 		"react-native-view-shot": "*"
 	},
 	"peerDependenciesMeta": {
+		"expo-file-system": {
+			"optional": true
+		},
 		"react-native-device-info": {
 			"optional": true
 		},

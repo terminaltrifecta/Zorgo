@@ -36,9 +36,10 @@ export const device = build("device", {
 		reason: z.string(),
 	}),
 	print_failed: z.object({
-		printer_id: z.string(),
+		printer_id: z.string().nullable(), // null = confirmed no printer existed, never omitted
 		job_type: z.string(),
 		reason: z.string(),
+		order_id: z.number().nullable(), // null for non-order jobs (drawer/monthly report, register action)
 	}),
 
 	// Peripherals — Stripe reader (StripeStore)
