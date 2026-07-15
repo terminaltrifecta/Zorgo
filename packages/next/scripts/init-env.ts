@@ -1,6 +1,6 @@
 #!/usr/bin/env ts-node
-// Adds GITHUB_PACKAGE_PUBLISH_TOKEN to the user's shell profile so the
-// @terminaltrifecta registry auth in the root .npmrc resolves.
+// Adds NPM_PUBLISH_TOKEN to the user's shell profile so the
+// registry.npmjs.org auth in the root .npmrc resolves.
 
 import { appendFileSync, readFileSync, writeFileSync, existsSync } from "fs";
 import { homedir, platform } from "os";
@@ -8,8 +8,8 @@ import { join } from "path";
 import readline from "readline";
 import { exec } from "child_process";
 
-const VAR_NAME = "GITHUB_PACKAGE_PUBLISH_TOKEN";
-const TOKEN_URL = "https://github.com/settings/tokens/new";
+const VAR_NAME = "NPM_PUBLISH_TOKEN";
+const TOKEN_URL = "https://www.npmjs.com/settings/tokens";
 
 if (platform() === "win32") {
 	console.error("This script only supports macOS and Linux.");

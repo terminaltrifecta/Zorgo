@@ -3,8 +3,8 @@ import { existsSync, readdirSync, rmSync, unlinkSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 
-const PKG_NAME = "@terminaltrifecta/next";
-const TARBALL_PREFIX = "terminaltrifecta-next-";
+const PKG_NAME = "@zorgo/next";
+const TARBALL_PREFIX = "zorgo-next-";
 const TMP = tmpdir();
 const SCAFFOLD_DIR = join(TMP, "scaffold-test");
 

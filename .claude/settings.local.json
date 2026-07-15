@@ -78,7 +78,10 @@
       "Bash(rm -rf /tmp/scaffold-test)",
       "Bash(npm run *)",
       "Bash(npm install *)",
-      "Bash(rm -f /tmp/terminaltrifecta-next-*.tgz)"
+      "Bash(rm -f /tmp/zorgo-next-*.tgz)",
+      "Read(//tmp/scaffold-test/**)",
+      "Bash(mv app/sitemap.ts app/sitemap.ts.bak)",
+      "Bash(timeout 120 npx next build)"
     ],
     "deny": []
   },

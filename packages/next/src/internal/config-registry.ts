@@ -1,7 +1,7 @@
 // pinned versions that the package is built with
 
 export const PINNED_VERSIONS = {
-	"@terminaltrifecta/next": "0.2.0",
+	"@zorgo/next": "0.2.0",
 	"@cloudflare/kv-asset-handler": "0.4.0",
 	"@opennextjs/cloudflare": "1.19.11",
 	"@stripe/react-stripe-js": "6.7.0",
