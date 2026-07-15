@@ -24,7 +24,7 @@ function getStaticRoutes(dir: string, baseDir = dir): string[] {
       if (entry.name.startsWith('[')) continue // dynamic segment, handle separately
       routes = routes.concat(getStaticRoutes(fullPath, baseDir))
     } else if (entry.name === 'page.tsx' || entry.name === 'page.ts') {
-      const relative = path.relative(baseDir, dir).replace(/\\/g, '/')
+      const relative = path.relative(baseDir, dir).replace(/\\\\/g, '/')
       routes.push(relative === '' ? '/' : \`/\${relative}\`)
     }
   }

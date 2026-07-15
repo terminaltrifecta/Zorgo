@@ -1,7 +1,8 @@
 import { writeFileSync, mkdirSync } from 'fs';
 import path from 'path';
 import { loadEnvConfig } from '@next/env';
-import { Menu } from '@zorgo/universal';
+import { Menu } from '@zorgo/next';
+import { fetchSiteToken } from '../lib/zorgoSiteToken';
 
 loadEnvConfig(process.cwd());
 
@@ -12,25 +13,12 @@ interface FetchArgs {
     token: string;
 }
 
-async function fetchSiteToken(secret: string): Promise<string> {
-
-    const res = await fetch(`${API_BASE_URL}/auth/site-token`, {
-        method: "POST",
-        headers: { "x-zorgo-site-secret": secret },
-    });
-    if (!res.ok) throw new Error(`Failed to fetch site token: ${res.status}`);
-    const { token } = await res.json();
-    return token;
-}
-
-
 async function prebuild() {
     console.log("running prebuild script...")
 
-    const secret = process.env.WEBSITE_SECRET;
-    if (!secret) throw new Error("Missing WEBSITE_SECRET env var");
+    const token = await fetchSiteToken();
+    if (!token) throw new Error("Missing or invalid ZORGO_SITE_SECRET env var");
 
-    const token = await fetchSiteToken(secret);
     const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
     const franchiseId = payload.franchise_ids[0];
 

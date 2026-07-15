@@ -5,6 +5,16 @@ export function formatPhoneForStripe(phone: string): string {
 	return `+1${p}`;
 }
 
+/**
+ * True only in a real web browser (not React Native, not Node/SSR).
+ * Persisted stores pass this to `skipHydration` so the first client render
+ * matches server HTML; web apps must call `Store.persist.rehydrate()` after
+ * mount to restore persisted state.
+ */
+export const isWebBrowser =
+	typeof (globalThis as any).document !== "undefined" &&
+	(globalThis as any).navigator?.product !== "ReactNative";
+
 export function getStorage() {
 	// Check if we're in a browser environment (web)
 	// Using globalThis avoids needing DOM types in tsconfig
