@@ -342,6 +342,105 @@ describe("PrintProcessor background reconcile", () => {
 	});
 });
 
+describe("PrintProcessor category filtering", () => {
+	it("logs a warning and does not silently drop the request when a printer's category filter excludes every item", () => {
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter({
+			info: {
+				...makeFakePrinter().info,
+				acceptedCategoryIds: { name: "acceptedCategoryIds", type: "readonly", value: [999] },
+			},
+		} as any);
+		PrinterStore.getState().addPrinter(printer);
+		PrinterStore.getState().updatePrinter(printer.id, {
+			isConnnected: { name: "isConnnected", type: "boolean", value: true },
+			acceptedCategoryIds: { name: "acceptedCategoryIds", type: "readonly", value: [999] },
+		});
+
+		const request = makeOrderRequest({
+			requestedStyle: "kitchen",
+			order: { ...makeOrderRequest().order, items: [{ item_id: 1, base_item_id: 1, name: "Taco", quantity: 1, price: 5, category_id: 1 }] },
+		});
+		processor.enqueue(request);
+
+		expect(PrinterStore.getState().jobs.size).toBe(0);
+		expect(log.warn).toHaveBeenCalledWith(
+			"device.print_failed",
+			expect.objectContaining({ reason: "no_matching_category_items" })
+		);
+	});
+
+	it("skips a candidate printer on lazy retarget if its category filter would drop the whole order", async () => {
+		const processor = PrintProcessor.getInstance();
+		const request = makeOrderRequest({
+			requestedStyle: "kitchen",
+			order: { ...makeOrderRequest().order, items: [{ item_id: 1, base_item_id: 1, name: "Taco", quantity: 1, price: 5, category_id: 1 }] },
+		});
+		processor.enqueue(request);
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		expect(job.targetPrinterId).toBeNull();
+
+		// Only a category-restricted printer becomes available — it should NOT be assigned.
+		const restricted = makeFakePrinter();
+		PrinterStore.getState().addPrinter(restricted);
+		PrinterStore.getState().updatePrinter(restricted.id, {
+			acceptedCategoryIds: { name: "acceptedCategoryIds", type: "readonly", value: [999] },
+		});
+		await PrinterStore.getState().connectPrinter(restricted.id);
+		expect(PrinterStore.getState().jobs.get(job.id)?.targetPrinterId).toBeNull();
+	});
+});
+
+describe("PrintProcessor duplicate-request dedupe", () => {
+	it("does not enqueue a second job for the same order while one has failed and is still retryable", async () => {
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter({
+			print: async () => ({ success: false, error: new Error("paper jam") }),
+			getDeviceStatus: async () => ({ success: true }),
+		});
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		const request = makeOrderRequest({ requestedStyle: "kitchen" });
+		processor.enqueue(request);
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		processor.notifyStepUpdate(job.id, "capture", "success", "file:///tmp/r.png");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(PrinterStore.getState().jobs.get(job.id)?.status).toBe("failed");
+
+		processor.enqueue(request);
+		expect(PrinterStore.getState().jobs.size).toBe(1);
+	});
+});
+
+describe("PrintProcessor hung SDK call timeout", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("fails a job whose print() call never resolves, instead of leaving the queue stuck forever", async () => {
+		vi.useFakeTimers();
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter({
+			print: () => new Promise(() => { }), // never resolves
+			getDeviceStatus: async () => ({ success: true }),
+		});
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		processor.notifyStepUpdate(job.id, "capture", "success", "file:///tmp/r.png");
+		await Promise.resolve();
+
+		expect(PrinterStore.getState().isProcessing).toBe(true);
+		await vi.advanceTimersByTimeAsync(30_000);
+
+		expect(PrinterStore.getState().isProcessing).toBe(false);
+		expect(PrinterStore.getState().jobs.get(job.id)?.status).toBe("failed");
+	});
+});
+
 describe("PrintProcessor job expiry", () => {
 	beforeEach(() => {
 		vi.useFakeTimers();

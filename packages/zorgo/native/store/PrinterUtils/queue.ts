@@ -30,11 +30,12 @@ function describeJobType(requestType: PrintJob["data"]["requestType"]): string {
 }
 
 const CAPTURE_TIMEOUT_MS = 15_000;
+const PRINT_TIMEOUT_MS = 30_000;
 const JOB_EXPIRY_MS = 30 * 60 * 1000;
 
 export class PrintProcessor {
   private static instance: PrintProcessor | undefined;
-  private captureTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+  private jobTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
   private reconcileInFlight = false;
   private reconcileRetryTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -65,7 +66,7 @@ export class PrintProcessor {
   enqueue(request: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest) {
 
     if (request.requestType === "PrintOrderRequest") {
-      const activeStatuses = new Set<PrintJob["status"]>(["pending", "capturing", "captured", "printing"]);
+      const activeStatuses = new Set<PrintJob["status"]>(["pending", "capturing", "captured", "printing", "failed"]);
       const duplicate = Array.from(PrinterStore.getState().jobs.values()).some(
         (j) =>
           j.data.requestType === "PrintOrderRequest" &&
@@ -184,6 +185,13 @@ export class PrintProcessor {
           if (acceptedCategoryIds?.length > 0) {
             const filteredItems = request.order.items.filter((item) => acceptedCategoryIds.includes(item.category_id));
             if (filteredItems.length === 0) {
+              console.error("[queue.ts] printer's accepted categories filtered out every item — skipping this printer for this order");
+              log.warn(device.print_failed, {
+                printer_id: printer?.id ?? null,
+                job_type: describeJobType(request.requestType),
+                reason: "no_matching_category_items",
+                order_id: request.order.order_id,
+              });
               break;
             }
             orderForPrinter = { ...request.order, items: filteredItems };
@@ -255,25 +263,30 @@ export class PrintProcessor {
     return jobs;
   }
 
-  private clearCaptureTimeout(jobId: string) {
-    const timeout = this.captureTimeouts.get(jobId);
+  private clearJobTimeout(jobId: string) {
+    const timeout = this.jobTimeouts.get(jobId);
     if (timeout) {
       clearTimeout(timeout);
-      this.captureTimeouts.delete(jobId);
+      this.jobTimeouts.delete(jobId);
     }
   }
 
-  private scheduleCaptureTimeout(jobId: string) {
-    this.clearCaptureTimeout(jobId);
+  // Guards any stage a job can hang in — capture, or an unbounded SDK call
+  // (print/action) — by failing the job if it's still in `expectedStatus` once
+  // the timer fires. Without this, a hung SDK call never reaches complete(),
+  // isProcessing stays true forever, and processNext's expiry sweep (which only
+  // runs once isProcessing is false) stalls for every other job too.
+  private scheduleJobTimeout(jobId: string, ms: number, expectedStatus: PrintJob["status"], message: string) {
+    this.clearJobTimeout(jobId);
     const timeout = setTimeout(() => {
-      this.captureTimeouts.delete(jobId);
+      this.jobTimeouts.delete(jobId);
       const job = PrinterStore.getState().jobs.get(jobId);
-      if (job?.status === "capturing") {
-        console.error(`[PrintProcessor] Capture timed out for job ${jobId}`);
-        this.complete(jobId, "failed", new Error("Receipt capture timed out"));
+      if (job?.status === expectedStatus) {
+        console.error(`[PrintProcessor] ${message} for job ${jobId}`);
+        this.complete(jobId, "failed", new Error(message));
       }
-    }, CAPTURE_TIMEOUT_MS);
-    this.captureTimeouts.set(jobId, timeout);
+    }, ms);
+    this.jobTimeouts.set(jobId, timeout);
   }
 
   // Handles the job side of an outcome — status, the events log, cleanup. Never
@@ -285,7 +298,7 @@ export class PrintProcessor {
   // see processNext). It's deleted here only once it's actually past
   // JOB_EXPIRY_MS, same as the expiry sweep already does for unresolved jobs.
   private complete(jobId: string, status: "completed" | "failed", error?: unknown) {
-    this.clearCaptureTimeout(jobId);
+    this.clearJobTimeout(jobId);
     console.log("[print-queue] complete requested", {
       jobId,
       status,
@@ -432,17 +445,30 @@ export class PrintProcessor {
         && PrinterStore.getState().printers.get(job.targetPrinterId)?.info.isConnnected.value === true;
       if (targetConnected) continue;
 
-      const [match] = this.matchPrinters(job.data);
-      if (match) {
-        PrinterStore.getState().updateJob(job.id, ["targetPrinterId"], match.id);
+      // Try each matching candidate in turn — a printer whose category filter would
+      // drop the whole order (same check buildJob does at enqueue time) is skipped
+      // rather than assigned, so re-targeting doesn't silently bypass that printer's
+      // category restriction just because the job wasn't resolved until later.
+      let assigned = false;
+      for (const candidate of this.matchPrinters(job.data)) {
         if (job.data.requestType === "PrintOrderRequest") {
+          const acceptedCategoryIds = candidate.info.acceptedCategoryIds.value;
+          if (acceptedCategoryIds?.length > 0) {
+            const filteredItems = job.data.order.items.filter((item) => acceptedCategoryIds.includes(item.category_id));
+            if (filteredItems.length === 0) continue;
+            PrinterStore.getState().updateJob(job.id, ["data", "order", "items"], filteredItems);
+          }
           PrinterStore.getState().updateJob(
             job.id,
             ["receiptStyle"],
-            resolveReceiptConfig(match.info.receiptType.value as "customer" | "kitchen" | "merchant")
+            resolveReceiptConfig(candidate.info.receiptType.value as "customer" | "kitchen" | "merchant")
           );
         }
-      } else {
+        PrinterStore.getState().updateJob(job.id, ["targetPrinterId"], candidate.id);
+        assigned = true;
+        break;
+      }
+      if (!assigned) {
         // Keep the background reconcile/backoff loop running so this job gets a
         // chance without needing some other job to fail first. triggerReconcile
         // is guarded against overlapping loops, so calling it repeatedly is safe.
@@ -514,6 +540,7 @@ export class PrintProcessor {
         currentJobId: PrinterStore.getState().currentJobId,
       });
       PrinterStore.getState().updateJob(jobId, ["status"], "printing");
+      this.scheduleJobTimeout(jobId, PRINT_TIMEOUT_MS, "printing", "Print timed out");
       const printer = this.getTargetPrinter(job);
       contactedPrinterId = printer.id; // about to actually attempt the print
       const result = await printer.print(uri);
@@ -556,7 +583,7 @@ export class PrintProcessor {
       currentJobId: PrinterStore.getState().currentJobId,
     });
 
-    this.clearCaptureTimeout(jobId);
+    this.clearJobTimeout(jobId);
     if (status === "success") {
       PrinterStore.getState().updateJob(jobId, ["status"], "captured");
       PrinterStore.getState().updateJob(jobId, ["uri"], data);
@@ -584,6 +611,7 @@ export class PrintProcessor {
         switch (job.data.action_name) {
           case "open_register": {
             contactedPrinterId = printer.id; // about to actually attempt the action
+            this.scheduleJobTimeout(job.id, PRINT_TIMEOUT_MS, "running", "Cash register action timed out");
             const result = await printer.openCashRegister();
             if (!result.success) {
               throw result.error ?? new Error(`Printer ${printer.id} failed to open cash register`);
@@ -604,7 +632,7 @@ export class PrintProcessor {
     }
 
     PrinterStore.getState().updateJob(job.id, ["status"], "capturing");
-    this.scheduleCaptureTimeout(job.id);
+    this.scheduleJobTimeout(job.id, CAPTURE_TIMEOUT_MS, "capturing", "Receipt capture timed out");
     // Step 1: get receipt uri for current job
 
 

@@ -16,3 +16,4 @@ export const StarDeviceDiscoveryManagerFactory = {
 
 export class StarConnectionSettings {}
 export class StarXpandCommand {}
+export class StarIO10InUseError extends Error {}
