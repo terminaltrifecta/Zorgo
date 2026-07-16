@@ -494,6 +494,18 @@ export function autoPrintOrder(order: Order) {
 
 }
 
+export function printKitchenTicket(order: Order) {
+  usePrintStore.getState().requestPrinterJob(
+    {
+      requestType: "PrintOrderRequest",
+      order: order,
+      source: "manual",
+      requestedStyle: "kitchen",
+    }
+
+  )
+}
+
 export function printCustomerReceipt(order: Order) {
   usePrintStore.getState().requestPrinterJob(
     {

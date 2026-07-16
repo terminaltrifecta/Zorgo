@@ -29,12 +29,14 @@ export async function checkPrinterConnected(): Promise<boolean> {
 					isConnnected: { name: "isConnnected", type: "boolean", value: false },
 					status: { name: "status", type: "readonly", value: "disconnected" },
 				});
+				void PrinterStore.getState().processor.triggerReconcile();
 				return false;
 			}
 			return true;
 		}),
 	);
 
+	void PrinterStore.getState().processor.processNext();
 	return results.some(Boolean);
 }
 

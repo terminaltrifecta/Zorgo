@@ -41,7 +41,7 @@ import {
 	openTableSelectorModal,
 } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { openRegister, autoPrintOrder } from "@zorgo/native/store/PrinterStore";
+import { openRegister, printKitchenTicket } from "@zorgo/native/store/PrinterStore";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
 import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 import type { Employee } from "@zorgo/universal/interfaces";
@@ -301,7 +301,7 @@ const MenuPageButtons = () => {
 					CartStore.getState().finishEdit();
 
 					if (result.diff.items.length > 0) {
-						autoPrintOrder(result.order);
+						printKitchenTicket(result.order);
 					}
 
 					if (

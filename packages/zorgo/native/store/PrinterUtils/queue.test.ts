@@ -34,7 +34,7 @@ beforeEach(() => {
 
 	// PrintProcessor is a singleton; reset it so a leftover reconcile timer or
 	// capture-timeout handle from one test can't affect the next.
-	(PrintProcessor as unknown as { instance: undefined }).instance = undefined;
+	PrintProcessor.resetInstance();
 
 	vi.mocked(log.warn).mockClear();
 	vi.mocked(log.error).mockClear();
@@ -64,6 +64,63 @@ describe("PrintProcessor.enqueue", () => {
 			"device.print_failed",
 			expect.objectContaining({ printer_id: null, reason: "no_printer_available" })
 		);
+	});
+});
+
+describe("PrintProcessor routes manual vs auto requests to the right printers", () => {
+	it("routes a manual kitchen reprint to a printer that only accepts manual prints", () => {
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter();
+		printer.info.acceptsAutoPrint.value = false;
+		printer.info.acceptsManualPrint.value = true;
+		PrinterStore.getState().addPrinter(printer);
+
+		processor.enqueue(makeOrderRequest({ source: "manual", requestedStyle: "kitchen" }));
+
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		expect(job.targetPrinterId).toBe(printer.id);
+	});
+
+	it("does NOT route an auto-triggered print to a printer that only accepts manual prints — this is why the OrderInfoModal reprint button must use source: manual, not autoPrintOrder", () => {
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter();
+		printer.info.acceptsAutoPrint.value = false;
+		printer.info.acceptsManualPrint.value = true;
+		PrinterStore.getState().addPrinter(printer);
+
+		processor.enqueue(makeOrderRequest({ source: "auto", requestedStyle: "kitchen" }));
+
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		expect(job.targetPrinterId).toBeNull();
+	});
+});
+
+describe("PrintProcessor fails a job over to a different printer instead of being stuck on a dead one", () => {
+	it("re-targets a job to a newly-available printer once its originally-assigned printer goes down", async () => {
+		const processor = PrintProcessor.getInstance();
+		const printerA = makeFakePrinter();
+		PrinterStore.getState().addPrinter(printerA);
+		await PrinterStore.getState().connectPrinter(printerA.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+		expect(job.targetPrinterId).toBe(printerA.id);
+
+		// Capture fails so the job settles (isProcessing releases) instead of
+		// sitting stuck mid-flight — the job itself persists either way now.
+		processor.notifyStepUpdate(job.id, "capture", "failure", null, new Error("capture failed"));
+
+		// A goes down for good — no reconnect coming.
+		PrinterStore.getState().updatePrinter(printerA.id, {
+			isConnnected: { name: "isConnnected", type: "boolean", value: false },
+		});
+
+		// B shows up and can serve the same job.
+		const printerB = makeFakePrinter();
+		PrinterStore.getState().addPrinter(printerB);
+		await PrinterStore.getState().connectPrinter(printerB.id);
+
+		expect(PrinterStore.getState().jobs.get(job.id)?.targetPrinterId).toBe(printerB.id);
 	});
 });
 
@@ -212,6 +269,61 @@ describe("PrintProcessor connectivity arbitration on failure", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		expect(PrinterStore.getState().printers.get(printer.id)?.info.isConnnected.value).toBe(false);
+	});
+});
+
+describe("PrintProcessor retries jobs that failed for a reason other than disconnection", () => {
+	it("keeps a failed job in the queue instead of deleting it — a paper jam isn't a dead end", async () => {
+		const processor = PrintProcessor.getInstance();
+		const printer = makeFakePrinter({
+			print: async () => ({ success: false, error: new Error("paper jam") }),
+			getDeviceStatus: async () => ({ success: true }),
+		});
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+
+		processor.notifyStepUpdate(job.id, "capture", "success", "file:///tmp/r.png");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(PrinterStore.getState().jobs.get(job.id)?.status).toBe("failed");
+	});
+
+	it("succeeds on a later drain after failing once, with the printer connected the whole time", async () => {
+		const processor = PrintProcessor.getInstance();
+		let printAttempts = 0;
+		const printer = makeFakePrinter({
+			print: async () => {
+				printAttempts += 1;
+				return printAttempts === 1
+					? { success: false, error: new Error("paper jam") }
+					: { success: true };
+			},
+			getDeviceStatus: async () => ({ success: true }),
+		});
+		PrinterStore.getState().addPrinter(printer);
+		await PrinterStore.getState().connectPrinter(printer.id);
+
+		processor.enqueue(makeOrderRequest({ requestedStyle: "kitchen" }));
+		const job = Array.from(PrinterStore.getState().jobs.values())[0];
+
+		processor.notifyStepUpdate(job.id, "capture", "success", "file:///tmp/r.png");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(PrinterStore.getState().jobs.get(job.id)?.status).toBe("failed");
+
+		// Simulate the next drain — a health-check tick, a reconnect, another
+		// enqueue — nothing job-specific, just processNext running again.
+		await processor.processNext();
+		// re-capture for the retry attempt (a fresh capture happens each retry)
+		processor.notifyStepUpdate(job.id, "capture", "success", "file:///tmp/r2.png");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		// completed jobs are deleted (existing terminal-cleanup behavior) — a
+		// second, successful print() call is the real proof the retry happened.
+		expect(printAttempts).toBe(2);
+		expect(PrinterStore.getState().jobs.has(job.id)).toBe(false);
 	});
 });
 

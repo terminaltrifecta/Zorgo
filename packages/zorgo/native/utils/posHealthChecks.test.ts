@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // expo-file-system is the real disk boundary for the captured receipt tmpfile —
 // faked here the same way queue.test.ts does, since PrinterStore pulls in queue.ts.
@@ -36,10 +36,25 @@ vi.mock("../store/StripeStore", () => ({
 
 import PrinterStore from "../store/PrinterStore";
 import { checkPrinterConnected } from "./posHealthChecks";
+import { PrintProcessor } from "../store/PrinterUtils/queue";
 import { makeFakePrinter } from "../store/PrinterUtils/__tests__/fixtures";
 
 beforeEach(() => {
-	PrinterStore.setState({ printers: new Map() });
+	// PrintProcessor is a singleton — reset it, and point the store at the fresh
+	// instance (checkPrinterConnected reaches it via PrinterStore.getState().processor,
+	// which is otherwise only ever captured once at store creation).
+	PrintProcessor.resetInstance();
+	PrinterStore.setState({ printers: new Map(), processor: PrintProcessor.getInstance() });
+
+	// checkPrinterConnected now kicks off the reconcile backoff loop on failure, which
+	// schedules a real setTimeout when no printers are connected (true in every test
+	// here) — fake timers so that timer is discarded at teardown instead of firing for
+	// real 5s into whatever test happens to be running by then.
+	vi.useFakeTimers();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 describe("checkPrinterConnected", () => {
@@ -68,5 +83,34 @@ describe("checkPrinterConnected", () => {
 
 		expect(healthy).toBe(true);
 		expect(PrinterStore.getState().printers.get(printer.id)?.info.isConnnected.value).toBe(true);
+	});
+
+	it("kicks off the reconcile loop when a printer fails its live status check — not just when a print job fails", async () => {
+		const printer = makeFakePrinter({
+			getDeviceStatus: async () => ({ success: false, error: new Error("printer offline") }),
+		});
+		PrinterStore.getState().addPrinter(printer);
+
+		const reconcileSpy = vi
+			.spyOn(PrinterStore.getState(), "reconcilePrinters")
+			.mockResolvedValue(undefined);
+
+		await checkPrinterConnected();
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(reconcileSpy).toHaveBeenCalled();
+	});
+
+	it("drains the queue on every tick, not just when a printer just failed — this is the only thing that retries a job that failed while its printer stayed healthy the whole time", async () => {
+		const printer = makeFakePrinter({ getDeviceStatus: async () => ({ success: true }) });
+		PrinterStore.getState().addPrinter(printer);
+
+		const processNextSpy = vi
+			.spyOn(PrinterStore.getState().processor, "processNext")
+			.mockResolvedValue(undefined);
+
+		await checkPrinterConnected();
+
+		expect(processNextSpy).toHaveBeenCalled();
 	});
 });

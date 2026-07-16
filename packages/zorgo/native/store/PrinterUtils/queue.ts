@@ -33,7 +33,7 @@ const CAPTURE_TIMEOUT_MS = 15_000;
 const JOB_EXPIRY_MS = 30 * 60 * 1000;
 
 export class PrintProcessor {
-  private static instance: PrintProcessor;
+  private static instance: PrintProcessor | undefined;
   private captureTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
 
   private reconcileInFlight = false;
@@ -51,6 +51,11 @@ export class PrintProcessor {
       PrintProcessor.instance = new PrintProcessor();
     }
     return PrintProcessor.instance;
+  }
+
+  /** Test-only: clears the singleton so each test starts with a fresh processor. */
+  static resetInstance(): void {
+    PrintProcessor.instance = undefined;
   }
 
   /**
@@ -271,9 +276,14 @@ export class PrintProcessor {
     this.captureTimeouts.set(jobId, timeout);
   }
 
-  // Handles the job side of a terminal outcome only — status, the events log,
-  // cleanup. Never touches printer connectivity state; see handlePrinterFailure
-  // for that, called separately by whichever call site actually contacted hardware.
+  // Handles the job side of an outcome — status, the events log, cleanup. Never
+  // touches printer connectivity state; see handlePrinterFailure for that, called
+  // separately by whichever call site actually contacted hardware.
+  //
+  // "failed" is not terminal: the job stays in the queue so processNext's own
+  // selection can retry it later (health-check tick, reconnect, next enqueue —
+  // see processNext). It's deleted here only once it's actually past
+  // JOB_EXPIRY_MS, same as the expiry sweep already does for unresolved jobs.
   private complete(jobId: string, status: "completed" | "failed", error?: unknown) {
     this.clearCaptureTimeout(jobId);
     console.log("[print-queue] complete requested", {
@@ -322,17 +332,27 @@ export class PrintProcessor {
       }
     }
 
-    PrinterStore.setState((state) => {
-      const jobs = new Map(state.jobs);
-      jobs.delete(jobId);
-      return {
-        jobs,
+    const isStale = status === "failed" && finishedJob && Date.now() - finishedJob.createdAt > JOB_EXPIRY_MS;
+
+    if (status === "completed" || isStale) {
+      PrinterStore.setState((state) => {
+        const jobs = new Map(state.jobs);
+        jobs.delete(jobId);
+        return {
+          jobs,
+          currentJobId: state.currentJobId === jobId ? null : state.currentJobId,
+          isProcessing: false,
+        };
+      });
+    } else {
+      PrinterStore.setState((state) => ({
         currentJobId: state.currentJobId === jobId ? null : state.currentJobId,
         isProcessing: false,
-      };
-    });
+      }));
+    }
 
-    void this.processNext();
+    // Exclude this job so a retryable failure doesn't immediately re-enter itself.
+    void this.processNext(jobId);
   }
 
   // Called only by the two call sites that actually attempted to talk to a printer
@@ -353,7 +373,7 @@ export class PrintProcessor {
     }
   }
 
-  private async triggerReconcile() {
+  public async triggerReconcile() {
     if (this.reconcileInFlight || this.reconcileRetryTimeout !== null) {
       console.log("[queue] reconcile already in flight or scheduled, skipping");
       return;
@@ -371,7 +391,7 @@ export class PrintProcessor {
 
     if (hasConnected) {
       this.reconcileBackoffMs = 5_000;
-      this.retryFailedJobs();
+      void this.processNext();
     } else {
       console.log(`[queue] no printers connected after reconcile, retrying in ${this.reconcileBackoffMs}ms`);
       this.reconcileRetryTimeout = setTimeout(() => {
@@ -382,48 +402,9 @@ export class PrintProcessor {
     }
   }
 
-  private retryFailedJobs() {
-    const { jobs, printers } = PrinterStore.getState();
-
-    const connectedPrinterIds = new Set(
-      Array.from(printers.values())
-        .filter((p) => p.info.isConnnected.value)
-        .map((p) => p.id)
-    );
-
-    if (connectedPrinterIds.size === 0) {
-      console.log("[queue] retryFailedJobs: no connected printers, skipping");
-      return;
-    }
-
-    const toRetry = Array.from(jobs.values()).filter(
-      (j) =>
-        j.status === "failed" &&
-        Date.now() - j.createdAt <= JOB_EXPIRY_MS &&
-        j.targetPrinterId !== null &&
-        connectedPrinterIds.has(j.targetPrinterId)
-    );
-
-    if (toRetry.length > 0) {
-      console.log("[queue] retryFailedJobs: resetting jobs to pending after reconnect", {
-        count: toRetry.length,
-        jobIds: toRetry.map((j) => j.id),
-      });
-
-      for (const job of toRetry) {
-        PrinterStore.getState().updateJob(job.id, ["status"], "pending");
-        PrinterStore.getState().updateJob(job.id, ["error"], null);
-      }
-    }
-
-    // Always drain — a plain pending-unresolved job (never failed) also deserves
-    // a shot now that a printer is connected, not just previously-failed ones.
-    void this.processNext();
-  }
-
   // public: called by PrintProcessor internally, and by PrinterStore whenever a
   // printer connects/is discovered, to drain any jobs still waiting on one.
-  public async processNext() {
+  public async processNext(excludeJobId?: string) {
     console.log("[print-queue] processNext called");
 
     if (PrinterStore.getState().isProcessing) {
@@ -433,42 +414,44 @@ export class PrintProcessor {
       return;
     }
 
-    // Flat 30-minute expiry replaces the old attempt-count cap — a job that's been
-    // pending too long is stale regardless of how many attempts it's had.
+    // Flat 30-minute expiry replaces the old attempt-count cap.
     for (const job of PrinterStore.getState().jobs.values()) {
-      if (job.status === "pending" && Date.now() - job.createdAt > JOB_EXPIRY_MS) {
+      if ((job.status === "pending" || job.status === "failed") && Date.now() - job.createdAt > JOB_EXPIRY_MS) {
         this.complete(job.id, "failed", new Error("expired"));
       }
     }
 
-    const jobs = PrinterStore.getState().jobs;
-    let nextJob = Array.from(jobs.values()).find(job => job.status === "pending" && job.targetPrinterId !== null);
+    // Re-target any job whose current printer (or lack of one) isn't connected —
+    // matchPrinters is the one shared definition of "who can serve this job," so a
+    // job fails over to a different healthy printer instead of being stuck
+    // retrying a dead one forever. Covers both never-yet-resolved jobs and ones
+    // whose originally-assigned printer has since gone down.
+    for (const job of PrinterStore.getState().jobs.values()) {
+      if (job.id === excludeJobId) continue;
+      const targetConnected = job.targetPrinterId !== null
+        && PrinterStore.getState().printers.get(job.targetPrinterId)?.info.isConnnected.value === true;
+      if (targetConnected) continue;
 
-    if (!nextJob) {
-      // Try to resolve one unresolved job against currently available printers
-      // before giving up — this is what lets a queued job recover once a printer
-      // (re)connects, instead of sitting pending forever.
-      const unresolved = Array.from(jobs.values()).find(job => job.status === "pending" && job.targetPrinterId === null);
-      if (unresolved) {
-        const [match] = this.matchPrinters(unresolved.data);
-        if (match) {
-          PrinterStore.getState().updateJob(unresolved.id, ["targetPrinterId"], match.id);
-          if (unresolved.data.requestType === "PrintOrderRequest") {
-            PrinterStore.getState().updateJob(
-              unresolved.id,
-              ["receiptStyle"],
-              resolveReceiptConfig(match.info.receiptType.value as "customer" | "kitchen" | "merchant")
-            );
-          }
-          nextJob = PrinterStore.getState().jobs.get(unresolved.id);
-        } else {
-          // No printer for it yet — keep the background reconcile/backoff loop
-          // running so this job gets a chance without needing some other job to
-          // fail first.
-          void this.triggerReconcile();
+      const [match] = this.matchPrinters(job.data);
+      if (match) {
+        PrinterStore.getState().updateJob(job.id, ["targetPrinterId"], match.id);
+        if (job.data.requestType === "PrintOrderRequest") {
+          PrinterStore.getState().updateJob(
+            job.id,
+            ["receiptStyle"],
+            resolveReceiptConfig(match.info.receiptType.value as "customer" | "kitchen" | "merchant")
+          );
         }
+      } else {
+        // Keep the background reconcile/backoff loop running so this job gets a
+        // chance without needing some other job to fail first. triggerReconcile
+        // is guarded against overlapping loops, so calling it repeatedly is safe.
+        void this.triggerReconcile();
       }
     }
+
+    const jobs = PrinterStore.getState().jobs;
+    let nextJob = Array.from(jobs.values()).find(job => job.targetPrinterId !== null && job.id !== excludeJobId);
 
     if (!nextJob) {
       console.log("[print-queue] processNext found no pending job");
