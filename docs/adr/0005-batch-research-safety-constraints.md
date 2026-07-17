@@ -1,0 +1,10 @@
+# Batch research: safety and attribution constraints
+
+A UX review of the block-batch design (drag-select → N blocks → a rep-reviewed set of restaurants queued for paid AI deep-dive research, per [ADR-0001](0001-h3-for-sales-blocks.md)/[ADR-0002](0002-batch-id-reuses-request-id.md)/[ADR-0006](0006-batch-preview-commit-split.md)) surfaced failure modes the architecture didn't explicitly rule out. These are constraints on the implementation, not new schema:
+
+- **Pre-flight confirmation.** Superseded by the preview/commit split in [ADR-0006](0006-batch-preview-commit-split.md) — the preview screen itself is the blast-radius confirmation, with a live cost estimate, not a separate count dialog.
+- **Skip fresh blocks by default.** A new batch silently excludes blocks that are already `researched` and not stale (neither calendar- nor criteria-stale, see the aging rules), so overlapping drag-selects don't duplicate spend or leads.
+- **Batch leads always attribute to the triggering rep.** `assigned_rep` is set to whoever fired the batch, same as manual search — never left null. Unassigned leads from a 40-restaurant scan are a diffusion-of-responsibility trap.
+- **Failed research jobs count as terminal for the `FlowProducer` digest.** A single bad restaurant (API error, malformed place data) must not block the digest forever. The digest states "N of M restaurants failed to research" rather than silently omitting them.
+- **Digest only fires when batch size > 1.** Every lead has a `batch_id` including single manual searches (a "batch of one") — the digest must not double up with the existing single-lead alert/fallback-email for the same restaurant.
+- **Re-scanning an aged block reuses the existing per-restaurant upsert-on-`place_id` path** (`invoke.ts`'s pattern: only `run_status`/`score`/`metadata`/`researched_at`/`batch_id`/`block_id` are touched on conflict) — never a separate bulk-insert path. `pipeline_stage`/`assigned_rep` are human-set and must never be overwritten by a re-scan; `leads` is one row per restaurant, current-state, not a history log of research runs.
