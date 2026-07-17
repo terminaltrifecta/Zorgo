@@ -39,6 +39,10 @@ export interface Location {
 	force_close?: boolean;
 	status?: LocationStatus | null; // null treated as active
 
+	// Sales-v3 map coordinates — nullable, backfilled manually. See docs/sales/CONTEXT.md.
+	lat?: number | null;
+	lng?: number | null;
+
 	// these are temporary and for the website to function properly
 	stripe_account_id?: string;
 	stripe_location_id?: string;

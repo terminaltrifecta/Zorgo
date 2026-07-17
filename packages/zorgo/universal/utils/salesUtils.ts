@@ -223,6 +223,24 @@ export type Lead = {
 	metadata: FranchiseEligibility | null;
 	researched_at: string | null;
 	created_at: string;
+	// Sales-v3 map/block-research fields — see docs/sales/CONTEXT.md.
+	lat: number | null;
+	lng: number | null;
+	block_id: string | null;
+	batch_id: string;
+	franchise_id: number | null;
+};
+
+// ─── Sales-v3 blocks ────────────────────────────────────────────────────────
+// A fixed ~0.28 sq mi H3 (resolution 8) hex, queued for restaurant research.
+// `id` is the H3 cell string itself — no surrogate key, see ADR-0001. Matches
+// the public.sales_blocks table row.
+export type SalesBlock = {
+	id: string;
+	status: string | null;
+	researched_at: string | null;
+	filter_version: number | null;
+	batch_id: string;
 };
 
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
