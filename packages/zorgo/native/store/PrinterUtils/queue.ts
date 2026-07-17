@@ -4,7 +4,7 @@ import { PrinterActionRequest, PrintJob } from "../../../universal/interfaces";
 import { Order, PrintOrderRequest, PrintDrawerReportRequest, PrintMonthlyReportRequest } from "../../../universal/interfaces";
 import { Printer as PrinterDevice } from "./Printer";
 import ReceiptStore from "../../../universal/store/ReceiptStore";
-import { ReceiptConfig, ReceiptConfigSchema } from "../../../universal/schemas";
+import { PrintTimingsSchema, ReceiptConfig, ReceiptConfigSchema } from "../../../universal/schemas";
 import { File } from "expo-file-system";
 
 
@@ -168,6 +168,7 @@ export class PrintProcessor {
         job_type: describeJobType(request.requestType),
         reason: "no_printer_available",
         order_id: request.requestType === "PrintOrderRequest" ? request.order.order_id : null,
+        timings: PrintTimingsSchema.parse({}),
       });
     }
 
@@ -191,6 +192,7 @@ export class PrintProcessor {
                 job_type: describeJobType(request.requestType),
                 reason: "no_matching_category_items",
                 order_id: request.order.order_id,
+                timings: PrintTimingsSchema.parse({}),
               });
               break;
             }
@@ -212,6 +214,7 @@ export class PrintProcessor {
             error: null,
             order_id: orderForPrinter.order_id,
             order_code: orderForPrinter.order_code,
+            timings: PrintTimingsSchema.parse({}),
             receiptStyle: resolveReceiptConfig(
               (printer?.info.receiptType.value as "customer" | "kitchen" | "merchant" | undefined)
                 ?? request.requestedStyle
@@ -229,6 +232,7 @@ export class PrintProcessor {
             createdAt: Date.now(),
             status: "pending",
             error: null,
+            timings: PrintTimingsSchema.parse({}),
           });
           break;
         case "PrintMonthlyReportRequest":
@@ -240,6 +244,7 @@ export class PrintProcessor {
             createdAt: Date.now(),
             status: "pending",
             error: null,
+            timings: PrintTimingsSchema.parse({}),
           });
           break;
         case "PrinterActionRequest":
@@ -251,6 +256,7 @@ export class PrintProcessor {
             createdAt: Date.now(),
             status: "pending",
             error: null,
+            timings: PrintTimingsSchema.parse({}),
           });
           break;
       }
@@ -306,10 +312,20 @@ export class PrintProcessor {
     });
 
     switch (status) {
-      case "completed":
+      case "completed": {
         PrinterStore.getState().updateJob(jobId, ["status"], "completed");
         PrinterStore.getState().updateJob(jobId, ["error"], null);
+        const completedJob = PrinterStore.getState().jobs.get(jobId);
+        if (completedJob) {
+          log.info(device.print_succeeded, {
+            printer_id: completedJob.targetPrinterId,
+            job_type: describeJobType(completedJob.data.requestType),
+            order_id: completedJob.order_id ?? null,
+            timings: completedJob.timings,
+          });
+        }
         break;
+      }
       case "failed": {
         console.error(`[PrintProcessor] Job ${jobId} failed`);
         PrinterStore.getState().updateJob(jobId, ["status"], "failed");
@@ -327,6 +343,7 @@ export class PrintProcessor {
             job_type: jobType,
             reason,
             order_id: failedJob.order_id ?? null,
+            timings: failedJob.timings,
           }, error);
         }
         break;
@@ -543,7 +560,13 @@ export class PrintProcessor {
       this.scheduleJobTimeout(jobId, PRINT_TIMEOUT_MS, "printing", "Print timed out");
       const printer = this.getTargetPrinter(job);
       contactedPrinterId = printer.id; // about to actually attempt the print
-      const result = await printer.print(uri);
+      const printStart = Date.now();
+      let result: Awaited<ReturnType<typeof printer.print>>;
+      try {
+        result = await printer.print(uri);
+      } finally {
+        PrinterStore.getState().updateJob(jobId, ["timings", "print_ms"], Date.now() - printStart);
+      }
       console.log("[print-queue] printer.print result", {
         jobId,
         targetPrinterId: printer.id,
@@ -572,7 +595,8 @@ export class PrintProcessor {
     step: "capture",
     status: "success" | "failure",
     data?: any,
-    error?: any
+    error?: any,
+    timings?: Partial<PrintJob["timings"]>,
   ) {
     console.log("[print-queue] notify step update", {
       jobId,
@@ -584,6 +608,12 @@ export class PrintProcessor {
     });
 
     this.clearJobTimeout(jobId);
+    if (timings) {
+      const job = PrinterStore.getState().jobs.get(jobId);
+      if (job) {
+        PrinterStore.getState().updateJob(jobId, ["timings"], { ...job.timings, ...timings });
+      }
+    }
     if (status === "success") {
       PrinterStore.getState().updateJob(jobId, ["status"], "captured");
       PrinterStore.getState().updateJob(jobId, ["uri"], data);

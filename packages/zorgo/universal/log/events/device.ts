@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { build } from "../define";
 import { HEALTH_STATUSES } from "../health";
+import { PrintTimingsSchema } from "../../schemas";
 
 const Status = z.enum(HEALTH_STATUSES);
 
@@ -40,6 +41,15 @@ export const device = build("device", {
 		job_type: z.string(),
 		reason: z.string(),
 		order_id: z.number().nullable(), // null for non-order jobs (drawer/monthly report, register action)
+		timings: PrintTimingsSchema, // stage(s) not reached before failure are null
+	}),
+	// SDK-confirmed print success (printer.print() returned success) — mirrors
+	// print_failed so every job outcome has a matching, comparable timing record.
+	print_succeeded: z.object({
+		printer_id: z.string().nullable(),
+		job_type: z.string(),
+		order_id: z.number().nullable(),
+		timings: PrintTimingsSchema,
 	}),
 
 	// Peripherals — Stripe reader (StripeStore)

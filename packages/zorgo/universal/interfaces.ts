@@ -1,5 +1,5 @@
 import { OutboundMessage } from "./messagingSchemas";
-import type { MonthlyReportData, ReceiptConfig } from "./schemas";
+import type { MonthlyReportData, PrintTimings, ReceiptConfig } from "./schemas";
 import type { EventRow } from "./log";
 
 // Conditionally import InterfaceType if star-io10 is available
@@ -1009,6 +1009,11 @@ export interface PrintJob {
 	uri?: string;
 	receiptStyle?: ReceiptConfig;
 	componentLayoutCompleted?: boolean;
+
+	// Stage-timing breakdown for the current attempt, reported on print_failed/
+	// print_succeeded events. Set to all-null at job creation (PrintTimingsSchema.
+	// parse({})); each field fills in as its stage is reached.
+	timings: PrintTimings;
 }
 
 
