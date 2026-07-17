@@ -18,7 +18,7 @@ import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
 } from "../utils/priceUtils";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@shared/constants";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../constants";
 import {
 	Platforms,
 	type Category,

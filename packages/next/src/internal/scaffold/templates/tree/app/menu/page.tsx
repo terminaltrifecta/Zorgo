@@ -1,33 +1,43 @@
 "use client";
 import Link from "next/link";
 import { useMenu, type MenuItem } from "@zorgo/next";
+import { Plus } from "lucide-react";
 
 export default function MenuPage() {
     const { items, categories } = useMenu();
 
     return (
-        <>
-            {categories.map((category) => (
-                <div key={category.category_id} className="flex flex-col gap-4">
-                    <h1 className="text-2xl text-center font-bold">{category.name}</h1>
+        <div className="flex flex-col gap-16 py-16">
+            {categories.map((category) => {
+                const itemsInCategory = items.filter(
+                    (item) => item.category_id === category.category_id,
+                );
+                if (itemsInCategory.length === 0) {
+                    return null;
+                }
+                return (
+                    <div
+                        key={category.category_id}
+                        className="flex flex-col gap-8"
+                    >
+                        <h1 className="text-4xl text-center font-extrabold text-primary">
+                            {category.name}
+                        </h1>
 
-                    <div className="flex flex-row flex-wrap gap-4 content-center justify-center py-4">
-
-                        {items.filter(item => item.category_id === category.category_id).map(item => {
-                            return (
-                                <ItemCard
-                                    key={item.base_item_id}
-                                    item={item}
-                                />
-                            )
-                        })}
+                        <div className="flex flex-row flex-wrap gap-8 content-center justify-center py-4 max-w-7xl mx-auto">
+                            {itemsInCategory.map((item) => {
+                                return (
+                                    <ItemCard
+                                        key={item.base_item_id}
+                                        item={item}
+                                    />
+                                );
+                            })}
+                        </div>
                     </div>
-
-
-
-                </div>
-            ))}
-        </>
+                );
+            })}
+        </div>
     );
 }
 
@@ -36,7 +46,13 @@ function money(cents: number) {
 }
 
 // each card links to /menu/[base_item_id] — see app/menu/[id]/page.tsx
-function ItemCard({ item, imageUrl }: { item: MenuItem; imageUrl?: string | null }) {
+function ItemCard({
+    item,
+    imageUrl,
+}: {
+    item: MenuItem;
+    imageUrl?: string | null;
+}) {
     // display_price is baked onto the variant by the SDK when a promo is live
     const variant = item.variants[0];
     const onSale =
@@ -45,33 +61,38 @@ function ItemCard({ item, imageUrl }: { item: MenuItem; imageUrl?: string | null
     return (
         <Link
             href={`/menu/${item.base_item_id}`}
-            className="bg-red-500 w-60 h-100 flex flex-col no-underline"
+            className="flex flex-col gap-4 no-underline w-60"
         >
-            <div className="flex-3 bg-blue-500">
+            <div className="w-full aspect-square bg-background-recessed rounded-2xl overflow-hidden">
                 {imageUrl && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                    <img
+                        src={imageUrl}
+                        alt={item.name}
+                        className="w-full h-full object-cover"
+                    />
                 )}
             </div>
 
-            <div className="flex flex-1 flex-col bg-green-500 text-center items-center justify-center">
-                <h1>{item.name}</h1>
+            <div className="flex flex-col opacity-75 px-4 w-full">
+                <p className="text-xl font-semibold">{item.name}</p>
                 {variant && (
-                    <div className="flex flex-row gap-2">
+                    <>
                         {onSale ? (
                             <>
-                                <span className="font-bold">{money(variant.display_price!)}</span>
-                                <span className="line-through opacity-60">{money(variant.price)}</span>
+                                <p className="font-semibold text-lg">
+                                    {money(variant.display_price!)}
+                                </p>
+                                <p className="line-through opacity-60 text-md">
+                                    {money(variant.price)}
+                                </p>
                             </>
                         ) : (
-                            <span>{money(variant.price)}</span>
+                            <p className="text-lg">{money(variant.price)}</p>
                         )}
-                    </div>
+                    </>
                 )}
-                <span className="bg-blue-500 text-white p-2 rounded-md">
-                    Customize
-                </span>
             </div>
         </Link>
-    )
+    );
 }
