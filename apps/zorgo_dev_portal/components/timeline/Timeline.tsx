@@ -1,14 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useMemo, useState } from "react";
+import { Copy } from "iconoir-react";
 import type { TimeseriesSeries } from "@zorgo/universal/schemas";
 import type { EventRow, HealthStatus } from "@zorgo";
+import { Table, type ColumnDef } from "@zorgo/universal/components";
+import { Checkbox } from "@/components/Checkbox";
 import { TimelineRow } from "./TimelineRow";
 import { Histogram } from "./Histogram";
 import { SidePanel } from "./SidePanel";
-
-const ROW_HEIGHT = 36;
 
 type Props = {
     events: EventRow[];
@@ -31,25 +31,32 @@ export function Timeline({ events, histogramSeries = [], window, onRangeSelect, 
     const baseMs = relative && events.length > 0
         ? new Date(events[0]!.created_at).getTime()
         : undefined;
-    const scrollRef = useRef<HTMLDivElement>(null);
 
     // Derive window bounds for histogram: prefer explicit window, else events time range.
     const histogramWindow = window ?? deriveWindow(events);
 
-    const virtualizer = useVirtualizer({
-        count: events.length,
-        getScrollElement: () => scrollRef.current,
-        estimateSize: () => ROW_HEIGHT,
-        overscan: 12,
-    });
-
-    const handleRibbonClick = (event: EventRow) => {
-        const idx = events.findIndex((e) => e.id === event.id);
-        if (idx >= 0) {
-            virtualizer.scrollToIndex(idx, { align: "center" });
-            setSelected(events[idx] ?? null);
-        }
-    };
+    // ponytail: reuse TimelineRow wholesale as the single cell — avoids re-deriving its formatting logic here.
+    const columns = useMemo<ColumnDef<EventRow>[]>(() => [
+        {
+            id: "select",
+            header: "",
+            cell: ({ row }) => <Checkbox checked={row.getIsSelected()} onToggle={() => row.toggleSelected()} />,
+        },
+        {
+            id: "row",
+            header: "",
+            meta: { grow: true } as ColumnDef<EventRow>["meta"],
+            cell: ({ row }) => (
+                <TimelineRow
+                    event={row.original}
+                    selected={selected?.id === row.original.id}
+                    onClick={() => {}}
+                    baseMs={baseMs}
+                    showSource={showSource}
+                />
+            ),
+        },
+    ], [baseMs, showSource, selected]);
 
     return (
         <div className="flex flex-col gap-3">
@@ -61,7 +68,7 @@ export function Timeline({ events, histogramSeries = [], window, onRangeSelect, 
                             currentStatus={currentStatus ?? null}
                             from={histogramWindow.from}
                             to={histogramWindow.to}
-                            onSegmentClick={handleRibbonClick}
+                            onSegmentClick={setSelected}
                         />
                     )}
                     <Histogram
@@ -73,47 +80,27 @@ export function Timeline({ events, histogramSeries = [], window, onRangeSelect, 
                 </div>
             ) : null}
 
-            {events.length === 0 ? (
-                <div className="flex items-center justify-center py-12 text-sm text-white/40">
-                    Quiet. No events match these filters.
-                </div>
-            ) : (
-                <div
-                    ref={scrollRef}
-                    className="h-[600px] overflow-y-auto rounded-2xl border border-faintWhite bg-primaryBg"
-                >
-                    <div
-                        className="relative"
-                        style={{ height: virtualizer.getTotalSize() }}
-                    >
-                        {virtualizer.getVirtualItems().map((vi) => {
-                            const event = events[vi.index];
-                            if (!event) return null;
-                            return (
-                                <div
-                                    key={event.id}
-                                    className="absolute inset-x-0 px-2"
-                                    style={{ top: vi.start, height: vi.size }}
-                                >
-                                    <TimelineRow
-                                        event={event}
-                                        selected={selected?.id === event.id}
-                                        onClick={() => setSelected(event)}
-                                        baseMs={baseMs}
-                                        showSource={showSource}
-                                    />
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            )}
+            <Table
+                data={events}
+                columns={columns}
+                mode="compact"
+                onRowClick={setSelected}
+                actions={[
+                    {
+                        key: "copy-json",
+                        icon: Copy,
+                        label: "Copy as JSON",
+                        allowBulk: true,
+                        handler: (rows) => navigator.clipboard.writeText(JSON.stringify(rows, null, 2)),
+                    },
+                ]}
+                emptyState="Quiet. No events match these filters."
+            />
 
             <SidePanel event={selected} onClose={() => setSelected(null)} />
         </div>
     );
 }
-
 
 type RibbonSegment = { status: HealthStatus; startMs: number; endMs: number; event: EventRow | null };
 
