@@ -2,7 +2,12 @@ import { create } from "zustand";
 import { supabase } from "../utils/supabase";
 import { Franchise, Location } from "../interfaces";
 import { isLocationClosedByWeeklySchedule } from "../utils/locationOrderingAvailability";
-import { devtools, persist, createJSONStorage } from "zustand/middleware";
+import {
+	devtools,
+	persist,
+	createJSONStorage,
+	subscribeWithSelector,
+} from "zustand/middleware";
 import {
 	createLocation,
 	deleteLocation,
@@ -66,8 +71,9 @@ interface LocationState {
 }
 
 export const useLocationStore = create<LocationState>()(
-	persist(
-		devtools((set, get) => ({
+	subscribeWithSelector(
+		persist(
+			devtools((set, get) => ({
 			selectedLocation: null,
 			franchises: [],
 			locations: [],
@@ -294,6 +300,7 @@ export const useLocationStore = create<LocationState>()(
 				};
 			},
 		},
+		),
 	),
 );
 

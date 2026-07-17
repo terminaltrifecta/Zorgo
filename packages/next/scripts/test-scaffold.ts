@@ -1,3 +1,4 @@
+import { Environments } from "@zorgo/universal/constants";
 import { execFileSync } from "child_process";
 import { existsSync, readdirSync, rmSync, unlinkSync } from "fs";
 import { tmpdir } from "os";
@@ -44,7 +45,7 @@ execFileSync(
 		SCAFFOLD_DIR,
 		"--project-url", "https://some-website.com",
 		"--project-name", "quick-generated-site",
-		"--environment", "local",
+		"--environment", Environments.Development,
 		"--stripe-key", TEST_SCAFFOLD_STRIPE_KEY,
 		"--website-secret", TEST_SCAFFOLD_WEBSITE_SECRET,
 		"--non-interactive",

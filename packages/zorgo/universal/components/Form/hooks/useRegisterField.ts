@@ -1,7 +1,7 @@
 // Form/hooks/useRegisterField.ts
 
 import { useEffect, useRef } from "react"
-import { useFormStore } from "@zorgo/universal/store/FormStore"
+import { useFormStore } from "../../../store/FormStore"
 
 export default function useRegisterField<T>({
     name,

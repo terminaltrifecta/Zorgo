@@ -108,7 +108,7 @@ export function useCart() {
 }
 
 // location setting and stuff
-export function useLocation() {
+export function useLocation(options?: { promptLocationSelection?: boolean }) {
 	useZorgoBoot();
 
 	const locations: Location[] = LocationStore((state) => state.locations);
@@ -132,11 +132,21 @@ export function useLocation() {
 		[locations, franchises],
 	);
 
+	// no location is auto-selected on the website (see LocationStore.initialize's
+	// token branch), so pages that can't work without one — e.g. payment — pass
+	// promptLocationSelection to detect the "loaded but nothing chosen" state and
+	// force the user to pick, instead of silently stalling on "Setting up payment...".
+	const needsLocationSelection =
+		!!options?.promptLocationSelection &&
+		!currentLocation &&
+		availableLocations.length > 0;
+
 	return {
 		availableLocations,
 		currentLocation,
 		setLocation,
 		getIsCurrentLocationOpen,
+		needsLocationSelection,
 	};
 }
 
@@ -663,13 +673,9 @@ export function useRecommendations() {
 	};
 }
 
-// stripe only needs loading once per account
-let stripeStartedFor: string | undefined;
-
 export function usePayment() {
 	useZorgoBoot();
 
-	const currentLocation = LocationStore((s) => s.selectedLocation);
 	const clientSecret = PaymentStore((s) => s.clientSecret);
 	const intentType = PaymentStore((s) => s.intentType);
 	const isLoading = PaymentStore((s) => s.isLoading);
@@ -678,17 +684,9 @@ export function usePayment() {
 	const finalAmount = PaymentStore((s) => s.finalAmount);
 	const workingOrder = CartStore((s) => s.workingOrder);
 
-	useEffect(() => {
-		const account = currentLocation?.stripe_account_id;
-		if (!account || stripeStartedFor === account) return;
-		stripeStartedFor = account;
-		PaymentStore.getState().start();
-	}, [currentLocation?.stripe_account_id]);
-
 	const elementOptions: StripeElementsOptions | null = clientSecret
 		? ({
 			clientSecret,
-			appearance: { theme: "flat" },
 			defaultValues: {
 				billingDetails: {
 					name:
@@ -723,6 +721,9 @@ export function usePayment() {
 		error,
 		isReady: !!(clientSecret && stripe),
 		startCheckout: PaymentStore.getState().beginCheckout,
+		// clears the intent/order so the user can go back and edit the cart;
+		// the next startCheckout creates a fresh order reflecting any changes
+		resetCheckout: PaymentStore.getState().reset,
 		submitPayment,
 		paymentElementOptions: {
 			layout: "accordion" as const,

@@ -1,5 +1,5 @@
-import { useFormStore } from "@zorgo/universal/store/FormStore"
-import type { FieldConfig } from "@zorgo/universal/store/FormStore"
+import { useFormStore } from "../../../store/FormStore"
+import type { FieldConfig } from "../../../store/FormStore"
 import { useStore } from "zustand"
 
 function getFieldError(config: FieldConfig, value: unknown): string | null {

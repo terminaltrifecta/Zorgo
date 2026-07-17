@@ -1,8 +1,8 @@
 // Form/hooks/useForm.ts
 
-import { useFormStore } from "@zorgo/universal/store/FormStore"
+import { useFormStore } from "../../../store/FormStore"
 import { useStore } from "zustand"
-import { FormKeys } from "@zorgo"
+import { FormKeys } from "../../../index"
 
 
 export default function useForm({ fieldName }: { fieldName: FormKeys }) {

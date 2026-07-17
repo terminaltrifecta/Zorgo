@@ -149,7 +149,7 @@ export default function ItemPage() {
                 disabled={!canSubmit}
                 onClick={() => {
                     submit();
-                    router.push("/cart");
+                    router.push("/checkout");
                 }}
                 className="bg-blue-500 text-white p-2 rounded-md hover:bg-blue-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >

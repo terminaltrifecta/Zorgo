@@ -19,8 +19,15 @@ export const API_BASE_URL =
 	process.env.NEXT_PUBLIC_API_BASE_URL ??
 	(process.env.NODE_ENV === "production"
 		? "https://api.zorgotech.com"
-		: "https://staging.zorgo.ai");
+		: "http://localhost:3000");
 
+
+// replace instances of API_BASE_URL with env enum
+export enum Environments {
+	Production = "https://api.zorgotech.com",
+	Staging = "http://api.zorgo.ai",
+	Development = "http://localhost:3000",
+}
 /** Emails allowed to access developer-only metrics (e.g. /performance/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
 

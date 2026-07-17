@@ -39,7 +39,7 @@ export type {
 export { CartPage } from "./components/cart";
 export { default as CartOrderSummary } from "./components/Form/components/CartOrderSummary";
 export type { CartOrderSummaryProps } from "./components/Form/components/CartOrderSummary";
-export { default as FieldLabel } from "./components/Form/fields/FieldLabel";
+export { FieldLabel } from "@zorgo/universal/components/Form";
 export type {
 	CheckoutTone,
 	CheckoutToneStyles,

@@ -4,6 +4,7 @@ import {
 	CartStore,
 	LocationStore,
 	MenuStore,
+	PaymentStore,
 	PromotionStore,
 	WebsiteCoreStore,
 	Platforms,
@@ -57,26 +58,28 @@ export function ensureZorgoStarted(): Promise<void> {
 }
 
 function wireCascades() {
-	let startedFor: number | undefined;
+	// stripe only needs loading once per account
+	const startStripe = (accountId?: string) => {
+		if (accountId) void PaymentStore.getState().start();
+	};
 
-
-	const startFranchise = async (franchiseId?: number) => {
-
-		// return if started or no franchise id
-		if (!franchiseId || franchiseId === startedFor) return;
-		startedFor = franchiseId;
-
-		const locationId = LocationStore.getState().selectedLocation?.location_id;
-
-		// fetch promos before starting menu
+	// promos filter by location client-side, so they must refresh on franchise
+	// OR location change, not just franchise.
+	const refreshPromos = async (locationId?: number) => {
+		const franchiseId = LocationStore.getState().franchiseId;
+		if (!franchiseId) return;
 		await PromotionStore.getState()
 			.getActivePromotions(franchiseId, locationId, Platforms.Website)
 			.catch(console.error);
-
-		// apply best promo
 		CartStore.getState().checkBestPromo();
+	};
 
-		// start menu
+	const startFranchise = async (franchiseId?: number) => {
+		if (!franchiseId) return;
+
+		// fetch promos + apply best promo before starting menu
+		await refreshPromos(LocationStore.getState().selectedLocation?.location_id);
+
 		MenuStore.getState().start({
 			franchiseId,
 			platform: Platforms.Website,
@@ -84,6 +87,27 @@ function wireCascades() {
 		});
 	};
 
-	void startFranchise(LocationStore.getState().franchiseId);
-	LocationStore.subscribe((state) => void startFranchise(state.franchiseId));
+	// selector subscriptions fire only when their slice changes; fireImmediately
+	// covers the current state, so no eager calls or manual dedup guards needed.
+	const opts = { fireImmediately: true } as const;
+	LocationStore.subscribe((s) => s.franchiseId, startFranchise, opts);
+
+	// sync stripe account with selected location
+	LocationStore.subscribe(
+		(s) => s.selectedLocation?.stripe_account_id,
+		startStripe,
+		opts,
+	);
+
+	// sync cart location + refresh location-scoped promos when the location changes
+	LocationStore.subscribe(
+		(s) => s.selectedLocation?.location_id,
+		(locationId, prev) => {
+			if (locationId) CartStore.getState().setLocationId(locationId);
+			// franchise sub already fetched promos for the boot location; only
+			// refetch on an actual location change (prev !== next).
+			if (locationId !== prev) void refreshPromos(locationId);
+		},
+		opts,
+	);
 }

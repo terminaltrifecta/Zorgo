@@ -56,6 +56,11 @@
 			"import": "./components/index.ts",
 			"require": "./components/index.ts"
 		},
+		"./components/Form": {
+			"types": "./components/Form/index.ts",
+			"import": "./components/Form/index.ts",
+			"require": "./components/Form/index.ts"
+		},
 		"./components/*": {
 			"types": "./components/*",
 			"import": "./components/*",

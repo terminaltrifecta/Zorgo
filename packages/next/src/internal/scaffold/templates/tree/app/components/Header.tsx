@@ -69,9 +69,15 @@ function LocationDropdown() {
 
         <select
             className="bg-white"
-            value={currentLocation?.location_id}
-            onChange={(e) => setLocation(availableLocations.find(location => location.location_id === parseInt(e.target.value)) || availableLocations[0])}
+            value={currentLocation?.location_id ?? ""}
+            onChange={(e) => {
+                const next = availableLocations.find(location => location.location_id === parseInt(e.target.value));
+                if (next) setLocation(next);
+            }}
         >
+            <option value="" disabled>
+                Select a location
+            </option>
             {availableLocations.map(location => (
                 <option
                     key={location.location_id}
@@ -97,7 +103,7 @@ function CartButton() {
     const { items } = useCart();
     const itemCount = items.length;
     return (
-        <Link href="/cart" className="aspect-square h-full  flex items-center justify-center  hover:bg-blue-600/30 cursor-pointer">
+        <Link href="/checkout" className="aspect-square h-full  flex items-center justify-center  hover:bg-blue-600/30 cursor-pointer">
             <ShoppingCart className="w-6 h-6" />
             <span className="text-sm  text-white rounded-full w-6 h-6 flex items-center justify-center">
                 {itemCount}

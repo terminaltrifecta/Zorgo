@@ -1,6 +1,6 @@
 // Form/hooks/useField.ts
 
-import { useFormStore } from "@zorgo/universal/store/FormStore"
+import { useFormStore } from "../../../store/FormStore"
 import { useStore } from "zustand"
 
 export default function useField<T>(name: string) {

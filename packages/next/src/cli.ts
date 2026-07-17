@@ -10,15 +10,12 @@ import {
 	validateStripePublicKey,
 	validateWebsiteSecret,
 } from "./utils";
+import { Environments } from "@zorgo/universal/constants";
 
 // urls for different environments. primarily
-export const ENVIRONMENT_URLS: Record<string, string> = {
-	local: "http://localhost:3000",
-	staging: "https://staging.zorgo.ai",
-	production: "https://api.zorgotech.com",
-};
 
-export let ZORGO_API_BASE_URL = ENVIRONMENT_URLS.production;
+
+export let ZORGO_API_BASE_URL = Environments.Development;
 
 // extract values from cli flags
 // each flag is a property of ScaffoldOptions
@@ -52,12 +49,12 @@ if (!targetDir) {
 	process.exit(1);
 }
 
-if (flags["environment"] && !ENVIRONMENT_URLS[flags["environment"]]) {
-	console.error(`Invalid --environment "${flags["environment"]}". Expected one of: ${Object.keys(ENVIRONMENT_URLS).join(", ")}`);
+if (flags["environment"] && !Object.values(Environments).includes(flags["environment"] as Environments)) {
+	console.error(`Invalid --environment "${flags["environment"]}". Expected one of: ${Object.keys(Environments).join(", ")}`);
 	process.exit(1);
 }
 if (flags["environment"]) {
-	ZORGO_API_BASE_URL = ENVIRONMENT_URLS[flags["environment"]];
+	ZORGO_API_BASE_URL = flags["environment"] as Environments;
 }
 
 // a question for every property of ScaffoldOptions
@@ -167,7 +164,7 @@ async function main(targetDir: string) {
 		? await prompts(remainingQuestions, {
 			onSubmit: async (question, answer) => { // set base url to localhost if local env selected
 				if (question.name === "environment") {
-					ZORGO_API_BASE_URL = ENVIRONMENT_URLS[answer as string] ?? ENVIRONMENT_URLS.production;
+					ZORGO_API_BASE_URL = answer as Environments;
 				}
 			},
 		})
