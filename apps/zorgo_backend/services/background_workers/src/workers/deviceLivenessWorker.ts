@@ -37,6 +37,6 @@ export function registerDeviceLivenessWorker() {
 				() => log.error(device.status_changed, { from: row.status, to: "offline", reason: "No heartbeat within liveness window" }),
 			);
 		},
-		{ connection },
+		{ connection, drainDelay: 30, stalledInterval: 120_000 },
 	);
 }

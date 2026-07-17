@@ -51,7 +51,7 @@ export function startRequestWorker() {
 				supabase.removeChannel(errCh);
 			}
 		},
-		{ connection, concurrency: 5 },
+		{ connection, concurrency: 5, drainDelay: 30, stalledInterval: 120_000 },
 	);
 
 	worker.on("error", (err) =>
