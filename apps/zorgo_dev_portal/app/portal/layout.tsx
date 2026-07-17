@@ -10,7 +10,7 @@ import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import useAgentAlertStore from "@zorgo/universal/store/AgentAlertStore";
 import type { AgentAlert } from "@zorgo/universal/store/AgentAlertStore";
-import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
+import SalesStore from "@zorgo/universal/store/SalesStore";
 import { supabase } from "@zorgo";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useSyncFilters } from "@/hooks/useSyncFilters";

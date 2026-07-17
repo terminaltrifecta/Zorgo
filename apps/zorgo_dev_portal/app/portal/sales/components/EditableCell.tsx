@@ -1,7 +1,7 @@
 "use client";
 
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
-import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
+import SalesStore from "@zorgo/universal/store/SalesStore";
 import type { Lead } from "@zorgo";
 
 type Option = { value: string; label: string; color?: string; avatarUrl?: string | null; sublabel?: string };
@@ -25,7 +25,7 @@ function Avatar({ url, label }: { url?: string | null; label: string }) {
 
 export function EditableCell({ leadId, field, value, editor, options = [] }: Props) {
     function commit(next: string | null) {
-        FranchiseSalesStore.getState().updateLead(leadId, { [field]: next } as Partial<Lead>);
+        SalesStore.getState().updateLead(leadId, { [field]: next } as Partial<Lead>);
     }
 
     if (editor === "listbox") {

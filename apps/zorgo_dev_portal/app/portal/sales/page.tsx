@@ -21,7 +21,7 @@ import { FilterBar } from "@/components/filter";
 import { SlideOver } from "@/components/SlideOver";
 import { Checkbox } from "@/components/Checkbox";
 import { useFilterStore } from "@/store/FilterStore";
-import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
+import SalesStore from "@zorgo/universal/store/SalesStore";
 import { PIPELINE_STAGES, type Lead, type PipelineStage } from "@zorgo";
 import { valueToColor } from "@zorgo/universal/utils/misc";
 import { EditableCell } from "./components/EditableCell";
@@ -99,11 +99,11 @@ function ActionBtn({ icon: Icon, label, onClick }: { icon: React.ElementType; la
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function SalesPage() {
-    const leads = FranchiseSalesStore((s) => s.leads);
-    const recordsLoading = FranchiseSalesStore((s) => s.recordsLoading);
-    const total = FranchiseSalesStore((s) => s.total);
-    const page = FranchiseSalesStore((s) => s.page);
-    const pageSize = FranchiseSalesStore((s) => s.pageSize);
+    const leads = SalesStore((s) => s.leads);
+    const recordsLoading = SalesStore((s) => s.recordsLoading);
+    const total = SalesStore((s) => s.total);
+    const page = SalesStore((s) => s.page);
+    const pageSize = SalesStore((s) => s.pageSize);
     const pages = Math.ceil(total / pageSize);
 
     const values = useFilterStore((s) => s.values);
@@ -135,7 +135,7 @@ export default function SalesPage() {
     }, [values.pipeline_stage, values.assigned_rep]);
 
     useEffect(() => {
-        FranchiseSalesStore.getState().initialize();
+        SalesStore.getState().initialize();
     }, []);
 
     useEffect(() => {
@@ -154,9 +154,9 @@ export default function SalesPage() {
             icon: RefreshDouble,
             handler: async (ids: string[]) => {
                 for (const id of ids) {
-                    const lead = FranchiseSalesStore.getState().leads[id];
+                    const lead = SalesStore.getState().leads[id];
                     if (lead) {
-                        await FranchiseSalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address);
+                        await SalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address);
                         ToastStore.getState().add(`Re-running research for ${lead.name}`, "We'll notify you when it's done.");
                     }
                 }
@@ -167,7 +167,7 @@ export default function SalesPage() {
             label: "Delete",
             icon: Trash,
             handler: async (ids: string[]) => {
-                await FranchiseSalesStore.getState().deleteLeads(ids);
+                await SalesStore.getState().deleteLeads(ids);
                 setRowSelection({});
             },
         },
@@ -180,7 +180,7 @@ export default function SalesPage() {
         const { name, placeId, address } = selectedPlace;
         setSelectedPlace(null);
         setResetKey((k) => k + 1);
-        await FranchiseSalesStore.getState().queueResearch(placeId, name, address);
+        await SalesStore.getState().queueResearch(placeId, name, address);
         ToastStore.getState().add(`Research for ${name} has begun`, "We'll notify you when it's done.");
     }, [selectedPlace]);
 
@@ -428,7 +428,7 @@ export default function SalesPage() {
             {pages > 1 && (
                 <div className="flex items-center justify-between text-white/50 text-sm px-1">
                     <button
-                        onClick={() => FranchiseSalesStore.getState().initialize(page - 1)}
+                        onClick={() => SalesStore.getState().initialize(page - 1)}
                         disabled={page === 1}
                         className="disabled:opacity-30 hover:text-white transition-colors"
                     >
@@ -436,7 +436,7 @@ export default function SalesPage() {
                     </button>
                     <span>Page {page} of {pages}</span>
                     <button
-                        onClick={() => FranchiseSalesStore.getState().initialize(page + 1)}
+                        onClick={() => SalesStore.getState().initialize(page + 1)}
                         disabled={page === pages}
                         className="disabled:opacity-30 hover:text-white transition-colors"
                     >

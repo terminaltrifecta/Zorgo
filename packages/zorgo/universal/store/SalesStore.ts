@@ -4,11 +4,11 @@ import { immer } from "zustand/middleware/immer";
 import { getToken } from "../utils/api";
 import { supabase } from "../utils/supabase";
 import { API_BASE_URL } from "../constants";
-import type { Lead } from "../utils/salesUtils";
+import type { Lead, SalesBlock } from "../utils/salesUtils";
 
 const PAGE_SIZE = 50;
 
-interface FranchiseSalesState {
+interface SalesState {
 	leads: Record<string, Lead>;  // keyed by lead.id
 	total: number;
 	page: number;
@@ -16,6 +16,13 @@ interface FranchiseSalesState {
 	loading: Record<string, boolean>;  // keyed by place_id
 	error: Record<string, string | null>;  // keyed by place_id
 	recordsLoading: boolean;
+
+	// Blocks currently visible on the map — a viewport-sized set of H3 cells,
+	// not the whole territory. No pagination: unlike `leads` (which can span
+	// thousands of researched rows), a visible viewport is at most a few dozen
+	// blocks, so keeping the full set in memory is cheap and pagination would
+	// just add state to keep in sync with map panning/zooming.
+	blocks: Record<string, SalesBlock>;  // keyed by block.id (H3 cell string)
 
 	queueResearch: (place_id: string, name: string, address: string) => Promise<string>;
 	updateLead: (id: string, patch: Partial<Lead>) => Promise<void>;
@@ -28,10 +35,11 @@ interface FranchiseSalesState {
 
 let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 
-const FranchiseSalesStore = create<FranchiseSalesState>()(
+const SalesStore = create<SalesState>()(
 	devtools(
 		immer((set, get) => ({
 			leads: {},
+			blocks: {},
 			total: 0,
 			page: 1,
 			pageSize: PAGE_SIZE,
@@ -140,6 +148,17 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 							});
 						},
 					)
+					.on(
+						"postgres_changes",
+						{ event: "UPDATE", schema: "public", table: "sales_blocks" },
+						(payload) => {
+							const updated = payload.new as SalesBlock;
+							set((state) => {
+								const block = state.blocks[updated.id];
+								if (block) Object.assign(block, updated);
+							});
+						},
+					)
 					.subscribe();
 			},
 
@@ -186,6 +205,7 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 			clear: () => {
 				set((state) => {
 					state.leads = {};
+					state.blocks = {};
 					state.loading = {};
 					state.error = {};
 					state.total = 0;
@@ -193,8 +213,8 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 				});
 			},
 		})),
-		{ name: "FranchiseSalesStore" },
+		{ name: "SalesStore" },
 	),
 );
 
-export default FranchiseSalesStore;
+export default SalesStore;
