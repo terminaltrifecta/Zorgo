@@ -79,6 +79,13 @@ const FranchiseSalesStore = create<FranchiseSalesState>()(
 								metadata: null,
 								researched_at: null,
 								created_at: new Date().toISOString(),
+								// Optimistic stub only — the real batch_id (gateway x-request-id)
+								// and any map fields arrive via the realtime UPDATE above.
+								lat: null,
+								lng: null,
+								block_id: null,
+								batch_id: '',
+								franchise_id: null,
 							};
 						} else {
 							state.leads[leadId].run_status = 'queued';
