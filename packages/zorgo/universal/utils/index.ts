@@ -108,3 +108,4 @@ export * from "./locationUtils";
 export * from "./deviceSettingsUtils";
 export { getRandomColor, titleCase } from "./misc";
 export { usePagedData } from "./usePagedData";
+export { loadGoogleMapsScript } from "./loadGoogleMapsScript";
