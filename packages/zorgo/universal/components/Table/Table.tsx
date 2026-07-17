@@ -1,4 +1,4 @@
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import {
   useReactTable,
   getCoreRowModel,
@@ -23,6 +23,11 @@ import {
 import { TableCompact } from "./TableCompact"
 import type { TableProps, Action } from "./types"
 
+// Stable reference: passing a fresh `[]` literal as controlled table state every render makes
+// tanstack-table think columnFilters changed on every render, which retriggers its internal
+// auto-reset effects and causes an infinite render loop.
+const EMPTY_COLUMN_FILTERS: ColumnFiltersState = []
+
 export function Table<T>({
   data,
   columns,
@@ -42,11 +47,20 @@ export function Table<T>({
   const isControlled = filter !== undefined
   const isServerPagination = pagination !== undefined
 
-  const derivedColumnFilters: ColumnFiltersState = isControlled
-    ? Object.entries(filter!)
-        .filter(([k, v]) => k !== "search" && v != null)
-        .map(([id, value]) => ({ id, value: value as string }))
-    : []
+  const derivedColumnFilters = useMemo<ColumnFiltersState>(
+    () =>
+      isControlled
+        ? Object.entries(filter!)
+            .filter(([k, v]) => k !== "search" && v != null)
+            .map(([id, value]) => ({ id, value: value as string }))
+        : EMPTY_COLUMN_FILTERS,
+    [isControlled, filter],
+  )
+
+  const serverPaginationState = useMemo(
+    () => (isServerPagination ? { pageIndex: pagination.page - 1, pageSize: pagination.pageSize } : undefined),
+    [isServerPagination, pagination?.page, pagination?.pageSize],
+  )
 
   const table = useReactTable({
     data,
@@ -55,10 +69,8 @@ export function Table<T>({
       sorting,
       rowSelection,
       globalFilter: isControlled ? (filter?.search ?? "") : internalGlobalFilter,
-      columnFilters: isControlled ? derivedColumnFilters : [],
-      ...(isServerPagination
-        ? { pagination: { pageIndex: pagination.page - 1, pageSize: pagination.pageSize } }
-        : {}),
+      columnFilters: derivedColumnFilters,
+      ...(serverPaginationState ? { pagination: serverPaginationState } : {}),
     },
     onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,

@@ -24,7 +24,14 @@ export function TableCompact<T>({ rows, onRowClick, actions }: TableCompactProps
           onClick={onRowClick ? () => onRowClick(row.original) : undefined}
         >
           {row.getVisibleCells().map((cell) => (
-            <span key={cell.id} className="text-sm text-white/80 shrink-0">
+            <span
+              key={cell.id}
+              className={twMerge(
+                "text-sm text-white/80 shrink-0",
+                (cell.column.columnDef.meta as { grow?: boolean } | undefined)?.grow &&
+                  "min-w-0 flex-1 truncate",
+              )}
+            >
               {flexRender(cell.column.columnDef.cell, cell.getContext())}
             </span>
           ))}

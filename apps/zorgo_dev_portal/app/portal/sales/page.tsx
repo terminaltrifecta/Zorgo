@@ -13,12 +13,13 @@ import {
     type ColumnFiltersState,
     type RowSelectionState,
 } from "@tanstack/react-table";
-import { StatsUpSquare, WarningTriangle, RefreshDouble, Trash, Check } from "iconoir-react";
+import { StatsUpSquare, WarningTriangle, RefreshDouble, Trash } from "iconoir-react";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { FilterBar } from "@/components/filter";
 import { SlideOver } from "@/components/SlideOver";
+import { Checkbox } from "@/components/Checkbox";
 import { useFilterStore } from "@/store/FilterStore";
 import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
 import { PIPELINE_STAGES, type Lead, type PipelineStage } from "@zorgo";
@@ -79,22 +80,6 @@ function RunStatusIcon({ status }: { status: Lead["run_status"] }) {
         );
     }
     return null;
-}
-
-// ─── Checkbox ─────────────────────────────────────────────────────────────────
-
-function Checkbox({ checked, indeterminate, onToggle }: { checked: boolean; indeterminate?: boolean; onToggle: () => void }) {
-    return (
-        <button
-            onClick={(e) => { e.stopPropagation(); onToggle(); }}
-            className={`w-4 h-4 rounded border shrink-0 flex items-center justify-center transition-colors ${
-                checked ? "bg-white border-white" : indeterminate ? "bg-white/30 border-white/50" : "border-white/20 hover:border-white/50"
-            }`}
-        >
-            {checked && <Check className="w-2.5 h-2.5 text-black" />}
-            {!checked && indeterminate && <span className="w-2 h-px bg-black rounded-full" />}
-        </button>
-    );
 }
 
 // ─── Action button ────────────────────────────────────────────────────────────
