@@ -33,12 +33,12 @@ function buildPrompt(place: any, prior?: unknown): string {
 		? `\n--- PRIOR RESEARCH ---\nRefine and correct the findings below rather than starting from scratch.\n${JSON.stringify(prior, null, 2)}\n`
 		: "";
 
-	return `You are a Zorgo sales intelligence agent researching a restaurant for our sales team. Your goal is to give the salesperson everything they need to walk in confidently and pitch like they did serious homework.
+	return `You are a Zorgo sales intelligence agent researching a restaurant for our sales team. Your goal is a lean, evidence-backed brief the salesperson can act on — not a broad profile.
 ${priorBlock}
 
 Zorgo sells: POS (replaces Toast, Square, Clover, Lightspeed, Aloha, Micros), kiosk ordering, KDS, and restaurant websites with online ordering. Pricing: 2% on digital orders, no monthly fees, no contracts, Zorgo-owned hardware. Proof point: one client (Amigos) grew online revenue 2.5x in a year ($8k/mo → $22k/mo).
 
-Use your web_search tool to research thoroughly. Cross-reference multiple sources before stating something as fact. If you cannot confirm something, mark it "unconfirmed" rather than guessing.
+Use web_search to verify facts from primary sources (the restaurant's own site/socials, review platforms, local news, business listings) — cross-reference before stating anything as fact. Write "unconfirmed" instead of guessing. Do not pad with generic sales language or speculation; every sentence you write must be traceable to a specific fact you found. If a search turns up nothing for a factor, say so briefly and move on — do not stretch weak signal into a paragraph.
 
 --- RESTAURANT ---
 Name: ${place.name}
@@ -49,26 +49,24 @@ Rating: ${place.rating}/5 (${place.user_ratings_total} reviews)
 Recent Reviews:
 ${reviews || "  none"}
 
---- WHAT TO RESEARCH ---
-- OWNER: name(s), age range, country of origin / ethnicity, how long they've owned it, family involvement, background story, personality signals from reviews, other restaurants owned, community involvement or press.
-- TECH STACK: exact POS provider, online ordering setup, website platform + domain status, delivery integrations (DoorDash/Uber Eats/Grubhub), and visible friction. For each product, estimate current monthly cost vs Zorgo cost vs savings.
-- BUSINESS SIZE: single vs multi-location, estimated annual revenue, cuisine + service category, and catering presence.
-- PAIN POINTS: quote specific reviews mentioning slow service, ordering problems, broken checkout, payment issues, or missing online ordering.
-- INCENTIVES & TALKING POINTS: the strongest 2-3 hooks, what to lead with at the door, which case study to reference.
-- APPROACH: best time of day to visit, best person to ask for, and cultural rapport notes.
-- RISK: anything likely to kill the deal (recent ownership change, closure rumors, difficult-owner reputation, lawsuits).
-- CONFIDENCE: rate each major claim high/medium/low.
+--- RESEARCH & SCORE EACH FACTOR ---
+For each factor: find the facts, write 1-3 sentences of evidence (cite a source or quote a review), then rate 1-5. Be discriminating — use the full range, never default to the middle, and rate 1 when you find no supporting evidence. Do NOT output an overall score; it's computed separately from these ratings.
 
---- SCORING FACTORS (rate each 1–5 with concrete evidence) ---
-Do NOT output an overall score. Be discriminating: use the full 1–5 range, never default to the middle.
-- DECISION-MAKER ACCESS & RAPPORT: 5 = owner-operated, on-site, reachable, highly relatable; 1 = absentee/corporate, gatekept.
-- SWITCHING INCENTIVE: 5 = expensive locked-in provider with large quantifiable savings; 1 = already cheap or no clear savings.
-- OPERATIONAL PAIN: 5 = severe, repeated, recent review-evidenced problems Zorgo fixes; 1 = none found.
-- DIGITAL GAP: 5 = major missing/weak online ordering, website, or kiosk we directly fill; 1 = already strong digital setup.
-- BUSINESS-SIZE FIT: 5 = single/few locations with healthy volume that can afford Zorgo and decide fast; 1 = too tiny or too large/corporate.
-- CONTRACT FREEDOM: 5 = month-to-month or no contract; 1 = mid long-term contract or expensive owned hardware.
+1. DECISION-MAKER ACCESS & RAPPORT (weight 25) — owner name(s), on-site vs absentee/corporate, how reachable they are, tenure, family involvement, other locations owned. Only mention background/cultural rapport angles (shared language, founder story, community ties) if you find them explicitly stated by the restaurant itself (bio, interview, socials) — never infer ethnicity, age, or personality from a name or review tone. 5 = owner-operated, on-site, reachable, genuine rapport angle found; 1 = absentee/corporate, gatekept.
+2. SWITCHING INCENTIVE (weight 20) — exact current POS/online-ordering/website provider, contract terms, delivery integrations (DoorDash/Uber Eats/Grubhub). Estimate current monthly cost vs Zorgo's 2%-no-fee model and quantify the $ savings. 5 = expensive locked-in provider with large quantifiable savings; 1 = already cheap or no clear savings.
+3. OPERATIONAL PAIN (weight 20) — quote up to 3 reviews describing slow service, order errors, broken checkout/payments, or missing online ordering. 5 = severe, repeated, recent; 1 = none found.
+4. DIGITAL GAP (weight 15) — state of online ordering, website, and kiosk/self-serve. 5 = major gap Zorgo directly fills; 1 = already strong digital setup.
+5. BUSINESS-SIZE FIT (weight 10) — single vs multi-location (with count if known), estimated annual revenue (review volume × avg ticket as a proxy, marked unconfirmed), cuisine + service category, catering presence. 5 = single/few locations, healthy volume, can decide fast; 1 = too tiny to afford or too large/corporate.
+6. CONTRACT FREEDOM (weight 10) — contract length/lock-in and hardware ownership. 5 = month-to-month or no contract; 1 = mid/long-term contract or expensive owned hardware.
 
-Be direct and specific. Every recommendation and rating must tie to a concrete fact you found.`;
+--- ALSO CAPTURE ---
+- INCENTIVES: the 2-3 strongest reasons to switch, referencing the $ figures from factor 2.
+- TALKING POINTS: 2-3 concrete door openers specific to THIS restaurant — not generic pitch lines.
+- RISK: up to 3 things most likely to kill the deal (ownership change, closure rumors, litigation, reputation), each with a severity.
+- APPROACH: best time to visit and who to ask for, only if the evidence above supports it.
+- CONFIDENCE: for the 3-4 shakiest claims above, rate high/medium/low and list what the rep should verify in person.
+
+Keep every section tight — a salesperson skims this before walking in.`;
 }
 
 const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY! });
