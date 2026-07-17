@@ -102,7 +102,7 @@ function CartButton() {
     const itemCount = items.length;
     return (
         <Link
-            href="/cart"
+            href="/checkout"
             className="flex items-center gap-2 cursor-pointer hover:opacity-50 transition-opacity duration-300"
         >
             <ShoppingCart className="w-8 h-8" strokeWidth={2} />
