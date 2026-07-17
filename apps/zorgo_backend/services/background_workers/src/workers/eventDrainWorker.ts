@@ -13,6 +13,6 @@ export function registerEventDrainWorker() {
 				throw new Error(error.message);
 			}
 		},
-		{ connection, concurrency: 10 },
+		{ connection, concurrency: 10, drainDelay: 30, stalledInterval: 120_000 },
 	);
 }
