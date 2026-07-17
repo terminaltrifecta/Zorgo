@@ -11,7 +11,7 @@ export default function TestCard() {
                 </p>
             </div>
 
-            <div className="bg-background-recessed rounded-lg p-4">
+            <div className="bg-background rounded-lg p-4">
                 <p className="opacity-75">
                     Lorem ipsum dolor sit amet consectetur adipisicing elit.
                     Quisquam, quos.

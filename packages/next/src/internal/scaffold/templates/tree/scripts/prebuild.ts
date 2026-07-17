@@ -1,8 +1,8 @@
-import { writeFileSync, mkdirSync } from 'fs';
-import path from 'path';
-import { loadEnvConfig } from '@next/env';
-import { Menu } from '@zorgo/next';
-import { fetchSiteToken } from '../lib/zorgoSiteToken';
+import { writeFileSync, mkdirSync } from "fs";
+import path from "path";
+import { loadEnvConfig } from "@next/env";
+import { Menu } from "@zorgo/next";
+import { fetchSiteToken } from "../lib/zorgoSiteToken";
 
 loadEnvConfig(process.cwd());
 
@@ -13,14 +13,25 @@ interface FetchArgs {
     token: string;
 }
 
+/* light theme with blue primary*/
 const HARDCODED_BRANDING = {
     backgroundBase: "#F5F5F5",
     backgroundElevated: "#FFFFFF",
     backgroundRecessed: "#E6E6E6",
     primary: "#3264FF",
-    accent: "#9664FF",
+    accent: "#9696FF",
     fontFamily: "Inter", // Google Font family name
 };
+
+/* dark theme with red primary
+const HARDCODED_BRANDING = {
+    backgroundBase: "#1E1E24",
+    backgroundElevated: "#32323C",
+    backgroundRecessed: "#151519",
+    primary: "#FF4B4B",
+    accent: "#852727",
+    fontFamily: "Merriweather", // Google Font family name
+};*/
 
 const FONT_ON_LIGHT = "#0a0a0a";
 const FONT_ON_DARK = "#f5f5f5";
@@ -31,9 +42,9 @@ function deriveFontColor(background: string): string {
     const full =
         hex.length === 3
             ? hex
-                    .split("")
-                    .map((c) => c + c)
-                    .join("")
+                  .split("")
+                  .map((c) => c + c)
+                  .join("")
             : hex;
     if (full.length !== 6 || Number.isNaN(Number.parseInt(full, 16))) {
         return FONT_ON_LIGHT;
@@ -46,19 +57,26 @@ function deriveFontColor(background: string): string {
 }
 
 async function prebuild() {
-    console.log("running prebuild script...")
+    console.log("running prebuild script...");
 
     const token = await fetchSiteToken();
     if (!token) throw new Error("Missing or invalid ZORGO_SITE_SECRET env var");
 
-    const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+    const payload = JSON.parse(
+        Buffer.from(token.split(".")[1], "base64url").toString(),
+    );
     const franchiseId = payload.franchise_ids[0];
 
-
     await Promise.all([
-        logo({ franchiseId, token }).catch((err) => console.error("logo failed:", err)),
-        menu({ franchiseId, token }).catch((err) => console.error("menu failed:", err)),
-        hours({ franchiseId, token }).catch((err) => console.error("hours failed:", err)),
+        logo({ franchiseId, token }).catch((err) =>
+            console.error("logo failed:", err),
+        ),
+        menu({ franchiseId, token }).catch((err) =>
+            console.error("menu failed:", err),
+        ),
+        hours({ franchiseId, token }).catch((err) =>
+            console.error("hours failed:", err),
+        ),
         styles().catch((err) => console.error("styles failed:", err)),
     ]);
 
@@ -66,9 +84,12 @@ async function prebuild() {
 }
 
 async function logo({ franchiseId, token }: FetchArgs) {
-    const logoResponse = await fetch(`${API_BASE_URL}/franchise-info/logo/${franchiseId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
+    const logoResponse = await fetch(
+        `${API_BASE_URL}/franchise-info/logo/${franchiseId}`,
+        {
+            headers: { Authorization: `Bearer ${token}` },
+        },
+    );
 
     const arrayBuffer = await logoResponse.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
@@ -77,28 +98,36 @@ async function logo({ franchiseId, token }: FetchArgs) {
 
     mkdirSync(outDir, { recursive: true });
 
-    writeFileSync(path.join(outDir, 'logo.png'), buffer);
-    writeFileSync(path.join(outDir, 'logo.jpg'), buffer);
-
+    writeFileSync(path.join(outDir, "logo.png"), buffer);
+    writeFileSync(path.join(outDir, "logo.jpg"), buffer);
 }
 
 async function menu({ franchiseId, token }: FetchArgs) {
-    const menuResponse = await fetch(`${API_BASE_URL}/franchise-info/menu/${franchiseId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
+    const menuResponse = await fetch(
+        `${API_BASE_URL}/franchise-info/menu/${franchiseId}`,
+        {
+            headers: { Authorization: `Bearer ${token}` },
+        },
+    );
 
     const menu: Menu = await menuResponse.json();
 
     const outDir = path.join(process.cwd(), `public/menu/`);
     mkdirSync(outDir, { recursive: true });
 
-    writeFileSync(path.join(outDir, 'menu.json'), JSON.stringify(menu, null, 2));
+    writeFileSync(
+        path.join(outDir, "menu.json"),
+        JSON.stringify(menu, null, 2),
+    );
 }
 
 async function hours({ franchiseId, token }: FetchArgs) {
-    const hoursResponse = await fetch(`${API_BASE_URL}/franchise-info/hours/${franchiseId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-    });
+    const hoursResponse = await fetch(
+        `${API_BASE_URL}/franchise-info/hours/${franchiseId}`,
+        {
+            headers: { Authorization: `Bearer ${token}` },
+        },
+    );
 
     const hours = await hoursResponse.json();
 }
@@ -143,7 +172,10 @@ async function styles() {
 
     const stylesDir = path.join(process.cwd(), `public/styles/`);
     mkdirSync(stylesDir, { recursive: true });
-    writeFileSync(path.join(stylesDir, "styles.json"), JSON.stringify(branding, null, 2));
+    writeFileSync(
+        path.join(stylesDir, "styles.json"),
+        JSON.stringify(branding, null, 2),
+    );
 
     writeFileSync(
         path.join(process.cwd(), "app", "globals.css"),
@@ -151,8 +183,7 @@ async function styles() {
     );
 }
 
-
 prebuild().catch((err: Error) => {
     console.error(err);
     process.exit(1);
-})
+});
