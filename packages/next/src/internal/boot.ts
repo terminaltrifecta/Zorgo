@@ -4,6 +4,7 @@ import {
 	CartStore,
 	LocationStore,
 	MenuStore,
+	PromotionStore,
 	WebsiteCoreStore,
 	Platforms,
 	enableCartPersistence,
@@ -24,18 +25,12 @@ async function fetchRouteToken(): Promise<string | undefined> {
 	}
 }
 
-/**
- * Idempotent, provider-less boot. First hook to mount triggers it; everyone
- * else awaits the same promise. Client-only — during SSR stores render their
- * initial (empty) state, which is the same behavior ZorgoProvider had.
- */
+
 export function ensureZorgoStarted(): Promise<void> {
 	if (typeof window === "undefined") return Promise.resolve();
 	if (booted) return booted;
 
 	booted = (async () => {
-		// persisted stores skip auto-rehydration in browsers (SSR hydration
-		// mismatch); restore them now that we're safely post-mount
 		enableCartPersistence(); // persist cart for web orders so page change doesn't clear
 		await Promise.all(
 			[LocationStore, MenuStore, CartStore, BrandingStore].map((s) =>
@@ -61,13 +56,27 @@ export function ensureZorgoStarted(): Promise<void> {
 	return booted;
 }
 
-// ponytail: menu cascade only — payments/promotions/recommendations follow the same shape when their hooks land
 function wireCascades() {
 	let startedFor: number | undefined;
 
-	const startMenu = (franchiseId?: number) => {
+
+	const startFranchise = async (franchiseId?: number) => {
+
+		// return if started or no franchise id
 		if (!franchiseId || franchiseId === startedFor) return;
 		startedFor = franchiseId;
+
+		const locationId = LocationStore.getState().selectedLocation?.location_id;
+
+		// fetch promos before starting menu
+		await PromotionStore.getState()
+			.getActivePromotions(franchiseId, locationId, Platforms.Website)
+			.catch(console.error);
+
+		// apply best promo
+		CartStore.getState().checkBestPromo();
+
+		// start menu
 		MenuStore.getState().start({
 			franchiseId,
 			platform: Platforms.Website,
@@ -75,6 +84,6 @@ function wireCascades() {
 		});
 	};
 
-	startMenu(LocationStore.getState().franchiseId);
-	LocationStore.subscribe((state) => startMenu(state.franchiseId));
+	void startFranchise(LocationStore.getState().franchiseId);
+	LocationStore.subscribe((state) => void startFranchise(state.franchiseId));
 }

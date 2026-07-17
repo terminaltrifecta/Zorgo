@@ -10,6 +10,6 @@
 		// implicitly during the JS build, but declaration generation needs it set
 		"jsx": "react-jsx"
 	},
-	"include": ["src/**/*"],
+	"include": ["src/**/*", "../zorgo/universal/hooks/hooks.ts"],
 	"exclude": ["node_modules", "dist", "**/*.test.ts"]
 }

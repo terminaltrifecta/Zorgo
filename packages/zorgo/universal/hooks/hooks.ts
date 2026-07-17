@@ -11,14 +11,14 @@ import {
 	PromotionStore,
 	RecommendationStore,
 	WebsiteCoreStore,
-} from "@zorgo/universal/store";
+	useCartTotals,
+} from "../store";
 import {
 	calculateItemPrice,
 	calculateOrderSubtotal,
-	calculateOrderTotal,
 	calculatePromoDiscount,
-} from "@zorgo/universal/utils/priceUtils";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
+} from "../utils/priceUtils";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@shared/constants";
 import {
 	Platforms,
 	type Category,
@@ -38,8 +38,17 @@ import {
 	type RuleItem,
 	type RuleSelection,
 	type Selection,
-} from "../../zorgo/universal/interfaces";
-import { ensureZorgoStarted } from "./internal/boot";
+	type CustomizationOption,
+	type CustomizationRule,
+} from "../interfaces";
+import { ensureZorgoStarted } from "../../../next/src/internal/boot";
+
+export { Platforms };
+
+// todo: condense useCanvasGestures and useKDSOrders into this file
+
+//todo: look at how to tie pos/kds/auth into these useZorgoBoot (these hooks use a /auth route per useZorgoBoot)
+
 
 // every public hook calls this so the first one mounted anywhere boots the SDK
 function useZorgoBoot() {
@@ -48,59 +57,49 @@ function useZorgoBoot() {
 	}, []);
 }
 
-/**
- * Reactive cart state and actions for the current order.
- *
- * @example
- * const { items, total, addItem, removeItem } = useCart();
- */
+
 export function useCart() {
 	useZorgoBoot();
+
+	// zustand actions are stable references; getState avoids selector churn
+	const store = CartStore.getState();
 
 	const workingOrder: Order = CartStore((state) => state.workingOrder);
 	const tip = CartStore((state) => state.selectedTip);
 
-	const total = useMemo(() => calculateOrderTotal(workingOrder), [workingOrder]);
+	// discount applies before tax and service fee
+	const { subtotal, discount, tax, serviceFee, total } = useCartTotals();
+
 	const itemCount = useMemo(
 		() => workingOrder.items.reduce((sum, item) => sum + item.quantity, 0),
 		[workingOrder.items],
 	);
 
-	// zustand actions are stable references; getState avoids selector churn
-	const store = CartStore.getState();
-	const addItem: (
-		item: OrderItem,
-		promoOverride?: Promotion | null,
-	) => void = store.addItem;
-	const updateItem: (
-		item: OrderItem,
-		index: number,
-		promoOverride?: Promotion | null,
-	) => void = store.updateItem;
-	const setCustomer: (customer: Customer) => void = store.setCustomer;
-
 	return {
 		items: workingOrder.items,
+		itemCount,
+		isEmpty: itemCount === 0,
 		customer: workingOrder.customer,
 		promoCode: workingOrder.promo_code,
 		tip,
+		subtotal,
+		discount,
+		tax,
+		serviceFee,
 		total,
-		itemCount,
-		isEmpty: workingOrder.items.length === 0,
 
-		addItem,
+		addItem: store.addItem,
 		removeItem: store.removeItem,
-		updateItem,
+		updateItem: store.updateItem,
 		resetCart: () => {
 			store.resetOrder();
 			store.setOrderType(2); // website orders default back to type 2
 		},
-		setCustomer,
+		setCustomer: store.setCustomer,
 		setLocationId: store.setLocationId,
 		setOrderType: store.setOrderType,
 		setTimeRequested: store.setTimeRequested,
 		setTip: store.setTip,
-		applyCateringPreflight: store.applyCateringPreflight,
 		getItemTotal: (item: OrderItem) => calculateItemPrice(item),
 		getOrder: () => CartStore.getState().workingOrder,
 		resolveShortUrl: (slug: string) =>
@@ -141,9 +140,7 @@ export function useLocation() {
 	};
 }
 
-function getDefaultVariant(item: MenuItem): ItemVariant | null {
-	return item.variants?.[0] ?? null;
-}
+
 
 /**
  * Reactive menu data for the configured franchise.
@@ -152,7 +149,7 @@ function getDefaultVariant(item: MenuItem): ItemVariant | null {
  * `cateringPrimaryItem`, or `cateringAddOns` when building catering flows.
  *
  * @example
- * const { items, categories, getItemImageUrl } = useMenu();
+ * const { items, categories } = useMenu();
  */
 export function useMenu() {
 	useZorgoBoot();
@@ -172,59 +169,263 @@ export function useMenu() {
 		[allItems, categories],
 	);
 
-	const cateringPrimaryItem = useMemo(() => {
-		const item = allItems.find((i) => i.per_person === true) ?? null;
-		if (!item) return null;
-		return { ...item, price_cents: getDefaultVariant(item)?.price ?? null };
-	}, [allItems]);
-
-	const cateringAddOns = useMemo(
-		() =>
-			allItems
-				.filter((item) => {
-					const category = categories.find(
-						(c) => c.category_id === item.category_id,
-					);
-					return category?.is_catering === true && item.per_person !== true;
-				})
-				.map((item) => ({
-					...item,
-					price_cents: getDefaultVariant(item)?.price ?? null,
-				})),
-		[allItems, categories],
-	);
 
 	return {
 		items,
 		allItems,
 		categories,
-		cateringPrimaryItem,
-		cateringAddOns,
-		getItemImageUrl,
 	};
 }
 
-// catering + delivery config for the franchise
-export function useCateringConfig() {
+// flatten component and item selections into a single list 
+
+// todo: move to menu utils
+function ruleOptionDefs(rule: Rule) {
+	return [
+		...(rule.components ?? []).map((c: RuleComponent) => ({
+			key: `component:${c.component_id}`,
+			id: c.component_id,
+			type: "component" as const,
+			name: c.name,
+			basePrice: c.upcharge_price || 0,
+			description: c.description,
+		})),
+		...(rule.items ?? []).map((i: RuleItem) => ({
+			key: `item:${i.item_id}`,
+			id: i.item_id,
+			type: "item" as const,
+			name: i.name,
+			basePrice: i.upcharge_price || 0,
+			description: i.description,
+		})),
+	];
+}
+
+
+
+/**
+ * Drives the item customization flow for a single menu item: variant choice,
+ * rule selections, component servings, quantity, and comments. Produces a
+ * live `draft` OrderItem and a `submit` that adds or updates the cart.
+ *
+ * @param baseItemId - `base_item_id` of the menu item being customized.
+ * @param seed - Existing OrderItem to pre-fill from, e.g. when editing a cart line.
+ * @param editIndex - Cart index to update on submit; omit to add a new item instead.
+ *
+ * @returns `item`/`variant`/`variants` for the item being built, `setVariant`
+ * to switch variants, `ruleGroups` for rendering rule UI (each option carries
+ * a `toggle`), `unmetRule`/`canSubmit` for validation state, `submit` to
+ * commit the draft to the cart, `quantity`/`setQuantity`, `comments`/`setComments`,
+ * `setComponentServings`, `price`/`salePrice`, `isEditMode`, and the raw `draft`.
+ *
+ * @example
+ * const { item, ruleGroups, canSubmit, submit } = useItemCustomization(baseItemId);
+ */
+export function useItemCustomization(
+	baseItemId: number,
+	seed?: OrderItem,
+	editIndex?: number,
+) {
 	useZorgoBoot();
 
-	const catering = MenuStore((state) => state.franchiseCateringConfig);
-	const delivery = MenuStore((state) => state.franchiseDeliveryConfig);
+	// boolean. shows user if they're adding or editting.
+	const isEditMode = editIndex != null;
+
+	const { allItems } = useMenu();
+
+	// memoize the item so we dont fetch shit for every single menu item
+	const item = useMemo(
+		() => allItems.find((i) => i.base_item_id === baseItemId),
+		[allItems, baseItemId],
+	);
+
+	// which variant?
+	const [variantId, setVariantId] = useState<number | null>(
+		seed?.item_id ?? null,
+	);
+
+	// picked selections
+	const [picked, setPicked] = useState<Record<number, string[]>>(() => {
+		const initial: Record<number, string[]> = {};
+		for (const rs of seed?.selections ?? [])
+			initial[rs.rule_id] = rs.selections.map((s) => `${s.type}:${s.id}`);
+		return initial;
+	});
+
+	// picked servings for components
+	const [servings, setServings] = useState<Record<number, number>>(() => {
+		const initial: Record<number, number> = {};
+		for (const c of seed?.components ?? []) initial[c.id] = c.quantity_servings;
+		return initial;
+	});
+
+	// quantity of item itself
+	const [quantity, setQuantity] = useState(seed?.quantity ?? 1);
+
+	// comments
+	const [comments, setComments] = useState(seed?.comments ?? "");
+
+	// variant from base item
+	const variant: ItemVariant =
+		item?.variants.find((v) => v.item_id === variantId) ??
+		item?.variants[0]!;
+
+	// set variant
+	const setVariant = useCallback((next: ItemVariant) => {
+		setVariantId(next.item_id);
+		setPicked({}); // rules differ per variant
+		setServings({});
+	}, []);
+
+	// rules for the variant + base item (variant rules win when both exist)
+	const ruleDefs: Rule[] = useMemo(
+		() => (variant?.rules ?? item?.rules ?? []).filter((r) => r.rule_id != null),
+		[variant, item],
+	);
+
+	const handleRuleOptionPick = useCallback((ruleId: number, key: string, max: number) => {
+		setPicked((prev) => {
+			const current = prev[ruleId] ?? [];
+			if (current.includes(key))
+				return { ...prev, [ruleId]: current.filter((k) => k !== key) };
+			if (max === 1) return { ...prev, [ruleId]: [key] }; // single-select swaps rather than blocks
+			if (current.length >= max) return prev;
+			return { ...prev, [ruleId]: [...current, key] };
+		});
+	}, []);
+
+
+	// ui renderable rule groups (spreads rule objects + convenience functions)
+	const ruleGroups: CustomizationRule[] = useMemo(
+		() =>
+			ruleDefs.map((rule) => {
+				const ruleId = rule.rule_id!;
+				const current = picked[ruleId] ?? [];
+				const max = rule.max_selection ?? Infinity;
+				const included = rule.included_quantity ?? 0;
+				const selectedCount = current.length;
+				const isFull = selectedCount >= max;
+
+				return {
+					...rule,
+					rule_id: ruleId,
+					max,
+					selectedCount,
+					satisfied: selectedCount >= rule.min_selection && selectedCount <= max,
+					message: () => {
+						if (selectedCount < rule.min_selection) {
+							return `Choose at least ${rule.min_selection} option${rule.min_selection > 1 ? "s" : ""}`;
+						}
+						if (selectedCount > max) {
+							return `Choose no more than ${max} option${max > 1 ? "s" : ""}`;
+						}
+						return null;
+					},
+
+					options: ruleOptionDefs(rule).map(
+						({ basePrice, ...def }): CustomizationOption => {
+							const at = current.indexOf(def.key);
+							const selected = at !== -1;
+							const position = selected ? at : selectedCount;
+							return {
+								...def,
+								upcharge: position < included ? 0 : basePrice,
+								selected,
+								disabled: isFull && !selected && max !== 1,
+								toggle: () => handleRuleOptionPick(ruleId, def.key, max),
+							};
+						},
+					),
+				};
+			}),
+		[ruleDefs, picked, handleRuleOptionPick],
+	);
+
+
+	// ui renderable rule selections (spreads rule objects + convenience functions)
+	const selections: RuleSelection[] = useMemo(
+		() =>
+			ruleGroups
+				.map((rule) => ({
+					rule_id: rule.rule_id,
+					group_name: rule.group_name,
+					selections: rule.options
+						.filter((o) => o.selected)
+						.map((o) => ({
+							id: o.id,
+							type: o.type,
+							quantity: 1,
+							upcharge: o.upcharge,
+							name: o.name,
+						})),
+				}))
+				.filter((rs) => rs.selections.length > 0),
+		[ruleGroups],
+	);
+
+	// draft of item ONLY kept in hook that gets added to cart upon submission.
+	const draft: OrderItem | null = useMemo(() => {
+		if (!item || !variant) return null;
+		return {
+			item_id: variant.item_id,
+			base_item_id: item.base_item_id,
+			category_id: item.category_id,
+			name: variant.name,
+			quantity,
+			price: variant.price,
+			components: (variant.components ?? []).map((c) => ({
+				...c,
+				quantity_servings: servings[c.id] ?? c.servings_per_item ?? 1,
+			})) as OrderComponent[],
+			selections,
+			comments,
+		};
+	}, [item, variant, quantity, servings, selections, comments]);
+
+	const unmetRule = ruleGroups.find((r) => !r.satisfied) ?? null;
+	const canSubmit = !!draft && !unmetRule;
+
+	const submit = useCallback(() => {
+		if (!draft || ruleGroups.some((r) => !r.satisfied)) return null;
+		if (isEditMode) CartStore.getState().updateItem(draft, editIndex);
+		else CartStore.getState().addItem(draft);
+		return draft;
+	}, [draft, ruleGroups, isEditMode, editIndex]);
+
+	const price = draft ? calculateItemPrice(draft) : 0;
+	const onSale =
+		!!variant?.display_price && variant.display_price < variant.price;
 
 	return {
-		minimum_notice_hours: catering.minimum_notice_hours,
-		minimum_people_required: catering.minimum_people_required,
-		minimum_price: catering.minimum_price,
-		does_cater: catering.does_cater,
+		item, // base item
+		variant, // current variant selected
+		variants: item?.variants ?? [], // all available variants
+		setVariant, // set working var
 
-		does_deliver: delivery.does_deliver,
-		delivery_fee_cents: delivery.delivery_fee_cents,
-		max_delivery_radius_miles: delivery.max_delivery_radius_miles,
-		cents_per_mile: delivery.cents_per_mile,
+		ruleGroups, // ui renderable rule groups
+		unmetRule, // whats blocking submission?
+		canSubmit, // can we submit?
+		submit, // adds to cart
+
+		quantity, // current item quantity
+		setQuantity, // set item quantity
+		comments,
+		setComments,
+		setComponentServings: (componentId: number, qty: number) =>
+			setServings((prev) => ({ ...prev, [componentId]: Math.max(0, qty) })),
+
+		price,
+
+		// revise sale price
+		salePrice:
+			onSale && draft
+				? calculateItemPrice({ ...draft, display_price: variant!.display_price }, true)
+				: undefined,
+		isEditMode,
+		draft,
 	};
 }
 
-// promotions
 export function usePromotions() {
 	useZorgoBoot();
 
@@ -275,7 +476,7 @@ export function usePromotions() {
 			totalsByPromoId.set(
 				item.applied_promo_id,
 				(totalsByPromoId.get(item.applied_promo_id) ?? 0) +
-					item.discount_amount,
+				item.discount_amount,
 			);
 		}
 
@@ -414,6 +615,28 @@ export function usePromotions() {
 	};
 }
 
+
+// todo: get rid of this shit and bake it into build time
+export function useCateringConfig() {
+	useZorgoBoot();
+
+	const catering = MenuStore((state) => state.franchiseCateringConfig);
+	const delivery = MenuStore((state) => state.franchiseDeliveryConfig);
+
+	return {
+		minimum_notice_hours: catering.minimum_notice_hours,
+		minimum_people_required: catering.minimum_people_required,
+		minimum_price: catering.minimum_price,
+		does_cater: catering.does_cater,
+
+		does_deliver: delivery.does_deliver,
+		delivery_fee_cents: delivery.delivery_fee_cents,
+		max_delivery_radius_miles: delivery.max_delivery_radius_miles,
+		cents_per_mile: delivery.cents_per_mile,
+	};
+}
+
+
 // recommendations, fetch on demand
 export function useRecommendations() {
 	useZorgoBoot();
@@ -464,19 +687,19 @@ export function usePayment() {
 
 	const elementOptions: StripeElementsOptions | null = clientSecret
 		? ({
-				clientSecret,
-				appearance: { theme: "flat" },
-				defaultValues: {
-					billingDetails: {
-						name:
-							(workingOrder.customer.first_name ?? "") +
-							" " +
-							(workingOrder.customer.last_name ?? ""),
-						email: workingOrder.customer.email,
-						phone: workingOrder.customer.phone,
-					},
+			clientSecret,
+			appearance: { theme: "flat" },
+			defaultValues: {
+				billingDetails: {
+					name:
+						(workingOrder.customer.first_name ?? "") +
+						" " +
+						(workingOrder.customer.last_name ?? ""),
+					email: workingOrder.customer.email,
+					phone: workingOrder.customer.phone,
 				},
-			} as StripeElementsOptions)
+			},
+		} as StripeElementsOptions)
 		: null;
 	const submitPayment: (
 		stripe: unknown,
@@ -749,328 +972,8 @@ export function useCustomer() {
 // ---------------------------------------------------------------------------
 // item customization
 
-export interface UseItemCustomizationOptions {
-	menuItem?: MenuItem | null;
-	item?: OrderItem;
-	variant?: ItemVariant | null;
-	cartIndex?: number;
-	/** Override the default cart submit behavior (addItem/updateItem). */
-	onSubmit?: (orderItem: OrderItem) => void;
-}
 
-export interface UseItemCustomizationReturn {
-	variant: ItemVariant | null;
-	workingItem: OrderItem | null;
-	setWorkingItem: React.Dispatch<React.SetStateAction<OrderItem | null>>;
-	handleRuleSelection: (
-		ruleId: number,
-		component?: RuleComponent,
-		ruleItem?: RuleItem,
-	) => void;
-	handleComponentSelection: (componentIndex: number, quantity: number) => void;
-	areAllRulesValid: () => boolean;
-	getRuleValidationMessage: (rule: Rule) => string | null;
-	handleSubmit: () => OrderItem | null;
-	currentPrice: number;
-	discountedCurrentPrice?: number;
-	isEditMode: boolean;
-}
 
-function createBlankOrderItem(
-	variant: ItemVariant,
-	menuItem: MenuItem,
-): OrderItem {
-	return {
-		item_id: variant.item_id,
-		base_item_id: menuItem.base_item_id,
-		category_id: menuItem.category_id,
-		name: variant.name,
-		quantity: 1,
-		price: variant.price,
-		components: (variant.components || []).map((component) => ({
-			...component,
-			quantity_servings: component.servings_per_item ?? 1,
-		})) as OrderComponent[],
-		selections: [],
-		comments: "",
-	};
-}
 
-export function useItemCustomization(
-	options?: UseItemCustomizationOptions,
-): UseItemCustomizationReturn {
-	const variant = options?.variant ?? null;
-	const item = options?.item;
-	const cartIndex = options?.cartIndex;
-	const onSubmitOverride = options?.onSubmit;
-	const isEditMode = cartIndex != null;
 
-	const { addItem, updateItem } = useCart();
 
-	const initialConsumed = useRef(false);
-	const [workingItem, setWorkingItem] = useState<OrderItem | null>(null);
-
-	useEffect(() => {
-		if (!variant) return;
-		const menuItem = options?.menuItem;
-		if (!menuItem) {
-			if (process.env.NODE_ENV !== "production") {
-				console.warn(
-					"[useItemCustomization] menuItem is required to construct an OrderItem. " +
-						"Skipping initialization.",
-				);
-			}
-			return;
-		}
-
-		if (!initialConsumed.current && item && item.item_id === variant.item_id) {
-			setWorkingItem(item);
-			initialConsumed.current = true;
-		} else if (
-			!initialConsumed.current ||
-			workingItem?.item_id !== variant.item_id
-		) {
-			setWorkingItem(createBlankOrderItem(variant, menuItem));
-			initialConsumed.current = true;
-		}
-	}, [variant, item, options?.menuItem]);
-
-	const handleRuleSelection = (
-		ruleId: number,
-		component?: RuleComponent,
-		ruleItem?: RuleItem,
-	) => {
-		if (!workingItem || !variant) return;
-
-		const rule = (variant.rules || []).find(
-			(candidate) => candidate.rule_id === ruleId,
-		);
-		if (!rule) return;
-		const maxSelection =
-			typeof rule.max_selection === "number" &&
-			Number.isFinite(rule.max_selection)
-				? rule.max_selection
-				: Infinity;
-
-		const currentSelections = workingItem.selections ?? [];
-		const existingRuleSelection = currentSelections.find(
-			(selection) => selection.rule_id === ruleId,
-		);
-
-		let selectionEntry: Selection;
-
-		if (component) {
-			selectionEntry = {
-				id: component.component_id,
-				quantity: 1,
-				type: "component",
-				upcharge: component.upcharge_price || 0,
-				name: component.name,
-			};
-		} else if (ruleItem) {
-			selectionEntry = {
-				id: ruleItem.item_id,
-				quantity: 1,
-				type: "item",
-				upcharge: ruleItem.upcharge_price,
-				name: ruleItem.name,
-			};
-		} else {
-			return;
-		}
-
-		const isAlreadySelected = existingRuleSelection?.selections.some(
-			(selection) =>
-				component
-					? selection.id === component.component_id &&
-						selection.type === "component"
-					: selection.id === ruleItem?.item_id && selection.type === "item",
-		);
-
-		if (isAlreadySelected) {
-			const updatedSelections = currentSelections
-				.map((ruleSelection) =>
-					ruleSelection.rule_id === ruleId
-						? {
-								...ruleSelection,
-								selections: ruleSelection.selections.filter((entry) =>
-									component
-										? !(
-												entry.id === component.component_id &&
-												entry.type === "component"
-											)
-										: !(
-												entry.id === ruleItem?.item_id && entry.type === "item"
-											),
-								),
-							}
-						: ruleSelection,
-				)
-				.filter((ruleSelection) => ruleSelection.selections.length > 0);
-
-			setWorkingItem({
-				...workingItem,
-				selections: updatedSelections,
-			});
-			return;
-		}
-
-		const currentCount =
-			existingRuleSelection?.selections.reduce(
-				(total, entry) => total + entry.quantity,
-				0,
-			) ?? 0;
-
-		if (currentCount >= maxSelection) {
-			if (maxSelection === 1) {
-				const replacementSelections = existingRuleSelection
-					? currentSelections.map((ruleSelection) =>
-							ruleSelection.rule_id === ruleId
-								? { ...ruleSelection, selections: [selectionEntry] }
-								: ruleSelection,
-						)
-					: [
-							...currentSelections,
-							{ rule_id: ruleId, selections: [selectionEntry] },
-						];
-
-				setWorkingItem({
-					...workingItem,
-					selections: replacementSelections as RuleSelection[],
-				});
-			}
-			return;
-		}
-
-		const appendedSelections = existingRuleSelection
-			? currentSelections.map((ruleSelection) =>
-					ruleSelection.rule_id === ruleId
-						? {
-								...ruleSelection,
-								selections: [...ruleSelection.selections, selectionEntry],
-							}
-						: ruleSelection,
-				)
-			: [
-					...currentSelections,
-					{ rule_id: ruleId, selections: [selectionEntry] },
-				];
-
-		setWorkingItem({
-			...workingItem,
-			selections: appendedSelections as RuleSelection[],
-		});
-	};
-
-	const handleComponentSelection = (
-		componentIndex: number,
-		quantity: number,
-	) => {
-		if (
-			!workingItem?.components ||
-			componentIndex < 0 ||
-			componentIndex >= workingItem.components.length
-		) {
-			return;
-		}
-		const updatedComponents = workingItem.components.map((component, index) =>
-			index === componentIndex
-				? { ...component, quantity_servings: Math.max(0, quantity) }
-				: component,
-		);
-		setWorkingItem({ ...workingItem, components: updatedComponents });
-	};
-
-	const areAllRulesValid = (): boolean => {
-		if (!workingItem || !variant) return false;
-		return (variant.rules || []).every((rule) => {
-			const ruleSelection = workingItem.selections?.find(
-				(s) => s.rule_id === rule.rule_id,
-			);
-			const totalQuantity =
-				ruleSelection?.selections.reduce(
-					(acc, selection) => acc + selection.quantity,
-					0,
-				) || 0;
-			return rule.min_selection === 0 || totalQuantity >= rule.min_selection;
-		});
-	};
-
-	const getRuleValidationMessage = (rule: Rule): string | null => {
-		if (!workingItem) return null;
-		const ruleSelection = workingItem.selections?.find(
-			(s) => s.rule_id === rule.rule_id,
-		);
-		const totalQuantity =
-			ruleSelection?.selections.reduce(
-				(acc, selection) => acc + selection.quantity,
-				0,
-			) || 0;
-		const maxSelection =
-			typeof rule.max_selection === "number" &&
-			Number.isFinite(rule.max_selection)
-				? rule.max_selection
-				: Infinity;
-
-		if (totalQuantity < rule.min_selection) {
-			return `Please select at least ${rule.min_selection} option${rule.min_selection > 1 ? "s" : ""}`;
-		}
-		if (totalQuantity > maxSelection) {
-			return `Please select no more than ${maxSelection} option${maxSelection > 1 ? "s" : ""}`;
-		}
-		return null;
-	};
-
-	const handleSubmit = (): OrderItem | null => {
-		if (!workingItem || !areAllRulesValid()) return null;
-
-		if (onSubmitOverride) {
-			onSubmitOverride(workingItem);
-		} else if (isEditMode) {
-			updateItem(workingItem, cartIndex!);
-		} else {
-			addItem(workingItem);
-		}
-
-		return workingItem;
-	};
-
-	const currentPrice = useMemo(() => {
-		if (!workingItem) return 0;
-		return calculateItemPrice(workingItem);
-	}, [workingItem]);
-
-	const discountedCurrentPrice = useMemo(() => {
-		if (
-			!workingItem ||
-			!variant?.display_price ||
-			variant.display_price >= variant.price
-		)
-			return undefined;
-		const selectionsTotal =
-			workingItem.selections?.reduce(
-				(ruleSum, ruleSelection) =>
-					ruleSum +
-					ruleSelection.selections.reduce(
-						(selSum, sel) => selSum + sel.upcharge,
-						0,
-					),
-				0,
-			) ?? 0;
-		return (variant.display_price + selectionsTotal) * workingItem.quantity;
-	}, [workingItem, variant]);
-
-	return {
-		variant,
-		workingItem,
-		setWorkingItem,
-		handleRuleSelection,
-		handleComponentSelection,
-		areAllRulesValid,
-		getRuleValidationMessage,
-		handleSubmit,
-		currentPrice,
-		discountedCurrentPrice,
-		isEditMode,
-	};
-}
