@@ -247,10 +247,22 @@ export type SalesBlock = {
 // eligible for re-research under the new rules.
 export const REJECT_FILTER_VERSION = 1;
 
-// A block is calendar-stale once its research is old enough that new restaurants may
-// have opened since (ADR: aging rules). Independent of criteria-staleness — a block can
-// be both, one, or neither.
-const CALENDAR_STALE_DAYS = 90;
+// A block (or an individual lead's prior research) is calendar-stale once it's old
+// enough that new restaurants may have opened / the picture may have changed (ADR:
+// aging rules). Independent of criteria-staleness — a block can be both, one, or
+// neither. Shared with filterCriteria.ts's per-lead "already-fresh" check so both
+// use the same threshold.
+export const CALENDAR_STALE_DAYS = 90;
+
+// Fixed H3 resolution for sales blocks (ADR-0001) — ~0.28 sq mi hexagons. A block's
+// `id` is the H3 cell string at this resolution.
+export const H3_RESOLUTION = 8;
+
+// Rough per-restaurant cost of a full AI eligibility research run (eligibilityResearch
+// skill), used only for the preview screen's live cost estimate (selected/survivor
+// count × this constant) — not a billing-accurate figure.
+// ponytail: hardcoded estimate, tune against real Gemini spend once batches have run.
+export const COST_PER_RESTAURANT_RESEARCH = 0.05;
 
 export type BlockStaleReason = "calendar" | "criteria";
 export type BlockStaleness = { stale: boolean; reasons: BlockStaleReason[] };

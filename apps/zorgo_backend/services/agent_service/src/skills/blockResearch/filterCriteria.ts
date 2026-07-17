@@ -1,5 +1,6 @@
 import { differenceInCalendarDays } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { CALENDAR_STALE_DAYS } from "@zorgo";
 
 /**
  * Cheap local reject filter for block-batch sales scanning (ZOR-355).
@@ -190,16 +191,12 @@ const TEMPLATE_SITE_DOMAINS: readonly string[] = [
 // Already-fresh staleness window
 // ---------------------------------------------------------------------------
 
-// TODO: wire to block staleness once ZOR-358 lands. Placeholder: treat a lead
-// researched within the last 90 days as fresh. Replace this constant + the
-// isWithinStalenessWindow check below with the real block-staleness helper
-// (calendar- or criteria-stale) once it exists — search for `isBlockStale` first.
-const FRESHNESS_WINDOW_DAYS = 90;
-
+// Same calendar threshold as block-level staleness (ZOR-358's isBlockStale), so a
+// lead isn't treated as "fresh" here while its own block is already calendar-stale.
 function isWithinStalenessWindow(researchedAt: string, now: Date): boolean {
 	const researchedDate = new Date(researchedAt);
 	if (Number.isNaN(researchedDate.getTime())) return false;
-	return differenceInCalendarDays(now, researchedDate) < FRESHNESS_WINDOW_DAYS;
+	return differenceInCalendarDays(now, researchedDate) < CALENDAR_STALE_DAYS;
 }
 
 // ---------------------------------------------------------------------------
@@ -277,7 +274,7 @@ export function classifyCandidate(input: ClassifyCandidateInput): Classification
 		return {
 			verdict: "reject",
 			category: "already_fresh",
-			reason: `Existing lead was researched on ${existingLead.researched_at}, within the ${FRESHNESS_WINDOW_DAYS}-day placeholder freshness window`,
+			reason: `Existing lead was researched on ${existingLead.researched_at}, within the ${CALENDAR_STALE_DAYS}-day freshness window`,
 		};
 	}
 

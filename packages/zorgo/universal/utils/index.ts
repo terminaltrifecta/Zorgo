@@ -73,6 +73,14 @@ export {
 	type Lead,
 	type FranchiseEligibility,
 	type DisplaySection,
+	REJECT_FILTER_VERSION,
+	CALENDAR_STALE_DAYS,
+	H3_RESOLUTION,
+	COST_PER_RESTAURANT_RESEARCH,
+	isBlockStale,
+	type SalesBlock,
+	type BlockStaleReason,
+	type BlockStaleness,
 } from "./salesUtils";
 export {
 	VisibilityConditionError,

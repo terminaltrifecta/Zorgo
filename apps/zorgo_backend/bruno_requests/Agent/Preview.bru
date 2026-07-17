@@ -1,0 +1,18 @@
+meta {
+  name: Preview
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{agent_base_url}}/preview
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "blockIds": ["882a1072a3fffff"],
+    "force": false
+  }
+}
