@@ -324,6 +324,30 @@ export interface RuleComponent {
 	serving_weight?: number;
 }
 
+// flattens item selection option and component 
+export interface CustomizationOption {
+	key: string; // component:323 or item:482 as stable reference
+	id: number;
+	type: Selection["type"];
+	name: string;
+	description?: string | null;
+	upcharge: number;
+	selected: boolean;
+	disabled: boolean;
+	toggle: () => void;
+}
+
+
+// rendered rule object with convenience properties
+export interface CustomizationRule extends Rule {
+	rule_id: number;
+	max: number; // max_selection normalized; Infinity when unbounded
+	selectedCount: number; // number of selections made
+	satisfied: boolean; // true if the rule is satisfied
+	message: () => string | null; // null if the rule is satisfied, otherwise a message explaining why it's not
+	options: CustomizationOption[]; // shit to select
+}
+
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
@@ -438,7 +462,7 @@ export interface Order {
 	order_id: number;
 	order_code?: string;
 	customer: Customer;
-	
+
 	location_id: number;
 	location_name?: string;
 	franchise_id?: number; // TODO: make this required + update call sites

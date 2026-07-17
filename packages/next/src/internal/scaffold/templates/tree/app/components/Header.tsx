@@ -1,6 +1,7 @@
 "use client"
 import Link from "next/link"
-import { useLocation } from "@zorgo/next"
+import { useLocation, useCart } from "@zorgo/next"
+import { ShoppingCart } from "lucide-react"
 
 const pages = [
     {
@@ -22,12 +23,18 @@ export default function Header() {
     const { availableLocations, currentLocation, setLocation } = useLocation();
 
     return (
-        <div className="w-full h-20 bg-gray-500 flex flex-row justify-between items-center">
+        <div className="w-full h-20 bg-gray-500 flex flex-row justify-between items-center sticky top-0 z-50">
 
             <Logo />
 
             <NavLinks />
-            <LocationDropdown />
+            <div className="flex flex-row items-center justify-center gap-4 h-full">
+                <CartButton />
+                <LocationDropdown />
+
+
+            </div>
+
 
 
 
@@ -86,10 +93,15 @@ function Logo() {
     )
 }
 
-function NavButton() {
+function CartButton() {
+    const { items } = useCart();
+    const itemCount = items.length;
     return (
-        <button className="aspect-square h-full bg-green-500">
-
-        </button>
+        <Link href="/cart" className="aspect-square h-full  flex items-center justify-center  hover:bg-blue-600/30 cursor-pointer">
+            <ShoppingCart className="w-6 h-6" />
+            <span className="text-sm  text-white rounded-full w-6 h-6 flex items-center justify-center">
+                {itemCount}
+            </span>
+        </Link>
     )
 }
