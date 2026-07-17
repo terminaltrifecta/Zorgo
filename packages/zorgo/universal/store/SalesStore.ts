@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
-import { getToken } from "../utils/api";
+import { apiFetch, getToken } from "../utils/api";
 import { supabase } from "../utils/supabase";
 import { API_BASE_URL } from "../constants";
 import type { Lead, SalesBlock } from "../utils/salesUtils";
@@ -29,6 +29,7 @@ interface SalesState {
 	deleteLeads: (ids: string[]) => Promise<void>;
 	initialize: (page?: number) => Promise<void>;
 	findByPlaceId: (place_id: string) => Lead | undefined;
+	loadBlocks: (cellIds: string[]) => Promise<void>;
 	subscribeUser: (userId: string) => void;
 	clear: () => void;
 }
@@ -159,6 +160,14 @@ const SalesStore = create<SalesState>()(
 							});
 						},
 					)
+					.on(
+						"postgres_changes",
+						{ event: "INSERT", schema: "public", table: "sales_blocks" },
+						(payload) => {
+							const inserted = payload.new as SalesBlock;
+							set((state) => { state.blocks[inserted.id] = inserted; });
+						},
+					)
 					.subscribe();
 			},
 
@@ -201,6 +210,20 @@ const SalesStore = create<SalesState>()(
 
 			findByPlaceId: (place_id) =>
 				Object.values(get().leads).find((l) => l.place_id === place_id),
+
+			loadBlocks: async (cellIds) => {
+				if (cellIds.length === 0) return;
+				try {
+					const res = await apiFetch(`/sales-blocks?ids=${cellIds.join(",")}`);
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+					const { rows } = await res.json();
+					set((state) => {
+						for (const row of rows as SalesBlock[]) state.blocks[row.id] = row;
+					});
+				} catch (err) {
+					console.error("[SalesStore] loadBlocks failed:", err);
+				}
+			},
 
 			clear: () => {
 				set((state) => {

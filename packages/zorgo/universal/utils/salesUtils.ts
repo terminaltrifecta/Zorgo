@@ -230,12 +230,18 @@ export type Lead = {
 };
 
 // ─── Sales-v3 blocks ────────────────────────────────────────────────────────
+// Lifecycle of a queued block's own research run — mirrors the DB CHECK
+// constraint on public.sales_blocks.status once ZOR-362 adds one. Distinct from
+// BlockDisplayStatus below, which also folds in "no row yet" and staleness.
+export const BLOCK_STATUSES = ["queued", "researching", "researched"] as const;
+export type BlockStatus = (typeof BLOCK_STATUSES)[number];
+
 // A fixed ~0.28 sq mi H3 (resolution 8) hex, queued for restaurant research.
 // `id` is the H3 cell string itself — no surrogate key, see ADR-0001. Matches
 // the public.sales_blocks table row.
 export type SalesBlock = {
 	id: string;
-	status: string | null;
+	status: BlockStatus | null;
 	researched_at: string | null;
 	filter_version: number | null;
 	batch_id: string;
@@ -280,6 +286,25 @@ export function isBlockStale(block: Pick<SalesBlock, "researched_at" | "filter_v
 
 	return { stale: reasons.length > 0, reasons };
 }
+
+// ─── Block display status ─────────────────────────────────────────────────────
+export const BLOCK_DISPLAY_STATUSES = ["unresearched", "queued", "researching", "researched", "overdue"] as const;
+export type BlockDisplayStatus = (typeof BLOCK_DISPLAY_STATUSES)[number];
+
+export function getBlockDisplayStatus(block: SalesBlock | null | undefined): BlockDisplayStatus {
+	if (!block) return "unresearched";
+	if (block.status === "queued") return "queued";
+	if (block.status === "researching") return "researching";
+	return isBlockStale(block).stale ? "overdue" : "researched";
+}
+
+export const BLOCK_DISPLAY_STATUS_COLORS: Record<BlockDisplayStatus, string> = {
+	unresearched: "#475569",
+	queued: "#60a5fa",
+	researching: "#f59e0b",
+	researched: "#4ade80",
+	overdue: "#f87171",
+};
 
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
 export type DisplaySection = {

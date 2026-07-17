@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { setOptions, importLibrary } from "@googlemaps/js-api-loader";
+import { importLibrary } from "@googlemaps/js-api-loader";
+import { initializeMaps, getCurrentPosition } from "@/lib/googleMaps";
 
 export type PlaceSelection = {
     placeId: string;
@@ -23,25 +24,12 @@ export function PlacesAutocomplete({
     useEffect(() => {
         if (!containerRef.current) return;
 
-        setOptions({
-            key: process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY!,
-            v: "weekly",
-        });
+        initializeMaps();
 
         let element: google.maps.places.PlaceAutocompleteElement | null = null;
         let cancelled = false;
 
-        const getCoords = () =>
-            new Promise<GeolocationCoordinates | null>((resolve) => {
-                if (!navigator.geolocation) return resolve(null);
-                navigator.geolocation.getCurrentPosition(
-                    (p) => resolve(p.coords),
-                    () => resolve(null),
-                    { timeout: 3000 },
-                );
-            });
-
-        Promise.all([importLibrary("places"), getCoords()]).then(([places, coords]) => {
+        Promise.all([importLibrary("places"), getCurrentPosition()]).then(([places, coords]) => {
             const container = containerRef.current;
             // Bail if the effect was already cleaned up (React Strict Mode mounts
             // twice in dev) or if an autocomplete element is already present.

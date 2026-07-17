@@ -34,6 +34,11 @@ const PlacesAutocomplete = dynamic(
     { ssr: false }
 );
 
+const HexGridMap = dynamic(
+    () => import("./components/HexGridMap").then((m) => m.HexGridMap),
+    { ssr: false }
+);
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type PortalUser = { user_id: string; portal_role: string; name: string | null; email: string | null; avatar_url: string | null };
@@ -326,6 +331,8 @@ export default function SalesPage() {
                 description="Franchise eligibility research and pipeline."
                 icon={<StatsUpSquare className="h-8 w-8 sm:h-10 sm:w-10" />}
             />
+
+            <HexGridMap />
 
             <FilterBar
                 axes={["pipeline_stage", "assigned_rep", "search"]}

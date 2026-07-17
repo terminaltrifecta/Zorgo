@@ -77,10 +77,16 @@ export {
 	CALENDAR_STALE_DAYS,
 	H3_RESOLUTION,
 	COST_PER_RESTAURANT_RESEARCH,
+	BLOCK_STATUSES,
+	BLOCK_DISPLAY_STATUSES,
+	BLOCK_DISPLAY_STATUS_COLORS,
 	isBlockStale,
+	getBlockDisplayStatus,
 	type SalesBlock,
+	type BlockStatus,
 	type BlockStaleReason,
 	type BlockStaleness,
+	type BlockDisplayStatus,
 } from "./salesUtils";
 export {
 	VisibilityConditionError,
