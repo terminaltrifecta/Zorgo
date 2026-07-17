@@ -13,11 +13,9 @@ interface FetchArgs {
     token: string;
 }
 
-/* light theme with blue primary*/
+/* light theme with blue primary */
 const HARDCODED_BRANDING = {
     backgroundBase: "#F5F5F5",
-    backgroundElevated: "#FFFFFF",
-    backgroundRecessed: "#E6E6E6",
     primary: "#3264FF",
     accent: "#9696FF",
     fontFamily: "Inter", // Google Font family name
@@ -26,8 +24,6 @@ const HARDCODED_BRANDING = {
 /* dark theme with red primary
 const HARDCODED_BRANDING = {
     backgroundBase: "#1E1E24",
-    backgroundElevated: "#32323C",
-    backgroundRecessed: "#151519",
     primary: "#FF4B4B",
     accent: "#852727",
     fontFamily: "Merriweather", // Google Font family name
@@ -35,9 +31,12 @@ const HARDCODED_BRANDING = {
 
 const FONT_ON_LIGHT = "#0a0a0a";
 const FONT_ON_DARK = "#f5f5f5";
+/** Channel delta toward white (elevated) / black (recessed). */
+const BACKGROUND_SURFACE_DELTA = 15;
 
-/** Off-black on light backgrounds, off-white on dark. */
-function deriveFontColor(background: string): string {
+function parseHexRgb(
+    background: string,
+): { r: number; g: number; b: number } | null {
     const hex = background.trim().replace(/^#/, "");
     const full =
         hex.length === 3
@@ -47,13 +46,47 @@ function deriveFontColor(background: string): string {
                   .join("")
             : hex;
     if (full.length !== 6 || Number.isNaN(Number.parseInt(full, 16))) {
-        return FONT_ON_LIGHT;
+        return null;
     }
-    const r = Number.parseInt(full.slice(0, 2), 16);
-    const g = Number.parseInt(full.slice(2, 4), 16);
-    const b = Number.parseInt(full.slice(4, 6), 16);
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return {
+        r: Number.parseInt(full.slice(0, 2), 16),
+        g: Number.parseInt(full.slice(2, 4), 16),
+        b: Number.parseInt(full.slice(4, 6), 16),
+    };
+}
+
+function toHex({ r, g, b }: { r: number; g: number; b: number }): string {
+    return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Off-black on light backgrounds, off-white on dark. */
+function deriveFontColor(background: string): string {
+    const rgb = parseHexRgb(background);
+    if (!rgb) return FONT_ON_LIGHT;
+    const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
     return luminance > 0.5 ? FONT_ON_LIGHT : FONT_ON_DARK;
+}
+
+/** Lighter surface (cards, raised panels) from backgroundBase. */
+function deriveElevatedBackground(background: string): string {
+    const rgb = parseHexRgb(background);
+    if (!rgb) return background;
+    return toHex({
+        r: Math.min(255, rgb.r + BACKGROUND_SURFACE_DELTA),
+        g: Math.min(255, rgb.g + BACKGROUND_SURFACE_DELTA),
+        b: Math.min(255, rgb.b + BACKGROUND_SURFACE_DELTA),
+    });
+}
+
+/** Darker surface (wells, inset areas) from backgroundBase. */
+function deriveRecessedBackground(background: string): string {
+    const rgb = parseHexRgb(background);
+    if (!rgb) return background;
+    return toHex({
+        r: Math.max(0, rgb.r - BACKGROUND_SURFACE_DELTA),
+        g: Math.max(0, rgb.g - BACKGROUND_SURFACE_DELTA),
+        b: Math.max(0, rgb.b - BACKGROUND_SURFACE_DELTA),
+    });
 }
 
 async function prebuild() {
@@ -137,14 +170,20 @@ function buildGlobalsCss(branding: typeof HARDCODED_BRANDING): string {
     const foreground = deriveFontColor(branding.backgroundBase);
     const primaryForeground = deriveFontColor(branding.primary);
     const accentForeground = deriveFontColor(branding.accent);
+    const backgroundElevated = deriveElevatedBackground(
+        branding.backgroundBase,
+    );
+    const backgroundRecessed = deriveRecessedBackground(
+        branding.backgroundBase,
+    );
 
     return `@import url("https://fonts.googleapis.com/css2?family=${fontFamilyParam}:wght@400;700&display=swap");
 @import "tailwindcss";
 
 :root {
   --background: ${branding.backgroundBase};
-  --background-elevated: ${branding.backgroundElevated};
-  --background-recessed: ${branding.backgroundRecessed};
+  --background-elevated: ${backgroundElevated};
+  --background-recessed: ${backgroundRecessed};
   --foreground: ${foreground};
   --primary: ${branding.primary};
   --primary-foreground: ${primaryForeground};
@@ -168,7 +207,15 @@ function buildGlobalsCss(branding: typeof HARDCODED_BRANDING): string {
 }
 
 async function styles() {
-    const branding = HARDCODED_BRANDING;
+    const branding = {
+        ...HARDCODED_BRANDING,
+        backgroundElevated: deriveElevatedBackground(
+            HARDCODED_BRANDING.backgroundBase,
+        ),
+        backgroundRecessed: deriveRecessedBackground(
+            HARDCODED_BRANDING.backgroundBase,
+        ),
+    };
 
     const stylesDir = path.join(process.cwd(), `public/styles/`);
     mkdirSync(stylesDir, { recursive: true });
@@ -179,7 +226,7 @@ async function styles() {
 
     writeFileSync(
         path.join(process.cwd(), "app", "globals.css"),
-        buildGlobalsCss(branding),
+        buildGlobalsCss(HARDCODED_BRANDING),
     );
 }
 

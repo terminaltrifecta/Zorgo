@@ -1,7 +1,7 @@
-"use client"
-import Link from "next/link"
-import { useLocation, useCart } from "@zorgo/next"
-import { ShoppingCart } from "lucide-react"
+"use client";
+import Link from "next/link";
+import { useLocation, useCart } from "@zorgo/next";
+import { ShoppingCart, MapPin } from "lucide-react";
 
 const pages = [
     {
@@ -9,99 +9,104 @@ const pages = [
         href: "/",
     },
     {
-        name: "Menu",
-        href: "/menu",
-    },
-    {
         name: "Locations",
         href: "/locations",
-    }
-
-]
+    },
+];
 
 export default function Header() {
     const { availableLocations, currentLocation, setLocation } = useLocation();
 
     return (
-        <div className="w-full h-20 bg-gray-500 flex flex-row justify-between items-center sticky top-0 z-50">
-
+        <div className="p-4 pr-12 pl-6  w-full bg-background-elevated flex flex-row justify-between items-center sticky top-0 z-50 text-foreground">
             <Logo />
 
-            <NavLinks />
-            <div className="flex flex-row items-center justify-center gap-4 h-full">
+            <div className="flex flex-row items-center justify-center gap-12 h-full">
+                <Link
+                    href="/locations"
+                    className="flex items-center gap-2 hover:opacity-50 transition-opacity duration-300"
+                >
+                    <MapPin className="w-8 h-8" strokeWidth={2} />
+                    <p className="text-xl font-semibold">Find a Location</p>
+                </Link>
+                <Link href="/menu">
+                    <div className="bg-primary text-primary-foreground text-xl font-bold p-3 px-8 rounded-lg shadow-md hover:opacity-50 transition-opacity duration-300">
+                        Order
+                    </div>
+                </Link>
                 <CartButton />
-                <LocationDropdown />
-
-
             </div>
-
-
-
-
         </div>
-    )
+    );
 }
 
 function NavLinks() {
     return (
         <div className=" h-full flex items-center justify-center">
             <div className="flex-1">
-                {pages.map(page => (
-                    <Link
-                        href={page.href}
-                        key={page.name}
-                        className="p-4 text-white "
-                    >
+                {pages.map((page) => (
+                    <Link href={page.href} key={page.name} className="p-4">
                         {page.name}
                     </Link>
                 ))}
-
             </div>
         </div>
-
-    )
+    );
 }
 
 function LocationDropdown() {
     const { availableLocations, currentLocation, setLocation } = useLocation();
 
     return (
-
         <select
-            className="bg-white"
+            className="text-xl font-semibold"
             value={currentLocation?.location_id}
-            onChange={(e) => setLocation(availableLocations.find(location => location.location_id === parseInt(e.target.value)) || availableLocations[0])}
+            onChange={(e) =>
+                setLocation(
+                    availableLocations.find(
+                        (location) =>
+                            location.location_id === parseInt(e.target.value),
+                    ) || availableLocations[0],
+                )
+            }
         >
-            {availableLocations.map(location => (
+            {availableLocations.map((location) => (
                 <option
                     key={location.location_id}
-                    value={location.location_id.toString()}>
+                    value={location.location_id.toString()}
+                >
                     {location.name}
                 </option>
             ))}
         </select>
-
-
-    )
+    );
 }
 
 function Logo() {
     return (
-        <button className="aspect-square h-full bg-red-500">
-
-        </button>
-    )
+        <Link
+            href="/"
+            className="hover:opacity-50 transition-opacity duration-300"
+        >
+            <div className="bg-primary w-16 h-16 rounded-lg flex items-center justify-center">
+                <p className="text-primary-foreground text-sm font-bold">
+                    LOGO
+                </p>
+            </div>
+        </Link>
+    );
 }
 
 function CartButton() {
     const { items } = useCart();
     const itemCount = items.length;
     return (
-        <Link href="/cart" className="aspect-square h-full  flex items-center justify-center  hover:bg-blue-600/30 cursor-pointer">
-            <ShoppingCart className="w-6 h-6" />
-            <span className="text-sm  text-white rounded-full w-6 h-6 flex items-center justify-center">
-                {itemCount}
-            </span>
+        <Link
+            href="/cart"
+            className="flex items-center gap-2 cursor-pointer hover:opacity-50 transition-opacity duration-300"
+        >
+            <ShoppingCart className="w-8 h-8" strokeWidth={2} />
+            <p className="text-xl font-semibold">{itemCount}</p>
         </Link>
-    )
+    );
 }
