@@ -1,3 +1,4 @@
+import { differenceInCalendarDays } from "date-fns";
 import { z } from "zod";
 import { Platforms } from "../interfaces";
 
@@ -239,6 +240,34 @@ export type SalesBlock = {
 	filter_version: number | null;
 	batch_id: string;
 };
+
+// Current version of the reject-filter logic (apps/zorgo_backend/services/agent_service/
+// src/skills/blockResearch/filterCriteria.ts, ZOR-355). Bump this whenever that filter's
+// logic changes so previously-scanned blocks are recognized as criteria-stale and
+// eligible for re-research under the new rules.
+export const REJECT_FILTER_VERSION = 1;
+
+// A block is calendar-stale once its research is old enough that new restaurants may
+// have opened since (ADR: aging rules). Independent of criteria-staleness — a block can
+// be both, one, or neither.
+const CALENDAR_STALE_DAYS = 90;
+
+export type BlockStaleReason = "calendar" | "criteria";
+export type BlockStaleness = { stale: boolean; reasons: BlockStaleReason[] };
+
+/** Pure staleness check for a sales block — no DB access. */
+export function isBlockStale(block: Pick<SalesBlock, "researched_at" | "filter_version">): BlockStaleness {
+	const reasons: BlockStaleReason[] = [];
+
+	if (!block.researched_at || differenceInCalendarDays(new Date(), new Date(block.researched_at)) > CALENDAR_STALE_DAYS) {
+		reasons.push("calendar");
+	}
+	if (block.filter_version == null || block.filter_version < REJECT_FILTER_VERSION) {
+		reasons.push("criteria");
+	}
+
+	return { stale: reasons.length > 0, reasons };
+}
 
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
 export type DisplaySection = {
