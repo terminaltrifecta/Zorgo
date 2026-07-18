@@ -13,13 +13,13 @@ interface FetchArgs {
     token: string;
 }
 
-/* light theme with blue primary */
+/* light theme with blue primary
 const HARDCODED_BRANDING = {
     backgroundBase: "#F5F5F5",
     primary: "#3264FF",
     accent: "#9696FF",
     fontFamily: "Inter", // Google Font family name
-};
+};*/
 
 /* dark theme with red primary
 const HARDCODED_BRANDING = {
@@ -29,10 +29,23 @@ const HARDCODED_BRANDING = {
     fontFamily: "Merriweather", // Google Font family name
 };*/
 
+/* shaved ice restuarant example */
+const HARDCODED_BRANDING = {
+    backgroundBase: "#ABDCD4",
+    primary: "#EB695A", // elevated should be #BCEBDB, recessed should be #9DCDCD
+    accent: "#FFFFFF",
+    fontFamily: "Oswald", // Google Font family name
+};
+
 const FONT_ON_LIGHT = "#0a0a0a";
 const FONT_ON_DARK = "#f5f5f5";
-/** Channel delta toward white (elevated) / black (recessed). */
+/** Neutral channel delta toward white (elevated) / black (recessed). */
 const BACKGROUND_SURFACE_DELTA = 15;
+/**
+ * Max warm/cool bias via R↔B trade (full strength on light bases).
+ * Scaled down by luminance so darker colors shift less.
+ */
+const BACKGROUND_TEMPERATURE_BIAS = 8;
 
 function parseHexRgb(
     background: string,
@@ -59,33 +72,63 @@ function toHex({ r, g, b }: { r: number; g: number; b: number }): string {
     return `#${[r, g, b].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
+function relativeLuminance({
+    r,
+    g,
+    b,
+}: {
+    r: number;
+    g: number;
+    b: number;
+}): number {
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+/** Temperature bias scaled by luminance; max on light bases, near-zero on dark. */
+function temperatureBiasFor({
+    r,
+    g,
+    b,
+}: {
+    r: number;
+    g: number;
+    b: number;
+}): number {
+    return Math.round(
+        BACKGROUND_TEMPERATURE_BIAS * relativeLuminance({ r, g, b }),
+    );
+}
+
 /** Off-black on light backgrounds, off-white on dark. */
 function deriveFontColor(background: string): string {
     const rgb = parseHexRgb(background);
     if (!rgb) return FONT_ON_LIGHT;
-    const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
-    return luminance > 0.5 ? FONT_ON_LIGHT : FONT_ON_DARK;
+    return relativeLuminance(rgb) > 0.5 ? FONT_ON_LIGHT : FONT_ON_DARK;
 }
 
-/** Lighter surface (cards, raised panels) from backgroundBase. */
+/** Lighter, slightly warmer surface (cards, raised panels) from backgroundBase. */
 function deriveElevatedBackground(background: string): string {
     const rgb = parseHexRgb(background);
     if (!rgb) return background;
+    const bias = temperatureBiasFor(rgb);
+    const warm = Math.round(bias / 4);
     return toHex({
-        r: Math.min(255, rgb.r + BACKGROUND_SURFACE_DELTA),
+        r: Math.min(255, rgb.r + BACKGROUND_SURFACE_DELTA + warm),
         g: Math.min(255, rgb.g + BACKGROUND_SURFACE_DELTA),
-        b: Math.min(255, rgb.b + BACKGROUND_SURFACE_DELTA),
+        b: Math.min(255, rgb.b + BACKGROUND_SURFACE_DELTA - bias),
     });
 }
 
-/** Darker surface (wells, inset areas) from backgroundBase. */
+/** Darker, slightly cooler surface (wells, inset areas) from backgroundBase. */
 function deriveRecessedBackground(background: string): string {
     const rgb = parseHexRgb(background);
     if (!rgb) return background;
+    const bias = temperatureBiasFor(rgb);
+    const cool = Math.round(bias / 4);
     return toHex({
-        r: Math.max(0, rgb.r - BACKGROUND_SURFACE_DELTA),
+        r: Math.max(0, rgb.r - BACKGROUND_SURFACE_DELTA - cool),
         g: Math.max(0, rgb.g - BACKGROUND_SURFACE_DELTA),
-        b: Math.max(0, rgb.b - BACKGROUND_SURFACE_DELTA),
+        b: Math.max(0, rgb.b - BACKGROUND_SURFACE_DELTA + bias),
     });
 }
 
@@ -179,6 +222,7 @@ function buildGlobalsCss(branding: typeof HARDCODED_BRANDING): string {
 
     return `@import url("https://fonts.googleapis.com/css2?family=${fontFamilyParam}:wght@400;700&display=swap");
 @import "tailwindcss";
+@import "@zorgo/next/styles.css";
 
 :root {
   --background: ${branding.backgroundBase};

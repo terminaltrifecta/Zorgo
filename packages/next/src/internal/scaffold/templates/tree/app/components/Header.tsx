@@ -21,7 +21,7 @@ export default function Header() {
         <div className="p-4 pr-12 pl-6  w-full bg-background-elevated flex flex-row justify-between items-center sticky top-0 z-50 text-foreground">
             <Logo />
 
-            <div className="flex flex-row items-center justify-center gap-12 h-full">
+            <div className="hidden md:flex flex-row items-center justify-center gap-12 h-full">
                 <Link
                     href="/locations"
                     className="flex items-center gap-2 hover:opacity-50 transition-opacity duration-300"
@@ -30,7 +30,7 @@ export default function Header() {
                     <p className="text-xl font-semibold">Find a Location</p>
                 </Link>
                 <Link href="/menu">
-                    <div className="bg-primary text-primary-foreground text-xl font-bold p-3 px-8 rounded-lg shadow-md hover:opacity-50 transition-opacity duration-300">
+                    <div className="bg-primary text-primary-foreground text-xl font-bold p-3 px-8 rounded-lg hover:opacity-50 transition-opacity duration-300">
                         Order
                     </div>
                 </Link>
@@ -62,15 +62,17 @@ function LocationDropdown() {
             className="text-xl font-semibold"
             value={currentLocation?.location_id ?? ""}
             onChange={(e) => {
-                const next = availableLocations.find(location => location.location_id === parseInt(e.target.value));
+                const next = availableLocations.find(
+                    (location) =>
+                        location.location_id === parseInt(e.target.value),
+                );
                 if (next) setLocation(next);
             }}
         >
             <option value="" disabled>
                 Select a location
             </option>
-            {availableLocations.map(location => (
-
+            {availableLocations.map((location) => (
                 <option
                     key={location.location_id}
                     value={location.location_id.toString()}

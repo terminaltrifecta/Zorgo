@@ -3,15 +3,17 @@
 	"version": "0.2.0",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",
-	"sideEffects": false,
+	"sideEffects": [
+		"**/*.css"
+	],
 	"files": [
 		"dist"
 	],
 	"scripts": {
-		"build": "tsup && tsx scripts/obfuscate.ts",
+		"build": "tsup && tsx scripts/copy-styles.ts && tsx scripts/obfuscate.ts",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
-		"generate:test": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",
+		"generate:test": "tsup && tsx scripts/copy-styles.ts && tsx --env-file=.env scripts/test-scaffold.ts",
 		"env:init": "tsx scripts/init-env.ts"
 	},
 	"publishConfig": {
@@ -31,13 +33,15 @@
 				"require": "./dist/cli.js",
 				"types": "./dist/cli.d.ts"
 			},
+			"./styles.css": "./dist/styles.css",
 			"./package.json": "./package.json"
 		}
 	},
 	"peerDependencies": {
 		"react": "*",
 		"react-dom": "*",
-		"next": "^14.x.x || ^15.x.x || ^16.x.x"
+		"next": "^14.x.x || ^15.x.x || ^16.x.x",
+		"lucide-react": "*"
 	},
 	"devDependencies": {
 		"@changesets/cli": "^2.31.0",
@@ -63,6 +67,7 @@
 			"import": "./dist/cli.mjs",
 			"require": "./dist/cli.js"
 		},
+		"./styles.css": "./dist/styles.css",
 		"./package.json": "./package.json"
 	},
 	"dependencies": {

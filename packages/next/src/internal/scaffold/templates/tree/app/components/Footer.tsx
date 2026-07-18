@@ -25,7 +25,7 @@ export default function Footer() {
     ];
     return (
         <footer className="w-full p-6 bg-background-recessed flex flex-col gap-4">
-            <div className="flex flex-row items-center gap-4">
+            <div className="flex flex-col md:flex-row md:items-center gap-4">
                 {pages.map((page) => (
                     <Link
                         href={page.href}

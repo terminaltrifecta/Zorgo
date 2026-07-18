@@ -184,6 +184,7 @@ export function useMenu() {
 		items,
 		allItems,
 		categories,
+		getItemImageUrl,
 	};
 }
 

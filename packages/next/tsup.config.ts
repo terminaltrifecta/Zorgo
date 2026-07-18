@@ -48,7 +48,7 @@ export default defineConfig([
 		// external), which Turbopack can't statically resolve in the client bundle
 		// ("dynamic usage of require is not supported"). Keeping zustand external
 		// lets the consumer's own bundler resolve it normally, like react itself.
-		external: ["react", "react-dom", "next", "zustand"],
+		external: ["react", "react-dom", "next", "zustand", "lucide-react"],
 		clean: true,
 		sourcemap: true,
 		minify: true,
