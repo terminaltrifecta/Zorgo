@@ -29,7 +29,8 @@ const previewBodySchema = z.object({
 });
 
 const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY!;
-const NEARBY_SEARCH_URL = "https://maps.googleapis.com/maps/api/place/nearbysearch/json";
+const NEARBY_SEARCH_URL =
+	"https://maps.googleapis.com/maps/api/place/nearbysearch/json";
 
 interface NearbySearchResult {
 	place_id: string;
@@ -47,7 +48,11 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * pagination at 3 pages (60 results) regardless of how many more exist. We don't cap
  * survivors ourselves (ADR-0006), but Google's own ceiling still applies here.
  */
-async function fetchNearbyRestaurants(lat: number, lng: number, radiusMeters: number): Promise<NearbySearchResult[]> {
+async function fetchNearbyRestaurants(
+	lat: number,
+	lng: number,
+	radiusMeters: number,
+): Promise<NearbySearchResult[]> {
 	const results: NearbySearchResult[] = [];
 	let pageToken: string | undefined;
 
@@ -63,7 +68,9 @@ async function fetchNearbyRestaurants(lat: number, lng: number, radiusMeters: nu
 		const data = await res.json();
 
 		if (data.status !== "OK" && data.status !== "ZERO_RESULTS") {
-			throw new Error(`Nearby Search failed (${data.status})${data.error_message ? `: ${data.error_message}` : ""}`);
+			throw new Error(
+				`Nearby Search failed (${data.status})${data.error_message ? `: ${data.error_message}` : ""}`,
+			);
 		}
 
 		results.push(...(data.results ?? []));
@@ -75,8 +82,17 @@ async function fetchNearbyRestaurants(lat: number, lng: number, radiusMeters: nu
 	return results;
 }
 
-type PreviewSurvivor = { place_id: string; name: string; user_ratings_total: number };
-type PreviewReject = { place_id: string; name: string; category: string; reason: string };
+type PreviewSurvivor = {
+	place_id: string;
+	name: string;
+	user_ratings_total: number;
+};
+type PreviewReject = {
+	place_id: string;
+	name: string;
+	category: string;
+	reason: string;
+};
 type BlockPreview = {
 	blockId: string;
 	skipped: boolean;
@@ -88,7 +104,9 @@ type BlockPreview = {
 router.post("/", async (req, res) => {
 	const parsed = previewBodySchema.safeParse(req.body);
 	if (!parsed.success) {
-		res.status(400).json({ error: "Invalid body", issues: parsed.error.issues });
+		res
+			.status(400)
+			.json({ error: "Invalid body", issues: parsed.error.issues });
 		return;
 	}
 	const { blockIds, force } = parsed.data;
@@ -104,7 +122,9 @@ router.post("/", async (req, res) => {
 		return;
 	}
 
-	const blockById = new Map((existingBlocks ?? []).map((b) => [b.id as string, b]));
+	const blockById = new Map(
+		(existingBlocks ?? []).map((b) => [b.id as string, b]),
+	);
 	// Fixed per H3 resolution, not per-cell — computed once for the whole request.
 	const circumradiusMeters = getHexagonEdgeLengthAvg(H3_RESOLUTION, "m");
 
@@ -120,24 +140,45 @@ router.post("/", async (req, res) => {
 
 			if (!staleness.stale && !force) {
 				console.log(`[PREVIEW] block ${blockId}: skipped (fresh)`);
-				return { blockId, skipped: true, survivors: [], rejects: [], costEstimate: 0 };
+				return {
+					blockId,
+					skipped: true,
+					survivors: [],
+					rejects: [],
+					costEstimate: 0,
+				};
 			}
 
 			const [lat, lng] = cellToLatLng(blockId);
-			const candidates = await fetchNearbyRestaurants(lat, lng, circumradiusMeters);
+			const candidates = await fetchNearbyRestaurants(
+				lat,
+				lng,
+				circumradiusMeters,
+			);
 
 			// Exact hex-membership — Nearby Search's circular radius over-fetches
 			// slightly past the hex's edges/corners.
 			const inHex = candidates.filter(
-				(c) => latLngToCell(c.geometry.location.lat, c.geometry.location.lng, H3_RESOLUTION) === blockId,
+				(c) =>
+					latLngToCell(
+						c.geometry.location.lat,
+						c.geometry.location.lng,
+						H3_RESOLUTION,
+					) === blockId,
 			);
 
 			const placeIds = inHex.map((c) => c.place_id);
 			const { data: existingLeads } = placeIds.length
-				? await supabase.from("leads").select("place_id, pipeline_stage, researched_at").in("place_id", placeIds)
+				? await supabase
+						.from("leads")
+						.select("place_id, pipeline_stage, researched_at")
+						.in("place_id", placeIds)
 				: { data: [] as never[] };
 			const leadByPlaceId = new Map(
-				(existingLeads ?? []).map((l: any) => [l.place_id as string, l as ExistingLeadInfo]),
+				(existingLeads ?? []).map((l: any) => [
+					l.place_id as string,
+					l as ExistingLeadInfo,
+				]),
 			);
 
 			const survivors: PreviewSurvivor[] = [];
@@ -154,7 +195,10 @@ router.post("/", async (req, res) => {
 					types: candidate.types,
 					business_status: candidate.business_status,
 				};
-				const result = classifyCandidate({ place, existingLead: leadByPlaceId.get(candidate.place_id) ?? null });
+				const result = classifyCandidate({
+					place,
+					existingLead: leadByPlaceId.get(candidate.place_id) ?? null,
+				});
 
 				if (result.verdict === "reject") {
 					rejects.push({
