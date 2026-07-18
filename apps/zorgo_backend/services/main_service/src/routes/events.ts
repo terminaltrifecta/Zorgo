@@ -12,7 +12,13 @@ import { cached } from "../../lib/cache";
 import { extractOrderId } from "./extractOrderId";
 
 const connection = { url: process.env.REDIS_URL! };
-export const eventsQueue = new Queue("events", { connection });
+export const eventsQueue = new Queue("events", {
+	connection,
+	defaultJobOptions: {
+		removeOnComplete: { age: 3600 },
+		removeOnFail: { age: 86400 },
+	},
+});
 
 function validateSource(auth: AuthContext, source: z.infer<typeof SourceSchema>): boolean {
 	// ponytail: expand when zorgo_site/developer_dashboard become distinct auth types
