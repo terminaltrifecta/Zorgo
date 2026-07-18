@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import type { StripeElementsOptions } from "@stripe/stripe-js";
 import {
 	CartStore,
@@ -18,7 +17,6 @@ import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
 } from "../utils/priceUtils";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../constants";
 import {
 	Platforms,
 	type Category,
@@ -41,23 +39,58 @@ import {
 	type CustomizationOption,
 	type CustomizationRule,
 } from "../interfaces";
-import { ensureZorgoStarted } from "../../../next/src/internal/boot";
-
 export { Platforms };
 
-// todo: condense useCanvasGestures and useKDSOrders into this file
+import { parseUtmParams, getOrCreateSessionId, flushWithKeepalive } from "../utils/trackingUtils";
 
-//todo: look at how to tie pos/kds/auth into these useZorgoBoot (these hooks use a /auth route per useZorgoBoot)
+/*
+TODO LIST:
+
+- condense useCanvasGestures and useKDSOrders into this file
+- give react native apps a more graceful boot mechanism like next
+- move ruleOptionDefs to menu utils
+- eliminate useCateringConfig and delete references to catering bullshit in the cart store
+(next pass at zorgo/next will include catering mechanisms)
+- bring useCustomer to a point where it can
+1. auto hydrate customer based on anon id
+2. fetch recs asap
+3. embed tracking
+4. embed other options idk
+
+*/
 
 
-// every public hook calls this so the first one mounted anywhere boots the SDK
+
+/*
+for how different apps will handle their own booting flow
+pos kiosk kds, for example, still use providers and wont need to
+register anything in setZorgoBoot
+
+next apps rely on a new pattern that has no provider (see Zorgo/packages/next/src/index.ts)
+and inject store mounting logic into the boot function
+*/
+let bootFn: () => Promise<void> = () => Promise.resolve();
+export function setZorgoBoot(fn: () => Promise<void>) {
+	bootFn = fn;
+}
+
 function useZorgoBoot() {
 	useEffect(() => {
-		ensureZorgoStarted().catch(console.error);
+		bootFn().catch(console.error);
 	}, []);
 }
 
 
+// useTracking relies on usePathname which is a next dependency
+// being that this file should be as universal as possible, actual hook is
+// injected in Zorgo/packages/next/src/index.ts
+let usePathnameImpl: () => string = () => typeof window === "undefined" ? "/" : window.location.pathname;
+export function setZorgoPathnameHook(fn: () => string) {
+	usePathnameImpl = fn;
+}
+
+
+// completely tested + working
 export function useCart() {
 	useZorgoBoot();
 
@@ -108,6 +141,7 @@ export function useCart() {
 }
 
 // location setting and stuff
+// completely tested + working
 export function useLocation(options?: { promptLocationSelection?: boolean }) {
 	useZorgoBoot();
 
@@ -161,6 +195,8 @@ export function useLocation(options?: { promptLocationSelection?: boolean }) {
  * @example
  * const { items, categories } = useMenu();
  */
+
+// completely tested + working
 export function useMenu() {
 	useZorgoBoot();
 
@@ -187,9 +223,8 @@ export function useMenu() {
 	};
 }
 
-// flatten component and item selections into a single list 
-
-// todo: move to menu utils
+// flattens component and item selections into a single list 
+// see todo list
 function ruleOptionDefs(rule: Rule) {
 	return [
 		...(rule.components ?? []).map((c: RuleComponent) => ({
@@ -436,6 +471,7 @@ export function useItemCustomization(
 	};
 }
 
+// completely tested + working
 export function usePromotions() {
 	useZorgoBoot();
 
@@ -625,54 +661,7 @@ export function usePromotions() {
 	};
 }
 
-
-// todo: get rid of this shit and bake it into build time
-export function useCateringConfig() {
-	useZorgoBoot();
-
-	const catering = MenuStore((state) => state.franchiseCateringConfig);
-	const delivery = MenuStore((state) => state.franchiseDeliveryConfig);
-
-	return {
-		minimum_notice_hours: catering.minimum_notice_hours,
-		minimum_people_required: catering.minimum_people_required,
-		minimum_price: catering.minimum_price,
-		does_cater: catering.does_cater,
-
-		does_deliver: delivery.does_deliver,
-		delivery_fee_cents: delivery.delivery_fee_cents,
-		max_delivery_radius_miles: delivery.max_delivery_radius_miles,
-		cents_per_mile: delivery.cents_per_mile,
-	};
-}
-
-
-// recommendations, fetch on demand
-export function useRecommendations() {
-	useZorgoBoot();
-
-	const recommendations: RecommendationResult[] = RecommendationStore(
-		(s) => s.recommendations,
-	);
-	const isLoading = RecommendationStore((s) => s.isLoading);
-	const error = RecommendationStore((s) => s.error);
-	const strategy = RecommendationStore((s) => s.strategy);
-	const lastFetchedAt = RecommendationStore((s) => s.lastFetchedAt);
-
-	return {
-		recommendations,
-		isLoading,
-		error,
-		strategy,
-		lastFetchedAt,
-		refresh: (request: RecommendationRequest) =>
-			RecommendationStore.getState().fetchRecommendations(request),
-		setStrategy: (s: RecommendationStrategy) =>
-			RecommendationStore.getState().setStrategy(s),
-		clear: () => RecommendationStore.getState().clear(),
-	};
-}
-
+// completely tested + working
 export function usePayment() {
 	useZorgoBoot();
 
@@ -741,63 +730,57 @@ export function usePayment() {
 	};
 }
 
-// ---------------------------------------------------------------------------
-// tracking
 
-function getOrCreateSessionId(): string {
-	const make = () => `ses_${crypto.randomUUID()}`;
-	if (typeof sessionStorage === "undefined") return make();
-	const key = "zorgo_session_id";
-	let id = sessionStorage.getItem(key);
-	if (!id) {
-		id = make();
-		sessionStorage.setItem(key, id);
-	}
-	return id;
+// see todo list
+export function useCateringConfig() {
+	useZorgoBoot();
+
+	const catering = MenuStore((state) => state.franchiseCateringConfig);
+	const delivery = MenuStore((state) => state.franchiseDeliveryConfig);
+
+	return {
+		minimum_notice_hours: catering.minimum_notice_hours,
+		minimum_people_required: catering.minimum_people_required,
+		minimum_price: catering.minimum_price,
+		does_cater: catering.does_cater,
+
+		does_deliver: delivery.does_deliver,
+		delivery_fee_cents: delivery.delivery_fee_cents,
+		max_delivery_radius_miles: delivery.max_delivery_radius_miles,
+		cents_per_mile: delivery.cents_per_mile,
+	};
 }
 
-function parseUtmParams(search: string | null) {
-	if (!search) return undefined;
-	const params = new URLSearchParams(search);
-	const source = params.get("utm_source") || undefined;
-	const medium = params.get("utm_medium") || undefined;
-	const campaign = params.get("utm_campaign") || undefined;
-	if (!source && !medium && !campaign) return undefined;
-	return { source, medium, campaign };
+
+// recommendations, fetch on demand
+export function useRecommendations() {
+	useZorgoBoot();
+
+	const recommendations: RecommendationResult[] = RecommendationStore(
+		(s) => s.recommendations,
+	);
+	const isLoading = RecommendationStore((s) => s.isLoading);
+	const error = RecommendationStore((s) => s.error);
+	const strategy = RecommendationStore((s) => s.strategy);
+	const lastFetchedAt = RecommendationStore((s) => s.lastFetchedAt);
+
+	return {
+		recommendations,
+		isLoading,
+		error,
+		strategy,
+		lastFetchedAt,
+		refresh: (request: RecommendationRequest) =>
+			RecommendationStore.getState().fetchRecommendations(request),
+		setStrategy: (s: RecommendationStrategy) =>
+			RecommendationStore.getState().setStrategy(s),
+		clear: () => RecommendationStore.getState().clear(),
+	};
 }
 
-/**
- * Final queue flush using fetch with keepalive: true so it survives page
- * close. Constructs the Supabase REST URL manually.
- */
-function flushWithKeepalive() {
-	const { trackingQueue } = LogStore.getState();
-	if (trackingQueue.length === 0) return;
 
-	const batch = [...trackingQueue];
-	LogStore.setState({ trackingQueue: [] });
 
-	try {
-		// unload path stays on raw fetch because we need keepalive: true
-		fetch(`${SUPABASE_URL}/rest/v1/interactions`, {
-			method: "POST",
-			keepalive: true,
-			headers: {
-				"Content-Type": "application/json",
-				apikey: SUPABASE_ANON_KEY,
-				Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-			},
-			body: JSON.stringify(batch),
-		});
-	} catch {
-		LogStore.setState((state) => ({
-			trackingQueue: [...batch, ...state.trackingQueue],
-		}));
-	}
-}
 
-// ponytail: single-owner guard — first mounted useTracking instance drives
-// telemetry, extra mounts are no-ops, so useCustomer can embed it safely
 let trackingOwner: symbol | null = null;
 
 /**
@@ -805,14 +788,16 @@ let trackingOwner: symbol | null = null;
  * queue management. Safe to mount multiple times — only the first mounted
  * instance tracks. All tracking is gated on cookie consent.
  */
-export function useTracking() {
+
+// private heavy function. usage embedded in useCustomer
+function useTracking() {
 	useZorgoBoot();
 
 	const consentGiven = WebsiteCoreStore((s) => s.consentGiven);
 	const anonymousId = WebsiteCoreStore((s) => s.anonymousId);
 	const config = WebsiteCoreStore((s) => s.config);
 	const locationStoreFranchiseId = LocationStore((s) => s.franchiseId);
-	const pathname = usePathname();
+	const pathname = usePathnameImpl();
 
 	const idRef = useRef<symbol | null>(null);
 	if (!idRef.current) idRef.current = Symbol("zorgo-tracking");
@@ -830,6 +815,8 @@ export function useTracking() {
 			: parseUtmParams(window.location.search),
 	);
 
+
+	// set owner to self
 	useEffect(() => {
 		if (trackingOwner === null) {
 			trackingOwner = idRef.current;
@@ -843,6 +830,8 @@ export function useTracking() {
 	}, []);
 
 	useEffect(() => {
+
+		// return on no consent or no owner
 		if (!isOwner) return;
 		if (!consentGiven) {
 			sessionTrackedRef.current = false;
@@ -850,12 +839,17 @@ export function useTracking() {
 		}
 
 		const sessionId = getOrCreateSessionId();
+
+		// get referral source from url params
 		const referrer =
 			typeof document !== "undefined"
 				? document.referrer || undefined
 				: undefined;
 
+		// determine if this is necessary
 		const franchiseId = config.franchiseId ?? locationStoreFranchiseId;
+
+		// set signature
 		LogStore.getState().setSignature({
 			project_id: Platforms.Website,
 			anonymous_id: anonymousId || undefined,
@@ -948,7 +942,8 @@ export function useTracking() {
 	}, [pathname, consentGiven, isOwner]);
 }
 
-// customer + consent + tracking
+
+// see todo list
 export function useCustomer() {
 	useZorgoBoot();
 	useTracking();
@@ -962,18 +957,13 @@ export function useCustomer() {
 
 	return {
 		customer,
-		setCustomer,
 		consentGiven,
+		setCustomer,
 		consentAnswered,
 		setConsent: WebsiteCoreStore.getState().setConsent,
 		anonymousId,
 	};
 }
-
-// ---------------------------------------------------------------------------
-// item customization
-
-
 
 
 

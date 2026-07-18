@@ -76,6 +76,9 @@ export default function generateGlobalsCss(_opts: ScaffoldOptions): string {
 
 	return `@import url("https://fonts.googleapis.com/css2?family=${fontFamilyParam}:wght@400;700&display=swap");
 @import "tailwindcss";
+/* Tailwind v4 skips node_modules; @zorgo/next ships un-obfuscated components so
+   their class names are scannable here. */
+@source "../node_modules/@zorgo/next/dist/components.mjs";
 
 :root {
   --background: ${branding.backgroundBase};

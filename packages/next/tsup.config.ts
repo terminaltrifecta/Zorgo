@@ -3,12 +3,16 @@ import type { Plugin } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 
-// The @zorgo sources we bundle (noExternal below) use the "@shared/*" path alias
-// defined in packages/zorgo/tsconfig.json. esbuild only reads this package's
-// tsconfig, so it can't resolve those imports on its own — this plugin replays
-// that alias so the referenced code gets bundled inline.
+// tsup compiles our TypeScript source into the shippable `dist/` folder (plain
+// JS + type definitions). The config below defines three separate bundles:
+// `index` (the browser SDK), `components` (UI), and `cli` (the scaffolding tool).
+
+// Absolute path to the shared @zorgo code. Used by resolveShared() below.
 const zorgoUniversal = path.resolve(__dirname, "../zorgo/universal");
 
+// Turns a "@shared/..." import into a real file path on disk. The shared @zorgo
+// code imports things via that alias, but esbuild doesn't know the alias, so we
+// find the matching .ts/.tsx file ourselves.
 const resolveShared = (subpath: string): string => {
 	const base =
 		subpath === "" ? path.join(zorgoUniversal, "index") : path.join(zorgoUniversal, subpath);
@@ -24,6 +28,8 @@ const resolveShared = (subpath: string): string => {
 	return match;
 };
 
+// Teaches esbuild to follow "@shared/..." imports (using resolveShared above)
+// while it bundles the shared @zorgo code. Without it, those imports fail.
 const sharedAliasPlugin: Plugin = {
 	name: "zorgo-shared-alias",
 	setup(build) {
@@ -33,21 +39,34 @@ const sharedAliasPlugin: Plugin = {
 	},
 };
 
-// index (browser-facing client SDK) and cli (Node-only scaffolding tool) are built
-// separately so cli's node shims (__dirname via fileURLToPath) never leak into the
-// client bundle — a shared build previously let cli's fileURLToPath call reach
-// index.mjs and crash in the browser, where Node's "url" module isn't available
+// Used only for the `components` bundle. Instead of copying @zorgo code (stores,
+// logic) into that file, it redirects every "@zorgo/..." import to the package's
+// own entry, "@zorgo/next". At runtime those imports resolve to the obfuscated
+// `index` bundle — so the components file stays free of any sensitive code.
+const zorgoToSelfPlugin: Plugin = {
+	name: "zorgo-to-self",
+	setup(build) {
+		build.onResolve({ filter: /^@zorgo(\/|$)/ }, () => ({
+			path: "@zorgo/next",
+			external: true,
+		}));
+	},
+};
+
 export default defineConfig([
 	{
+		// The browser SDK: hooks, stores, and Form. `noExternal` inlines the shared
+		// @zorgo code so consumers get one self-contained file.
 		entry: { index: "src/index.ts" },
 		format: ["cjs", "esm"],
 		dts: true,
 		noExternal: ["@zorgo"],
-		// zustand ships real CJS files that `require("react")` internally; bundling
-		// them makes esbuild preserve that as a runtime require (since react stays
-		// external), which Turbopack can't statically resolve in the client bundle
-		// ("dynamic usage of require is not supported"). Keeping zustand external
-		// lets the consumer's own bundler resolve it normally, like react itself.
+		// Marks the bundle as a client component. Merging files drops the per-file
+		// "use client" lines, so we add one back. (The publish build re-adds it
+		// after obfuscation too, in scripts/obfuscate.ts.)
+		banner: { js: '"use client";' },
+		// React/Next/zustand come from the consumer's app — leave them out so their
+		// bundler resolves them. (Bundling zustand also breaks Turbopack.)
 		external: ["react", "react-dom", "next", "zustand"],
 		clean: true,
 		sourcemap: true,
@@ -55,6 +74,22 @@ export default defineConfig([
 		esbuildPlugins: [sharedAliasPlugin],
 	},
 	{
+		// The UI components. Shipped un-obfuscated so the consumer's Tailwind can
+		// read the class names inside (Tailwind can't see obfuscated/base64 strings).
+		// scripts/obfuscate.ts deliberately skips this file; zorgoToSelfPlugin keeps
+		// stores/logic out of it.
+		entry: { components: "src/components/index.ts" },
+		format: ["cjs", "esm"],
+		dts: true,
+		banner: { js: '"use client";' },
+		external: ["react", "react-dom", "next", "zustand"],
+		sourcemap: true,
+		esbuildPlugins: [zorgoToSelfPlugin],
+	},
+	{
+		// The scaffolding CLI — a Node tool, built separately from the browser SDK
+		// so its Node-only code (e.g. __dirname shims) never leaks into the client
+		// bundle and crashes in the browser. publicDir copies the scaffold templates.
 		entry: { cli: "src/cli.ts" },
 		format: ["cjs", "esm"],
 		dts: true,
