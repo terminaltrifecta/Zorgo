@@ -8,7 +8,6 @@ import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
 import invokeRoutes from "./routes/invoke";
-import previewRoutes from "./routes/preview";
 import { healthRouter } from "./health";
 import { startRequestWorker } from "./workers/requestWorker";
 
@@ -26,14 +25,13 @@ app.get("/", (_req, res) => {
 	res.json({
 		message: "Zorgo Backend API - Agent Service",
 		version: "1.0.0",
-		endpoints: ["/health", "/alerts", "/alerts/:id/respond", "/preview"],
+		endpoints: ["/health", "/alerts", "/alerts/:id/respond", "/invoke/:skillId", "/internal"],
 	});
 });
 
 app.use("/alerts", alertRoutes);
 app.use("/internal", internalRoutes);
 app.use("/invoke", invokeRoutes);
-app.use("/preview", previewRoutes);
 
 app.use((_req, res) => {
 	res.status(404).json({

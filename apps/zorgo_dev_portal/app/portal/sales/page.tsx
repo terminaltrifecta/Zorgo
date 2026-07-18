@@ -161,7 +161,7 @@ export default function SalesPage() {
                 for (const id of ids) {
                     const lead = SalesStore.getState().leads[id];
                     if (lead) {
-                        await SalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address);
+                        await SalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address, lead.lat, lead.lng);
                         ToastStore.getState().add(`Re-running research for ${lead.name}`, "We'll notify you when it's done.");
                     }
                 }
@@ -182,10 +182,10 @@ export default function SalesPage() {
 
     const handleResearch = useCallback(async () => {
         if (!selectedPlace) return;
-        const { name, placeId, address } = selectedPlace;
+        const { name, place_id, address, lat, lng } = selectedPlace;
         setSelectedPlace(null);
         setResetKey((k) => k + 1);
-        await SalesStore.getState().queueResearch(placeId, name, address);
+        await SalesStore.getState().queueResearch(place_id, name, address ?? "", lat, lng);
         ToastStore.getState().add(`Research for ${name} has begun`, "We'll notify you when it's done.");
     }, [selectedPlace]);
 

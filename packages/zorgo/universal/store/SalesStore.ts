@@ -24,7 +24,7 @@ interface SalesState {
 	// just add state to keep in sync with map panning/zooming.
 	blocks: Record<string, SalesBlock>;  // keyed by block.id (H3 cell string)
 
-	queueResearch: (place_id: string, name: string, address: string) => Promise<string>;
+	queueResearch: (place_id: string, name: string, address: string, lat?: number | null, lng?: number | null) => Promise<string>;
 	updateLead: (id: string, patch: Partial<Lead>) => Promise<void>;
 	deleteLeads: (ids: string[]) => Promise<void>;
 	initialize: (page?: number) => Promise<void>;
@@ -48,7 +48,7 @@ const SalesStore = create<SalesState>()(
 			error: {},
 			recordsLoading: false,
 
-			queueResearch: async (place_id, name, address) => {
+			queueResearch: async (place_id, name, address, lat, lng) => {
 				set((state) => {
 					state.loading[place_id] = true;
 					state.error[place_id] = null;
@@ -62,7 +62,7 @@ const SalesStore = create<SalesState>()(
 							"Content-Type": "application/json",
 							...(token && { Authorization: `Bearer ${token}` }),
 						},
-						body: JSON.stringify({ place_id, name, address }),
+						body: JSON.stringify({ targets: [{ place_id, name, address, lat: lat ?? undefined, lng: lng ?? undefined }] }),
 					});
 
 					if (!res.ok) {
@@ -70,7 +70,8 @@ const SalesStore = create<SalesState>()(
 						throw new Error(body?.error || `HTTP ${res.status}`);
 					}
 
-					const { leadId } = await res.json();
+					const { leadIds } = await res.json();
+					const [leadId] = leadIds;
 
 					set((state) => {
 						// Optimistically stub the lead so the UI shows queued state immediately.
@@ -90,8 +91,8 @@ const SalesStore = create<SalesState>()(
 								created_at: new Date().toISOString(),
 								// Optimistic stub only — the real batch_id (gateway x-request-id)
 								// and any map fields arrive via the realtime UPDATE above.
-								lat: null,
-								lng: null,
+								lat: lat ?? null,
+								lng: lng ?? null,
 								block_id: null,
 								batch_id: '',
 								franchise_id: null,

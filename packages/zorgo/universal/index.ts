@@ -29,6 +29,7 @@ export * from "./store";
 // Utils
 // =================================================================
 export * from "./utils";
+export * from "./lib";
 
 // =================================================================
 // Zod Schemas (Database validation layers)

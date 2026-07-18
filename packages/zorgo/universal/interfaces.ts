@@ -63,6 +63,19 @@ export interface Location {
 	sunday_close?: string;
 }
 
+export interface Place {
+	place_id: string;
+	name: string;
+	lat: number;
+	lng: number;
+	address?: string;
+	user_ratings_total?: number;
+	category?: string;
+	types?: string[];
+	business_status?: "OPERATIONAL" | "CLOSED_TEMPORARILY" | "CLOSED_PERMANENTLY";
+	block_id?: string | null;
+}
+
 /** Row from `public.location_closures` (per-day overrides). */
 export interface LocationClosure {
 	id: number;

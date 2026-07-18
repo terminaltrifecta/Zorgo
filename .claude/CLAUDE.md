@@ -122,6 +122,8 @@ Turborepo monorepo managed with pnpm. See root `package.json` for all dev/build/
 
 The `docs/` directory is the intended home for feature-level documentation (it is currently incomplete). Going forward, each significant feature should be documented there. When exploring an unfamiliar feature area, check `docs/` first — then fall back to reading the code.
 
+- Do not include any comments unless they are necessary to clear up confusion about non-obvious logic (i.e., no comments responding to the user about the task at hand)
+
 ## Database
 
 We use Supabase PostgreSQL. Migrations live in `supabase/migrations/` but we apply them manually via the Supabase website. Row-level security (RLS) is enforced across most tables.

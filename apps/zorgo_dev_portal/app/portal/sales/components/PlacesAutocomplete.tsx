@@ -2,13 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { importLibrary } from "@googlemaps/js-api-loader";
+import type { Place } from "@zorgo";
 import { initializeMaps, getCurrentPosition } from "@/lib/googleMaps";
 
-export type PlaceSelection = {
-    placeId: string;
-    name: string;
-    address: string;
-};
+export type PlaceSelection = Place;
 
 export function PlacesAutocomplete({
     onSelect,
@@ -57,11 +54,13 @@ export function PlacesAutocomplete({
             element.addEventListener("gmp-select", async (event: Event) => {
                 const e = event as CustomEvent & { placePrediction: google.maps.places.PlacePrediction };
                 const place = e.placePrediction.toPlace();
-                await place.fetchFields({ fields: ["id", "displayName", "formattedAddress"] });
+                await place.fetchFields({ fields: ["id", "displayName", "formattedAddress", "location"] });
                 onSelectRef.current({
-                    placeId: place.id ?? "",
+                    place_id: place.id ?? "",
                     name: place.displayName ?? "",
                     address: place.formattedAddress ?? "",
+                    lat: place.location?.lat() ?? 0,
+                    lng: place.location?.lng() ?? 0,
                 });
             });
         });

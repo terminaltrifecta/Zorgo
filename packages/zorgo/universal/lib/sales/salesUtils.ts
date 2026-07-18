@@ -247,10 +247,9 @@ export type SalesBlock = {
 	batch_id: string;
 };
 
-// Current version of the reject-filter logic (apps/zorgo_backend/services/agent_service/
-// src/skills/blockResearch/filterCriteria.ts, ZOR-355). Bump this whenever that filter's
-// logic changes so previously-scanned blocks are recognized as criteria-stale and
-// eligible for re-research under the new rules.
+// Current version of the reject-filter logic (./filterCriteria.ts, ZOR-355). Bump
+// this whenever that filter's logic changes so previously-scanned blocks are
+// recognized as criteria-stale and eligible for re-research under the new rules.
 export const REJECT_FILTER_VERSION = 1;
 
 // A block (or an individual lead's prior research) is calendar-stale once it's old
