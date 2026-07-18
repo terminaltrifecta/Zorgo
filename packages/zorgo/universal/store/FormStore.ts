@@ -1,4 +1,5 @@
 // universal/store/FormStore.ts
+"use client"
 
 import { createStore } from "zustand"
 import { devtools } from "zustand/middleware"

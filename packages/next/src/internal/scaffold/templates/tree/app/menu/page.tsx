@@ -1,5 +1,9 @@
 "use client";
-import { useMenu, GridMenu, type GridMenuItemClasses } from "@zorgo/next";
+import { useMenu } from "@zorgo/next";
+import {
+	GridMenu,
+	type GridMenuItemClasses,
+} from "@zorgo/next/components";
 
 export default function MenuPage() {
     const { items, categories } = useMenu();

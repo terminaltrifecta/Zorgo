@@ -1,3 +1,0 @@
-/* Tell consumer Tailwind builds to scan premade components for utility classes.
- * Paths are relative to this file (published at dist/styles.css). */
-@source "./premades";

@@ -3,17 +3,15 @@
 	"version": "0.2.0",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",
-	"sideEffects": [
-		"**/*.css"
-	],
+	"sideEffects": ["./dist/index.mjs", "./dist/index.js", "./dist/components.mjs", "./dist/components.js", "./src/index.ts"],
 	"files": [
 		"dist"
 	],
 	"scripts": {
-		"build": "tsup && tsx scripts/copy-styles.ts && tsx scripts/obfuscate.ts",
+		"build": "tsup && tsx scripts/obfuscate.ts",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
-		"generate:test": "tsup && tsx scripts/copy-styles.ts && tsx --env-file=.env scripts/test-scaffold.ts",
+		"generate:test": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",
 		"env:init": "tsx scripts/init-env.ts"
 	},
 	"publishConfig": {
@@ -28,12 +26,16 @@
 				"require": "./dist/index.js",
 				"types": "./dist/index.d.ts"
 			},
+			"./components": {
+				"import": "./dist/components.mjs",
+				"require": "./dist/components.js",
+				"types": "./dist/components.d.ts"
+			},
 			"./cli": {
 				"import": "./dist/cli.mjs",
 				"require": "./dist/cli.js",
 				"types": "./dist/cli.d.ts"
 			},
-			"./styles.css": "./dist/styles.css",
 			"./package.json": "./package.json"
 		}
 	},
@@ -62,12 +64,16 @@
 			"import": "./dist/index.mjs",
 			"require": "./dist/index.js"
 		},
+		"./components": {
+			"types": "./dist/components.d.ts",
+			"import": "./dist/components.mjs",
+			"require": "./dist/components.js"
+		},
 		"./cli": {
 			"types": "./dist/cli.d.ts",
 			"import": "./dist/cli.mjs",
 			"require": "./dist/cli.js"
 		},
-		"./styles.css": "./dist/styles.css",
 		"./package.json": "./package.json"
 	},
 	"dependencies": {

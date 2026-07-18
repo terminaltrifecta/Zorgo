@@ -1,6 +1,6 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
-import { ItemCustomizationForm } from "@zorgo/next";
+import { ItemCustomizationForm } from "@zorgo/next/components";
 
 export default function ItemPage() {
     const { id } = useParams<{ id: string }>();

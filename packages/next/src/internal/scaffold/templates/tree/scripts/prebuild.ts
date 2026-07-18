@@ -54,9 +54,9 @@ function parseHexRgb(
     const full =
         hex.length === 3
             ? hex
-                  .split("")
-                  .map((c) => c + c)
-                  .join("")
+                .split("")
+                .map((c) => c + c)
+                .join("")
             : hex;
     if (full.length !== 6 || Number.isNaN(Number.parseInt(full, 16))) {
         return null;
@@ -220,9 +220,12 @@ function buildGlobalsCss(branding: typeof HARDCODED_BRANDING): string {
         branding.backgroundBase,
     );
 
-    return `@import url("https://fonts.googleapis.com/css2?family=${fontFamilyParam}:wght@400;700&display=swap");
+    return `
+@import url("https://fonts.googleapis.com/css2?family=${fontFamilyParam}:wght@400;700&display=swap");
 @import "tailwindcss";
-@import "@zorgo/next/styles.css";
+/* Tailwind v4 skips node_modules; @zorgo/next ships un-obfuscated components so
+   their class names are scannable here. */
+@source "../node_modules/@zorgo/next/dist/components.mjs";
 
 :root {
   --background: ${branding.backgroundBase};

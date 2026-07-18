@@ -99,7 +99,7 @@ export function mergeItemCustomizationFormItemClasses(
     };
 }
 
-export default function ItemCustomizationForm({
+export function ItemCustomizationForm({
     baseItemId,
     seed,
     editIndex,

@@ -1,10 +1,11 @@
 import type { ScaffoldOptions } from "../../../types";
 
 export default function generateLayout(opts: ScaffoldOptions): string {
-    return `
+	return `
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Header, Footer } from "./components";
+import { CookieConsent } from "@zorgo/next/components";
 export const metadata: Metadata = {
 	title: "test-app",
 };
@@ -23,6 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 					{children}
 				</main>
 				<Footer />
+				<CookieConsent />
 			</body>
 		</html>
 	)}
