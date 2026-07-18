@@ -1,6 +1,6 @@
 import { differenceInCalendarDays } from "date-fns";
 import { z } from "zod";
-import { Platforms } from "../interfaces";
+import { Platforms } from "../../interfaces";
 
 // ─── Base Tip ─────────────────────────────────────────────────────────────────
 export const BaseTipSchema = z.object({

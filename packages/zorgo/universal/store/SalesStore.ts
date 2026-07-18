@@ -4,7 +4,7 @@ import { immer } from "zustand/middleware/immer";
 import { apiFetch, getToken } from "../utils/api";
 import { supabase } from "../utils/supabase";
 import { API_BASE_URL } from "../constants";
-import type { Lead, SalesBlock } from "../utils/salesUtils";
+import type { Lead, SalesBlock } from "../lib/sales/salesUtils";
 
 const PAGE_SIZE = 50;
 

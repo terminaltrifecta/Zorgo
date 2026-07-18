@@ -9,7 +9,7 @@ A restaurant prospect, one row in `public.leads`. Identified by Google Place ID.
 _Avoid_: Prospect, restaurant (when referring to the DB record specifically)
 
 **Block**:
-A fixed ~0.28 sq mi hexagonal area of the map, identified by its H3 (resolution 8) cell ID — see [ADR-0001](../adr/0001-h3-for-sales-blocks.md). A block only gets a database row once it's been queued for research; the ID itself is a pure function of any lat/lng inside it, so "which block is this point in" never requires a lookup.
+A fixed ~0.28 sq mi hexagonal area of the map, identified by its H3 (resolution 8) cell ID — see [ADR-0001](../adr/0001-h3-for-sales-blocks.md). A block only gets a database row once it's been queued for research; the ID itself is a pure function of any lat/lng inside it, so "which block is this point in" never requires a lookup. Rendered on `HexGridMap.tsx` via a deck.gl WebGL overlay on top of Google Maps, not native `Polygon` objects — see [ADR-0008](../adr/0008-deckgl-overlay-for-map-rendering.md) for why, and for the visual-encoding/interaction capabilities (density shading, heatmaps, animated/time-scrubbed layers, zoom-dependent hex aggregation) that buys before building Phase 4/5 map UI.
 _Avoid_: Cell (the H3 term, used only in code talking to `h3-js` directly), Tile, Area
 
 **Batch**:

@@ -35,9 +35,10 @@
 - **STOP — review**
 
 ## Phase 3b — `@zorgo/backend/sales` + `@zorgo/backend/maps`
-- [ ] `sales/research.ts` — ported from `eligibilityResearch/skill.ts`
-- [ ] `sales/filterCriteria.ts` — relocated from `universal/lib/sales/` (backend-only caller, was misplaced)
-- [ ] `maps/googlePlaces.ts` (backend) — `getPlaceDetails`, `fetchNearbyRestaurants`
+- [x] `maps/googlePlaces.ts` (backend) — `getPlaceDetails`, `fetchNearbyRestaurants`. Plain `fetch`, no heavy deps — genuinely shared (main_service preview route + the research worker), stays in `@zorgo/backend`.
+- [x] `sales/filterCriteria.ts` — relocated from `universal/lib/sales/` (backend-only caller, was misplaced). Narrowed `classifyCandidate`'s input to `Pick<Place, "place_id"|"name"|"types"|"business_status">` instead of a full `Place` or a duplicate type — reuses the canonical type without forcing fake lat/lng into callers/tests. Test relocated alongside, 15/15 passing.
+- [x] **Deviation from the original plan**: `research.ts` does NOT live in `@zorgo/backend/sales/`. It needs `ai` + `@ai-sdk/google` (the two-pass Gemini call), and Gio flagged that adding those to the shared `@zorgo` package.json would bundle AI SDKs into every frontend/RN app that depends on `@zorgo` (POS, kiosk, dev portal), not just the one backend worker that uses them. Matches existing precedent: `resend` is never imported inside `packages/zorgo/backend/`, it stays service-local (agent_service, background_workers, main_service each declare their own). `research.ts` moves to `background_workers/src/sales/research.ts` instead — service-local, deps declared only in `background_workers/package.json`.
+- **Also fixed** (blocking, not part of this plan but discovered along the way): Gio's in-progress `utils/` → `lib/` reorg had left `universal/utils/index.ts` re-exporting a deleted `./salesUtils`, `lib/sales/salesUtils.ts` importing `../interfaces` with the wrong relative depth post-move, and `SalesStore.ts` still pointing at the old `utils/salesUtils` path — all three broke the entire `@zorgo/universal` import graph. Fixed at Gio's request; not logged as tech debt since it was mid-edit, not shipped debt.
 - **STOP — review**
 
 ## Job payload contract (write down before 3c starts — this is what lets main_service and background_workers subagents run without talking to each other)

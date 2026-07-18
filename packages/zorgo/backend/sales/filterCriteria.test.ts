@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { classifyCandidate, type NearbySearchCandidate } from "./filterCriteria";
+import type { Place } from "@zorgo/universal";
+import { classifyCandidate, type ClassifyCandidateInput } from "./filterCriteria";
 
-function basePlace(overrides: Partial<NearbySearchCandidate> = {}): NearbySearchCandidate {
+type CandidatePlace = ClassifyCandidateInput["place"];
+
+function basePlace(overrides: Partial<CandidatePlace> = {}): CandidatePlace {
 	return {
 		place_id: "place-1",
 		name: "Amigos Street Tacos",

@@ -1,5 +1,5 @@
 import { differenceInCalendarDays } from "date-fns";
-import { CALENDAR_STALE_DAYS } from "./salesUtils";
+import { CALENDAR_STALE_DAYS, type Lead, type Place } from "@zorgo/universal";
 
 // Reject filter (ZOR-355) — cheap local classification for block-batch preview,
 // run against every candidate a Nearby Search block scan turns up before any
@@ -22,23 +22,10 @@ export interface ClassificationResult {
 	reason?: string;
 }
 
-/** Subset of a Google Places Nearby Search result this filter reads. */
-export interface NearbySearchCandidate {
-	place_id: string;
-	name: string;
-	types?: string[];
-	business_status?: "OPERATIONAL" | "CLOSED_TEMPORARILY" | "CLOSED_PERMANENTLY";
-}
-
-export interface ExistingLeadInfo {
-	pipeline_stage: string | null;
-	researched_at: string | null;
-}
-
 export interface ClassifyCandidateInput {
-	place: NearbySearchCandidate;
+	place: Pick<Place, "place_id" | "name" | "types" | "business_status">;
 	website?: string | null;
-	existingLead?: ExistingLeadInfo | null;
+	existingLead?: Pick<Lead, "pipeline_stage" | "researched_at"> | null;
 	now?: Date;
 }
 
@@ -138,7 +125,7 @@ function isCoffeeShop(types: readonly string[] | undefined): boolean {
 	return types.some((type) => COFFEE_SHOP_TYPES.includes(type));
 }
 
-function isClosed(status: NearbySearchCandidate["business_status"]): boolean {
+function isClosed(status: Place["business_status"]): boolean {
 	return status === "CLOSED_TEMPORARILY" || status === "CLOSED_PERMANENTLY";
 }
 
