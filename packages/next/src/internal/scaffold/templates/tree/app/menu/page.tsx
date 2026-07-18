@@ -1,10 +1,19 @@
 "use client";
 import Link from "next/link";
-import { useMenu, type MenuItem } from "@zorgo/next";
+import { useMenu, useHydrateMenu, type MenuItem } from "@zorgo/next";
 import { Plus } from "lucide-react";
+import { menu } from "../../lib/generated/menu";
 
 export default function MenuPage() {
-    const { items, categories } = useMenu();
+    useHydrateMenu(menu); // client first paint; boot refreshes it
+    const store = useMenu();
+    // zustand v4 serves getInitialState() (empty) on the server, so the store is
+    // never populated during SSR. Fall back to the prebuilt import so crawlers get
+    // real HTML; the client swaps to the filtered store data once boot runs.
+    const items = store.items.length ? store.items : menu.items;
+    const categories = store.categories.length
+        ? store.categories
+        : menu.categories;
 
     return (
         <div className="flex flex-col gap-16 py-16">

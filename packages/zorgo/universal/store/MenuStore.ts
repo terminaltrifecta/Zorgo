@@ -27,6 +27,7 @@ import {
 	fitPromosToMenu,
 	getMenu,
 	getMenuExclusions,
+	type Menu,
 } from "../utils/menuUtils";
 
 let __zorgoMenuChannel: any | null = null;
@@ -71,6 +72,10 @@ export interface MenuState {
 	setFranchiseId: (franchiseId: number) => void;
 
 	// keep in mind all of the "add" functions are only adding to the local state
+	// seed all menu slices at once from a prebuilt/fetched Menu (e.g. SSR
+	// hydration) before start()/refreshLocalMenu overwrites with live data.
+	hydrate: (menu: Menu) => void;
+
 	items: MenuItem[];
 	setItems: (menu: MenuItem[]) => void;
 	addItem: (item: MenuItem) => void;
@@ -190,6 +195,18 @@ const MenuStore = create<MenuState>()(
 				},
 
 				items: [],
+
+				hydrate: ({ items, categories, rules, components }: Menu) =>
+					set(
+						{
+							items: items ?? [],
+							categories: categories ?? [],
+							rules: rules ?? [],
+							components: components ?? [],
+						},
+						false,
+						"hydrate",
+					),
 
 				setItems: (menu: MenuItem[]) => {
 					set({ items: menu });
