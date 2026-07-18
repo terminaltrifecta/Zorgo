@@ -1,9 +1,8 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
-import { apiFetch, getToken } from "../utils/api";
+import { apiFetch } from "../utils/api";
 import { supabase } from "../utils/supabase";
-import { API_BASE_URL } from "../constants";
 import type { Lead, SalesBlock } from "../lib/sales/salesUtils";
 
 const PAGE_SIZE = 50;
@@ -55,14 +54,9 @@ const SalesStore = create<SalesState>()(
 				});
 
 				try {
-					const token = await getToken();
-					const res = await fetch(`${API_BASE_URL}/agent/invoke/eligibility-research`, {
+					const res = await apiFetch("/sales/research", {
 						method: "POST",
-						headers: {
-							"Content-Type": "application/json",
-							...(token && { Authorization: `Bearer ${token}` }),
-						},
-						body: JSON.stringify({ targets: [{ place_id, name, address, lat: lat ?? undefined, lng: lng ?? undefined }] }),
+						body: JSON.stringify({ place_id, name, address, lat: lat ?? undefined, lng: lng ?? undefined }),
 					});
 
 					if (!res.ok) {
@@ -70,8 +64,7 @@ const SalesStore = create<SalesState>()(
 						throw new Error(body?.error || `HTTP ${res.status}`);
 					}
 
-					const { leadIds } = await res.json();
-					const [leadId] = leadIds;
+					const { leadId } = await res.json();
 
 					set((state) => {
 						// Optimistically stub the lead so the UI shows queued state immediately.
@@ -119,13 +112,8 @@ const SalesStore = create<SalesState>()(
 				});
 
 				try {
-					const token = await getToken();
-					const res = await fetch(`${API_BASE_URL}/leads/${id}`, {
+					const res = await apiFetch(`/sales/leads/${id}`, {
 						method: "PATCH",
-						headers: {
-							"Content-Type": "application/json",
-							...(token && { Authorization: `Bearer ${token}` }),
-						},
 						body: JSON.stringify(patch),
 					});
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -176,10 +164,7 @@ const SalesStore = create<SalesState>()(
 				set((state) => { state.recordsLoading = true; });
 
 				try {
-					const token = await getToken();
-					const res = await fetch(`${API_BASE_URL}/leads?page=${page}&pageSize=${PAGE_SIZE}`, {
-						headers: token ? { Authorization: `Bearer ${token}` } : {},
-					});
+					const res = await apiFetch(`/sales/leads?page=${page}&pageSize=${PAGE_SIZE}`);
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const { rows, total } = await res.json();
 					set((state) => {
@@ -197,10 +182,8 @@ const SalesStore = create<SalesState>()(
 				const prev = { ...get().leads };
 				set((state) => { ids.forEach((id) => { delete state.leads[id]; }); });
 				try {
-					const token = await getToken();
-					const res = await fetch(`${API_BASE_URL}/leads`, {
+					const res = await apiFetch("/sales/leads", {
 						method: "DELETE",
-						headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
 						body: JSON.stringify({ ids }),
 					});
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -215,7 +198,7 @@ const SalesStore = create<SalesState>()(
 			loadBlocks: async (cellIds) => {
 				if (cellIds.length === 0) return;
 				try {
-					const res = await apiFetch(`/sales-blocks?ids=${cellIds.join(",")}`);
+					const res = await apiFetch(`/sales/blocks?ids=${cellIds.join(",")}`);
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const { rows } = await res.json();
 					set((state) => {

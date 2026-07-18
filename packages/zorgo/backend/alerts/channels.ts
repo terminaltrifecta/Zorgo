@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { AlertPageSchema, AgentAlertSeveritySchema, type AgentAlertChannel } from "@zorgo/universal";
+import { AlertPageSchema, AgentAlertSeveritySchema, type AgentAlertChannel } from "../../universal";
 import { dispatchDashboardAlert } from "./dispatchDashboardAlert";
 import { sendSlackAlert } from "./sendSlackAlert";
 
@@ -20,7 +20,7 @@ const DashboardPayloadSchema = z.object({
 	locationId: z.number().nullable().optional(),
 	alertPage: AlertPageSchema,
 	severity: AgentAlertSeveritySchema.optional(),
-	skillData: z.record(z.unknown()).optional(),
+	skillData: z.record(z.string(), z.unknown()).optional(),
 });
 
 const dashboardChannel = channel(DashboardPayloadSchema, async (supabase, channel, payload) => {
@@ -52,7 +52,11 @@ export async function sendAlert<C extends keyof typeof AlertChannels>(
 	channel: C,
 	payload: z.infer<(typeof AlertChannels)[C]["schema"]>,
 ): Promise<void> {
-	const def = AlertChannels[channel];
+	// Indexing AlertChannels with a generic key doesn't let TS correlate schema
+	// and send across the two lookups below — externally-typed call site is
+	// sound (payload is checked against the right schema per `channel`), so
+	// this cast just gets past TS's internal limitation, not a real type hole.
+	const def = AlertChannels[channel] as ChannelDef<unknown>;
 	const parsed = def.schema.parse(payload);
 	await def.send(supabase, channel, parsed);
 }

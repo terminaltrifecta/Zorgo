@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AlertPage, AgentAlertChannel, AgentAlertSeverity } from "@zorgo/universal";
+import type { AlertPage, AgentAlertChannel, AgentAlertSeverity } from "../../universal";
 
 export interface DashboardAlertPayload {
 	userId: string;

@@ -1,0 +1,23 @@
+meta {
+  name: Sales Leads
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{base_url}}/sales/leads?page=1&pageSize=50
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+docs {
+  # Paginated lead list — replaces the old GET /leads
+
+  Expected: 200 with { rows, total, page, pageSize }. Use this to watch
+  run_status transitions after firing Sales Research / Sales Commit instead of
+  querying the DB directly.
+}

@@ -1,5 +1,5 @@
 import { differenceInCalendarDays } from "date-fns";
-import { CALENDAR_STALE_DAYS, type Lead, type Place } from "@zorgo/universal";
+import { CALENDAR_STALE_DAYS, type Lead, type Place } from "../../universal";
 
 // Reject filter (ZOR-355) — cheap local classification for block-batch preview,
 // run against every candidate a Nearby Search block scan turns up before any

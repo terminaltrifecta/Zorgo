@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Place } from "@zorgo/universal";
+import type { Place } from "../../universal";
 import { classifyCandidate, type ClassifyCandidateInput } from "./filterCriteria";
 
 type CandidatePlace = ClassifyCandidateInput["place"];

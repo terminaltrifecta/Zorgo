@@ -48,13 +48,15 @@
 _(Fill in/adjust here if it changes during 3b/3c — keep this block accurate, it's the interface.)_
 
 ## Phase 3c — `main_service` + `background_workers` (parallelizable once 3b is reviewed and the contract above is final)
-- [ ] `MessagingQueues.ELIGIBILITY_RESEARCH` added
-- [ ] `main_service/src/sales/producer.ts` (+ private `upsertQueuedLead` helper, not exported)
-- [ ] `main_service/src/routes/sales.ts` replaces `leads.ts` + `sales-blocks.ts` (GETs included)
-- [ ] `SalesStore.ts` single-search call redirected to main_service, expects `202`
-- [ ] `background_workers/src/workers/salesResearchWorker.ts`
-- [ ] `background_workers/src/sales/fireDigestIfComplete.ts` (advisory lock, N=10 crop, ≥85 "great fit" threshold)
-- **STOP — review, end-to-end test (single search + a real batch) before touching agent_service**
+- [x] `MessagingQueues.ELIGIBILITY_RESEARCH` added. Job payload type (`EligibilityResearchJob`) lives in `messagingQueues.ts` itself, right next to the queue it belongs to — not a fragile cross-service relative import (first draft had the worker importing the type straight from `main_service/src/sales/producer.ts`, wrong: separately-deployed services shouldn't import each other's `src/`), and not its own `salesJobs.ts` file either (second draft: Gio caught this — one interface with no second sales job type coming to justify a dedicated file, unlike `marketerRunTypes.ts` which earns its own file with two types across a real fanout→executor pipeline). Also caught in the same pass: the job payload had flattened `Place` into renamed fields (`placeId`, `blockId`, ...) — the exact `QueueResearchParams` duplicate-shape mistake from earlier in this session, recurring in a new file. Fixed to `{ place: Place; batchId; assignedRep; userId; franchiseId }`.
+- [x] `main_service/src/sales/producer.ts` — `enqueueEligibilityResearch`, `upsertQueuedLead` private/not exported (single caller, shallow CRUD — see the Phase-3a-era discussion of why this isn't a shared module).
+- [x] `main_service/src/routes/sales.ts` replaces `leads.ts` + `sales-blocks.ts` (deleted), GETs included, mounted at `/sales`. Type deletions from Phase 3a now applied here: `NearbySearchResult` gone (route builds `Place` directly).
+- [x] `SalesStore.ts` — single-search redirected to `POST /sales/research` (202), `PATCH/GET/DELETE /leads` → `/sales/leads`, `/sales-blocks` → `/sales/blocks`. Also converted every call site to `apiFetch` (Gio's ask, mid-phase) instead of manual `getToken()` + `fetch()` — `apiFetch` already handles base URL, auth header, and auto-generates `x-request-id`, so this wasn't just style: it's the same header `routes/sales.ts` reads as the `batchId` fallback.
+- [x] `background_workers/src/workers/salesResearchWorker.ts` — marks `processing`, calls `researchRestaurant`, writes the lead, sends the single-lead alert (`dev_portal` + `slack`), then `fireDigestIfComplete`.
+- [x] `background_workers/src/sales/fireDigestIfComplete.ts` — `pg_advisory_xact_lock(hashtext(batchId))` + an atomic `UPDATE sales_blocks ... WHERE status != 'completed' RETURNING id` claim (belt-and-suspenders: the UPDATE alone is race-free, the lock matches what was explicitly agreed). N=10 crop, ≥85 "great fit" threshold (reuses `scoreToLabel`'s band, no new constant), blocks ranked by great-fit count, sent via both channels.
+- **Bug fixed along the way, not part of this plan**: `zod` v4 requires `z.record(keySchema, valueSchema)` — `channels.ts` (written in Phase 3a) had the old v3 single-arg form, only surfaced once a second service (`background_workers`) actually typechecked it.
+- [ ] **Not yet done**: end-to-end test (single search + a real batch) against a live environment. Typechecks clean in both `main_service` and `background_workers` (zero errors from any file touched this phase — pre-existing unrelated errors in `portal.ts` and `.tsx` email templates confirmed untouched). The Supabase migration from Phase 3a (`agent_alerts.franchise_id` nullable) still needs to be applied manually before this can run for real — dashboard alerts will fail on insert otherwise.
+- **STOP — review**
 
 ## Phase 3d — agent_service deletions (only after 3c is verified working)
 - [ ] `skills/eligibilityResearch/`, `skills/batchResearchDigest/`, `routes/invoke.ts`, `lib/authContext.ts`, `lib/leadUpsert.ts`, `lib/bullmq.ts`, `workers/requestWorker.ts`
