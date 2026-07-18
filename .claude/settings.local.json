@@ -69,7 +69,8 @@
       "Bash(echo \"EXIT_CODE=$?\")",
       "Read(//private/tmp/**)",
       "mcp__upstash__redis_database_get_details",
-      "mcp__upstash__redis_database_get_statistics"
+      "mcp__upstash__redis_database_get_statistics",
+      "Bash(awk '$1<=20')"
     ],
     "deny": []
   },

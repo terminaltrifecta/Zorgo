@@ -1,6 +1,6 @@
 # Sales
 
-Franchise sales pipeline: researching prospective restaurants for eligibility, tracking them through a pipeline, and (Sales-v3) proactively discovering restaurants to research by area rather than one at a time. Spans `apps/zorgo_dev_portal` (UI), `apps/zorgo_backend/services/agent_service` (research skills), and the `leads`/`sales_blocks` tables.
+Franchise sales pipeline: researching prospective restaurants for eligibility, tracking them through a pipeline, and (Sales-v3) proactively discovering restaurants to research by area rather than one at a time. Spans `apps/zorgo_dev_portal` (UI), `apps/zorgo_backend/services/main_service` (commit/preview/leads routes), `apps/zorgo_backend/services/background_workers` (research worker + digest), and the `leads`/`sales_blocks` tables. Research is internal-only tooling, not a customer-facing agent skill — it does not live in `agent_service`.
 
 ## Language
 
@@ -17,7 +17,7 @@ The group of leads/blocks queued together by a single commit request (e.g. a dra
 _Avoid_: Run, Job (Job refers specifically to a pg-boss unit of work, not the batch as a whole)
 
 **Digest**:
-The one-time notification sent after a batch's research finishes — fires once every sibling lead's `run_status` has reached a terminal state (`completed` or `failed`), never blocks on a single hung job (pg-boss's retry/expiration forces a terminal state), and always reports failure counts. Skipped for a batch of one, which already gets the single-lead alert. Fired by agent_service calling its own `dispatchAlert`, in-process — not a cross-service call, not a skill trigger. See [ADR-0007](../adr/0007-batch-commit-ownership-and-join.md).
+The one-time notification sent after a batch's research finishes — fires once every sibling lead's `run_status` has reached a terminal state (`completed` or `failed`), never blocks on a single hung job (pg-boss's retry/expiration forces a terminal state), and always reports failure counts. Skipped for a batch of one, which already gets the single-lead alert. Fired by `background_workers` (the same worker that processes each lead's research job), via `fireDigestIfComplete` claiming the batch with a `pg_advisory_xact_lock` + atomic status update so exactly one job fires it, then `sendAlert` (`@zorgo/backend/alerts`) to both `dev_portal` and `slack` channels. Not a skill trigger — pg-boss job completion, not agent_service's Trigger→Alert→Action system. See [ADR-0007](../adr/0007-batch-commit-ownership-and-join.md).
 _Avoid_: Summary, Report (those imply something the rep requests; a Digest is pushed automatically)
 
 **Preview**:
