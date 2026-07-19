@@ -84,7 +84,8 @@
       "Bash(timeout 120 npx next build)",
       "Bash(rm -rf /tmp/zorgo-scaffold-check)",
       "Bash(mkdir -p /tmp/zorgo-scaffold-check)",
-      "Read(//tmp/zorgo-scaffold-check/**)"
+      "Read(//tmp/zorgo-scaffold-check/**)",
+      "Read(//tmp/**)"
     ],
     "deny": []
   },

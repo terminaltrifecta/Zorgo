@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { useLocation, useCart } from "@zorgo/next";
 import { ShoppingCart, MapPin } from "lucide-react";
 
@@ -92,10 +93,15 @@ function Logo() {
             href="/"
             className="hover:opacity-50 transition-opacity duration-300"
         >
-            <div className="bg-primary w-16 h-16 rounded-lg flex items-center justify-center">
-                <p className="text-primary-foreground text-sm font-bold">
-                    LOGO
-                </p>
+            {/* bg-primary shows through until logo.png (written by scripts/prebuild.ts) paints */}
+            <div className="bg-primary w-16 h-16 rounded-lg overflow-hidden">
+                <Image
+                    src="/images/logo.png"
+                    alt="Home"
+                    width={64}
+                    height={64}
+                    className="w-full h-full object-cover"
+                />
             </div>
         </Link>
     );

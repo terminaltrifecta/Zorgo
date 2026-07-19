@@ -1,3 +1,5 @@
+import type { StateStorage } from "zustand/middleware";
+
 /** Format phone for Stripe billing details: +1 for US 10-digit, + prefix for 11-digit */
 export function formatPhoneForStripe(phone: string): string {
 	const p = (phone || "").replace(/\D/g, "");
@@ -14,6 +16,15 @@ export function formatPhoneForStripe(phone: string): string {
 export const isWebBrowser =
 	typeof (globalThis as any).document !== "undefined" &&
 	(globalThis as any).navigator?.product !== "ReactNative";
+
+// zustand's createJSONStorage only disables persistence when getStorage THROWS;
+// returning undefined still builds a storage whose setItem crashes on undefined.
+// So server/no-storage paths return this no-op instead (persists nowhere, no crash).
+export const noopStorage: StateStorage = {
+	getItem: () => null,
+	setItem: () => {},
+	removeItem: () => {},
+};
 
 export function getStorage() {
 	// Check if we're in a browser environment (web)
@@ -37,13 +48,13 @@ export function getStorage() {
 			// React Native - use AsyncStorage
 			return require("@react-native-async-storage/async-storage").default;
 		} catch {
-			// AsyncStorage not available, return undefined (no persistence)
-			return undefined;
+			// AsyncStorage not available - no persistence
+			return noopStorage;
 		}
 	}
 
 	// Node.js/server environment - no persistence
-	return undefined;
+	return noopStorage;
 }
 
 /**

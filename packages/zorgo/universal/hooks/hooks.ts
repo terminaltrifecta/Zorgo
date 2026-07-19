@@ -11,12 +11,15 @@ import {
 	RecommendationStore,
 	WebsiteCoreStore,
 	useCartTotals,
+	useModalStore,
+	type ModalInstance,
 } from "../store";
 import {
 	calculateItemPrice,
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
 } from "../utils/priceUtils";
+import type { Menu } from "../utils/menuUtils";
 import {
 	Platforms,
 	type Category,
@@ -89,6 +92,36 @@ export function setZorgoPathnameHook(fn: () => string) {
 	usePathnameImpl = fn;
 }
 
+
+/**
+ * Modal stack control + usage. Consumers call `open(type, props)` to push a
+ * modal; the app's ModalHost renders whatever's on top via its registry map.
+ * `type` is a plain string keyed to that registry — no coupling here.
+ *
+ * @example
+ * const { open } = useModal();
+ * open("ITEM_MODAL", { itemId });
+ */
+export function useModal() {
+	const stack = useModalStore((s) => s.stack);
+	const current = stack[stack.length - 1] ?? null;
+
+	return {
+		current, // top of stack, or null
+		isOpen: stack.length > 0,
+		depth: stack.length,
+
+		open: (
+			type: string,
+			props?: unknown,
+			displayStyle?: ModalInstance["displayStyle"],
+		) => useModalStore.getState().openModal({ type, props, displayStyle }),
+		close: useModalStore.getState().close,
+		back: useModalStore.getState().goBack,
+		setWorkingData: useModalStore.getState().setWorkingData,
+		getWorkingData: useModalStore.getState().getWorkingData,
+	};
+}
 
 // completely tested + working
 export function useCart() {
@@ -222,6 +255,36 @@ export function useMenu() {
 		categories,
 		getItemImageUrl,
 	};
+}
+
+/**
+ * Seeds a store with prebuilt data (see the app's prebuild script) during the
+ * first render, so the first client paint already shows content instead of empty
+ * state. Boot then refreshes the store from Supabase.
+ *
+ * Only seeds when the store is still empty (`isEmpty`), so client-side navigation
+ * never clobbers freshly fetched data with the stale build-time snapshot.
+ *
+ * Note: this only helps the client's first paint — zustand serves
+ * getInitialState() during SSR, so the seed never reaches server HTML. Pages that
+ * need SSR content must read the prebuilt data directly (see app/menu/page.tsx).
+ *
+ * @example
+ * useHydrateStore(MenuStore, menu, (s) => s.hydrate, (s) => !s.items?.length);
+ */
+export function useHydrateStore<S, D>(
+	store: { getState: () => S },
+	seed: D,
+	getHydrate: (state: S) => (data: D) => void,
+	isEmpty: (state: S) => boolean,
+) {
+	const state = store.getState();
+	if (isEmpty(state)) getHydrate(state)(seed);
+}
+
+/** MenuStore-specific wrapper. `items` may be nullish before persist rehydrates. */
+export function useHydrateMenu(menu: Menu) {
+	useHydrateStore(MenuStore, menu, (s) => s.hydrate, (s) => !s.items?.length);
 }
 
 // flattens component and item selections into a single list 
