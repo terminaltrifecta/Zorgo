@@ -104,11 +104,11 @@ export const CHECKOUT_FORM_DEFAULT_ITEM_CLASSES: Required<CheckoutFormItemClasse
 		incrementButton:
 			"bg-background-recessed text-foreground w-10 h-10 rounded-xl flex items-center justify-center hover:bg-foreground hover:text-background transition-all duration-300",
 		surface:
-			"rounded-xl bg-background-elevated border-3 border-background-recessed shadow-sm",
+			"rounded-xl bg-background-elevated border-3 border-foreground/[15%] shadow-sm",
 		fieldInput:
 			"w-full bg-transparent outline-none text-lg font-semibold text-foreground placeholder:opacity-50",
 		fieldContainer:
-			"flex flex-col gap-1 w-full p-4 rounded-xl bg-background-elevated border-3 border-background-recessed",
+			"flex flex-col gap-1 w-full p-4 rounded-xl bg-background-elevated border-3 border-foreground/[15%]",
 		fieldLabel: "text-xl opacity-50 text-foreground",
 		fieldError: "text-xl text-red-500",
 		statusPanel:

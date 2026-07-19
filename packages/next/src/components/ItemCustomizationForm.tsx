@@ -47,14 +47,14 @@ export const ITEM_CUSTOMIZATION_FORM_DEFAULT_ITEM_CLASSES: Required<ItemCustomiz
         title: "text-4xl font-extrabold text-primary",
         description: "opacity-70 text-xl",
         section:
-            "flex flex-col gap-2 shadow-sm rounded-xl p-4 bg-background-elevated border-3 border-background-recessed",
+            "flex flex-col gap-2 shadow-sm rounded-xl p-4 bg-background-elevated border-3 border-foreground/[15%]",
         sectionTitle: "font-bold text-2xl py-4",
         optionsRow: "flex flex-row flex-wrap gap-2",
         optionButton:
             "flex flex-col items-start gap-0.5 p-3 px-4 rounded-xl border-3 text-lg hover:translate-y-[-2px] transition-all duration-300",
         optionButtonSelected: "bg-background-recessed border-transparent",
         optionButtonUnselected:
-            "bg-background-elevated border-background-recessed",
+            "bg-background-elevated border-foreground/[15%]",
         optionButtonLabel: "font-semibold leading-tight",
         optionButtonUpcharge: "opacity-60",
         servingsRow: "flex flex-row items-center justify-between gap-4 text-xl",
