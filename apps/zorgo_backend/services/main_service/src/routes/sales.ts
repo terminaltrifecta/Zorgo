@@ -108,20 +108,48 @@ const blocksQuerySchema = z.object({
 	ids: z.string().min(1).transform((s) => s.split(",")),
 });
 
+const UNCONVERTED_STAGES = new Set(["new", "contacted", "demoing"]);
+
 app.get("/blocks", async (c) => {
 	const auth = c.get("auth");
 	if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
 
 	const parsed = blocksQuerySchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams));
 	if (!parsed.success) return c.json({ error: "Invalid query" }, 400);
+	const ids = parsed.data.ids;
 
-	const { data, error } = await supabase
-		.from("sales_blocks")
-		.select("*")
-		.in("id", parsed.data.ids);
-	if (error) return c.json({ error: error.message }, 500);
+	const [blocksRes, leadsRes, locationsRes] = await Promise.all([
+		supabase.from("sales_blocks").select("*").in("id", ids),
+		supabase.from("leads").select("block_id, pipeline_stage").in("block_id", ids),
+		supabase.from("locations").select("lat, lng").not("lat", "is", null).not("lng", "is", null),
+	]);
+	if (blocksRes.error) return c.json({ error: blocksRes.error.message }, 500);
+	if (leadsRes.error) return c.json({ error: leadsRes.error.message }, 500);
+	if (locationsRes.error) return c.json({ error: locationsRes.error.message }, 500);
 
-	return c.json({ rows: (data ?? []) as SalesBlock[] });
+	const opportunityCounts = new Map<string, number>();
+	const acquisitionCounts = new Map<string, number>();
+	const bump = (map: Map<string, number>, id: string) => map.set(id, (map.get(id) ?? 0) + 1);
+
+	for (const lead of leadsRes.data ?? []) {
+		if (!lead.block_id) continue;
+		if (lead.pipeline_stage === "won") bump(acquisitionCounts, lead.block_id);
+		else if (UNCONVERTED_STAGES.has(lead.pipeline_stage ?? "")) bump(opportunityCounts, lead.block_id);
+	}
+
+	const idSet = new Set(ids);
+	for (const location of locationsRes.data ?? []) {
+		const blockId = latLngToCell(location.lat as number, location.lng as number, H3_RESOLUTION);
+		if (idSet.has(blockId)) bump(acquisitionCounts, blockId);
+	}
+
+	const rows: SalesBlock[] = (blocksRes.data ?? []).map((row) => ({
+		...(row as SalesBlock),
+		opportunity_count: opportunityCounts.get(row.id) ?? 0,
+		acquisition_count: acquisitionCounts.get(row.id) ?? 0,
+	}));
+
+	return c.json({ rows });
 });
 
 // ---------------------------------------------------------------------------

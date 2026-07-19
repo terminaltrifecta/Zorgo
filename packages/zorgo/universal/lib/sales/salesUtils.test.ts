@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getBlockDisplayStatus, isBlockStale, REJECT_FILTER_VERSION, type SalesBlock } from "./salesUtils";
+import { isBlockStale, REJECT_FILTER_VERSION } from "./salesUtils";
 
 function daysAgo(n: number): string {
 	const d = new Date();
@@ -35,37 +35,5 @@ describe("isBlockStale", () => {
 		const result = isBlockStale({ researched_at: null, filter_version: null });
 		expect(result.stale).toBe(true);
 		expect(result.reasons).toEqual(["calendar", "criteria"]);
-	});
-});
-
-function block(overrides: Partial<SalesBlock> = {}): SalesBlock {
-	return {
-		id: "882a1072a3fffff",
-		status: "researched",
-		researched_at: daysAgo(1),
-		filter_version: REJECT_FILTER_VERSION,
-		batch_id: "batch-1",
-		...overrides,
-	};
-}
-
-describe("getBlockDisplayStatus", () => {
-	it("is unresearched when no row exists", () => {
-		expect(getBlockDisplayStatus(null)).toBe("unresearched");
-		expect(getBlockDisplayStatus(undefined)).toBe("unresearched");
-	});
-
-	it("is queued/researching regardless of staleness", () => {
-		expect(getBlockDisplayStatus(block({ status: "queued", researched_at: null }))).toBe("queued");
-		expect(getBlockDisplayStatus(block({ status: "researching", researched_at: null }))).toBe("researching");
-	});
-
-	it("is researched when researched and not stale", () => {
-		expect(getBlockDisplayStatus(block())).toBe("researched");
-	});
-
-	it("is overdue when researched but stale (either reason)", () => {
-		expect(getBlockDisplayStatus(block({ researched_at: daysAgo(91) }))).toBe("overdue");
-		expect(getBlockDisplayStatus(block({ filter_version: 0 }))).toBe("overdue");
 	});
 });

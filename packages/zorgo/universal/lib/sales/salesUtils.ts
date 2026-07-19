@@ -245,6 +245,11 @@ export type SalesBlock = {
 	researched_at: string | null;
 	filter_version: number | null;
 	batch_id: string;
+	// Opportunity/acquisition aggregates (ADR-0009) — computed by GET /sales/blocks,
+	// not real sales_blocks columns, so realtime postgres_changes payloads won't
+	// carry them. Optional so a stale merge just keeps the last-fetched count.
+	opportunity_count?: number;
+	acquisition_count?: number;
 };
 
 // Current version of the reject-filter logic (./filterCriteria.ts, ZOR-355). Bump
@@ -286,24 +291,9 @@ export function isBlockStale(block: Pick<SalesBlock, "researched_at" | "filter_v
 	return { stale: reasons.length > 0, reasons };
 }
 
-// ─── Block display status ─────────────────────────────────────────────────────
-export const BLOCK_DISPLAY_STATUSES = ["unresearched", "queued", "researching", "researched", "overdue"] as const;
-export type BlockDisplayStatus = (typeof BLOCK_DISPLAY_STATUSES)[number];
-
-export function getBlockDisplayStatus(block: SalesBlock | null | undefined): BlockDisplayStatus {
-	if (!block) return "unresearched";
-	if (block.status === "queued") return "queued";
-	if (block.status === "researching") return "researching";
-	return isBlockStale(block).stale ? "overdue" : "researched";
-}
-
-export const BLOCK_DISPLAY_STATUS_COLORS: Record<BlockDisplayStatus, string> = {
-	unresearched: "#475569",
-	queued: "#60a5fa",
-	researching: "#f59e0b",
-	researched: "#4ade80",
-	overdue: "#f87171",
-};
+export const BLOCK_UNSCANNED_COLOR = "#52525b";
+export const BLOCK_OPPORTUNITY_COLOR = "#3b82f6";
+export const BLOCK_ACQUISITION_COLOR = "#22c55e";
 
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
 export type DisplaySection = {

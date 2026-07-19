@@ -13,5 +13,9 @@ Batched by blast radius, not by ticket order — see [[feedback_review_checkpoin
   - [x] 3c — `main_service` (`sales/producer.ts`, `routes/sales.ts`) + `background_workers` (`salesResearchWorker.ts`, `fireDigestIfComplete.ts`)
   - [x] 3d — agent_service deletions (skill system, BullMQ, invoke route)
   - [x] 3e — Docs sync + Linear backlog audit
-- [ ] **Phase 4 — Remaining UI layers** (ZOR-363 lead/location marker layers, ZOR-364 click-block-to-filter). Additive on top of ZOR-361, lower risk, batches cleanly.
-- [ ] **Phase 5 — Final wiring** (ZOR-365 drag-select → preview screen, ZOR-367 wire commit action). Where the UI actually triggers the mutating commit endpoint — a rep can fire real spend from here. Highest overall risk; already flagged HITL/visual-review in Linear.
+- [ ] **Phase 4 — Unified select/inspect/research/confirm system** (redesigned via grilling — see [ADR-0009](../adr/0009-unified-map-table-selection-model.md); supersedes the original ZOR-363/364/365/367 ticket scope, which described separate marker layers and a standalone preview screen). A rep can fire real spend from here — highest overall risk, flag for HITL/visual review same as prior mutating phases.
+
+  - [x] **4A — Map layer** (ZOR-368 block coloring, ZOR-374 acquisition aggregate, ZOR-369 click/drag selection). Read-only: extends `GET /sales/blocks` with opportunity/acquisition counts, renders the concentric two-hex coloring, and adds click-to-toggle/drag-lasso selection. Nothing mutates — best reviewed live in the browser like Phase 2 was.
+  - [ ] **4B — Table read path** (ZOR-370 block filter axis + block-scoped fetch, ZOR-371 browse-state tiers + locations merge). Read-only, depends on 4A's selection existing. Populates the tiered table (won → researched → lost) for whatever's selected, including real `locations` in the acquired tier.
+  - [ ] **4C — Preview** (ZOR-372). Still non-mutating, but it's the highest-complexity UI piece and touches Places-API-spend-adjacent logic (the reject filter, survivor auto-check, override) — worth its own checkpoint before wiring the button that actually spends money.
+  - [ ] **4D — Confirm** (ZOR-373). First mutating call in this phase — real research spend triggered here via `/sales/commit`. Flagged regardless of cadence, same as Phase 3.
