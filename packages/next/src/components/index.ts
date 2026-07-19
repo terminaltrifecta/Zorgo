@@ -3,6 +3,13 @@
 // this bundle via @source. Add new components here.
 export { CookieConsent } from "./CookieConsent";
 export {
+	Breadcrumbs,
+	type BreadcrumbItem,
+	type BreadcrumbsItemClasses,
+	BREADCRUMBS_DEFAULT_ITEM_CLASSES,
+	mergeBreadcrumbsItemClasses,
+} from "./Breadcrumbs";
+export {
 	GridMenu,
 	type GridMenuItemClasses,
 	GRID_MENU_DEFAULT_ITEM_CLASSES,

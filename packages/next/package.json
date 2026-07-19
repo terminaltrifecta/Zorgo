@@ -31,6 +31,11 @@
 				"require": "./dist/components.js",
 				"types": "./dist/components.d.ts"
 			},
+			"./slugs": {
+				"import": "./dist/slugs.mjs",
+				"require": "./dist/slugs.js",
+				"types": "./dist/slugs.d.ts"
+			},
 			"./cli": {
 				"import": "./dist/cli.mjs",
 				"require": "./dist/cli.js",
@@ -69,6 +74,11 @@
 			"types": "./dist/components.d.ts",
 			"import": "./dist/components.mjs",
 			"require": "./dist/components.js"
+		},
+		"./slugs": {
+			"types": "./dist/slugs.d.ts",
+			"import": "./dist/slugs.mjs",
+			"require": "./dist/slugs.js"
 		},
 		"./cli": {
 			"types": "./dist/cli.d.ts",

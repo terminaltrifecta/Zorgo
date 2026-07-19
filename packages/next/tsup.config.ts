@@ -4,8 +4,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 // tsup compiles our TypeScript source into the shippable `dist/` folder (plain
-// JS + type definitions). The config below defines three separate bundles:
-// `index` (the browser SDK), `components` (UI), and `cli` (the scaffolding tool).
+// JS + type definitions). The config below defines four separate bundles:
+// `index` (the browser SDK), `components` (UI), `slugs` (pure server-safe
+// helpers), and `cli` (the scaffolding tool).
 
 // Absolute path to the shared @zorgo code. Used by resolveShared() below.
 const zorgoUniversal = path.resolve(__dirname, "../zorgo/universal");
@@ -46,8 +47,10 @@ const sharedAliasPlugin: Plugin = {
 const zorgoToSelfPlugin: Plugin = {
 	name: "zorgo-to-self",
 	setup(build) {
-		build.onResolve({ filter: /^@zorgo(\/|$)/ }, () => ({
-			path: "@zorgo/next",
+		build.onResolve({ filter: /^@zorgo(\/|$)/ }, (args) => ({
+			// The pure slug helpers live in the server-safe subpath, not the client
+			// index — route them there so the rewritten import resolves.
+			path: /menuSlugs$/.test(args.path) ? "@zorgo/next/slugs" : "@zorgo/next",
 			external: true,
 		}));
 	},
@@ -85,6 +88,18 @@ export default defineConfig([
 		external: ["react", "react-dom", "next", "zustand", "lucide-react", "@stripe/react-stripe-js"],
 		sourcemap: true,
 		esbuildPlugins: [zorgoToSelfPlugin],
+	},
+	{
+		// Pure slug helpers, server-safe (no "use client", no Supabase). Built as
+		// its own entry — not part of `index` — specifically so it never picks up
+		// index's client banner and can be called from Server Components
+		// (generateStaticParams, sitemap).
+		entry: { slugs: "src/slugs.ts" },
+		format: ["cjs", "esm"],
+		dts: true,
+		noExternal: ["@zorgo"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin],
 	},
 	{
 		// The scaffolding CLI — a Node tool, built separately from the browser SDK

@@ -58,6 +58,14 @@ export interface Location {
 	sunday_close?: string;
 }
 
+/** Bundle of a franchise's locations + franchise rows — the LocationStore seed
+ * shape, served by getLocationDataByFranchiseId and the franchise-info/location
+ * endpoint so the store and the website prebuild share one source. */
+export interface LocationData {
+	franchises: Franchise[];
+	locations: Location[];
+}
+
 /** Row from `public.location_closures` (per-day overrides). */
 export interface LocationClosure {
 	id: number;

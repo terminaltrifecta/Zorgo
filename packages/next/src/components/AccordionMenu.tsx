@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { Category, MenuItem } from "@zorgo/universal/interfaces";
+import { menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
 
 function cn(...parts: Array<string | undefined>) {
     return parts.filter(Boolean).join(" ");
@@ -177,7 +178,10 @@ function ItemCard({
         variant?.display_price != null && variant.display_price < variant.price;
 
     return (
-        <Link href={`/menu/${item.base_item_id}`} className={slots.itemCard}>
+        <Link
+            href={`/menu/${menuItemSlug(item.name, item.base_item_id)}`}
+            className={slots.itemCard}
+        >
             <div className={slots.itemCardTextContainer}>
                 <p className={slots.itemCardName}>{item.name}</p>
                 {item.description && (

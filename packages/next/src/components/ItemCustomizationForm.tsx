@@ -1,8 +1,9 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import { useItemCustomization } from "@zorgo/universal/hooks/hooks";
+import { useItemCustomization, useMenu } from "@zorgo/universal/hooks/hooks";
 import type { OrderItem } from "@zorgo/universal/interfaces";
+import { Breadcrumbs } from "./Breadcrumbs";
 
 function cn(...parts: Array<string | undefined>) {
     return parts.filter(Boolean).join(" ");
@@ -148,12 +149,25 @@ export function ItemCustomizationForm({
         draft,
     } = useItemCustomization(baseItemId, seed, editIndex);
 
+    const { categories } = useMenu();
+
     if (!item) {
         return <div className={slots.notFound}>Item not found.</div>;
     }
 
+    const category = categories.find(
+        (c) => c.category_id === item.category_id,
+    );
+
     return (
         <div className={slots.baseContainer}>
+            <Breadcrumbs
+                items={[
+                    { label: "Menu", href: "/menu" },
+                    ...(category ? [{ label: category.name }] : []),
+                    { label: item.name },
+                ]}
+            />
             <h1 className={slots.title}>{item.name}</h1>
             {item.description && (
                 <p className={slots.description}>{item.description}</p>

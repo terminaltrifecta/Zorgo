@@ -11,6 +11,8 @@ import { join } from "path";
 const DIST = join(__dirname, "..", "dist");
 // components.* is intentionally absent: it must stay un-obfuscated so the
 // consumer's Tailwind can scan its class names (see tsup.config.ts).
+// slugs.* is intentionally absent too: it's two pure one-line re-exports with
+// no sensitive logic, so obfuscating it would only add noise and bundle size.
 const TARGETS = ["index.js", "index.mjs", "cli.js", "cli.mjs"];
 
 // index is the browser-facing client SDK (stores use createContext); it must be a

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { supabase } from "../utils/supabase";
-import { Franchise, Location } from "../interfaces";
+import { Franchise, Location, LocationData } from "../interfaces";
 import { isLocationClosedByWeeklySchedule } from "../utils/locationOrderingAvailability";
 import {
 	devtools,
@@ -34,6 +34,10 @@ interface LocationState {
 	getCurrentLocation: () => Location | null;
 	getIsCurrentLocationOpen: () => boolean;
 	getAllLocations: () => Location[];
+
+	// seed franchises+locations from a prebuilt/fetched snapshot (e.g. SSR
+	// hydration) before initialize() overwrites with live data.
+	hydrate: (data: LocationData) => void;
 
 	initialize: ({
 		userId,
@@ -142,6 +146,13 @@ export const useLocationStore = create<LocationState>()(
 					...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
 				});
 			},
+
+			hydrate: ({ franchises, locations }: LocationData) =>
+				set(
+					{ franchises: franchises ?? [], locations: locations ?? [] },
+					false,
+					"hydrate",
+				),
 
 			getCurrentLocation: () => {
 				return get().selectedLocation;

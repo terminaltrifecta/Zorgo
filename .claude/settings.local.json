@@ -85,7 +85,8 @@
       "Bash(rm -rf /tmp/zorgo-scaffold-check)",
       "Bash(mkdir -p /tmp/zorgo-scaffold-check)",
       "Read(//tmp/zorgo-scaffold-check/**)",
-      "Read(//tmp/**)"
+      "Read(//tmp/**)",
+      "Bash(npx tsx *)"
     ],
     "deny": []
   },
