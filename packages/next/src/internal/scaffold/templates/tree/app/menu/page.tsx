@@ -1,6 +1,10 @@
 "use client";
 import { useMenu, useHydrateMenu } from "@zorgo/next";
-import { GridMenu, type GridMenuItemClasses } from "@zorgo/next/components";
+import {
+    GridMenu,
+    AccordionMenu,
+    type GridMenuItemClasses,
+} from "@zorgo/next/components";
 import { menu } from "../../lib/generated/menu";
 
 export default function MenuPage() {
@@ -14,17 +18,19 @@ export default function MenuPage() {
         ? store.categories
         : menu.categories;
 
-    const itemClasses: GridMenuItemClasses = {
-        baseContainer: "py-16",
-    };
-
     return (
         <div className="p-8 md:p-16">
+            <div className="max-w-4xl mx-auto">
+                <h1 className="text-4xl font-extrabold text-primary text-center mb-8">
+                    Our Menu
+                </h1>
+                <AccordionMenu items={items} categories={categories} />
+            </div>
+            {/*
             <GridMenu
                 items={items}
                 categories={categories}
-                itemClasses={itemClasses}
-            />
+            />*/}
         </div>
     );
 }

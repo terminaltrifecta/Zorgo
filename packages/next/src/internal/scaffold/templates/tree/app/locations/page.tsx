@@ -21,7 +21,7 @@ export default function LocationsPage() {
                 </h1>
                 <FindLocation
                     locations={availableLocations}
-                    selectedLocation={currentLocation}
+                    initialSelected={currentLocation}
                     onSelect={handleSelect}
                 />
             </div>
