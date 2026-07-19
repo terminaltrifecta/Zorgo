@@ -65,9 +65,7 @@ export function PlacesAutocomplete({
                 });
             });
 
-            // The shadow-DOM input's native `input` event is composed, so it bubbles
-            // past the closed shadow root onto the host — any edit after a selection
-            // (including clearing the field) invalidates that selection.
+            // `input` is composed, so it bubbles past the closed shadow root.
             element.addEventListener("input", () => onClearRef.current?.());
         });
 
@@ -79,8 +77,6 @@ export function PlacesAutocomplete({
         };
     }, []);
 
-    // Styling is applied to the host <gmp-place-autocomplete> element in the effect
-    // above (its input lives in a closed Shadow DOM and can't be styled from here).
-    // Blended/unobtrusive until engaged: fixed width by default, widens on focus.
+    // Host element only — its input lives in a closed Shadow DOM, unstylable from here.
     return <div ref={containerRef} className="w-96 shrink-0"/>;
 }

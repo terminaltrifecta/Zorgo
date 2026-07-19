@@ -67,11 +67,7 @@ const RUN_STATUS_ORDER: Record<string, number> = {
     completed: 3,
 };
 
-// Browse-state tiers (ADR-0009): preview survivors (not yet queued) on top —
-// they're what the rep is here to act on — then won (incl. read-only location
-// rows, which carry pipeline_stage "won"), active pipeline, lost at the
-// bottom. Block-mode only — the paginated view has no stable tier order
-// across pages.
+// Block-mode only — paginated view has no stable tier order across pages.
 const TIER_LABELS = ["New", "Won", "Active", "Lost"] as const;
 function tierOf(lead: Lead): number {
     if (lead.preview) return 0;
@@ -180,8 +176,7 @@ export default function SalesPage() {
         if (debouncedBlock) SalesStore.getState().loadLeadsForBlocks(debouncedBlock.split(","));
     }, [debouncedBlock]);
 
-    // Block selection changing invalidates any in-progress preview — it was
-    // scoped to the blocks selected when Research was clicked.
+    // Preview was scoped to the prior block selection, so it's invalid now.
     useEffect(() => {
         setPreview(null);
         setOverriddenRejectIds(new Set());
@@ -404,8 +399,7 @@ export default function SalesPage() {
     const selectedIds = selectedRows.map((r) => r.original.id);
     const bulkVisible = selectedIds.length > 0;
 
-    // Stable partition of the already-sorted rows into tiers — sort-within-tier
-    // falls out for free since filter() preserves relative order.
+    // Stable filter() partition keeps sort order within each tier.
     const bodyRows = table.getRowModel().rows;
     const tieredRows = isBlockMode ? [0, 1, 2, 3].flatMap((t) => bodyRows.filter((r) => tierOf(r.original) === t)) : bodyRows;
     const colSpan = columns.length + 1;
@@ -433,9 +427,7 @@ export default function SalesPage() {
                 axisOverrides={{ assigned_rep: { options: portalUsers.map((u) => ({ value: u.user_id, label: u.name ?? u.email ?? u.user_id.slice(0, 8) })) } }}
             />
 
-            {/* Place search (unobtrusive, blends in until focused) + research button —
-                context-aware: researches the picked place, or previews the selected
-                blocks (POST /sales/preview) when nothing's picked */}
+            {/* Research button researches the picked place, or previews selected blocks if none picked */}
             <div className="flex items-center justify-between">
                 <PlacesAutocomplete key={resetKey} onSelect={setSelectedPlace} onClear={() => setSelectedPlace(null)} />
                 <button
@@ -549,10 +541,7 @@ export default function SalesPage() {
                 )}
             </div>
 
-            {/* Rejected candidates — kept separate from the tiered leads (not merged
-                into `leads`, since a reject's reason has no place on a Lead row).
-                Checking one overrides the filter; Confirm picks it up alongside the
-                checked survivors. */}
+            {/* Not merged into `leads` — a reject's reason isn't a Lead field. */}
             {preview && preview.blocks.some((b) => b.rejects.length > 0) && (
                 <details className="rounded-2xl border border-faintWhite bg-lighterBg overflow-hidden">
                     <summary className="cursor-pointer px-5 py-3.5 text-sm text-white/50 select-none">

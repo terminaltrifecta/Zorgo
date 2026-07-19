@@ -8,9 +8,7 @@ import type { Place } from "../interfaces";
 
 const PAGE_SIZE = 50;
 
-// Wire shape of POST /sales/preview's response (see BlockPreview in
-// main_service/src/routes/sales.ts) — route-local there, kept local here too
-// rather than promoted to a shared type since nothing else consumes it.
+// Mirrors the backend's route-local BlockPreview (sales.ts) — not shared, nothing else consumes it.
 export type PreviewResponse = {
 	blocks: {
 		blockId: string;

@@ -20,8 +20,7 @@ import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
-// Locations resolve to a block at runtime via latLngToCell — no locations.block_id
-// column. Shared by the block-scoped lead fetch (below) and GET /blocks.
+// No locations.block_id column — resolved via latLngToCell at read time instead.
 async function resolveLocationBlocks(idSet: Set<string>) {
 	const { data, error } = await supabase
 		.from("locations")
