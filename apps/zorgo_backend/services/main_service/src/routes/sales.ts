@@ -20,6 +20,21 @@ import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
+// Locations resolve to a block at runtime via latLngToCell — no locations.block_id
+// column. Shared by the block-scoped lead fetch (below) and GET /blocks.
+async function resolveLocationBlocks(idSet: Set<string>) {
+	const { data, error } = await supabase
+		.from("locations")
+		.select("location_id, name, address, lat, lng, franchise_id, franchises(name)")
+		.not("lat", "is", null)
+		.not("lng", "is", null);
+	if (error) throw new Error(error.message);
+
+	return (data ?? [])
+		.map((loc) => ({ ...loc, block_id: latLngToCell(loc.lat as number, loc.lng as number, H3_RESOLUTION) }))
+		.filter((loc) => idSet.has(loc.block_id));
+}
+
 // ---------------------------------------------------------------------------
 // GET /leads — paginated lead list
 // ---------------------------------------------------------------------------
@@ -29,9 +44,51 @@ const paginationSchema = z.object({
 	pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+const blockLeadsQuerySchema = z.object({
+	block: z.string().min(1).transform((s) => s.split(",")),
+});
+
 app.get("/leads", async (c) => {
 	const auth = c.get("auth");
 	if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
+
+	// Block-scoped browse: unpaginated leads in the selected blocks, plus the
+	// converted franchises' locations resolving into those blocks as read-only rows.
+	const blockParsed = blockLeadsQuerySchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams));
+	if (blockParsed.success) {
+		const ids = blockParsed.data.block;
+
+		const [leadsRes, locations] = await Promise.all([
+			supabase.from("leads").select("*").in("block_id", ids).order("created_at", { ascending: false }),
+			resolveLocationBlocks(new Set(ids)),
+		]);
+		if (leadsRes.error) return c.json({ error: leadsRes.error.message }, 500);
+
+		const rows: Lead[] = (leadsRes.data ?? []) as Lead[];
+		for (const loc of locations) {
+			const franchiseName = (loc.franchises as { name?: string } | null)?.name;
+			rows.push({
+				id: `loc-${loc.location_id}`,
+				place_id: "",
+				name: franchiseName ?? (loc.name as string) ?? "Active customer",
+				address: (loc.address as string) ?? "",
+				pipeline_stage: "won",
+				assigned_rep: null,
+				run_status: null,
+				score: null,
+				metadata: null,
+				researched_at: null,
+				created_at: "",
+				lat: loc.lat as number,
+				lng: loc.lng as number,
+				block_id: loc.block_id,
+				batch_id: "",
+				franchise_id: loc.franchise_id as number,
+				read_only: true,
+			});
+		}
+		return c.json({ rows });
+	}
 
 	const parsed = paginationSchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams));
 	if (!parsed.success) return c.json({ error: "Invalid query" }, 400);
@@ -118,14 +175,13 @@ app.get("/blocks", async (c) => {
 	if (!parsed.success) return c.json({ error: "Invalid query" }, 400);
 	const ids = parsed.data.ids;
 
-	const [blocksRes, leadsRes, locationsRes] = await Promise.all([
+	const [blocksRes, leadsRes, locations] = await Promise.all([
 		supabase.from("sales_blocks").select("*").in("id", ids),
 		supabase.from("leads").select("block_id, pipeline_stage").in("block_id", ids),
-		supabase.from("locations").select("lat, lng").not("lat", "is", null).not("lng", "is", null),
+		resolveLocationBlocks(new Set(ids)),
 	]);
 	if (blocksRes.error) return c.json({ error: blocksRes.error.message }, 500);
 	if (leadsRes.error) return c.json({ error: leadsRes.error.message }, 500);
-	if (locationsRes.error) return c.json({ error: locationsRes.error.message }, 500);
 
 	const opportunityCounts = new Map<string, number>();
 	const acquisitionCounts = new Map<string, number>();
@@ -137,17 +193,26 @@ app.get("/blocks", async (c) => {
 		else if (UNCONVERTED_STAGES.has(lead.pipeline_stage ?? "")) bump(opportunityCounts, lead.block_id);
 	}
 
-	const idSet = new Set(ids);
-	for (const location of locationsRes.data ?? []) {
-		const blockId = latLngToCell(location.lat as number, location.lng as number, H3_RESOLUTION);
-		if (idSet.has(blockId)) bump(acquisitionCounts, blockId);
-	}
+	for (const location of locations) bump(acquisitionCounts, location.block_id);
 
-	const rows: SalesBlock[] = (blocksRes.data ?? []).map((row) => ({
-		...(row as SalesBlock),
-		opportunity_count: opportunityCounts.get(row.id) ?? 0,
-		acquisition_count: acquisitionCounts.get(row.id) ?? 0,
-	}));
+	// A block is worth returning if it has a committed row OR any lead/location
+	// signal — an acquired-via-location or ad-hoc-researched block has no
+	// sales_blocks row yet but still needs to color on the map.
+	const blockById = new Map((blocksRes.data ?? []).map((row) => [row.id as string, row as SalesBlock]));
+	const emitIds = new Set<string>([...blockById.keys(), ...opportunityCounts.keys(), ...acquisitionCounts.keys()]);
+
+	const rows: SalesBlock[] = [...emitIds].map((id) => {
+		const existing = blockById.get(id);
+		return {
+			id,
+			status: existing?.status ?? null,
+			researched_at: existing?.researched_at ?? null,
+			filter_version: existing?.filter_version ?? null,
+			batch_id: existing?.batch_id ?? "",
+			opportunity_count: opportunityCounts.get(id) ?? 0,
+			acquisition_count: acquisitionCounts.get(id) ?? 0,
+		};
+	});
 
 	return c.json({ rows });
 });

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { latLngToCell } from "h3-js";
 import { getBoss, MessagingQueues as Queues, type EligibilityResearchJob } from "@zorgo/backend/messaging";
-import type { Place } from "@zorgo/universal";
+import { H3_RESOLUTION, type Place } from "@zorgo/universal";
 
 // Sticky ownership: assigned_rep is only set on first insert (ignoreDuplicates),
 // never touched by the update below — whoever first discovers a lead keeps it,
@@ -25,7 +26,7 @@ async function upsertQueuedLead(
 			address: place.address ?? "",
 			lat: place.lat,
 			lng: place.lng,
-			block_id: place.block_id ?? null,
+			block_id: place.block_id ?? latLngToCell(place.lat, place.lng, H3_RESOLUTION),
 			batch_id: opts.batchId,
 		})
 		.eq("place_id", place.place_id)

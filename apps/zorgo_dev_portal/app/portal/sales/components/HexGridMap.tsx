@@ -14,6 +14,7 @@ import {
     type SalesBlock,
 } from "@zorgo";
 import { initializeMaps, getCurrentPosition } from "@/lib/googleMaps";
+import { useFilterStore } from "@/store/FilterStore";
 import { BlockLegend } from "./BlockLegend";
 
 const DEFAULT_ZOOM = 5;
@@ -71,16 +72,23 @@ const WHITE: [number, number, number] = [255, 255, 255];
 const SELECTED_BLEND = 0.45;
 const HOVERED_BLEND = 0.2;
 
+// A block reads as opportunity (blue) once it's been scanned (has a sales_blocks
+// row) or has any researched unconverted lead — not merely because it surfaced in
+// the response, which also happens for acquired-via-location blocks that stay grey.
+function isOpportunity(block: SalesBlock | undefined): boolean {
+    return (block?.opportunity_count ?? 0) > 0 || block?.status != null;
+}
+
 function opportunityFillColor(block: SalesBlock | undefined, selected: boolean, hovered: boolean): [number, number, number, number] {
-    const [rgb, alpha] = block
-        ? [OPPORTUNITY_RGB, lerpAlpha(block.opportunity_count ?? 0, OPPORTUNITY_SATURATION_COUNT, 64, 200)]
+    const [rgb, alpha] = isOpportunity(block)
+        ? [OPPORTUNITY_RGB, lerpAlpha(block!.opportunity_count ?? 0, OPPORTUNITY_SATURATION_COUNT, 64, 200)]
         : [UNSCANNED_RGB, 64];
     const blend = selected ? SELECTED_BLEND : hovered ? HOVERED_BLEND : 0;
     return [...blendToward(rgb as [number, number, number], WHITE, blend), alpha as number];
 }
 
 function opportunityLineColor(block: SalesBlock | undefined, selected: boolean, hovered: boolean): [number, number, number, number] {
-    const [rgb, alpha] = block ? [OPPORTUNITY_RGB, 100] : [UNSCANNED_RGB, 80];
+    const [rgb, alpha] = isOpportunity(block) ? [OPPORTUNITY_RGB, 100] : [UNSCANNED_RGB, 80];
     const blend = selected ? SELECTED_BLEND + 0.2 : hovered ? HOVERED_BLEND + 0.2 : 0;
     return [...blendToward(rgb as [number, number, number], WHITE, blend), alpha as number];
 }
@@ -112,8 +120,9 @@ export function HexGridMap() {
     const overlayRef = useRef<GoogleMapsOverlay | null>(null);
     const [cellIds, setCellIds] = useState<string[]>([]);
     const [zoomedOut, setZoomedOut] = useState(true);
-    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     const [hoveredId, setHoveredId] = useState<string | null>(null);
+    const blockValue = useFilterStore((s) => s.values.block);
+    const selectedIds = useMemo(() => new Set(blockValue ? blockValue.split(",") : []), [blockValue]);
     const selectedIdsRef = useRef(selectedIds);
     const blocks = SalesStore((s) => s.blocks);
 
@@ -192,15 +201,17 @@ export function HexGridMap() {
         let paintMode: "add" | "remove" | null = null;
         let paintedThisGesture: Set<string> | null = null;
 
+        const writeSelection = (next: Set<string>) => {
+            selectedIdsRef.current = next;
+            useFilterStore.getState().setValue("block", next.size ? [...next].join(",") : undefined);
+        };
         const paint = (cellId: string | undefined) => {
             if (!cellId || !paintMode || paintedThisGesture?.has(cellId)) return;
             paintedThisGesture?.add(cellId);
-            setSelectedIds((prev) => {
-                const next = new Set(prev);
-                if (paintMode === "add") next.add(cellId);
-                else next.delete(cellId);
-                return next;
-            });
+            const next = new Set(selectedIdsRef.current);
+            if (paintMode === "add") next.add(cellId);
+            else next.delete(cellId);
+            writeSelection(next);
         };
 
         const onPointerDown = (e: PointerEvent) => {
@@ -314,7 +325,7 @@ export function HexGridMap() {
                 <div className="absolute top-3 right-3 flex items-center gap-2 rounded-xl border border-white/15 bg-darkerBg/90 px-3 py-1.5 text-xs text-white/70">
                     <span>{selectedIds.size} block{selectedIds.size === 1 ? "" : "s"} selected</span>
                     <button
-                        onClick={() => setSelectedIds(new Set())}
+                        onClick={() => useFilterStore.getState().setValue("block", undefined)}
                         className="text-white/50 hover:text-white transition-colors"
                     >
                         Deselect all

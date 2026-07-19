@@ -9,14 +9,18 @@ export type PlaceSelection = Place;
 
 export function PlacesAutocomplete({
     onSelect,
+    onClear,
     initialValue,
 }: {
     onSelect: (selection: PlaceSelection) => void;
+    onClear?: () => void;
     initialValue?: string;
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
     const onSelectRef = useRef(onSelect);
     onSelectRef.current = onSelect;
+    const onClearRef = useRef(onClear);
+    onClearRef.current = onClear;
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -40,12 +44,9 @@ export function PlacesAutocomplete({
                 ...(coords && { locationBias: { lat: coords.latitude, lng: coords.longitude } }),
             });
 
-            // The input is in a closed Shadow DOM and can't be reached, but the host
-            // <gmp-place-autocomplete> element is styleable like any element. border-radius
-            // rounds its background and border on its own — no overflow-hidden, which would
-            // clip the predictions dropdown that renders inside this element.
             element.className =
-                "block w-full rounded-2xl border border-white/15 bg-lighterBg transition-colors focus-within:border-white/30";
+                "w-full h-10 rounded-full border border-transparent bg-white/5 px-1 transition-colors ";
+            element.placeholder = "Search a specific restaurant…";
 
             container.appendChild(element);
 
@@ -63,6 +64,11 @@ export function PlacesAutocomplete({
                     lng: place.location?.lng() ?? 0,
                 });
             });
+
+            // The shadow-DOM input's native `input` event is composed, so it bubbles
+            // past the closed shadow root onto the host — any edit after a selection
+            // (including clearing the field) invalidates that selection.
+            element.addEventListener("input", () => onClearRef.current?.());
         });
 
         return () => {
@@ -75,5 +81,6 @@ export function PlacesAutocomplete({
 
     // Styling is applied to the host <gmp-place-autocomplete> element in the effect
     // above (its input lives in a closed Shadow DOM and can't be styled from here).
-    return <div ref={containerRef} className="w-full" />;
+    // Blended/unobtrusive until engaged: fixed width by default, widens on focus.
+    return <div ref={containerRef} className="w-96 shrink-0"/>;
 }

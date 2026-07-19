@@ -4,11 +4,33 @@ import { immer } from "zustand/middleware/immer";
 import { apiFetch } from "../utils/api";
 import { supabase } from "../utils/supabase";
 import type { Lead, SalesBlock } from "../lib/sales/salesUtils";
+import type { Place } from "../interfaces";
 
 const PAGE_SIZE = 50;
 
+// Wire shape of POST /sales/preview's response (see BlockPreview in
+// main_service/src/routes/sales.ts) — route-local there, kept local here too
+// rather than promoted to a shared type since nothing else consumes it.
+export type PreviewResponse = {
+	blocks: {
+		blockId: string;
+		skipped: boolean;
+		survivors: Place[];
+		rejects: (Place & { reason: string })[];
+		costEstimate: number;
+	}[];
+	totalCostEstimate: number;
+};
+
+function stripPreviewLeads(leads: Record<string, Lead>) {
+	for (const [id, lead] of Object.entries(leads)) {
+		if (lead.preview) delete leads[id];
+	}
+}
+
 interface SalesState {
-	leads: Record<string, Lead>;  // keyed by lead.id
+	leads: Record<string, Lead>;  // keyed by lead.id — paginated rows, block-fetched rows, and synthetic read-only location rows all merge in here
+	pageIds: string[];  // ids of the current paginated page, in order
 	total: number;
 	page: number;
 	pageSize: number;
@@ -16,11 +38,6 @@ interface SalesState {
 	error: Record<string, string | null>;  // keyed by place_id
 	recordsLoading: boolean;
 
-	// Blocks currently visible on the map — a viewport-sized set of H3 cells,
-	// not the whole territory. No pagination: unlike `leads` (which can span
-	// thousands of researched rows), a visible viewport is at most a few dozen
-	// blocks, so keeping the full set in memory is cheap and pagination would
-	// just add state to keep in sync with map panning/zooming.
 	blocks: Record<string, SalesBlock>;  // keyed by block.id (H3 cell string)
 
 	queueResearch: (place_id: string, name: string, address: string, lat?: number | null, lng?: number | null) => Promise<string>;
@@ -29,6 +46,9 @@ interface SalesState {
 	initialize: (page?: number) => Promise<void>;
 	findByPlaceId: (place_id: string) => Lead | undefined;
 	loadBlocks: (cellIds: string[]) => Promise<void>;
+	loadLeadsForBlocks: (cellIds: string[]) => Promise<void>;
+	runPreview: (blockIds: string[], force?: boolean) => Promise<PreviewResponse | null>;
+	resetPreview: () => void;
 	subscribeUser: (userId: string) => void;
 	clear: () => void;
 }
@@ -39,6 +59,7 @@ const SalesStore = create<SalesState>()(
 	devtools(
 		immer((set, get) => ({
 			leads: {},
+			pageIds: [],
 			blocks: {},
 			total: 0,
 			page: 1,
@@ -168,7 +189,8 @@ const SalesStore = create<SalesState>()(
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const { rows, total } = await res.json();
 					set((state) => {
-						state.leads = Object.fromEntries((rows as Lead[]).map((l) => [l.id, l]));
+						for (const l of rows as Lead[]) state.leads[l.id] = l;
+						state.pageIds = (rows as Lead[]).map((l) => l.id);
 						state.total = total;
 						state.page = page;
 						state.recordsLoading = false;
@@ -209,9 +231,73 @@ const SalesStore = create<SalesState>()(
 				}
 			},
 
+			loadLeadsForBlocks: async (cellIds) => {
+				if (cellIds.length === 0) return;
+				try {
+					const res = await apiFetch(`/sales/leads?block=${cellIds.join(",")}`);
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+					const { rows } = await res.json();
+					set((state) => {
+						for (const l of rows as Lead[]) state.leads[l.id] = l;
+					});
+				} catch (err) {
+					console.error("[SalesStore] loadLeadsForBlocks failed:", err);
+				}
+			},
+
+			runPreview: async (blockIds, force = false) => {
+				set((state) => { stripPreviewLeads(state.leads); });
+				if (blockIds.length === 0) return null;
+
+				try {
+					const res = await apiFetch("/sales/preview", {
+						method: "POST",
+						body: JSON.stringify({ blockIds, force }),
+					});
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+					const data: PreviewResponse = await res.json();
+
+					set((state) => {
+						for (const block of data.blocks) {
+							for (const survivor of block.survivors) {
+								state.leads[`preview-${survivor.place_id}`] = {
+									id: `preview-${survivor.place_id}`,
+									place_id: survivor.place_id,
+									name: survivor.name,
+									address: survivor.address ?? "",
+									pipeline_stage: "new",
+									assigned_rep: null,
+									run_status: null,
+									score: null,
+									metadata: null,
+									researched_at: null,
+									created_at: "",
+									lat: survivor.lat,
+									lng: survivor.lng,
+									block_id: block.blockId,
+									batch_id: "",
+									franchise_id: null,
+									preview: true,
+								};
+							}
+						}
+					});
+
+					return data;
+				} catch (err) {
+					console.error("[SalesStore] runPreview failed:", err);
+					return null;
+				}
+			},
+
+			resetPreview: () => {
+				set((state) => { stripPreviewLeads(state.leads); });
+			},
+
 			clear: () => {
 				set((state) => {
 					state.leads = {};
+					state.pageIds = [];
 					state.blocks = {};
 					state.loading = {};
 					state.error = {};

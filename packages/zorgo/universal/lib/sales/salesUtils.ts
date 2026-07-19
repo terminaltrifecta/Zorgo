@@ -227,12 +227,15 @@ export type Lead = {
 	block_id: string | null;
 	batch_id: string;
 	franchise_id: number | null;
+	// Set on synthetic rows built from a `locations` row (converted franchises that
+	// never had their own lead) so the table renders them read-only. Not a DB column.
+	read_only?: boolean;
+	preview?: boolean;
 };
 
 // ─── Sales-v3 blocks ────────────────────────────────────────────────────────
 // Lifecycle of a queued block's own research run — mirrors the DB CHECK
-// constraint on public.sales_blocks.status once ZOR-362 adds one. Distinct from
-// BlockDisplayStatus below, which also folds in "no row yet" and staleness.
+// constraint on public.sales_blocks.status once ZOR-362 adds one.
 export const BLOCK_STATUSES = ["queued", "researching", "researched"] as const;
 export type BlockStatus = (typeof BLOCK_STATUSES)[number];
 
@@ -245,33 +248,15 @@ export type SalesBlock = {
 	researched_at: string | null;
 	filter_version: number | null;
 	batch_id: string;
-	// Opportunity/acquisition aggregates (ADR-0009) — computed by GET /sales/blocks,
-	// not real sales_blocks columns, so realtime postgres_changes payloads won't
-	// carry them. Optional so a stale merge just keeps the last-fetched count.
 	opportunity_count?: number;
 	acquisition_count?: number;
 };
 
 // Current version of the reject-filter logic (./filterCriteria.ts, ZOR-355). Bump
-// this whenever that filter's logic changes so previously-scanned blocks are
-// recognized as criteria-stale and eligible for re-research under the new rules.
+// this whenever that filter's logic changes
 export const REJECT_FILTER_VERSION = 1;
-
-// A block (or an individual lead's prior research) is calendar-stale once it's old
-// enough that new restaurants may have opened / the picture may have changed (ADR:
-// aging rules). Independent of criteria-staleness — a block can be both, one, or
-// neither. Shared with filterCriteria.ts's per-lead "already-fresh" check so both
-// use the same threshold.
 export const CALENDAR_STALE_DAYS = 90;
-
-// Fixed H3 resolution for sales blocks (ADR-0001) — ~0.28 sq mi hexagons. A block's
-// `id` is the H3 cell string at this resolution.
-export const H3_RESOLUTION = 8;
-
-// Rough per-restaurant cost of a full AI eligibility research run (eligibilityResearch
-// skill), used only for the preview screen's live cost estimate (selected/survivor
-// count × this constant) — not a billing-accurate figure.
-// ponytail: hardcoded estimate, tune against real Gemini spend once batches have run.
+export const H3_RESOLUTION = 8; // ~0.28 sq mi hexagons.
 export const COST_PER_RESTAURANT_RESEARCH = 0.05;
 
 export type BlockStaleReason = "calendar" | "criteria";
