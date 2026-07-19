@@ -23,6 +23,8 @@ export type ItemCustomizationFormItemClasses = Partial<{
     optionButton: string;
     optionButtonSelected: string;
     optionButtonUnselected: string;
+    optionButtonLabel: string;
+    optionButtonUpcharge: string;
     servingsRow: string;
     servingsLabel: string;
     servingsControls: string;
@@ -44,25 +46,29 @@ export const ITEM_CUSTOMIZATION_FORM_DEFAULT_ITEM_CLASSES: Required<ItemCustomiz
         baseContainer: "flex flex-col gap-8",
         title: "text-4xl font-extrabold text-primary",
         description: "opacity-70 text-xl",
-        section: "flex flex-col gap-2",
-        sectionTitle: "font-bold text-2xl",
+        section:
+            "flex flex-col gap-2 shadow-sm rounded-xl p-4 bg-background-elevated border-3 border-background-recessed",
+        sectionTitle: "font-bold text-2xl py-4",
         optionsRow: "flex flex-row flex-wrap gap-2",
         optionButton:
-            "p-3 px-4 rounded-xl text-lg cursor-pointer hover:translate-y-[-2px] transition-all duration-300",
-        optionButtonSelected: "bg-background-elevated",
-        optionButtonUnselected: "bg-background-recessed",
+            "flex flex-col items-start gap-0.5 p-3 px-4 rounded-xl border-3 text-lg hover:translate-y-[-2px] transition-all duration-300",
+        optionButtonSelected: "bg-background-recessed border-transparent",
+        optionButtonUnselected:
+            "bg-background-elevated border-background-recessed",
+        optionButtonLabel: "font-semibold leading-tight",
+        optionButtonUpcharge: "opacity-60",
         servingsRow: "flex flex-row items-center justify-between gap-4 text-xl",
         servingsLabel: "opacity-75",
         servingsControls: "flex flex-row items-center gap-2",
         incrementButton:
-            "bg-background-recessed text-foreground w-8 h-8 rounded-full flex items-center justify-center hover:bg-foreground hover:text-background transition-all duration-300 cursor-pointer",
+            "bg-background text-foreground w-10 h-10 rounded-xl flex items-center justify-center hover:bg-foreground hover:text-background transition-all duration-300",
         servingsValue: "w-8 md:w-12 font-semibold opacity-75 text-center",
         ruleError: "text-sm text-red-500",
         commentsTextarea:
-            "p-4 rounded-xl border-2 border-foreground/[15%] outline-none resize-none",
+            "p-4 rounded-xl border-3 border-foreground/[15%] outline-none resize-none",
         quantityRow: "flex flex-row items-center gap-4 text-xl",
         submitButton:
-            "bg-primary text-primary-foreground p-4 rounded-xl text-lg font-semibold hover:bg-primary/80 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300",
+            "bg-primary text-primary-foreground p-4 rounded-xl text-lg font-semibold hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300",
         notFound: "",
     };
 
@@ -85,6 +91,14 @@ export function mergeItemCustomizationFormItemClasses(
         optionButtonUnselected: cn(
             d.optionButtonUnselected,
             overrides?.optionButtonUnselected,
+        ),
+        optionButtonLabel: cn(
+            d.optionButtonLabel,
+            overrides?.optionButtonLabel,
+        ),
+        optionButtonUpcharge: cn(
+            d.optionButtonUpcharge,
+            overrides?.optionButtonUpcharge,
         ),
         servingsRow: cn(d.servingsRow, overrides?.servingsRow),
         servingsLabel: cn(d.servingsLabel, overrides?.servingsLabel),
@@ -152,8 +166,8 @@ export function ItemCustomizationForm({
                         {variants.map((v) => (
                             <OptionButton
                                 key={v.item_id}
-                                label={`${v.name} — ${money(v.price)}`}
-                                upcharge={0}
+                                label={v.name}
+                                subtext={money(v.price)}
                                 selected={v.item_id === variant.item_id}
                                 onClick={() => setVariant(v)}
                                 slots={slots}
@@ -225,7 +239,11 @@ export function ItemCustomizationForm({
                             <OptionButton
                                 key={option.key}
                                 label={option.name}
-                                upcharge={option.upcharge}
+                                subtext={
+                                    option.upcharge > 0
+                                        ? `+${money(option.upcharge)}`
+                                        : undefined
+                                }
                                 selected={option.selected}
                                 onClick={option.toggle}
                                 slots={slots}
@@ -290,13 +308,13 @@ export function ItemCustomizationForm({
 
 function OptionButton({
     label,
-    upcharge,
+    subtext,
     selected,
     onClick,
     slots,
 }: {
     label: string;
-    upcharge: number;
+    subtext?: string;
     selected: boolean;
     onClick: () => void;
     slots: ReturnType<typeof mergeItemCustomizationFormItemClasses>;
@@ -312,8 +330,10 @@ function OptionButton({
                     : slots.optionButtonUnselected,
             )}
         >
-            {label}
-            {upcharge > 0 && ` +${money(upcharge)}`}
+            <span className={slots.optionButtonLabel}>{label}</span>
+            {subtext && (
+                <span className={slots.optionButtonUpcharge}>{subtext}</span>
+            )}
         </button>
     );
 }

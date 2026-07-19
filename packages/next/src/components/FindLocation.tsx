@@ -25,29 +25,29 @@ function matchRank(location: Location, query: string): number {
 }
 
 function rankLocations(
-	locations: Location[],
-	query: string,
-	pinnedLocationId?: number | null,
+    locations: Location[],
+    query: string,
+    pinnedLocationId?: number | null,
 ): Location[] {
-	const q = query.trim();
-	const ranked = q
-		? [...locations].sort((a, b) => {
-				const rankDiff = matchRank(a, q) - matchRank(b, q);
-				if (rankDiff !== 0) return rankDiff;
-				return a.name.localeCompare(b.name);
-			})
-		: [...locations];
+    const q = query.trim();
+    const ranked = q
+        ? [...locations].sort((a, b) => {
+              const rankDiff = matchRank(a, q) - matchRank(b, q);
+              if (rankDiff !== 0) return rankDiff;
+              return a.name.localeCompare(b.name);
+          })
+        : [...locations];
 
-	if (pinnedLocationId == null) return ranked;
+    if (pinnedLocationId == null) return ranked;
 
-	const pinnedIndex = ranked.findIndex(
-		(location) => location.location_id === pinnedLocationId,
-	);
-	if (pinnedIndex <= 0) return ranked;
+    const pinnedIndex = ranked.findIndex(
+        (location) => location.location_id === pinnedLocationId,
+    );
+    if (pinnedIndex <= 0) return ranked;
 
-	const [pinned] = ranked.splice(pinnedIndex, 1);
-	if (!pinned) return ranked;
-	return [pinned, ...ranked];
+    const [pinned] = ranked.splice(pinnedIndex, 1);
+    if (!pinned) return ranked;
+    return [pinned, ...ranked];
 }
 
 /** Per-slot Tailwind classes for the find-location layout. */
@@ -84,15 +84,15 @@ export const FIND_LOCATION_DEFAULT_ITEM_CLASSES: Required<FindLocationItemClasse
         emptyMessage: "text-center opacity-75 py-8",
         list: "flex flex-col gap-3",
         locationRow:
-            "flex items-center justify-between gap-4 p-4 rounded-xl border-2 border-foreground/[15%] hover:translate-x-1 transition-all duration-300 w-full",
+            "flex items-center justify-between gap-4 p-4 rounded-xl border-3 border-foreground/[15%] shadow-sm hover:translate-x-1 transition-all duration-300 w-full",
         locationRowSelected: "bg-background-elevated",
         locationRowUnselected: "bg-background-recessed",
         locationButton:
-            "flex flex-col gap-1 text-left cursor-pointer flex-1 min-w-0",
+            "flex flex-col gap-1 text-left flex-1 min-w-0",
         locationName: "text-lg font-semibold text-foreground",
         locationAddress: "text-base opacity-75 whitespace-pre-line",
         selectButton:
-            "text-lg font-semibold px-4 py-3 rounded-xl bg-primary text-primary-foreground hover:opacity-75 transition-all duration-300 shrink-0 cursor-pointer",
+            "text-lg font-semibold px-4 py-3 rounded-xl bg-primary text-primary-foreground hover:opacity-75 transition-all duration-300 shrink-0",
     };
 
 export function mergeFindLocationItemClasses(
@@ -130,22 +130,22 @@ export function FindLocation({
     itemClasses,
 }: {
     locations: Location[];
-	/** Seeds the internal highlight and stays pinned at the top of the list. */
-	initialSelected?: Location | null;
-	onSelect: (location: Location) => void;
-	itemClasses?: FindLocationItemClasses;
+    /** Seeds the internal highlight and stays pinned at the top of the list. */
+    initialSelected?: Location | null;
+    onSelect: (location: Location) => void;
+    itemClasses?: FindLocationItemClasses;
 }) {
-	const [query, setQuery] = useState("");
-	const [selected, setSelected] = useState<Location | null>(
-		() => initialSelected ?? null,
-	);
-	const slots = mergeFindLocationItemClasses(itemClasses);
-	const pinnedLocationId = initialSelected?.location_id;
+    const [query, setQuery] = useState("");
+    const [selected, setSelected] = useState<Location | null>(
+        () => initialSelected ?? null,
+    );
+    const slots = mergeFindLocationItemClasses(itemClasses);
+    const pinnedLocationId = initialSelected?.location_id;
 
-	const ranked = useMemo(
-		() => rankLocations(locations, query, pinnedLocationId),
-		[locations, query, pinnedLocationId],
-	);
+    const ranked = useMemo(
+        () => rankLocations(locations, query, pinnedLocationId),
+        [locations, query, pinnedLocationId],
+    );
 
     const trimmedQuery = query.trim();
     const noMatches =

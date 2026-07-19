@@ -43,7 +43,8 @@
 		"react": "*",
 		"react-dom": "*",
 		"next": "^14.x.x || ^15.x.x || ^16.x.x",
-		"lucide-react": "*"
+		"lucide-react": "*",
+		"@stripe/react-stripe-js": "*"
 	},
 	"devDependencies": {
 		"@changesets/cli": "^2.31.0",

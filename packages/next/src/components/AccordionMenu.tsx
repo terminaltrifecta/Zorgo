@@ -38,14 +38,14 @@ export const ACCORDION_MENU_DEFAULT_ITEM_CLASSES: Required<AccordionMenuItemClas
     {
         baseContainer: "flex flex-col gap-4",
         categoryContainer:
-            "flex flex-col gap-4 p-4 bg-background-elevated border-2 border-background-recessed rounded-xl",
-        categoryTrigger:
-            "flex flex-row items-center justify-between cursor-pointer p-4",
+            "flex flex-col gap-4 p-4 bg-background-elevated border-3 border-background-recessed rounded-xl shadow-sm",
+		categoryTrigger:
+			"flex flex-row items-center justify-between p-4",
         categoryTitle: "text-2xl font-bold",
         categoryIndicator: "h-8 w-8",
         itemsContainer: "flex-col gap-4",
         itemCard:
-            "flex items-center justify-between gap-4 p-4 bg-background border-2 border-background-recessed rounded-xl hover:translate-x-1 transition-all duration-300",
+            "flex items-center justify-between gap-4 p-4 bg-background border-3 border-background-recessed rounded-xl hover:translate-x-1 transition-all duration-300",
         itemCardTextContainer: "flex flex-col gap-2 opacity-75",
         itemCardName: "text-lg font-semibold",
         itemCardDescription: "text-lg opacity-75",

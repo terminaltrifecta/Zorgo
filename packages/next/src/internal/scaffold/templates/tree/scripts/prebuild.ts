@@ -273,6 +273,22 @@ function buildGlobalsCss(branding: typeof HARDCODED_BRANDING): string {
   --color-accent-foreground: var(--accent-foreground);
   --font-sans: var(--font-sans);
 }
+
+@layer base {
+  button,
+  [type="button"],
+  [type="submit"],
+  [type="reset"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [type="button"]:disabled,
+  [type="submit"]:disabled,
+  [type="reset"]:disabled {
+    cursor: not-allowed;
+  }
+}
 `;
 }
 

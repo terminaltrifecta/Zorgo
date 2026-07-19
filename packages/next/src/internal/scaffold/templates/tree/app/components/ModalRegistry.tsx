@@ -1,12 +1,15 @@
 "use client";
 
-import { useModal } from "@zorgo/next";
+import { useLocation, useModal } from "@zorgo/next";
+import { FindLocation } from "@zorgo/next/components";
+import type { Location } from "@zorgo/universal/interfaces";
 
 // Every modal your app can open lives in this map, keyed by the string you pass
 // to `useModal().open(type, props)`. Add a component, give it a key, done.
 export const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     EXAMPLE_MODAL: ExampleModal,
     CONFIRM_MODAL: ConfirmModal,
+    FIND_LOCATION_MODAL: FindLocationModal,
 };
 
 // --- example modals (delete these once you have your own) ---------------------
@@ -16,7 +19,9 @@ function ExampleModal({ title }: { title?: string }) {
     const { close } = useModal();
     return (
         <div className="flex flex-col gap-4">
-            <h2 className="text-xl font-semibold">{title ?? "Example modal"}</h2>
+            <h2 className="text-xl font-semibold">
+                {title ?? "Example modal"}
+            </h2>
             <p className="opacity-75">
                 This modal came from ModalRegistry and is rendered by ModalHost.
             </p>
@@ -43,7 +48,10 @@ function ConfirmModal({
         <div className="flex flex-col gap-4">
             <p>{message}</p>
             <div className="flex justify-end gap-2">
-                <button onClick={close} className="rounded-lg bg-foreground/10 px-4 p-2">
+                <button
+                    onClick={close}
+                    className="rounded-lg bg-foreground/10 px-4 p-2"
+                >
                     Cancel
                 </button>
                 <button
@@ -56,6 +64,28 @@ function ConfirmModal({
                     Confirm
                 </button>
             </div>
+        </div>
+    );
+}
+
+// Open with: useModal().open("FIND_LOCATION_MODAL")
+function FindLocationModal() {
+    const { close } = useModal();
+    const { availableLocations, currentLocation, setLocation } = useLocation();
+
+    function handleSelect(location: Location) {
+        setLocation(location);
+        close();
+    }
+
+    return (
+        <div className="flex flex-col gap-4">
+            <h2 className="text-xl font-semibold">Select a location</h2>
+            <FindLocation
+                locations={availableLocations}
+                initialSelected={currentLocation}
+                onSelect={handleSelect}
+            />
         </div>
     );
 }

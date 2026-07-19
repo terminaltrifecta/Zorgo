@@ -82,7 +82,7 @@ export default defineConfig([
 		format: ["cjs", "esm"],
 		dts: true,
 		banner: { js: '"use client";' },
-		external: ["react", "react-dom", "next", "zustand", "lucide-react"],
+		external: ["react", "react-dom", "next", "zustand", "lucide-react", "@stripe/react-stripe-js"],
 		sourcemap: true,
 		esbuildPlugins: [zorgoToSelfPlugin],
 	},
