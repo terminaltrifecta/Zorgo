@@ -15,7 +15,7 @@ const pages = [
 ];
 
 export default function Header() {
-    const { availableLocations, currentLocation, setLocation } = useLocation();
+    const { currentLocation } = useLocation();
 
     return (
         <div className="p-4 pr-12 pl-6  w-full bg-background-elevated flex flex-row justify-between items-center sticky top-0 z-50 text-foreground">
@@ -27,7 +27,9 @@ export default function Header() {
                     className="flex items-center gap-2 hover:opacity-50 transition-opacity duration-300"
                 >
                     <MapPin className="w-8 h-8" strokeWidth={2} />
-                    <p className="text-xl font-semibold">Find a Location</p>
+                    <p className="text-xl font-semibold">
+                        {currentLocation?.name ?? "Find a Location"}
+                    </p>
                 </Link>
                 <Link href="/menu">
                     <div className="bg-primary text-primary-foreground text-xl font-bold p-3 px-8 rounded-lg hover:opacity-50 transition-opacity duration-300">
