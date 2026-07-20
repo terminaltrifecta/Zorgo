@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import type { MetricRequest } from "@zorgo/universal/schemas";
+import type { InteractionsMetricRequest } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { buildComparison, computePreviousPeriod } from "../shared/comparison";
 

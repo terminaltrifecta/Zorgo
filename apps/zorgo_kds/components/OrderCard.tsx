@@ -2,9 +2,8 @@
 // + components[] (already "No X" by OrderStore for removed bases).
 //
 // Aging: <10m fresh, 10–20m cool slate, >=20m red overdue. Card surface stays lighterBg.
-// Bump: first tap anywhere on the card except an item (header/deadspace) arms (card grows + steady
-//   wiggle + emerald halo, board dims); second tap within the window completes (shrink + fade).
-//   Tapping an item just toggles it; tapping the dimmed backdrop cancels the arm.
+// Bump: first header tap arms (card grows + steady wiggle + emerald halo, board dims); second tap
+//   within the window completes (shrink + fade). Tapping the dimmed backdrop cancels the arm.
 // Void: a POS-cancelled ticket announces (grow + one-shot shake burst + alert haptic, board dims),
 //   then settles into a struck-through red card with a dashed red ring until tapped or it expires.
 // POS edits (~8s): dashed overlay ring on top of age border — temporary, all tiers. New lines: white rail.
@@ -16,8 +15,8 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
 import { haptics } from '@zorgo/universal/utils/haptics';
+import { getAllowedComponents } from '@/lib/kdsComponents';
 import { getRandomColor } from '@zorgo/universal/utils/misc';
-import { playChangeMadeChime } from '@/lib/playOrderChime';
 import {
   CARD_EASE,
   BUMP_CONFIRM_MS,
@@ -27,6 +26,7 @@ import {
   cardTransition,
   type CardMotionState,
 } from '@/lib/kdsMotion';
+import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import useTableStore from '@zorgo/universal/store/TableStore';
 import { getTableDisplay } from '@zorgo/universal/utils/orderUtils';
 
@@ -34,6 +34,7 @@ const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: '
 const AGING_MIN = 10;
 const OVERDUE_MIN = 20;
 
+const NEUTRAL_DOT = { backgroundColor: 'rgba(255,255,255,0.25)' };
 const BUMP_HALO_CLASS =
   'absolute -inset-2 rounded-[1.15rem] bg-emerald-400/20 blur-lg pointer-events-none';
 const REMOVED_LINE = 'text-red-300/75 line-through';
@@ -219,23 +220,10 @@ export default function OrderCard({
     if (announcedAt.current === voidedAt) return;
     announcedAt.current = voidedAt;
     setAnnouncing(true);
-    playChangeMadeChime(); // same alert sound as a POS modification
     if (!reduceMotion) haptics.error();
     const timer = setTimeout(() => setAnnouncing(false), VOID_ANNOUNCE_MS);
     return () => clearTimeout(timer);
   }, [voidedAt, reduceMotion]);
-
-  // Modification announce: replay the void-style enlarge + board dim (without the red void
-  // styling) when a POS edit lands, so a change to a live ticket is as impossible to miss as a void.
-  const modAnnouncedAt = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (!isModified || modificationAt == null) return;
-    if (modAnnouncedAt.current === modificationAt) return;
-    modAnnouncedAt.current = modificationAt;
-    setAnnouncing(true);
-    const timer = setTimeout(() => setAnnouncing(false), VOID_ANNOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [isModified, modificationAt]);
 
   // Report focus for both a live arm and a void announce so the board dims + elevates this card.
   const focusActive = bump.armed || bump.completing || announcing;
@@ -246,6 +234,8 @@ export default function OrderCard({
     };
   }, [focusActive, order.order_id, onActiveChange, bump.disarm]);
   const newItemIdSet = new Set(newItemIds);
+  const inventoryComponents = useInventoryStore((state) => state.components);
+  const itemComponents = useInventoryStore((state) => state.itemComponents);
 
   const tables = useTableStore((s) => s.tables);
   const tableDisplay = getTableDisplay(order.table_number, tables);
@@ -294,15 +284,18 @@ export default function OrderCard({
           transition={{ duration: 0.22, ease: CARD_EASE }}
         />
 
-        <div className="relative h-full flex flex-col min-h-0">
+        <div className="relative h-full flex flex-col">
           <motion.div
-            initial={false}
-            onClick={voided ? () => onClearVoid?.(order.order_id) : bump.onHeaderTap}
-            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg min-h-0 ${twoRowMode ? 'h-full' : 'max-h-[calc(100vh-1.5rem)]'} ${voided ? VOID_BORDER : TIER_BORDER[tier]}`}
+            key={isModified ? modificationAt : 'idle'}
+            initial={isModified && !reduceMotion ? { opacity: 0.92 } : false}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.45, ease: CARD_EASE }}
+            onClick={voided ? () => onClearVoid?.(order.order_id) : undefined}
+            className={`relative flex flex-col cursor-pointer rounded-2xl overflow-hidden border bg-lighterBg min-h-0 ${twoRowMode ? 'h-full' : 'max-h-full'} ${voided ? VOID_BORDER : TIER_BORDER[tier]}`}
           >
             {voided ? <div aria-hidden className={VOID_WASH_CLASS} /> : null}
-            {/* No onClick — taps bubble to the card so header/deadspace both arm the bump. */}
             <div
+              onClick={voided ? undefined : bump.onHeaderTap}
               className={`relative z-[2] px-5 py-4 flex justify-between items-start shrink-0 border-b border-white/5 ${voided ? VOID_HEADER : TIER_HEADER[tier]}`}
             >
               <div className="flex-1 pr-3 min-w-0">
@@ -324,9 +317,7 @@ export default function OrderCard({
               )}
             </div>
 
-            {/* flex-1 in both layouts: the item list is the scroll region, so the card caps at
-                the row height (viewport minus the board's py-2) and only then scrolls. */}
-            <div className="relative z-[2] px-5 py-4 space-y-4 overflow-y-auto min-h-0 flex-1">
+            <div className={`relative z-[2] px-5 py-4 space-y-4 overflow-y-auto min-h-0 ${twoRowMode ? 'flex-1' : ''}`}>
                {allItems.map((item, idx) => {
                 const noComponents = (item.components || []).filter((c) => c.name?.startsWith('No '));
                 const isLast = idx === allItems.length - 1;
@@ -337,16 +328,17 @@ export default function OrderCard({
                   item.order_item_id != null &&
                   newItemIdSet.has(item.order_item_id);
 
+                const allowed = getAllowedComponents(
+                  item,
+                  itemComponents,
+                  inventoryComponents,
+                );
+
                 return (
                   <div
                     key={item.order_item_id ?? idx}
                     className={`transition-opacity ${done ? 'opacity-40' : ''} ${voided ? 'opacity-60' : ''} ${isNew ? 'border-l-2 border-white/30 pl-2 -ml-0.5 bg-white/[0.03] rounded-r-md' : ''} ${isRemoved ? 'opacity-75' : ''}`}
-                    onClick={(e) => {
-                      // Stop bubbling so tapping an item only toggles it — the card-level
-                      // tap (deadspace/header) is what arms/completes the order.
-                      e.stopPropagation();
-                      toggleItem(item.order_item_id, isRemoved);
-                    }}
+                    onClick={() => toggleItem(item.order_item_id, isRemoved)}
                   >
                     <div className="flex justify-between items-baseline gap-3 mb-1">
                       <span
@@ -384,6 +376,21 @@ export default function OrderCard({
                         {c.name}
                       </p>
                     ))}
+
+                    {/* Allowed components for this item — name only; serving counts are nudged
+                        recipe values and not useful on the line. */}
+                    {allowed.map(({ component }) => (
+                        <div
+                          key={component.id}
+                          className="text-sm ml-2 font-medium flex items-center gap-1.5 mt-1 text-white/45"
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={NEUTRAL_DOT}
+                          />
+                          <span>{component.name}</span>
+                        </div>
+                      ))}
 
                     {!isLast && <div className="w-full h-px mt-4 bg-white/5" />}
                   </div>

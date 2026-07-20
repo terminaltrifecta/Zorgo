@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
+import { buildPosSignal } from "@zorgo/native/utils/posHealthChecks";
+import { LogStore } from "@zorgo/universal/store";
 import type { Order } from "@zorgo/universal/interfaces";
-import { autoPrintOrder } from "@zorgo/native/store/PrinterStore";
+import PrinterStore, { autoPrintOrder } from "@zorgo/native/store/PrinterStore";
 import { openNewOrderModal } from "../components/ModalMounter";
-import { log } from "../../lib/log";
-import { device } from "@zorgo/universal/log";
 
 export function usePosIncomingOrderPrinting({
 	orders,
@@ -14,8 +14,15 @@ export function usePosIncomingOrderPrinting({
 }) {
 	const seenIncomingOrderIdsRef = useRef<Set<number>>(new Set());
 
+	// Reactive subscription — re-renders (and re-runs the effect) when a printer connects or disconnects
+	const hasPrinters = PrinterStore((state) =>
+		Array.from(state.printers.values()).some(
+			(p) => p.info.isConnnected.value === true,
+		),
+	);
 
 	useEffect(() => {
+		if (!hasPrinters) return;
 		if (!orders || orders.length === 0) return;
 
 		const initializedAt = timeInitialized();
@@ -35,24 +42,31 @@ export function usePosIncomingOrderPrinting({
 			if (!seenIncomingOrderIdsRef.current.has(order.order_id)) {
 				seenIncomingOrderIdsRef.current.add(order.order_id);
 
-				// only show modal for WEBSITE or KIOSK
+				const diagnosticContext = LogStore.getState().getDiagnosticOrderContext(
+					order.order_id,
+				);
+				void LogStore.getState().trackHealthSignal(
+					buildPosSignal("order_received", {
+						details: {
+							order_id: order.order_id,
+							order_status: order.order_status,
+						},
+						diagnosticRunId: diagnosticContext?.diagnostic_run_id,
+						diagnosticCommandId: diagnosticContext?.diagnostic_command_id,
+						deviceId: diagnosticContext?.device_id,
+						commandType: diagnosticContext?.command_type,
+					}),
+				);
+
+        // only show modal for WEBSITE or KIOSK
 				if (order.method_id === 1 || order.method_id === 2) {
-					openNewOrderModal(() => {
-						log.info(device.order_acknowledged, {
-							orderId: order.order_id,
-							method_id: order.method_id ?? null,
-						});
-					});
+					openNewOrderModal(() => {});
 				}
 
-				log.info(device.order_received, {
-					orderId: order.order_id,
-					method_id: order.method_id ?? null,
-				});
-
-				// always auto print
+        // always auto print
 				autoPrintOrder(order);
+
 			}
 		});
-	}, [orders, timeInitialized]);
+	}, [orders, timeInitialized, hasPrinters]);
 }

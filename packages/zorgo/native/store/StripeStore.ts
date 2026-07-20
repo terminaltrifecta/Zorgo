@@ -22,7 +22,16 @@ import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../../universal/utils/api";
 import { supabase } from "../utils/supabase";
-import { device, log, payment } from "../../universal/log";
+import LogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
+import {
+	buildSignal,
+	type BuildHealthSignalOptions,
+} from "../../universal/deviceHealth";
+import {
+	POS_SIGNALS,
+	type PosSignalKey,
+} from "../../universal/posHealthChecks";
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -296,6 +305,15 @@ const initialState = {
 	reconnectTrigger: 0,
 };
 
+function emitReaderSignal(
+	signalKey: PosSignalKey,
+	options: BuildHealthSignalOptions = {},
+) {
+	void LogStore.getState().trackHealthSignal(
+		buildSignal(signalKey, POS_SIGNALS[signalKey], options),
+	);
+}
+
 function clearScheduledReaderRecovery() {
 	if (scheduledRecoveryTimer) {
 		clearTimeout(scheduledRecoveryTimer);
@@ -468,7 +486,9 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 3) {
 						console.error("Stripe error:", message);
 					}
+					LogStore.getState().error("[Stripe] " + message);
 					set({ error: message });
+					LogStore.getState().reportError(new Error(message), true);
 				}
 			},
 
@@ -480,20 +500,12 @@ const useStripeStore = create<StripeStore>()(
 					error: details.message,
 					paymentStatus: "failed",
 				});
+				LogStore.getState().error(
+					`[StripePaymentFailure] ${details.phase}: ${details.message}`,
+				);
 				if (get().logLevel <= 3) {
 					console.error("[StripePaymentFailure]", details);
 				}
-
-				log.error(payment.failed, {
-					orderId: details.orderId ?? 0,
-					amount: (details.amountCents ?? 0) / 100,
-					method: "stripe_terminal",
-					reason: details.message,
-					phase: details.phase,
-					code: details.code ?? null,
-					decline_code: details.declineCode ?? null,
-					payment_intent_id: details.paymentIntentId ?? null,
-				});
 
 				try {
 					await apiFetch(`/pos-payment-failures`, {
@@ -514,6 +526,7 @@ const useStripeStore = create<StripeStore>()(
 			 */
 			initialize: async (terminal: TerminalInstance) => {
 				activeTerminal = terminal;
+				LogStore.getState().info("[Stripe] Initializing");
 				set({ lastEvent: "initialize", state: "initializing" });
 				recordReaderDiagnostic(
 					"info",
@@ -855,6 +868,7 @@ const useStripeStore = create<StripeStore>()(
 					);
 				}
 
+				LogStore.getState().info("[Stripe] Discovering readers");
 				set({ lastEvent: "discoverReaders" });
 				clearScheduledReaderRecovery();
 				recordReaderDiagnostic(
@@ -871,6 +885,12 @@ const useStripeStore = create<StripeStore>()(
 				);
 
 				set({ state: "discovering" });
+				emitReaderSignal("reader_discover_started", {
+					details: {
+						lastConnectedReaderSerial:
+							get().lastConnectedReaderSerial ?? "none",
+					},
+				});
 
 				// cancel any in-progress discovery to prevent duplicates
 				try {
@@ -934,6 +954,11 @@ const useStripeStore = create<StripeStore>()(
 								: "USB discovery found no readers",
 							{ discoveredReaders: usbReaders.length },
 						);
+						emitReaderSignal("reader_discover_usb_result", {
+						resultOverride: usbReaders.length > 0 ? "success" : "failure",
+						details: { discoveredReaders: usbReaders.length },
+					});
+
 					if (usbReaders.length > 0) {
 						const lastSerial = get().lastConnectedReaderSerial;
 						let target = usbReaders.find(
@@ -974,6 +999,10 @@ const useStripeStore = create<StripeStore>()(
 						"bluetooth_permissions_missing",
 						"Bluetooth permissions are missing or Android refused the permission request",
 					);
+					emitReaderSignal("reader_discover_bt_result", {
+						resultOverride: "failure",
+						failureReason: "Bluetooth permissions are required to discover card readers",
+					});
 					get().setError("Bluetooth permissions are required to discover card readers");
 					set({ state: "mustSelectReader" });
 					return;
@@ -987,6 +1016,10 @@ const useStripeStore = create<StripeStore>()(
 						"location_services_disabled",
 						"Android location services are off or no active provider is enabled",
 					);
+					emitReaderSignal("reader_discover_bt_result", {
+						resultOverride: "failure",
+						failureReason: "Location services disabled",
+					});
 					get().setError(
 						"Turn on Location in device settings (main switch) to use Bluetooth readers.",
 					);
@@ -1011,6 +1044,10 @@ const useStripeStore = create<StripeStore>()(
 							lastConnectedReaderSerial: get().lastConnectedReaderSerial,
 						},
 					);
+					emitReaderSignal("reader_discover_bt_result", {
+					resultOverride: readers.length > 0 ? "success" : "failure",
+					details: { discoveredReaders: readers.length },
+				});
 				const lastSerial = get().lastConnectedReaderSerial;
 				let target = readers.find(
 					(r) => lastSerial && r.serialNumber === lastSerial,
@@ -1032,6 +1069,9 @@ const useStripeStore = create<StripeStore>()(
 				} else if (readers.length > 0) {
 					set({ state: "mustSelectReader" });
 				} else {
+					emitReaderSignal("reader_discover_cycle_failed", {
+						failureReason: "No USB or Bluetooth readers discovered",
+					});
 					scheduleReaderRecovery(terminal, "discovery-cycle-failed");
 				}
 				// If readers.length === 0 here, the periodic interval in
@@ -1062,6 +1102,13 @@ const useStripeStore = create<StripeStore>()(
 							error.message as string,
 							{ code: errorCode ?? null },
 						);
+						emitReaderSignal("reader_discover_bt_result", {
+							resultOverride: "failure",
+							failureReason: error.message as string,
+						});
+						emitReaderSignal("reader_discover_cycle_failed", {
+							failureReason: error.message as string,
+						});
 						if (
 							errorCode !== "USER_ERROR.LOCATION_SERVICES_DISABLED" &&
 							errorCode !== "USER_ERROR.BLUETOOTH_PERMISSION_DENIED"
@@ -1077,6 +1124,13 @@ const useStripeStore = create<StripeStore>()(
 						"bluetooth_discovery_exception",
 						String(error),
 					);
+					emitReaderSignal("reader_discover_bt_result", {
+						resultOverride: "failure",
+						failureReason: String(error),
+					});
+					emitReaderSignal("reader_discover_cycle_failed", {
+						failureReason: String(error),
+					});
 					scheduleReaderRecovery(terminal, "bluetooth-discovery-exception");
 					get().setError(error as string);
 				} finally {
@@ -1261,6 +1315,10 @@ const useStripeStore = create<StripeStore>()(
 							get().setError(
 								"Bluetooth permissions required to connect to reader",
 							);
+							emitReaderSignal("reader_connect_failed", {
+								failureReason: "Bluetooth permissions required to connect to reader",
+								details: { serialNumber: reader.serialNumber },
+							});
 							set({ connectedReader: null, isConnecting: false });
 							return;
 						}
@@ -1298,6 +1356,13 @@ const useStripeStore = create<StripeStore>()(
 								},
 							);
 							get().setError(error.message as string);
+						emitReaderSignal("reader_connect_failed", {
+							failureReason: error.message as string,
+							details: {
+								serialNumber: reader.serialNumber,
+								discoveryMethod,
+							},
+						});
 						scheduleReaderRecovery(terminal, "connect-error");
 
 						if (get().logLevel <= 1) {
@@ -1320,6 +1385,13 @@ const useStripeStore = create<StripeStore>()(
 								},
 							);
 							get().setError("Failed to connect to reader. Please try again.");
+						emitReaderSignal("reader_connect_failed", {
+							failureReason: "connectReader returned no reader",
+							details: {
+								serialNumber: reader.serialNumber,
+								discoveryMethod,
+							},
+						});
 						scheduleReaderRecovery(terminal, "connect-empty");
 
 						set({ connectedReader: null, isConnecting: false });
@@ -1345,6 +1417,8 @@ const useStripeStore = create<StripeStore>()(
 						set({ updateRequired: false }); // do nothing if its optional. the user will be able to continue
 					}
 
+						LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
+						trackPosTelemetry("peripheral", "stripe_reader_connected", reader.serialNumber ?? undefined);
 						resetDiscoveryLoopCounter("connect_succeeded");
 						recordReaderDiagnostic(
 							"info",
@@ -1356,6 +1430,12 @@ const useStripeStore = create<StripeStore>()(
 								deviceType: connectedReader.deviceType ?? null,
 							},
 						);
+					emitReaderSignal("reader_connect_succeeded", {
+						details: {
+							serialNumber: connectedReader.serialNumber,
+							discoveryMethod,
+						},
+					});
 					set({
 						connectedReader,
 						state: "healthy",
@@ -1375,10 +1455,10 @@ const useStripeStore = create<StripeStore>()(
 							{ serialNumber: reader.serialNumber },
 						);
 						get().setError(error as string);
-						log.error(device.reader_connect_failed, {
-							reader_serial: reader.serialNumber ?? null,
-							reason: error instanceof Error ? error.message : String(error),
-						}, error instanceof Error ? error : undefined);
+					emitReaderSignal("reader_connect_failed", {
+						failureReason: String(error),
+						details: { serialNumber: reader.serialNumber },
+					});
 					scheduleReaderRecovery(terminal, "connect-exception");
 					set({ isConnecting: false });
 				}
@@ -1502,6 +1582,7 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			legacyCollectPayment: async (terminal: TerminalInstance) => {
+				LogStore.getState().info("[Stripe] legacyCollectPayment started");
 				set({ lastEvent: "collectPayment" });
 
 				// Guard against duplicate calls
@@ -1653,11 +1734,13 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
+					LogStore.getState().info("[Stripe] legacyPayment confirmed: " + confirmResult.paymentIntent?.status);
 					set({ paymentStatus: confirmResult.paymentIntent?.status });
 				} catch (error) {
 					if (get().logLevel <= 3) {
 						console.error("Payment processing error:", error);
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
 				}
 			},
 
@@ -1702,6 +1785,7 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			collectPayment: async (terminal: TerminalInstance) => {
+				LogStore.getState().info("[Stripe] collectPayment started");
 				set({ lastEvent: "collectPayment" });
 
 				// Guard against duplicate calls
@@ -1814,7 +1898,7 @@ const useStripeStore = create<StripeStore>()(
 					const timeout = setTimeout(() => {
 						terminal.cancelCollectPaymentMethod();
 
-						router.push("/(tabs)/menu"); // redirect back to menu on payment timeout
+						router.push("/cart"); // redirect to cart screen
 					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({
@@ -1886,11 +1970,13 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
+					LogStore.getState().info("[Stripe] Payment confirmed: " + confirmResult.paymentIntent?.status);
 					set({ paymentStatus: confirmResult.paymentIntent?.status });
 				} catch (error) {
 					if (get().logLevel <= 3) {
 						console.error("Payment processing error:", error);
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
 					set({ paymentStatus: "failed" });
 				}
 			},
@@ -2024,11 +2110,13 @@ const useStripeStore = create<StripeStore>()(
 
 						return;
 					}
+					LogStore.getState().info("[Stripe] OrderPayment confirmed: " + confirmResult.paymentIntent?.status);
 					set({ paymentStatus: confirmResult.paymentIntent?.status });
 				} catch (error) {
 					if (get().logLevel <= 3) {
 						console.error("Payment processing error:", error);
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
 					await get().recordPaymentFailure(
 						buildPaymentFailureDetails(error, "unexpected", {
 							orderId,
@@ -2297,9 +2385,19 @@ const useStripeStore = create<StripeStore>()(
 							get().lastConnectedReaderSerial ?? null,
 					},
 				);
-				log.warn(device.reader_disconnected, {
-					reader_serial: get().lastConnectedReaderSerial ?? null,
-					reason: reason != null ? String(reason) : "unknown",
+				LogStore.getState().warn("[Stripe] Reader disconnected: " + (reason ?? "unknown"));
+				trackPosTelemetry(
+					"peripheral",
+					"stripe_reader_disconnected",
+					reason != null ? String(reason) : undefined,
+				);
+				emitReaderSignal("reader_disconnected", {
+					failureReason: reason ? `Reader disconnected: ${reason}` : "Reader disconnected",
+					details: {
+						reason: reason ?? "unknown",
+						lastConnectedReaderSerial:
+							get().lastConnectedReaderSerial ?? "none",
+					},
 				});
 				if (get().logLevel <= 1) {
 					console.log("onDidDisconnect", reason);
@@ -2342,6 +2440,12 @@ const useStripeStore = create<StripeStore>()(
 				if (get().logLevel <= 1) {
 					console.log("onDidStartReaderReconnect", reader.serialNumber, reason);
 				}
+				emitReaderSignal("reader_auto_reconnect_started", {
+					details: {
+						serialNumber: reader.serialNumber,
+						reason: reason ?? "unknown",
+					},
+				});
 				set({
 					lastEvent: "onDidStartReaderReconnect",
 					state: "discovering",
@@ -2361,6 +2465,9 @@ const useStripeStore = create<StripeStore>()(
 					console.log("onDidSucceedReaderReconnect", reader.serialNumber);
 				}
 				clearScheduledReaderRecovery();
+				emitReaderSignal("reader_auto_reconnect_succeeded", {
+					details: { serialNumber: reader.serialNumber },
+				});
 				set({
 					lastEvent: "onDidSucceedReaderReconnect",
 					connectedReader: reader,
@@ -2387,6 +2494,16 @@ const useStripeStore = create<StripeStore>()(
 				// reconnectTrigger was already incremented by onDidDisconnect, so we
 				// increment again to start a second attempt once the BT settle time
 				// has passed.
+				LogStore.getState().warn("[Stripe] SDK auto-reconnect failed — triggering fresh discovery");
+				trackPosTelemetry("peripheral", "stripe_reader_reconnect_failed");
+				emitReaderSignal("reader_reconnect_failed", {
+					failureReason: "Stripe SDK auto-reconnect failed",
+					details: {
+						serialNumber: reader.serialNumber,
+						lastConnectedReaderSerial:
+							get().lastConnectedReaderSerial ?? "none",
+					},
+				});
 				if (get().logLevel <= 1) {
 					console.log("onDidFailReaderReconnect - SDK auto-reconnect failed");
 				}
@@ -2460,6 +2577,12 @@ async function waitForDiscoveryToSettle(timeoutMs = 20_000): Promise<void> {
 const runReaderConnectivityDiagnostic = async () => {
 	const state = useStripeStore.getState();
 	if (state.connectedReader) {
+		emitReaderSignal("reader_connect_succeeded", {
+			details: {
+				serialNumber: state.connectedReader?.serialNumber ?? "unknown",
+				source: "diagnostic_existing_connection",
+			},
+		});
 		return true;
 	}
 	if (state.activeDiscoveryMethod || state.state === "discovering") {

@@ -8,12 +8,6 @@ const UPSTREAMS = {
 	ml: process.env.ML_API_URL!,
 } as const;
 
-// Gateway-prefix to strip before forwarding to each upstream.
-// Routes like /agent/* need /agent removed so the service sees /invoke/*, etc.
-const STRIP_PREFIX: Partial<Record<keyof typeof UPSTREAMS, string>> = {
-	agent: "/agent",
-};
-
 export function forward(upstream: keyof typeof UPSTREAMS): MiddlewareHandler {
 	return async (c) => {
 		const auth = c.get("auth") ?? {};
@@ -23,9 +17,7 @@ export function forward(upstream: keyof typeof UPSTREAMS): MiddlewareHandler {
 			.update(b64)
 			.digest("hex");
 
-		const prefix = STRIP_PREFIX[upstream];
-		const path = prefix ? c.req.path.slice(prefix.length) || "/" : c.req.path;
-		const target = new URL(path, UPSTREAMS[upstream]);
+		const target = new URL(c.req.path, UPSTREAMS[upstream]);
 		target.search = new URL(c.req.url, "http://x").search;
 
 		const headers = new Headers(c.req.raw.headers);

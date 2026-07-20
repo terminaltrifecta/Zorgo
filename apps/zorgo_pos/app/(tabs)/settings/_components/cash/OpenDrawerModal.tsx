@@ -29,8 +29,8 @@ export function OpenDrawerModal({
     requireAction?: boolean;
 }) {
     const [amountInput, setAmountInput] = useState("");
-    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+    const primaryColor = BrandingStore((state) => state.branding?.primary);
+    const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 
     useEffect(() => {
         if (visible) {

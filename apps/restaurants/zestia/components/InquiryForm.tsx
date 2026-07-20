@@ -1,6 +1,9 @@
 "use client"
 import { useState } from "react"
 
+// Usage:
+// <Form title="Book our food truck" subtitle="..." />
+// <Form title="Book our food truck" subtitle="..." allowAttachments />
 
 const LOCATIONS = ["Warren", "Grosse Pointe", "Clinton Township"]
 type Location = (typeof LOCATIONS)[number]
@@ -115,7 +118,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
             body.append("category", category)
 
             // make this dynamic
-            const res = await fetch(`${process.env.NEXT_PUBLIC_ZORGO_API_URL}/contact`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/contact`, {
                 method: "POST",
                 body,
             })

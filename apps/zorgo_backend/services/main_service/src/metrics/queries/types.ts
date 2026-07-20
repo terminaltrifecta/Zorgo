@@ -1,10 +1,10 @@
 import type { Pool } from "pg";
 import type {
-	MetricRequest,
+	InteractionsMetricRequest,
 	MetricResponse,
 } from "@zorgo/universal/schemas";
 
 export type MetricHandler = (
-	params: MetricRequest,
+	params: InteractionsMetricRequest,
 	pool: Pool,
 ) => Promise<MetricResponse>;

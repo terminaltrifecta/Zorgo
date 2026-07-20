@@ -15,7 +15,7 @@ export const platformSchemas = {
 } as const;
 
 export function fetchDefaultSettingsByPlatform(platform: Platforms) {
-	return platformSchemas[platform as keyof typeof platformSchemas].parse({});
+	return platformSchemas[platform].parse({});
 }
 
 export async function fetchSettingsByDeviceId(

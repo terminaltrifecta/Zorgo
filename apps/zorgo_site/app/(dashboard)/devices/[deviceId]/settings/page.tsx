@@ -223,7 +223,7 @@ export default function DeviceSettingsPage() {
 								max={100}
 								step={1}
 								value={[volume]}
-								onValueChange={(val) => setLocalVolume(val[0] ?? null)}
+								onValueChange={(val) => setLocalVolume(val[0])}
 								onValueCommit={(val) => {
 									setLocalVolume(null);
 									void handleUpdate({ sounds: { ...settings.sounds, volume: val[0] } });

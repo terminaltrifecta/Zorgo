@@ -46,8 +46,8 @@ export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: 
             const franchise = LocationStore.getState().franchises.find(f => f.franchise_id === franchiseId);
             if (franchise) await LocationStore.getState().updateFranchise(franchise, { name: franchiseName });
             await FranchiseDesignStore.getState().updateDesign(franchiseId, {
-                primary_color: primaryColor,
-                accent_color: secondaryColor,
+                primary: primaryColor,
+                accent: secondaryColor,
             });
         });
         return () => setSaveHandler(null);

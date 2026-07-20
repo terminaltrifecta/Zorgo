@@ -10,13 +10,14 @@
 		"esModuleInterop": true,
 		"skipLibCheck": true,
 		"resolveJsonModule": true,
-		"moduleResolution": "bundler",
+		"moduleResolution": "node",
 		"target": "ES2020",
-		"module": "ESNext",
+		"module": "commonjs",
 		"lib": ["ES2020", "dom"],
+		"baseUrl": ".",
 		"paths": {
-			"@shared": ["./universal/index.ts"],
-			"@shared/*": ["./universal/*"]
+			"@shared": ["universal/index.ts"],
+			"@shared/*": ["universal/*"]
 		}
 	},
 	"include": ["index.ts", "universal/**/*", "native/**/*", "backend/**/*", "nativewind-env.d.ts"],

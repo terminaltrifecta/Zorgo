@@ -3,15 +3,17 @@ import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { format } from "date-fns";
 import {
+	Bluetooth,
 	CreditCard,
 	Globe,
 	Printer as PrinterIcon,
 	Server,
 	Wifi,
 } from "iconoir-react-native";
-import { useConnectivity } from "../hooks/useConnectivity";
+import useLogStore from "@zorgo/universal/store/LogStore";
 import useStripeStore from "@zorgo/native/store/StripeStore";
 import { PrinterStore } from "@zorgo/native/store";
+import { Printer } from "@zorgo/universal/interfaces";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -32,10 +34,11 @@ function getSignalColor(value: boolean | null, checked: boolean): string {
 
 export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
-	const conn = useConnectivity();
+	const connectivityStatus = useLogStore((state) => state.connectivityStatus);
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
 
 	const [now, setNow] = useState(new Date());
+	const isConnectivityChecked = connectivityStatus.lastChecked !== null;
 
 	// subscription
 	const discoveredPrintersLength = PrinterStore((state) => state.discoveredPrinters.star.length + state.discoveredPrinters.epson.length);
@@ -57,20 +60,20 @@ export default function AppStatusBar() {
 						width={ICON_SIZE}
 						height={ICON_SIZE}
 						strokeWidth={ICON_STROKE}
-						color={getSignalColor(conn.wifi, conn.checked)}
+						color={getSignalColor(connectivityStatus.wifi, isConnectivityChecked)}
 					/>
 					<Globe
 						width={ICON_SIZE}
 						height={ICON_SIZE}
 						strokeWidth={ICON_STROKE}
-						color={getSignalColor(conn.internet, conn.checked)}
+						color={getSignalColor(connectivityStatus.internet, isConnectivityChecked)}
 					/>
 
 					<Server
 						width={ICON_SIZE}
 						height={ICON_SIZE}
 						strokeWidth={ICON_STROKE}
-						color={getSignalColor(conn.api, conn.checked)}
+						color={getSignalColor(connectivityStatus.api, isConnectivityChecked)}
 					/>
 				</View>
 

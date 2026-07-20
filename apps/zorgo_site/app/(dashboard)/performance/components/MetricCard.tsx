@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
-import { dashboardDarkCardClass } from "@/lib/devMetricsUi";
+import { dashboardDarkCardClass } from "../developer/devMetricsUi";
 
 export type MetricCardSize = "small" | "default" | "big" | "tall";
 

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
+import LogStore from "./LogStore";
 import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
 import { API_BASE_URL } from "../constants";
 import { decodeJwtPayload } from "../utils/authUtils";
@@ -109,8 +110,8 @@ const AuthStore = create<AuthState>()(
 					dashboardToken: null,
 				}),
 
-			getToken: async (): Promise<string | null> => {
-				const { dashboardToken } = AuthStore.getState() as AuthState;
+			getToken: async () => {
+				const { dashboardToken } = AuthStore.getState();
 				if (dashboardToken) {
 					const { exp } = decodeJwtPayload(dashboardToken);
 					if (typeof exp === "number" && exp * 1000 > Date.now() + 60_000) return dashboardToken;
@@ -165,6 +166,8 @@ const AuthStore = create<AuthState>()(
 
 		if (error) {
 			console.error("Error signing in with Google:", error);
+			LogStore.getState().error("[Auth] Google sign-in failed: " + error.message);
+			LogStore.getState().reportError(error, true);
 			setError(error);
 			setLoading(false);
 		}
@@ -181,8 +184,10 @@ const AuthStore = create<AuthState>()(
 			const { error } = await supabase.auth.signOut();
 			if (error) {
 				console.error("Error signing out:", error);
+				LogStore.getState().error("[Auth] Sign-out failed: " + error.message);
 				setError(error);
 			} else {
+				LogStore.getState().info("[Auth] Signed out");
 				clearAuth(); // Clear auth state in Zustand store
 			}
 			setLoading(false);
@@ -210,8 +215,11 @@ const AuthStore = create<AuthState>()(
 					.then(({ data, error }) => {
 				if (error) {
 					console.error("Error getting initial session:", error);
+					LogStore.getState().error("[Auth] Initial session error: " + error.message);
+					LogStore.getState().reportError(error, true);
 					setError(error);
 				} else if (data.session) {
+					LogStore.getState().info("[Auth] Session restored for " + data.session.user.email);
 				}
 					setSession(data.session);
 						setLoading(false);

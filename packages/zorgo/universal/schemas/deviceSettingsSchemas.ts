@@ -43,9 +43,6 @@ export const kdsDeviceSettingsSchema = z.object({
 	display: z
 		.object({
 			twoRowLayout: z.boolean().default(true),
-			// UI scale: sets the root font-size, so rem-based text + spacing all scale together.
-			// "large" is the default (matches the historical 20%-larger look).
-			scale: z.enum(["small", "medium", "large", "xl"]).default("large"),
 		})
 		.prefault({}),
 	categoryFilter: categoryFilterSchema,

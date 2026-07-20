@@ -15,12 +15,12 @@ import {
 } from "@zorgo/universal";
 import { fetchOrder } from "../../lib/orders";
 import {
+	trackServerInteraction,
 	sendCateringOrderEmails,
 } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
-import { log, event as backendEvent } from "../server";
-import { order as orderEvents } from "@zorgo/backend/log";
+import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -94,29 +94,39 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		await sendOrderConfirmation({ order, charge, orderId });
 	}
 
-	const { data: orderPlacedEvent } = await supabase
-		.from("events")
+	const { data: orderPlacedInteraction } = await supabase
+		.from("interactions")
 		.select("anonymous_id, customer_id, franchise_id, location_id")
-		.eq("event_name", "order.placed")
-		.eq("payload->>orderId", String(orderId))
-		.order("created_at", { ascending: false })
+		.eq("event_name", "order_placed")
+		.eq("properties->content->>order_id", String(orderId))
+		.order("timestamp", { ascending: false })
 		.limit(1)
 		.single();
 
-	backendEvent.context({
-		anonymous_id: orderPlacedEvent?.anonymous_id ?? null,
-		customer_id: orderPlacedEvent?.customer_id ?? null,
-		franchise_id: orderPlacedEvent?.franchise_id ?? null,
-		location_id: orderPlacedEvent?.location_id ?? null,
-	});
-	backendEvent.info(orderEvents.paid, { orderId, paymentMethod: "card" });
+	trackServerInteraction(
+		supabase,
+		"order_completed",
+		"website",
+		{
+			order_id: orderId,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			payment_method: "card",
+		},
+		{
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			franchise_id: orderPlacedInteraction?.franchise_id || undefined,
+			location_id: orderPlacedInteraction?.location_id || undefined,
+		},
+	);
 
-	if (orderPlacedEvent?.franchise_id) {
-		notifyZorgoEvent("order.completed", Number(orderPlacedEvent.franchise_id), {
+	if (orderPlacedInteraction?.franchise_id) {
+		notifyZorgoEvent("order.completed", Number(orderPlacedInteraction.franchise_id), {
 			order_id: orderId,
 			payment_method: "card",
-			customer_id: orderPlacedEvent.customer_id || undefined,
-			anonymous_id: orderPlacedEvent.anonymous_id || undefined,
+			customer_id: orderPlacedInteraction.customer_id || undefined,
+			anonymous_id: orderPlacedInteraction.anonymous_id || undefined,
 		});
 	}
 

@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils";
 import type {
 	MetricComparison,
-	TimeseriesPoint,
+	MetricTimeseriesPoint,
 } from "@zorgo/universal/schemas";
 import {
 	LineChart,
@@ -18,7 +18,7 @@ import { ComparisonBadge } from "../shared/ComparisonBadge";
 import { formatMetricValue, type MetricFormat } from "../shared/formatters";
 
 interface TimeseriesDetailProps {
-	points: TimeseriesPoint[];
+	points: MetricTimeseriesPoint[];
 	label: string;
 	format?: MetricFormat;
 	comparison?: MetricComparison | null;

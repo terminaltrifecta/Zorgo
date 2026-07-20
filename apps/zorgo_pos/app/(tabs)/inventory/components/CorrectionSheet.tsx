@@ -32,8 +32,8 @@ export function CorrectionSheet({ item, locationId, franchiseId, onClose }: Corr
 	const [notes, setNotes] = useState("");
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-	const primaryText = BrandingStore((state) => state.branding?.primary_text);
+	const primaryColor = BrandingStore((state) => state.branding?.primary);
+	const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 
 	const gpu = item.gramsPerUnit;
 	const hasConversion = gpu != null && gpu > 0 && item.displayUnit !== "g";

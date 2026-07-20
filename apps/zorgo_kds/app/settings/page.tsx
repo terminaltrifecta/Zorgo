@@ -6,20 +6,12 @@ import { X } from 'lucide-react';
 import DeviceSettingsStore from '@zorgo/universal/store/DeviceSettingsStore';
 import type { KdsDeviceSettings } from '@zorgo/universal/schemas/deviceSettingsSchemas';
 import { defaultKdsCategoryFilter, useKdsDeviceSettings } from '@/hooks/useKdsDeviceSettings';
-import { useKdsScale, KDS_SCALE_ORDER } from '@/hooks/useKdsScale';
 import useInventoryStore from '@zorgo/universal/store/InventoryStore';
 import Clock from '@/components/Clock';
 import DeviceAuthSection from '@/components/DeviceAuthSection';
 import { Row, SectionCard, Toggle } from '@/components/SettingsUi';
 import { previewOrderChime } from '@/lib/playOrderChime';
 import { haptics, hapticsSupported, setHapticsEnabled } from '@zorgo/universal/utils/haptics';
-
-const SCALE_LABELS: Record<(typeof KDS_SCALE_ORDER)[number], string> = {
-	small: 'Small',
-	medium: 'Medium',
-	large: 'Large',
-	xl: 'XL',
-};
 
 export default function Settings() {
 	const router = useRouter();
@@ -56,9 +48,6 @@ export default function Settings() {
 
 	// Keep live haptic feedback on this screen in step with the toggle being edited.
 	useEffect(() => setHapticsEnabled(draft.haptics.enabled), [draft.haptics.enabled]);
-
-	// Live-preview the UI scale while dragging; KdsBoard reapplies the saved value on return.
-	useKdsScale(draft.display.scale);
 
 	const filter = draft.categoryFilter ?? defaultKdsCategoryFilter();
 	const activeIds =
@@ -201,30 +190,8 @@ export default function Settings() {
 								checked={draft.display.twoRowLayout}
 								onChange={(v) => {
 									haptics.selection();
-									patch({ display: { ...draft.display, twoRowLayout: v } });
+									patch({ display: { twoRowLayout: v } });
 								}}
-							/>
-						}
-					/>
-					<Row
-						label={`Scale (${SCALE_LABELS[draft.display.scale]})`}
-						right={
-							<input
-								type="range"
-								min={0}
-								max={KDS_SCALE_ORDER.length - 1}
-								step={1}
-								value={KDS_SCALE_ORDER.indexOf(draft.display.scale)}
-								onChange={(e) => {
-									haptics.selection();
-									patch({
-										display: {
-											...draft.display,
-											scale: KDS_SCALE_ORDER[Number(e.target.value)],
-										},
-									});
-								}}
-								className="w-36 accent-white"
 							/>
 						}
 					/>

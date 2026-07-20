@@ -30,7 +30,7 @@ export default function SearchBar({
     currentCategory,
 }: SearchBarProps) {
     const primaryColor = BrandingStore(
-        (state) => state.branding?.primary_color,
+        (state) => state.branding?.primary,
     );
 
     const listRef = useRef<FlatList<CategoryTab>>(null);

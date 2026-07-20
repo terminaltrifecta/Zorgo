@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [],
+  "linked": [],
+  "access": "restricted",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": [
+    "zorgo_site",
+    "@zorgo",
+    "@zorgo-website-core",
+    "zorgo_kds",
+    "zorgo_kiosk",
+    "zorgo_pos",
+    "zorgo_backend",
+    "@config/eslint-config",
+    "@config/typescript-config",
+    "fronteragrill",
+    "zestia",
+    "amigosstreettacos",
+    "gateway",
+    "main-service",
+    "background-workers",
+    "agent-service",
+    "@zorgo/zorgo_sales"
+  ]
+}

@@ -22,14 +22,14 @@ export async function sendCateringOrderEmails(
 
   const { data: branding } = await supabase
     .from("franchise_branding")
-    .select("primary_color")
+    .select("primary")
     .eq("franchise_id", franchise.franchise_id)
     .single();
 
   const cateringConfig = await getFranchiseFeatureConfig(franchise.franchise_id, "catering")
   const notificationEmail = cateringConfig?.notification_email ?? null
   const franchiseName = franchise?.name ?? "Restaurant"
-  const primaryColor = branding?.primary_color ?? "#1c1917"
+  const primaryColor = branding?.primary ?? "#1c1917"
 
   const token = await generateToken(redis, "catering_confirm", { orderId: order.order_id }, THIRTY_DAYS_SECONDS)
   const confirmUrl = buildCateringConfirmUrl(siteUrl, token)
@@ -94,11 +94,11 @@ export async function sendCateringConfirmedEmail(
 
   const [{ data: franchise }, { data: branding }] = await Promise.all([
     supabase.from("franchises").select("name").eq("franchise_id", franchiseId).single(),
-    supabase.from("franchise_branding").select("primary_color").eq("franchise_id", franchiseId).single(),
+    supabase.from("franchise_branding").select("primary").eq("franchise_id", franchiseId).single(),
   ])
 
   const franchiseName = franchise?.name ?? "Restaurant"
-  const primaryColor = branding?.primary_color ?? "#1c1917"
+  const primaryColor = branding?.primary ?? "#1c1917"
 
   if (!order.customer.email) return
 

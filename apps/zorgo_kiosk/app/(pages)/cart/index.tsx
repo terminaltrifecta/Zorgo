@@ -19,7 +19,7 @@ import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 export default function Cart() {
 	const router = useRouter();
 	const backgroundText = useBrandingStore(
-		(state) => state.branding?.background_text,
+		(state) => state.branding?.foreground,
 	);
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const removeItem = CartStore((state) => state.removeItem);

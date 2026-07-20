@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Platforms } from "./interfaces";
 
 // Stage-timing breakdown for a print job, reported on print_failed/print_succeeded
 // events. Fields default to null (stage not reached) — PrintTimingsSchema.parse({})
@@ -216,6 +217,55 @@ export const OnboardingRequestSchema = z.object({
 });
 
 export type OnboardingRequest = z.infer<typeof OnboardingRequestSchema>;
+
+// =================================================================
+// Telemetry Schemas
+// =================================================================
+
+export const InteractionMetadataSchema = z
+	.object({
+		os: z.string().optional(), // e.g., "Android 11", "iOS", "Windows"
+		app_version: z.string().optional(), // e.g., "1.0.4"
+		device_model: z.string().optional(), // e.g., "SC-156A"
+		browser: z.string().optional(), // e.g., "Chrome", "Safari"
+		user_agent: z.string().optional(),
+		referrer: z.string().optional(),
+	})
+	.loose(); // Allows extra keys
+export type InteractionMetadata = z.infer<typeof InteractionMetadataSchema>;
+
+// The actual interaction content
+export const InteractionContentSchema = z.record(z.string(), z.any());
+export type InteractionContent = z.infer<typeof InteractionContentSchema>;
+
+export const InteractionSignatureSchema = z.object({
+	project_id: z.enum(Platforms), // e.g., "kiosk", "website", "pos"
+	device_id: z.string().optional(), // From DeviceStore (for shared hardware)
+	anonymous_id: z.string().optional(), // From WebsiteCoreStore (for personal browsers)
+	session_id: z.string().min(1),
+	customer_id: z.string().optional(),
+	franchise_id: z.string().optional(), // For scoping interactions to a franchise
+	location_id: z.union([z.string(), z.number()]).optional(), // For scoping to a location
+});
+export type InteractionSignature = z.infer<typeof InteractionSignatureSchema>;
+
+// The sum of it all
+export const InteractionSchema = z
+	.object({
+		event_name: z.string().min(1),
+		timestamp: z.iso.datetime(),
+		// The properties of the event
+		properties: z
+			.object({
+				metadata: InteractionMetadataSchema.optional(),
+				content: InteractionContentSchema.optional(),
+			})
+			.default({}),
+	})
+	.extend(InteractionSignatureSchema.shape);
+
+// Export the type for your Zustand stores and Express routes to use
+export type Interaction = z.infer<typeof InteractionSchema>;
 
 // =================================================================
 // Metrics and backend

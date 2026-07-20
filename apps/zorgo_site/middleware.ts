@@ -27,52 +27,8 @@ const DASHBOARD_PREFIXES = [
 	"/ingredient-inventory",
 	"/batch-prep",
 	"/catering",
+	"/sales",
 ];
-
-function isDevHost(request: NextRequest) {
-	const host = (request.headers.get("host") ?? "").split(":")[0] ?? "";
-	return host.startsWith("dev.");
-}
-
-/**
- * Routing for the dev.* subdomain: the whole app is rewritten under /dev,
- * URLs stay clean (dev.zorgo.ai/sales -> renders app/dev/(portal)/...), and
- * every page except /login requires an authenticated Supabase session.
- */
-function handleDevHost(
-	request: NextRequest,
-	user: unknown,
-	supabaseResponse: NextResponse,
-) {
-	const { pathname } = request.nextUrl;
-
-	// Let the OAuth callback run untouched so it can set the session cookies.
-	if (pathname.startsWith("/auth/callback")) {
-		return supabaseResponse;
-	}
-
-	const isLogin = pathname === "/login";
-
-	if (!user && !isLogin) {
-		const url = request.nextUrl.clone();
-		url.pathname = "/login";
-		return NextResponse.redirect(url);
-	}
-
-	if (user && isLogin) {
-		const url = request.nextUrl.clone();
-		url.pathname = "/";
-		return NextResponse.redirect(url);
-	}
-
-	const url = request.nextUrl.clone();
-	url.pathname = pathname === "/" ? "/dev" : `/dev${pathname}`;
-	const rewrite = NextResponse.rewrite(url, { request });
-	for (const cookie of supabaseResponse.cookies.getAll()) {
-		rewrite.cookies.set(cookie);
-	}
-	return rewrite;
-}
 
 const PUBLIC_EXCEPTIONS = ["/catering/confirm"];
 
@@ -115,18 +71,6 @@ export default async function middleware(request: NextRequest) {
 	const {
 		data: { user },
 	} = await supabase.auth.getUser();
-
-	if (isDevHost(request)) {
-		return handleDevHost(request, user, supabaseResponse);
-	}
-
-	// The /dev tree is only served on the dev.* host. On any other host the
-	// internal portal must not be reachable, so send visitors to the home page.
-	if (pathname === "/dev" || pathname.startsWith("/dev/")) {
-		const url = request.nextUrl.clone();
-		url.pathname = "/";
-		return NextResponse.redirect(url);
-	}
 
 	const isProtected = isDashboardRoute(pathname);
 	const isOnboarding =

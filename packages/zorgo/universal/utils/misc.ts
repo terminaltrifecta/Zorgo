@@ -1,20 +1,4 @@
-/**
- * Platform-safe RFC-4122 v4 UUID — the single sanctioned id generator across @zorgo.
- * Uses native crypto.randomUUID when present (web/node/webview — secure, fast);
- * otherwise a self-contained Math.random v4 so React Native / Hermes works with no
- * polyfill or native module. Output is always valid v4 (passes backend z.uuid()).
- * ponytail: the Math.random branch is unique but NOT a CSPRNG. Fine for request/session
- * ids; generateDeviceSecret rides on it too (matches prior RN behavior). If device
- * secrets ever need real entropy, add react-native-get-random-values + uuid there only.
- */
-export const uuid = (): string => {
-	if (typeof globalThis.crypto?.randomUUID === "function")
-		return globalThis.crypto.randomUUID();
-	return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-		const r = (Math.random() * 16) | 0;
-		return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-	});
-};
+import type { StateStorage } from "zustand/middleware";
 
 /** Format phone for Stripe billing details: +1 for US 10-digit, + prefix for 11-digit */
 export function formatPhoneForStripe(phone: string): string {
@@ -22,6 +6,25 @@ export function formatPhoneForStripe(phone: string): string {
 	if (p.length === 11) return `+${p}`;
 	return `+1${p}`;
 }
+
+/**
+ * True only in a real web browser (not React Native, not Node/SSR).
+ * Persisted stores pass this to `skipHydration` so the first client render
+ * matches server HTML; web apps must call `Store.persist.rehydrate()` after
+ * mount to restore persisted state.
+ */
+export const isWebBrowser =
+	typeof (globalThis as any).document !== "undefined" &&
+	(globalThis as any).navigator?.product !== "ReactNative";
+
+// zustand's createJSONStorage only disables persistence when getStorage THROWS;
+// returning undefined still builds a storage whose setItem crashes on undefined.
+// So server/no-storage paths return this no-op instead (persists nowhere, no crash).
+export const noopStorage: StateStorage = {
+	getItem: () => null,
+	setItem: () => {},
+	removeItem: () => {},
+};
 
 export function getStorage() {
 	// Check if we're in a browser environment (web)
@@ -45,13 +48,13 @@ export function getStorage() {
 			// React Native - use AsyncStorage
 			return require("@react-native-async-storage/async-storage").default;
 		} catch {
-			// AsyncStorage not available, return undefined (no persistence)
-			return undefined;
+			// AsyncStorage not available - no persistence
+			return noopStorage;
 		}
 	}
 
 	// Node.js/server environment - no persistence
-	return undefined;
+	return noopStorage;
 }
 
 /**
@@ -76,11 +79,6 @@ export async function withRetry<T>(
 
 export function csvFormat(array: any[]): string {
 	return `(${array.join(",")})`;
-}
-
-/** Maps a 1–100 importance value to a color: 1 = red, 100 = green */
-export function valueToColor(value: number): string {
-	return `hsl(${value * 1.2}deg, 75%, 55%)`;
 }
 
 const _RANDOM_COLOR_PALETTE = [
@@ -113,9 +111,4 @@ export function getRandomColor(str: string): string {
 	const index = Math.abs(h) % _RANDOM_COLOR_PALETTE.length;
 
 	return _RANDOM_COLOR_PALETTE[index] as string;
-}
-
-/** snake/underscore key → Title Case label. order_listener → "Order Listener". */
-export function titleCase(str: string): string {
-	return str.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }

@@ -1,26 +1,26 @@
 import type { Pool } from "pg";
-import type { TimeseriesSeries, TableColumn } from "@zorgo/universal/schemas";
+import type { InteractionsMetricRequest, MetricMultiTimeseriesSeries, MetricTableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { timeseriesParams, websiteWhereClause } from "./shared";
 
 export const getNewVsReturning: MetricHandler = async (params, pool) => {
 	const query = `
 		WITH all_first_seen AS (
-			SELECT anonymous_id, MIN(created_at) AS first_seen
-			FROM events
-			WHERE event_name = 'website.session_started'
+			SELECT anonymous_id, MIN(timestamp) AS first_seen
+			FROM interactions
+			WHERE event_name = 'session_start'
 			  AND franchise_id = $2
 			  AND anonymous_id IS NOT NULL
 			GROUP BY anonymous_id
 		),
 		labeled AS (
 			SELECT
-				date_trunc($1::text, i.created_at) AS bucket,
+				date_trunc($1::text, i.timestamp) AS bucket,
 				i.anonymous_id,
-				CASE WHEN i.created_at <= afs.first_seen + INTERVAL '1 second' THEN 'new' ELSE 'returning' END AS visitor_type
-			FROM events i
+				CASE WHEN i.timestamp <= afs.first_seen + INTERVAL '1 second' THEN 'new' ELSE 'returning' END AS visitor_type
+			FROM interactions i
 			JOIN all_first_seen afs ON afs.anonymous_id = i.anonymous_id
-			WHERE i.event_name = 'website.session_started'
+			WHERE i.event_name = 'session_start'
 			  AND ${websiteWhereClause}
 		)
 		SELECT bucket, visitor_type, COUNT(DISTINCT anonymous_id)::int AS value
@@ -47,7 +47,7 @@ export const getNewVsReturning: MetricHandler = async (params, pool) => {
 
 	const allBuckets = Array.from(new Set([...newMap.keys(), ...returningMap.keys()])).sort();
 
-	const series: TimeseriesSeries[] = [
+	const series: MetricMultiTimeseriesSeries[] = [
 		{
 			seriesId: "new",
 			label: "New Visitors",
@@ -70,14 +70,14 @@ export const getNewVsReturning: MetricHandler = async (params, pool) => {
 export const getPeakActivity: MetricHandler = async (params, pool) => {
 	const query = `
 		SELECT
-			EXTRACT(DOW FROM i.created_at)::int AS day_of_week,
-			EXTRACT(HOUR FROM i.created_at)::int AS hour_of_day,
+			EXTRACT(DOW FROM i.timestamp)::int AS day_of_week,
+			EXTRACT(HOUR FROM i.timestamp)::int AS hour_of_day,
 			COUNT(*)::int AS sessions
-		FROM events i
-		WHERE i.event_name = 'website.session_started'
+		FROM interactions i
+		WHERE i.event_name = 'session_start'
 		  AND i.franchise_id = $1
-		  AND i.created_at >= $2::timestamptz
-		  AND i.created_at <= $3::timestamptz
+		  AND i.timestamp >= $2::timestamptz
+		  AND i.timestamp <= $3::timestamptz
 		GROUP BY day_of_week, hour_of_day
 		ORDER BY day_of_week, hour_of_day;
 	`;
@@ -88,7 +88,7 @@ export const getPeakActivity: MetricHandler = async (params, pool) => {
 		sessions: number;
 	}>(query, [String(params.franchiseId), params.startDate, params.endDate]);
 
-	const columns: TableColumn[] = [
+	const columns: MetricTableColumn[] = [
 		{ key: "day_of_week", label: "Day of Week", dataType: "integer" },
 		{ key: "hour_of_day", label: "Hour", dataType: "integer" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
@@ -108,21 +108,21 @@ export const getPeakActivity: MetricHandler = async (params, pool) => {
 export const getCustomerJourneyTime: MetricHandler = async (params, pool) => {
 	const query = `
 		WITH first_visits AS (
-			SELECT anonymous_id, MIN(created_at) AS first_visit
-			FROM events
-			WHERE event_name = 'website.session_started'
+			SELECT anonymous_id, MIN(timestamp) AS first_visit
+			FROM interactions
+			WHERE event_name = 'session_start'
 			  AND franchise_id = $1
 			  AND anonymous_id IS NOT NULL
 			GROUP BY anonymous_id
 		),
 		first_orders AS (
-			SELECT anonymous_id, MIN(created_at) AS first_order
-			FROM events
-			WHERE event_name = 'order.placed'
+			SELECT anonymous_id, MIN(timestamp) AS first_order
+			FROM interactions
+			WHERE event_name = 'order_placed'
 			  AND franchise_id = $1
 			  AND anonymous_id IS NOT NULL
-			  AND created_at >= $2::timestamptz
-			  AND created_at <= $3::timestamptz
+			  AND timestamp >= $2::timestamptz
+			  AND timestamp <= $3::timestamptz
 			GROUP BY anonymous_id
 		)
 		SELECT
