@@ -1,20 +1,15 @@
 import { create } from "zustand";
 import { supabase } from "../utils/supabase";
 import { FranchiseBranding } from "../interfaces";
+import { DEFAULT_BRANDING, parseBranding } from "../brandingSchema";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import useLocationStore from "./LocationStore";
-import Color from "color";
 import { getStorage, isWebBrowser } from "../utils/misc";
 
 const logLevel = 2; // 1 for information, 2 for warnings, 3 for errors
 
 const BRANDING_ASSETS_BUCKET = "branding-assets";
 const LOGO_SIGNED_URL_TTL_SEC = 60 * 60;
-
-// Black on light bases, white on dark ones. Same rule for defaults and fetched
-// rows so a default can never render unreadable text.
-const foregroundFor = (base: string) =>
-	Color(base).isLight() ? "#000000" : "#FFFFFF";
 
 interface BrandingState {
 	branding: FranchiseBranding;
@@ -27,17 +22,7 @@ interface BrandingState {
 const useBrandingStore = create<BrandingState>()(
 	persist(
 		devtools((set, get) => ({
-			branding: {
-				design_id: 0,
-				franchise_id: 0,
-				primary: "#9943E9",
-				accent: "#6636BF",
-				backgroundBase: "#EBEBEB",
-				fontFamily: "Inter",
-				foreground: foregroundFor("#EBEBEB"),
-				primaryForeground: foregroundFor("#9943E9"),
-				accentForeground: foregroundFor("#6636BF"),
-			},
+			branding: DEFAULT_BRANDING,
 			logoUrl: null,
 
 			fetchFranchiseLogoUrl: async (
@@ -95,14 +80,7 @@ const useBrandingStore = create<BrandingState>()(
 				logLevel <= 1 &&
 					console.log("[BRANDING STORE] Fetched franchise branding:", data);
 
-				set({
-					branding: {
-						...data,
-						primaryForeground: foregroundFor(data.primary),
-						accentForeground: foregroundFor(data.accent),
-						foreground: foregroundFor(data.backgroundBase),
-					}
-				});
+				set({ branding: parseBranding(data) });
 			},
 		})),
 		{

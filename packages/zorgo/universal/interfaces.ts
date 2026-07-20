@@ -21,9 +21,9 @@ export interface FranchiseBranding {
 	accent: string;
 	backgroundBase: string;
 	fontFamily: string;
-	foreground: string;
-	primaryForeground: string;
-	accentForeground: string;
+	foreground?: string; // derived
+	primaryForeground?: string; // derived
+	accentForeground?: string; // derived
 	created_at?: string;
 	updated_at?: string;
 }

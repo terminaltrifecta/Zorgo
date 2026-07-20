@@ -1,4 +1,4 @@
-import { FranchiseBranding } from "@zorgo/universal";
+import { FranchiseBranding, parseBranding } from "@zorgo/universal";
 import { supabase } from "./clients";
 
 export async function fetchStyles(franchiseId: number): Promise<FranchiseBranding | null> {
@@ -11,6 +11,6 @@ export async function fetchStyles(franchiseId: number): Promise<FranchiseBrandin
 
     if (error || !data) return null;
 
-    return data;
+    return parseBranding(data);
 
 }
