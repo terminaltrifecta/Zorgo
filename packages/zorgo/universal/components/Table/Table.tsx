@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react"
+import React, { Fragment, useMemo, useState } from "react"
 import {
   useReactTable,
   getCoreRowModel,
@@ -212,7 +212,7 @@ export function Table<T>({
                                   title={action.label}
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    action.handler([row.original])
+                                    action.handler?.([row.original])
                                   }}
                                   className="p-1 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors"
                                 >
@@ -244,11 +244,12 @@ export function Table<T>({
       {bulkActions.length > 0 && (
         <BulkBar count={selectedRows.length} onClear={() => setRowSelection({})}>
           {bulkActions.map((action) => {
+            if (action.render) return <Fragment key={action.key}>{action.render(selectedRows)}</Fragment>
             const Icon = action.icon
             return (
               <button
                 key={action.key}
-                onClick={() => action.handler(selectedRows)}
+                onClick={() => action.handler?.(selectedRows)}
                 className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-white/10 text-sm text-white/80 hover:text-white transition-colors"
               >
                 <Icon className="w-4 h-4" />

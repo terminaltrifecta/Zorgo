@@ -13,16 +13,17 @@ import {
     type ColumnFiltersState,
     type RowSelectionState,
 } from "@tanstack/react-table";
-import { StatsUpSquare, WarningTriangle, RefreshDouble, Trash, Check, ArrowLeft } from "iconoir-react";
+import { StatsUpSquare, WarningTriangle, RefreshDouble, Trash, Check, ArrowLeft, EditPencil, UserCircle } from "iconoir-react";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 import { FilterBar } from "@/components/filter";
 import { SlideOver } from "@/components/SlideOver";
-import { Checkbox } from "@/components/Checkbox";
+import { Checkbox, FieldListbox, BulkBar, type Action, type FieldListboxOption } from "@zorgo/universal/components";
 import { useFilterStore } from "@/store/FilterStore";
 import SalesStore, { type PreviewResponse } from "@zorgo/universal/store/SalesStore";
 import { useDebounce } from "@zorgo/universal/hooks/useDebounce";
+import { useDragSelect } from "@zorgo/universal/hooks/useDragSelect";
 import { PIPELINE_STAGES, type Lead, type PipelineStage, type Place } from "@zorgo";
 import { valueToColor } from "@zorgo/universal/utils/misc";
 import { EditableCell } from "./components/EditableCell";
@@ -280,13 +281,19 @@ export default function SalesPage() {
 
     // ─── Actions ───────────────────────────────────────────────────────────────
 
-    const ACTIONS = isPreviewMode
+    // Add a bulk-editable lead field here — nowhere else — and it gets a bulk action for free.
+    const BULK_EDITABLE_FIELDS: { field: "pipeline_stage" | "assigned_rep"; label: string; icon: React.ElementType; options: FieldListboxOption[] }[] = [
+        { field: "pipeline_stage", label: "Stage", icon: EditPencil, options: stageOptions },
+        { field: "assigned_rep", label: "Assign rep", icon: UserCircle, options: repOptions },
+    ];
+
+    const ACTIONS: Action<Lead>[] = isPreviewMode
         ? [
             {
                 key: "confirm",
                 label: "Confirm",
                 icon: Check,
-                handler: async (_ids: string[]) => { await handleConfirm(); },
+                handler: async () => { await handleConfirm(); },
             },
         ]
         : [
@@ -294,13 +301,10 @@ export default function SalesPage() {
                 key: "rerun",
                 label: "Re-run",
                 icon: RefreshDouble,
-                handler: async (ids: string[]) => {
-                    for (const id of ids) {
-                        const lead = SalesStore.getState().leads[id];
-                        if (lead) {
-                            await SalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address, lead.lat, lead.lng);
-                            ToastStore.getState().add(`Re-running research for ${lead.name}`, "We'll notify you when it's done.");
-                        }
+                handler: async (rows) => {
+                    for (const lead of rows) {
+                        await SalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address, lead.lat, lead.lng);
+                        ToastStore.getState().add(`Re-running research for ${lead.name}`, "We'll notify you when it's done.");
                     }
                 },
             },
@@ -308,11 +312,26 @@ export default function SalesPage() {
                 key: "delete",
                 label: "Delete",
                 icon: Trash,
-                handler: async (ids: string[]) => {
-                    await SalesStore.getState().deleteLeads(ids);
+                handler: async (rows) => {
+                    await SalesStore.getState().deleteLeads(rows.map((r) => r.id));
                     setRowSelection({});
                 },
             },
+            // Bulk-only — no per-row equivalent, rows already have inline EditableCell for this.
+            ...BULK_EDITABLE_FIELDS.map(({ field, label, icon, options }) => ({
+                key: `bulk-${field}`,
+                label,
+                icon,
+                allowBulk: true,
+                render: (rows: Lead[]) => (
+                    <FieldListbox
+                        label={label}
+                        value={null}
+                        options={options}
+                        onChange={(next) => SalesStore.getState().bulkUpdateLeads(rows.map((r) => r.id), { [field]: next } as Partial<Lead>)}
+                    />
+                ),
+            })),
         ];
 
     // ─── Columns ───────────────────────────────────────────────────────────────
@@ -432,6 +451,9 @@ export default function SalesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     ], [repOptions]);
 
+    // TODO: This should use the generic table from @zorgo/universal/components/Table and the cool features implemented in this table should be 
+    // made generic and fed into that table so that any table we make can easily use it (when this is migrated, the events table should also benefit
+    // from the drag select, nicer checkboxes, etc.)
     const table = useReactTable({
         data: displayList,
         columns,
@@ -458,7 +480,15 @@ export default function SalesPage() {
 
     const selectedRows = table.getSelectedRowModel().rows;
     const selectedIds = selectedRows.map((r) => r.original.id);
-    const bulkVisible = selectedIds.length > 0;
+
+    const dragSelect = useDragSelect<string>({
+        isSelected: (id) => !!rowSelection[id],
+        onToggle: (id, selected) => setRowSelection((prev) => ({ ...prev, [id]: selected })),
+    });
+    useEffect(() => {
+        window.addEventListener("pointerup", dragSelect.endDrag);
+        return () => window.removeEventListener("pointerup", dragSelect.endDrag);
+    }, [dragSelect.endDrag]);
 
     // Stable filter() partition keeps sort order within each tier.
     const bodyRows = table.getRowModel().rows;
@@ -466,9 +496,9 @@ export default function SalesPage() {
     const colSpan = columns.length + 1;
 
     const handleRowAction = useCallback(
-        async (action: (typeof ACTIONS)[number], ids: string[], e: React.MouseEvent) => {
+        async (action: Action<Lead>, rows: Lead[], e: React.MouseEvent) => {
             e.stopPropagation();
-            await action.handler(ids);
+            await action.handler?.(rows);
         },
         []
     );
@@ -571,17 +601,20 @@ export default function SalesPage() {
                                 >
                                     {row.getVisibleCells().map((cell) => {
                                         const isDate = cell.column.id === "created_at";
+                                        const isSelect = cell.column.id === "select";
                                         return (
                                             <td
                                                 key={cell.id}
                                                 className={`px-5 py-3.5 ${isDate ? "hidden md:table-cell" : ""}`}
                                                 onClick={
-                                                    cell.column.id === "select" ||
-                                                    cell.column.id === "pipeline_stage" ||
-                                                    cell.column.id === "assigned_rep"
-                                                        ? (e) => e.stopPropagation()
-                                                        : undefined
+                                                    isSelect
+                                                        ? (e) => { e.stopPropagation(); if (row.getCanSelect()) row.toggleSelected(); }
+                                                        : cell.column.id === "pipeline_stage" || cell.column.id === "assigned_rep"
+                                                            ? (e) => e.stopPropagation()
+                                                            : undefined
                                                 }
+                                                onPointerDown={isSelect && row.getCanSelect() ? (e) => { e.stopPropagation(); dragSelect.onRowPointerDown(row.original.id); } : undefined}
+                                                onPointerEnter={isSelect && row.getCanSelect() ? () => dragSelect.onRowPointerEnter(row.original.id) : undefined}
                                             >
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </td>
@@ -591,12 +624,12 @@ export default function SalesPage() {
                                     <td className="px-2 py-3.5">
                                         {!row.original.read_only && !isPreviewMode && (
                                             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                {ACTIONS.map((action) => (
+                                                {ACTIONS.filter((action) => !action.render).map((action) => (
                                                     <ActionBtn
                                                         key={action.key}
                                                         icon={action.icon}
                                                         label={action.label}
-                                                        onClick={(e) => handleRowAction(action, [row.original.id], e)}
+                                                        onClick={(e) => handleRowAction(action, [row.original], e)}
                                                     />
                                                 ))}
                                             </div>
@@ -656,30 +689,22 @@ export default function SalesPage() {
             )}
 
             {/* Bulk bar */}
-            <div
-                className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 rounded-2xl border border-white/20 bg-darkerBg px-4 py-3 shadow-xl transition-all duration-200 ${
-                    bulkVisible ? "opacity-100 translate-y-0" : "opacity-0 pointer-events-none translate-y-2"
-                }`}
-            >
-                <span className="text-sm text-white/60 font-medium">{selectedIds.length} selected</span>
-                <div className="h-4 w-px bg-white/20" />
-                {ACTIONS.map((action) => (
-                    <button
-                        key={action.key}
-                        onClick={(e) => handleRowAction(action, selectedIds, e)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-                    >
-                        <action.icon className="w-4 h-4" />
-                        {action.label}
-                    </button>
-                ))}
-                <button
-                    onClick={() => setRowSelection({})}
-                    className="text-white/40 hover:text-white transition-colors text-sm px-1"
-                >
-                    ✕
-                </button>
-            </div>
+            <BulkBar count={selectedIds.length} onClear={() => setRowSelection({})}>
+                {ACTIONS.map((action) =>
+                    action.render ? (
+                        <Fragment key={action.key}>{action.render(selectedRows.map((r) => r.original))}</Fragment>
+                    ) : (
+                        <button
+                            key={action.key}
+                            onClick={(e) => handleRowAction(action, selectedRows.map((r) => r.original), e)}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-white/70 hover:text-white hover:bg-white/10 transition-colors"
+                        >
+                            <action.icon className="w-4 h-4" />
+                            {action.label}
+                        </button>
+                    )
+                )}
+            </BulkBar>
 
             {/* SlideOver */}
             <SlideOver open={!!selectedLeadId} onClose={() => setSelectedLeadId(null)}>
