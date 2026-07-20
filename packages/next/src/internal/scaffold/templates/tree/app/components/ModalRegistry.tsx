@@ -1,8 +1,8 @@
 "use client";
 
 import { useLocation, useModal } from "@zorgo/next";
-import { FindLocation } from "@zorgo/next/components";
-import type { Location } from "@zorgo/universal/interfaces";
+import { FindLocation, ItemCustomizationForm } from "@zorgo/next/components";
+import type { Location, OrderItem } from "@zorgo/universal/interfaces";
 
 // Every modal your app can open lives in this map, keyed by the string you pass
 // to `useModal().open(type, props)`. Add a component, give it a key, done.
@@ -10,6 +10,7 @@ export const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     EXAMPLE_MODAL: ExampleModal,
     CONFIRM_MODAL: ConfirmModal,
     FIND_LOCATION_MODAL: FindLocationModal,
+    EDIT_ITEM_MODAL: EditItemModal,
 };
 
 // --- example modals (delete these once you have your own) ---------------------
@@ -65,6 +66,27 @@ function ConfirmModal({
                 </button>
             </div>
         </div>
+    );
+}
+
+// Opened from the cart's pencil button to re-customize an item in place.
+function EditItemModal({
+    baseItemId,
+    seed,
+    editIndex,
+}: {
+    baseItemId: number;
+    seed: OrderItem;
+    editIndex: number;
+}) {
+    const { close } = useModal();
+    return (
+        <ItemCustomizationForm
+            baseItemId={baseItemId}
+            seed={seed}
+            editIndex={editIndex}
+            onSubmitSuccess={close}
+        />
     );
 }
 

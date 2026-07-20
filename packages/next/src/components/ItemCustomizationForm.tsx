@@ -193,54 +193,32 @@ export function ItemCustomizationForm({
 
             {(variant.components?.length ?? 0) > 0 && (
                 <div className={slots.section}>
-                    <h2 className={slots.sectionTitle}>Servings</h2>
-                    {variant.components!.map((component) => {
-                        const servings =
-                            draft?.components?.find(
-                                (c) => c.id === component.id,
-                            )?.quantity_servings ??
-                            component.servings_per_item ??
-                            1;
-                        return (
-                            <div
-                                key={component.id}
-                                className={slots.servingsRow}
-                            >
-                                <p className={slots.servingsLabel}>
-                                    {component.name}
-                                </p>
-                                <div className={slots.servingsControls}>
-                                    <button
-                                        type="button"
-                                        className={slots.incrementButton}
-                                        onClick={() =>
-                                            setComponentServings(
-                                                component.id,
-                                                servings - 1,
-                                            )
-                                        }
-                                    >
-                                        <Minus className="h-4 w-4" />
-                                    </button>
-                                    <p className={slots.servingsValue}>
-                                        {servings}
-                                    </p>
-                                    <button
-                                        type="button"
-                                        className={slots.incrementButton}
-                                        onClick={() =>
-                                            setComponentServings(
-                                                component.id,
-                                                servings + 1,
-                                            )
-                                        }
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                    </button>
-                                </div>
-                            </div>
-                        );
-                    })}
+                    <h2 className={slots.sectionTitle}>Includes</h2>
+                    <div className={slots.optionsRow}>
+                        {variant.components!.map((component) => {
+                            const defaultServings =
+                                component.servings_per_item ?? 1;
+                            const servings =
+                                draft?.components?.find(
+                                    (c) => c.id === component.id,
+                                )?.quantity_servings ?? defaultServings;
+                            const selected = servings > 0;
+                            return (
+                                <OptionButton
+                                    key={component.id}
+                                    label={component.name}
+                                    selected={selected}
+                                    onClick={() =>
+                                        setComponentServings(
+                                            component.id,
+                                            selected ? 0 : defaultServings,
+                                        )
+                                    }
+                                    slots={slots}
+                                />
+                            );
+                        })}
+                    </div>
                 </div>
             )}
 

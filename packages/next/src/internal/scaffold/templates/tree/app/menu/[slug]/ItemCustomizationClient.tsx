@@ -12,7 +12,7 @@ export default function ItemCustomizationClient({
     return (
         <ItemCustomizationForm
             baseItemId={baseItemId}
-            onSubmitSuccess={() => router.push("/checkout")}
+            onSubmitSuccess={() => router.push("/menu")}
         />
     );
 }

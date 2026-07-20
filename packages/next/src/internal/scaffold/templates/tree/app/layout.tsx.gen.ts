@@ -6,8 +6,23 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Header, Footer, ModalHost } from "./components";
 import { CookieConsent } from "@zorgo/next/components";
+import { restaurantJsonLd } from "../lib/generated/jsonld";
 export const metadata: Metadata = {
-	title: "test-app",
+	// resolves relative URLs (canonicals, the auto-injected opengraph-image) to absolute
+	metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+	title: {
+		default: ${JSON.stringify(opts.projectName)},
+		template: ${JSON.stringify(`%s | ${opts.projectName}`)},
+	},
+	description: ${JSON.stringify(`Order online from ${opts.projectName}.`)},
+	openGraph: {
+		type: "website",
+		siteName: ${JSON.stringify(opts.projectName)},
+		locale: "en_US",
+	},
+	twitter: {
+		card: "summary_large_image",
+	},
 };
 
 export const viewport: Viewport = {
@@ -18,6 +33,12 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
 	return (
 		<html lang="en">
+			<head>
+				<script
+					type="application/ld+json"
+					dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd) }}
+				/>
+			</head>
 			<body className="min-h-screen flex flex-col bg-background text-foreground">
 				<Header />
 				<main className="flex-1">

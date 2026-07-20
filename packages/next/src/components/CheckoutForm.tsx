@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
 	Elements,
@@ -8,11 +8,10 @@ import {
 	useElements,
 	useStripe,
 } from "@stripe/react-stripe-js";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Pencil, Plus } from "lucide-react";
 import {
 	useCart,
 	useCustomer,
-	useItemCustomization,
 	useLocation,
 	useModal,
 	usePayment,
@@ -24,6 +23,7 @@ import {
 	PhoneField,
 	EmailField,
 	FieldError,
+	CheckboxField,
 	SubmitButton,
 } from "@zorgo/universal/components/Form";
 import type { Customer, OrderItem } from "@zorgo/universal/interfaces";
@@ -472,6 +472,7 @@ function DetailsStep({ slots }: { slots: Slots }) {
 			last_name: values.lastName as string,
 			phone: values.phone as string,
 			email: values.email as string,
+			allow_marketing: values.marketingConsent as boolean,
 		};
 		setCustomer(filledCustomer);
 
@@ -562,6 +563,18 @@ function DetailsStep({ slots }: { slots: Slots }) {
 					/>
 					<FieldError name="email" className={slots.fieldError} />
 				</div>
+
+				<CheckboxField
+					fieldId="termsAccepted"
+					required
+					requiredText="You must agree to the terms of service to continue."
+					fieldErrorClassName={slots.fieldError}
+				>
+					I have read and agree to the terms of service.
+				</CheckboxField>
+				<CheckboxField fieldId="marketingConsent" required={false}>
+					I consent to receive promotions via text and email.
+				</CheckboxField>
 
 				{submitError && (
 					<p className={slots.submitError}>{submitError}</p>
@@ -717,45 +730,74 @@ function CartLine({
 	onRemove: () => void;
 	slots: Slots;
 }) {
-	const { quantity, setQuantity, submit, canSubmit, price } =
-		useItemCustomization(item.base_item_id, item, index);
+	const { open } = useModal();
+	const { updateItem, getItemTotal } = useCart();
 
-	const mounted = useRef(false);
-	useEffect(() => {
-		if (!mounted.current) {
-			mounted.current = true;
-			return;
-		}
-		if (canSubmit) submit();
-	}, [quantity]);
+	// Read straight from the store item so edits (from the pencil modal) and
+	// quantity changes stay reactive — no local hook state to drift out of sync.
+	const setQuantity = (next: number) =>
+		next < 1 ? onRemove() : updateItem({ ...item, quantity: next }, index);
 
 	return (
 		<div className={cn(slots.cartLine, slots.surface)}>
 			<div className="flex flex-col gap-1 flex-1 min-w-0">
 				<p className={slots.cartLineName}>{item.name}</p>
-				{item.selections?.map((rs) => (
-					<p key={rs.rule_id} className={slots.cartLineSelection}>
-						{rs.selections.map((s) => s.name).join(", ")}
-					</p>
-				))}
-				<p className={slots.cartLinePrice}>{money(price)}</p>
+				{(() => {
+					const added = (item.selections ?? [])
+						.flatMap((rs) => rs.selections.map((s) => s.name));
+					const removed = (item.components ?? [])
+						.filter((c) => c.quantity_servings === 0)
+						.map((c) => c.name);
+					return (
+						<>
+							{added.length > 0 && (
+								<p className={slots.cartLineSelection}>
+									Add {added.join(", ")}
+								</p>
+							)}
+							{removed.length > 0 && (
+								<p className={slots.cartLineSelection}>
+									Remove {removed.join(", ")}
+								</p>
+							)}
+							{item.comments && (
+								<p className={slots.cartLineSelection}>
+									Comments: {item.comments}
+								</p>
+							)}
+						</>
+					);
+				})()}
+				<p className={slots.cartLinePrice}>{money(getItemTotal(item))}</p>
 			</div>
 
 			<div className={slots.cartLineControls}>
 				<button
 					type="button"
+					aria-label="Edit item"
 					className={slots.incrementButton}
 					onClick={() =>
-						quantity > 1 ? setQuantity((q) => q - 1) : onRemove()
+						open("EDIT_ITEM_MODAL", {
+							baseItemId: item.base_item_id,
+							seed: item,
+							editIndex: index,
+						})
 					}
 				>
-					<Minus className="w-5 h-5" />
+					<Pencil className="w-5 h-5" />
 				</button>
-				<p className={slots.cartLineQuantity}>{quantity}</p>
 				<button
 					type="button"
 					className={slots.incrementButton}
-					onClick={() => setQuantity((q) => q + 1)}
+					onClick={() => setQuantity(item.quantity - 1)}
+				>
+					<Minus className="w-5 h-5" />
+				</button>
+				<p className={slots.cartLineQuantity}>{item.quantity}</p>
+				<button
+					type="button"
+					className={slots.incrementButton}
+					onClick={() => setQuantity(item.quantity + 1)}
 				>
 					<Plus className="w-5 h-5" />
 				</button>

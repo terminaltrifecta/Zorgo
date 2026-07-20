@@ -102,6 +102,17 @@ export default defineConfig([
 		esbuildPlugins: [sharedAliasPlugin],
 	},
 	{
+		// SEO helpers (JSON-LD builders). Pure, server-safe — its own entry so it
+		// never picks up index's "use client" banner and can run in prebuild/Node
+		// and Server Components alike.
+		entry: { seo: "src/seo.ts" },
+		format: ["cjs", "esm"],
+		dts: true,
+		noExternal: ["@zorgo"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin],
+	},
+	{
 		// The scaffolding CLI — a Node tool, built separately from the browser SDK
 		// so its Node-only code (e.g. __dirname shims) never leaks into the client
 		// bundle and crashes in the browser. publicDir copies the scaffold templates.

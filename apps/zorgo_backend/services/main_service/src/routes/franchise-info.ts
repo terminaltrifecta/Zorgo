@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { fetchFranchise } from "../../lib/locations";
 import { fetchLogo } from "../../lib/logo";
 import { fetchMenu } from "../../lib/menu";
 import { fetchStyles } from "../../lib/styles";
@@ -42,6 +43,14 @@ app.get("/styles/:franchiseId", async (c) => {
     return c.json({ data: styles });
 });
 
+// franchise route (name, site_url, etc. — feeds the site's JSON-LD)
+app.get("/franchise/:franchiseId", async (c) => {
+    const franchiseId = authorizedFranchiseId(c);
+    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
+
+    const franchise = await fetchFranchise(franchiseId);
+    return c.json({ data: franchise });
+});
 
 // add more routes for fetching info about a franchise
 

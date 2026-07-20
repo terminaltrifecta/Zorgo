@@ -36,6 +36,11 @@
 				"require": "./dist/slugs.js",
 				"types": "./dist/slugs.d.ts"
 			},
+			"./seo": {
+				"import": "./dist/seo.mjs",
+				"require": "./dist/seo.js",
+				"types": "./dist/seo.d.ts"
+			},
 			"./cli": {
 				"import": "./dist/cli.mjs",
 				"require": "./dist/cli.js",
@@ -79,6 +84,11 @@
 			"types": "./dist/slugs.d.ts",
 			"import": "./dist/slugs.mjs",
 			"require": "./dist/slugs.js"
+		},
+		"./seo": {
+			"types": "./dist/seo.d.ts",
+			"import": "./dist/seo.mjs",
+			"require": "./dist/seo.js"
 		},
 		"./cli": {
 			"types": "./dist/cli.d.ts",
