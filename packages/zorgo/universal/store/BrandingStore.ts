@@ -11,6 +11,11 @@ const logLevel = 2; // 1 for information, 2 for warnings, 3 for errors
 const BRANDING_ASSETS_BUCKET = "branding-assets";
 const LOGO_SIGNED_URL_TTL_SEC = 60 * 60;
 
+// Black on light bases, white on dark ones. Same rule for defaults and fetched
+// rows so a default can never render unreadable text.
+const foregroundFor = (base: string) =>
+	Color(base).isLight() ? "#000000" : "#FFFFFF";
+
 interface BrandingState {
 	branding: FranchiseBranding;
 	logoUrl: string | null;
@@ -29,9 +34,9 @@ const useBrandingStore = create<BrandingState>()(
 				accent: "#6636BF",
 				backgroundBase: "#EBEBEB",
 				fontFamily: "Inter",
-				foreground: "#000000",
-				primaryForeground: "#000000",
-				accentForeground: "#000000",
+				foreground: foregroundFor("#EBEBEB"),
+				primaryForeground: foregroundFor("#9943E9"),
+				accentForeground: foregroundFor("#6636BF"),
 			},
 			logoUrl: null,
 
@@ -90,16 +95,12 @@ const useBrandingStore = create<BrandingState>()(
 				logLevel <= 1 &&
 					console.log("[BRANDING STORE] Fetched franchise branding:", data);
 
-				const primaryForeground = Color(data.primary).isLight() ? "#000000" : "#FFFFFF";
-				const accentForeground = Color(data.accent).isLight() ? "#000000" : "#FFFFFF";
-				const foreground = Color(data.backgroundBase).isLight() ? "#000000" : "#FFFFFF";
-
 				set({
 					branding: {
 						...data,
-						primaryForeground,
-						accentForeground,
-						foreground,
+						primaryForeground: foregroundFor(data.primary),
+						accentForeground: foregroundFor(data.accent),
+						foreground: foregroundFor(data.backgroundBase),
 					}
 				});
 			},
