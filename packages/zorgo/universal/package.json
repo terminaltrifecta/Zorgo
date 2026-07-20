@@ -2,6 +2,7 @@
 	"name": "@zorgo/universal",
 	"version": "1.0.1",
 	"private": true,
+	"type": "module",
 	"types": "./index.ts",
 	"main": "./index.ts",
 	"sideEffects": false,

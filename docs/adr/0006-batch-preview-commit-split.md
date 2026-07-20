@@ -1,0 +1,8 @@
+# Block batch queueing is split into a preview and a commit phase
+
+The original design had drag-select fire research immediately, with a hard cap (100, keep highest `user_ratings_total`, silently drop the rest) as the only defense against over-large batches. Aiden's review of milestone 3 asked for a staging step instead: show what the reject filter caught and why, with a manual override, and let the rep edit the surviving queue before anything runs. Fetching candidates (Nearby Search) and running the reject filter is fast enough to do synchronously, so this became a clean two-phase split rather than an addition to the existing flow:
+
+- **Preview** — non-mutating. Runs Nearby Search + the reject filter (chains, closed businesses, already-contacted leads, already-fresh leads, template-site operators, etc.) for every selected block and returns the full candidate list: survivors sorted by `user_ratings_total` descending, and rejects with their reason. No `batch_id`, no `leads`/`sales_blocks` writes, no BullMQ jobs.
+- **Commit** — the only mutating call. Takes whatever the rep left checked (survivors pre-checked up to a default of 100, freely adjustable; rejects can be manually reinstated). This is where `x-request-id` becomes `batch_id` ([ADR-0002](0002-batch-id-reuses-request-id.md)) and `FlowProducer` fires.
+
+This removes the hard cap entirely — nothing is ever silently dropped, since the rep sees and controls the full candidate list before committing. It also gives the preview screen a live predicted-cost readout (selected count × a rough per-restaurant cost constant), satisfying milestone 4's "cost per block" tracking ask at the moment it's actually actionable rather than as a separate report.

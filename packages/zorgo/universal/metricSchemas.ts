@@ -225,6 +225,13 @@ export const MetricRequestSchema = z.object({
 });
 export type InteractionsMetricRequest = z.infer<typeof MetricRequestSchema>;
 
+export type PagedResult<T> = {
+	rows: T[];
+	total: number;
+	page: number;
+	pageSize: number;
+};
+
 // --------------- Response envelope ---------------
 
 export const MetricResponseMetaSchema = z.object({

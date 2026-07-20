@@ -9,6 +9,8 @@ import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
 import { healthRouter } from "./health";
 
+if (!process.env.PORTAL_URL) throw new Error("[AGENT] PORTAL_URL is required but not set");
+
 const app = express();
 const PORT = parseInt(process.env.PORT || "3001", 10);
 
@@ -21,7 +23,7 @@ app.get("/", (_req, res) => {
 	res.json({
 		message: "Zorgo Backend API - Agent Service",
 		version: "1.0.0",
-		endpoints: ["/health", "/alerts", "/alerts/:id/respond"],
+		endpoints: ["/health", "/alerts", "/alerts/:id/respond", "/internal"],
 	});
 });
 

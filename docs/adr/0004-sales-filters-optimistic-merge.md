@@ -1,0 +1,5 @@
+# Sales filtering merges server results into the store instead of replacing it
+
+Filtering the sales table (`pipeline_stage`, `assigned_rep`, and the new `block`/`batch` axes) needs to work against leads that may not be on the currently-loaded page — a naive server-side "replace `leads` with this filtered page" fetch would blank the table while loading and feel slow. A naive client-only filter (today's behavior) is fast but silently incomplete — it only ever filters whatever page happens to already be loaded.
+
+Chose a hybrid: `FilterStore` value changes apply instantly client-side against whatever's already in `SalesStore.leads` (a `Record<id, Lead>`, so this is free), while a new `applyFilters(filters)` store action fires the same filter as a server query in parallel and **merges** matches into `leads` rather than replacing it (`Object.assign`, never wholesale reassignment). Existing rows never disappear because a filter fetch ran; matching rows already cached show immediately, and anything not yet loaded pops in as the server responds. This is why `leads` staying a keyed record (not an array) mattered — it's what makes the merge idempotent and cheap.

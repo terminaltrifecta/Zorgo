@@ -13,6 +13,7 @@ export {
 	MessagingQueues,
 	ALL_MESSAGING_QUEUES,
 	type MessagingQueueName,
+	type EligibilityResearchJob,
 } from "./messagingQueues";
 
 export { getBoss, startBoss, stopBoss } from "./boss";

@@ -77,8 +77,8 @@ export { default as RecommendationStore } from "./RecommendationStore";
 export * from "./RecommendationStore";
 
 // Franchise Sales Intelligence
-export { default as FranchiseSalesStore } from "./FranchiseSalesStore";
-export * from "./FranchiseSalesStore";
+export { default as SalesStore } from "./SalesStore";
+export * from "./SalesStore";
 // Table Layout
 export { default as TableStore } from "./TableStore";
 export * from "./TableStore";

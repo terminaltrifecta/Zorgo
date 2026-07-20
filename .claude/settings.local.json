@@ -68,7 +68,10 @@
       "Bash(npx vitest *)",
       "Bash(echo \"EXIT_CODE=$?\")",
       "Read(//private/tmp/**)",
-      "Bash(npm view *)"
+      "Bash(npm view *)",
+      "mcp__upstash__redis_database_get_details",
+      "mcp__upstash__redis_database_get_statistics",
+      "Bash(awk '$1<=20')"
     ],
     "deny": []
   },

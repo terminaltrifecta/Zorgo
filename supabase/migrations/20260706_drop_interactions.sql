@@ -1,0 +1,4 @@
+-- STAGED: Run manually after all consumer devices confirmed on new events system.
+-- Pre-drop checklist: see docs/Logging.md#teardown-checklist
+-- DROP TABLE interactions;
+-- DROP TABLE device_health; -- only after health table confirmed sufficient

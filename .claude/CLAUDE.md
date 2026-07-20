@@ -65,12 +65,6 @@ on the spot.
 
 This involves keeping a *reliable* product suite that is brilliantly intuitive to use but packs a *massive punch* in terms of the benefits it brings.
 
-### Current Status
-
-- Website core: 2 franchises/4 locations (we manage their websites currently, but in the long term we will publisize website-core for restaurants to manage their own)
-- Kiosk: 1 franchise/1 location (currently inactive. problems with auth and reader connection + we were preoccupied with pos launch)
-- POS: 1 franchise/1 location (active, but used in tandem with existing provider due to Zorgo POS suboptimal UX)
-
 ### Ongoing Initiatives
 
 - Improve POS + Kiosk UX so that we can sell more products
@@ -119,6 +113,8 @@ Turborepo monorepo managed with pnpm. See root `package.json` for all dev/build/
 ## Documentation
 
 The `docs/` directory is the intended home for feature-level documentation (it is currently incomplete). Going forward, each significant feature should be documented there. When exploring an unfamiliar feature area, check `docs/` first — then fall back to reading the code.
+
+- Do not include any comments unless they are necessary to clear up confusion about non-obvious logic (i.e., no comments responding to the user about the task at hand)
 
 ## Database
 

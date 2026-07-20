@@ -62,6 +62,9 @@ import distanceMatrixRoute from "./routes/distance-matrix";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
 import cateringRoute from "./routes/catering";
 import franchiseInfoRoute from "./routes/franchise-info";
+import menuRoute from "./routes/menu";
+import salesRoute from "./routes/sales";
+import portalRoute from "./routes/portal";
 
 const app = new Hono<AppEnv>();
 
@@ -105,6 +108,9 @@ app.route("/diagnostics", diagnosticsRoute);
 app.route("/distance-matrix", distanceMatrixRoute);
 app.route("/get-monthly-report", getMonthlyReportRoute);
 app.route("/franchise-info", franchiseInfoRoute);
+app.route("/menu", menuRoute);
+app.route("/sales", salesRoute);
+app.route("/portal", portalRoute);
 
 // Dev-only routes
 app.use("/dev/*", devMiddleware);
