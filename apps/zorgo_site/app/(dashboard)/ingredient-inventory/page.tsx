@@ -12,7 +12,7 @@ import {
     openAddIngredientModal,
 } from "@/components/ModalMounter";
 import { Button } from "@headlessui/react";
-import { Plus, Box } from "lucide-react";
+import { Plus, ShelvingUnit } from "lucide-react";
 import { StockCard } from "@/components/inventory/StockCard";
 import { StockStatusSections } from "@/components/inventory/StockStatusSections";
 import { groupByStockStatus } from "@/components/inventory/stockStatusGroups";
@@ -108,7 +108,7 @@ export default function IngredientInventoryPage() {
             <PageShell>
                 <div className="flex flex-col gap-2">
                     <div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
-                        <Box className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
+                        <ShelvingUnit className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
                         Ingredient Inventory
                     </div>
                     <div className="text-white/60">
@@ -132,7 +132,7 @@ export default function IngredientInventoryPage() {
             <div className="flex justify-between flex-col lg:flex-row gap-4">
                 <div className="flex flex-col gap-2">
                     <div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
-                        <Box className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
+                        <ShelvingUnit className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
                         Ingredient Inventory
                     </div>
                     <div className="text-white/60">

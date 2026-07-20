@@ -103,7 +103,7 @@ const useDeviceSettingsStore = create<DeviceSettingsState>()(
 							Record<AppSource, unknown>
 						>;
 						set({
-							settings: schema.parse(cloud[platform as AppSource] ?? {}),
+							settings: schema.parse(cloud[platform] ?? {}),
 							loaded: true,
 							error: null,
 						});

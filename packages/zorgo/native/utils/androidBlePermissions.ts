@@ -81,11 +81,11 @@ export async function ensureAndroidBlePermissions(): Promise<boolean> {
 
 			const neverAskAgain = perms.some(
 				(p) =>
-					results[p as keyof typeof results] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN,
+					results[p] === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN,
 			);
 
 			const allGranted = perms.every(
-				(p) => results[p as keyof typeof results] === PermissionsAndroid.RESULTS.GRANTED,
+				(p) => results[p] === PermissionsAndroid.RESULTS.GRANTED,
 			);
 
 			if (!allGranted) {

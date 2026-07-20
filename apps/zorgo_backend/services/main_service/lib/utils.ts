@@ -36,7 +36,7 @@ import {
 } from "@zorgo/universal/utils/orderUtils";
 import { fetchOrder } from "./orders";
 import { getComponents } from "@zorgo/universal/utils/menuUtils";
-import { createBackendLog, order } from "@zorgo/backend/log";
+import { trackServerInteraction } from "@zorgo/backend";
 import {
 	CHECKOUT_MARKETING_CHANNELS,
 	getFranchiseIdForLocation,
@@ -1001,24 +1001,32 @@ export async function trackOrderCompleted(
 	orderId: number,
 	paymentMethod: string,
 ) {
-	const backendEvent = createBackendLog("main_service");
-
-	const { data: orderPlacedEvent } = await supabase
-		.from("events")
+	const { data: orderPlacedInteraction } = await supabase
+		.from("interactions")
 		.select("anonymous_id, customer_id, franchise_id, location_id")
-		.eq("event_name", "order.placed")
-		.eq("payload->>orderId", String(orderId))
-		.order("created_at", { ascending: false })
+		.eq("event_name", "order_placed")
+		.eq("properties->content->>order_id", String(orderId))
+		.order("timestamp", { ascending: false })
 		.limit(1)
 		.single();
 
-	backendEvent.context({
-		anonymous_id: orderPlacedEvent?.anonymous_id ?? null,
-		customer_id: orderPlacedEvent?.customer_id ?? null,
-		franchise_id: orderPlacedEvent?.franchise_id ?? null,
-		location_id: orderPlacedEvent?.location_id ?? null,
-	});
-	backendEvent.info(order.paid, { orderId, paymentMethod });
+	trackServerInteraction(
+		supabase,
+		"order_completed",
+		paymentMethod,
+		{
+			order_id: orderId,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			payment_method: paymentMethod,
+		},
+		{
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			franchise_id: orderPlacedInteraction?.franchise_id || undefined,
+			location_id: orderPlacedInteraction?.location_id || undefined,
+		},
+	);
 }
 
 export async function updateOrderStatus(
@@ -1248,7 +1256,7 @@ export async function linkAnonToCustomer({
 	);
 
 	const { error } = await client
-		.from("events")
+		.from("interactions")
 		.update({
 			customer_id: customerId,
 			location_id: locationId,

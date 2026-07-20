@@ -2,14 +2,14 @@
 
 import type {
 	MetricComparison,
-	FunnelStage,
+	MetricFunnelStage,
 } from "@zorgo/universal/schemas";
 import { ArrowDown, ArrowUp } from "iconoir-react";
 import { cn } from "@/lib/utils";
 import { ComparisonBadge } from "../shared/ComparisonBadge";
 
 interface FunnelSummaryProps {
-	stages: FunnelStage[];
+	stages: MetricFunnelStage[];
 	label: string;
 	comparison?: MetricComparison | null;
 	dashboardDark?: boolean;

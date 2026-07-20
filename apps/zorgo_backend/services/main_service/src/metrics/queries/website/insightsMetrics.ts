@@ -1,4 +1,4 @@
-import type { TableColumn } from "@zorgo/universal/schemas";
+import type { InteractionsMetricRequest, MetricTableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { websiteScalarWhere } from "./shared";
 
@@ -6,14 +6,18 @@ const sessionEntryCte = `
 	session_entry AS (
 		SELECT DISTINCT ON (i.session_id)
 			i.session_id,
-			i.created_at,
-			COALESCE(NULLIF(TRIM(i.payload->>'referrer'), ''), '') AS referrer,
-			COALESCE(i.payload->'utm'->>'source', '') AS utm_source
-		FROM events i
-		WHERE i.event_name = 'website.page_viewed'
+			i.timestamp,
+			COALESCE(
+				NULLIF(TRIM(i.properties->'content'->>'referrer'), ''),
+				NULLIF(TRIM(i.properties->'metadata'->>'referrer'), ''),
+				''
+			) AS referrer,
+			COALESCE(i.properties->'content'->'utm'->>'source', '') AS utm_source
+		FROM interactions i
+		WHERE i.event_name = 'page_view'
 		  AND i.session_id IS NOT NULL
 		  AND ${websiteScalarWhere}
-		ORDER BY i.session_id, i.created_at ASC
+		ORDER BY i.session_id, i.timestamp ASC
 	)
 `.trim();
 
@@ -65,7 +69,7 @@ export const getTrafficSources: MetricHandler = async (params, pool) => {
 		pct: string;
 	}>(query, [String(params.franchiseId), params.startDate, params.endDate]);
 
-	const columns: TableColumn[] = [
+	const columns: MetricTableColumn[] = [
 		{ key: "source", label: "Source", dataType: "string" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
 		{ key: "pct", label: "Share (%)", dataType: "number" },
@@ -95,12 +99,12 @@ export const getMobileDesktopSplit: MetricHandler = async (params, pool) => {
 		WITH first_ua AS (
 			SELECT DISTINCT ON (i.session_id)
 				i.session_id,
-				COALESCE(i.payload->>'user_agent', '') AS ua
-			FROM events i
-			WHERE i.event_name = 'website.page_viewed'
+				COALESCE(i.properties->'metadata'->>'user_agent', '') AS ua
+			FROM interactions i
+			WHERE i.event_name = 'page_view'
 			  AND i.session_id IS NOT NULL
 			  AND ${websiteScalarWhere}
-			ORDER BY i.session_id, i.created_at ASC
+			ORDER BY i.session_id, i.timestamp ASC
 		),
 		typed AS (
 			SELECT
@@ -130,7 +134,7 @@ export const getMobileDesktopSplit: MetricHandler = async (params, pool) => {
 		pct: string;
 	}>(query, [String(params.franchiseId), params.startDate, params.endDate]);
 
-	const columns: TableColumn[] = [
+	const columns: MetricTableColumn[] = [
 		{ key: "device_type", label: "Device", dataType: "string" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
 		{ key: "pct", label: "Share (%)", dataType: "number" },
@@ -155,13 +159,13 @@ export const getPeakTrafficHours: MetricHandler = async (params, pool) => {
 	const tz = params.timezone || "UTC";
 	const query = `
 		SELECT
-			EXTRACT(HOUR FROM (i.created_at AT TIME ZONE $4::text))::int AS hour_of_day,
+			EXTRACT(HOUR FROM (i.timestamp AT TIME ZONE $4::text))::int AS hour_of_day,
 			COUNT(*)::int AS sessions
-		FROM events i
-		WHERE i.event_name = 'website.session_started'
+		FROM interactions i
+		WHERE i.event_name = 'session_start'
 		  AND i.franchise_id = $1
-		  AND i.created_at >= $2::timestamptz
-		  AND i.created_at <= $3::timestamptz
+		  AND i.timestamp >= $2::timestamptz
+		  AND i.timestamp <= $3::timestamptz
 		GROUP BY hour_of_day
 		ORDER BY sessions DESC, hour_of_day ASC;
 	`;
@@ -176,7 +180,7 @@ export const getPeakTrafficHours: MetricHandler = async (params, pool) => {
 		tz,
 	]);
 
-	const columns: TableColumn[] = [
+	const columns: MetricTableColumn[] = [
 		{ key: "hour", label: "Hour (local)", dataType: "integer" },
 		{ key: "sessions", label: "Sessions", dataType: "integer" },
 	];
@@ -197,7 +201,7 @@ export const getPeakTrafficHours: MetricHandler = async (params, pool) => {
 
 /**
  * Customers who received an SMS marketer message in-range and later had a website page_view
- * (requires customer_id on events — typically logged-in users).
+ * (requires customer_id on interactions — typically logged-in users).
  */
 export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 	const fid = Number(params.franchiseId);
@@ -217,11 +221,11 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 		visited AS (
 			SELECT COUNT(DISTINCT b.customer_id)::int AS n
 			FROM blasts b
-			JOIN events i ON i.customer_id::text = b.customer_id::text
-			WHERE i.event_name = 'website.page_viewed'
+			JOIN interactions i ON i.customer_id::text = b.customer_id::text
+			WHERE i.event_name = 'page_view'
 			  AND i.franchise_id::text = $4
-			  AND i.created_at > b.sent_at
-			  AND i.created_at <= $3::timestamptz
+			  AND i.timestamp > b.sent_at
+			  AND i.timestamp <= $3::timestamptz
 		)
 		SELECT
 			r.n AS recipients,
@@ -241,7 +245,7 @@ export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 
 	const row = result.rows[0] ?? { recipients: 0, visited_after: 0, follow_up_pct: "0" };
 
-	const columns: TableColumn[] = [
+	const columns: MetricTableColumn[] = [
 		{ key: "measure", label: "Measure", dataType: "string" },
 		{ key: "value", label: "Value", dataType: "number" },
 	];
@@ -267,21 +271,21 @@ export const getItemPageToOrderRate: MetricHandler = async (params, pool) => {
 	const query = `
 		WITH item_sessions AS (
 			SELECT DISTINCT i.session_id
-			FROM events i
-			WHERE i.event_name = 'website.page_viewed'
+			FROM interactions i
+			WHERE i.event_name = 'page_view'
 			  AND i.franchise_id = $1
-			  AND i.created_at >= $2::timestamptz
-			  AND i.created_at <= $3::timestamptz
-			  AND (i.payload->>'path') LIKE '/menu/%'
-			  AND TRIM(TRAILING '/' FROM (i.payload->>'path')) NOT IN ('', '/menu')
+			  AND i.timestamp >= $2::timestamptz
+			  AND i.timestamp <= $3::timestamptz
+			  AND (i.properties->'content'->>'path') LIKE '/menu/%'
+			  AND TRIM(TRAILING '/' FROM (i.properties->'content'->>'path')) NOT IN ('', '/menu')
 		),
 		order_sessions AS (
 			SELECT DISTINCT i.session_id
-			FROM events i
-			WHERE i.event_name = 'order.completed'
+			FROM interactions i
+			WHERE i.event_name = 'order_completed'
 			  AND i.franchise_id = $1
-			  AND i.created_at >= $2::timestamptz
-			  AND i.created_at <= $3::timestamptz
+			  AND i.timestamp >= $2::timestamptz
+			  AND i.timestamp <= $3::timestamptz
 		),
 		converted AS (
 			SELECT s.session_id

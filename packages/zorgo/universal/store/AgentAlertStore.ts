@@ -9,7 +9,7 @@ import type {
 	AgentAlertChannel,
 	AgentAlertSeverity,
 } from "../agentSchemas";
-import { API_BASE_URL } from "../constants";
+import { AGENT_URL } from "../constants";
 
 export interface AgentAlert {
 	id: string;
@@ -49,7 +49,6 @@ interface AgentAlertState {
 		locationId?: number,
 		channel?: AgentAlertChannel,
 	) => void;
-	subscribeUser: (userId: string) => void;
 	unsubscribe: () => void;
 
 	respond: (
@@ -90,7 +89,6 @@ const useAgentAlertStore = create<AgentAlertState>()(
 		filters: null,
 
 		fetchAlerts: async (franchiseId, locationId, channel) => {
-				console.log("[AgentAlertStore] fetchAlerts called:", { franchiseId, locationId, channel });
 				set({
 					loading: true,
 					error: null,
@@ -114,7 +112,6 @@ const useAgentAlertStore = create<AgentAlertState>()(
 				}
 
 				const { data, error } = await query;
-				console.log("[AgentAlertStore] fetchAlerts result:", { rows: data?.length, error });
 
 				if (error) {
 					set({ loading: false, error: error.message });
@@ -151,28 +148,6 @@ const useAgentAlertStore = create<AgentAlertState>()(
 				set({ channel: ch });
 			},
 
-			subscribeUser: (userId) => {
-				const existing = get().channel;
-				if (existing) supabase.removeChannel(existing);
-
-				const ch = supabase
-					.channel(`agent-user:${userId}`)
-					.on("broadcast", { event: "new-alert" }, (payload) => {
-						console.log("[AgentAlertStore] broadcast received:", payload);
-						const alert = payload.payload as AgentAlert;
-						if (alert.channel !== "dev_portal") {
-							console.log("[AgentAlertStore] broadcast ignored (channel mismatch):", alert.channel);
-							return;
-						}
-						set((state) => ({ alerts: [alert, ...state.alerts] }));
-					})
-					.subscribe((status, err) => {
-						console.log("[AgentAlertStore] subscribeUser status:", status, err ?? "");
-					});
-
-				set({ channel: ch });
-			},
-
 			unsubscribe: () => {
 				const ch = get().channel;
 				if (ch) {
@@ -183,7 +158,7 @@ const useAgentAlertStore = create<AgentAlertState>()(
 
 			respond: async (alertId, responsePath) => {
 				const res = await fetch(
-					`${API_BASE_URL}/alerts/${alertId}/respond`,
+					`${AGENT_URL}/alerts/${alertId}/respond`,
 					{
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
@@ -207,7 +182,7 @@ const useAgentAlertStore = create<AgentAlertState>()(
 
 			dismiss: async (alertId, reason) => {
 				const res = await fetch(
-					`${API_BASE_URL}/alerts/${alertId}/dismiss`,
+					`${AGENT_URL}/alerts/${alertId}/dismiss`,
 					{
 						method: "POST",
 						headers: { "Content-Type": "application/json" },

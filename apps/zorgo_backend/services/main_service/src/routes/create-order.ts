@@ -10,15 +10,14 @@ import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 import { linkAnonToCustomer } from "../../lib/utils";
-import { log, event } from "../server";
-import { order } from "@zorgo/backend/log";
+import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
 app.post("/", async (c) => {
 	const {
-		order: orderPayload,
+		order,
 		anonymous_id,
 		franchise_id,
 		diagnosticContext,
@@ -33,23 +32,23 @@ app.post("/", async (c) => {
 		};
 	} = await c.req.json();
 
-	if (!orderPayload) return c.json({ error: "Missing order in request body" }, 400);
-	if (!orderPayload.location_id) return c.json({ error: "Missing location_id in order" }, 400);
-	if (!orderPayload.items || orderPayload.items.length === 0) return c.json({ error: "Order must contain items" }, 400);
+	if (!order) return c.json({ error: "Missing order in request body" }, 400);
+	if (!order.location_id) return c.json({ error: "Missing location_id in order" }, 400);
+	if (!order.items || order.items.length === 0) return c.json({ error: "Order must contain items" }, 400);
 
 	const auth = c.get("auth");
 	const isPos =
 		auth?.platform === Platforms.Pos &&
-		orderPayload.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID;
+		order.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID;
 
-	const processedOrder = await processNewOrder(orderPayload, supabase, { staging: true });
+	const processedOrder = await processNewOrder(order, supabase, { staging: isPos });
 
 	const customerId = String(processedOrder.customer.customer_id);
 	const orderId = processedOrder.order_id;
 
 	updateCustomerBehaviorTraits(
 		supabase,
-		orderPayload.location_id,
+		order.location_id,
 		Number(processedOrder.customer.customer_id),
 		new Date(processedOrder.time_placed),
 		processedOrder.subtotal,
@@ -62,7 +61,7 @@ app.post("/", async (c) => {
 			client: supabase,
 			anonId: anonymous_id,
 			customerId: Number(customerId),
-			locationId: Number(orderPayload.location_id),
+			locationId: Number(order.location_id),
 		}).catch((err) => {
 			log.error(err, "[LINK_ANON_TO_CUSTOMER] Error");
 		});
@@ -81,24 +80,14 @@ app.post("/", async (c) => {
 			anonymous_id: anonymous_id || undefined,
 			customer_id: customerId,
 			franchise_id: franchise_id || undefined,
-			location_id: orderPayload.location_id || undefined,
+			location_id: order.location_id || undefined,
 		},
 	);
-
-	event.context({
-		franchise_id: franchise_id ? Number(franchise_id) : null,
-		location_id: orderPayload.location_id ?? null,
-	});
-	event.info(order.placed, {
-		orderId,
-		total: processedOrder.total ?? 0,
-		itemCount: orderPayload.items.length,
-	});
 
 	if (franchise_id) {
 		notifyZorgoEvent("order.placed", Number(franchise_id), {
 			order_id: orderId,
-			location_id: orderPayload.location_id,
+			location_id: order.location_id,
 			customer_id: customerId,
 			anonymous_id: anonymous_id || undefined,
 		});

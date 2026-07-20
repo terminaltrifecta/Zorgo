@@ -1,0 +1,116 @@
+{
+	"name": "@zorgo/next",
+	"version": "1.0.0",
+	"main": "./src/index.ts",
+	"types": "./src/index.ts",
+	"bin": {
+		"zorgo": "./dist/cli.js"
+	},
+	"sideEffects": [
+		"./dist/index.mjs",
+		"./dist/index.js",
+		"./dist/components.mjs",
+		"./dist/components.js",
+		"./src/index.ts"
+	],
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsup && tsx scripts/obfuscate.ts",
+		"prepublishOnly": "pnpm build",
+		"release": "node scripts/publish.mjs",
+		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
+		"clean": "rm -rf dist",
+		"generate:test": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",
+		"env:init": "tsx scripts/init-env.ts"
+	},
+	"publishConfig": {
+		"name": "@zorgo/next",
+		"registry": "https://registry.npmjs.org/",
+		"access": "public",
+		"main": "./dist/index.js",
+		"types": "./dist/index.d.ts",
+		"exports": {
+			".": {
+				"import": "./dist/index.mjs",
+				"require": "./dist/index.js",
+				"types": "./dist/index.d.ts"
+			},
+			"./components": {
+				"import": "./dist/components.mjs",
+				"require": "./dist/components.js",
+				"types": "./dist/components.d.ts"
+			},
+			"./slugs": {
+				"import": "./dist/slugs.mjs",
+				"require": "./dist/slugs.js",
+				"types": "./dist/slugs.d.ts"
+			},
+			"./seo": {
+				"import": "./dist/seo.mjs",
+				"require": "./dist/seo.js",
+				"types": "./dist/seo.d.ts"
+			},
+			"./cli": {
+				"import": "./dist/cli.mjs",
+				"require": "./dist/cli.js",
+				"types": "./dist/cli.d.ts"
+			},
+			"./package.json": "./package.json"
+		}
+	},
+	"peerDependencies": {
+		"react": "*",
+		"react-dom": "*",
+		"next": "^14.x.x || ^15.x.x || ^16.x.x",
+		"lucide-react": "*",
+		"@stripe/react-stripe-js": "*"
+	},
+	"devDependencies": {
+		"@changesets/cli": "^2.31.0",
+		"@config/typescript-config": "workspace:*",
+		"@types/node": "^22.15.21",
+		"@types/react": "^18.x.x",
+		"@zorgo": "workspace:*",
+		"dts-bundle-generator": "^9.5.1",
+		"javascript-obfuscator": "^5.4.3",
+		"next": "^15.x.x",
+		"tsup": "^8.0.0",
+		"tsx": "^4.19.2",
+		"typescript": "^5.3.3"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.mjs",
+			"require": "./dist/index.js"
+		},
+		"./components": {
+			"types": "./dist/components.d.ts",
+			"import": "./dist/components.mjs",
+			"require": "./dist/components.js"
+		},
+		"./slugs": {
+			"types": "./dist/slugs.d.ts",
+			"import": "./dist/slugs.mjs",
+			"require": "./dist/slugs.js"
+		},
+		"./seo": {
+			"types": "./dist/seo.d.ts",
+			"import": "./dist/seo.mjs",
+			"require": "./dist/seo.js"
+		},
+		"./cli": {
+			"types": "./dist/cli.d.ts",
+			"import": "./dist/cli.mjs",
+			"require": "./dist/cli.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"dependencies": {
+		"immer": "^10.0.0",
+		"prompts": "^2.4.2",
+		"zustand": "^4.x.x"
+	}
+}

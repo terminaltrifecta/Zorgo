@@ -1,4 +1,4 @@
-import type { TableColumn } from "@zorgo/universal/schemas";
+import type { MetricTableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
 import { OutboundMessage } from "@zorgo/universal/messagingSchemas";
 import { Order, MessageResult } from "@zorgo/universal/interfaces";
@@ -35,17 +35,16 @@ WITH base AS (
 	LEFT JOIN public.orders o
 		ON o.order_id = su.order_id
 	LEFT JOIN LATERAL (
-		SELECT MIN(i.created_at) AS first_click_at
-		FROM public.events i
-		WHERE i.event_name IN ('website.session_started', 'website.page_viewed', 'website.short_url_clicked')
+		SELECT MIN(i.timestamp) AS first_click_at
+		FROM public.interactions i
+		WHERE i.event_name IN ('session_start', 'page_view')
 		  AND i.franchise_id = om.franchise_id::text
 		  AND (
-			i.payload ->> 'landing_page' = '/s/' || su.slug
-			OR i.payload ->> 'path' = '/s/' || su.slug
-			OR (i.event_name = 'website.short_url_clicked' AND i.payload ->> 'slug' = su.slug)
+			i.properties -> 'content' ->> 'landing_page' = '/s/' || su.slug
+			OR i.properties -> 'content' ->> 'path' = '/s/' || su.slug
 		  )
-		  AND i.created_at >= om.sent_at
-		  AND i.created_at <= om.sent_at + interval '14 days'
+		  AND i.timestamp >= om.sent_at
+		  AND i.timestamp <= om.sent_at + interval '14 days'
 	) AS click_data
 		ON TRUE
 	WHERE om.franchise_id = $1

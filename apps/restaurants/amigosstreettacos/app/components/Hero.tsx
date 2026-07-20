@@ -1,11 +1,10 @@
 "use client";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import Button from "./Button";
 
 export default function Hero() {
-    const router = useRouter();
-        return (
+    return (
         <div>
             <div className="h-[80vh] w-full relative flex flex-col overflow-hidden">
 
@@ -44,7 +43,7 @@ export default function Hero() {
                 <div
                     className="mb-8 z-10 flex justify-center items-center  w-full h-24 px-6 py-2"
                 >
-                    <Button variant="red" className="w-full h-full lg:w-[60%]" onClick={() => router.push("/menu")} >
+                    <Button variant="red" className="w-full h-full lg:w-[60%]">
                         Order Online
                     </Button>
                 </div>

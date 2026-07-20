@@ -1,8 +1,13 @@
 import { create } from "zustand";
 import { supabase } from "../utils/supabase";
-import { Franchise, Location } from "../interfaces";
+import { Franchise, Location, LocationData } from "../interfaces";
 import { isLocationClosedByWeeklySchedule } from "../utils/locationOrderingAvailability";
-import { devtools, persist, createJSONStorage } from "zustand/middleware";
+import {
+	devtools,
+	persist,
+	createJSONStorage,
+	subscribeWithSelector,
+} from "zustand/middleware";
 import {
 	createLocation,
 	deleteLocation,
@@ -13,6 +18,7 @@ import {
 	updateFranchise,
 } from "../utils/locationUtils";
 import { decodeJwtPayload } from "../utils/authUtils";
+import { getStorage, isWebBrowser } from "../utils/misc";
 
 export type NavScope = "account" | "franchise" | "location";
 
@@ -28,6 +34,10 @@ interface LocationState {
 	getCurrentLocation: () => Location | null;
 	getIsCurrentLocationOpen: () => boolean;
 	getAllLocations: () => Location[];
+
+	// seed franchises+locations from a prebuilt/fetched snapshot (e.g. SSR
+	// hydration) before initialize() overwrites with live data.
+	hydrate: (data: LocationData) => void;
 
 	initialize: ({
 		userId,
@@ -65,8 +75,9 @@ interface LocationState {
 }
 
 export const useLocationStore = create<LocationState>()(
-	persist(
-		devtools((set, get) => ({
+	subscribeWithSelector(
+		persist(
+			devtools((set, get) => ({
 			selectedLocation: null,
 			franchises: [],
 			locations: [],
@@ -135,6 +146,13 @@ export const useLocationStore = create<LocationState>()(
 					...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
 				});
 			},
+
+			hydrate: ({ franchises, locations }: LocationData) =>
+				set(
+					{ franchises: franchises ?? [], locations: locations ?? [] },
+					false,
+					"hydrate",
+				),
 
 			getCurrentLocation: () => {
 				return get().selectedLocation;
@@ -280,6 +298,8 @@ export const useLocationStore = create<LocationState>()(
 				return state;
 			},
 			storage: createJSONStorage(() => getStorage()),
+			// web apps rehydrate explicitly after mount to avoid SSR hydration mismatches
+			skipHydration: isWebBrowser,
 			partialize: (state) => {
 				return {
 					selectedLocation: state.selectedLocation,
@@ -291,39 +311,9 @@ export const useLocationStore = create<LocationState>()(
 				};
 			},
 		},
+		),
 	),
 );
-
-function getStorage() {
-	// Check if we're in a browser environment (web)
-	// Using globalThis avoids needing DOM types in tsconfig
-	const global = globalThis as any;
-	if (
-		typeof global.window !== "undefined" &&
-		typeof global.window.localStorage !== "undefined"
-	) {
-		// Web - use localStorage (zustand's default)
-		return global.window.localStorage;
-	}
-
-	// Check if we're in React Native
-	const isReactNative =
-		global?.navigator?.product === "ReactNative" ||
-		(typeof global?.document === "undefined" && typeof process === "undefined");
-
-	if (isReactNative) {
-		try {
-			// React Native - use AsyncStorage
-			return require("@react-native-async-storage/async-storage").default;
-		} catch {
-			// AsyncStorage not available, return undefined (no persistence)
-			return undefined;
-		}
-	}
-
-	// Node.js/server environment - no persistence
-	return undefined;
-}
 
 export default useLocationStore;
 export const useGetLocations = () => {

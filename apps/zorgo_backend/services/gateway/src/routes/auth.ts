@@ -136,10 +136,29 @@ authRoutes.post("/site-token", async (c) => {
 			location_ids: locationIds,
 			role: "authenticated",
 		},
-		"7d",
+		"4h",
 	);
 
 	return c.json({ token });
+});
+
+// tells if a token is valid. for project gen
+authRoutes.post("/validate-stripe-key", async (c) => {
+	let body: { publishableKey?: string };
+	try {
+		body = await c.req.json();
+	} catch {
+		return c.json({ error: "Invalid JSON" }, 400);
+	}
+
+	if (!body.publishableKey?.startsWith("pk_")) return c.json({ valid: false });
+
+	const stripeRes = await fetch("https://api.stripe.com/v1/tokens", {
+		method: "POST",
+		headers: { Authorization: `Bearer ${body.publishableKey}` },
+	});
+
+	return c.json({ valid: stripeRes.status !== 401 });
 });
 
 authRoutes.post("/device-token", async (c) => {
@@ -259,14 +278,8 @@ authRoutes.post("/dashboard-token", async (c) => {
 
 	const { data: perms } = await supabase
 		.from("permissions")
-		.select("franchise_id, location_id, portal_role")
+		.select("franchise_id, location_id")
 		.eq("user_id", user.id);
-
-	// Non-null portal_role ⇒ Zorgo dev/rep with global access.
-	const portalRole =
-		(perms ?? [])
-			.map((p: { portal_role: string | null }) => p.portal_role)
-			.find((role): role is "admin" | "rep" => role != null) ?? null;
 
 	const franchiseIds = [
 		...new Set(
@@ -306,7 +319,6 @@ authRoutes.post("/dashboard-token", async (c) => {
 			user_id: user.id,
 			franchise_ids: franchiseIds,
 			location_ids: locationIds,
-			portal_role: portalRole,
 			role: "authenticated",
 		},
 		"8h",

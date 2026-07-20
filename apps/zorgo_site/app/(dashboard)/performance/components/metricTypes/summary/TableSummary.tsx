@@ -2,8 +2,8 @@
 
 import type {
 	MetricComparison,
-	MetricValue,
-	TableColumn,
+	MetricTableColumn,
+	MetricTableRow,
 } from "@zorgo/universal/schemas";
 import { ArrowUp, ArrowDown, ArrowRight } from "iconoir-react";
 import { cn } from "@/lib/utils";
@@ -11,8 +11,8 @@ import { formatCell } from "../shared/formatters";
 import { ComparisonBadge } from "../shared/ComparisonBadge";
 
 interface TableSummaryProps {
-	columns: TableColumn[];
-	rows: MetricValue[][];
+	columns: MetricTableColumn[];
+	rows: MetricTableRow[];
 	label: string;
 	previewRows?: number;
 	comparison?: MetricComparison | null;

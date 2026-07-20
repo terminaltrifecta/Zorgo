@@ -2,11 +2,7 @@ import { defineConfig } from "tsup";
 
 export default defineConfig({
 	entry: ["src/server.ts"],
-	format: ["esm"],
-	platform: "node",
-	banner: {
-		js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
-	},
+	format: ["cjs"],
 	noExternal: ["@zorgo"],
 	clean: true,
 	outDir: "./dist",

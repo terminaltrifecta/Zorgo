@@ -3,8 +3,7 @@
 import React from "react"
 import { z } from "zod"
 import { useCheckoutToneStyles } from "../../checkout/CheckoutToneContext"
-import useFormValidity from "../hooks/useFormValidity"
-import useFormStatus from "../hooks/useFormStatus"
+import { useFormValidity, useFormStatus } from "@zorgo/universal/components/Form"
 import { useCart } from "../../../hooks/useCart"
 import { useLocation } from "../../../hooks/useLocation"
 

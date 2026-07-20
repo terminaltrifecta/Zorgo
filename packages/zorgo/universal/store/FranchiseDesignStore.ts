@@ -14,9 +14,10 @@ interface FranchiseDesignState {
 }
 
 const HEX_REGEX = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
+const COLOR_KEYS = new Set(["primary", "accent", "backgroundBase"]);
 const validateColors = (updates: Partial<FranchiseBranding>) => {
 	for (const [key, value] of Object.entries(updates)) {
-		if (key.includes("color") && value && typeof value === "string" && !HEX_REGEX.test(value)) {
+		if (COLOR_KEYS.has(key) && value && typeof value === "string" && !HEX_REGEX.test(value)) {
 			throw new Error(`Invalid hex color for ${key}: ${value}`);
 		}
 	}
@@ -52,9 +53,9 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 			createDesign: async (franchiseId: number, designData: Partial<FranchiseBranding>) => {
 				set({ loading: true, error: null });
 				const colors = {
-					primary_color: designData.primary_color || "#6636BF",
-					accent_color: designData.accent_color || "#9943E9",
-					background_color: designData.background_color || "#FFFFFF"
+					primary: designData.primary || "#6636BF",
+					accent: designData.accent || "#9943E9",
+					backgroundBase: designData.backgroundBase || "#FFFFFF"
 				};
 				validateColors(colors);
 				try {

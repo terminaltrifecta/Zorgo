@@ -35,6 +35,8 @@ export {
 } from "./menuUtils";
 export {
 	menuItemNameToSlug,
+	menuItemSlug,
+	baseItemIdFromSlug,
 	buildSlugParam,
 	buildSlugParamsFromNames,
 	getBaseMenuSlugRecordsByApiKey,
@@ -48,6 +50,7 @@ export * from "./inventoryUtils";
 
 export { default as testOrder } from "./testOrder.json";
 export { default as mockSalesResponses } from "./mockSalesResponses.json";
+export { trackPosTelemetry, type PosTelemetryArea } from "./trackPosTelemetry";
 // salesUtils moved to ../lib/sales/salesUtils.ts — re-exported via ../lib/index.ts
 // (see universal/index.ts's `export * from "./lib"`), not from here.
 export {
@@ -82,5 +85,3 @@ export * from "./haptics";
 export * from "./customerUtils";
 export * from "./locationUtils";
 export * from "./deviceSettingsUtils";
-export { getRandomColor, titleCase } from "./misc";
-export { usePagedData } from "./usePagedData";

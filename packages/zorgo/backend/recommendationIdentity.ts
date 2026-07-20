@@ -75,11 +75,11 @@ async function stitchAnonymousUser(
 ): Promise<number | null> {
   const fetchCustomerId = async (scopedLocationId?: number) => {
     let query = supabase
-      .from("events")
-      .select("customer_id, created_at")
+      .from("interactions")
+      .select("customer_id, timestamp")
       .eq("anonymous_id", anonymousId)
       .not("customer_id", "is", null)
-      .order("created_at", { ascending: false })
+      .order("timestamp", { ascending: false })
       .limit(1);
 
     if (scopedLocationId != null) {

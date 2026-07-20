@@ -36,7 +36,7 @@ async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: numb
 	const { data: branding } = franchise?.design_id
 		? await supabase
 				.from("franchise_branding")
-				.select("primary_color")
+				.select("primary")
 				.eq("design_id", franchise.design_id)
 				.maybeSingle()
 		: { data: null };
@@ -44,7 +44,7 @@ async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: numb
 	return {
 		notificationEmail: cateringConfig?.notification_email ?? null,
 		franchise,
-		primaryColor: (branding?.primary_color as string | null) ?? "#000000",
+		primaryColor: (branding?.primary as string | null) ?? "#000000",
 	};
 }
 

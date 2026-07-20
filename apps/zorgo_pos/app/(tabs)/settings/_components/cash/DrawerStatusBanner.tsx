@@ -19,8 +19,8 @@ export function DrawerStatusBanner({
     onCloseDrawer: () => void;
     onEditDefaultCash: () => void;
 }) {
-    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+    const primaryColor = BrandingStore((state) => state.branding?.primary);
+    const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 
     return (
         <View

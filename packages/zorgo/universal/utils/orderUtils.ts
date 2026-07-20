@@ -907,11 +907,7 @@ export function mapOrderRow(orderRow: any): Order {
 
 	// Guest orders with a typed name stash it in meta.name_override on insert;
 	// surface it here so every UI keeps reading customer.first_name/last_name.
-	// Guests only — a real linked customer always shows its own name, so a stale/garbage
-	// override can't mask "gio mandwee" as "Customer Customer". Only touches the name string.
-	const nameOverride: string | undefined = isGuestCustomer(customer)
-		? meta.name_override
-		: undefined;
+	const nameOverride: string | undefined = meta.name_override;
 	const [overrideFirst, ...overrideRest] = (nameOverride ?? '').trim().split(/\s+/);
 	const overrideLast = overrideRest.join(' ');
 

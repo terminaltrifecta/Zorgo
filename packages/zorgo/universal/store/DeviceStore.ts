@@ -9,6 +9,7 @@ import { create } from "zustand";
 import type { AppSource, DeviceRecord } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { setDeviceToken } from "../utils/deviceToken";
+import LogStore from "./LogStore";
 import {
 	createActivationRequest,
 	decodeJwtPayload,
@@ -19,7 +20,6 @@ import {
 	type DeviceActivationState,
 } from "../utils/authUtils";
 import type { DeviceAuthStorage } from "../utils/deviceAuthStorage";
-import { log, device } from "../log";
 
 export type DeviceStatus =
 	| "loading"
@@ -87,29 +87,18 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 			// If no secret yet but activation was already approved, promote and retry.
 			if (get().status === "activation_required") {
 				const activation = get().activation;
-				if (
-					activation?.status === "approved" ||
-					activation?.status === "claimed"
-				) {
+				if (activation?.status === "approved" || activation?.status === "claimed") {
 					await adapter.authStorage.promotePendingDeviceSecret();
 					await get().verifyDevice();
 				}
 			}
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Unknown error";
-			console.error(`[Device] Init failed: ${message}`);
+			LogStore.getState().error(`[Device] Init failed: ${message}`);
 			set({ status: "error", error: message });
-			log.error(
-				device.auth_failed,
-				{ phase: "init", reason: message },
-				err instanceof Error ? err : new Error("Unknown Error"),
-			);
 		}
 
-		_refreshInterval = setInterval(
-			() => void get().verifyDevice(),
-			VERIFY_INTERVAL_MS,
-		);
+		_refreshInterval = setInterval(() => void get().verifyDevice(), VERIFY_INTERVAL_MS);
 	},
 
 	verifyDevice: async () => {
@@ -133,7 +122,7 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 				deviceSecret,
 			});
 
-			const new_device: DeviceRecord = {
+			const device: DeviceRecord = {
 				device_id: deviceId,
 				location_id: locationId,
 				android_id: androidId,
@@ -144,32 +133,15 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 				last_seen: null,
 			};
 
-			const wasAuthenticated = get().status === "authenticated";
 			setDeviceToken(token);
 			supabase.realtime.setAuth(token);
-			set({
-				device: new_device,
-				deviceToken: token,
-				status: "authenticated",
-				error: null,
-				activation: null,
-			});
+			set({ device, deviceToken: token, status: "authenticated", error: null, activation: null });
 			await _adapter.authStorage.clearStoredActivationState();
-			console.info(`[Device] Verified: ${deviceId}`);
-			if (!wasAuthenticated)
-				log.info(device.verified, { device_id: deviceId });
+			LogStore.getState().info(`[Device] Verified: ${deviceId}`);
 		} catch (err) {
 			if ((err as any).status === 403) {
 				// Device deactivated or not found — must re-register.
 				set({ status: "activation_required", device: null, deviceToken: null });
-				log.error(
-					device.auth_failed,
-					{
-						phase: "verify_403",
-						reason: err instanceof Error ? err.message : "403",
-					},
-					err instanceof Error ? err : undefined,
-				);
 				return;
 			}
 
@@ -178,23 +150,14 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 			if (currentToken) {
 				const { exp } = decodeJwtPayload(currentToken);
 				if (typeof exp === "number" && exp * 1000 > Date.now()) {
-					console.warn(
-						"[Device] Refresh failed, token still valid — staying authenticated",
-					);
+					LogStore.getState().warn("[Device] Refresh failed, token still valid — staying authenticated");
 					return;
 				}
 			}
 
 			// Token expired + network down — auto-recovers when connectivity returns.
 			set({ status: "connection_error" });
-			console.warn(
-				"[Device] Token expired and refresh failed — connection_error",
-			);
-			log.error(
-				device.connection_error,
-				{ reason: err instanceof Error ? err.message : "unknown" },
-				err instanceof Error ? err : undefined,
-			);
+			LogStore.getState().warn("[Device] Token expired and refresh failed — connection_error");
 		} finally {
 			_isVerifying = false;
 		}
@@ -225,10 +188,7 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 		set({ activation: nextActivation });
 
 		if (_pollInterval) clearInterval(_pollInterval);
-		_pollInterval = setInterval(
-			() => void get().refreshActivationStatus(),
-			POLL_INTERVAL_MS,
-		);
+		_pollInterval = setInterval(() => void get().refreshActivationStatus(), POLL_INTERVAL_MS);
 
 		return nextActivation;
 	},
@@ -236,10 +196,7 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 	refreshActivationStatus: async () => {
 		const { activation } = get();
 		if (!activation?.requestId || activation.status !== "pending") {
-			if (_pollInterval) {
-				clearInterval(_pollInterval);
-				_pollInterval = null;
-			}
+			if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
 			return;
 		}
 
@@ -250,24 +207,16 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 			set({ activation: updated });
 
 			if (nextStatus === "approved" || nextStatus === "claimed") {
-				if (_pollInterval) {
-					clearInterval(_pollInterval);
-					_pollInterval = null;
-				}
+				if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
 				await _adapter?.authStorage.promotePendingDeviceSecret();
 				await _adapter?.authStorage.clearStoredActivationState();
 				set({ activation: null });
 				await get().verifyDevice();
 			} else if (nextStatus === "rejected") {
-				if (_pollInterval) {
-					clearInterval(_pollInterval);
-					_pollInterval = null;
-				}
+				if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
 			}
 		} catch (err) {
-			console.warn(
-				`[Device] Activation poll failed: ${err instanceof Error ? err.message : "unknown"}`,
-			);
+			LogStore.getState().warn(`[Device] Activation poll failed: ${err instanceof Error ? err.message : "unknown"}`);
 		}
 	},
 
@@ -278,10 +227,7 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 		}
 
 		const { exp } = decodeJwtPayload(token);
-		if (
-			typeof exp === "number" &&
-			exp * 1000 < Date.now() + TOKEN_EXPIRY_BUFFER_MS
-		) {
+		if (typeof exp === "number" && exp * 1000 < Date.now() + TOKEN_EXPIRY_BUFFER_MS) {
 			await get().verifyDevice();
 			return get().deviceToken;
 		}
@@ -290,14 +236,8 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 	},
 
 	cleanup: () => {
-		if (_refreshInterval) {
-			clearInterval(_refreshInterval);
-			_refreshInterval = null;
-		}
-		if (_pollInterval) {
-			clearInterval(_pollInterval);
-			_pollInterval = null;
-		}
+		if (_refreshInterval) { clearInterval(_refreshInterval); _refreshInterval = null; }
+		if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
 		setDeviceToken(null);
 		supabase.realtime.setAuth(null);
 		_adapter = null;
@@ -305,6 +245,5 @@ const useDeviceStore = create<DeviceState>()((set, get) => ({
 }));
 
 export default useDeviceStore;
-export const useDeviceId = () =>
-	useDeviceStore((state) => state.device?.device_id ?? null);
+export const useDeviceId = () => useDeviceStore((state) => state.device?.device_id ?? null);
 export const useDeviceStatus = () => useDeviceStore((state) => state.status);

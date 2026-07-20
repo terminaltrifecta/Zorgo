@@ -57,9 +57,9 @@ export default function OrderFilterCalendarContent() {
 	const setSelectedDate = useOrderFilters((s) => s.setSelectedDate);
 
 	const primaryColor =
-		BrandingStore((s) => s.branding?.primary_color) ?? FALLBACK_PRIMARY;
+		BrandingStore((s) => s.branding?.primary) ?? FALLBACK_PRIMARY;
 	const primaryText =
-		BrandingStore((s) => s.branding?.primary_text) ?? FALLBACK_PRIMARY_TEXT;
+		BrandingStore((s) => s.branding?.primaryForeground) ?? FALLBACK_PRIMARY_TEXT;
 
 	const today = new Date();
 	const [viewingDate, setViewingDate] = useState(selectedDate ?? today);

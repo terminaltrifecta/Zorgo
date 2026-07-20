@@ -15,7 +15,7 @@ import PromoCatalogModal, {
 	PromoCatalogModalProps,
 } from "./modals/PromoCatalogModal";
 import { MenuItem, OrderItem, Promotion } from "@zorgo/universal/interfaces";
-import type { ConfirmationModalProps } from "@zorgo";
+import type { ConfirmationModalProps } from "@zorgo/universal/types/props";
 import Receipt from "@zorgo/native/components/Receipt";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
 import NewOrderModal from "./modals/NewOrderModal";

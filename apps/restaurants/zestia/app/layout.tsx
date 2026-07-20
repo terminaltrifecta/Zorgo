@@ -4,11 +4,11 @@ import Footer from '@/components/layout/Footer'
 import './globals.css'
 import { ZorgoProvider, fetchSiteToken } from '@zorgo-website-core'
 
-export const metadata: Metadata = {
+const metadata: Metadata = {
   metadataBase: new URL('https://gozestia.com'),
   title: 'Best Greek Food in Metro Detroit | Zestia Greek Street Food',
   description:
-    "Experience Metro Detroit's premier Greek street food. From our fresh, hand-crafted gyros to our vibrant atmosphere, Zestia blends authentic Mediterranean flavors with a modern, healthy twist. Keto & Vegan-friendly.",
+    "Experience Metro Detroit's premier Greek street food. From our fresh, hand-crafted gyros to our vibrant atmosphere, Zestia blends authentic Mediterranean flavors with a modern, healthy twist. Halal, Keto & Vegan-friendly.",
   robots: {
     index: true,
     follow: true,
@@ -91,7 +91,7 @@ const jsonLd = {
       },
       image: { '@id': 'https://gozestia.com/#logo' },
       description:
-        'Fast casual healthy Greek street food in Metro Detroit. Authentic gyros, fresh bowls, pitas, wraps & salads with keto, vegan, vegetarian and gluten-free options.',
+        'Fast casual healthy Greek street food in Metro Detroit. Authentic gyros, fresh bowls, pitas, wraps & salads with keto, vegan, vegetarian, gluten-free and halal options.',
       sameAs: [
         'https://www.facebook.com/zestiagreekstreetfood/',
         'https://www.instagram.com/zestiagreekstreetfood/',
@@ -187,7 +187,7 @@ const jsonLd = {
       url: 'https://gozestia.com/',
       name: 'Best Greek Food in Metro Detroit | Gyros, Bowls & Pitas | Zestia',
       description:
-        "Zestia is Metro Detroit's best fast casual Greek restaurant. Authentic gyros, fresh bowls, pitas, wraps & salads. Healthy, keto, vegan & gluten-free options. Order online — Warren, Grosse Pointe & Clinton Township.",
+        "Zestia is Metro Detroit's best fast casual Greek restaurant. Authentic gyros, fresh bowls, pitas, wraps & salads. Healthy, halal, keto, vegan & gluten-free options. Order online — Warren, Grosse Pointe & Clinton Township.",
       inLanguage: 'en-US',
       isPartOf: { '@id': 'https://gozestia.com/#website' },
       about: { '@id': 'https://gozestia.com/#organization' },

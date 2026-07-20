@@ -8,7 +8,7 @@ import { Bag, Cutlery, NavArrowLeft } from "iconoir-react-native";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export default function OrderType() {
-	const primary = useBrandingStore((state) => state.branding?.primary_color);
+	const primary = useBrandingStore((state) => state.branding?.primary);
 
 	return (
 		<SafeAreaView className="flex-1 bg-white">

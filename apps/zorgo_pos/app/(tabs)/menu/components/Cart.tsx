@@ -35,7 +35,7 @@ export default function Cart() {
 	const customer = CartStore((state) => state.workingOrder.customer);
 
 	const branding = useBrandingStore((state) => state.branding);
-	const primaryColor = branding.primary_color;
+	const primaryColor = branding.primary;
 
 	const promoDisplay = useMemo(
 		() =>

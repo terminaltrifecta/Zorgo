@@ -94,7 +94,6 @@ const PaymentStore = create<PaymentState>()(
 				const orderData = {
 					...order,
 					method_id: 2, // website
-					location_id: location.location_id
 				};
 
 				const { franchiseId } = websiteCoreStore.getState().config;

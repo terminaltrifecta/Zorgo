@@ -8,6 +8,8 @@ import type {
 	RecommendationStrategy,
 } from "../interfaces";
 import { apiFetch } from "../utils/api";
+import WebsiteCoreStore from "./WebsiteCoreStore";
+import LogStore from "./LogStore";
 
 export interface RecommendationState {
 	recommendations: RecommendationResult[];
@@ -57,7 +59,8 @@ const RecommendationStore = create<RecommendationState>()(
 					});
 				} catch (err: any) {
 					const errorMessage = err?.message ?? "Failed to fetch recommendations";
-
+					LogStore.getState().error(`[RecommendationStore] fetchRecommendations failed: ${errorMessage}`);
+					
 					set((state) => {
 						state.error = errorMessage;
 						state.isLoading = false;

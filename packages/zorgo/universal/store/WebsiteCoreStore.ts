@@ -1,8 +1,8 @@
 import z from "zod";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
+import { v4 as uuidv4 } from "uuid";
 import { getCookie, setCookie } from "../utils/browserCookies";
-import { uuid } from "../utils/misc";
 
 export const ZorgoConfigSchema = z.object({
 	shortUrlPath: z.string().optional().default("/s"),
@@ -25,7 +25,6 @@ interface WebsiteCoreState {
 
 	sessionData: Record<string, unknown>;
 
-	sessionId: string;
 	consentGiven: boolean;
 	consentAnswered: boolean;
 	anonymousId: string | null;
@@ -45,7 +44,6 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 			logLevel: 1,
 			config: ZorgoConfigSchema.parse({}),
 			sessionData: {},
-			sessionId: uuid(),
 			consentGiven: getCookie("zorgo_consent") === "1",
 			consentAnswered: getCookie("zorgo_consent") !== null,
 			anonymousId: getCookie("zorgo_anon_id"),
@@ -94,7 +92,7 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 				setCookie("zorgo_consent", granted ? "1" : "0");
 
 				if (granted && !get().anonymousId) {
-					const anonId = `anon_${uuid()}`;
+					const anonId = `anon_${uuidv4()}`;
 					setCookie("zorgo_anon_id", anonId);
 					set({ consentGiven: true, consentAnswered: true, anonymousId: anonId });
 				} else {

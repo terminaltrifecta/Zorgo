@@ -1,4 +1,3 @@
-import "../lib/log";
 import "../global.css";
 import { Stack } from "expo-router";
 import { registerTokenProvider } from "@zorgo/universal/utils/api";
@@ -30,9 +29,9 @@ export default function RootLayout() {
 
 	const branding = BrandingStore((state) => state.branding);
 
-	const primaryColor = branding?.primary_color || "#9D43FF"; // zirple-200
-	const backgroundColor = branding?.background_color || "#EBEBEB"; // secondaryBg
-	const accentColor = branding?.accent_color || "#6636BF"; // zirple-300
+	const primaryColor = branding?.primary || "#9D43FF"; // zirple-200
+	const backgroundColor = branding?.backgroundBase || "#EBEBEB"; // secondaryBg
+	const accentColor = branding?.accent || "#6636BF"; // zirple-300
 
 	const primaryText = Color(primaryColor).isLight() ? "#4B4B64" : "#FFFFFF";
 	const backgroundText = Color(backgroundColor).isLight() ? "#4B4B64" : "#FFFFFF";

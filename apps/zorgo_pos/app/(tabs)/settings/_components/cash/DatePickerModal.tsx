@@ -31,8 +31,8 @@ export function DatePickerModal({
     maxDate?: Date;
 }) {
     const [viewingMonth, setViewingMonth] = useState(selectedDate);
-    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+    const primaryColor = BrandingStore((state) => state.branding?.primary);
+    const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 
     const today = startOfDay(new Date());
     const effectiveMax = maxDate ?? today;

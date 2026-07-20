@@ -54,7 +54,7 @@ export default function CustomerList({
 							onPress={() => (isSelected ? onDeselect() : onSelect(customer))}
 							style={{
 								backgroundColor: isSelected
-									? Color(branding.primary_color).alpha(0.1).toString()
+									? Color(branding.primary).alpha(0.1).toString()
 									: undefined,
 							}}
 							className={twMerge(
@@ -76,14 +76,14 @@ export default function CustomerList({
 								<Check
 									width={16}
 									height={16}
-									color={Color(branding.primary_text).toString()}
+									color={Color(branding.primaryForeground).toString()}
 									strokeWidth={2}
 								/>
 							) : (
 								<NavArrowRight
 									width={16}
 									height={16}
-									color={Color(branding.primary_text).toString()}
+									color={Color(branding.primaryForeground).toString()}
 									strokeWidth={2}
 								/>
 							)}

@@ -14,6 +14,7 @@ import AccordionMenu, {
 	type MenuAccordionItemStyles,
 } from "./components/AccordionMenu";
 import { RecommendationPanel } from "../recommendation/RecommendationPanel";
+import { MenuPromotionsHeader } from "../promotions/MenuPromotionsHeader";
 import clsx, { type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { CSSProperties } from "react";

@@ -16,7 +16,7 @@ const faqs = [
     },
     {
         id: 3,
-        question: "Does Zestia have healthy options? Keto, gluten-free, vegan?",
+        question: "Does Zestia have healthy options? Keto, gluten-free, vegan, halal?",
         answer: "Healthy eating is built into the Zestia menu. Our power grain bowls made with brown rice, lentils, and quinoa are high in protein and fiber. Dishes like the Cabbage Patch Bowl and Greek Ranch Chicken Bowl are genuinely health-conscious meals. We offer gluten-free pita options, a vegetarian and vegan lineup including the Edgy Veggie gyro and falafel protein. If you're searching for healthy wraps near you in Metro Detroit, this is it. Quick and easy, full Greek street food, all built around fresh, wholesome ingredients.",
     },
     {

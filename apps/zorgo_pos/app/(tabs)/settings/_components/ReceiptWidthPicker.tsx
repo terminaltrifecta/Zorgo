@@ -17,8 +17,8 @@ export default function ReceiptWidthPicker({
 }) {
 	const isCustom = !WIDTH_PRESETS.some((p) => p.value === value);
 	const [showCustom, setShowCustom] = useState(isCustom);
-	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-	const primaryText = BrandingStore((state) => state.branding?.primary_text);
+	const primaryColor = BrandingStore((state) => state.branding?.primary);
+	const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 
 	return (
 		<View className="mb-8">

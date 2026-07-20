@@ -7,8 +7,7 @@ import { logger } from "hono/logger";
 import type { AuthContext } from "@zorgo/universal";
 
 export { log } from "./logger";
-import { log, event } from "./logger";
-import { api } from "@zorgo/backend/log";
+import { log } from "./logger";
 import { auth } from "./middleware/auth";
 import { rateLimit } from "./middleware/rateLimit";
 import { forward } from "./middleware/forward";
@@ -18,18 +17,8 @@ type Variables = { auth: AuthContext | null };
 const app = new Hono<{ Variables: Variables }>();
 
 app.use(requestId());
-app.use(event.middleware());
 app.use(cors());
 app.use(logger());
-
-app.onError((err, c) => {
-	event.error(
-		api.unhandled,
-		{ message: err.message, where: c.req.path },
-		err,
-	);
-	return c.json({ error: "Internal server error" }, 500);
-});
 
 // Public routes — resolved before auth middleware fires
 app.route("/auth", authRoutes);

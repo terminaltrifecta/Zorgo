@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { supabase } from "../utils/supabase";
 import { AgentSkillMetadata } from "../agentRegistry";
-import { API_BASE_URL } from "../constants";
+import { AGENT_URL } from "../constants";
 
 export interface SkillConfig {
 	franchise_id: number;
@@ -73,7 +73,7 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 			fetchRegistry: async () => {
 				set({ loadingRegistry: true });
 				try {
-					const res = await fetch(`${API_BASE_URL}/alerts/registry`);
+					const res = await fetch(`${AGENT_URL}/alerts/registry`);
 					if (!res.ok) throw new Error("Failed to fetch skill registry");
 					const data = await res.json();
 					set({ registry: data, loadingRegistry: false });

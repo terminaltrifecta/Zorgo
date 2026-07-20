@@ -31,8 +31,8 @@ export function CloseDrawerModal({
 }) {
     const [step, setStep] = useState<CloseStep>("count");
     const [amountInput, setAmountInput] = useState("");
-    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+    const primaryColor = BrandingStore((state) => state.branding?.primary);
+    const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 
     const cents = parseDollarsToCents(amountInput);
     const valid = cents !== null && cents >= 0;

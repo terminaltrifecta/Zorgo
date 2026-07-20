@@ -104,14 +104,6 @@
 			"options": { "cwd": "${workspaceFolder}" },
 			"presentation": { "reveal": "always", "panel": "dedicated" },
 			"problemMatcher": []
-		},
-		{
-			"label": "Dev Portal",
-			"type": "shell",
-			"command": "trap 'kill 0' EXIT; pnpm dev:portal",
-			"options": { "cwd": "${workspaceFolder}" },
-			"presentation": { "reveal": "always", "panel": "dedicated" },
-			"problemMatcher": []
 		}
 	]
 }

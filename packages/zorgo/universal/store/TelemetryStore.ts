@@ -5,13 +5,13 @@ import { useEffect, useCallback } from "react";
 import type {
 	MetricId,
 	MetricResponse,
-	MetricRequest,
+	InteractionsMetricRequest,
 } from "../schemas";
 import { MetricResponseSchema } from "../schemas";
 import { apiFetch } from "../utils/api";
 
 export type MetricRequestParams = Omit<
-	MetricRequest,
+	InteractionsMetricRequest,
 	"windowWidth"
 > & { windowWidth?: number };
 
@@ -20,6 +20,9 @@ export function cacheKey(params: MetricRequestParams): string {
 		params.franchiseId,
 		params.locationId ?? [],
 		params.deviceId ?? null,
+		params.bucketStart ?? null,
+		params.syncCommandFamily ?? null,
+		params.periodicCheckKey ?? null,
 		params.startDate,
 		params.endDate,
 		params.groupSize,
@@ -27,8 +30,6 @@ export function cacheKey(params: MetricRequestParams): string {
 		params.timezone,
 		params.page,
 		params.pageSize,
-		params.severity ?? null,
-		params.source ?? null,
 	])}`;
 }
 
@@ -64,20 +65,24 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
 				const res = await apiFetch(`/metrics`, {
 					method: "POST",
 					body: JSON.stringify({
-						metricId: params.metricId,
-						franchiseId: params.franchiseId,
-						locationId: params.locationId,
-						deviceId: params.deviceId,
-						startDate: params.startDate,
-						endDate: params.endDate,
-						groupSize: params.groupSize,
-						comparison: params.comparison ?? "none",
-						timezone: params.timezone ?? "UTC",
-						page: params.page,
-						pageSize: params.pageSize,
+						request: {
+							metricId: params.metricId,
+							franchiseId: params.franchiseId,
+							locationId: params.locationId,
+							deviceId: params.deviceId,
+							bucketStart: params.bucketStart,
+							syncCommandFamily: params.syncCommandFamily,
+							periodicCheckKey: params.periodicCheckKey,
+							startDate: params.startDate,
+							endDate: params.endDate,
+							groupSize: params.groupSize,
+							comparison: params.comparison ?? "none",
+							timezone: params.timezone ?? "UTC",
+							page: params.page,
+							pageSize: params.pageSize,
+						},
 						windowWidth: params.windowWidth ?? 1920,
-						severity: params.severity,
-					source: params.source,
+						groupSize: params.groupSize,
 					}),
 				});
 

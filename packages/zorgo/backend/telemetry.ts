@@ -8,8 +8,7 @@ type ServerIds = {
 };
 
 /**
- * @deprecated Legacy `interactions` insert — replaced by `POST /events` via `createBackendLog`.
- * Insert body disabled; signature kept until callers are migrated.
+ * Fire-and-forget insert into `interactions` for server-side telemetry.
  */
 export function trackServerInteraction(
 	supabase: SupabaseClient,
@@ -18,17 +17,17 @@ export function trackServerInteraction(
 	content: Record<string, unknown>,
 	ids?: ServerIds,
 ): void {
-	// void supabase.from("interactions").insert({
-	// 	event_name: eventName,
-	// 	timestamp: new Date().toISOString(),
-	// 	project_id: projectId,
-	// 	session_id: "server",
-	// 	anonymous_id: ids?.anonymous_id,
-	// 	customer_id: ids?.customer_id,
-	// 	franchise_id: ids?.franchise_id,
-	// 	location_id: ids?.location_id,
-	// 	properties: {
-	// 		content,
-	// 	},
-	// });
+	void supabase.from("interactions").insert({
+		event_name: eventName,
+		timestamp: new Date().toISOString(),
+		project_id: projectId,
+		session_id: "server",
+		anonymous_id: ids?.anonymous_id,
+		customer_id: ids?.customer_id,
+		franchise_id: ids?.franchise_id,
+		location_id: ids?.location_id,
+		properties: {
+			content,
+		},
+	});
 }
