@@ -1,4 +1,4 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
 import { Promotion, Platforms, MessageResult } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import {
@@ -71,7 +71,7 @@ export interface PromotionState {
 	) => Promise<PersonalMarketerRun>;
 }
 
-const PromotionStore: UseBoundStore<StoreApi<PromotionState>> = create<PromotionState>()(
+const PromotionStore = create<PromotionState>()(
 	devtools(
 		immer((set, get) => ({
 			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors

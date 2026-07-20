@@ -1,4 +1,4 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { supabase } from "../utils/supabase";
@@ -37,7 +37,7 @@ interface TableState {
 	setEditorView: (view: EditorView) => void;
 }
 
-const useTableStore: UseBoundStore<StoreApi<TableState>> = create<TableState>()(
+const useTableStore = create<TableState>()(
 	devtools(
 		immer((set, get) => ({
 			tables: [],

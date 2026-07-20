@@ -1,4 +1,4 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
@@ -136,7 +136,7 @@ const fetchOrdersByIds = async (order_ids: number[]) => {
 };
 
 // Store
-const useOrderStore: UseBoundStore<StoreApi<OrderState>> = create<OrderState>()(
+const useOrderStore = create<OrderState>()(
 	immer(
 		devtools(
 			persist(

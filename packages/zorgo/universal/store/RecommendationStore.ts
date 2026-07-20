@@ -1,4 +1,4 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import type {
@@ -23,7 +23,7 @@ export interface RecommendationState {
 	clear: () => void;
 }
 
-const RecommendationStore: UseBoundStore<StoreApi<RecommendationState>> = create<RecommendationState>()(
+const RecommendationStore = create<RecommendationState>()(
 	devtools(
 		immer((set) => ({
 			recommendations: [],

@@ -1,4 +1,4 @@
-import { create, type StoreApi, type UseBoundStore } from "zustand";
+import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import type {
@@ -129,7 +129,7 @@ interface InventoryState {
 	deleteComponent: (componentId: number) => Promise<boolean>;
 }
 
-const useInventoryStore: UseBoundStore<StoreApi<InventoryState>> = create<InventoryState>()(
+const useInventoryStore = create<InventoryState>()(
 	devtools(
 		immer((set, get) => ({
 			stock: [],
