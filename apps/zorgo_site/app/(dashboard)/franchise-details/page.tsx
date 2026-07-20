@@ -56,9 +56,9 @@ export default function FranchisePage() {
             setBackgroundColor("#FFFFFF");
             return;
         }
-        setPrimaryColor(design.primary_color);
-        setAccentColor(design.accent_color);
-        setBackgroundColor(design.background_color);
+        setPrimaryColor(design.primary);
+        setAccentColor(design.accent);
+        setBackgroundColor(design.backgroundBase);
         setHasChanges(false);
     }, [franchiseId, design]);
 
@@ -67,9 +67,9 @@ export default function FranchisePage() {
         const nameChanged = franchiseName !== (franchise.name || "");
 
         const colorsChanged = design
-            ? primaryColor !== design.primary_color ||
-              accentColor !== design.accent_color ||
-              backgroundColor !== design.background_color
+            ? primaryColor !== design.primary ||
+              accentColor !== design.accent ||
+              backgroundColor !== design.backgroundBase
             : primaryColor !== "#6636BF" ||
               accentColor !== "#9943E9" ||
               backgroundColor !== "#FFFFFF";
@@ -93,9 +93,9 @@ export default function FranchisePage() {
             }
 
             await updateDesign(franchiseId, {
-                primary_color: primaryColor,
-                accent_color: accentColor,
-                background_color: backgroundColor,
+                primary: primaryColor,
+                accent: accentColor,
+                backgroundBase: backgroundColor,
             });
 
             await fetchDesignForFranchise(franchiseId);

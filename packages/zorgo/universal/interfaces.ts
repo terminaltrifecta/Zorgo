@@ -17,14 +17,15 @@ export interface Franchise {
 export interface FranchiseBranding {
 	design_id: number;
 	franchise_id: number;
-	primary_color: string;
-	primary_text: string;
-	accent_color: string;
-	accent_text: string;
-	background_color: string;
-	background_text: string;
-	created_at?: string;
-	updated_at?: string;
+	backgroundBase: string;
+	primary: string;
+	accent: string;
+	fontFamily: string;
+	// Contrast colors derived at runtime by BrandingStore (not stored in the table).
+	// Optional because the raw row from fetchStyles/prebuild carries only the base fields.
+	foreground?: string;
+	primaryForeground?: string;
+	accentForeground?: string;
 }
 
 // Menu Interfaces

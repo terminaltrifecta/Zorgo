@@ -4,8 +4,8 @@ import { SessionStore, DeviceStore } from "@zorgo/native/store";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 const AccountSettingsPage = () => {
-	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-	const primaryText = BrandingStore((state) => state.branding?.primary_text);
+	const primaryColor = BrandingStore((state) => state.branding?.primary);
+	const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 	const status = SessionStore((state) => state.status);
 	const activation = DeviceStore((state) => state.activation);
 	const device = DeviceStore((state) => state.device);

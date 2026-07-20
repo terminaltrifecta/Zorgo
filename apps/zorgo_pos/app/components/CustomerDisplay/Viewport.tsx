@@ -25,7 +25,7 @@ enum State {
 }
 
 function useDisplayBranding() {
-    const primaryColor = BrandingStore((s) => s.branding?.primary_color);
+    const primaryColor = BrandingStore((s) => s.branding?.primary);
     return { primaryColor: primaryColor ?? "#FFFFFF" };
 }
 
