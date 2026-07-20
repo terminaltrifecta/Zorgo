@@ -17,12 +17,13 @@ export interface Franchise {
 export interface FranchiseBranding {
 	design_id: number;
 	franchise_id: number;
-	primary_color: string;
-	primary_text: string;
-	accent_color: string;
-	accent_text: string;
-	background_color: string;
-	background_text: string;
+	primary: string;
+	accent: string;
+	backgroundBase: string;
+	fontFamily: string;
+	foreground: string;
+	primaryForeground: string;
+	accentForeground: string;
 	created_at?: string;
 	updated_at?: string;
 }
