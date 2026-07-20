@@ -31,6 +31,11 @@ export interface FranchiseBranding {
 // Menu Interfaces
 export type LocationStatus = "active" | "permanently_closed";
 
+export interface LocationData {
+	franchises: Franchise[];
+	locations: Location[];
+}
+
 export interface Location {
 	location_id: number;
 	franchise_id: number;
