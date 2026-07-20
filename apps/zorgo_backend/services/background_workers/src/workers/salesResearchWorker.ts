@@ -12,6 +12,7 @@ export async function registerSalesResearchWorker() {
 
 	await boss.work<EligibilityResearchJob>(
 		Queues.ELIGIBILITY_RESEARCH,
+		{ localConcurrency: 5 }, // ponytail: pg-boss defaults to 1, restaurant research is I/O-bound so parallelize; raise if a batch still crawls
 		async (jobs: Job[]) => {
 			for (const job of jobs) {
 				await handleEligibilityResearch(job.data as EligibilityResearchJob);
@@ -34,6 +35,11 @@ async function handleEligibilityResearch(payload: EligibilityResearchJob): Promi
 	}
 
 	await supabase.from("leads").update({ run_status: "processing" }).eq("id", lead.id);
+	// Broadcast, not postgres_changes: not RLS-gated, so every viewer of the shared
+	// sales table gets it regardless of who's logged in or who the lead is assigned to.
+	const leadsCh = supabase.channel("sales-leads");
+	await leadsCh.httpSend("lead-updated", { id: lead.id, run_status: "processing" });
+	supabase.removeChannel(leadsCh);
 
 	try {
 		const result = await researchRestaurant(place.place_id, lead.metadata ?? undefined);
@@ -47,6 +53,15 @@ async function handleEligibilityResearch(payload: EligibilityResearchJob): Promi
 				researched_at: result.researchedAt,
 			})
 			.eq("id", lead.id);
+		const completedCh = supabase.channel("sales-leads");
+		await completedCh.httpSend("lead-updated", {
+			id: lead.id,
+			run_status: "completed",
+			score: result.score,
+			metadata: result.metadata,
+			researched_at: result.researchedAt,
+		});
+		supabase.removeChannel(completedCh);
 
 		console.log(`[SALES_RESEARCH] Completed ${result.name} — score: ${result.score}`);
 
@@ -69,6 +84,9 @@ async function handleEligibilityResearch(payload: EligibilityResearchJob): Promi
 	} catch (err) {
 		console.error(`[SALES_RESEARCH] Failed for place_id ${place.place_id}:`, err);
 		await supabase.from("leads").update({ run_status: "failed" }).eq("id", lead.id);
+		const failedCh = supabase.channel("sales-leads");
+		await failedCh.httpSend("lead-updated", { id: lead.id, run_status: "failed" });
+		supabase.removeChannel(failedCh);
 	}
 
 	await fireDigestIfComplete(supabase, batchId);

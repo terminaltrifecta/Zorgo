@@ -48,6 +48,7 @@ interface SalesState {
 	runPreview: (blockIds: string[], force?: boolean) => Promise<PreviewResponse | null>;
 	resetPreview: () => void;
 	subscribeUser: (userId: string) => void;
+	unsubscribe: () => void;
 	clear: () => void;
 }
 
@@ -144,27 +145,34 @@ const SalesStore = create<SalesState>()(
 			subscribeUser: (userId) => {
 				if (realtimeChannel) supabase.removeChannel(realtimeChannel);
 
+				// "sales-leads" is a fixed, unscoped channel name — the background worker
+				// broadcasts lead/block updates to it directly (not postgres_changes),
+				// so every viewer gets them regardless of RLS or who's logged in.
 				realtimeChannel = supabase
-					.channel(`leads-changes:${userId}`)
+					.channel("sales-leads")
+					.on("broadcast", { event: "lead-updated" }, (payload) => {
+						const updated = payload.payload as Partial<Lead> & { id: string };
+						set((state) => {
+							const lead = state.leads[updated.id];
+							if (lead) Object.assign(lead, updated);
+						});
+					})
+					.on("broadcast", { event: "block-updated" }, (payload) => {
+						const updated = payload.payload as Partial<SalesBlock> & { id: string };
+						set((state) => {
+							const block = state.blocks[updated.id];
+							if (block) Object.assign(block, updated);
+						});
+					})
 					.on(
 						"postgres_changes",
-						{ event: "UPDATE", schema: "public", table: "leads" },
+						{ event: "INSERT", schema: "public", table: "leads" },
 						(payload) => {
-							const updated = payload.new as Lead;
+							const inserted = payload.new as Lead;
 							set((state) => {
-								const lead = state.leads[updated.id];
-								if (lead) Object.assign(lead, updated);
-							});
-						},
-					)
-					.on(
-						"postgres_changes",
-						{ event: "UPDATE", schema: "public", table: "sales_blocks" },
-						(payload) => {
-							const updated = payload.new as SalesBlock;
-							set((state) => {
-								const block = state.blocks[updated.id];
-								if (block) Object.assign(block, updated);
+								const existing = state.leads[inserted.id];
+								if (existing) Object.assign(existing, inserted);
+								else state.leads[inserted.id] = inserted;
 							});
 						},
 					)
@@ -176,7 +184,16 @@ const SalesStore = create<SalesState>()(
 							set((state) => { state.blocks[inserted.id] = inserted; });
 						},
 					)
-					.subscribe();
+					.subscribe((status, err) => {
+						console.log("[SalesStore] leads channel status:", status, err ?? "");
+					});
+			},
+
+			unsubscribe: () => {
+				if (realtimeChannel) {
+					supabase.removeChannel(realtimeChannel);
+					realtimeChannel = null;
+				}
 			},
 
 			initialize: async (page = 1) => {

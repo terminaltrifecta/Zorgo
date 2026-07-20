@@ -27,7 +27,10 @@ export function StoreMounter() {
         useAgentAlertStore.getState().subscribeUser(userId);
         SalesStore.getState().subscribeUser(userId);
 
-        return () => { useAgentAlertStore.getState().unsubscribe(); };
+        return () => {
+            useAgentAlertStore.getState().unsubscribe();
+            SalesStore.getState().unsubscribe();
+        };
     }, [userId]);
 
 	return null;

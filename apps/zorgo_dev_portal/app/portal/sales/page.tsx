@@ -13,7 +13,7 @@ import {
     type ColumnFiltersState,
     type RowSelectionState,
 } from "@tanstack/react-table";
-import { StatsUpSquare, WarningTriangle, RefreshDouble, Trash } from "iconoir-react";
+import { StatsUpSquare, WarningTriangle, RefreshDouble, Trash, Check, ArrowLeft } from "iconoir-react";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
@@ -23,7 +23,7 @@ import { Checkbox } from "@/components/Checkbox";
 import { useFilterStore } from "@/store/FilterStore";
 import SalesStore, { type PreviewResponse } from "@zorgo/universal/store/SalesStore";
 import { useDebounce } from "@zorgo/universal/hooks/useDebounce";
-import { PIPELINE_STAGES, type Lead, type PipelineStage } from "@zorgo";
+import { PIPELINE_STAGES, type Lead, type PipelineStage, type Place } from "@zorgo";
 import { valueToColor } from "@zorgo/universal/utils/misc";
 import { EditableCell } from "./components/EditableCell";
 import { LeadPanel } from "./components/LeadPanel";
@@ -69,6 +69,7 @@ const RUN_STATUS_ORDER: Record<string, number> = {
 
 // Block-mode only — paginated view has no stable tier order across pages.
 const TIER_LABELS = ["New", "Won", "Active", "Lost"] as const;
+const NON_TERMINAL_STAGES = new Set<PipelineStage>(["new", "contacted", "demoing"]);
 function tierOf(lead: Lead): number {
     if (lead.preview) return 0;
     if (lead.pipeline_stage === "won") return 1;
@@ -176,47 +177,12 @@ export default function SalesPage() {
         if (debouncedBlock) SalesStore.getState().loadLeadsForBlocks(debouncedBlock.split(","));
     }, [debouncedBlock]);
 
-    // Preview was scoped to the prior block selection, so it's invalid now.
-    useEffect(() => {
-        setPreview(null);
-        setOverriddenRejectIds(new Set());
-        SalesStore.getState().resetPreview();
-    }, [values.block]);
-
     useEffect(() => {
         apiFetch("/portal/users")
             .then((r) => r.json())
             .then((data: PortalUser[]) => { if (data) setPortalUsers(data); })
             .catch(console.error);
     }, []);
-
-    // ─── Actions ───────────────────────────────────────────────────────────────
-
-    const ACTIONS = [
-        {
-            key: "rerun",
-            label: "Re-run",
-            icon: RefreshDouble,
-            handler: async (ids: string[]) => {
-                for (const id of ids) {
-                    const lead = SalesStore.getState().leads[id];
-                    if (lead) {
-                        await SalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address, lead.lat, lead.lng);
-                        ToastStore.getState().add(`Re-running research for ${lead.name}`, "We'll notify you when it's done.");
-                    }
-                }
-            },
-        },
-        {
-            key: "delete",
-            label: "Delete",
-            icon: Trash,
-            handler: async (ids: string[]) => {
-                await SalesStore.getState().deleteLeads(ids);
-                setRowSelection({});
-            },
-        },
-    ];
 
     // ─── Research action ───────────────────────────────────────────────────────
 
@@ -263,6 +229,92 @@ export default function SalesPage() {
         });
     }, []);
 
+    const exitPreview = useCallback(() => {
+        setPreview(null);
+        setOverriddenRejectIds(new Set());
+        setRowSelection({});
+        SalesStore.getState().resetPreview();
+    }, []);
+
+    const handleConfirm = useCallback(async () => {
+        if (!preview) return;
+
+        const blocksPayload = preview.blocks
+            .map((block) => {
+                const checked: Place[] = [];
+
+                for (const survivor of block.survivors) {
+                    if (rowSelection[`preview-${survivor.place_id}`]) checked.push(survivor);
+                }
+                for (const reject of block.rejects) {
+                    if (overriddenRejectIds.has(reject.place_id)) checked.push(reject);
+                }
+                for (const lead of Object.values(SalesStore.getState().leads)) {
+                    if (lead.preview || lead.read_only || lead.block_id !== block.blockId) continue;
+                    if (!rowSelection[lead.id]) continue;
+                    checked.push({ place_id: lead.place_id, name: lead.name, lat: lead.lat ?? 0, lng: lead.lng ?? 0, address: lead.address });
+                }
+
+                return { blockId: block.blockId, checked };
+            })
+            .filter((b) => b.checked.length > 0);
+
+        if (blocksPayload.length === 0) return;
+
+        const res = await apiFetch("/sales/commit", {
+            method: "POST",
+            body: JSON.stringify({ blocks: blocksPayload }),
+        });
+        if (!res.ok) {
+            ToastStore.getState().add("Commit failed", "Try again.");
+            return;
+        }
+
+        const count = blocksPayload.reduce((n, b) => n + b.checked.length, 0);
+        ToastStore.getState().add(`Queued research for ${count} restaurant${count === 1 ? "" : "s"}`, "We'll notify you as results come in.");
+        exitPreview();
+    }, [preview, rowSelection, overriddenRejectIds, exitPreview]);
+
+    // Preview was scoped to the prior block selection, so it's invalid now.
+    useEffect(exitPreview, [values.block]);
+
+    // ─── Actions ───────────────────────────────────────────────────────────────
+
+    const ACTIONS = isPreviewMode
+        ? [
+            {
+                key: "confirm",
+                label: "Confirm",
+                icon: Check,
+                handler: async (_ids: string[]) => { await handleConfirm(); },
+            },
+        ]
+        : [
+            {
+                key: "rerun",
+                label: "Re-run",
+                icon: RefreshDouble,
+                handler: async (ids: string[]) => {
+                    for (const id of ids) {
+                        const lead = SalesStore.getState().leads[id];
+                        if (lead) {
+                            await SalesStore.getState().queueResearch(lead.place_id, lead.name, lead.address, lead.lat, lead.lng);
+                            ToastStore.getState().add(`Re-running research for ${lead.name}`, "We'll notify you when it's done.");
+                        }
+                    }
+                },
+            },
+            {
+                key: "delete",
+                label: "Delete",
+                icon: Trash,
+                handler: async (ids: string[]) => {
+                    await SalesStore.getState().deleteLeads(ids);
+                    setRowSelection({});
+                },
+            },
+        ];
+
     // ─── Columns ───────────────────────────────────────────────────────────────
 
     const columns = useMemo(() => [
@@ -276,7 +328,7 @@ export default function SalesPage() {
                 />
             ),
             cell: ({ row }) =>
-                row.original.read_only ? null : (
+                !row.getCanSelect() ? null : (
                     <Checkbox
                         checked={row.getIsSelected()}
                         onToggle={() => row.toggleSelected()}
@@ -329,12 +381,16 @@ export default function SalesPage() {
         columnHelper.accessor("pipeline_stage", {
             header: "Stage",
             filterFn: (row, _id, filterValue: string) => row.original.pipeline_stage === filterValue,
-            cell: ({ row }) =>
-                row.original.read_only ? (
-                    <span className="inline-flex items-center rounded-full border border-green-400/30 bg-green-400/10 px-2 py-0.5 text-xs text-green-300">
-                        Active customer
-                    </span>
-                ) : (
+            cell: ({ row }) => {
+                if (row.original.read_only) {
+                    return (
+                        <span className="inline-flex items-center rounded-full border border-green-400/30 bg-green-400/10 px-2 py-0.5 text-xs text-green-300">
+                            Active customer
+                        </span>
+                    );
+                }
+                if (row.original.preview) return <span className="text-white/30">—</span>;
+                return (
                     <EditableCell
                         leadId={row.original.id}
                         field="pipeline_stage"
@@ -342,13 +398,14 @@ export default function SalesPage() {
                         editor="listbox"
                         options={stageOptions}
                     />
-                ),
+                );
+            },
         }),
         columnHelper.accessor("assigned_rep", {
             header: "Rep",
             filterFn: (row, _id, filterValue: string) => row.original.assigned_rep === filterValue,
             cell: ({ row }) =>
-                row.original.read_only ? (
+                row.original.read_only || row.original.preview ? (
                     <span className="text-white/30">—</span>
                 ) : (
                     <EditableCell
@@ -379,7 +436,11 @@ export default function SalesPage() {
         data: displayList,
         columns,
         getRowId: (row) => row.id,
-        enableRowSelection: (row) => !row.original.read_only,
+        enableRowSelection: (row) => {
+            if (row.original.read_only) return false;
+            if (!isPreviewMode) return true;
+            return row.original.preview === true || NON_TERMINAL_STAGES.has(row.original.pipeline_stage);
+        },
         state: {
             sorting,
             columnFilters,
@@ -440,9 +501,18 @@ export default function SalesPage() {
             </div>
 
             {preview && (
-                <p className="text-xs text-white/40 px-1">
-                    Estimated cost: ${preview.totalCostEstimate.toFixed(2)}
-                </p>
+                <div className="flex items-center justify-between px-1">
+                    <p className="text-xs text-white/40">
+                        Estimated cost: ${preview.totalCostEstimate.toFixed(2)}
+                    </p>
+                    <button
+                        onClick={exitPreview}
+                        className="flex items-center gap-1 text-xs text-white/50 hover:text-white transition-colors"
+                    >
+                        <ArrowLeft className="w-3 h-3" />
+                        Back to browse
+                    </button>
+                </div>
             )}
 
             {/* Table */}
@@ -517,9 +587,9 @@ export default function SalesPage() {
                                             </td>
                                         );
                                     })}
-                                    {/* Row hover actions */}
+                                    {/* Row hover actions — Confirm is bulk-only, so hidden per-row in preview mode */}
                                     <td className="px-2 py-3.5">
-                                        {!row.original.read_only && (
+                                        {!row.original.read_only && !isPreviewMode && (
                                             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                                 {ACTIONS.map((action) => (
                                                     <ActionBtn

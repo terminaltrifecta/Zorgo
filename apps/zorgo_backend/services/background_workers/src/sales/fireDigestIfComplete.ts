@@ -32,6 +32,7 @@ export async function fireDigestIfComplete(supabase: SupabaseClient, batchId: st
 	const pool = getBackendPostgresPool();
 	const client = await pool.connect();
 	let claimed = false;
+	let completedBlocks: { id: string }[] = [];
 	try {
 		await client.query("BEGIN");
 		await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [batchId]);
@@ -41,6 +42,7 @@ export async function fireDigestIfComplete(supabase: SupabaseClient, batchId: st
 		);
 		await client.query("COMMIT");
 		claimed = rows.length > 0;
+		completedBlocks = rows;
 	} catch (err) {
 		await client.query("ROLLBACK");
 		throw err;
@@ -48,6 +50,12 @@ export async function fireDigestIfComplete(supabase: SupabaseClient, batchId: st
 		client.release();
 	}
 	if (!claimed) return;
+
+	for (const row of completedBlocks) {
+		const blockCh = supabase.channel("sales-leads");
+		await blockCh.httpSend("block-updated", { id: row.id, status: "completed" });
+		supabase.removeChannel(blockCh);
+	}
 
 	await sendDigest(supabase, batchId, leads as DigestLead[]);
 }
