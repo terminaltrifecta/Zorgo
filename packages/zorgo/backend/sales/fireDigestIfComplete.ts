@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getBackendPostgresPool } from "@zorgo/backend";
-import { sendAlert } from "@zorgo/backend/alerts";
+import { getBackendPostgresPool } from "../postgresPool";
+import { sendAlert } from "../alerts";
 
 const GREAT_FIT_SCORE = 85; // reuses scoreToLabel's "Low Hanging Fruit" band
 const DIGEST_LIST_CROP = 10;

@@ -1,9 +1,12 @@
 import type { Job } from "pg-boss";
-import { getBoss, MessagingQueues as Queues, type EligibilityResearchJob } from "@zorgo/backend/messaging";
-import { sendAlert } from "@zorgo/backend/alerts";
+import {
+	getBoss,
+	MessagingQueues as Queues,
+	type EligibilityResearchJob,
+} from "@zorgo/backend/messaging";
 import { supabase } from "../lib/supabase";
-import { researchRestaurant } from "../sales/research";
-import { fireDigestIfComplete } from "../sales/fireDigestIfComplete";
+import { fireDigestIfComplete, researchRestaurant } from "@zorgo/backend";
+import { sendAlert } from "@zorgo/backend/alerts";
 
 const PORTAL_URL = process.env.PORTAL_URL;
 
@@ -21,7 +24,9 @@ export async function registerSalesResearchWorker() {
 	);
 }
 
-async function handleEligibilityResearch(payload: EligibilityResearchJob): Promise<void> {
+async function handleEligibilityResearch(
+	payload: EligibilityResearchJob,
+): Promise<void> {
 	const { place, batchId, userId } = payload;
 
 	const { data: lead } = await supabase
@@ -30,19 +35,30 @@ async function handleEligibilityResearch(payload: EligibilityResearchJob): Promi
 		.eq("place_id", place.place_id)
 		.single();
 	if (!lead) {
-		console.error(`[SALES_RESEARCH] No lead row for place_id ${place.place_id}, skipping`);
+		console.error(
+			`[SALES_RESEARCH] No lead row for place_id ${place.place_id}, skipping`,
+		);
 		return;
 	}
 
-	await supabase.from("leads").update({ run_status: "processing" }).eq("id", lead.id);
+	await supabase
+		.from("leads")
+		.update({ run_status: "processing" })
+		.eq("id", lead.id);
 	// Broadcast, not postgres_changes: not RLS-gated, so every viewer of the shared
 	// sales table gets it regardless of who's logged in or who the lead is assigned to.
 	const leadsCh = supabase.channel("sales-leads");
-	await leadsCh.httpSend("lead-updated", { id: lead.id, run_status: "processing" });
+	await leadsCh.httpSend("lead-updated", {
+		id: lead.id,
+		run_status: "processing",
+	});
 	supabase.removeChannel(leadsCh);
 
 	try {
-		const result = await researchRestaurant(place.place_id, lead.metadata ?? undefined);
+		const result = await researchRestaurant(
+			place.place_id,
+			lead.metadata ?? undefined,
+		);
 
 		await supabase
 			.from("leads")
@@ -63,9 +79,14 @@ async function handleEligibilityResearch(payload: EligibilityResearchJob): Promi
 		});
 		supabase.removeChannel(completedCh);
 
-		console.log(`[SALES_RESEARCH] Completed ${result.name} — score: ${result.score}`);
+		console.log(
+			`[SALES_RESEARCH] Completed ${result.name} — score: ${result.score}`,
+		);
 
-		const link = PORTAL_URL ? `${PORTAL_URL}/portal/sales/${lead.id}` : undefined;
+		const link = PORTAL_URL
+			? `${PORTAL_URL}/portal/sales/${lead.id}`
+			: undefined;
+
 		await sendAlert(supabase, "dev_portal", {
 			userId,
 			skillId: "sales-research",
@@ -82,10 +103,19 @@ async function handleEligibilityResearch(payload: EligibilityResearchJob): Promi
 			text: `${result.name} scored ${result.score}${link ? `\n${link}` : ""}`,
 		});
 	} catch (err) {
-		console.error(`[SALES_RESEARCH] Failed for place_id ${place.place_id}:`, err);
-		await supabase.from("leads").update({ run_status: "failed" }).eq("id", lead.id);
+		console.error(
+			`[SALES_RESEARCH] Failed for place_id ${place.place_id}:`,
+			err,
+		);
+		await supabase
+			.from("leads")
+			.update({ run_status: "failed" })
+			.eq("id", lead.id);
 		const failedCh = supabase.channel("sales-leads");
-		await failedCh.httpSend("lead-updated", { id: lead.id, run_status: "failed" });
+		await failedCh.httpSend("lead-updated", {
+			id: lead.id,
+			run_status: "failed",
+		});
 		supabase.removeChannel(failedCh);
 	}
 

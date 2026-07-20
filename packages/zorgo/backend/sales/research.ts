@@ -1,7 +1,7 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText, Output, stepCountIs } from "ai";
-import { FranchiseEligibilitySchema, computeScore, type FranchiseEligibility } from "@zorgo/universal";
-import { getPlaceDetails, type PlaceDetails } from "@zorgo/backend/maps/googlePlaces";
+import { FranchiseEligibilitySchema, computeScore, type FranchiseEligibility } from "../../universal";
+import { getPlaceDetails, type PlaceDetails } from "../maps/googlePlaces";
 
 const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY! });
 
