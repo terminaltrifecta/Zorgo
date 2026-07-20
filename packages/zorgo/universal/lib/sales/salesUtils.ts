@@ -82,7 +82,7 @@ export const ELIGIBILITY_FACTORS = [
 	{
 		key: "business_fit", label: "Business-Size Fit", weight: 10,
 		description:
-			"Is revenue/scale in our sweet spot? Single vs multi-location (count if known), estimated annual revenue (review volume × avg ticket as a proxy, marked unconfirmed), cuisine + service category, catering. 5 = single/few locations with healthy volume that can decide fast; 1 = too tiny to afford or too large/corporate.",
+			"Is this an independent we can win, or a big corporate chain we can't? Small is never a problem — a tiny single location is fine, we take whatever we can get. The only thing that scores low is a large corporate chain: decisions made at a distant HQ, not on-site, which makes them effectively impossible for us to win over. Note single vs multi-location (count if known), rough revenue as a proxy (marked unconfirmed), cuisine + service category, catering. 5 = independent, locally run, decides on-site (any size); 1 = big corporate chain, decision made at HQ — realistically unwinnable.",
 	},
 	{
 		key: "contract_freedom", label: "Contract Freedom", weight: 10,
