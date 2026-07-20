@@ -31,7 +31,7 @@ import {
     PricePreview,
     CheckboxField,
     DiscreteNumberField,
-} from "@zorgo-website-core/src/components/Form";
+} from "@zorgo/universal/components/Form";
 import DetailCard from "@/components/DetailCard";
 
 
