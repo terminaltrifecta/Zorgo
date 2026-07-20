@@ -6,6 +6,7 @@
 		"lint": "turbo run lint",
 		"format": "prettier --write \"**/*.{ts,tsx,md}\"",
 		"check-types": "turbo run check-types",
+		"test": "vitest run",
 		"db:start": "cd supabase && supabase start",
 		"db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
 		"pos:start": "cd apps/zorgo_pos && pnpm android",
@@ -62,7 +63,8 @@
 		"tailwindcss": "3.4.17",
 		"tailwindcss-react-native": "1.7.10",
 		"turbo": "2.5.3",
-		"typescript": "5.8.2"
+		"typescript": "5.8.2",
+		"vitest": "^3.2.4"
 	},
 	"resolutions": {
 		"@stripe/stripe-terminal-react-native": "0.0.1-beta.28"

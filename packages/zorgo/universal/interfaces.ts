@@ -1,5 +1,6 @@
 import { OutboundMessage } from "./messagingSchemas";
-import type { MonthlyReportData, ReceiptConfig } from "./schemas";
+import type { MonthlyReportData, PrintTimings, ReceiptConfig } from "./schemas";
+import type { EventRow } from "./log";
 
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
@@ -17,15 +18,14 @@ export interface Franchise {
 export interface FranchiseBranding {
 	design_id: number;
 	franchise_id: number;
-	backgroundBase: string;
-	primary: string;
-	accent: string;
-	fontFamily: string;
-	// Contrast colors derived at runtime by BrandingStore (not stored in the table).
-	// Optional because the raw row from fetchStyles/prebuild carries only the base fields.
-	foreground?: string;
-	primaryForeground?: string;
-	accentForeground?: string;
+	primary_color: string;
+	primary_text: string;
+	accent_color: string;
+	accent_text: string;
+	background_color: string;
+	background_text: string;
+	created_at?: string;
+	updated_at?: string;
 }
 
 // Menu Interfaces
@@ -57,14 +57,6 @@ export interface Location {
 	saturday_close?: string;
 	sunday_open?: string;
 	sunday_close?: string;
-}
-
-/** Bundle of a franchise's locations + franchise rows — the LocationStore seed
- * shape, served by getLocationDataByFranchiseId and the franchise-info/location
- * endpoint so the store and the website prebuild share one source. */
-export interface LocationData {
-	franchises: Franchise[];
-	locations: Location[];
 }
 
 /** Row from `public.location_closures` (per-day overrides). */
@@ -333,30 +325,6 @@ export interface RuleComponent {
 	serving_weight?: number;
 }
 
-// flattens item selection option and component 
-export interface CustomizationOption {
-	key: string; // component:323 or item:482 as stable reference
-	id: number;
-	type: Selection["type"];
-	name: string;
-	description?: string | null;
-	upcharge: number;
-	selected: boolean;
-	disabled: boolean;
-	toggle: () => void;
-}
-
-
-// rendered rule object with convenience properties
-export interface CustomizationRule extends Rule {
-	rule_id: number;
-	max: number; // max_selection normalized; Infinity when unbounded
-	selectedCount: number; // number of selections made
-	satisfied: boolean; // true if the rule is satisfied
-	message: () => string | null; // null if the rule is satisfied, otherwise a message explaining why it's not
-	options: CustomizationOption[]; // shit to select
-}
-
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
@@ -471,7 +439,7 @@ export interface Order {
 	order_id: number;
 	order_code?: string;
 	customer: Customer;
-
+	
 	location_id: number;
 	location_name?: string;
 	franchise_id?: number; // TODO: make this required + update call sites
@@ -498,6 +466,8 @@ export interface Order {
 	updated_at?: Date | string;
 	table_number?: number;
 }
+
+export type DetailedOrder = Order & { events: EventRow[] }
 
 export interface Charge {
 	id?: number;
@@ -605,14 +575,6 @@ export interface Error {
 }
 
 
-export interface MetricRequest {
-	franchiseId: number;
-	metricId: number;
-	locationId?: number[]; // if no location is provided, franchise wide metric
-	startDate: string;
-	endDate: string;
-}
-
 // the types of data a single data point can hold
 export type MetricDataTypes =
 	| "number"
@@ -701,6 +663,8 @@ export interface AuthContext {
 	deviceId?: number;
 	platform?: string;
 	userId?: string;
+	/** Portal (dev) role. Non-null ⇒ global access across all franchises/locations. */
+	portalRole?: "admin" | "rep" | null;
 }
 
 // Device Health & Error Logging
@@ -1034,14 +998,22 @@ export interface PrintJob {
 	id: string; // generated on object init
 	data: PrintOrderRequest | PrintDrawerReportRequest | PrintMonthlyReportRequest | PrinterActionRequest;
 	attempt: number;
+	createdAt: number; // epoch ms — drives the flat 30-minute expiry, not the attempt count
 	status: "pending" | "capturing" | "captured" | "printing" | "running" | "completed" | "failed";
 	error: string | null;
-	targetPrinterId: string;
+	targetPrinterId: string | null; // null until a matching printer is resolved
+	order_id?: number; // undefined for non-order jobs (drawer/monthly report, register action)
+	order_code?: string;
 
 	// properties for a receipt being processed. does not apply to actions.
 	uri?: string;
 	receiptStyle?: ReceiptConfig;
 	componentLayoutCompleted?: boolean;
+
+	// Stage-timing breakdown for the current attempt, reported on print_failed/
+	// print_succeeded events. Set to all-null at job creation (PrintTimingsSchema.
+	// parse({})); each field fills in as its stage is reached.
+	timings: PrintTimings;
 }
 
 

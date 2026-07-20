@@ -1,6 +1,17 @@
 import { z } from "zod";
 import { Platforms } from "./interfaces";
 
+// Stage-timing breakdown for a print job, reported on print_failed/print_succeeded
+// events. Fields default to null (stage not reached) — PrintTimingsSchema.parse({})
+// is the canonical "empty" value used at job creation.
+export const PrintTimingsSchema = z.object({
+	settle_ms: z.number().nullable().default(null),
+	interaction_wait_ms: z.number().nullable().default(null),
+	capture_ms: z.number().nullable().default(null),
+	print_ms: z.number().nullable().default(null),
+});
+export type PrintTimings = z.infer<typeof PrintTimingsSchema>;
+
 export const ReceiptConfigSchema = z.object({
 	global: z
 		.object({

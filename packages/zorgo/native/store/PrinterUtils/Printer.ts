@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 import {
     InterfaceType,
     StarConnectionSettings,
+    StarIO10InUseError,
     StarPrinter as StarSdkPrinter,
     StarXpandCommand,
 } from "react-native-star-io10";
@@ -19,6 +20,30 @@ const starPrinterMutexes = new Map<string, Promise<void>>();
 // Delay helper — gives the printer's port time to release between back-to-back open/close cycles
 function delay(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// Star's SDK throws this specific error when open() is called before the port from a
+// previous session has released (see CHANGELOG: StarIO10InUseError). Retrying on that
+// exact error is a real signal from the vendor, not a guess — unlike the flat delay()
+// above, which stays as a first line of defense but isn't guaranteed sufficient on its own.
+const OPEN_RETRY_DELAYS_MS = [100, 300, 600];
+
+// Exported for a unit test on the retry decision itself (see Printer.test.ts) —
+// the rest of this file is a real hardware SDK boundary that can't be meaningfully
+// unit-tested without a printer, per the warning at the top of PrinterStore.ts.
+export async function openWithRetry(printer: StarSdkPrinter): Promise<void> {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await printer.open();
+            return;
+        } catch (error) {
+            if (!(error instanceof StarIO10InUseError) || attempt >= OPEN_RETRY_DELAYS_MS.length) {
+                throw error;
+            }
+            console.warn(`[StarPrinter] open() found port still in use, retrying in ${OPEN_RETRY_DELAYS_MS[attempt]}ms`);
+            await delay(OPEN_RETRY_DELAYS_MS[attempt]);
+        }
+    }
 }
 
 // Maps the string stored in PrinterInfo back to the InterfaceType enum.
@@ -212,8 +237,16 @@ export class EpsonPrinter extends PrinterDevice {
     protected async onGetPrintDensity(): Promise<any> {
         return (this.callableObject as EpsonSdkDevice).getPrinterSetting(PrinterGetSettingsType.PRINTER_SETTING_PRINTDENSITY);
     }
-    protected async onGetDeviceStatus(): Promise<any> {
-        console.log(await (this.callableObject as EpsonSdkDevice).getStatus());
+    protected async onGetDeviceStatus(): Promise<void> {
+        const status = await (this.callableObject as EpsonSdkDevice).getStatus();
+        const problems: string[] = [];
+        if (status.online.status !== "TRUE") problems.push(`offline (${status.online.status})`);
+        if (status.errorStatus.status !== "NO_ERR") problems.push(`error status: ${status.errorStatus.status}`);
+        if (status.coverOpen.status === "TRUE") problems.push("cover open");
+        if (status.paper.status === "PAPER_EMPTY") problems.push("out of paper");
+        if (problems.length > 0) {
+            throw new Error(`Printer reported a problem: ${problems.join(", ")}`);
+        }
     }
     protected async onOpenCashRegister(): Promise<void> {
         console.log("not yet implemented for epson");
@@ -257,7 +290,7 @@ export class StarPrinter extends PrinterDevice {
             console.log("[StarPrinter] opening", this._identifier, this._interfaceType);
 
             try {
-                await printer.open();
+                await openWithRetry(printer);
                 return await fn(printer);
             } finally {
                 // Always attempt close, but don't let close failure prevent dispose.
@@ -347,8 +380,15 @@ export class StarPrinter extends PrinterDevice {
 
     protected async onGetPrintDensity(): Promise<any> { return null; }
 
-    protected async onGetDeviceStatus(): Promise<any> {
-        return this.withPrinter(async (printer) => printer.getStatus());
+    protected async onGetDeviceStatus(): Promise<void> {
+        const status = await this.withPrinter(async (printer) => printer.getStatus());
+        const problems: string[] = [];
+        if (status.hasError) problems.push("hardware error");
+        if (status.coverOpen) problems.push("cover open");
+        if (status.paperEmpty) problems.push("out of paper");
+        if (problems.length > 0) {
+            throw new Error(`Printer reported a problem: ${problems.join(", ")}`);
+        }
     }
     protected async onOpenCashRegister(): Promise<void> {
 

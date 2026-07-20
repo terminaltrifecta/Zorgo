@@ -19,5 +19,6 @@ export default defineConfig({
 	},
 	test: {
 		globals: false,
+		setupFiles: ["./test/vitest.setup.ts"],
 	},
 });

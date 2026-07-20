@@ -7,7 +7,7 @@ import {
     ActivityIndicator,
 } from "react-native";
 
-import { autoPrintOrder, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
+import { printKitchenTicket, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
 import { getOrderMethod, getTableDisplay, Order, CartStore, aggergateCharges } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
@@ -224,7 +224,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                     height={contentHeight}
                 />
                 <OrderDetailHeaderButton
-                    onPress={() => autoPrintOrder(order)}
+                    onPress={() => printKitchenTicket(order)}
                     icon={<Printer width={24} height={24} strokeWidth={2.5} color="white" />}
                     label="Kitchen"
                     height={contentHeight}

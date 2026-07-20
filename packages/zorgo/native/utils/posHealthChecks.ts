@@ -1,166 +1,65 @@
-/**
- * POS Health Check Directory
- *
- * Single source of truth for what the POS device checks on each heartbeat and
- * how to build POS-specific health signals (printer, drawer).
- *
- * Heartbeat interval : HEARTBEAT_INTERVAL_MS  (universal/deviceHealth.ts)
- * Heartbeat ownership: LogStore.startHeartbeat() ← apps/zorgo_pos/app/components/Mount.tsx
- *
- * Periodic checks (sourced here):
- *   device_verified, session_authenticated, location_selected,
- *   menu_loaded, categories_loaded, reader_connected,
- *   order_listener_active, printer_connected
- *
- * Signal checks (emitted imperatively from stores, not collected here):
- *   printer_roundtrip  ← PrinterStore (this file: buildPosSignal)
- *   drawer_open        ← PrinterStore (this file: buildPosSignal)
- *   api_reachable      ← OrderStore   (universal: buildUniversalSignal)
- *   realtime_connected ← OrderStore   (universal: buildUniversalSignal)
- *   supabase_write     ← LogStore     (universal: buildUniversalSignal)
- */
+import DeviceInfo from "react-native-device-info";
+import type { HealthSnapshot, PosChecks } from "../../universal/log";
+import DeviceStore from "../../universal/store/DeviceStore";
+import { MenuStore } from "../../universal/store";
+import useStripeStore from "../../native/store/StripeStore";
+import PrinterStore from "../../native/store/PrinterStore";
+import { OrderStore } from "../../universal/store";
 
-import {
-	buildHealthCheckEvent,
-	buildSignal,
-	type BuildHealthSignalOptions,
-	type DeviceHealthCheckEventContent,
-	type DeviceHealthSignalEventContent,
-} from "../../universal/deviceHealth";
-import type { HeartbeatCollectionResult } from "../../universal/store/LogStore";
-import {
-	POS_CHECKS,
-	POS_SIGNALS,
-	type PosCheckKey,
-	type PosSignalKey,
-} from "../../universal/posHealthChecks";
-import NetInfo from "@react-native-community/netinfo";
-import { supabase } from "../../universal/utils/supabase";
-import { DeviceStore } from "../../universal/store";
-import PrinterStore from "../store/PrinterStore";
-import SessionStore from "../store/SessionStore";
-import StripeStore from "../store/StripeStore";
-import LocationStore from "../../universal/store/LocationStore";
-import MenuStore from "../../universal/store/MenuStore";
-import OrderStore from "../../universal/store/OrderStore";
-import { API_BASE_URL } from "../../universal/constants";
+// Asks each cached-connected printer for its real device status (a non-printing SDK
+// status query — see Printer.getDeviceStatus()) instead of trusting the cached
+// isConnnected flag. A printer that fails this real check is marked disconnected in
+// PrinterStore, the same shape used when a print job fails (see queue.ts's complete()),
+// so this becomes the ground-truth signal for both this heartbeat and, later, a
+// POS-facing indicator.
+export async function checkPrinterConnected(): Promise<boolean> {
+	const connectedPrinters = Array.from(PrinterStore.getState().printers.values()).filter(
+		(p) => p.info.isConnnected.value === true,
+	);
 
-function getConnectedPrinterCount(): number {
-	return Array.from(PrinterStore.getState().printers.values()).filter(
-		(printer) => printer.info.isConnnected.value,
-	).length;
+	const results = await Promise.all(
+		connectedPrinters.map(async (printer) => {
+			const result = await printer.getDeviceStatus();
+			if (!result.success) {
+				console.error(
+					`[posHealthChecks] printer ${printer.id} failed real device-status check`,
+					result.error,
+				);
+				PrinterStore.getState().updatePrinter(printer.id, {
+					isConnnected: { name: "isConnnected", type: "boolean", value: false },
+					status: { name: "status", type: "readonly", value: "disconnected" },
+				});
+				void PrinterStore.getState().processor.triggerReconcile();
+				return false;
+			}
+			return true;
+		}),
+	);
+
+	void PrinterStore.getState().processor.processNext();
+	return results.some(Boolean);
 }
 
-/** Build a POS-specific signal event. Used by PrinterStore. */
-export function buildPosSignal(
-	signalKey: PosSignalKey,
-	opts: BuildHealthSignalOptions = {},
-): DeviceHealthSignalEventContent {
-	return buildSignal(signalKey, POS_SIGNALS[signalKey], opts);
-}
+export async function collectPosHealth(): Promise<HealthSnapshot> {
+	const { status } = DeviceStore.getState();
+	const { items, categories } = MenuStore.getState();
+	const { connectedReader } = useStripeStore.getState();
+	const hasPrinter = await checkPrinterConnected();
+	const { orderListenerSubscribeStatus, location_id } = OrderStore.getState();
+	const batteryLevel = await DeviceInfo.getBatteryLevel(); // 0–1, or -1 if unavailable
 
-/**
- * Collect all periodic health checks for the POS device.
- * Called by LogStore.startHeartbeat() every HEARTBEAT_INTERVAL_MS.
- *
- * @param sessionValid - pre-fetched live session validity (from collectPosHeartbeatSnapshot)
- */
-export function collectPosHealthChecks(sessionValid: boolean): DeviceHealthCheckEventContent[] {
-	const check = (key: PosCheckKey, ok: boolean, failureReason: string) =>
-		buildHealthCheckEvent(key, POS_CHECKS[key], ok, failureReason);
-
-	return [
-		check(
-			"device_verified",
-			DeviceStore.getState().status === "authenticated" && Boolean(DeviceStore.getState().device),
-			"Device is not verified",
-		),
-		check(
-			"session_authenticated",
-			sessionValid,
-			sessionValid ? "Not authenticated" : "Session absent or access token expired",
-		),
-		check(
-			"location_selected",
-			Boolean(LocationStore.getState().selectedLocation),
-			"No location selected",
-		),
-		check(
-			"menu_loaded",
-			MenuStore.getState().items.length > 0,
-			"Menu not loaded",
-		),
-		check(
-			"categories_loaded",
-			MenuStore.getState().categories.length > 0,
-			"Categories not loaded",
-		),
-		check(
-			"reader_connected",
-			Boolean(StripeStore.getState().connectedReader),
-			"No reader connected",
-		),
-		check(
-			"order_listener_active",
-			Boolean(OrderStore.getState().channel),
-			"Order listener not active",
-		),
-		check(
-			"printer_connected",
-			getConnectedPrinterCount() > 0,
-			"No printer connected",
-		),
-	];
-}
-
-async function probeUrl(url: string): Promise<boolean> {
-	try {
-		const response = await fetch(url, {
-			method: "GET",
-		});
-		return response.ok;
-	} catch {
-		return false;
-	}
-}
-
-export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollectionResult> {
-	const [netState, sessionResult] = await Promise.all([
-		NetInfo.fetch(),
-		supabase.auth.getSession(),
-	]);
-
-	const wifi = Boolean(netState.isConnected);
-	const bluetooth =
-		Boolean(StripeStore.getState().connectedReader) ||
-		getConnectedPrinterCount() > 0;
-	const internet = wifi
-		? await probeUrl("https://connectivitycheck.gstatic.com/generate_204")
-		: false;
-	const api = wifi ? await probeUrl(`${API_BASE_URL}/health`) : false;
-
-	const liveSession = sessionResult.data?.session ?? null;
-	const nowSecs = Math.floor(Date.now() / 1000);
-	const sessionValid =
-		liveSession != null &&
-		(liveSession.expires_at == null || liveSession.expires_at > nowSecs);
-
-	return {
-		healthChecks: collectPosHealthChecks(sessionValid),
-		connectivityStatus: {
-			wifi,
-			internet,
-			bluetooth,
-			api,
-		},
-		diagnosticContext: {
-			reader_connected: Boolean(StripeStore.getState().connectedReader),
-			printer_count: getConnectedPrinterCount(),
-			location_id: LocationStore.getState().selectedLocation?.location_id ?? null,
-			order_listener_active: Boolean(OrderStore.getState().channel),
-			session_authenticated: sessionValid,
-			session_expires_at: liveSession?.expires_at ?? null,
-			device_verified: DeviceStore.getState().status === "authenticated",
+	const checks: PosChecks = {
+		authenticated: { healthy: status === "authenticated" },
+		menu_loaded: { healthy: items.length > 0 && categories.length > 0 },
+		reader_connected: { healthy: connectedReader != null },
+		printer_connected: { healthy: hasPrinter },
+		// ponytail: null location_id means start() hasn't been called yet — not a listener failure
+		order_listener: { healthy: location_id == null || orderListenerSubscribeStatus === "SUBSCRIBED" },
+		battery_healthy: {
+			healthy: batteryLevel < 0 || batteryLevel > 0.2,
+			...(batteryLevel >= 0 && { detail: { percentage: Math.round(batteryLevel * 100) } }),
 		},
 	};
+
+	return { platform: "pos", checks };
 }

@@ -1,4 +1,4 @@
-import { View, InteractionManager } from "react-native";
+  import { View, InteractionManager } from "react-native";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
 import MonthlyReport from "@zorgo/native/components/MonthlyReport";
@@ -10,6 +10,9 @@ import { PrinterStore } from "@zorgo/native/store";
 import { PrintJob } from "@zorgo/universal/interfaces";
 
 const LAYOUT_SETTLE_MS = 48;
+// Comfortably inside CAPTURE_TIMEOUT_MS (15s, queue.ts) so this fires first and
+// reports the specific cause instead of the queue's generic "timed out".
+const INTERACTION_STALL_MS = 10_000;
 
 
 export function PosHiddenPrintSurfaces() {
@@ -62,12 +65,31 @@ export function PosHiddenPrintSurfaces() {
     const generation = sessionGenerationRef.current;
     const jobId = currentJobId;
     const jobSnapshot = currentJob;
+    const effectStart = Date.now();
 
     let cancelled = false;
     let interactionTask: { cancel: () => void } | null = null;
+    let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
 
     const settleTimer = setTimeout(() => {
+      const settleMs = Date.now() - effectStart;
+      const interactionWaitStart = Date.now();
+
+      watchdogTimer = setTimeout(() => {
+        if (cancelled || generation !== sessionGenerationRef.current) return;
+        PrinterStore.getState().processor.notifyStepUpdate(
+          jobSnapshot.id,
+          "capture",
+          "failure",
+          null,
+          new Error(`Receipt capture stalled: still waiting on InteractionManager after ${INTERACTION_STALL_MS}ms`),
+          { settle_ms: settleMs, interaction_wait_ms: Date.now() - interactionWaitStart },
+        );
+      }, INTERACTION_STALL_MS);
+
       interactionTask = InteractionManager.runAfterInteractions(() => {
+        if (watchdogTimer) clearTimeout(watchdogTimer);
+        const interactionWaitMs = Date.now() - interactionWaitStart;
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             if (cancelled) return;
@@ -77,6 +99,7 @@ export function PosHiddenPrintSurfaces() {
 
             capturedJobIdRef.current = jobId;
             captureInFlightRef.current = true;
+            const captureStart = Date.now();
 
             captureRef(ref, { format: "png", quality: 0.9, result: "tmpfile" })
               .then((uri) => {
@@ -86,6 +109,8 @@ export function PosHiddenPrintSurfaces() {
                   "capture",
                   "success",
                   uri,
+                  undefined,
+                  { settle_ms: settleMs, interaction_wait_ms: interactionWaitMs, capture_ms: Date.now() - captureStart },
                 );
               })
               .catch((error) => {
@@ -97,6 +122,7 @@ export function PosHiddenPrintSurfaces() {
                   "failure",
                   null,
                   error,
+                  { settle_ms: settleMs, interaction_wait_ms: interactionWaitMs, capture_ms: Date.now() - captureStart },
                 );
               })
               .finally(() => {
@@ -110,6 +136,7 @@ export function PosHiddenPrintSurfaces() {
     return () => {
       cancelled = true;
       clearTimeout(settleTimer);
+      if (watchdogTimer) clearTimeout(watchdogTimer);
       interactionTask?.cancel();
     };
   }, [contentHeight, isCapturing, currentJobId, currentJob, verticalScale]);
