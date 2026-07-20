@@ -13,5 +13,27 @@ setZorgoPathnameHook(usePathname);
 export * from "@zorgo/universal/hooks/hooks"
 export * from "@zorgo/universal/components/Form"
 
-// idk how to handle interfaces
+// types to be exported
+export type {
+    Category,
+    Customer,
+    CustomizationOption,
+    CustomizationRule,
+    ItemVariant,
+    Location,
+    MenuItem,
+    Order,
+    OrderComponent,
+    OrderItem,
+    Promotion,
+    RecommendationRequest,
+    RecommendationResult,
+    RecommendationStrategy,
+    Rule,
+    RuleComponent,
+    RuleItem,
+    RuleSelection,
+    Selection,
+} from "../../zorgo/universal/interfaces";
+
 export type { Menu } from "../../zorgo/universal/utils/menuUtils";

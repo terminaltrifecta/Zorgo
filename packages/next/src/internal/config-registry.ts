@@ -22,6 +22,7 @@ export const PINNED_VERSIONS = {
 	"stripe": "17.4.0",
 	"tailwind-merge": "3.0.1",
 	"tailwindcss-animate": "1.0.7",
+	"zod": "4.3.6",
 
 	"next": "16.2.10",
 	"react": "19.2.4",

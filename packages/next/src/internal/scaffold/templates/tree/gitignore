@@ -38,3 +38,7 @@ next-env.d.ts
 .open-next/
 
 /.wrangler/
+
+# generated from .env by scripts/prebuild.ts
+/wrangler.toml
+/lib/generated/

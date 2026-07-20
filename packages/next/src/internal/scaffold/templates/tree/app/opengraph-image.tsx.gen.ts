@@ -1,20 +1,35 @@
 import type { ScaffoldOptions } from "../../../types";
 
 export default function generateOpengraphImage(opts: ScaffoldOptions): string {
-	const background = opts.backgroundColor ?? "#171717";
-	// accent is the brand's primary; it's assumed to contrast with the
-	// background (same contract the icon generator relies on), so it doubles
-	// as the page's title color and the badge fill
-	const accent = opts.primaryColor ?? "#ffffff";
 	const projectName = opts.projectName;
+	const letter = projectName.charAt(0).toUpperCase();
 
 	return `import { ImageResponse } from "next/og";
+import { readFileSync } from "fs";
+import { join } from "path";
 
 export const alt = ${JSON.stringify(projectName)};
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+// Brand palette prebuild drops at public/styles/styles.json. Neutral fallback if
+// it's missing so the card still renders.
+function loadTheme() {
+	try {
+		return JSON.parse(
+			readFileSync(join(process.cwd(), "public/styles/styles.json"), "utf8"),
+		);
+	} catch {
+		return null;
+	}
+}
+
 export default function OpengraphImage() {
+	const theme = loadTheme();
+	const background = theme?.backgroundBase ?? "#171717";
+	const foreground = theme?.foreground ?? "#ffffff";
+	const badge = theme?.primary ?? "#ffffff";
+	const badgeForeground = theme?.primaryForeground ?? "#171717";
 	return new ImageResponse(
 		(
 			<div
@@ -25,8 +40,8 @@ export default function OpengraphImage() {
 					flexDirection: "column",
 					alignItems: "center",
 					justifyContent: "center",
-					background: "${background}",
-					color: "${accent}",
+					background,
+					color: foreground,
 				}}
 			>
 				<div
@@ -37,14 +52,14 @@ export default function OpengraphImage() {
 						width: 140,
 						height: 140,
 						borderRadius: 32,
-						background: "${accent}",
-						color: "${background}",
+						background: badge,
+						color: badgeForeground,
 						fontSize: 84,
 						fontWeight: 700,
 						marginBottom: 48,
 					}}
 				>
-					${projectName.charAt(0).toUpperCase()}
+					${letter}
 				</div>
 				<div
 					style={{

@@ -1,8 +1,6 @@
 import type { ScaffoldOptions } from "../../../types";
 
 export default function generateIcon(opts: ScaffoldOptions): string {
-	const background = opts.primaryColor ?? "#171717";
-	const foreground = opts.backgroundColor ?? "#ffffff";
 	const letter = opts.projectName.charAt(0).toUpperCase();
 
 	return `import { ImageResponse } from "next/og";
@@ -18,6 +16,18 @@ export function generateImageMetadata() {
 		{ id: "192", size: { width: 192, height: 192 }, contentType: "image/png" },
 		{ id: "512", size: { width: 512, height: 512 }, contentType: "image/png" },
 	];
+}
+
+// Brand palette prebuild drops at public/styles/styles.json. Neutral fallback if
+// it's missing so the icon still renders. primary is the badge fill.
+function loadTheme() {
+	try {
+		return JSON.parse(
+			readFileSync(join(process.cwd(), "public/styles/styles.json"), "utf8"),
+		);
+	} catch {
+		return null;
+	}
 }
 
 // Prebuild drops the franchise logo at public/images/logo.png. Use it as the
@@ -42,6 +52,9 @@ function loadLogo(): string | null {
 export default async function Icon({ id }: { id: Promise<string> }) {
 	const dimension = Number(await id);
 	const logo = loadLogo();
+	const theme = loadTheme();
+	const background = theme?.primary ?? "#171717";
+	const foreground = theme?.primaryForeground ?? "#ffffff";
 	return new ImageResponse(
 		logo ? (
 			<img
@@ -58,8 +71,8 @@ export default async function Icon({ id }: { id: Promise<string> }) {
 					display: "flex",
 					alignItems: "center",
 					justifyContent: "center",
-					background: "${background}",
-					color: "${foreground}",
+					background,
+					color: foreground,
 					fontSize: dimension * 0.625,
 					fontWeight: 700,
 				}}

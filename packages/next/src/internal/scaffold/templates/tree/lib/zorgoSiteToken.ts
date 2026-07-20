@@ -1,4 +1,6 @@
-const API_BASE_URL = "http://localhost:3000";
+// set at scaffold time in .env (NEXT_PUBLIC_API_BASE_URL); localhost fallback
+// keeps a stray dev run from silently hitting production.
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:3000";
 
 export async function fetchSiteToken(): Promise<string | undefined> {
 	const secret = process.env.ZORGO_SITE_SECRET;

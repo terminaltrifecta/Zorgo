@@ -12,13 +12,15 @@ import {
 } from "./utils";
 import { Environments } from "@zorgo/universal/constants";
 
-// urls for different environments. primarily
-
+// todo: single url
+const ENV_URLS: Record<string, Environments> = {
+	local: Environments.Development,
+	staging: Environments.Staging,
+	production: Environments.Production,
+};
 
 export let ZORGO_API_BASE_URL = Environments.Development;
 
-// extract values from cli flags
-// each flag is a property of ScaffoldOptions
 
 const {
 	values: flags,
@@ -49,12 +51,13 @@ if (!targetDir) {
 	process.exit(1);
 }
 
-if (flags["environment"] && !Object.values(Environments).includes(flags["environment"] as Environments)) {
-	console.error(`Invalid --environment "${flags["environment"]}". Expected one of: ${Object.keys(Environments).join(", ")}`);
+if (flags["environment"] && !(flags["environment"] in ENV_URLS)) {
+	console.error(`Invalid --environment "${flags["environment"]}". Expected one of: ${Object.keys(ENV_URLS).join(", ")}`);
 	process.exit(1);
 }
 if (flags["environment"]) {
-	ZORGO_API_BASE_URL = flags["environment"] as Environments;
+	// guarded by the `in ENV_URLS` check above, so the lookup is defined.
+	ZORGO_API_BASE_URL = ENV_URLS[flags["environment"]]!;
 }
 
 // a question for every property of ScaffoldOptions
@@ -162,9 +165,9 @@ async function main(targetDir: string) {
 	// extract answers from cli
 	const promptedAnswers = remainingQuestions.length
 		? await prompts(remainingQuestions, {
-			onSubmit: async (question, answer) => { // set base url to localhost if local env selected
+			onSubmit: async (question, answer) => { // point key validation at the chosen env's API
 				if (question.name === "environment") {
-					ZORGO_API_BASE_URL = answer as Environments;
+					ZORGO_API_BASE_URL = ENV_URLS[answer as string] ?? Environments.Development;
 				}
 			},
 		})
@@ -177,6 +180,7 @@ async function main(targetDir: string) {
 	const opts: ScaffoldOptions = {
 		projectUrl: answers.projectUrl!,
 		projectName: answers.projectName!,
+		apiBaseUrl: ZORGO_API_BASE_URL,
 		includeTermsPage: answers.includeTermsPage!,
 		includePrivacyPage: answers.includePrivacyPage!,
 		stripePublishableKey: answers.stripePublishableKey,

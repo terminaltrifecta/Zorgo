@@ -3,8 +3,7 @@
 export interface ScaffoldOptions {
 	projectUrl: string;
 	projectName: string;
-	primaryColor?: string;
-	backgroundColor?: string;
+	apiBaseUrl: string;
 	includeTermsPage: boolean;
 	includePrivacyPage: boolean;
 	stripePublishableKey?: string;
