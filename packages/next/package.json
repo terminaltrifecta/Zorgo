@@ -19,6 +19,7 @@
 	"scripts": {
 		"build": "tsup && tsx scripts/obfuscate.ts",
 		"prepublishOnly": "pnpm build",
+		"release": "node scripts/publish.mjs",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
 		"generate:test": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",
