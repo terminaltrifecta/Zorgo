@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { apiFetch } from "../utils/api";
@@ -54,7 +54,7 @@ interface SalesState {
 
 let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 
-const SalesStore = create<SalesState>()(
+const SalesStore: UseBoundStore<StoreApi<SalesState>> = create<SalesState>()(
 	devtools(
 		immer((set, get) => ({
 			leads: {},

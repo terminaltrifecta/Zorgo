@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { FranchiseEligibilitySchema, type FranchiseEligibility, getFranchiseRequests } from "../utils/salesUtils";
@@ -24,7 +24,7 @@ interface FranchiseSalesState {
 	clear: () => void;
 }
 
-const FranchiseSalesStore = create<FranchiseSalesState>()(
+const FranchiseSalesStore: UseBoundStore<StoreApi<FranchiseSalesState>> = create<FranchiseSalesState>()(
 	devtools(
 		immer((set, get) => ({
 			records: {},
