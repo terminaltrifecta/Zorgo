@@ -1,6 +1,6 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText, Output, stepCountIs } from "ai";
-import { FranchiseEligibilitySchema, computeScore, type FranchiseEligibility } from "../../universal";
+import { FranchiseEligibilitySchema, computeScore, ELIGIBILITY_FACTORS, type FranchiseEligibility } from "../../universal";
 import { getPlaceDetails, type PlaceDetails } from "../maps/googlePlaces";
 
 const google = createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY! });
@@ -32,14 +32,9 @@ Recent Reviews:
 ${reviews || "  none"}
 
 --- RESEARCH & SCORE EACH FACTOR ---
-For each factor: find the facts, write 1-3 sentences of evidence (cite a source or quote a review), then rate 1-5. Be discriminating — use the full range, never default to the middle, and rate 1 when you find no supporting evidence. Do NOT output an overall score; it's computed separately from these ratings.
+For each factor: find the facts, write 1-3 sentences of evidence (cite a source or quote a review), then rate 1-5. Be discriminating — use the full range, never default to the middle. Rate only from positive evidence: if you found nothing either way for a factor, mark it UNCONFIRMED rather than rating 1 (unconfirmed factors are dropped from the score, not counted against the lead). Reserve a 1 for evidence the factor is genuinely bad for us. Do NOT output an overall score; it's computed separately from these ratings.
 
-1. DECISION-MAKER ACCESS & RAPPORT (weight 25) — owner name(s), on-site vs absentee/corporate, how reachable they are, tenure, family involvement, other locations owned. Only mention background/cultural rapport angles (shared language, founder story, community ties) if you find them explicitly stated by the restaurant itself (bio, interview, socials) — never infer ethnicity, age, or personality from a name or review tone. 5 = owner-operated, on-site, reachable, genuine rapport angle found; 1 = absentee/corporate, gatekept.
-2. SWITCHING INCENTIVE (weight 20) — exact current POS/online-ordering/website provider, contract terms, delivery integrations (DoorDash/Uber Eats/Grubhub). Estimate current monthly cost vs Zorgo's 2%-no-fee model and quantify the $ savings. 5 = expensive locked-in provider with large quantifiable savings; 1 = already cheap or no clear savings.
-3. OPERATIONAL PAIN (weight 20) — quote up to 3 reviews describing slow service, order errors, broken checkout/payments, or missing online ordering. 5 = severe, repeated, recent; 1 = none found.
-4. DIGITAL GAP (weight 15) — state of online ordering, website, and kiosk/self-serve. 5 = major gap Zorgo directly fills; 1 = already strong digital setup.
-5. BUSINESS-SIZE FIT (weight 10) — single vs multi-location (with count if known), estimated annual revenue (review volume × avg ticket as a proxy, marked unconfirmed), cuisine + service category, catering presence. 5 = single/few locations, healthy volume, can decide fast; 1 = too tiny to afford or too large/corporate.
-6. CONTRACT FREEDOM (weight 10) — contract length/lock-in and hardware ownership. 5 = month-to-month or no contract; 1 = mid/long-term contract or expensive owned hardware.
+${ELIGIBILITY_FACTORS.map((f, i) => `${i + 1}. ${f.label.toUpperCase()} (weight ${f.weight}) — ${f.description}`).join("\n")}
 
 --- ALSO CAPTURE ---
 - INCENTIVES: the 2-3 strongest reasons to switch, referencing the $ figures from factor 2.
