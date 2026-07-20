@@ -3,12 +3,16 @@
 	"version": "0.2.0",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",
+	"bin": {
+		"zorgo": "./dist/cli.js"
+	},
 	"sideEffects": ["./dist/index.mjs", "./dist/index.js", "./dist/components.mjs", "./dist/components.js", "./src/index.ts"],
 	"files": [
 		"dist"
 	],
 	"scripts": {
 		"build": "tsup && tsx scripts/obfuscate.ts",
+		"prepublishOnly": "pnpm build",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist",
 		"generate:test": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",

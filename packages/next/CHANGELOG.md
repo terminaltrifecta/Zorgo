@@ -1,4 +1,4 @@
-# @zorgo-next
+# @zorgo/next
 
 ## 0.2.0
 

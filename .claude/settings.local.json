@@ -67,7 +67,8 @@
       "mcp__linear-server__save_issue",
       "Bash(npx vitest *)",
       "Bash(echo \"EXIT_CODE=$?\")",
-      "Read(//private/tmp/**)"
+      "Read(//private/tmp/**)",
+      "Bash(npm view *)"
     ],
     "deny": []
   },

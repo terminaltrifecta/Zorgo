@@ -40,16 +40,15 @@ const {
 	},
 });
 
-// target directory is a positional argument, comes before any flags
-const targetDir = positionals[0];
+// usage: `zorgo init [targetDir]` — the `init` verb is optional/eaten here so
+// both `npx zorgo init my-site` and `zorgo my-site` work. targetDir is optional;
+// when omitted it defaults to a slug of the project name (computed in main()).
+const args = positionals[0] === "init" ? positionals.slice(1) : positionals;
+const targetDirArg = args[0];
 
-if (!targetDir) {
-	console.error(
-		"Usage: zorgo-next <targetDir> [--project-url <url>] [--project-name <name>] [--terms] [--privacy] " +
-		"[--environment local|staging|production] [--stripe-key <key>] [--website-secret <secret>] [--non-interactive]"
-	);
-	process.exit(1);
-}
+// ponytail: inline slug, not worth a dep or shared util for one call site
+const slugify = (s: string) =>
+	s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "zorgo-site";
 
 if (flags["environment"] && !(flags["environment"] in ENV_URLS)) {
 	console.error(`Invalid --environment "${flags["environment"]}". Expected one of: ${Object.keys(ENV_URLS).join(", ")}`);
@@ -135,7 +134,7 @@ const flagAnswers: Partial<ScaffoldOptions> & { environment?: string } = {
 	...(flags["website-secret"] && { websiteSecret: flags["website-secret"] }),
 };
 
-async function main(targetDir: string) {
+async function main() {
 	// --non-interactive has sensible defaults for the boolean/environment toggles
 	if (flags["non-interactive"]) {
 		flagAnswers.includeTermsPage ??= false;
@@ -187,10 +186,13 @@ async function main(targetDir: string) {
 		websiteSecret: answers.websiteSecret,
 	};
 
+	// default the output dir to a slug of the project name when not given
+	const targetDir = targetDirArg ?? slugify(opts.projectName);
+
 	// generate project
 	await scaffold(targetDir, opts);
 	console.log(`Scaffolded ${answers.projectName} into ${targetDir}`);
 }
 
 
-main(targetDir);
+main();

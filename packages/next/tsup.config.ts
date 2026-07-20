@@ -118,6 +118,7 @@ export default defineConfig([
 		// bundle and crashes in the browser. publicDir copies the scaffold templates.
 		entry: { cli: "src/cli.ts" },
 		format: ["cjs", "esm"],
+		banner: { js: "#!/usr/bin/env node" },
 		dts: true,
 		noExternal: ["@zorgo"],
 		external: ["react", "react-dom", "next"],
