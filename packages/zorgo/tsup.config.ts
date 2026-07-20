@@ -8,9 +8,12 @@ export default defineConfig({
 		"universal/index": "universal/index.ts",
 	},
 	format: ["cjs", "esm"],
-	// resolve: true inlines external type references (e.g. immer) into the
-	// .d.ts output so consumers don't need those packages installed.
-	dts: { resolve: true },
+	// No .d.ts by default — every in-monorepo consumer resolves @zorgo via the
+	// "main"/"types" fields straight to source (workspace:*), so turbo's ^build
+	// graph forces this on every unrelated deploy for no reason. The dist/.d.ts
+	// output is only read by the one-off GitHub Packages publish flow
+	// (publish:zorgo), which runs `build:publish` instead — see that script.
+	dts: false,
 	clean: true,
 	sourcemap: true,
 	external: [

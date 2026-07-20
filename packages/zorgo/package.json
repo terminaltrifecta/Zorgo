@@ -9,6 +9,7 @@
 	],
 	"scripts": {
 		"build": "tsup",
+		"build:publish": "tsup --dts --dts-resolve",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist"
 	},
@@ -38,7 +39,6 @@
 		"@stripe/stripe-js": "^5.2.0",
 		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
-		"@types/uuid": "^11.0.0",
 		"color": "^4.2.3",
 		"date-fns": "^4.1.0",
 		"date-fns-tz": "^3.2.0",
