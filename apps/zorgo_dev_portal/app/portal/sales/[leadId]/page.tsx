@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft } from "iconoir-react";
 import supabase from "@/lib/supabase";
 import { toDisplaySections, type Lead } from "@zorgo";
-import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
+import SalesStore from "@zorgo/universal/store/SalesStore";
 import { ScoreCircle } from "../components/ScoreCircle";
 import { SectionCard } from "../components/SectionCard";
 
@@ -15,7 +15,7 @@ export default function LeadDetailPage() {
     const { leadId } = useParams<{ leadId: string }>();
     const router = useRouter();
 
-    const storeLead = FranchiseSalesStore((s) => s.leads[leadId]);
+    const storeLead = SalesStore((s) => s.leads[leadId]);
     const [fetchedLead, setFetchedLead] = useState<Lead | null>(null);
 
     useEffect(() => {

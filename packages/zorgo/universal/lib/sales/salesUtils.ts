@@ -1,5 +1,6 @@
+import { differenceInCalendarDays } from "date-fns";
 import { z } from "zod";
-import { Platforms } from "../interfaces";
+import { Platforms } from "../../interfaces";
 
 // ─── Base Tip ─────────────────────────────────────────────────────────────────
 export const BaseTipSchema = z.object({
@@ -46,7 +47,7 @@ export const EligibilityFactorSchema = z.object({
 		"1 = worst case for this factor, 5 = best case. Higher always means easier to convert. Be discriminating and use the full range — do not default to the middle. Rate 1 when you have no supporting evidence."
 	),
 	evidence: z.string().describe(
-		"The specific fact(s) justifying this rating — quote a review or cite a source. No concrete evidence means rate it low."
+		"1-2 sentences citing the specific fact(s) justifying this rating — quote a review or name a source. No concrete evidence means rate it low."
 	),
 });
 export type EligibilityFactor = z.infer<typeof EligibilityFactorSchema>;
@@ -101,8 +102,8 @@ export const TechProductSchema = z.object({
 	monthly_savings: z.string().describe(
 		"Net monthly savings switching to Zorgo. Omit if costs are unknown."
 	),
-	tips: z.array(BaseTipSchema).describe(
-		"Product-specific intel: contract details, lock-in risks, missing features, etc."
+	tips: z.array(BaseTipSchema).max(3).describe(
+		"Up to 3 product-specific facts: contract details, lock-in risks, missing features, etc."
 	),
 });
 export type TechProduct = z.infer<typeof TechProductSchema>;
@@ -115,8 +116,8 @@ export const FranchiseEligibilitySchema = z.object({
 		name: z.string().optional(),
 		phone: z.string().optional(),
 		email: z.string().optional(),
-		intel: z.array(BaseTipSchema).optional().describe(
-			"Behavioral and background insights about the owner useful for the sale."
+		intel: z.array(BaseTipSchema).max(3).optional().describe(
+			"Up to 3 evidence-backed facts about the owner relevant to the sale (tenure, family involvement, other locations owned, community/press ties). Omit anything guessed rather than sourced."
 		),
 	}),
 
@@ -131,16 +132,16 @@ export const FranchiseEligibilitySchema = z.object({
 		),
 	}),
 
-	incentives: z.array(IncentiveSchema).min(1).describe(
-		"Compelling reasons to switch to Zorgo. Reference specific cost data from tech section where available."
+	incentives: z.array(IncentiveSchema).min(1).max(3).describe(
+		"The 2-3 strongest reasons to switch to Zorgo, ranked highest-value first. Reference specific $ figures from the tech section where available."
 	),
 
-	talking_points: z.array(BaseTipSchema).min(1).describe(
-		"Concrete openers and plays for this specific restaurant. Highest value = lead with this."
+	talking_points: z.array(BaseTipSchema).min(1).max(3).describe(
+		"2-3 concrete door openers specific to this restaurant (not generic pitch language). Highest value = lead with this."
 	),
 
-	risk: z.array(RiskSchema).describe(
-		"Factors likely to kill the deal. Prepare objection responses for each."
+	risk: z.array(RiskSchema).max(3).describe(
+		"Up to 3 factors most likely to kill the deal. Prepare an objection response for each."
 	),
 
 	business_size: z.object({
@@ -156,13 +157,10 @@ export const FranchiseEligibilitySchema = z.object({
 		catering: z.string().optional().describe(
 			"Catering presence and whether it appears to be a major revenue stream."
 		),
-		notes: z.array(BaseTipSchema).optional().describe(
-			"Other size/scale intel worth knowing."
-		),
 	}).optional().describe("Business size and scale intel."),
 
-	pain_points: z.array(BaseTipSchema).optional().describe(
-		"Specific friction pulled from reviews (slow service, ordering problems, broken checkout, payment issues, missing online ordering). Quote the review in the body where possible."
+	pain_points: z.array(BaseTipSchema).max(3).optional().describe(
+		"Up to 3 pieces of specific friction quoted directly from reviews (slow service, ordering problems, broken checkout, payment issues, missing online ordering)."
 	),
 
 	approach: z.object({
@@ -172,17 +170,17 @@ export const FranchiseEligibilitySchema = z.object({
 		ask_for: z.string().optional().describe(
 			"Best person to ask for at the door (owner or manager name)."
 		),
-		cultural_notes: z.array(BaseTipSchema).optional().describe(
-			"Cultural/community rapport guidance tied to the owner's background (e.g. a short greeting in their language, family-run so address both spouses). Embed origin/ethnicity context here naturally where it helps the salesperson connect."
+		cultural_notes: z.array(BaseTipSchema).max(2).optional().describe(
+			"Up to 2 rapport notes tied to the owner's background, ONLY if directly evidenced (e.g. a stated country of origin, a language used on their own site/socials, family-run so address both spouses). Never guess ethnicity or personality from a name or photo alone."
 		),
 	}).optional().describe("How to approach this restaurant in person."),
 
 	confidence: z.object({
-		claims: z.array(ConfidenceClaimSchema).optional().describe(
-			"Confidence rating for each major claim (owner identity, tech stack, business size)."
+		claims: z.array(ConfidenceClaimSchema).max(4).optional().describe(
+			"Confidence rating for the 3-4 shakiest major claims above (e.g. owner identity, tech stack, revenue estimate) — skip claims you're already highly confident in."
 		),
-		verify_in_person: z.array(z.string()).optional().describe(
-			"Specific things the salesperson should confirm on-site."
+		verify_in_person: z.array(z.string()).max(3).optional().describe(
+			"Up to 3 specific things the salesperson should confirm on-site."
 		),
 	}).optional().describe("How much to trust this report and what to double-check."),
 });
@@ -223,7 +221,64 @@ export type Lead = {
 	metadata: FranchiseEligibility | null;
 	researched_at: string | null;
 	created_at: string;
+	// Sales-v3 map/block-research fields — see docs/sales/CONTEXT.md.
+	lat: number | null;
+	lng: number | null;
+	block_id: string | null;
+	batch_id: string;
+	franchise_id: number | null;
+	// Set on synthetic rows built from a `locations` row (converted franchises that
+	// never had their own lead) so the table renders them read-only. Not a DB column.
+	read_only?: boolean;
+	preview?: boolean;
 };
+
+// ─── Sales-v3 blocks ────────────────────────────────────────────────────────
+// Lifecycle of a queued block's own research run — mirrors the DB CHECK
+// constraint on public.sales_blocks.status once ZOR-362 adds one.
+export const BLOCK_STATUSES = ["queued", "researching", "researched"] as const;
+export type BlockStatus = (typeof BLOCK_STATUSES)[number];
+
+// A fixed ~0.28 sq mi H3 (resolution 8) hex, queued for restaurant research.
+// `id` is the H3 cell string itself — no surrogate key, see ADR-0001. Matches
+// the public.sales_blocks table row.
+export type SalesBlock = {
+	id: string;
+	status: BlockStatus | null;
+	researched_at: string | null;
+	filter_version: number | null;
+	batch_id: string;
+	opportunity_count?: number;
+	acquisition_count?: number;
+};
+
+// Current version of the reject-filter logic (./filterCriteria.ts, ZOR-355). Bump
+// this whenever that filter's logic changes
+export const REJECT_FILTER_VERSION = 1;
+export const CALENDAR_STALE_DAYS = 90;
+export const H3_RESOLUTION = 8; // ~0.28 sq mi hexagons.
+export const COST_PER_RESTAURANT_RESEARCH = 0.05;
+
+export type BlockStaleReason = "calendar" | "criteria";
+export type BlockStaleness = { stale: boolean; reasons: BlockStaleReason[] };
+
+/** Pure staleness check for a sales block — no DB access. */
+export function isBlockStale(block: Pick<SalesBlock, "researched_at" | "filter_version">): BlockStaleness {
+	const reasons: BlockStaleReason[] = [];
+
+	if (!block.researched_at || differenceInCalendarDays(new Date(), new Date(block.researched_at)) > CALENDAR_STALE_DAYS) {
+		reasons.push("calendar");
+	}
+	if (block.filter_version == null || block.filter_version < REJECT_FILTER_VERSION) {
+		reasons.push("criteria");
+	}
+
+	return { stale: reasons.length > 0, reasons };
+}
+
+export const BLOCK_UNSCANNED_COLOR = "#52525b";
+export const BLOCK_OPPORTUNITY_COLOR = "#3b82f6";
+export const BLOCK_ACQUISITION_COLOR = "#22c55e";
 
 // ─── Display Section (unified UI rendering surface) ───────────────────────────
 export type DisplaySection = {
@@ -295,15 +350,12 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 	if (ownerItems.length > 0)
 		sections.push({ id: "owner", title: "Owner", variant: "contact", items: ownerItems });
 
-	// Business size — facts plus any extra notes
+	// Business size — facts about scope, revenue, cuisine, catering
 	if (eligibility.business_size) {
 		const bs = eligibility.business_size;
-		const items: BaseTip[] = [
-			...([ ["Scope", bs.scope], ["Est. Revenue", bs.estimated_revenue], ["Cuisine", bs.cuisine], ["Catering", bs.catering] ] as [string, string | undefined][])
-				.filter(([, v]) => v)
-				.map(([title, body]) => ({ title, body: body!, value: null })),
-			...(bs.notes ?? []),
-		];
+		const items: BaseTip[] = ([ ["Scope", bs.scope], ["Est. Revenue", bs.estimated_revenue], ["Cuisine", bs.cuisine], ["Catering", bs.catering] ] as [string, string | undefined][])
+			.filter(([, v]) => v)
+			.map(([title, body]) => ({ title, body: body!, value: null }));
 		if (items.length > 0)
 			sections.push({ id: "business_size", title: "Business Size", variant: "contact", items });
 	}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Xmark } from "iconoir-react";
 import { Section } from "@/components/SlideOver";
-import FranchiseSalesStore from "@zorgo/universal/store/FranchiseSalesStore";
+import SalesStore from "@zorgo/universal/store/SalesStore";
 import { PIPELINE_STAGES, type PipelineStage } from "@zorgo";
 import { ScoreCircle } from "./ScoreCircle";
 import { EditableCell } from "./EditableCell";
@@ -29,7 +29,7 @@ const SEVERITY_STYLES = {
 } as const;
 
 export function LeadPanel({ leadId, onClose }: { leadId: string; onClose: () => void }) {
-    const lead = FranchiseSalesStore((s) => s.leads[leadId]);
+    const lead = SalesStore((s) => s.leads[leadId]);
 
     if (!lead) return null;
 

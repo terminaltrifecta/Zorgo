@@ -91,6 +91,12 @@ export const ALL_AXES = {
 		type: "select" as const,
 		options: [] as { value: string; label: string }[],
 	},
+	block: {
+		key: "block",
+		label: "Block",
+		type: "multi" as const,
+		options: [] as { value: string; label: string }[],
+	},
 } satisfies Record<string, FilterAxis>;
 
 // ─── Store ────────────────────────────────────────────────────────────────────

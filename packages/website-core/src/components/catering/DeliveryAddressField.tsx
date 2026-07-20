@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
-import { loadGoogleMapsScript } from "./loadGoogleMapsScript";
+import { loadGoogleMapsScript } from "@zorgo";
 
 const PAC_ZINDEX_STYLE_ID = "zorgo-google-pac-container-zindex";
 

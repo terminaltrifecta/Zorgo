@@ -39,6 +39,10 @@ export interface Location {
 	force_close?: boolean;
 	status?: LocationStatus | null; // null treated as active
 
+	// Sales-v3 map coordinates — nullable, backfilled manually. See docs/sales/CONTEXT.md.
+	lat?: number | null;
+	lng?: number | null;
+
 	// these are temporary and for the website to function properly
 	stripe_account_id?: string;
 	stripe_location_id?: string;
@@ -57,6 +61,19 @@ export interface Location {
 	saturday_close?: string;
 	sunday_open?: string;
 	sunday_close?: string;
+}
+
+export interface Place {
+	place_id: string;
+	name: string;
+	lat: number;
+	lng: number;
+	address?: string;
+	user_ratings_total?: number;
+	category?: string;
+	types?: string[];
+	business_status?: "OPERATIONAL" | "CLOSED_TEMPORARILY" | "CLOSED_PERMANENTLY";
+	block_id?: string | null;
 }
 
 /** Row from `public.location_closures` (per-day overrides). */

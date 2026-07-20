@@ -8,13 +8,11 @@ import inventoryAlert from "../skills/inventoryAlert/skill";
 import ingredientUnitSetup from "../skills/ingredientUnitSetup/skill";
 import componentUnitSetup from "../skills/componentUnitSetup/skill";
 import cateringBrief from "../skills/cateringBrief/skill";
-import eligibilityResearch from "../skills/eligibilityResearch/skill";
 
 export const skills: Map<string, SkillDefinition> = new Map([
 	[personalMarketer.skillId, personalMarketer],
 	[agentTest.skillId, agentTest],
 	[cateringBrief.skillId, cateringBrief],
-	[eligibilityResearch.skillId, eligibilityResearch],
 	// [inventoryAlert.skillId, inventoryAlert],
 	// [ingredientUnitSetup.skillId, ingredientUnitSetup],
 	// [componentUnitSetup.skillId, componentUnitSetup],

@@ -1,0 +1,48 @@
+meta {
+  name: Sales Commit
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{base_url}}/sales/commit
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+body:json {
+  {
+    "blocks": [
+      {
+        "blockId": "8828308281fffff",
+        "checked": [
+          { "place_id": "ChIJN1t_tDeuEmsRUsoyG83frY4", "name": "Test Restaurant A", "lat": -33.8688, "lng": 151.2093 },
+          { "place_id": "ChIJP3Sa8ziYEmsRUKgyFmh9AQM", "name": "Test Restaurant B", "lat": -33.8650, "lng": 151.2094 }
+        ]
+      }
+    ]
+  }
+}
+
+docs {
+  # The only mutating batch call (ZOR-362) — this actually spends research budget
+
+  Use real place_ids/coords from a "Sales Preview" response, not the placeholders
+  above, if you want research to succeed rather than fail on a bad Places lookup.
+
+  Expected: 200 with { leadIds: [...] }. This is the real test of the phase 3c
+  course-correction:
+  - `sales_blocks` row(s) upserted with status "queued", shared batch_id
+  - N leads upserted (run_status "queued"), N pg-boss jobs enqueued
+  - background_workers processes each — watch its logs for
+    "[SALES_RESEARCH] Completed ..." per lead
+  - once ALL leads in the batch hit a terminal state, fireDigestIfComplete
+    should fire exactly once — check `sales_blocks.status` flips to
+    "completed" and you get ONE digest alert (dashboard + Slack), not one
+    per lead and not duplicated. This is the race-condition fix from
+    ADR-0007's "Update" section — the thing most worth watching closely.
+}

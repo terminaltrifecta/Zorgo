@@ -7,9 +7,7 @@ import { registerSchedules } from "./engine/scheduler";
 import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
-import invokeRoutes from "./routes/invoke";
 import { healthRouter } from "./health";
-import { startRequestWorker } from "./workers/requestWorker";
 
 if (!process.env.PORTAL_URL) throw new Error("[AGENT] PORTAL_URL is required but not set");
 
@@ -25,13 +23,12 @@ app.get("/", (_req, res) => {
 	res.json({
 		message: "Zorgo Backend API - Agent Service",
 		version: "1.0.0",
-		endpoints: ["/health", "/alerts", "/alerts/:id/respond"],
+		endpoints: ["/health", "/alerts", "/alerts/:id/respond", "/internal"],
 	});
 });
 
 app.use("/alerts", alertRoutes);
 app.use("/internal", internalRoutes);
-app.use("/invoke", invokeRoutes);
 
 app.use((_req, res) => {
 	res.status(404).json({
@@ -83,7 +80,6 @@ async function boot() {
 	await startBoss();
 	await registerTriggerWorkers();
 	await registerSchedules();
-	startRequestWorker();
 	console.log("[AGENT] Workers registered and running.");
 
 	const server = app.listen(PORT, "::", () => {

@@ -48,32 +48,8 @@ export * from "./inventoryUtils";
 
 export { default as testOrder } from "./testOrder.json";
 export { default as mockSalesResponses } from "./mockSalesResponses.json";
-export {
-	BaseTipSchema,
-	IncentiveSchema,
-	RiskSchema,
-	TechProductSchema,
-	EligibilityFactorSchema,
-	EligibilityFactorsSchema,
-	ELIGIBILITY_FACTORS,
-	PIPELINE_STAGES,
-	FranchiseEligibilitySchema,
-	computeScore,
-	scoreToLabel,
-	valueToColor,
-	toDisplaySections,
-	type BaseTip,
-	type Incentive,
-	type Risk,
-	type TechProduct,
-	type EligibilityFactor,
-	type EligibilityFactorKey,
-	type EligibilityFactors,
-	type PipelineStage,
-	type Lead,
-	type FranchiseEligibility,
-	type DisplaySection,
-} from "./salesUtils";
+// salesUtils moved to ../lib/sales/salesUtils.ts — re-exported via ../lib/index.ts
+// (see universal/index.ts's `export * from "./lib"`), not from here.
 export {
 	VisibilityConditionError,
 	createVisibilityAlwaysNode,

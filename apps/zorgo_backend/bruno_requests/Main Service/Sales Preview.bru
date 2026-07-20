@@ -1,0 +1,31 @@
+meta {
+  name: Sales Preview
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{base_url}}/sales/preview
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+body:json {
+  {
+    "blockIds": ["8828308281fffff"],
+    "force": true
+  }
+}
+
+docs {
+  # Non-mutating block scan + reject filter (ZOR-360)
+
+  blockIds are H3 (resolution 8) cell IDs. Use `force: true` to bypass the
+  staleness check on a fresh test block. Expected: 200 with { blocks,
+  totalCostEstimate } — no DB writes, no jobs queued. Run this before Sales
+  Commit to get real survivor place data for the commit body.
+}

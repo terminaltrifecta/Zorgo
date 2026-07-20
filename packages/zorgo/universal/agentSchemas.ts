@@ -45,7 +45,7 @@ export type AlertResponsePath = z.infer<typeof AlertResponsePathSchema>;
 
 // -- Enums --
 
-export const AgentAlertChannelSchema = z.enum(["tech", "pos", "both", "dev_portal"]);
+export const AgentAlertChannelSchema = z.enum(["tech", "pos", "both", "dev_portal", "slack"]);
 export type AgentAlertChannel = z.infer<typeof AgentAlertChannelSchema>;
 
 export const AgentAlertSeveritySchema = z.enum(["info", "warning", "critical"]);

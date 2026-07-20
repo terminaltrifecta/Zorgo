@@ -1,0 +1,37 @@
+meta {
+  name: Sales Research
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{base_url}}/sales/research
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+body:json {
+  {
+    "place_id": "ChIJN1t_tDeuEmsRUsoyG83frY4",
+    "name": "Test Restaurant",
+    "address": "123 Main St, Sydney NSW",
+    "lat": -33.8688,
+    "lng": 151.2093
+  }
+}
+
+docs {
+  # Single ad-hoc restaurant search (manual search / re-research)
+
+  Enqueues one lead via pg-boss (background_workers' salesResearchWorker picks it
+  up). Expected: 202 with { leadId }. Since a batch of one skips the digest, you
+  should only see the single-lead alert (dashboard bell + Slack, if
+  SALES_ALERTS_SLACK_WEBHOOK_URL is set) once the worker finishes.
+
+  Check `leads` table: run_status should go queued -> processing -> completed
+  (or failed) within a couple minutes (Gemini + web_search can take a while).
+}

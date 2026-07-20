@@ -20,7 +20,7 @@ import {
 	searchCustomers,
 } from "@zorgo/universal/utils/customerUtils";
 import { openConfirmationModal } from "../components/ModalMounter";
-import { useDebounce } from "../hooks/useDebounce";
+import { useDebounce } from "@zorgo/universal/hooks/useDebounce";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { NavArrowLeft } from "iconoir-react-native";
 import InputFields from "./components/inputFields";
