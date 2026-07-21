@@ -1,5 +1,6 @@
 import { OutboundMessage } from "./messagingSchemas";
 import type { MonthlyReportData, PrintTimings, ReceiptConfig } from "./schemas";
+import type { EventRow } from "./log";
 
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
@@ -514,8 +515,7 @@ export interface Order {
 	table_number?: number;
 }
 
-// your event type was not comiitted causing errors in this file
-export type DetailedOrder = Order & { events: any[] }
+export type DetailedOrder = Order & { events: EventRow[] }
 
 export interface Charge {
 	id?: number;

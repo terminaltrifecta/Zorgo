@@ -136,7 +136,7 @@ authRoutes.post("/site-token", async (c) => {
 			location_ids: locationIds,
 			role: "authenticated",
 		},
-		"4h",
+		"7d",
 	);
 
 	return c.json({ token });
@@ -278,8 +278,14 @@ authRoutes.post("/dashboard-token", async (c) => {
 
 	const { data: perms } = await supabase
 		.from("permissions")
-		.select("franchise_id, location_id")
+		.select("franchise_id, location_id, portal_role")
 		.eq("user_id", user.id);
+
+	// Non-null portal_role ⇒ Zorgo dev/rep with global access.
+	const portalRole =
+		(perms ?? [])
+			.map((p: { portal_role: string | null }) => p.portal_role)
+			.find((role): role is "admin" | "rep" => role != null) ?? null;
 
 	const franchiseIds = [
 		...new Set(
@@ -319,6 +325,7 @@ authRoutes.post("/dashboard-token", async (c) => {
 			user_id: user.id,
 			franchise_ids: franchiseIds,
 			location_ids: locationIds,
+			portal_role: portalRole,
 			role: "authenticated",
 		},
 		"8h",
