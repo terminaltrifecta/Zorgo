@@ -1,6 +1,6 @@
 "use client";
 
-import { valueToColor } from "@zorgo/universal/utils/misc";
+import { valueToColor } from "@zorgo";
 import type { BaseTip } from "@zorgo";
 
 export function TipCard({ tip }: { tip: BaseTip }) {

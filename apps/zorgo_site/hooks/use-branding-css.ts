@@ -15,11 +15,11 @@ export function useBrandingCSS() {
 		if (!root) return;
 
 		root.style.setProperty("--primary", branding.primary);
-		root.style.setProperty("--primary-foreground", branding.primaryForeground);
+		root.style.setProperty("--primary-foreground", branding.primaryForeground ?? null);
 		root.style.setProperty("--accent", branding.accent);
-		root.style.setProperty("--accent-foreground", branding.accentForeground);
+		root.style.setProperty("--accent-foreground", branding.accentForeground ?? null);
 		root.style.setProperty("--sidebar-primary", branding.accent);
-		root.style.setProperty("--sidebar-primary-foreground", branding.accentForeground);
+		root.style.setProperty("--sidebar-primary-foreground", branding.accentForeground ?? null);
 
 		return () => {
 			root.style.removeProperty("--primary");
