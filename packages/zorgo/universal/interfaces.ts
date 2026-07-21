@@ -1153,3 +1153,40 @@ export interface EditorView {
 	centerX: number;
 	centerY: number;
 }
+
+// Integrations — see docs/integrations/CONTEXT.md.
+export type IntegrationProvider = "square";
+
+export interface IntegrationConnection {
+	id: number;
+	franchise_id: number;
+	provider: IntegrationProvider;
+	external_merchant_id: string | null;
+	token_expires_at: string | null;
+	// access/refresh tokens are backend-only and intentionally absent here.
+	created_at: string;
+	updated_at: string;
+}
+
+export interface LocationIntegration {
+	id: number;
+	location_id: number;
+	provider: IntegrationProvider;
+	connection_id: number;
+	external_location_id: string;
+	enabled: boolean;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface IntegrationOrder {
+	id: number;
+	order_id: number;
+	provider: IntegrationProvider;
+	external_order_id: string;
+	external_version: number | null;
+	sync_status: "synced" | "canceled";
+	synced_at: string | null;
+	created_at: string;
+	updated_at: string;
+}
