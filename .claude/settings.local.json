@@ -73,7 +73,9 @@
       "mcp__upstash__redis_database_get_statistics",
       "Bash(awk '$1<=20')",
       "mcp__claude_ai_Supabase__list_tables",
-      "Bash(GIT_EDITOR=true git cherry-pick --continue)"
+      "Bash(GIT_EDITOR=true git cherry-pick --continue)",
+      "Bash(unzip -l release/app-release.apk)",
+      "Bash(sort -k1 -n -r)"
     ],
     "deny": []
   },

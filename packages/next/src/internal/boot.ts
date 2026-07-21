@@ -33,6 +33,20 @@ export function ensureZorgoStarted(): Promise<void> {
 
 	booted = (async () => {
 		enableCartPersistence(); // persist cart for web orders so page change doesn't clear
+
+		// Register the token provider BEFORE any await. Analytics (page_viewed)
+		// fires on mount and calls apiFetch synchronously; if the provider isn't
+		// registered yet, getToken() throws "apiFetch called before
+		// registerTokenProvider". The provider prefers a live store token and
+		// otherwise awaits the boot token, so an early event just waits for the
+		// fetch instead of racing it. Everything above the first await runs in the
+		// same tick ensureZorgoStarted() is called, so it's in place immediately.
+		let resolveBootToken!: (t: string | null) => void;
+		const bootToken = new Promise<string | null>((r) => (resolveBootToken = r));
+		registerTokenProvider(
+			async () => WebsiteCoreStore.getState().token ?? (await bootToken),
+		);
+
 		await Promise.all(
 			[LocationStore, MenuStore, CartStore, BrandingStore].map((s) =>
 				s.persist.rehydrate(),
@@ -40,15 +54,13 @@ export function ensureZorgoStarted(): Promise<void> {
 		);
 
 		const token = await fetchRouteToken();
+		resolveBootToken(token ?? null);
 		if (!token) {
 			throw new Error(
 				"Zorgo: missing token. Ensure app/api/zorgo-token exists and ZORGO_SITE_SECRET is set.",
 			);
 		}
 
-		registerTokenProvider(() =>
-			Promise.resolve(WebsiteCoreStore.getState().token ?? token),
-		);
 		WebsiteCoreStore.getState().initialize({ token });
 		wireCascades();
 		await LocationStore.getState().initialize({ token });

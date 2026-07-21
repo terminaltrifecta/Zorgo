@@ -1,7 +1,11 @@
 // pinned versions that the package is built with
 
+import { version as zorgoNextVersion } from "../../package.json";
+
 export const PINNED_VERSIONS = {
-	"@zorgo/next": "0.2.0",
+	// tracks this package's own version so scaffolded sites can't drift onto an
+	// unpublished pin
+	"@zorgo/next": zorgoNextVersion,
 	"@cloudflare/kv-asset-handler": "0.4.0",
 	"@opennextjs/cloudflare": "1.19.11",
 	"@stripe/react-stripe-js": "6.7.0",

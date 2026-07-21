@@ -18,10 +18,9 @@
 	],
 	"scripts": {
 		"build": "tsup && tsx scripts/obfuscate.ts",
-		"prepublishOnly": "pnpm build",
 		"release": "node scripts/publish.mjs",
+		"ship": "changeset && changeset version && node scripts/publish.mjs",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
-		"clean": "rm -rf dist",
 		"generate:test": "tsup && tsx --env-file=.env scripts/test-scaffold.ts",
 		"env:init": "tsx scripts/init-env.ts"
 	},
@@ -52,6 +51,11 @@
 				"require": "./dist/seo.js",
 				"types": "./dist/seo.d.ts"
 			},
+			"./server": {
+				"import": "./dist/server.mjs",
+				"require": "./dist/server.js",
+				"types": "./dist/server.d.ts"
+			},
 			"./cli": {
 				"import": "./dist/cli.mjs",
 				"require": "./dist/cli.js",
@@ -65,7 +69,13 @@
 		"react-dom": "*",
 		"next": "^14.x.x || ^15.x.x || ^16.x.x",
 		"lucide-react": "*",
-		"@stripe/react-stripe-js": "*"
+		"@stripe/react-stripe-js": "*",
+		"zod": "^4.x.x",
+		"@next/env": "*"
+	},
+	"peerDependenciesMeta": {
+		"zod": { "optional": true },
+		"@next/env": { "optional": true }
 	},
 	"devDependencies": {
 		"@changesets/cli": "^2.31.0",
@@ -100,6 +110,11 @@
 			"types": "./dist/seo.d.ts",
 			"import": "./dist/seo.mjs",
 			"require": "./dist/seo.js"
+		},
+		"./server": {
+			"types": "./dist/server.d.ts",
+			"import": "./dist/server.mjs",
+			"require": "./dist/server.js"
 		},
 		"./cli": {
 			"types": "./dist/cli.d.ts",

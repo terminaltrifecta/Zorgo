@@ -113,6 +113,20 @@ export default defineConfig([
 		esbuildPlugins: [sharedAliasPlugin],
 	},
 	{
+		// Server-only helpers: site-token exchange + the prebuild pipeline. Node
+		// entry (fs/path, @next/env), no "use client" — imported by scripts and the
+		// api/zorgo-token route, never the browser bundle. zod and @next/env come
+		// from the consuming site (both pinned into every scaffold), so leave them
+		// external rather than duplicating zod into this bundle.
+		entry: { server: "src/server.ts" },
+		format: ["cjs", "esm"],
+		dts: true,
+		noExternal: ["@zorgo"],
+		external: ["react", "react-dom", "next", "@next/env", "zod"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin],
+	},
+	{
 		// The scaffolding CLI — a Node tool, built separately from the browser SDK
 		// so its Node-only code (e.g. __dirname shims) never leaks into the client
 		// bundle and crashes in the browser. publicDir copies the scaffold templates.
