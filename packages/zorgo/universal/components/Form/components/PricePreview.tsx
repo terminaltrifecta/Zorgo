@@ -1,8 +1,8 @@
 // Form/components/PerPersonSummary.tsx
 import useFormValues from "../hooks/useFormValues"
 import useField from "../hooks/useField"
-import { calculateBulkDiscount } from "@zorgo/universal/utils/priceUtils"
-import { PromotionStore } from "@zorgo/universal/store"
+import { calculateBulkDiscount } from "../../../utils/priceUtils"
+import { PromotionStore } from "../../../store"
 import React, { useMemo } from "react"
 
 interface SummaryItem {

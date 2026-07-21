@@ -17,6 +17,7 @@ export * from "./constants";
 // Types & Interfaces
 // =================================================================
 export * from "./interfaces";
+export * from "./brandingSchema";
 export * from "./types/props";
 export * from "./types/sources";
 

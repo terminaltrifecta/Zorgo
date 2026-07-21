@@ -1,8 +1,8 @@
 // Form/Form.tsx
 "use client"
-import { FormStoreContext } from "@zorgo/universal/store/FormStore"
+import { FormStoreContext } from "../../store/FormStore"
 import React, { useMemo, useRef } from "react"
-import createForm from "@zorgo/universal/store/FormStore"
+import createForm from "../../store/FormStore"
 
 export default function DynamicFormShell({
     className,

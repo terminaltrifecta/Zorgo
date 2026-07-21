@@ -71,7 +71,7 @@ export default function NumpadKey({
                         <Check
                             width={30}
                             height={30}
-                            color={branding?.primary_text}
+                            color={branding?.primaryForeground}
                             strokeWidth={2.5}
                         />
                     </View>

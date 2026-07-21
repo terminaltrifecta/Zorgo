@@ -35,6 +35,8 @@ export {
 } from "./menuUtils";
 export {
 	menuItemNameToSlug,
+	menuItemSlug,
+	baseItemIdFromSlug,
 	buildSlugParam,
 	buildSlugParamsFromNames,
 	getBaseMenuSlugRecordsByApiKey,

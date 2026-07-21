@@ -4,7 +4,7 @@ import { z } from "zod"
 import useFormStatus from "../hooks/useFormStatus"
 import useFormValidity from "../hooks/useFormValidity"
 import useFormValues from "../hooks/useFormValues"
-import { useFormStore } from "@zorgo/universal/store/FormStore"
+import { useFormStore } from "../../../store/FormStore"
 
 const SubmitButtonSchema = z.object({
     label: z.string().default("Submit"),

@@ -32,7 +32,7 @@ export function AmountModal({
 }) {
     const [amountInput, setAmountInput] = useState("");
     const [note, setNote] = useState("");
-    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryColor = BrandingStore((state) => state.branding?.primary);
 
     useEffect(() => {
         if (!visible) {
@@ -40,7 +40,7 @@ export function AmountModal({
             setNote("");
         }
     }, [visible]);
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+    const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 
     const cents = parseDollarsToCents(amountInput);
     const valid = cents !== null && cents > 0;

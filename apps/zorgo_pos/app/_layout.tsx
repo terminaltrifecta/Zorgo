@@ -32,12 +32,12 @@ export default function RootLayout() {
 	const theme = useMemo(
 		() =>
 			vars({
-				"--primary": branding?.primary_color,
-				"--accent": branding?.accent_color,
-				"--background": branding?.background_color,
-				"--background-text": branding?.background_text,
-				"--primary-text": branding?.primary_text,
-				"--accent-text": branding?.accent_text,
+				"--primary": branding?.primary,
+				"--accent": branding?.accent,
+				"--background": branding?.backgroundBase,
+				"--background-text": branding?.foreground,
+				"--primary-text": branding?.primaryForeground,
+				"--accent-text": branding?.accentForeground,
 			}),
 		[branding],
 	);

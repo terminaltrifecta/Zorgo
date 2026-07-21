@@ -14,7 +14,7 @@ import {
 } from "../utils/priceUtils";
 import { applyPromoToCartItems } from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
-import { getStorage } from "../utils/misc";
+import { getStorage, isWebBrowser } from "../utils/misc";
 import { API_BASE_URL, ORDER_STORE_CONSTANTS } from "../constants";
 import PromotionStore from "./PromotionStore";
 import deepEqual from "fast-deep-equal";
@@ -664,6 +664,8 @@ const useCartStore = create<CartState>()(
 			name: "cart",
 			version: 1,
 			storage: createJSONStorage(() => getStorage()),
+			// web apps rehydrate explicitly after mount to avoid SSR hydration mismatches
+			skipHydration: isWebBrowser,
 			partialize: (state) => ({
 				editingSourceOrder: state.editingSourceOrder,
 				...(persistWorkingOrder && {

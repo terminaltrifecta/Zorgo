@@ -22,14 +22,14 @@ function PaymentProcessedContent() {
 
 	const branding = useBrandingStore((state) => state.branding);
 
-	const pageStyle = { backgroundColor: branding.background_color, color: branding.background_text };
+	const pageStyle = { backgroundColor: branding.backgroundBase, color: branding.foreground };
 	const cardStyle = {
-		backgroundColor: branding.background_color,
-		border: `1px solid ${branding.background_text}18`,
-		boxShadow: `0 4px 24px ${branding.background_text}10`,
+		backgroundColor: branding.backgroundBase,
+		border: `1px solid ${branding.foreground}18`,
+		boxShadow: `0 4px 24px ${branding.foreground}10`,
 	};
-	const btnStyle = { backgroundColor: branding.primary_color, color: branding.primary_text };
-	const amountStyle = { backgroundColor: `${branding.background_text}0d`, border: `1px solid ${branding.background_text}18` };
+	const btnStyle = { backgroundColor: branding.primary, color: branding.primaryForeground };
+	const amountStyle = { backgroundColor: `${branding.foreground}0d`, border: `1px solid ${branding.foreground}18` };
 
 	if (!redirectStatus) {
 		return (
@@ -54,7 +54,7 @@ function PaymentProcessedContent() {
 				{succeeded ? (
 					<>
 						<div className="mb-4 text-2xl justify-center w-full flex ">
-							{isCatering ? <Lock strokeWidth={2} width={40} height={40} color={branding.primary_color} /> : <Check strokeWidth={2} width={40} height={40} color={branding.primary_color} />}
+							{isCatering ? <Lock strokeWidth={2} width={40} height={40} color={branding.primary} /> : <Check strokeWidth={2} width={40} height={40} color={branding.primary} />}
 						</div>
 						<h1 className="mb-3 text-2xl font-extrabold">
 							{isCatering ? "You're all set!" : "Thank you!"}

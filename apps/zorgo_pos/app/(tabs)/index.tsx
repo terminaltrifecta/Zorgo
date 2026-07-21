@@ -38,8 +38,8 @@ export default function Index() {
 	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 	const locationId = selectedLocation?.location_id ?? null;
 	const canFetchOrders = locationId != null && status === "ready";
-	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
-	const primaryText = BrandingStore((state) => state.branding?.primary_text);
+	const primaryColor = BrandingStore((state) => state.branding?.primary);
+	const primaryText = BrandingStore((state) => state.branding?.primaryForeground);
 	const [loadingOrders, setLoadingOrders] = useState(false);
 	const [listHeight, setListHeight] = useState<number | undefined>();
 

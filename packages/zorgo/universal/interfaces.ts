@@ -1,6 +1,5 @@
 import { OutboundMessage } from "./messagingSchemas";
 import type { MonthlyReportData, PrintTimings, ReceiptConfig } from "./schemas";
-import type { EventRow } from "./log";
 
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
@@ -18,12 +17,13 @@ export interface Franchise {
 export interface FranchiseBranding {
 	design_id: number;
 	franchise_id: number;
-	primary_color: string;
-	primary_text: string;
-	accent_color: string;
-	accent_text: string;
-	background_color: string;
-	background_text: string;
+	primary: string;
+	accent: string;
+	backgroundBase: string;
+	fontFamily: string;
+	foreground?: string; // derived
+	primaryForeground?: string; // derived
+	accentForeground?: string; // derived
 	created_at?: string;
 	updated_at?: string;
 }
@@ -342,6 +342,31 @@ export interface RuleComponent {
 	serving_weight?: number;
 }
 
+// UI-renderable rule option, produced by useItemCustomization: a rule item/
+// component def plus the live selection state and a toggle handler.
+export interface CustomizationOption {
+	key: string;
+	id: number;
+	type: "item" | "component";
+	name: string;
+	description?: string | null;
+	upcharge: number;
+	selected: boolean;
+	disabled: boolean;
+	toggle: () => void;
+}
+
+// UI-renderable rule group: a Rule plus computed selection state and its
+// renderable options. Narrows rule_id to required (always resolved in the hook).
+export interface CustomizationRule extends Rule {
+	rule_id: number;
+	max: number;
+	selectedCount: number;
+	satisfied: boolean;
+	message: () => string | null;
+	options: CustomizationOption[];
+}
+
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
@@ -456,7 +481,7 @@ export interface Order {
 	order_id: number;
 	order_code?: string;
 	customer: Customer;
-	
+
 	location_id: number;
 	location_name?: string;
 	franchise_id?: number; // TODO: make this required + update call sites
@@ -484,7 +509,8 @@ export interface Order {
 	table_number?: number;
 }
 
-export type DetailedOrder = Order & { events: EventRow[] }
+// your event type was not comiitted causing errors in this file
+export type DetailedOrder = Order & { events: any[] }
 
 export interface Charge {
 	id?: number;

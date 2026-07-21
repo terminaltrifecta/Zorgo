@@ -28,6 +28,20 @@ export function menuItemNameToSlug(name: string): string {
 		.trim();
 }
 
+/** Builds the `/menu/[slug]` route segment for an item, e.g. "chicken-burrito-42". */
+export function menuItemSlug(name: string, baseItemId: number): string {
+	return `${menuItemNameToSlug(name)}-${baseItemId}`;
+}
+
+/** Parses the trailing numeric base_item_id off a `menuItemSlug` result. */
+export function baseItemIdFromSlug(slug: string): number {
+	const match = slug.match(/-(\d+)$/);
+	if (!match) {
+		throw new Error(`No base_item_id found in slug: ${slug}`);
+	}
+	return Number(match[1]);
+}
+
 export function buildSlugParam(name: string): MenuSlugParam {
 	return { slug: menuItemNameToSlug(name) };
 }

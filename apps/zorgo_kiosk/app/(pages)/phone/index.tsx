@@ -11,7 +11,7 @@ import React from "react";
 
 export default function Index() {
 
-	const backgroundText = useBrandingStore((state) => state.branding?.background_text);
+	const backgroundText = useBrandingStore((state) => state.branding?.foreground);
 	const router = useRouter();
 
 	async function handleSuccess(input: string) {

@@ -14,12 +14,12 @@ export function useBrandingCSS() {
 		const root = typeof document !== "undefined" ? document.documentElement : null;
 		if (!root) return;
 
-		root.style.setProperty("--primary", branding.primary_color);
-		root.style.setProperty("--primary-foreground", branding.primary_text);
-		root.style.setProperty("--accent", branding.accent_color);
-		root.style.setProperty("--accent-foreground", branding.accent_text);
-		root.style.setProperty("--sidebar-primary", branding.accent_color);
-		root.style.setProperty("--sidebar-primary-foreground", branding.accent_text);
+		root.style.setProperty("--primary", branding.primary);
+		root.style.setProperty("--primary-foreground", branding.primaryForeground);
+		root.style.setProperty("--accent", branding.accent);
+		root.style.setProperty("--accent-foreground", branding.accentForeground);
+		root.style.setProperty("--sidebar-primary", branding.accent);
+		root.style.setProperty("--sidebar-primary-foreground", branding.accentForeground);
 
 		return () => {
 			root.style.removeProperty("--primary");
@@ -30,9 +30,9 @@ export function useBrandingCSS() {
 			root.style.removeProperty("--sidebar-primary-foreground");
 		};
 	}, [
-		branding.primary_color,
-		branding.primary_text,
-		branding.accent_color,
-		branding.accent_text,
+		branding.primary,
+		branding.primaryForeground,
+		branding.accent,
+		branding.accentForeground,
 	]);
 }

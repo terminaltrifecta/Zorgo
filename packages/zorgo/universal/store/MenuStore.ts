@@ -16,13 +16,18 @@ import {
 } from "../franchiseFeatureConfigs";
 import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
+import { getStorage, isWebBrowser } from "../utils/misc";
+import LogStore from "./LogStore";
 import useLocationStore from "./LocationStore";
 import PromotionStore from "./PromotionStore";
+import { trackPosTelemetry } from "../utils/trackPosTelemetry";
+import useLogStore from "./LogStore";
 import {
 	filterBySchedule,
 	fitPromosToMenu,
 	getMenu,
 	getMenuExclusions,
+	type Menu,
 } from "../utils/menuUtils";
 
 let __zorgoMenuChannel: any | null = null;
@@ -43,7 +48,11 @@ function parseMenuStartInput(
 }
 
 function getCurrentMenuPlatform(): Platforms {
-	return MenuStore.getState().platform ?? Platforms.Website;
+	const platform = useLogStore.getState().interactionSignature?.project_id;
+
+	return Object.values(Platforms).includes(platform as Platforms)
+		? (platform as Platforms)
+		: Platforms.Website;
 }
 
 
@@ -54,7 +63,6 @@ export interface MenuState {
 
 	lastUpdatedAt: Date;
 	franchiseId?: number;
-	platform: Platforms;
 	franchiseCateringConfig: FranchiseFeatureConfig<"catering">;
 	franchiseDeliveryConfig: FranchiseFeatureConfig<"delivery">;
 	remoteMenuLastUpdated: () => Promise<Date>;
@@ -64,6 +72,10 @@ export interface MenuState {
 	setFranchiseId: (franchiseId: number) => void;
 
 	// keep in mind all of the "add" functions are only adding to the local state
+	// seed all menu slices at once from a prebuilt/fetched Menu (e.g. SSR
+	// hydration) before start()/refreshLocalMenu overwrites with live data.
+	hydrate: (menu: Menu) => void;
+
 	items: MenuItem[];
 	setItems: (menu: MenuItem[]) => void;
 	addItem: (item: MenuItem) => void;
@@ -127,7 +139,7 @@ const MenuStore = create<MenuState>()(
 					max_delivery_radius_miles: null,
 					cents_per_mile: null,
 				},
-				platform: Platforms.Website,
+				visibilityPlatform: undefined,
 				visibilityMode: "editor",
 				lastUpdatedAt: new Date(0),
 
@@ -173,7 +185,6 @@ const MenuStore = create<MenuState>()(
 					}
 
 					set({ franchiseId });
-					if (options.platform) set({ platform: options.platform });
 
 					// get menu
 					get().refreshLocalMenu();
@@ -184,6 +195,18 @@ const MenuStore = create<MenuState>()(
 				},
 
 				items: [],
+
+				hydrate: ({ items, categories, rules, components }: Menu) =>
+					set(
+						{
+							items: items ?? [],
+							categories: categories ?? [],
+							rules: rules ?? [],
+							components: components ?? [],
+						},
+						false,
+						"hydrate",
+					),
 
 				setItems: (menu: MenuItem[]) => {
 					set({ items: menu });
@@ -405,6 +428,13 @@ const MenuStore = create<MenuState>()(
 						}, 60_000);
 					}
 
+					LogStore.getState().info(
+						"[Menu] Refreshed: " +
+						items.length +
+						" items, " +
+						categories.length +
+						" categories",
+					);
 					set({ lastUpdatedAt: new Date() });
 				},
 
@@ -416,6 +446,7 @@ const MenuStore = create<MenuState>()(
 								"[MenuStore] Cannot subscribe to menu changes without franchiseId",
 							);
 						}
+						trackPosTelemetry("menu", "realtime_skipped", "no_franchise_id");
 						return;
 					}
 					// Ensure we don't accumulate realtime channels / retry timers over long runtimes
@@ -450,6 +481,10 @@ const MenuStore = create<MenuState>()(
 						if (status === "SUBSCRIBED") {
 							if (get().logLevel <= 1)
 								console.log(`[MenuStore] Subscribed to menu changes`);
+							LogStore.getState().info("[Menu] Listener subscribed");
+							trackPosTelemetry("realtime", "menu_subscribed", undefined, {
+								franchise_id: franchiseId,
+							});
 							return;
 						}
 
@@ -466,12 +501,21 @@ const MenuStore = create<MenuState>()(
 							if (get().logLevel <= 2) {
 								console.warn(`[MenuStore] Subscription status: ${status}`);
 							}
+							trackPosTelemetry("realtime", "menu_channel_status", status, {
+								franchise_id: franchiseId,
+							});
 							return;
 						}
 
 						console.warn(
 							`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`,
 						);
+						LogStore.getState().warn(
+							"[Menu] Listener status: " + status + ", reconnecting",
+						);
+						trackPosTelemetry("realtime", "menu_channel_reconnecting", status, {
+							franchise_id: franchiseId,
+						});
 						// Always cleanup the old channel before retrying
 						try {
 							__zorgoMenuChannel?.unsubscribe?.();
@@ -599,12 +643,9 @@ const MenuStore = create<MenuState>()(
 				const items = (state as MenuState).items;
 				MenuStore.setState({ items: items ?? [] });
 			},
-			storage: createJSONStorage(() => {
-				const global = globalThis as any;
-				return typeof global.window?.localStorage !== "undefined"
-					? global.window.localStorage
-					: require("@react-native-async-storage/async-storage").default;
-			}),
+			storage: createJSONStorage(() => getStorage()),
+			// web apps rehydrate explicitly after mount to avoid SSR hydration mismatches
+			skipHydration: isWebBrowser,
 		},
 	),
 );

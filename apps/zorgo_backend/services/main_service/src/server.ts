@@ -6,7 +6,6 @@ import { logger } from "hono/logger";
 import pino from "pino";
 import { z, ZodError } from "zod";
 import { startBoss } from "@zorgo/backend/messaging";
-import { createBackendLog, api } from "@zorgo/backend/log";
 import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
 import { devMiddleware } from "./middleware/dev";
 import { healthApp } from "./health";
@@ -28,10 +27,6 @@ export const log = pino({
 	level: process.env.LOG_LEVEL ?? "info",
 	...(env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
 });
-
-// Named `event` (not `log`) because `log` is taken by the pino instance above.
-// All structured event-catalog logging goes through this.
-export const event = createBackendLog("main_service", log);
 
 startBoss().catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"));
 
@@ -59,9 +54,6 @@ import contactRoute from "./routes/contact";
 import inventoryRoute from "./routes/inventory";
 import itemImageRoute from "./routes/item-image";
 import { deviceRoutes, managementRoutes } from "./routes/device-auth";
-import eventsRoute from "./routes/events";
-import devicesRoute from "./routes/devices";
-import deviceHealthRoute from "./routes/device-health";
 import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
@@ -69,13 +61,13 @@ import customersRoute from "./routes/customers";
 import distanceMatrixRoute from "./routes/distance-matrix";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
 import cateringRoute from "./routes/catering";
+import franchiseInfoRoute from "./routes/franchise-info";
 import menuRoute from "./routes/menu";
 import salesRoute from "./routes/sales";
 import portalRoute from "./routes/portal";
 
 const app = new Hono<AppEnv>();
 
-app.use(event.middleware());
 app.use(cors());
 app.use(logger());
 
@@ -95,9 +87,6 @@ app.route("/device-auth", deviceRoutes);
 app.use(createAuthMiddleware(env.GATEWAY_SECRET));
 
 // Protected routes
-app.route("/events", eventsRoute);
-app.route("/devices", devicesRoute);
-app.route("/device-health", deviceHealthRoute);
 app.route("/device-auth", managementRoutes);
 app.route("/connection-token", connectionTokenRoute);
 app.route("/create-order", createOrderRoute);
@@ -118,6 +107,7 @@ app.route("/customers", customersRoute);
 app.route("/diagnostics", diagnosticsRoute);
 app.route("/distance-matrix", distanceMatrixRoute);
 app.route("/get-monthly-report", getMonthlyReportRoute);
+app.route("/franchise-info", franchiseInfoRoute);
 app.route("/menu", menuRoute);
 app.route("/sales", salesRoute);
 app.route("/portal", portalRoute);
@@ -132,21 +122,7 @@ app.onError((err, c) => {
 	if (err instanceof ZodError) {
 		return c.json({ error: err.flatten() }, 400);
 	}
-	// ponytail: heuristic detection of supabase/postgrest errors via shape. swap to a wrapper if false positives appear.
-	const pg = err as unknown as { code?: string; table?: string; details?: string };
-	if (pg.code && pg.table) {
-		event.error(
-			api.supabase_failed,
-			{ table: pg.table, op: "unknown", code: pg.code ?? null, message: err.message },
-			err,
-		);
-	} else {
-		event.error(
-			api.unhandled,
-			{ message: err.message, where: c.req.path },
-			err,
-		);
-	}
+	log.error(err);
 	return c.json(
 		{ error: env.NODE_ENV === "development" ? err.message : "Internal server error" },
 		500,
