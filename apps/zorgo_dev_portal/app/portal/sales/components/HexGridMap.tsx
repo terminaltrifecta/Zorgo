@@ -15,6 +15,7 @@ import {
 } from "@zorgo";
 import { initializeMaps, getCurrentPosition } from "@/lib/googleMaps";
 import { useFilterStore } from "@/store/FilterStore";
+import { useDebounce } from "@zorgo/universal/hooks/useDebounce";
 import { BlockLegend } from "./BlockLegend";
 
 const DEFAULT_ZOOM = 5;
@@ -273,9 +274,13 @@ export function HexGridMap() {
         [cellIds],
     );
 
+    // Debounced separately from visibleCellIds (which drives the layer render
+    // instantly) — panning/zooming can fire `idle` many times in quick
+    // succession, and each one shouldn't kick off its own fetch.
+    const fetchCellIds = useDebounce(visibleCellIds, 350);
     useEffect(() => {
-        if (visibleCellIds.length > 0) void SalesStore.getState().loadBlocks(visibleCellIds);
-    }, [visibleCellIds]);
+        if (fetchCellIds.length > 0) void SalesStore.getState().loadBlocks(fetchCellIds);
+    }, [fetchCellIds]);
 
     useEffect(() => {
         const overlay = overlayRef.current;

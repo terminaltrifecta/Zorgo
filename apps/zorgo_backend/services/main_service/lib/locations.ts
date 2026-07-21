@@ -1,3 +1,5 @@
+import { latLngToCell } from "h3-js";
+import { H3_RESOLUTION } from "@zorgo/universal";
 import type { Franchise } from "@zorgo/universal";
 import { supabase } from "./clients";
 import { cached } from "./cache";
@@ -25,5 +27,18 @@ export function fetchLocation(locationId: number): Promise<{ stripe_account_id: 
 			.single();
 		if (error) throw error;
 		return data;
+	});
+}
+
+// No locations.block_id column — resolved via latLngToCell here instead.
+export function fetchAllLocationBlocks() {
+	return cached("locations:blocks", LOCATION_TTL, async () => {
+		const { data, error } = await supabase
+			.from("locations")
+			.select("location_id, name, address, lat, lng, franchise_id, franchises(name)")
+			.not("lat", "is", null)
+			.not("lng", "is", null);
+		if (error) throw error;
+		return (data ?? []).map((loc) => ({ ...loc, block_id: latLngToCell(loc.lat as number, loc.lng as number, H3_RESOLUTION) }));
 	});
 }

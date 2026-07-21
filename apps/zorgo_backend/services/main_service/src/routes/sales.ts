@@ -11,27 +11,20 @@ import {
 	type Lead,
 	type SalesBlock,
 } from "@zorgo/universal";
+import { leadPatchSchema } from "@zorgo/universal/schemas/salesSchemas";
 import { classifyCandidate } from "@zorgo/backend/sales/filterCriteria";
 import { fetchNearbyRestaurants } from "@zorgo/backend/maps/googlePlaces";
 import { supabase } from "../../lib/clients";
 import { paginate } from "../../lib/pagination";
+import { fetchAllLocationBlocks } from "../../lib/locations";
 import { enqueueEligibilityResearch } from "../sales/producer";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
-// No locations.block_id column — resolved via latLngToCell at read time instead.
 async function resolveLocationBlocks(idSet: Set<string>) {
-	const { data, error } = await supabase
-		.from("locations")
-		.select("location_id, name, address, lat, lng, franchise_id, franchises(name)")
-		.not("lat", "is", null)
-		.not("lng", "is", null);
-	if (error) throw new Error(error.message);
-
-	return (data ?? [])
-		.map((loc) => ({ ...loc, block_id: latLngToCell(loc.lat as number, loc.lng as number, H3_RESOLUTION) }))
-		.filter((loc) => idSet.has(loc.block_id));
+	const all = await fetchAllLocationBlocks();
+	return all.filter((loc) => idSet.has(loc.block_id));
 }
 
 // ---------------------------------------------------------------------------
@@ -124,11 +117,7 @@ app.patch("/leads/:id", async (c) => {
 	const id = c.req.param("id");
 	const body = await c.req.json();
 
-	const patchSchema = z.object({
-		pipeline_stage: z.enum(["new", "contacted", "demoing", "won", "lost"]).optional(),
-		assigned_rep: z.string().uuid().nullable().optional(),
-	});
-	const parsed = patchSchema.safeParse(body);
+	const parsed = leadPatchSchema.safeParse(body);
 	if (!parsed.success) return c.json({ error: "Invalid body" }, 400);
 
 	const { data, error } = await supabase
@@ -140,6 +129,24 @@ app.patch("/leads/:id", async (c) => {
 
 	if (error) return c.json({ error: error.message }, 500);
 	return c.json(data);
+});
+
+app.patch("/leads", async (c) => {
+	const auth = c.get("auth");
+	if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
+
+	const body = await c.req.json().catch(() => ({}));
+	const parsed = z.object({ ids: z.array(z.string().uuid()).min(1), patch: leadPatchSchema }).safeParse(body);
+	if (!parsed.success) return c.json({ error: "Invalid body" }, 400);
+
+	const { data, error } = await supabase
+		.from("leads")
+		.update(parsed.data.patch)
+		.in("id", parsed.data.ids)
+		.select("*");
+
+	if (error) return c.json({ error: error.message }, 500);
+	return c.json({ rows: data });
 });
 
 app.delete("/leads", async (c) => {
@@ -194,13 +201,12 @@ app.get("/blocks", async (c) => {
 
 	for (const location of locations) bump(acquisitionCounts, location.block_id);
 
-	// A block is worth returning if it has a committed row OR any lead/location
-	// signal — an acquired-via-location or ad-hoc-researched block has no
-	// sales_blocks row yet but still needs to color on the map.
+	// Always return a row for every requested id, even unscanned/empty ones —
+	// the client caches on "did we ever fetch this id", so a silently omitted
+	// id would look "not yet fetched" forever and get refetched every pan.
 	const blockById = new Map((blocksRes.data ?? []).map((row) => [row.id as string, row as SalesBlock]));
-	const emitIds = new Set<string>([...blockById.keys(), ...opportunityCounts.keys(), ...acquisitionCounts.keys()]);
 
-	const rows: SalesBlock[] = [...emitIds].map((id) => {
+	const rows: SalesBlock[] = ids.map((id) => {
 		const existing = blockById.get(id);
 		return {
 			id,

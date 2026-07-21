@@ -8,8 +8,12 @@ export type Action<T> = {
   key: string
   icon: React.ElementType
   label: string
-  handler: (rows: T[]) => void
+  handler?: (rows: T[]) => void
   allowBulk?: boolean
+  // When set, the bulk bar renders this instead of the default icon+label
+  // button — for actions that need a control (e.g. a field-edit dropdown)
+  // rather than firing immediately on click.
+  render?: (rows: T[]) => React.ReactNode
 }
 
 export type ServerPagination = {

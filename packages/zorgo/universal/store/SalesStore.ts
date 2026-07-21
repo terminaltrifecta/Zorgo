@@ -40,6 +40,7 @@ interface SalesState {
 
 	queueResearch: (place_id: string, name: string, address: string, lat?: number | null, lng?: number | null) => Promise<string>;
 	updateLead: (id: string, patch: Partial<Lead>) => Promise<void>;
+	bulkUpdateLeads: (ids: string[], patch: Partial<Lead>) => Promise<void>;
 	deleteLeads: (ids: string[]) => Promise<void>;
 	initialize: (page?: number) => Promise<void>;
 	findByPlaceId: (place_id: string) => Lead | undefined;
@@ -142,6 +143,28 @@ const SalesStore = create<SalesState>()(
 				}
 			},
 
+			bulkUpdateLeads: async (ids, patch) => {
+				const prev: Record<string, Lead> = {};
+				set((state) => {
+					for (const id of ids) {
+						if (state.leads[id]) {
+							prev[id] = state.leads[id];
+							Object.assign(state.leads[id], patch);
+						}
+					}
+				});
+
+				try {
+					const res = await apiFetch("/sales/leads", {
+						method: "PATCH",
+						body: JSON.stringify({ ids, patch }),
+					});
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				} catch {
+					set((state) => { Object.assign(state.leads, prev); });
+				}
+			},
+
 			subscribeUser: (userId) => {
 				if (realtimeChannel) supabase.removeChannel(realtimeChannel);
 
@@ -233,9 +256,12 @@ const SalesStore = create<SalesState>()(
 				Object.values(get().leads).find((l) => l.place_id === place_id),
 
 			loadBlocks: async (cellIds) => {
-				if (cellIds.length === 0) return;
+				// The backend returns a row for every requested id (even empty ones),
+				// so presence in `blocks` reliably means "already fetched" — skip those.
+				const unfetched = cellIds.filter((id) => !(id in get().blocks));
+				if (unfetched.length === 0) return;
 				try {
-					const res = await apiFetch(`/sales/blocks?ids=${cellIds.join(",")}`);
+					const res = await apiFetch(`/sales/blocks?ids=${unfetched.join(",")}`);
 					if (!res.ok) throw new Error(`HTTP ${res.status}`);
 					const { rows } = await res.json();
 					set((state) => {

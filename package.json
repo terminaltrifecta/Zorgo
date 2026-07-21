@@ -32,7 +32,7 @@
 		"backend:dev:workers": "cd apps/zorgo_backend/services/background_workers && pnpm run dev",
 		"agent:dev": "cd apps/zorgo_backend/services/agent_service && pnpm run dev",
 		"agent:build": "cd apps/zorgo_backend/services/agent_service && pnpm run build",
-		"publish:zorgo": "cd packages/zorgo && pnpm run build && node ../../scripts/publish-package.mjs .",
+		"publish:zorgo": "cd packages/zorgo && pnpm run build:publish && node ../../scripts/publish-package.mjs .",
 		"publish:website-core": "cd packages/website-core && pnpm run build && node ../../scripts/publish-package.mjs .",
 		"publish:typescript-config": "node scripts/publish-package.mjs packages/config/typescript-config",
 		"publish:eslint-config": "node scripts/publish-package.mjs packages/config/eslint-config",

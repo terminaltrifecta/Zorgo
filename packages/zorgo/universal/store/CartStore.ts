@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { Order, OrderItem, Customer, Promotion } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { immer } from "zustand/middleware/immer";
@@ -111,7 +111,7 @@ interface CartState {
 	overrideOrderPromotion: (promo: Promotion | null) => void;
 }
 
-const useCartStore = create<CartState>()(
+const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 	persist(
 		devtools(
 			immer((set, get) => ({

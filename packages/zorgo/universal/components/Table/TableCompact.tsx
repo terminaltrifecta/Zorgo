@@ -45,7 +45,7 @@ export function TableCompact<T>({ rows, onRowClick, actions }: TableCompactProps
                     aria-label={action.label}
                     onClick={(e) => {
                       e.stopPropagation()
-                      action.handler([row.original])
+                      action.handler?.([row.original])
                     }}
                     className="p-1 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors"
                   >

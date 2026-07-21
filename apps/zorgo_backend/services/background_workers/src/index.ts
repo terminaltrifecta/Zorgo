@@ -118,6 +118,13 @@ function shutdown(signal: string) {
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
+process.on("uncaughtException", (err) => {
+	console.error("[BACKGROUND_WORKERS] Uncaught exception:", err);
+});
+process.on("unhandledRejection", (reason) => {
+	console.error("[BACKGROUND_WORKERS] Unhandled rejection:", reason);
+});
+
 main().catch((err) => {
 	console.error("[BACKGROUND_WORKERS] Fatal startup error:", err);
 	process.exit(1);

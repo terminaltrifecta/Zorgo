@@ -3,8 +3,7 @@
 export * from "@zorgo/universal/components/Form"
 
 // website-core-only fields/composites — these stay here because they depend on
-// website-core internals (CheckoutTone styling, Google Maps, website-core hooks).
-export { default as LocationField } from "./fields/Location"
+// website-core internals.
 export { default as PromoCode } from "./composites/PromoCode"
 export { default as CartSubmitButton } from "./composites/CartSubmitButton"
 export { default as CartOrderSummary } from "./components/CartOrderSummary"

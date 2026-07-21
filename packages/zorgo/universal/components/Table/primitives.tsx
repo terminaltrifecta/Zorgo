@@ -127,9 +127,13 @@ interface BulkBarProps {
 }
 
 export function BulkBar({ count, onClear, children }: BulkBarProps) {
-  if (count === 0) return null
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-white/10 bg-neutral-900 px-4 py-3 shadow-2xl">
+    <div
+      className={twMerge(
+        "fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-white/10 bg-neutral-900 px-4 py-3 shadow-2xl transition-all duration-200",
+        count > 0 ? "opacity-100 translate-y-0" : "opacity-0 pointer-events-none translate-y-2",
+      )}
+    >
       <span className="text-sm text-white/60 mr-2">{count} selected</span>
       {children}
       <button

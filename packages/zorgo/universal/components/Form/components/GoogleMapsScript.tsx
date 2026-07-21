@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { loadGoogleMapsScript } from "@zorgo";
+import { loadGoogleMapsScript } from "../../../lib/maps/googlePlaces";
 
 export default function GoogleMapsScript() {
 	useEffect(() => {

@@ -41,10 +41,9 @@ export default function ZorgoProviderClient({
   useEffect(() => {
     enableCartPersistence(); // persist cart for only web orders so page change doesnt clear
     CartStore.getState().setOnBestPromoChange((promo) => setPendingPromo(promo));
-    CartStore.setState((state) => {
-      state.workingOrder.method_id = 2;
-      state.workingOrder.type_id = 2;
-    });
+    CartStore.setState((state) => ({
+      workingOrder: { ...state.workingOrder, method_id: 2, type_id: 2 },
+    }));
   }, []);
 
   useEffect(() => {

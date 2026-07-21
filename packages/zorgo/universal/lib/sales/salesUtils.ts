@@ -44,47 +44,60 @@ export type ConfidenceClaim = z.infer<typeof ConfidenceClaimSchema>;
 // gestalt score clusters tightly and doesn't discriminate between leads.
 export const EligibilityFactorSchema = z.object({
 	rating: z.number().int().min(1).max(5).describe(
-		"1 = worst case for this factor, 5 = best case. Higher always means easier to convert. Be discriminating and use the full range — do not default to the middle. Rate 1 when you have no supporting evidence."
+		"1 = worst case for this factor, 5 = best case. Higher always means easier to convert. Be discriminating and use the full range — do not default to the middle. Rate only from positive evidence; if you found no real evidence either way, set `unconfirmed: true` instead of rating 1."
 	),
 	evidence: z.string().describe(
-		"1-2 sentences citing the specific fact(s) justifying this rating — quote a review or name a source. No concrete evidence means rate it low."
+		"1-2 sentences citing the specific fact(s) justifying this rating — quote a review or name a source. If you have no evidence either way, set unconfirmed rather than rating low."
+	),
+	unconfirmed: z.boolean().optional().describe(
+		"Set true when research surfaced no real evidence either way for this factor. Unconfirmed factors are dropped from the score rather than counted as worst-case, so never rate 1 just because you couldn't find anything — reserve rating 1 for evidence that the factor is genuinely bad for us."
 	),
 });
 export type EligibilityFactor = z.infer<typeof EligibilityFactorSchema>;
 
-// Single source of truth for factor keys, display labels, and weights. Weights
-// sum to 100. Drives both computeScore and the UI breakdown.
+// Single source of truth for factor keys, display labels, weights, and the
+// rubric text. `description` drives both the research prompt and the extraction
+// schema — do not restate these rubrics anywhere else. Weights sum to 100.
 export const ELIGIBILITY_FACTORS = [
-	{ key: "decision_maker",      label: "Decision-Maker Access & Rapport", weight: 25 },
-	{ key: "switching_incentive", label: "Switching Incentive",             weight: 20 },
-	{ key: "operational_pain",    label: "Operational Pain",                weight: 20 },
-	{ key: "digital_gap",         label: "Digital Gap",                     weight: 15 },
-	{ key: "business_fit",        label: "Business-Size Fit",               weight: 10 },
-	{ key: "contract_freedom",    label: "Contract Freedom",                weight: 10 },
+	{
+		key: "decision_maker", label: "Decision-Maker Access & Rapport", weight: 25,
+		description:
+			"Can we reach the real decision-maker AND build genuine rapport? Research owner name(s), on-site vs absentee/corporate, reachability, tenure, family involvement, other locations owned, and any rapport angle — shared background, cultural common ground, founder story, community ties. A name, cuisine, or neighborhood is a fair basis to infer a likely rapport angle worth trying at the door. 5 = owner-operated, on-site, reachable, with a real rapport angle; 1 = absentee/corporate, gatekept, no angle.",
+	},
+	{
+		key: "switching_incentive", label: "Switching Incentive", weight: 20,
+		description:
+			"How much money/pain does moving to Zorgo save? Find the current POS/online-ordering/website provider, contract terms, delivery integrations (DoorDash/Uber Eats/Grubhub), and estimate current monthly cost vs Zorgo's 2%-no-fee model. 5 = expensive locked-in provider with large quantifiable savings; 1 = already cheap or no clear savings.",
+	},
+	{
+		key: "operational_pain", label: "Operational Pain", weight: 20,
+		description:
+			"Review-evidenced problems Zorgo fixes — quote reviews describing slow service, order errors, broken checkout/payments, or missing online ordering. 5 = severe, repeated, recent; 1 = none found.",
+	},
+	{
+		key: "digital_gap", label: "Digital Gap", weight: 15,
+		description:
+			"State of online ordering, website, and kiosk/self-serve that Zorgo directly fills. 5 = major visible gap Zorgo closes; 1 = already strong digital setup.",
+	},
+	{
+		key: "business_fit", label: "Business-Size Fit", weight: 10,
+		description:
+			"Is this an independent we can win, or a big corporate chain we can't? Small is never a problem — a tiny single location is fine, we take whatever we can get. The only thing that scores low is a large corporate chain: decisions made at a distant HQ, not on-site, which makes them effectively impossible for us to win over. Note single vs multi-location (count if known), rough revenue as a proxy (marked unconfirmed), cuisine + service category, catering. 5 = independent, locally run, decides on-site (any size); 1 = big corporate chain, decision made at HQ — realistically unwinnable.",
+	},
+	{
+		key: "contract_freedom", label: "Contract Freedom", weight: 10,
+		description:
+			"Freedom from existing lock-in — contract length and hardware ownership. 5 = month-to-month or no contract; 1 = mid/long-term contract or expensive owned hardware.",
+	},
 ] as const;
 export type EligibilityFactorKey = (typeof ELIGIBILITY_FACTORS)[number]["key"];
 
-export const EligibilityFactorsSchema = z.object({
-	decision_maker: EligibilityFactorSchema.describe(
-		"DECISION-MAKER ACCESS & RAPPORT: can we reach the real decision-maker, AND how well can our team personally connect with and win them over? 5 = owner-operated, on-site, reachable, and highly relatable to us (shared background, founder-to-founder, cultural common ground we can authentically lean into); 1 = absentee/corporate, gatekept, or someone we'd struggle to build rapport with."
-	),
-	switching_incentive: EligibilityFactorSchema.describe(
-		"SWITCHING INCENTIVE: how much money/pain does moving to Zorgo save? 5 = expensive locked-in provider with large quantifiable savings; 1 = already cheap or no clear savings."
-	),
-	operational_pain: EligibilityFactorSchema.describe(
-		"OPERATIONAL PAIN: review-evidenced problems Zorgo fixes (slow service, order errors, broken checkout, payment issues). 5 = severe, repeated, recent; 1 = none found."
-	),
-	digital_gap: EligibilityFactorSchema.describe(
-		"DIGITAL GAP: missing or weak online ordering, website, or kiosk that Zorgo directly fills. 5 = major visible gap; 1 = already strong digital setup."
-	),
-	business_fit: EligibilityFactorSchema.describe(
-		"BUSINESS-SIZE FIT: is revenue/scale in our sweet spot? 5 = single or few locations with healthy volume that can afford Zorgo and decide quickly; 1 = too tiny to afford or too large/corporate."
-	),
-	contract_freedom: EligibilityFactorSchema.describe(
-		"CONTRACT FREEDOM: freedom from existing lock-in. 5 = month-to-month or no contract; 1 = mid long-term contract or expensive owned hardware."
-	),
-}).describe(
-	"Objective 1–5 ratings for each conversion factor, each with evidence. The final 0–100 score is computed from these — do NOT output an overall score."
+export const EligibilityFactorsSchema = z.object(
+	Object.fromEntries(
+		ELIGIBILITY_FACTORS.map((f) => [f.key, EligibilityFactorSchema.describe(f.description)]),
+	) as Record<EligibilityFactorKey, typeof EligibilityFactorSchema>,
+).describe(
+	"Objective 1–5 ratings for each conversion factor, each with evidence. The final 0–100 score is computed from these — do NOT output an overall score.",
 );
 export type EligibilityFactors = z.infer<typeof EligibilityFactorsSchema>;
 
@@ -171,7 +184,7 @@ export const FranchiseEligibilitySchema = z.object({
 			"Best person to ask for at the door (owner or manager name)."
 		),
 		cultural_notes: z.array(BaseTipSchema).max(2).optional().describe(
-			"Up to 2 rapport notes tied to the owner's background, ONLY if directly evidenced (e.g. a stated country of origin, a language used on their own site/socials, family-run so address both spouses). Never guess ethnicity or personality from a name or photo alone."
+			"Up to 2 rapport notes tied to the owner's likely background — a name, cuisine, neighborhood, a language used on their site/socials, or a stated origin are all fair signals for a rapport angle worth trying at the door (family-run → address both spouses)."
 		),
 	}).optional().describe("How to approach this restaurant in person."),
 
@@ -191,16 +204,21 @@ export type FranchiseEligibility = z.infer<typeof FranchiseEligibilitySchema> & 
 };
 
 // ─── Score computation ────────────────────────────────────────────────────────
-// Deterministic weighted blend of the factor ratings → 0–100. Each rating (1–5)
-// is normalized to 0–1 ((rating−1)/4) so a factor at its worst contributes 0 and
-// at its best contributes its full weight. Weights sum to 100, so the result is
-// already on a 0–100 scale.
+// Deterministic weighted blend of the CONFIRMED factor ratings → 0–100. Each
+// rating (1–5) is normalized to 0–1 ((rating−1)/4) so a factor at its worst
+// contributes 0 and at its best its full weight. Unconfirmed factors are dropped
+// and the weights renormalized over what's left, so "we couldn't find evidence"
+// no longer scores like "confirmed worst case" and drags the whole lead down.
+// All factors unconfirmed → 0 (nothing known).
 export function computeScore(factors: EligibilityFactors): number {
-	const total = ELIGIBILITY_FACTORS.reduce(
-		(sum, f) => sum + ((factors[f.key].rating - 1) / 4) * f.weight,
-		0,
-	);
-	return Math.round(total);
+	let earned = 0;
+	let weight = 0;
+	for (const f of ELIGIBILITY_FACTORS) {
+		if (factors[f.key].unconfirmed) continue;
+		earned += ((factors[f.key].rating - 1) / 4) * f.weight;
+		weight += f.weight;
+	}
+	return weight === 0 ? 0 : Math.round((earned / weight) * 100);
 }
 
 // ─── Lead lifecycle ───────────────────────────────────────────────────────────
@@ -331,6 +349,8 @@ export function toDisplaySections(eligibility: FranchiseEligibility): DisplaySec
 	if (eligibility.factors) {
 		const items: BaseTip[] = ELIGIBILITY_FACTORS.map((f) => {
 			const factor = eligibility.factors[f.key];
+			if (factor.unconfirmed)
+				return { title: `${f.label} (unconfirmed)`, body: factor.evidence, value: null };
 			return {
 				title: `${f.label} (${factor.rating}/5)`,
 				body: factor.evidence,

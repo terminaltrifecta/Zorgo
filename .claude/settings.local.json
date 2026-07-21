@@ -71,7 +71,9 @@
       "Bash(npm view *)",
       "mcp__upstash__redis_database_get_details",
       "mcp__upstash__redis_database_get_statistics",
-      "Bash(awk '$1<=20')"
+      "Bash(awk '$1<=20')",
+      "mcp__claude_ai_Supabase__list_tables",
+      "Bash(GIT_EDITOR=true git cherry-pick --continue)"
     ],
     "deny": []
   },
