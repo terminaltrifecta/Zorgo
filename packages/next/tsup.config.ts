@@ -62,7 +62,10 @@ export default defineConfig([
 		// @zorgo code so consumers get one self-contained file.
 		entry: { index: "src/index.ts" },
 		format: ["cjs", "esm"],
-		dts: true,
+		// resolve: inline @zorgo/universal declarations into the .d.ts. Without it
+		// tsup leaves them as `export * from "@zorgo/universal/..."`, which consumers
+		// can't resolve (that package is never published), breaking every re-exported hook/type.
+		dts: { resolve: [/^@zorgo\//] },
 		noExternal: ["@zorgo"],
 		// Marks the bundle as a client component. Merging files drops the per-file
 		// "use client" lines, so we add one back. (The publish build re-adds it
@@ -83,7 +86,7 @@ export default defineConfig([
 		// stores/logic out of it.
 		entry: { components: "src/components/index.ts" },
 		format: ["cjs", "esm"],
-		dts: true,
+		dts: { resolve: [/^@zorgo\//] },
 		banner: { js: '"use client";' },
 		external: ["react", "react-dom", "next", "zustand", "lucide-react", "@stripe/react-stripe-js"],
 		sourcemap: true,
@@ -96,7 +99,7 @@ export default defineConfig([
 		// (generateStaticParams, sitemap).
 		entry: { slugs: "src/slugs.ts" },
 		format: ["cjs", "esm"],
-		dts: true,
+		dts: { resolve: [/^@zorgo\//] },
 		noExternal: ["@zorgo"],
 		sourcemap: true,
 		esbuildPlugins: [sharedAliasPlugin],
@@ -107,7 +110,7 @@ export default defineConfig([
 		// and Server Components alike.
 		entry: { seo: "src/seo.ts" },
 		format: ["cjs", "esm"],
-		dts: true,
+		dts: { resolve: [/^@zorgo\//] },
 		noExternal: ["@zorgo"],
 		sourcemap: true,
 		esbuildPlugins: [sharedAliasPlugin],
@@ -120,7 +123,7 @@ export default defineConfig([
 		// external rather than duplicating zod into this bundle.
 		entry: { server: "src/server.ts" },
 		format: ["cjs", "esm"],
-		dts: true,
+		dts: { resolve: [/^@zorgo\//] },
 		noExternal: ["@zorgo"],
 		external: ["react", "react-dom", "next", "@next/env", "zod"],
 		sourcemap: true,
@@ -133,7 +136,7 @@ export default defineConfig([
 		entry: { cli: "src/cli.ts" },
 		format: ["cjs", "esm"],
 		banner: { js: "#!/usr/bin/env node" },
-		dts: true,
+		dts: { resolve: [/^@zorgo\//] },
 		noExternal: ["@zorgo"],
 		external: ["react", "react-dom", "next"],
 		sourcemap: true,

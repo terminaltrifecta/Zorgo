@@ -1,5 +1,17 @@
 # @zorgo/next
 
+## 1.1.1
+
+### Patch Changes
+
+- include cloudflare commands for prebuild as part of scaffolding
+
+## 1.1.0
+
+### Minor Changes
+
+- incorporated prebuild script into updatable file, fixed some package building bugs
+
 ## 1.0.0
 
 ### Major Changes
