@@ -8,8 +8,10 @@ import { Header, Footer, ModalHost } from "./components";
 import { CookieConsent } from "@zorgo/next/components";
 import { restaurantJsonLd } from "../lib/generated/jsonld";
 export const metadata: Metadata = {
-	// resolves relative URLs (canonicals, the auto-injected opengraph-image) to absolute
-	metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+	// resolves relative URLs (canonicals, the auto-injected opengraph-image) to absolute.
+	// || (not ??) so an empty NEXT_PUBLIC_SITE_URL — a site piloted before its URL is
+	// set — falls back too; new URL("") throws and would break the build/deploy.
+	metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
 	title: {
 		default: ${JSON.stringify(opts.projectName)},
 		template: ${JSON.stringify(`%s | ${opts.projectName}`)},

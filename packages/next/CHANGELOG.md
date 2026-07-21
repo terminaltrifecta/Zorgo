@@ -1,5 +1,11 @@
 # @zorgo/next
 
+## 1.1.2
+
+### Patch Changes
+
+- fix how environment variables are stored
+
 ## 1.1.1
 
 ### Patch Changes
