@@ -1,7 +1,6 @@
 "use client";
 
-import { valueToColor } from "@zorgo/universal/utils/misc";
-import { scoreToLabel } from "@zorgo";
+import { scoreToLabel, valueToColor } from "@zorgo";
 
 export function ScoreCircle({ score }: { score: number }) {
     const color = valueToColor(score);
