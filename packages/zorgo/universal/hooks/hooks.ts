@@ -4,7 +4,6 @@ import type { StripeElementsOptions } from "@stripe/stripe-js";
 import {
 	CartStore,
 	LocationStore,
-	LogStore,
 	MenuStore,
 	PaymentStore,
 	PromotionStore,
@@ -44,7 +43,9 @@ import {
 } from "../interfaces";
 export { Platforms };
 
-import { parseUtmParams, getOrCreateSessionId, flushWithKeepalive } from "../utils/trackingUtils";
+import { parseUtmParams, getOrCreateSessionId } from "../utils/trackingUtils";
+import { createLog, type EventRow } from "../log";
+import { website } from "../log/events";
 
 /*
 TODO LIST:
@@ -847,6 +848,19 @@ export function useRecommendations() {
 
 let trackingOwner: symbol | null = null;
 
+// Lazily-created logging-v2 logger for restaurant sites. Context lives in a
+// module-level object so getContext always sees the latest session identifiers.
+let siteLog: ReturnType<typeof createLog> | null = null;
+let siteLogCtx: Partial<EventRow> = {};
+function getSiteLog() {
+	if (!siteLog)
+		siteLog = createLog({
+			source: "restaurant_site",
+			getContext: () => siteLogCtx,
+		});
+	return siteLog;
+}
+
 /**
  * Session lifecycle, page views with duration, UTM/referrer capture, and
  * queue management. Safe to mount multiple times — only the first mounted
@@ -913,27 +927,18 @@ function useTracking() {
 		// determine if this is necessary
 		const franchiseId = config.franchiseId ?? locationStoreFranchiseId;
 
-		// set signature
-		LogStore.getState().setSignature({
-			project_id: Platforms.Website,
-			anonymous_id: anonymousId || undefined,
+		siteLogCtx = {
 			session_id: sessionId,
-			franchise_id: franchiseId ? String(franchiseId) : undefined,
-			location_id: config.locationId,
-		});
-
-		LogStore.getState().setMetadata({
-			user_agent:
-				typeof navigator !== "undefined" ? navigator.userAgent : undefined,
-			referrer,
-		});
-
-		const cleanup = LogStore.getState().initialize();
+			anonymous_id: anonymousId || null,
+			franchise_id: franchiseId != null ? Number(franchiseId) : null,
+			location_id: config.locationId != null ? Number(config.locationId) : null,
+		};
+		const log = getSiteLog();
 
 		if (!sessionTrackedRef.current) {
 			sessionTrackedRef.current = true;
 			sessionEndedRef.current = false;
-			LogStore.getState().track("session_start", {
+			log.info(website.session_started, {
 				landing_page: pathname,
 				referrer,
 				utm: utmRef.current,
@@ -947,18 +952,19 @@ function useTracking() {
 			sessionEndedRef.current = true;
 
 			if (prevPathRef.current) {
-				LogStore.getState().track("page_exit", {
+				log.info(website.page_exited, {
 					path: prevPathRef.current,
 					duration_ms: Date.now() - pageEnteredAtRef.current,
 				});
 			}
 
-			LogStore.getState().track("session_end", {
+			// ponytail: events POST immediately (no queue), so the unload path has no
+			// keepalive flush; the final events can be lost on hard close. Add a
+			// keepalive sink to createLog if that loss ever matters.
+			log.info(website.session_ended, {
 				duration_ms: Date.now() - sessionStartRef.current,
 				pages_visited: pagesVisitedRef.current,
 			});
-
-			flushWithKeepalive();
 		};
 
 		const onVisibilityChange = () => {
@@ -971,7 +977,6 @@ function useTracking() {
 		return () => {
 			window.removeEventListener("beforeunload", handleEnd);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
-			cleanup();
 		};
 	}, [isOwner, consentGiven, anonymousId, locationStoreFranchiseId]);
 
@@ -980,7 +985,7 @@ function useTracking() {
 		if (!isOwner || !consentGiven || !sessionTrackedRef.current) return;
 
 		if (prevPathRef.current && prevPathRef.current !== pathname) {
-			LogStore.getState().track("page_exit", {
+			getSiteLog().info(website.page_exited, {
 				path: prevPathRef.current,
 				duration_ms: Date.now() - pageEnteredAtRef.current,
 			});
@@ -988,7 +993,7 @@ function useTracking() {
 
 		if (prevPathRef.current !== pathname) {
 			const isFirst = prevPathRef.current === null;
-			LogStore.getState().track("page_view", {
+			getSiteLog().info(website.page_viewed, {
 				path: pathname,
 				referrer:
 					typeof document !== "undefined"
