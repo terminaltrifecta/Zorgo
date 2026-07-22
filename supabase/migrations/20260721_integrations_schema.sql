@@ -48,13 +48,8 @@ create index if not exists integration_orders_external_idx
   on integration_orders (provider, external_order_id);
 
 -- ── RLS ───────────────────────────────────────────────────────────────────────
--- connections hold secrets and integration_orders is a backend sync table:
--- both stay backend-only (service role bypasses RLS; no user policy = no user
--- access). location_integrations carries no secrets, so dashboard tokens may
--- read their own locations' rows; writes go through the backend.
+-- All three tables are backend-only: the service role bypasses RLS, and with no
+-- user policy there is no user access. The dashboard reads through the backend.
 alter table integration_connections enable row level security;
 alter table integration_orders      enable row level security;
 alter table location_integrations   enable row level security;
-
-create policy location_integrations_read on location_integrations
-  for select using (location_id = any (jwt_location_ids()));

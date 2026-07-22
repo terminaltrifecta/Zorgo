@@ -17,6 +17,7 @@ import { fetchOrder } from "../../lib/orders";
 import { paginate } from "../../lib/pagination";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
+import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
 import {
 	calculateOrderTotal,
 	getAmountAlreadyPaid,
@@ -408,14 +409,15 @@ app.post("/:orderId/void", async (c) => {
 	if (!auth.locationIds.includes(existingOrder.location_id)) {
 		return c.json({ error: "Unauthorized to void this order" }, 403);
 	}
-	if (existingOrder.order_status === 4) return c.json({ error: "Order is already cancelled" }, 400);
+	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED)
+		return c.json({ error: "Order is already cancelled" }, 400);
 
 	const settledCharges = getSettledCharges(existingOrder);
 	if (settledCharges.length > 0) {
 		return c.json({ error: "Cannot void an order with settled payments. Issue a refund first." }, 400);
 	}
 
-	await supabase.from("orders").update({ order_status: 4 }).eq("order_id", orderId).throwOnError();
+	await voidOrder(orderId);
 
 	return c.json({ success: true });
 });
@@ -433,24 +435,11 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 
-	const { KITCHEN_DONE, COMPLETED, CANCELLED } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
-	const currentStatus = existingOrder.order_status;
-
-	if (currentStatus === KITCHEN_DONE || currentStatus === COMPLETED) {
-		return c.json({ ok: true, status: currentStatus });
+	const result = await markKitchenDone(orderId);
+	if (!result.ok) {
+		return c.json({ ok: false, status: result.status, error: "stale_device_state" }, 409);
 	}
-
-	if (currentStatus === CANCELLED) {
-		return c.json({ ok: false, status: currentStatus, error: "stale_device_state" }, 409);
-	}
-
-	await supabase
-		.from("orders")
-		.update({ order_status: KITCHEN_DONE })
-		.eq("order_id", orderId)
-		.throwOnError();
-
-	return c.json({ ok: true, previousStatus: currentStatus, status: KITCHEN_DONE });
+	return c.json(result);
 });
 
 app.post("/:orderId/confirm", async (c) => {

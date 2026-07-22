@@ -20,7 +20,7 @@ export default function IntegrationsPage() {
         if (!user || !franchiseId) return;
         apiFetch(`/integrations/square/status?franchiseId=${franchiseId}`)
             .then((r) => (r.ok ? r.json() : null))
-            .then((s) => setConnected(s?.connected ?? null))
+            .then((s) => setConnected(s ? s.connection != null : null))
             .catch(() => setConnected(null));
     }, [user, franchiseId]);
 

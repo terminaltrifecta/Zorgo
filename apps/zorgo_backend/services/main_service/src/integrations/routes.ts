@@ -2,38 +2,27 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { generateToken, consumeToken } from "@zorgo/backend/tokenUtils";
+import { encryptSecret } from "@zorgo/backend/integrations/crypto";
+import { buildAuthorizeUrl, exchangeCode, listLocations } from "@zorgo/backend/integrations/square";
+import { activeAccessToken } from "@zorgo/backend/integrations/connection";
 import { supabase, redis } from "../../lib/clients";
-import { encryptSecret, decryptSecret } from "./crypto";
-import { buildAuthorizeUrl, exchangeCode, refreshAccessToken, listLocations } from "./square";
 import type { AppEnv, AppContext } from "../middleware/auth";
-import type { IntegrationStatus } from "@zorgo/universal";
 import { log } from "../server";
 
 const OAUTH_PURPOSE = "square_oauth";
 const STATE_TTL_SECONDS = 600;
-const REFRESH_BUFFER_MS = 5 * 60 * 1000;
 
-// Returns a usable access token, refreshing + persisting if it's near expiry.
-async function activeAccessToken(connection: {
-	id: number;
-	access_token: string;
-	refresh_token: string;
-	token_expires_at: string | null;
-}): Promise<string> {
-	const expiresAt = connection.token_expires_at ? new Date(connection.token_expires_at).getTime() : 0;
-	if (expiresAt - Date.now() > REFRESH_BUFFER_MS) return decryptSecret(connection.access_token);
+// client-safe connection columns — access/refresh tokens deliberately excluded
+const CONNECTION_COLUMNS =
+	"id, franchise_id, provider, external_merchant_id, token_expires_at, created_at, updated_at";
 
-	const t = await refreshAccessToken(decryptSecret(connection.refresh_token));
-	await supabase
-		.from("integration_connections")
-		.update({
-			access_token: encryptSecret(t.accessToken),
-			refresh_token: encryptSecret(t.refreshToken),
-			token_expires_at: t.expiresAt,
-			updated_at: new Date().toISOString(),
-		})
-		.eq("id", connection.id);
-	return t.accessToken;
+// A franchise owner may manage their own; a rep (portalRole) may manage any.
+function assertFranchise(c: AppContext, franchiseId: number) {
+	const auth = c.get("auth");
+	if (!auth) return c.json({ error: "Unauthorized" }, 401);
+	if (!auth.portalRole && !auth.franchiseIds.includes(franchiseId))
+		return c.json({ error: "Forbidden" }, 403);
+	return null;
 }
 
 // ── Public: Square redirects the browser here with no JWT; trust is the state token ──
@@ -70,17 +59,8 @@ integrationsPublic.get("/square/oauth/callback", async (c) => {
 	}
 });
 
-// ── Authed: connect init, status, mapping, disconnect ──
+// ── Authed: connect init, status, remote locations, mapping, disconnect ──
 export const integrations = new Hono<AppEnv>();
-
-// A franchise owner may manage their own; a rep (portalRole) may manage any.
-function assertFranchise(c: AppContext, franchiseId: number) {
-	const auth = c.get("auth");
-	if (!auth) return c.json({ error: "Unauthorized" }, 401);
-	if (!auth.portalRole && !auth.franchiseIds.includes(franchiseId))
-		return c.json({ error: "Forbidden" }, 403);
-	return null;
-}
 
 integrations.get(
 	"/square/connect",
@@ -94,6 +74,8 @@ integrations.get(
 	},
 );
 
+// Connection + mappings straight from the DB — no live Square call, so an
+// expired token can't break this view. Remote locations load separately.
 integrations.get(
 	"/square/status",
 	zValidator("query", z.object({ franchiseId: z.coerce.number() })),
@@ -102,38 +84,43 @@ integrations.get(
 		const denied = assertFranchise(c, franchiseId);
 		if (denied) return denied;
 
-		const { data: locations } = await supabase
-			.from("locations")
-			.select("location_id, name")
-			.eq("franchise_id", franchiseId);
-
 		const { data: connection } = await supabase
 			.from("integration_connections")
-			.select("*")
+			.select(CONNECTION_COLUMNS)
 			.eq("franchise_id", franchiseId)
 			.eq("provider", "square")
 			.maybeSingle();
 
-		if (!connection) {
-			const body: IntegrationStatus = { provider: "square", connected: false, locations: locations ?? [] };
-			return c.json(body);
-		}
+		if (!connection) return c.json({ connection: null, mappings: [] });
 
-		const externalLocations = await listLocations(await activeAccessToken(connection));
 		const { data: mappings } = await supabase
 			.from("location_integrations")
-			.select("location_id, external_location_id, enabled")
+			.select("*")
 			.eq("connection_id", connection.id);
 
-		const body: IntegrationStatus = {
-			provider: "square",
-			connected: true,
-			externalAccountId: connection.external_merchant_id,
-			locations: locations ?? [],
-			externalLocations,
-			mappings: mappings ?? [],
-		};
-		return c.json(body);
+		return c.json({ connection, mappings: mappings ?? [] });
+	},
+);
+
+// The provider's mappable locations — the one live Square call, isolated here.
+integrations.get(
+	"/square/remote-locations",
+	zValidator("query", z.object({ franchiseId: z.coerce.number() })),
+	async (c) => {
+		const { franchiseId } = c.req.valid("query");
+		const denied = assertFranchise(c, franchiseId);
+		if (denied) return denied;
+
+		const { data: connection } = await supabase
+			.from("integration_connections")
+			.select("id, access_token, refresh_token, token_expires_at")
+			.eq("franchise_id", franchiseId)
+			.eq("provider", "square")
+			.maybeSingle();
+		if (!connection) return c.json({ error: "Not connected" }, 400);
+
+		const locations = await listLocations(await activeAccessToken(connection));
+		return c.json(locations);
 	},
 );
 

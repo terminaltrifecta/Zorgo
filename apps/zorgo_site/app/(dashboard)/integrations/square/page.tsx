@@ -1,14 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@headlessui/react";
 import { ChevronLeft } from "lucide-react";
-import { AuthStore, LocationStore, type IntegrationStatus } from "@zorgo";
+import {
+    AuthStore,
+    LocationStore,
+    type IntegrationConnection,
+    type LocationIntegration,
+} from "@zorgo";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import { navigateWithLoading } from "@/stores/RouteLoadingStore";
 
 type Draft = Record<number, { externalLocationId: string; enabled: boolean }>;
+type RemoteLocation = { id: string; name: string };
 
 const OAUTH_BANNERS: Record<string, { text: string; ok: boolean }> = {
     ok: { text: "Square connected.", ok: true },
@@ -28,8 +34,18 @@ export default function SquareIntegrationPage() {
     const searchParams = useSearchParams();
     const user = AuthStore((state) => state.user);
     const franchiseId = LocationStore((state) => state.franchiseId);
+    const allLocations = LocationStore((state) => state.locations);
 
-    const [status, setStatus] = useState<IntegrationStatus | null>(null);
+    const locations = useMemo(
+        () =>
+            allLocations.filter(
+                (l) => l.franchise_id === franchiseId && l.location_id !== 0,
+            ),
+        [allLocations, franchiseId],
+    );
+
+    const [connection, setConnection] = useState<IntegrationConnection | null>(null);
+    const [remoteLocations, setRemoteLocations] = useState<RemoteLocation[]>([]);
     const [draft, setDraft] = useState<Draft>({});
     const [phase, setPhase] = useState<"loading" | "ready" | "error">("loading");
     const [message, setMessage] = useState("");
@@ -46,12 +62,14 @@ export default function SquareIntegrationPage() {
         setPhase("loading");
         setMessage("");
         try {
-            const s = await unwrap<IntegrationStatus>(
-                await apiFetch(`/integrations/square/status?franchiseId=${franchiseId}`),
-            );
-            setStatus(s);
+            const { connection, mappings } = await unwrap<{
+                connection: IntegrationConnection | null;
+                mappings: LocationIntegration[];
+            }>(await apiFetch(`/integrations/square/status?franchiseId=${franchiseId}`));
+
+            setConnection(connection);
             const d: Draft = {};
-            for (const m of s.mappings ?? []) {
+            for (const m of mappings) {
                 d[m.location_id] = {
                     externalLocationId: m.external_location_id,
                     enabled: m.enabled,
@@ -59,6 +77,17 @@ export default function SquareIntegrationPage() {
             }
             setDraft(d);
             setPhase("ready");
+
+            if (connection) {
+                // Isolated live Square call — a failure here must not break the view.
+                unwrap<RemoteLocation[]>(
+                    await apiFetch(`/integrations/square/remote-locations?franchiseId=${franchiseId}`),
+                )
+                    .then(setRemoteLocations)
+                    .catch(() =>
+                        setMessage("Couldn't load Square locations — the token may need reconnecting."),
+                    );
+            }
         } catch (e) {
             setPhase("error");
             setMessage(e instanceof Error ? e.message : "Failed to load");
@@ -89,6 +118,7 @@ export default function SquareIntegrationPage() {
                     method: "DELETE",
                 }),
             );
+            setRemoteLocations([]);
             await load();
         } catch (e) {
             setMessage(e instanceof Error ? e.message : "Failed to disconnect");
@@ -96,11 +126,11 @@ export default function SquareIntegrationPage() {
     };
 
     const handleSave = async () => {
-        if (!franchiseId || !status) return;
+        if (!franchiseId) return;
         setSaving(true);
         setMessage("");
         try {
-            const mappings = status.locations
+            const mappings = locations
                 .map((l) => ({ locationId: l.location_id, ...draft[l.location_id] }))
                 .filter((m) => m.externalLocationId)
                 .map((m) => ({
@@ -187,7 +217,7 @@ export default function SquareIntegrationPage() {
 
             {phase === "loading" ? (
                 <div className="animate-pulse text-white/60">Loading…</div>
-            ) : !status?.connected ? (
+            ) : !connection ? (
                 <div className="flex flex-col gap-4 rounded-2xl border border-faintWhite bg-lighterBg/40 p-8">
                     <p className="text-white/70">
                         Connect this franchise&apos;s Square account to start
@@ -207,10 +237,10 @@ export default function SquareIntegrationPage() {
                             <span className="h-2 w-2 rounded-full bg-green-400" />
                             <span>
                                 Connected
-                                {status.externalAccountId ? (
+                                {connection.external_merchant_id ? (
                                     <span className="text-white/50">
                                         {" "}
-                                        · {status.externalAccountId}
+                                        · {connection.external_merchant_id}
                                     </span>
                                 ) : null}
                             </span>
@@ -237,13 +267,13 @@ export default function SquareIntegrationPage() {
                             </Button>
                         </div>
 
-                        {status.locations.length === 0 ? (
+                        {locations.length === 0 ? (
                             <div className="rounded-2xl border border-faintWhite bg-lighterBg/40 p-6 text-white/60">
                                 No locations under this franchise yet.
                             </div>
                         ) : (
                             <div className="flex flex-col gap-2">
-                                {status.locations.map((loc) => {
+                                {locations.map((loc) => {
                                     const row = draft[loc.location_id];
                                     return (
                                         <div
@@ -251,32 +281,23 @@ export default function SquareIntegrationPage() {
                                             className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl bg-lighterBg p-4"
                                         >
                                             <span className="flex-1 capitalize">
-                                                {loc.name ??
-                                                    `Location ${loc.location_id}`}
+                                                {loc.name ?? `Location ${loc.location_id}`}
                                             </span>
                                             <select
                                                 value={row?.externalLocationId ?? ""}
                                                 onChange={(e) =>
                                                     setRow(loc.location_id, {
-                                                        externalLocationId:
-                                                            e.target.value,
+                                                        externalLocationId: e.target.value,
                                                     })
                                                 }
                                                 className="rounded-xl bg-primaryBg border border-faintWhite px-4 py-2 text-white outline-none focus:border-white/70 transition-colors sm:w-64"
                                             >
-                                                <option value="">
-                                                    — Not linked —
-                                                </option>
-                                                {status.externalLocations?.map(
-                                                    (xl) => (
-                                                        <option
-                                                            key={xl.id}
-                                                            value={xl.id}
-                                                        >
-                                                            {xl.name}
-                                                        </option>
-                                                    ),
-                                                )}
+                                                <option value="">— Not linked —</option>
+                                                {remoteLocations.map((rl) => (
+                                                    <option key={rl.id} value={rl.id}>
+                                                        {rl.name}
+                                                    </option>
+                                                ))}
                                             </select>
                                             <label className="flex items-center gap-2 text-sm text-white/70">
                                                 <input

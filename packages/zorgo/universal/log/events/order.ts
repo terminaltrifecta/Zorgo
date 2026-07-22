@@ -20,7 +20,7 @@ export const order = build("order", {
 	completed: z.object({
 		orderId: z.number(),
 	}),
-	cancelled: z.object({
+	canceled: z.object({
 		orderId: z.number(),
 		reason: z.string().nullable(),
 	}),

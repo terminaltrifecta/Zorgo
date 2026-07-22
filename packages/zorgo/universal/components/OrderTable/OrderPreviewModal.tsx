@@ -29,7 +29,7 @@ const ORDER_EVENT_DISPLAY: Record<string, { label: string; color: "blue" | "gree
   "device.order_acknowledged":  { label: "Acknowledged",  color: "blue",  icon: DoubleCheck },
   "order.completed":            { label: "Completed",     color: "green", icon: BadgeCheck },
   "order.failed":               { label: "Failed",        color: "red",   icon: XmarkCircle },
-  "order.cancelled":            { label: "Cancelled",     color: "red",   icon: Slash },
+  "order.canceled":             { label: "Cancelled",     color: "red",   icon: Slash },
 };
 
 function resolveDisplay(eventName: string) {
