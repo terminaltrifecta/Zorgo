@@ -5,7 +5,8 @@ import { generateToken, consumeToken } from "@zorgo/backend/tokenUtils";
 import { supabase, redis } from "../../lib/clients";
 import { encryptSecret, decryptSecret } from "./crypto";
 import { buildAuthorizeUrl, exchangeCode, refreshAccessToken, listLocations } from "./square";
-import type { AppEnv } from "../middleware/auth";
+import type { AppEnv, AppContext } from "../middleware/auth";
+import type { IntegrationStatus } from "@zorgo/universal";
 import { log } from "../server";
 
 const OAUTH_PURPOSE = "square_oauth";
@@ -40,7 +41,7 @@ export const integrationsPublic = new Hono<AppEnv>();
 
 integrationsPublic.get("/square/oauth/callback", async (c) => {
 	const siteUrl = process.env.ZORGO_SITE_URL ?? "";
-	const back = (status: string) => c.redirect(`${siteUrl}/integrations?connected=square&status=${status}`);
+	const back = (status: string) => c.redirect(`${siteUrl}/integrations/square?connected=square&status=${status}`);
 
 	const { code, state, error } = c.req.query();
 	if (error || !code || !state) return back("denied");
@@ -72,18 +73,22 @@ integrationsPublic.get("/square/oauth/callback", async (c) => {
 // ── Authed: connect init, status, mapping, disconnect ──
 export const integrations = new Hono<AppEnv>();
 
-// Integration management is a rep/dashboard tool; portalRole is the grant that
-// lets reps act on any franchise. A plain franchise token has none → 403.
-integrations.use("*", async (c, next) => {
-	if (!c.get("auth")?.portalRole) return c.json({ error: "Forbidden" }, 403);
-	await next();
-});
+// A franchise owner may manage their own; a rep (portalRole) may manage any.
+function assertFranchise(c: AppContext, franchiseId: number) {
+	const auth = c.get("auth");
+	if (!auth) return c.json({ error: "Unauthorized" }, 401);
+	if (!auth.portalRole && !auth.franchiseIds.includes(franchiseId))
+		return c.json({ error: "Forbidden" }, 403);
+	return null;
+}
 
 integrations.get(
 	"/square/connect",
 	zValidator("query", z.object({ franchiseId: z.coerce.number() })),
 	async (c) => {
 		const { franchiseId } = c.req.valid("query");
+		const denied = assertFranchise(c, franchiseId);
+		if (denied) return denied;
 		const state = await generateToken(redis, OAUTH_PURPOSE, { franchiseId }, STATE_TTL_SECONDS);
 		return c.json({ url: buildAuthorizeUrl(state) });
 	},
@@ -94,10 +99,12 @@ integrations.get(
 	zValidator("query", z.object({ franchiseId: z.coerce.number() })),
 	async (c) => {
 		const { franchiseId } = c.req.valid("query");
+		const denied = assertFranchise(c, franchiseId);
+		if (denied) return denied;
 
 		const { data: locations } = await supabase
 			.from("locations")
-			.select("location_id, location_name")
+			.select("location_id, name")
 			.eq("franchise_id", franchiseId);
 
 		const { data: connection } = await supabase
@@ -107,21 +114,26 @@ integrations.get(
 			.eq("provider", "square")
 			.maybeSingle();
 
-		if (!connection) return c.json({ connected: false, locations: locations ?? [] });
+		if (!connection) {
+			const body: IntegrationStatus = { provider: "square", connected: false, locations: locations ?? [] };
+			return c.json(body);
+		}
 
-		const squareLocations = await listLocations(await activeAccessToken(connection));
+		const externalLocations = await listLocations(await activeAccessToken(connection));
 		const { data: mappings } = await supabase
 			.from("location_integrations")
 			.select("location_id, external_location_id, enabled")
 			.eq("connection_id", connection.id);
 
-		return c.json({
+		const body: IntegrationStatus = {
+			provider: "square",
 			connected: true,
-			merchantId: connection.external_merchant_id,
+			externalAccountId: connection.external_merchant_id,
 			locations: locations ?? [],
-			squareLocations,
+			externalLocations,
 			mappings: mappings ?? [],
-		});
+		};
+		return c.json(body);
 	},
 );
 
@@ -142,6 +154,8 @@ integrations.put(
 	),
 	async (c) => {
 		const { franchiseId, mappings } = c.req.valid("json");
+		const denied = assertFranchise(c, franchiseId);
+		if (denied) return denied;
 
 		const { data: connection } = await supabase
 			.from("integration_connections")
@@ -172,6 +186,8 @@ integrations.delete(
 	zValidator("query", z.object({ franchiseId: z.coerce.number() })),
 	async (c) => {
 		const { franchiseId } = c.req.valid("query");
+		const denied = assertFranchise(c, franchiseId);
+		if (denied) return denied;
 		const { error } = await supabase
 			.from("integration_connections")
 			.delete()

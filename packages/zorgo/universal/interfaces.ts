@@ -1190,3 +1190,14 @@ export interface IntegrationOrder {
 	created_at: string;
 	updated_at: string;
 }
+
+// Provider-agnostic connect/mapping view for one franchise × provider. A future
+// provider that needs extra fields makes this a union discriminated on `provider`.
+export interface IntegrationStatus {
+	provider: IntegrationProvider;
+	connected: boolean;
+	externalAccountId?: string | null;
+	locations: Pick<Location, "location_id" | "name">[];
+	externalLocations?: { id: string; name: string }[];
+	mappings?: Pick<LocationIntegration, "location_id" | "external_location_id" | "enabled">[];
+}

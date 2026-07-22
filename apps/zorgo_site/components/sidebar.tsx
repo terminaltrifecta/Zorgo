@@ -18,6 +18,7 @@ import {
     CircleDollarSign,
     CookingPot,
     Box,
+    Plug,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -87,6 +88,11 @@ export const menuItems = [
         title: "Details",
         icon: Palette,
         route: "/franchise-details",
+    },
+    {
+        title: "Integrations",
+        icon: Plug,
+        route: "/integrations",
     },
     {
         title: "Devices",
@@ -198,6 +204,7 @@ export default function Sidebar({ children }: SidebarProps) {
         Franchise: [
             "Locations",
             "Details",
+            "Integrations",
             "Performance",
             "|",
             "Menu",
