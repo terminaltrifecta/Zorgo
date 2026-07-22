@@ -215,7 +215,7 @@ function CateringForm() {
             email: values.email,
         })
 
-        const timeRequested = new Date(`${values.date}T${values.time}:00`).toISOString()
+        const timeRequested = toDate(`${values.date}T${values.time}:00`, { timeZone: LOCATION_ORDERING_TIMEZONE }).toISOString()
         const guestCount = Number(values.guestCount)
 
         addItem({
