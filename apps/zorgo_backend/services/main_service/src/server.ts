@@ -44,6 +44,7 @@ import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
+import { integrations, integrationsPublic } from "./integrations/routes";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
 import resolveSlugRoute from "./routes/resolve-slug";
@@ -91,6 +92,7 @@ app.route("/contact", contactRoute);
 app.route("/test-service", testServiceRoute);
 app.route("/twilio/opt-out", twilioOptOutRoute);
 app.route("/device-auth", deviceRoutes);
+app.route("/integrations", integrationsPublic);
 
 // Auth middleware — all routes below require valid gateway auth context
 app.use(createAuthMiddleware(env.GATEWAY_SECRET));
@@ -123,6 +125,7 @@ app.route("/franchise-info", franchiseInfoRoute);
 app.route("/menu", menuRoute);
 app.route("/sales", salesRoute);
 app.route("/portal", portalRoute);
+app.route("/integrations", integrations);
 
 // Dev-only routes
 app.use("/dev/*", devMiddleware);
