@@ -244,7 +244,7 @@ export function useMenu() {
 				const category = categories.find(
 					(c) => c.category_id === item.category_id,
 				);
-				return category?.is_catering === null;
+				return !category?.is_catering;
 			}),
 		[allItems, categories],
 	);
