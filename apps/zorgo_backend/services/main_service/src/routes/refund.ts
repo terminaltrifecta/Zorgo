@@ -9,6 +9,7 @@ import {
 } from "../../lib/utils";
 import { fetchOrder } from "../../lib/orders";
 import { refundChargeWithAmount } from "../../lib/refundOps";
+import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -79,6 +80,7 @@ app.post("/", async (c) => {
 		}
 
 		await updateOrderStatusRefund(orderId);
+		retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
 		return c.json({ message: "Order refunded successfully" });
 	}
 

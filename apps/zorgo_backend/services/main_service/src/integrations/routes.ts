@@ -3,7 +3,7 @@ import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
 import { generateToken, consumeToken } from "@zorgo/backend/tokenUtils";
 import { encryptSecret } from "@zorgo/backend/integrations/crypto";
-import { buildAuthorizeUrl, exchangeCode, listLocations } from "@zorgo/backend/integrations/square";
+import { buildAuthorizeUrl, exchangeCode, listLocations } from "@zorgo/backend/integrations/square/oauth";
 import { activeAccessToken } from "@zorgo/backend/integrations/connection";
 import { supabase, redis } from "../../lib/clients";
 import type { AppEnv, AppContext } from "../middleware/auth";

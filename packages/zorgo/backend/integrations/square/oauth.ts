@@ -1,7 +1,10 @@
-const SQUARE_VERSION = "2026-05-20";
-const SCOPES = ["ORDERS_WRITE", "ORDERS_READ", "MERCHANT_PROFILE_READ"];
+export const SQUARE_VERSION = "2026-05-20";
+// PAYMENTS_WRITE is needed to record the external payment that marks a mirrored
+// order paid. Adding it changes the OAuth consent, so already-connected sellers
+// must re-authorize once.
+const SCOPES = ["ORDERS_WRITE", "ORDERS_READ", "PAYMENTS_WRITE", "MERCHANT_PROFILE_READ"];
 
-const SQUARE_HOST =
+export const SQUARE_HOST =
 	process.env.SQUARE_ENV === "production"
 		? "https://connect.squareup.com"
 		: "https://connect.squareupsandbox.com";

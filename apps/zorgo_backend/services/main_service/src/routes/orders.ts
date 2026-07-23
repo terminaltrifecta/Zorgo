@@ -18,6 +18,7 @@ import { paginate } from "../../lib/pagination";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
 import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
+import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import {
 	calculateOrderTotal,
 	getAmountAlreadyPaid,
@@ -418,6 +419,7 @@ app.post("/:orderId/void", async (c) => {
 	}
 
 	await voidOrder(orderId);
+	retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
 
 	return c.json({ success: true });
 });

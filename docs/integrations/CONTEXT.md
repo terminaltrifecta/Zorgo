@@ -1,50 +1,73 @@
 # Integrations
 
-Mirroring Zorgo orders into third-party POS/display systems that a franchise already runs. **Square** is the first (and only) integration; the design is generic so Clover/Toast can slot in as new adapters without touching order code. An integration is a **dumb display target** — Zorgo stays the source of truth, Stripe keeps the money, and the integration only shows the orders we push and echoes back when its staff mark one done.
+Mirroring Zorgo orders into third-party POS/display systems a franchise already runs. **Square** is the first (and only) provider; the design is generic so Clover/Toast slot in as new adapters without touching order code. An integration is a **dumb display target** — Zorgo stays the source of truth, Stripe keeps the money, and the integration only shows the orders we push and echoes back when its staff mark one done or canceled.
 
-Spans `apps/zorgo_site` (the connect/mapping UI), `apps/zorgo_backend/services/main_service` (dispatch seam, adapters, OAuth + webhook routes), `apps/zorgo_backend/services/background_workers` (the dispatch worker), pg-boss (existing queue infra, no new poller), and three `integration_*` tables. It does **not** live in `agent_service` — a push is not intelligence.
+The engine is shared, in `@zorgo/backend`. `main_service` **emits** (at the paid/cancel moments) and serves the OAuth/status/webhook routes; `background_workers` **consumes** the heavy outbound jobs. pg-boss (Postgres-backed, existing infra) decouples the two — no new poller, no Square calls on the request path. Three `integration_*` tables hold the state. It does **not** live in `agent_service` — a push is not intelligence.
 
 ## Language
 
-**Integration**:
-A third-party system Zorgo mirrors orders into. One-way push + terminal-status echo, never a payment processor, never authoritative. Providers today: `square`.
-_Avoid_: "sync" (implies bidirectional truth — it isn't), "POS" (Square is the restaurant's POS; ours is Zorgo POS).
+**Integration** — a third-party system Zorgo mirrors orders into. One-way push + terminal-status echo; never a payment processor, never authoritative. _Avoid_: "sync" (implies two-way truth), "POS" (Square is the restaurant's POS; ours is Zorgo POS).
 
-**Connection** (`integration_connections`):
-A franchise's OAuth link to a provider — encrypted tokens + external merchant id. One row per franchise×provider, because Square OAuth is per-merchant. Token refresh happens here, once, not per location.
+**Connection** (`integration_connections`) — a franchise's OAuth link to a provider: encrypted tokens + external merchant id. One row per franchise×provider; token refresh happens here.
 
-**Location subscription** (`location_integrations`):
-Which Zorgo locations mirror to which provider, the external location id, and an enabled flag. One row per location×provider. This is the only thing order code consults: "which integrations are on for this order's location."
+**Location subscription** (`location_integrations`) — which Zorgo locations mirror to which provider, the external location id, an enabled flag. One row per location×provider. The only thing the outbound path consults: "which integrations are on for this order's location."
 
-**Integration order** (`integration_orders`):
-The per-order mapping to its external counterpart — `external_order_id`, `external_version`, sync status. Load-bearing for four things: inbound webhook resolution, the double-create guard, cancel, and (future) update.
-_Avoid_: "square_orders" — it is provider-generic, not Square-specific.
+**Integration order** (`integration_orders`) — the per-order mapping to its external counterpart: `external_order_id`, `external_version`, sync status. Load-bearing for webhook resolution, the double-create guard, and cancel. _Avoid_: "square_orders" — it's provider-generic.
 
-**Dispatch**:
-The trigger seam. `dispatchIntegrations(orderId, event)` is called at the authoritative server-side moment an order changes, reads `location_integrations`, and enqueues one pg-boss job per subscribed provider. One generic worker resolves the adapter and runs the action — the worker never knows what "square" is.
+**Action** — a typed function that is the entry point for one direction. **Outbound** (`mirrorOrder`, `retractOrder`) fans an order change out to every enabled provider. **Inbound** (`completeOrder`, `cancelOrder`) applies a provider's echo to our order. They live in separate files — the logic is unrelated and the two `cancel`s point opposite ways.
 
-**Adapter / port**:
-Each provider implements the `OrderIntegration` port (`pushOrder`, `cancelOrder`, `parseWebhook`, `verifySignature`, `refreshAuth`) in its own folder; a registry maps provider → adapter. Adding a provider is a new adapter + enum value — no change to order code, dispatch, or the webhook route.
+**Adapter** — a provider's implementation: outbound send functions (`mirror`, `retract`) that translate our order → the provider API, plus a `webhook` that verifies + parses inbound events. One folder per provider.
+
+**Registry** — `provider (enum) → provider module`. The only runtime dispatch is on provider; the action is static.
+
+## Architecture
+
+**Outbound (us → providers).** A choke point calls a typed action, e.g. `mirrorOrder(orderId)`. Actions come from a factory:
+
+```
+defineOutboundAction(queue, handler) → producer fn
+```
+
+The factory owns the plumbing the author shouldn't see: it fans out (reads `location_integrations`, enqueues one message per enabled provider onto `queue`) and stashes the handler as a worker. The author writes only the handler — the per-provider send. `registerIntegrationWorkers(boss)` binds every stashed worker; it runs in `background_workers`, never in `main_service`. The queue name *is* the action's identity (per-action queues, no discriminated job type), and the worker's only runtime lookup is `registry[provider]`.
+
+**Inbound (providers → us).** A provider's webhook verifies the signature, parses the event, resolves the external id to our `orderId`, and calls a canonical inbound action. Those apply the transition through the shared order-status services — the same `markKitchenDone` / `voidOrder` the POS/KDS use — enforcing D9 in one place.
+
+**Shared floor.** `@zorgo/backend/orders/status.ts` holds the canonical order-status transitions, callable from routes and from queued contexts. It's the only thing the two directions share; there is no common "action" abstraction between them.
+
+```
+@zorgo/backend/
+  orders/status.ts              markKitchenDone, voidOrder
+  integrations/
+    crypto.ts                   token encryption at rest (AES-256-GCM)
+    connection.ts               activeAccessToken (decrypt + refresh)
+    registry.ts                 provider → module
+    outbound.ts                 defineOutboundAction; mirrorOrder, retractOrder
+    inbound.ts                  completeOrder, cancelOrder
+    square/  client.ts · oauth.ts · adapter.ts · webhook.ts
+main_service/src/integrations/routes.ts   OAuth · status · remote-locations · mapping · disconnect (+ webhook mount)
+```
 
 ## Decisions (locked)
 
-- **Role**: one-way Zorgo→provider push + terminal-status echo back. Stripe owns all money; the integration never touches payment.
-- **Push scope**: every order at a connected location (D8).
-- **Trigger**: the two authoritative `order.paid` emissions — card (`handleChargeSucceeded`) and cash (`cash-charge`) — plus the cancel path. Catering needs no special trigger: confirmation *is* an off-session charge, so it rides `handleChargeSucceeded`.
-- **Fulfillment**: ad-hoc line items (no catalog sync). Scheduled/catering → `PickupDetails.schedule_type = SCHEDULED` + `pickup_at`; the provider hold-fires the ticket (confirmed in Phase 0).
-- **v1 lifecycle**: create + cancel. Item edits (UPDATE) are deferred — they're the only case that needs a monotonic discriminator, and `revision` is dead (use `updated_at` when we get there).
+- **Role**: one-way push + terminal-status echo. Stripe owns all money.
+- **Push scope**: every order at an enabled location (D8).
+- **Trigger**: the two authoritative `order.paid` emissions — card (`handleChargeSucceeded`) and cash (`cash-charge`) — plus the cancel path. Catering rides `handleChargeSucceeded` (confirmation is an off-session charge).
+- **Fulfillment**: ad-hoc line items (no catalog sync). Scheduled/catering → `PickupDetails.schedule_type = SCHEDULED` + `pickup_at`; the provider hold-fires the ticket (Phase 0 confirmed).
+- **v1 lifecycle**: create + cancel. UPDATE (item edits) deferred — the one case needing a monotonic discriminator; `revision` is dead, use `updated_at` when we get there.
 - **Conflict (D9)**: the provider wins only on terminal states (completed/canceled); Zorgo owns every other status.
-- **Idempotency**: `${event}:${orderId}` as both the pg-boss `singletonKey` and the provider idempotency key; `integration_orders` is the hard double-create guard. No `revision`.
-- **Job shape**: `{ provider, event, payload }`, where `payload` is the typed `log/events` schema for that event. The worker always re-fetches the order for current state; the payload carries only event context (e.g. a cancel `reason`).
-- **Failure surface**: emit `integration.failed({ orderId, provider, reason })` — `extractOrderId` lifts it onto the order's timeline automatically, and the dev portal reads it by event name. Success emits `integration.pushed` for a clean track record.
-- **UI**: an "Integrations" directory on the franchise in `zorgo_site`, with a "Square" entry rendered like a Location. Rep-facing for now; self-serve later reuses the same backend.
+- **Idempotency**: a stable provider idempotency key (`push:${orderId}`) — a retry returns the *same* external order — plus `unique(order_id, provider)` + upsert on `integration_orders`. No pending row, no state machine.
+- **Direction split**: outbound actions fan out and queue; inbound actions apply synchronously. No shared contract; the shared floor is `orders/status`.
+- **Placement**: engine in `@zorgo/backend`; `main_service` emits + serves routes + runs inbound; `background_workers` runs the outbound workers. pg-boss's Postgres queue is the seam.
+- **Failure surface**: `integration.failed({ orderId, provider, reason })` — `extractOrderId` lifts it onto the order timeline; success emits `integration.pushed`.
+- **Auth**: managing an integration requires the caller's own franchise or a rep (`portalRole`). The OAuth callback and webhook are public — the state token / HMAC signature are the trust.
+- **UI**: an "Integrations" entry on the franchise in `zorgo_site`, Square rendered like a Location.
 
 ## Build phases
 
-Each phase stops at a checkpoint you can actually exercise.
+Each phase stops at a checkpoint you can exercise.
 
-- **Phase 0 — Sandbox probe** (throwaway, no gate): hardcoded sandbox token, push one `SCHEDULED` order with `pickup_at`, confirm hold-fire + fulfillment webhook. The only unverified assumption; validate before building on it.
-- **Phase 1 — Foundations & contracts** → *review: schema + type shapes.* The 3 migrations, `IntegrationProvider` enum, `integration.pushed/failed` event descriptors, `IntegrationJob` + `OrderIntegration` types. No behavior.
-- **Phase 2 — Connection (UI + its backend)** → *review: connect a sandbox Square in zorgo_site, map a location, it persists.* OAuth connect/callback, token storage, Square-locations fetch, mapping API, and the integrations page.
-- **Phase 3 — Dispatch / routing** → *review: paid order at a connected location appears on Square; cancel removes it; a failure shows on the order timeline.* Trigger calls, pg-boss queue + worker, Square adapter `pushOrder`/`cancelOrder`, `integration_orders` writes, idempotency guards.
-- **Phase 4 — Inbound status + triage** → *review: mark-done on Square reflects in Zorgo.* Webhook receiver + signature verify + `parseWebhook` + D9 echo, token-refresh job. Then a triage of deferred items (UPDATE propagation, alerting, self-serve UI).
+- **Phase 0 — Sandbox probe** (done, throwaway): pushed a `SCHEDULED` order with `pickup_at`, confirmed hold-fire + fulfillment webhook.
+- **Phase 1 — Foundations** (done): the 3 tables, `IntegrationProvider`, `integration.pushed/failed` events.
+- **Phase 2 — Connection** (done): OAuth connect/callback, encrypted token storage, `/status` (connection + mappings), `/remote-locations`, the mapping API, the integrations page.
+- **Phase 3 — Outbound dispatch**: `defineOutboundAction` + `mirrorOrder`/`retractOrder` at the paid/cancel choke points, per-action queues, `registerIntegrationWorkers` in `background_workers`, Square adapter `mirror`/`retract`, `integration_orders` writes, idempotency, `pushed`/`failed`. → *review: a paid order at a connected location appears on Square; cancel removes it; a failure shows on the order timeline.*
+- **Phase 4 — Inbound + triage**: `square/webhook.ts` (verify + parse) → `completeOrder`/`cancelOrder` → `orders/status` (D9), token-refresh job, then the deferred backlog (UPDATE propagation, alerting, self-serve UI). → *review: mark-done on Square reflects in Zorgo.*

@@ -18,6 +18,7 @@ import {
 	sendCateringOrderEmails,
 } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { mirrorOrder } from "@zorgo/backend/integrations/outbound";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 import { log, event as backendEvent } from "../server";
 import { order as orderEvents } from "@zorgo/backend/log";
@@ -110,6 +111,8 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		location_id: orderPlacedEvent?.location_id ?? null,
 	});
 	backendEvent.info(orderEvents.paid, { orderId, paymentMethod: "card" });
+
+	mirrorOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] mirror enqueue failed for order ${orderId}`));
 
 	if (orderPlacedEvent?.franchise_id) {
 		notifyZorgoEvent("order.completed", Number(orderPlacedEvent.franchise_id), {

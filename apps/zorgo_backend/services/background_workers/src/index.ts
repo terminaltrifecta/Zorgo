@@ -12,6 +12,7 @@ import { registerOrderTransitionWorker } from "./workers/orderTransitionWorker";
 import { registerEventDrainWorker } from "./workers/eventDrainWorker";
 import { registerDeviceLivenessWorker } from "./workers/deviceLivenessWorker";
 import { registerSalesResearchWorker } from "./workers/salesResearchWorker";
+import { registerIntegrationWorkers } from "@zorgo/backend/integrations/outbound";
 import { healthRouter } from "./health";
 
 const app = express();
@@ -85,6 +86,7 @@ async function main() {
 	await registerVectorEmbeddingWorker();
 	await registerOrderTransitionWorker();
 	await registerSalesResearchWorker();
+	await registerIntegrationWorkers();
 	eventDrainWorker = registerEventDrainWorker();
 	deviceLivenessWorker = registerDeviceLivenessWorker();
 	startHttpServer();

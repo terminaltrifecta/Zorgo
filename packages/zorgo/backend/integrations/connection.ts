@@ -1,6 +1,6 @@
 import { createBackendSupabase } from "../supabase";
 import { decryptSecret, encryptSecret } from "./crypto";
-import { refreshAccessToken } from "./square";
+import { refreshAccessToken } from "./square/oauth";
 
 const supabase = createBackendSupabase("zorgo-integrations");
 const REFRESH_BUFFER_MS = 5 * 60 * 1000;
