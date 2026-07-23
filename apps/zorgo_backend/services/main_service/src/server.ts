@@ -52,6 +52,7 @@ import componentRecommendationsRoute from "./routes/component_rec";
 import simultaneousRecommendationsRoute from "./routes/simultaneous-recommendations";
 import contactRoute from "./routes/contact";
 import inventoryRoute from "./routes/inventory";
+import inventoryInputsRoute from "./routes/inventory-inputs";
 import itemImageRoute from "./routes/item-image";
 import { deviceRoutes, managementRoutes } from "./routes/device-auth";
 import diagnosticsRoute from "./routes/diagnostics";
@@ -94,6 +95,8 @@ app.route("/send-receipt", sendReceiptRoute);
 app.route("/marketing", marketingRoute);
 app.route("/refund", refundRoute);
 app.route("/inventory", inventoryRoute);
+// Restaurant-entered inventory evidence: preparations, supplier receipts, and observations.
+app.route("/inventory-inputs", inventoryInputsRoute);
 app.route("/orders", ordersRoute);
 app.route("/recommendations", recommendationsRoute);
 app.route("/component-recommendations", componentRecommendationsRoute);

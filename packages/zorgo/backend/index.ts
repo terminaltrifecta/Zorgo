@@ -32,6 +32,32 @@ export {
 export { getBackendPostgresPool } from "./postgresPool";
 
 export {
+	componentPreparationRecordSchema,
+	componentPreparationRequestSchema,
+	supplierReceiptItemSchema,
+	supplierReceiptRecordSchema,
+	supplierReceiptRequestSchema,
+	inventoryObservationRecordSchema,
+	inventoryObservationRequestSchema,
+	recordComponentPreparations,
+	recordSupplierReceipts,
+	recordInventoryObservations,
+	InventoryManagementInputError,
+	type ComponentPreparationRecord,
+	type ComponentPreparationRequest,
+	type ComponentPreparationResult,
+	type SupplierReceiptItem,
+	type SupplierReceiptRecord,
+	type SupplierReceiptRequest,
+	type SupplierReceiptItemResult,
+	type SupplierReceiptResult,
+	type InventoryObservationRecord,
+	type InventoryObservationRequest,
+	type InventoryObservationResult,
+	type InventoryManagementDependencies,
+} from "./inventory_management";
+
+export {
 	runHealthChecks,
 	checkEnvVars,
 	type HealthCheckDef,
