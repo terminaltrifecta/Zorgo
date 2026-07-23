@@ -1,5 +1,11 @@
 # @zorgo/next
 
+## 1.1.3
+
+### Patch Changes
+
+- fixed partial broken package builds
+
 ## 1.1.2
 
 ### Patch Changes

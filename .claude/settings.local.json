@@ -75,7 +75,10 @@
       "mcp__claude_ai_Supabase__list_tables",
       "Bash(GIT_EDITOR=true git cherry-pick --continue)",
       "Bash(unzip -l release/app-release.apk)",
-      "Bash(sort -k1 -n -r)"
+      "Bash(sort -k1 -n -r)",
+      "mcp__claude_ai_Supabase__list_projects",
+      "Read(//home/casey/Documents/GitHub/ZorgoRestaurants/apps/sites/maverickpizza/lib/generated/**)",
+      "Bash(cd *)"
     ],
     "deny": []
   },
