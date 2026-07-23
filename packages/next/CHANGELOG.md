@@ -1,5 +1,11 @@
 # @zorgo/next
 
+## 1.1.6
+
+### Patch Changes
+
+- type annotations
+
 ## 1.1.5
 
 ### Patch Changes
