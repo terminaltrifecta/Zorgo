@@ -1,5 +1,11 @@
 # @zorgo/next
 
+## 1.1.5
+
+### Patch Changes
+
+- another small bug
+
 ## 1.1.4
 
 ### Patch Changes
