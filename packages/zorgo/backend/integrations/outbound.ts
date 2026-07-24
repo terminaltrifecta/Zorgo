@@ -44,6 +44,7 @@ export function defineOutboundAction(
 	handlers[action] = handler;
 	return async (orderId) => {
 		const providers = await enabledProvidersForOrder(orderId);
+		console.log(`[INTEGRATION] ${action} order=${orderId} enabled=[${providers.join(",")}]`);
 		if (!providers.length) return;
 		const boss = await getBoss();
 		await Promise.all(
@@ -55,6 +56,7 @@ export function defineOutboundAction(
 				),
 			),
 		);
+		console.log(`[INTEGRATION] ${action} order=${orderId} enqueued → ${INTEGRATION_OUTBOUND_QUEUE}`);
 	};
 }
 
@@ -80,6 +82,8 @@ async function enabledProvidersForOrder(orderId: number): Promise<IntegrationPro
 // returns an external id, failed once retries are spent (then rethrow to retry).
 async function runJob(job: JobWithMetadata<OutboundMessage>): Promise<void> {
 	const { action, orderId, provider } = job.data;
+	const attempt = job.retryCount ?? 0;
+	console.log(`[INTEGRATION] processing ${action} order=${orderId} provider=${provider} attempt=${attempt}`);
 	const handler = handlers[action];
 	if (!handler) {
 		console.error(`[INTEGRATION] no handler for action "${action}"`);
@@ -88,11 +92,11 @@ async function runJob(job: JobWithMetadata<OutboundMessage>): Promise<void> {
 	try {
 		const result = await handler({ orderId, provider });
 		if (result?.externalId) log.info(integration.pushed, { orderId, provider, externalId: result.externalId });
+		console.log(`[INTEGRATION] ${action} order=${orderId} ok${result?.externalId ? ` external=${result.externalId}` : ""}`);
 	} catch (err) {
-		if ((job.retryCount ?? 0) >= RETRY_LIMIT) {
-			const reason = err instanceof Error ? err.message : String(err);
-			log.error(integration.failed, { orderId, provider, reason }, err);
-		}
+		const reason = err instanceof Error ? err.message : String(err);
+		console.error(`[INTEGRATION] ${action} order=${orderId} attempt=${attempt} FAILED: ${reason}`);
+		if (attempt >= RETRY_LIMIT) log.error(integration.failed, { orderId, provider, reason }, err);
 		throw err;
 	}
 }
@@ -112,4 +116,5 @@ export async function registerIntegrationWorkers(): Promise<void> {
 			for (const job of jobs) await runJob(job);
 		},
 	);
+	console.log(`[INTEGRATION] outbound worker registered (${INTEGRATION_OUTBOUND_QUEUE})`);
 }

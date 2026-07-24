@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import { supabase } from "./clients";
-import { getStripeAccountIdForLocation, getSettledCharges } from "./utils";
+import { fetchOrder } from "./orders";
+import { getStripeAccountIdForLocation, getSettledCharges, updateOrderStatusRefund } from "./utils";
 import { Order, Charge } from "@zorgo/universal";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -118,4 +119,18 @@ export async function processCardRefund(
 	if (remaining > 0) {
 		throw new Error("Unable to refund the full modified-order overpayment.");
 	}
+}
+
+// Full refund of an order: refund every settled card charge, then mark the
+// order refunded. Callable from anywhere in the backend (the refund route and
+// the Square inbound cancel both use it). Does not push to Square — a caller
+// that also needs Square retracted emits that separately.
+export async function refundOrder(orderId: number): Promise<void> {
+	const order = await fetchOrder(orderId);
+	if (!order) throw new Error(`Order ${orderId} not found`);
+	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
+	await Promise.all(
+		(order.charges ?? []).map((ch) => refundChargeWithAmount(ch, stripeAccountId)),
+	);
+	await updateOrderStatusRefund(orderId);
 }

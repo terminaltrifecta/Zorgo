@@ -44,6 +44,7 @@ app.all("/contact/*", forward("main"));
 app.all("/device-auth/activate/request", forward("main"));
 app.all("/device-auth/activate/status/*", forward("main"));
 app.all("/integrations/square/oauth/callback", forward("main"));
+app.all("/integrations/square/webhook", forward("main"));
 app.all("/test-service", forward("main"));
 app.get("/health", (c) => c.json({ ok: true }));
 

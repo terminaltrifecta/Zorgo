@@ -26,7 +26,7 @@ import {
 	getStripeAccountIdForLocation,
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
-import { processCardRefund } from "../../lib/refundOps";
+import { processCardRefund } from "../../lib/refunds";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";

@@ -80,13 +80,13 @@ async function main() {
 	);
 
 	await startBoss();
+	await registerIntegrationWorkers();
 	await registerFanOutWorker();
 	await registerSmsExecutorWorker();
 	await registerImageProcessingWorker();
 	await registerVectorEmbeddingWorker();
 	await registerOrderTransitionWorker();
 	await registerSalesResearchWorker();
-	await registerIntegrationWorkers();
 	eventDrainWorker = registerEventDrainWorker();
 	deviceLivenessWorker = registerDeviceLivenessWorker();
 	startHttpServer();

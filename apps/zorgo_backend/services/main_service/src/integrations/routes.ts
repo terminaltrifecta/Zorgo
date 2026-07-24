@@ -5,7 +5,9 @@ import { generateToken, consumeToken } from "@zorgo/backend/tokenUtils";
 import { encryptSecret } from "@zorgo/backend/integrations/crypto";
 import { buildAuthorizeUrl, exchangeCode, listLocations } from "@zorgo/backend/integrations/square/oauth";
 import { activeAccessToken } from "@zorgo/backend/integrations/connection";
+import { verify, parse } from "@zorgo/backend/integrations/square/webhook";
 import { supabase, redis } from "../../lib/clients";
+import { resolveOrderId, completeOrder, cancelOrder } from "./inbound";
 import type { AppEnv, AppContext } from "../middleware/auth";
 import { log } from "../server";
 
@@ -57,6 +59,30 @@ integrationsPublic.get("/square/oauth/callback", async (c) => {
 		log.error(e, "[integrations] square oauth callback failed");
 		return back("error");
 	}
+});
+
+// Square posts fulfillment updates here (no JWT; trust is the HMAC signature).
+// Always 200 once verified so Square stops retrying a delivered event; a
+// processing failure returns 500 so Square retries it.
+integrationsPublic.post("/square/webhook", async (c) => {
+	const rawBody = await c.req.text();
+	const signature = c.req.header("x-square-hmacsha256-signature") ?? "";
+	if (!verify(rawBody, signature)) return c.json({ error: "invalid signature" }, 403);
+
+	const event = parse(rawBody);
+	if (!event) return c.json({ ok: true }); // ack events we don't act on
+
+	const orderId = await resolveOrderId("square", event.externalOrderId);
+	if (!orderId) return c.json({ ok: true }); // not one of ours
+
+	try {
+		if (event.action === "complete") await completeOrder(orderId);
+		else await cancelOrder(orderId, "square");
+	} catch (e) {
+		log.error(e, `[integrations] square webhook ${event.action} failed for order ${orderId}`);
+		return c.json({ error: "processing failed" }, 500);
+	}
+	return c.json({ ok: true });
 });
 
 // ── Authed: connect init, status, remote locations, mapping, disconnect ──
