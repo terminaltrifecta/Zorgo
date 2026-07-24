@@ -191,6 +191,34 @@ Two requests are environment-independent safety checks:
 - **12 No Auth Header** — expects 401 everywhere.
 - **13 Raw Supabase Token** — replays the Supabase user token at the gateway; expects 401. Both token types are signed with `SUPABASE_JWT_SECRET`, so the only thing rejecting it is the `issuer: "zorgo-gateway"` pin. If this returns 200, any logged-in user can mint their own claims.
 
+`bruno_requests/environments/` is gitignored, so you have to create the four env files yourself. Copy this per role, changing `test_user_email` and the `expect_*` codes to match the matrix above:
+
+```
+vars {
+  base_url: http://localhost:3000
+  franchise_id: 11
+  location_id: 15
+  test_user_email: access-owner@zorgotech.com
+  expect_orders_view: 200
+  expect_orders_refund: 200
+  expect_orders_modify: 200
+  expect_catering_view: 200
+  expect_catering_confirm: 200
+  expect_menu_edit: 200
+  expect_staff_manage: 200
+  dashboard_token:
+  supabase_access_token:
+}
+vars:secret [
+  test_user_password,
+  supabase_service_key
+]
+```
+
+`base_url` is the **gateway** (3000), not main_service (4000) — the probes need the gateway to mint the dashboard token and sign the auth context. Both services must be running with `NODE_ENV=development` or `/dev/*` 403s before the guard is ever reached.
+
+From the CLI, `bru run "Access Control" --env access-owner` with the two secrets passed as `--env-var`.
+
 ### Test user setup
 
 Create four users in Supabase Auth (same password, stored as the `test_user_password` Bruno secret), then:
