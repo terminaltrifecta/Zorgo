@@ -76,10 +76,11 @@ const actions: Action<Order>[] = [
 ];
 
 const BASE_COLUMNS: ColumnDef<Order>[] = [
+
   {
-    id: "order_id",
-    header: "Order ID",
-    accessorFn: (o) => o.order_id,
+    id: "order_code",
+    header: "Order Code",
+    accessorFn: (o) => o.order_code,
     cell: ({ getValue }) => (
       <span className="text-white/40 tabular-nums font-mono text-xs">
         #{getValue<number>()}
@@ -103,20 +104,28 @@ const BASE_COLUMNS: ColumnDef<Order>[] = [
     cell: ({ getValue }) => <span className="capitalize">{getValue<string>()}</span>,
   },
   {
-    id: "method",
-    header: "Method",
-    accessorFn: (o) => getOrderMethod(o.method_id),
-    cell: ({ getValue }) => <span className="text-white/60">{getValue<string>()}</span>,
-  },
-  {
-    id: "time",
-    header: "Placed",
+    id: "placed",
+    header: "Placed at",
     accessorFn: (o) => new Date(o.time_placed).getTime(),
     cell: ({ row }) => (
       <span className="text-white/50">
         {format(new Date(row.original.time_placed), "MMM d, h:mm a")}
       </span>
     ),
+  },
+
+  {
+    id: "requested",
+    header: "Requested at",
+    accessorFn: (o) => (o.time_requested ? new Date(o.time_requested).getTime() : null),
+    cell: ({ row }) =>
+      row.original.time_requested ? (
+        <span className="text-white/50">
+          {format(new Date(row.original.time_requested), "MMM d, h:mm a")}
+        </span>
+      ) : (
+        <span className="text-white/30">—</span>
+      ),
   },
   {
     id: "status",
@@ -166,7 +175,12 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
     [franchiseId, locationId, debounced],
   );
 
-  const { data, loading, page, setPage } = usePagedData(fetcher, [franchiseId, locationId, debounced]);
+  const {
+    data,
+    loading,
+    page,
+    setPage
+  } = usePagedData(fetcher, [franchiseId, locationId, debounced]);
 
   const columns = useMemo((): ColumnDef<Order>[] => {
     const extra: ColumnDef<Order>[] = [];

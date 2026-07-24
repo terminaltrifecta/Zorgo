@@ -204,6 +204,14 @@ async function resolveFranchiseAccess(
 			.select("id, user_id, scope, scope_info")
 			.eq("user_id", userId);
 
+		console.log("[ZORGO-DEBUG] permissions read", JSON.stringify({
+			userId,
+			permErr: permErr ? { message: permErr.message, code: permErr.code } : null,
+			rowCount: rows?.length ?? null,
+			rows,
+			ztechRole: rows ? reducePermissions(rows as PermissionRow[]).ztechRole ?? null : null,
+		}));
+
 		if (!permErr && rows && rows.length > 0) {
 			const access = reducePermissions(rows as PermissionRow[]);
 			if (access.ztechRole) return { status: "healthy", access };

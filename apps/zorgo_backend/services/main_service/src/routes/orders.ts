@@ -93,12 +93,15 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 		}
 	}
 
+	// `not.in` alone would also drop guest orders, whose customer_id is null.
+	const excludeTestCustomers = `customer_id.is.null,customer_id.not.in.(${ORDER_STORE_CONSTANTS.TEST_CUSTOMER_IDS.join(",")})`;
+
 	const applyFilters = <T extends { in: any; eq: any }>(q: T): T => {
 		let query: any = q;
 		if (locationIds != null) query = query.in("location_id", locationIds);
 		if (customerId != null) query = query.eq("customer_id", customerId);
 		if (searchCustomerIds != null) query = query.in("customer_id", searchCustomerIds);
-		return query;
+		return query.or(excludeTestCustomers);
 	};
 
 	const result = await paginate<Order>(

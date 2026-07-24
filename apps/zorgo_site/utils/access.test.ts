@@ -47,6 +47,7 @@ describe("firstAllowedPage", () => {
 						"ztech.page.franchises",
 						"ztech.page.locations",
 						"ztech.page.performance",
+						"ztech.page.orders",
 						"ztech.page.catering",
 						"ztech.page.receipts",
 					],
