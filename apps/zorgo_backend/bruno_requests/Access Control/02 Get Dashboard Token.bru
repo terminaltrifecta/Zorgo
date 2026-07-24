@@ -1,0 +1,31 @@
+meta {
+  name: 02 Get Dashboard Token
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{base_url}}/auth/dashboard-token
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{supabase_access_token}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("dashboard_token", res.body.token);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Exchanges the Supabase token for a gateway JWT. Succeeds for every test user,
+  including access-noperm — having no permission rows is not an auth failure,
+  it just yields a token with ztech_role: null.
+}

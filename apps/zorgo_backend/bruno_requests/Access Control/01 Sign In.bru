@@ -1,0 +1,39 @@
+meta {
+  name: 01 Sign In
+  type: http
+  seq: 1
+}
+
+post {
+  url: https://dhnpoxorllfdobwftkyb.supabase.co/auth/v1/token?grant_type=password
+  body: json
+  auth: none
+}
+
+headers {
+  apikey: {{supabase_service_key}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "email": "{{test_user_email}}",
+    "password": "{{test_user_password}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setEnvVar("supabase_access_token", res.body.access_token);
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Signs in whichever test user the selected environment names.
+  Switch environment (access-owner / access-manager / access-staff / access-noperm)
+  to change which role the whole folder runs as.
+}

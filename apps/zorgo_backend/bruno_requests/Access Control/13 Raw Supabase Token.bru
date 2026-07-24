@@ -1,0 +1,26 @@
+meta {
+  name: 13 Raw Supabase Token
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{base_url}}/dev/access/orders-view
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{supabase_access_token}}
+}
+
+assert {
+  res.status: eq 401
+}
+
+docs {
+  A Supabase user token replayed directly at the gateway. Both token types are
+  signed with SUPABASE_JWT_SECRET, so the only thing rejecting this is the
+  issuer: "zorgo-gateway" pin in gateway/src/middleware/auth.ts. If this ever
+  returns 200, that pin is gone and any logged-in user can self-mint claims.
+}

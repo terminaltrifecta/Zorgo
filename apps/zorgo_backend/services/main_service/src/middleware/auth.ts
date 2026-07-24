@@ -1,19 +1,10 @@
 import { createHmac } from "node:crypto";
-import { z } from "zod";
 import type { MiddlewareHandler, Context } from "hono";
+import { authContextSchema, type AuthContext } from "@zorgo";
 import { event } from "../server";
 
-export const authContext = z.object({
-	type: z.enum(["device", "site", "dashboard"]),
-	userId: z.string().optional(),
-	franchiseIds: z.array(z.number()),
-	locationIds: z.array(z.number()),
-	deviceId: z.number().optional(),
-	platform: z.string().optional(),
-	portalRole: z.enum(["admin", "rep"]).nullish(),
-});
-
-export type AuthContext = z.infer<typeof authContext>;
+export type { AuthContext };
+export { requireCapability } from "@zorgo";
 export type AppEnv = { Variables: { auth: AuthContext | undefined } };
 export type AppContext = Context<AppEnv>;
 
@@ -35,7 +26,7 @@ export function createAuthMiddleware(gatewaySecret: string): MiddlewareHandler<A
 		}
 
 		try {
-			const parsed = authContext.parse(JSON.parse(Buffer.from(ctx, "base64").toString("utf8")));
+			const parsed = authContextSchema.parse(JSON.parse(Buffer.from(ctx, "base64").toString("utf8")));
 			c.set("auth", parsed);
 			event.context({
 				user_id: parsed.userId ?? null,

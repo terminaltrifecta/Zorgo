@@ -704,16 +704,6 @@ export interface RawStats {
 	sum: number;
 	count: number;
 }
-export interface AuthContext {
-	type: "device" | "site" | "dashboard";
-	franchiseIds: number[];
-	locationIds: number[];
-	deviceId?: number;
-	platform?: string;
-	userId?: string;
-	/** Portal (dev) role. Non-null ⇒ global access across all franchises/locations. */
-	portalRole?: "admin" | "rep" | null;
-}
 
 // Device Health & Error Logging
 export type AppSource = "kiosk" | "pos" | "kitchen_display";

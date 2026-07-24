@@ -51,6 +51,7 @@ import twilioOptOutRoute from "./routes/twilio-opt-out";
 import marketingRoute from "./routes/marketing";
 import testRunRoute from "./routes/test-message-run";
 import sendTestSmsRoute from "./routes/send-test-sms";
+import accessCheckRoute from "./routes/access-check";
 import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
 import componentRecommendationsRoute from "./routes/component_rec";
@@ -128,6 +129,7 @@ app.route("/portal", portalRoute);
 app.use("/dev/*", devMiddleware);
 app.route("/dev/test-message-run", testRunRoute);
 app.route("/dev/send-test-sms", sendTestSmsRoute);
+app.route("/dev/access", accessCheckRoute);
 
 // Global error handler
 app.onError((err, c) => {

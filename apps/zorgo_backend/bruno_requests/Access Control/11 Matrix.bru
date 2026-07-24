@@ -1,0 +1,24 @@
+meta {
+  name: 11 Matrix
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{base_url}}/dev/access/matrix
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Every capability this caller holds, in one response. Faster than reading the
+  individual 403s when you are debugging why a role resolved wrong.
+}

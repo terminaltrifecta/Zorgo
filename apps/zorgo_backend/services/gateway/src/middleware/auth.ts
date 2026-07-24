@@ -1,6 +1,6 @@
 import { jwtVerify } from "jose";
 import type { MiddlewareHandler } from "hono";
-import type { AuthContext } from "@zorgo/universal";
+import type { AuthContext, CapabilityOverrides, FranchiseRole } from "@zorgo/universal";
 import { log, event } from "../logger";
 
 function getJwtSecret() {
@@ -16,11 +16,29 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 
 		console.log("[PAYLOAD]", payload);
 		if (payload.type === "site") {
-			ctx = { type: "site", franchiseIds: payload.franchise_ids as number[], locationIds: payload.location_ids as number[] };
+			ctx = {
+				type: "site",
+				franchiseIds: payload.franchise_ids as number[],
+				locationIds: payload.location_ids as number[]
+			};
 		} else if (payload.type === "device") {
-			ctx = { type: "device", franchiseIds: payload.franchise_ids as number[], locationIds: payload.location_ids as number[], deviceId: payload.device_id as number, platform: payload.platform as string };
+			ctx = {
+				type: "device",
+				franchiseIds: payload.franchise_ids as number[],
+				locationIds: payload.location_ids as number[],
+				deviceId: payload.device_id as number,
+				platform: payload.platform as string
+			};
 		} else if (payload.type === "dashboard") {
-			ctx = { type: "dashboard", franchiseIds: payload.franchise_ids as number[], locationIds: payload.location_ids as number[], userId: payload.user_id as string, portalRole: (payload.portal_role as "admin" | "rep" | null) ?? null };
+			ctx = {
+				type: "dashboard",
+				franchiseIds: payload.franchise_ids as number[],
+				locationIds: payload.location_ids as number[],
+				userId: payload.user_id as string,
+				portalRole: (payload.portal_role as "admin" | "rep" | null) ?? null,
+				ztechRole: (payload.ztech_role as FranchiseRole | null) ?? undefined,
+				overrides: (payload.overrides as CapabilityOverrides | null) ?? undefined
+			};
 		}
 		logAuth(ctx, payload as Record<string, unknown>);
 		return ctx;
