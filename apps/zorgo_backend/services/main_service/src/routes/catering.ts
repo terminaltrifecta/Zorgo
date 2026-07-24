@@ -43,7 +43,7 @@ app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })),
 		return c.json({ error: "Cannot confirm a cancelled or completed order" }, 400);
 	}
 
-	if (order.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING) {
+	if (order.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED) {
 		return c.json({ success: true });
 	}
 

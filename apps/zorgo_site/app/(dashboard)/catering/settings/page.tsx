@@ -27,7 +27,11 @@ function initCateringForm(config: FranchiseFeatureConfig<"catering"> | null): Ca
         noticeHours: config?.minimum_notice_hours?.toString() ?? "",
         minPeople: config?.minimum_people_required?.toString() ?? "",
         minPriceDollars: centsToDisplay(config?.minimum_price),
-        notificationEmail: config?.notification_email ?? "",
+        notificationEmails:
+            config?.notification_emails?.map((r) => ({
+                email: r.email,
+                location_id: r.location_id ?? null,
+            })) ?? [],
     };
 }
 
@@ -45,7 +49,12 @@ type FieldErrors<T> = Partial<Record<keyof T, string>>;
 export default function CateringSettingsPage() {
     const router = useRouter();
     const franchiseId = LocationStore((s) => s.franchiseId);
+    const locations = LocationStore((s) => s.locations);
     const store = CateringSettingsStore.getState();
+
+    const franchiseLocations = locations.filter(
+        (l) => l.franchise_id === franchiseId && l.location_id !== 0,
+    );
 
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -154,9 +163,10 @@ export default function CateringSettingsPage() {
                     setCateringForm((f) => ({ ...f, doesCater: v }));
                     if (franchiseId) await store.patchCateringDoesCater(franchiseId, v);
                 }}
-                notificationEmail={(cateringForm.notificationEmail as string) ?? ""}
-                onNotificationEmailChange={(v) => setCateringForm((f) => ({ ...f, notificationEmail: v }))}
-                notificationEmailError={cateringErrors.notificationEmail}
+                notificationEmails={cateringForm.notificationEmails}
+                onNotificationEmailsChange={(rows) => setCateringForm((f) => ({ ...f, notificationEmails: rows }))}
+                notificationEmailsError={cateringErrors.notificationEmails}
+                locations={franchiseLocations}
                 minimumNoticeHours={cateringForm.noticeHours}
                 onMinimumNoticeHoursChange={(v) => setCateringForm((f) => ({ ...f, noticeHours: v }))}
                 minimumNoticeHoursError={cateringErrors.noticeHours}

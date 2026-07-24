@@ -1,21 +1,25 @@
 "use client";
 
 import { Button, Input } from "@headlessui/react";
+import { X, Plus } from "lucide-react";
 import { twMerge } from "tailwind-merge";
+
+export type NotificationRecipient = { email: string; location_id: number | null };
 
 export type CateringConfigSectionProps = {
     doesCater: boolean;
     onDoesCaterChange: (value: boolean) => void;
     doesCaterToggleDisabled?: boolean;
-    notificationEmail: string;
+    notificationEmails: NotificationRecipient[];
     minimumNoticeHours: string;
     minimumPeople: string;
     minimumPriceDollars: string;
-    notificationEmailError?: string;
+    notificationEmailsError?: string;
     minimumNoticeHoursError?: string;
     minimumPeopleError?: string;
     minimumPriceDollarsError?: string;
-    onNotificationEmailChange: (value: string) => void;
+    locations: { location_id: number; name: string }[];
+    onNotificationEmailsChange: (rows: NotificationRecipient[]) => void;
     onMinimumNoticeHoursChange: (value: string) => void;
     onMinimumPeopleChange: (value: string) => void;
     onMinimumPriceDollarsChange: (value: string) => void;
@@ -28,15 +32,16 @@ export function CateringConfigSection({
     doesCater,
     onDoesCaterChange,
     doesCaterToggleDisabled,
-    notificationEmail,
+    notificationEmails,
     minimumNoticeHours,
     minimumPeople,
     minimumPriceDollars,
-    notificationEmailError,
+    notificationEmailsError,
     minimumNoticeHoursError,
     minimumPeopleError,
     minimumPriceDollarsError,
-    onNotificationEmailChange,
+    locations,
+    onNotificationEmailsChange,
     onMinimumNoticeHoursChange,
     onMinimumPeopleChange,
     onMinimumPriceDollarsChange,
@@ -44,6 +49,11 @@ export function CateringConfigSection({
     saving,
     canSave,
 }: CateringConfigSectionProps) {
+    const updateRecipient = (index: number, patch: Partial<NotificationRecipient>) =>
+        onNotificationEmailsChange(
+            notificationEmails.map((r, i) => (i === index ? { ...r, ...patch } : r)),
+        );
+
     return (
         <section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
             <div>
@@ -89,18 +99,69 @@ export function CateringConfigSection({
 
             <div className="flex flex-col gap-2">
                 <label className="text-sm font-medium text-white/60">
-                    Notification email
+                    Notification recipients
                 </label>
-                <Input
-                    type="email"
-                    value={notificationEmail}
-                    onChange={(e) => onNotificationEmailChange(e.target.value)}
-                    className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
-                    placeholder="Leave blank to use the default"
-                />
-                {notificationEmailError && (
+                <p className="text-white/50 text-xs -mt-1">
+                    Each recipient gets new catering requests. Pick a location to only
+                    forward that location&apos;s orders, or leave it on all locations.
+                </p>
+                <div className="flex flex-col gap-2 max-w-2xl">
+                    {notificationEmails.map((row, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                            <Input
+                                type="email"
+                                value={row.email}
+                                onChange={(e) => updateRecipient(i, { email: e.target.value })}
+                                className="flex-1 rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+                                placeholder="name@example.com"
+                            />
+                            <select
+                                value={row.location_id ?? ""}
+                                onChange={(e) =>
+                                    updateRecipient(i, {
+                                        location_id: e.target.value ? Number(e.target.value) : null,
+                                    })
+                                }
+                                className="w-48 rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white outline-none focus:border-faintWhite transition-colors"
+                            >
+                                <option value="">All locations</option>
+                                {locations.map((l) => (
+                                    <option key={l.location_id} value={l.location_id}>
+                                        {l.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    onNotificationEmailsChange(
+                                        notificationEmails.filter((_, idx) => idx !== i),
+                                    )
+                                }
+                                className="p-2 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors"
+                                aria-label="Remove recipient"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={() =>
+                            onNotificationEmailsChange([
+                                ...notificationEmails,
+                                { email: "", location_id: null },
+                            ])
+                        }
+                        className="flex items-center gap-2 w-fit text-sm text-white/60 hover:text-white transition-colors"
+                    >
+                        <Plus className="w-4 h-4" />
+                        Add recipient
+                    </button>
+                </div>
+                {notificationEmailsError && (
                     <p className="text-red-200/90 text-sm">
-                        {notificationEmailError}
+                        {notificationEmailsError}
                     </p>
                 )}
             </div>

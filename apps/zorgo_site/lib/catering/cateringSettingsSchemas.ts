@@ -230,10 +230,22 @@ export const cateringFormSchema = z
         minPriceDollars: optionalMoneyField(
             "Enter a valid dollar amount or leave blank.",
         ),
-        notificationEmail: z.preprocess(
-            (v) => (v === "" ? null : v),
-            z.string().email("Enter a valid email address or leave blank.").nullish(),
-        ),
+        notificationEmails: z
+            .array(
+                z.object({
+                    email: z.string(),
+                    location_id: z.number().nullable(),
+                }),
+            )
+            .transform((rows) => rows.filter((r) => r.email.trim() !== ""))
+            .pipe(
+                z.array(
+                    z.object({
+                        email: z.string().email("Enter a valid email address."),
+                        location_id: z.number().nullable(),
+                    }),
+                ),
+            ),
     })
     .transform(
         (values): FranchiseFeatureConfig<"catering"> => ({
@@ -241,7 +253,12 @@ export const cateringFormSchema = z
             minimum_notice_hours: values.noticeHours,
             minimum_people_required: values.minPeople,
             minimum_price: values.minPriceDollars,
-            notification_email: values.notificationEmail ?? null,
+            notification_emails: values.notificationEmails.length
+                ? values.notificationEmails.map((r) => ({
+                      email: r.email.trim(),
+                      location_id: r.location_id,
+                  }))
+                : null,
         }),
     );
 

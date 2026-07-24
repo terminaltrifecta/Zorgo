@@ -27,7 +27,9 @@ export async function sendCateringOrderEmails(
     .single();
 
   const cateringConfig = await getFranchiseFeatureConfig(franchise.franchise_id, "catering")
-  const notificationEmail = cateringConfig?.notification_email ?? null
+  const recipients = (cateringConfig?.notification_emails ?? [])
+    .filter((r) => r.location_id == null || r.location_id === order.location_id)
+    .map((r) => r.email)
   const franchiseName = franchise?.name ?? "Restaurant"
   const primaryColor = branding?.primary ?? "#1c1917"
 
@@ -36,7 +38,7 @@ export async function sendCateringOrderEmails(
 
   const sends: Promise<unknown>[] = []
 
-  if (notificationEmail && franchise) {
+  if (recipients.length && franchise) {
     console.log("[sendCateringOrderEmails] order.location_name:", order.location_name)
     console.log("[sendCateringOrderEmails] order items components/selections:", JSON.stringify(
       order.items.map(i => ({
@@ -58,7 +60,7 @@ export async function sendCateringOrderEmails(
       ]).then(([html, pdfBuffer]) =>
         resend.emails.send({
           from: "confirmation@zorgotech.com",
-          to: notificationEmail,
+          to: recipients,
           subject: ` [${order.location_name}] — New ${franchiseName} Catering Request — #${order.order_code ?? order.order_id.toString()}`,
           html,
           attachments: [{ filename: `catering-brief-${order.order_id}.pdf`, content: pdfBuffer }],
@@ -66,7 +68,7 @@ export async function sendCateringOrderEmails(
       )
     )
   } else {
-    console.warn(`[sendCateringOrderEmails] No notification_email for franchise ${franchise.franchise_id} — skipping franchise email`)
+    console.warn(`[sendCateringOrderEmails] No notification recipients for franchise ${franchise.franchise_id} (location ${order.location_id}) — skipping franchise email`)
   }
 
   if (order.customer.email) {

@@ -23,6 +23,7 @@ const S = ORDER_STORE_CONSTANTS.ORDER_STATUS;
 const STATUS_DISPLAY: Record<number, { label: string; color: "blue" | "green" | "red" | "gray" }> = {
   [S.STAGING]: { label: "Staging", color: "gray" },
   [S.PENDING]: { label: "Pending", color: "blue" },
+  [S.REQUESTED]: { label: "Requested", color: "blue" },
   [S.CONFIRMED]: { label: "Confirmed", color: "blue" },
   [S.PREPARING]: { label: "Preparing", color: "blue" },
   [S.KITCHEN_DONE]: { label: "Kitchen done", color: "blue" },
@@ -42,6 +43,19 @@ const CHIP: Record<string, string> = {
 const orderTotal = (o: Order) => o.charges.reduce((acc, c) => acc + c.total, 0);
 const customerName = (o: Order) =>
   `${o.customer.first_name} ${o.customer.last_name ?? ""}`.trim();
+
+// Default row order: actionable statuses float to the top, everything else after.
+// TanStack renders `data` order when no column sort is active, so this becomes the
+// default and any column-header sort overrides it (and removing the sort restores it).
+const STATUS_RANK: Record<number, number> = {
+  [S.REQUESTED]: 0,
+  [S.PREPARING]: 1,
+  [S.COMPLETED]: 2,
+};
+const statusRank = (o: Order) => STATUS_RANK[o.order_status] ?? 3;
+const byDefaultOrder = (a: Order, b: Order) =>
+  statusRank(a) - statusRank(b) ||
+  new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime();
 
 function refundOrder(order: Order) {
   useModalStore.getState().openModal({
@@ -182,6 +196,8 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
     setPage
   } = usePagedData(fetcher, [franchiseId, locationId, debounced]);
 
+  const sortedRows = useMemo(() => [...data.rows].sort(byDefaultOrder), [data.rows]);
+
   const columns = useMemo((): ColumnDef<Order>[] => {
     const extra: ColumnDef<Order>[] = [];
     if (franchiseId == null) {
@@ -221,7 +237,7 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
       />
       <Table
         mode="spacious"
-        data={data.rows}
+        data={sortedRows}
         columns={columns}
         actions={actions}
         loading={loading}

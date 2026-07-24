@@ -13,11 +13,13 @@ import {
   Mail,
   XmarkCircle,
   Slash,
+  Clock,
 } from "iconoir-react";
 import { Order } from "../../interfaces";
 import type { EventRow } from "../../log";
 import { apiFetch } from "../../utils/api";
 import { getEventDisplay } from "../../log/eventDisplay";
+import { ORDER_STORE_CONSTANTS } from "../../constants";
 import { OrderConfig, ReceiptConfigSchema } from "../../schemas";
 import { useModalStore } from "../../store/ModalStore";
 import Receipt from "../Receipt";
@@ -27,6 +29,7 @@ type IconComponent = React.FC<SVGProps<SVGSVGElement>>;
 const ORDER_EVENT_DISPLAY: Record<string, { label: string; color: "blue" | "green" | "red" | "gray"; icon?: IconComponent }> = {
   "order.placed":               { label: "Order placed",  color: "blue",  icon: ShoppingBag },
   "device.order_received":      { label: "Received",      color: "blue",  icon: Package },
+  "order.requested":            { label: "Requested",     color: "blue",  icon: Clock },
   "order.paid":                 { label: "Paid",          color: "green", icon: CreditCard },
   "device.order_acknowledged":  { label: "Acknowledged",  color: "blue",  icon: DoubleCheck },
   "order.confirmed":            { label: "Confirmed",     color: "green", icon: CheckCircle },
@@ -77,6 +80,20 @@ interface OrderPreviewModalProps {
 export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
   const close = useModalStore((s) => s.close);
   const [events, setEvents] = useState<EventRow[] | null>(null);
+  const [status, setStatus] = useState(order.order_status);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+
+  async function loadEvents() {
+    try {
+      const res = await apiFetch(`/orders/${order.order_id}/detail`);
+      if (!res.ok) throw new Error(`${res.status}`);
+      const data = await res.json();
+      setEvents(data.order.events ?? []);
+    } catch {
+      setEvents([]);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +103,26 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
       .catch(() => { if (!cancelled) setEvents([]); });
     return () => { cancelled = true; };
   }, [order.order_id]);
+
+  async function handleConfirm() {
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      const res = await apiFetch(`/orders/${order.order_id}/confirm`, { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Server error: ${res.status}`);
+      }
+      setStatus(ORDER_STORE_CONSTANTS.ORDER_STATUS.CONFIRMED);
+      await loadEvents();
+    } catch (err) {
+      setConfirmError(err instanceof Error ? err.message : "Could not confirm the order.");
+    } finally {
+      setConfirming(false);
+    }
+  }
+
+  const isRequested = status === ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED;
 
   // ponytail: renders bare content — host ModalMounter provides overlay + panel.
   return (
@@ -143,6 +180,19 @@ export function OrderPreviewModal({ order }: OrderPreviewModalProps) {
           config={defaultReceiptConfig}
           tableDisplay={order.table_number != null ? String(order.table_number) : undefined}
         />
+
+        {isRequested && (
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={handleConfirm}
+              disabled={confirming}
+              className="w-full py-4 rounded-lg text-base font-bold text-white bg-green-600 hover:bg-green-500 disabled:opacity-60 transition-colors"
+            >
+              {confirming ? "Confirming…" : "Confirm This Order"}
+            </button>
+            {confirmError && <span className="text-red-400 text-xs text-center">{confirmError}</span>}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -17,6 +17,9 @@ export const order = build("order", {
 		orderId: z.number(),
 		paymentMethod: z.string(),
 	}),
+	requested: z.object({
+		orderId: z.number(),
+	}),
 	confirmed: z.object({
 		orderId: z.number(),
 		via: z.enum(["pos", "email_link", "dashboard"]),

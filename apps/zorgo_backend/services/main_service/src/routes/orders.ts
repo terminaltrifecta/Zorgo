@@ -11,6 +11,8 @@ import {
 	getSiblingLocations,
 	updateOrder,
 	getLocationsForFranchise,
+	getFranchiseForLocation,
+	requireCapability,
 } from "@zorgo/universal";
 import { fetchCustomer } from "../../lib/customers";
 import { fetchOrder } from "../../lib/orders";
@@ -457,31 +459,42 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 	return c.json({ ok: true, previousStatus: currentStatus, status: KITCHEN_DONE });
 });
 
-app.post("/:orderId/confirm", async (c) => {
+app.post("/:orderId/confirm", requireCapability("catering.confirm"), async (c) => {
 	const auth = c.get("auth");
-	if (auth?.type !== "device") return c.json({ error: "POS authentication required" }, 403);
+	if (auth?.type !== "device" && auth?.type !== "dashboard") {
+		return c.json({ error: "Authentication required" }, 403);
+	}
 
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	if (!auth.locationIds.includes(existingOrder.location_id)) {
+	// Portal devs/reps have global access; everyone else is scoped to their locations.
+	const isGlobal = auth.type === "dashboard" && auth.portalRole != null;
+	if (!isGlobal && !auth.locationIds.includes(existingOrder.location_id)) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED) {
 		return c.json({ error: "Cannot confirm a cancelled order" }, 400);
 	}
-	if (existingOrder.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING) {
+	const promotableStatus = existingOrder.is_catering
+		? ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED
+		: ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING;
+	if (existingOrder.order_status !== promotableStatus) {
 		return c.json({ success: true }); // already promoted, no-op
 	}
 
 	if (existingOrder.is_catering) {
-		const franchiseId = auth.franchiseIds?.[0];
+		const franchiseId = auth.type === "device"
+			? auth.franchiseIds?.[0]
+			: (await getFranchiseForLocation(existingOrder.location_id, supabase))?.franchise_id;
 		if (!franchiseId) return c.json({ error: "Franchise context required to confirm catering order." }, 400);
 
 		const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
-		backendEvent.info(orderEvents.confirmed, { orderId, via: "pos", deviceId: auth.deviceId });
+		backendEvent.info(orderEvents.confirmed, auth.type === "device"
+			? { orderId, via: "pos", deviceId: auth.deviceId }
+			: { orderId, via: "dashboard", userId: auth.userId });
 		sendCateringConfirmedEmail(existingOrder, Number(franchiseId), { supabase, resend })
 			.then((recipient) => {
 				if (recipient) backendEvent.info(orderEvents.confirmation_email_sent, { orderId, recipient });
