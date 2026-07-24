@@ -2,7 +2,7 @@
 
 import { useLocation, useModal } from "@zorgo/next";
 import { FindLocation, ItemCustomizationForm } from "@zorgo/next/components";
-import type { Location, OrderItem } from "@zorgo/universal/interfaces";
+import type { Location, OrderItem } from "@zorgo/next";
 
 // Every modal your app can open lives in this map, keyed by the string you pass
 // to `useModal().open(type, props)`. Add a component, give it a key, done.

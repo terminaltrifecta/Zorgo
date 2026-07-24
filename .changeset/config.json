@@ -23,7 +23,6 @@
     "gateway",
     "main-service",
     "background-workers",
-    "agent-service",
-    "@zorgo/zorgo_sales"
+    "agent-service"
   ]
 }

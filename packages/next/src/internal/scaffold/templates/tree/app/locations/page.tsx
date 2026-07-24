@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useLocation } from "@zorgo/next";
-import type { Location } from "@zorgo/universal/interfaces";
+import type { Location } from "@zorgo/next";
 import { FindLocation } from "@zorgo/next/components";
 
 export default function LocationsPage() {

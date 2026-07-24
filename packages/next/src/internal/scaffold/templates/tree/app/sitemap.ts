@@ -2,7 +2,9 @@ import type { MetadataRoute } from "next";
 import { menuItemSlug } from "@zorgo/next/slugs";
 import { menu } from "../lib/generated/menu";
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+// || (not ??) so an empty NEXT_PUBLIC_SITE_URL (site piloted before its URL is
+// set) falls back instead of producing relative, unqualified sitemap URLs.
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
 // Indexable static pages. Add a route here when you add a page you want crawled.
 // Deliberately excludes /checkout (transactional, not indexable).

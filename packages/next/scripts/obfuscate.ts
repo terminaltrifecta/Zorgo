@@ -13,7 +13,10 @@ const DIST = join(__dirname, "..", "dist");
 // consumer's Tailwind can scan its class names (see tsup.config.ts).
 // slugs.* is intentionally absent too: it's two pure one-line re-exports with
 // no sensitive logic, so obfuscating it would only add noise and bundle size.
-const TARGETS = ["index.js", "index.mjs", "cli.js", "cli.mjs"];
+// server.* holds the site-token exchange and prebuild logic — sensitive, and
+// server-only, so obfuscate it too (unlike components/slugs, it never needs to
+// stay readable for Tailwind and isn't a trivial re-export).
+const TARGETS = ["index.js", "index.mjs", "cli.js", "cli.mjs", "server.js", "server.mjs"];
 
 // index is the browser-facing client SDK (stores use createContext); it must be a
 // client module. The per-file "use client" directives in source are stripped when
@@ -38,7 +41,12 @@ for (const file of TARGETS) {
 			"--string-array", "true",
 			"--string-array-encoding", "base64",
 			"--string-array-threshold", "0.75",
-			"--identifier-names-generator", "mangled",
+			// 'hexadecimal' (unique long names), NOT 'mangled': mangled reuses short
+			// names (a, b, c…) across scopes and can alias a `const` binding and a
+			// separate reassigned variable to the same name, emitting invalid
+			// "reassign to const" code that Next's SWC compiler rejects. The
+			// collision is random, so a bad build ships only intermittently.
+			"--identifier-names-generator", "hexadecimal",
 			"--target", "node",
 			"--source-map", "false",
 		],
