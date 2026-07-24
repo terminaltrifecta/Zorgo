@@ -28,7 +28,7 @@ The engine is shared, in `@zorgo/backend`. `main_service` **emits** (at the paid
 defineOutboundAction(queue, handler) → producer fn
 ```
 
-The factory owns the plumbing the author shouldn't see: it fans out (reads `location_integrations`, enqueues one message per enabled provider onto `queue`) and stashes the handler as a worker. The author writes only the handler — the per-provider send. `registerIntegrationWorkers(boss)` binds every stashed worker; it runs in `background_workers`, never in `main_service`. The queue name *is* the action's identity (per-action queues, no discriminated job type), and the worker's only runtime lookup is `registry[provider]`.
+The factory owns the plumbing the author shouldn't see: it fans out (reads `location_integrations`, enqueues one message per enabled provider) and stashes the handler as a worker. The author writes only the handler — the per-provider send. `registerIntegrationWorkers()` binds every stashed worker; it runs in `background_workers`, never in `main_service`. All outbound work shares **one** queue and the `action` string on the message dispatches to its handler — one queue means one poller however many actions we add. Split an action onto its own queue only if it needs a different retry/concurrency profile. The worker's only runtime lookup is `registry[provider]`.
 
 **Inbound (providers → us).** A provider's webhook verifies the signature, parses the event, resolves the external id to our `orderId`, and calls a canonical inbound action. Those apply the transition through the shared order-status services — the same `markKitchenDone` / `voidOrder` the POS/KDS use — enforcing D9 in one place.
 
@@ -39,9 +39,8 @@ The factory owns the plumbing the author shouldn't see: it fans out (reads `loca
   orders/status.ts              markKitchenDone, voidOrder
   integrations/
     crypto.ts                   token encryption at rest (AES-256-GCM)
-    connection.ts               activeAccessToken (decrypt + refresh)
-    registry.ts                 provider → module
-    outbound.ts                 defineOutboundAction; mirrorOrder, retractOrder
+    connection.ts               activeAccessToken (decrypt + per-provider refresh)
+    outbound.ts                 defineOutboundAction; the provider registry; mirrorOrder, retractOrder
     inbound.ts                  completeOrder, cancelOrder
     square/  client.ts · oauth.ts · adapter.ts · webhook.ts
 main_service/src/integrations/routes.ts   OAuth · status · remote-locations · mapping · disconnect (+ webhook mount)
@@ -54,7 +53,10 @@ main_service/src/integrations/routes.ts   OAuth · status · remote-locations ·
 - **Trigger**: the two authoritative `order.paid` emissions — card (`handleChargeSucceeded`) and cash (`cash-charge`) — plus the cancel path. Catering rides `handleChargeSucceeded` (confirmation is an off-session charge).
 - **Fulfillment**: ad-hoc line items (no catalog sync). Scheduled/catering → `PickupDetails.schedule_type = SCHEDULED` + `pickup_at`; the provider hold-fires the ticket (Phase 0 confirmed).
 - **v1 lifecycle**: create + cancel. UPDATE (item edits) deferred — the one case needing a monotonic discriminator; `revision` is dead, use `updated_at` when we get there.
-- **Conflict (D9)**: the provider wins only on terminal states (completed/canceled); Zorgo owns every other status.
+- **Conflict (D9)**: the provider wins only on terminal states (completed/canceled); Zorgo owns every other status. Terminal state only — **never money**. A provider cancel voids the order and leaves the charges alone; refunding stays an explicit Zorgo action, because an unattended tap on a provider's tablet must not be able to move a catering-sized amount.
+- **Fulfillment scope**: every mirrored order goes out as `PICKUP`. Delivery is not modelled — `order.delivery_address` is dropped, so a location that actually delivers needs `delivery_details` added before it can be enabled.
+- **Scheduling**: a requested time that has already passed still goes out as `SCHEDULED` with its original time. A late-confirmed catering order must show its real event time rather than firing ASAP.
+- **Mirror trigger**: only a fully paid order. The body is built from settled charges and there is no UPDATE path, so a partial would stick on Square permanently.
 - **Idempotency**: a stable provider idempotency key (`push:${orderId}`) — a retry returns the *same* external order — plus `unique(order_id, provider)` + upsert on `integration_orders`. No pending row, no state machine.
 - **Direction split**: outbound actions fan out and queue; inbound actions apply synchronously. No shared contract; the shared floor is `orders/status`.
 - **Placement**: engine in `@zorgo/backend`; `main_service` emits + serves routes + runs inbound; `background_workers` runs the outbound workers. pg-boss's Postgres queue is the seam.

@@ -1,11 +1,10 @@
 import type { IntegrationProvider } from "@zorgo/universal";
-import { markKitchenDone } from "@zorgo/backend/orders/status";
+import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
 import { supabase } from "../../lib/clients";
-import { refundOrder } from "../../lib/refunds";
 
 // Inbound echoes from a provider, applied synchronously. These call the shared
-// order floor / refund path directly (not the HTTP routes), so they never emit
-// an outbound retract — the provider already made the change on its side.
+// order floor directly (not the HTTP routes), so they never emit an outbound
+// retract — the provider already made the change on its side.
 
 export async function resolveOrderId(
 	provider: IntegrationProvider,
@@ -26,7 +25,10 @@ export async function completeOrder(orderId: number): Promise<void> {
 	await markKitchenDone(orderId);
 }
 
-// Provider canceled the fulfillment → refund the customer and close it out.
+// Provider canceled the fulfillment → cancel our order. Money is deliberately
+// untouched: a provider echo decides the order's terminal state (D9), never the
+// refund. Refunds stay an explicit Zorgo action so a mis-tap on a Square tablet
+// can't move a catering-sized amount unattended.
 // Idempotent via the mapping's sync_status.
 export async function cancelOrder(orderId: number, provider: IntegrationProvider): Promise<void> {
 	const { data: row } = await supabase
@@ -37,7 +39,7 @@ export async function cancelOrder(orderId: number, provider: IntegrationProvider
 		.maybeSingle();
 	if (row?.sync_status === "canceled") return;
 
-	await refundOrder(orderId);
+	await voidOrder(orderId);
 	await supabase
 		.from("integration_orders")
 		.update({ sync_status: "canceled", updated_at: new Date().toISOString() })

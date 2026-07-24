@@ -45,13 +45,30 @@ describe("buildSquareOrder", () => {
 	it("prices chosen selections at their upcharge and rides removals as free labels", () => {
 		const mods = body.line_items[0].modifiers;
 		expect(mods).toContainEqual({ name: "Verde", base_price_money: { amount: 50, currency: "USD" } });
-		expect(mods).toContainEqual({ name: "No onions" });
+		expect(mods).toContainEqual({ name: "No onions", base_price_money: { amount: 0, currency: "USD" } });
+	});
+
+	// Square rejects the entire order when any ad-hoc modifier omits the field.
+	it("gives every modifier a numeric amount", () => {
+		for (const li of body.line_items)
+			for (const m of li.modifiers ?? [])
+				expect(typeof m.base_price_money?.amount, `modifier "${m.name}"`).toBe("number");
 	});
 
 	it("pulls money only from settled charges (pending ignored)", () => {
 		const names = body.service_charges.map((c: any) => `${c.name}:${c.amount_money.amount}`);
 		expect(names).toEqual(["Tax:66", "Service fee:20", "Tip:200"]);
 		expect(body.discounts).toBeUndefined(); // discount was 0
+	});
+
+	// A catering order confirmed after its requested time keeps the event time —
+	// firing it ASAP would put a Saturday order on today's kitchen queue.
+	it("keeps a past requested time scheduled", () => {
+		const late = buildSquareOrder(
+			{ ...order, time_requested: new Date(Date.now() - 3_600_000).toISOString() } as Order,
+			"SQ_LOC",
+		) as any;
+		expect(late.fulfillments[0].pickup_details.schedule_type).toBe("SCHEDULED");
 	});
 
 	it("Square's total (fixed sums) equals what Stripe collected", () => {

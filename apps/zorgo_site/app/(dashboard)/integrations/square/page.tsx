@@ -130,13 +130,15 @@ export default function SquareIntegrationPage() {
         setSaving(true);
         setMessage("");
         try {
+            // Send every row the page knows about, including the ones cleared
+            // back to "Not linked" — the server deletes those.
             const mappings = locations
-                .map((l) => ({ locationId: l.location_id, ...draft[l.location_id] }))
-                .filter((m) => m.externalLocationId)
+                .map((l) => ({ locationId: l.location_id, row: draft[l.location_id] }))
+                .filter((m) => m.row)
                 .map((m) => ({
                     locationId: m.locationId,
-                    externalLocationId: m.externalLocationId,
-                    enabled: m.enabled ?? true,
+                    externalLocationId: m.row!.externalLocationId || null,
+                    enabled: m.row!.enabled ?? true,
                 }));
             await unwrap(
                 await apiFetch("/integrations/square/locations", {
@@ -192,7 +194,9 @@ export default function SquareIntegrationPage() {
                     Square
                 </div>
                 <div className="text-white/60">
-                    Orders for enabled locations are mirrored into Square.
+                    Orders at enabled locations appear in Square once they&apos;re paid
+                    in full. Catering orders appear when you confirm them, scheduled
+                    for their requested time.
                 </div>
             </div>
 

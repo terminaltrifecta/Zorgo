@@ -139,7 +139,7 @@ integrations.get(
 
 		const { data: connection } = await supabase
 			.from("integration_connections")
-			.select("id, access_token, refresh_token, token_expires_at")
+			.select("id, provider, access_token, refresh_token, token_expires_at")
 			.eq("franchise_id", franchiseId)
 			.eq("provider", "square")
 			.maybeSingle();
@@ -159,7 +159,8 @@ integrations.put(
 			mappings: z.array(
 				z.object({
 					locationId: z.number(),
-					externalLocationId: z.string(),
+					// null unlinks: the row is deleted rather than upserted.
+					externalLocationId: z.string().nullable(),
 					enabled: z.boolean(),
 				}),
 			),
@@ -178,18 +179,32 @@ integrations.put(
 			.maybeSingle();
 		if (!connection) return c.json({ error: "Not connected" }, 400);
 
-		const rows = mappings.map((m) => ({
-			location_id: m.locationId,
-			provider: "square",
-			connection_id: connection.id,
-			external_location_id: m.externalLocationId,
-			enabled: m.enabled,
-			updated_at: new Date().toISOString(),
-		}));
-		const { error } = await supabase
-			.from("location_integrations")
-			.upsert(rows, { onConflict: "location_id,provider" });
-		if (error) return c.json({ error: error.message }, 500);
+		const unlinked = mappings.filter((m) => !m.externalLocationId).map((m) => m.locationId);
+		if (unlinked.length) {
+			const { error } = await supabase
+				.from("location_integrations")
+				.delete()
+				.eq("provider", "square")
+				.in("location_id", unlinked);
+			if (error) return c.json({ error: error.message }, 500);
+		}
+
+		const rows = mappings
+			.filter((m) => m.externalLocationId)
+			.map((m) => ({
+				location_id: m.locationId,
+				provider: "square",
+				connection_id: connection.id,
+				external_location_id: m.externalLocationId,
+				enabled: m.enabled,
+				updated_at: new Date().toISOString(),
+			}));
+		if (rows.length) {
+			const { error } = await supabase
+				.from("location_integrations")
+				.upsert(rows, { onConflict: "location_id,provider" });
+			if (error) return c.json({ error: error.message }, 500);
+		}
 		return c.json({ ok: true });
 	},
 );

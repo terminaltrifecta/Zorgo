@@ -112,8 +112,6 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 	});
 	backendEvent.info(orderEvents.paid, { orderId, paymentMethod: "card" });
 
-	mirrorOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] mirror enqueue failed for order ${orderId}`));
-
 	if (orderPlacedEvent?.franchise_id) {
 		notifyZorgoEvent("order.completed", Number(orderPlacedEvent.franchise_id), {
 			order_id: orderId,
@@ -126,6 +124,11 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 	if (orderStatus === ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID) {
 		deductInventoryForCompletedOrder(orderId).catch((err) =>
 			log.error(err, `[INVENTORY] Deduction failed for order ${orderId}`),
+		);
+		// Mirroring waits for full payment: the push is built from settled charges
+		// and there is no UPDATE path, so a partial total would stick on Square.
+		mirrorOrder(orderId).catch((err) =>
+			log.error(err, `[INTEGRATION] mirror enqueue failed for order ${orderId}`),
 		);
 	}
 }

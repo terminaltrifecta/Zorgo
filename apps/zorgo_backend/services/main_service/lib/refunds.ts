@@ -122,9 +122,9 @@ export async function processCardRefund(
 }
 
 // Full refund of an order: refund every settled card charge, then mark the
-// order refunded. Callable from anywhere in the backend (the refund route and
-// the Square inbound cancel both use it). Does not push to Square — a caller
-// that also needs Square retracted emits that separately.
+// order refunded. Only ever reached from an explicit refund request — an
+// integration echo never refunds. Does not push to Square; a caller that also
+// needs Square retracted emits that separately.
 export async function refundOrder(orderId: number): Promise<void> {
 	const order = await fetchOrder(orderId);
 	if (!order) throw new Error(`Order ${orderId} not found`);

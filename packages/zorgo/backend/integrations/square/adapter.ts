@@ -7,6 +7,10 @@ import { SQUARE_HOST, SQUARE_VERSION } from "./oauth";
 
 const supabase = createBackendSupabase("zorgo-integrations");
 
+// This module's identity in every provider-keyed row. Copying this file for a
+// new provider means changing one line, not hunting six string literals.
+const PROVIDER: IntegrationProvider = "square";
+
 // ── Square Orders/Payments API ────────────────────────────────────────────────
 // Thin authed wrapper; callers own the request bodies.
 async function squareFetch(token: string, method: string, path: string, body?: unknown): Promise<any> {
@@ -19,7 +23,15 @@ async function squareFetch(token: string, method: string, path: string, body?: u
 		},
 		...(body ? { body: JSON.stringify(body) } : {}),
 	});
-	const json = await res.json();
+	// A gateway error or a 204 can carry a non-JSON body; surface the status
+	// rather than a parse error that hides which call failed.
+	const text = await res.text();
+	let json: any = {};
+	try {
+		json = text ? JSON.parse(text) : {};
+	} catch {
+		throw new Error(`Square ${method} ${path} returned ${res.status} with a non-JSON body`);
+	}
 	if (!res.ok) throw new Error(`Square ${method} ${path} failed: ${JSON.stringify(json.errors ?? json)}`);
 	return json;
 }
@@ -37,7 +49,7 @@ async function resolveTarget(order: Order, provider: IntegrationProvider) {
 
 	const { data: conn } = await supabase
 		.from("integration_connections")
-		.select("id, access_token, refresh_token, token_expires_at")
+		.select("id, provider, access_token, refresh_token, token_expires_at")
 		.eq("id", li.connection_id)
 		.maybeSingle();
 	if (!conn?.access_token || !conn.refresh_token)
@@ -54,14 +66,14 @@ export async function mirror(orderId: number): Promise<{ externalId: string } | 
 		.from("integration_orders")
 		.select("sync_status")
 		.eq("order_id", orderId)
-		.eq("provider", "square")
+		.eq("provider", PROVIDER)
 		.maybeSingle();
 	if (existing?.sync_status === "synced") return; // already mirrored
 
 	const order = await fetchOrder(orderId);
 	if (!order) throw new Error(`Order ${orderId} not found`);
 
-	const { externalLocationId, token } = await resolveTarget(order, "square");
+	const { externalLocationId, token } = await resolveTarget(order, PROVIDER);
 	const body = buildSquareOrder(order, externalLocationId);
 
 	const { order: created } = await squareFetch(token, "POST", "/v2/orders", {
@@ -82,7 +94,7 @@ export async function mirror(orderId: number): Promise<{ externalId: string } | 
 	await supabase.from("integration_orders").upsert(
 		{
 			order_id: orderId,
-			provider: "square",
+			provider: PROVIDER,
 			external_order_id: created.id,
 			external_version: created.version,
 			sync_status: "synced",
@@ -100,13 +112,13 @@ export async function retract(orderId: number): Promise<void> {
 		.from("integration_orders")
 		.select("external_order_id, sync_status")
 		.eq("order_id", orderId)
-		.eq("provider", "square")
+		.eq("provider", PROVIDER)
 		.maybeSingle();
 	if (!row || row.sync_status === "canceled") return; // nothing mirrored, or already retracted
 
 	const order = await fetchOrder(orderId);
 	if (!order) throw new Error(`Order ${orderId} not found`);
-	const { token } = await resolveTarget(order, "square");
+	const { token } = await resolveTarget(order, PROVIDER);
 
 	// Refund the external tender so the seller's Square ledger reflects the real
 	// refund, then cancel the fulfillment so it clears the KDS.
@@ -131,5 +143,5 @@ export async function retract(orderId: number): Promise<void> {
 		.from("integration_orders")
 		.update({ sync_status: "canceled", updated_at: new Date().toISOString() })
 		.eq("order_id", orderId)
-		.eq("provider", "square");
+		.eq("provider", PROVIDER);
 }

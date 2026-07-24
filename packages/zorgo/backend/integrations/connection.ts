@@ -1,12 +1,22 @@
+import type { IntegrationProvider } from "../../universal/interfaces";
 import { createBackendSupabase } from "../supabase";
 import { decryptSecret, encryptSecret } from "./crypto";
-import { refreshAccessToken } from "./square/oauth";
+import { refreshAccessToken as refreshSquare } from "./square/oauth";
 
 const supabase = createBackendSupabase("zorgo-integrations");
 const REFRESH_BUFFER_MS = 5 * 60 * 1000;
 
+// Refresh is the one piece of token handling that is provider-specific; storage
+// and encryption are not. A new provider adds a key here.
+const refreshers: Record<IntegrationProvider, (refreshToken: string) => Promise<{
+	accessToken: string;
+	refreshToken: string;
+	expiresAt: string;
+}>> = { square: refreshSquare };
+
 export interface ConnectionTokens {
 	id: number;
+	provider: IntegrationProvider;
 	access_token: string;
 	refresh_token: string;
 	token_expires_at: string | null;
@@ -21,7 +31,7 @@ export async function activeAccessToken(connection: ConnectionTokens): Promise<s
 		return decryptSecret(connection.access_token);
 	}
 
-	const t = await refreshAccessToken(decryptSecret(connection.refresh_token));
+	const t = await refreshers[connection.provider](decryptSecret(connection.refresh_token));
 	const { error } = await supabase
 		.from("integration_connections")
 		.update({
