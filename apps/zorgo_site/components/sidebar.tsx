@@ -30,6 +30,8 @@ import {
     navigateWithLoading,
     useRouteLoadingStore,
 } from "@/stores/RouteLoadingStore";
+import { useCan } from "@/hooks/use-can";
+import { pageCapability } from "@/utils/access";
 
 interface SidebarProps {
     children: React.ReactNode;
@@ -121,6 +123,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const franchiseId = LocationStore((state) => state.franchiseId);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const navScope = LocationStore((state) => state.navScope);
+    const canAccess = useCan();
     const exitToFranchise = LocationStore((state) => state.exitToFranchise);
     const exitToAccount = LocationStore((state) => state.exitToAccount);
     const visibleMenuItems = menuItems.filter(
@@ -224,6 +227,22 @@ export default function Sidebar({ children }: SidebarProps) {
         return menuItems.find((item) => item.title === menuItem);
     };
 
+    // Only show tabs the user can actually open — middleware would bounce them
+    // off the rest anyway. Separators left stranded by the filter are dropped
+    // so a hidden section doesn't leave a double divider behind.
+    const visibleEntries = sidebarOrganization[sidebarLevel]
+        .filter((title) => {
+            if (title === "|") return true;
+            const capability = pageCapability(getMenuItem(title)?.route ?? "");
+            return !capability || canAccess(capability);
+        })
+        .reduce<string[]>((kept, title) => {
+            if (title !== "|" || (kept.length > 0 && kept.at(-1) !== "|"))
+                kept.push(title);
+            return kept;
+        }, []);
+    while (visibleEntries.at(-1) === "|") visibleEntries.pop();
+
     // go back
     let goBackText = "";
     if (sidebarLevel === "Location") {
@@ -286,7 +305,7 @@ export default function Sidebar({ children }: SidebarProps) {
 
             {/* Menu Items */}
             <div className="flex flex-1 min-h-0 flex-col overflow-y-auto gap-1">
-                {sidebarOrganization[sidebarLevel].map((item, index) => {
+                {visibleEntries.map((item, index) => {
                     // sepearators
                     if (item === "|") {
                         return (

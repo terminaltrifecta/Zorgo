@@ -33,15 +33,24 @@ export interface PermissionRow {
  * enforces. Add new ids here as features land.
  */
 export const CAPABILITIES = [
-	// ztech pages
-	"ztech.page.dashboard",
-	"ztech.page.orders",
-	"ztech.page.catering",
-	"ztech.page.receipts",
+	// ztech pages — one per navigable page, and the id is always
+	// `ztech.page.<first route segment>`, so gating a route needs no lookup
+	// table. Order matters: the first one a user holds is where they land.
+	"ztech.page.franchises",
+	"ztech.page.locations",
+	"ztech.page.performance",
+	"ztech.page.configure-location",
+	"ztech.page.franchise-details",
 	"ztech.page.menu",
-	"ztech.page.ingredients",
+	"ztech.page.components",
+	"ztech.page.catering",
 	"ztech.page.promotions",
-	"ztech.page.franchise",
+	"ztech.page.skills",
+	"ztech.page.receipts",
+	"ztech.page.ingredient-inventory",
+	"ztech.page.batch-prep",
+	"ztech.page.devices",
+	"ztech.page.tables",
 
 	"portal.page.sales",
 	"portal.page.analytics", // analytic subroutes
@@ -86,10 +95,15 @@ export const ROLE_CAPABILITIES: Record<
 		"notifications.manage_self",
 	],
 	manager: [
-		"ztech.page.dashboard",
-		"ztech.page.orders",
+		"ztech.page.franchises",
+		"ztech.page.locations",
+		"ztech.page.performance",
 		"ztech.page.catering",
 		"ztech.page.receipts",
+		"ztech.page.ingredient-inventory",
+		"ztech.page.batch-prep",
+		"ztech.page.devices",
+		"ztech.page.tables",
 		"orders.view",
 		"orders.refund",
 		"orders.modify",
@@ -98,9 +112,11 @@ export const ROLE_CAPABILITIES: Record<
 		"notifications.manage_self",
 	],
 	staff: [
-		"ztech.page.dashboard",
-		"ztech.page.orders",
+		"ztech.page.franchises",
+		"ztech.page.locations",
+		"ztech.page.performance",
 		"ztech.page.catering",
+		"ztech.page.receipts",
 		"orders.view",
 		"catering.view",
 		"notifications.manage_self",

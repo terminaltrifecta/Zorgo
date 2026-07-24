@@ -135,15 +135,28 @@ Two RLS notes that came out of building it:
 | `promotions.edit` | ✅ | ❌ | ❌ |
 | `staff.manage` | ✅ | ❌ | ❌ |
 | `notifications.manage_self` | ✅ | ✅ | ✅ |
-| `ztech.page.dashboard` / `.orders` / `.catering` | ✅ | ✅ | ✅ |
-| `ztech.page.receipts` | ✅ | ✅ | ❌ |
-| `ztech.page.menu` / `.ingredients` / `.promotions` / `.franchise` | ✅ | ❌ | ❌ |
 
-The `staff` / `manager` line is the one that matters operationally: staff can see orders and catering but cannot move money (`refund`), change an order (`modify`), or accept a catering booking (`confirm`).
+### Page capabilities (`ztech.page.*`)
+
+There is exactly one page capability per navigable dashboard page, and its id is always `ztech.page.<first route segment>` (`/menu` → `ztech.page.menu`, `/catering/settings` → `ztech.page.catering`). So gating a route needs no lookup table — `pageCapability(pathname)` in `zorgo_site/utils/access.ts` derives the id from the path, and adding a page to `CAPABILITIES` is the whole wiring. `PAGE_ROUTES` is the ordered list of all of them; `firstAllowedPage(access)` returns the first one a user holds (their landing page, and the redirect target when they hit a page they lack).
+
+| Page | owner | manager | staff |
+|---|:--:|:--:|:--:|
+| `/franchises` `/locations` `/performance` | ✅ | ✅ | ✅ |
+| `/catering` `/receipts` | ✅ | ✅ | ✅ |
+| `/ingredient-inventory` `/batch-prep` `/devices` `/tables` | ✅ | ✅ | ❌ |
+| `/menu` `/components` `/configure-location` `/franchise-details` `/promotions` `/skills` | ✅ | ❌ | ❌ |
+
+The `staff` / `manager` line is the one that matters operationally: staff can see orders and catering but cannot move money (`refund`), change an order (`modify`), accept a catering booking (`confirm`), or reach the inventory/device pages.
 
 ### Enforcement
 
-`requireCapability(cap)` guards backend routes; `can(ctx, cap)` gates UI. UI hiding is not security — every mutation needs the server-side guard.
+`requireCapability(cap)` guards backend routes; `can(ctx, cap)` gates UI. UI hiding is not security — every mutation needs the server-side guard. Page gating (`middleware.ts` redirect + hidden sidebar tabs) is UX only; it keeps a user off a screen that would be empty for them, but the endpoints the screen calls carry the real lock.
+
+The page-gating pieces in `zorgo_site`:
+- `middleware.ts` reads `permissions_scoped` once, reduces to `ResolvedAccess`, and redirects anyone off a page whose `pageCapability` they lack (to `firstAllowedPage`, so it can't loop). `DASHBOARD_PREFIXES` is derived from `PAGE_ROUTES` — the list can't drift from the capabilities.
+- `AuthStore` keeps that same `ResolvedAccess` on the client; `useCan()` reads it so components gate without passing role around.
+- `Sidebar` hides tabs whose capability the user lacks, dropping stranded separators.
 
 **Device tokens bypass capability checks.** They carry no role (they predate the system) and are already scoped by `locationIds`, so `requireCapability` lets `type: "device"` through. Without this, guarding any endpoint the POS or kiosk calls would 403 every device in the field.
 

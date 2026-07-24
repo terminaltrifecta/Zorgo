@@ -5,6 +5,13 @@ import { supabase } from "../utils/supabase";
 import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
 import { API_BASE_URL } from "../constants";
 import { decodeJwtPayload } from "../utils/authUtils";
+import { reducePermissions, type PermissionRow, type ResolvedAccess } from "../capabilities";
+
+const NO_ACCESS: ResolvedAccess = {
+	franchiseIds: [],
+	locationIds: [],
+	fullAccessFranchiseIds: [],
+};
 
 interface AuthState {
 	session: Session | null;
@@ -13,6 +20,8 @@ interface AuthState {
 	error: Error | null;
 	isInitialized: boolean;
 	franchiseStatus: FranchiseStatus;
+	/** Roles + capability overrides, resolved from the same query as franchiseStatus. */
+	access: ResolvedAccess;
 	dashboardToken: string | null;
 	setSession: (session: Session | null) => Promise<void>;
 	setLoading: (loading: boolean) => void;
@@ -36,6 +45,7 @@ const AuthStore = create<AuthState>()(
 			error: null as Error | null,
 			isInitialized: false,
 			franchiseStatus: "guest" as FranchiseStatus,
+			access: NO_ACCESS,
 			dashboardToken: null as string | null,
 
 			setFranchiseStatus: (status: FranchiseStatus) => set({ franchiseStatus: status }),
@@ -43,20 +53,23 @@ const AuthStore = create<AuthState>()(
 			getFranchiseStatus: async (): Promise<FranchiseStatus> => {
 				const userId = get().user?.id;
 				if (!userId) {
-					set({ franchiseStatus: "guest" });
+					set({ franchiseStatus: "guest", access: NO_ACCESS });
 					return "guest";
 				}
 
 				try {
-					// 1. Check permissions — if any exist, user is healthy
-					const { data: perms, error: permErr } = await supabase
-						.from("permissions")
-						.select("id")
-						.eq("user_id", userId)
-						.limit(1);
+					// 1. Check permissions — a franchise role makes the user healthy
+					const { data: rows, error: permErr } = await supabase
+						.from("permissions_scoped")
+						.select("id, user_id, scope, scope_info")
+						.eq("user_id", userId);
 
-					if (!permErr && perms && perms.length > 0) {
-						set({ franchiseStatus: "healthy" });
+					const access = permErr
+						? NO_ACCESS
+						: reducePermissions((rows ?? []) as PermissionRow[]);
+
+					if (access.ztechRole) {
+						set({ franchiseStatus: "healthy", access });
 						return "healthy";
 					}
 
@@ -68,16 +81,16 @@ const AuthStore = create<AuthState>()(
 						.maybeSingle();
 
 					if (reqErr || !request) {
-						set({ franchiseStatus: "guest" });
+						set({ franchiseStatus: "guest", access });
 						return "guest";
 					}
 
 					const status = FranchiseStatusSchema.parse(request.status);
-					set({ franchiseStatus: status });
+					set({ franchiseStatus: status, access });
 					return status;
 				} catch (err) {
 					console.error("[AuthStore] Error determining franchise status:", err);
-					set({ franchiseStatus: "guest" });
+					set({ franchiseStatus: "guest", access: NO_ACCESS });
 					return "guest";
 				}
 			},
@@ -94,7 +107,7 @@ const AuthStore = create<AuthState>()(
 				if (session?.user) {
 					await get().getFranchiseStatus();
 				} else {
-					set({ franchiseStatus: "guest" });
+					set({ franchiseStatus: "guest", access: NO_ACCESS });
 				}
 			},
 			setLoading: (loading) => set({ loading }),
@@ -106,6 +119,7 @@ const AuthStore = create<AuthState>()(
 					loading: false,
 					error: null,
 					franchiseStatus: "guest",
+					access: NO_ACCESS,
 					dashboardToken: null,
 				}),
 
