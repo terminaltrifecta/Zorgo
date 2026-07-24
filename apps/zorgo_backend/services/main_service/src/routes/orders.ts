@@ -26,7 +26,8 @@ import {
 } from "../../lib/utils";
 import { processCardRefund } from "../../lib/refundOps";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
-import { log } from "../server";
+import { log, event as backendEvent } from "../server";
+import { order as orderEvents } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -477,7 +478,11 @@ app.post("/:orderId/confirm", async (c) => {
 		if (!franchiseId) return c.json({ error: "Franchise context required to confirm catering order." }, 400);
 
 		const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
+		backendEvent.info(orderEvents.confirmed, { orderId, via: "pos", deviceId: auth.deviceId });
 		sendCateringConfirmedEmail(existingOrder, Number(franchiseId), { supabase, resend })
+			.then((recipient) => {
+				if (recipient) backendEvent.info(orderEvents.confirmation_email_sent, { orderId, recipient });
+			})
 			.catch((err) => log.error(err, "[sendCateringConfirmedEmail]"));
 		return c.json({ success: true, paymentIntentId });
 	}

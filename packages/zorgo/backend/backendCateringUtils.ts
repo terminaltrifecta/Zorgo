@@ -85,11 +85,12 @@ export async function sendCateringOrderEmails(
   await Promise.all(sends)
 }
 
+/** Returns the recipient email on send, null when the order has no customer email. */
 export async function sendCateringConfirmedEmail(
   order: Order,
   franchiseId: number,
   deps: { supabase: SupabaseClient; resend: Resend },
-): Promise<void> {
+): Promise<string | null> {
   const { supabase, resend } = deps
 
   const [{ data: franchise }, { data: branding }] = await Promise.all([
@@ -100,7 +101,7 @@ export async function sendCateringConfirmedEmail(
   const franchiseName = franchise?.name ?? "Restaurant"
   const primaryColor = branding?.primary ?? "#1c1917"
 
-  if (!order.customer.email) return
+  if (!order.customer.email) return null
 
   const html = await render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor, order }))
   await resend.emails.send({
@@ -109,4 +110,5 @@ export async function sendCateringConfirmedEmail(
     subject: `Your ${franchiseName} Catering Order is Confirmed — #${order.order_code ?? order.order_id}`,
     html,
   })
+  return order.customer.email
 }

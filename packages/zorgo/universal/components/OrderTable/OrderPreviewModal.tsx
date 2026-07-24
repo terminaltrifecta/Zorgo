@@ -9,6 +9,8 @@ import {
   CreditCard,
   DoubleCheck,
   BadgeCheck,
+  CheckCircle,
+  Mail,
   XmarkCircle,
   Slash,
 } from "iconoir-react";
@@ -27,6 +29,8 @@ const ORDER_EVENT_DISPLAY: Record<string, { label: string; color: "blue" | "gree
   "device.order_received":      { label: "Received",      color: "blue",  icon: Package },
   "order.paid":                 { label: "Paid",          color: "green", icon: CreditCard },
   "device.order_acknowledged":  { label: "Acknowledged",  color: "blue",  icon: DoubleCheck },
+  "order.confirmed":            { label: "Confirmed",     color: "green", icon: CheckCircle },
+  "order.confirmation_email_sent": { label: "Confirmation email sent", color: "green", icon: Mail },
   "order.completed":            { label: "Completed",     color: "green", icon: BadgeCheck },
   "order.failed":               { label: "Failed",        color: "red",   icon: XmarkCircle },
   "order.cancelled":            { label: "Cancelled",     color: "red",   icon: Slash },
