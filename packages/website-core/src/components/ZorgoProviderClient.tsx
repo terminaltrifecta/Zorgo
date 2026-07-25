@@ -77,13 +77,19 @@ export default function ZorgoProviderClient({
     PaymentStore.getState().start();
   }, [selectedLocation]);
 
+  // Cart's workingOrder.location_id only gets set here otherwise once, at
+  // module init, before LocationStore has hydrated — promo eligibility
+  // checks need the real value as soon as it's known, not just at submit.
+  useEffect(() => {
+    if (!selectedLocation) return;
+    CartStore.getState().setLocationId(selectedLocation.location_id);
+  }, [selectedLocation]);
+
   useEffect(() => {
     if (!franchiseId) return;
-    PromotionStore.getState().getActivePromotions(
-      franchiseId,
-      selectedLocation?.location_id,
-      Platforms.Website,
-    );
+    PromotionStore.getState()
+      .getActivePromotions(franchiseId, selectedLocation?.location_id, Platforms.Website)
+      .then(() => CartStore.getState().checkBestPromo());
   }, [franchiseId, selectedLocation]);
 
   const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
