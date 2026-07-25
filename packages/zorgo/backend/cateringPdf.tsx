@@ -1,7 +1,8 @@
 import React from "react";
-import { format } from "date-fns";
+import { formatInTimeZone } from "date-fns-tz";
 import type { Franchise, Order, OrderComponent } from "../universal";
 import { formatPhone, formatPrice, getComponentDisplayQuantity } from "../universal";
+import { LOCATION_ORDERING_TIMEZONE } from "../universal/utils/locationOrderingAvailability";
 
 async function getPdf() {
 	return import("@react-pdf/renderer");
@@ -185,11 +186,11 @@ export async function generateCateringOrderPdf(
 						</View>
 						<View style={styles.tableRow}>
 							<Text style={styles.tableLabelCell}>Pickup Date</Text>
-							<Text style={styles.tableValueCell}>{format(new Date(time_requested!), "MMMM d, yyyy")}</Text>
+							<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(time_requested!), LOCATION_ORDERING_TIMEZONE, "MMMM d, yyyy")}</Text>
 						</View>
 						<View style={styles.tableRow}>
 							<Text style={styles.tableLabelCell}>Pickup Time</Text>
-							<Text style={styles.tableValueCell}>{format(new Date(time_requested!), "h:mm a")}</Text>
+							<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(time_requested!), LOCATION_ORDERING_TIMEZONE, "h:mm a")}</Text>
 						</View>
 						{order.location_name && (
 							<View style={styles.tableRow}>

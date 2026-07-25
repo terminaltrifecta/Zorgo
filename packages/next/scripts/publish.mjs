@@ -11,12 +11,29 @@
  * Usage (from packages/next): pnpm release  [-- --otp=123456]
  * Extra args are forwarded to `pnpm publish`.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-const pkgPath = join(dirname(fileURLToPath(import.meta.url)), "..", "package.json");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+// The dts step intermittently skips declaration emit for an entry without
+// failing the build (the interfaces.ts symlink flake) — 1.1.5 shipped without
+// slugs.d.ts this way and broke every consumer's typecheck. Refuse to publish
+// an incomplete dist.
+const dtsEntries = ["index", "components", "slugs", "seo", "server"];
+const missing = dtsEntries.flatMap((entry) =>
+	[`${entry}.d.ts`, `${entry}.d.mts`].filter(
+		(file) => !existsSync(join(root, "dist", file)),
+	),
+);
+if (missing.length) {
+	console.error(`dist is missing declarations: ${missing.join(", ")}. Re-run pnpm build.`);
+	process.exit(1);
+}
+
+const pkgPath = join(root, "package.json");
 const original = readFileSync(pkgPath, "utf8");
 const pkg = JSON.parse(original);
 

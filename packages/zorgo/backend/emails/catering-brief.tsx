@@ -1,7 +1,8 @@
 import * as React from "react"
 import { Section, Text } from "@react-email/components"
-import { format } from "date-fns"
+import { formatInTimeZone } from "date-fns-tz"
 import type { Order } from "../../universal"
+import { LOCATION_ORDERING_TIMEZONE } from "../../universal/utils/locationOrderingAvailability"
 
 const STUB_ORDERS: Order[] = [
   {
@@ -64,7 +65,7 @@ export interface CateringBriefEmailProps {
 
 function OrderCard({ order, primaryColor }: { order: Order; primaryColor: string }) {
   const timeRequested = new Date(order.time_requested!)
-  const dateLabel = format(timeRequested, "EEEE, MMM d 'at' h:mm a")
+  const dateLabel = formatInTimeZone(timeRequested, LOCATION_ORDERING_TIMEZONE, "EEEE, MMM d 'at' h:mm a")
   const customerName =
     [order.customer?.first_name, order.customer?.last_name].filter(Boolean).join(" ") || "Unknown"
   const isDelivery = order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
@@ -119,7 +120,7 @@ export function CateringBriefEmail({
   windowEnd,
   orders,
 }: CateringBriefEmailProps) {
-  const dateRange = `${format(windowStart, "MMM d")} – ${format(windowEnd, "MMM d, yyyy")}`
+  const dateRange = `${formatInTimeZone(windowStart, LOCATION_ORDERING_TIMEZONE, "MMM d")} – ${formatInTimeZone(windowEnd, LOCATION_ORDERING_TIMEZONE, "MMM d, yyyy")}`
   const count = orders.length
   const dayCount = Math.round((windowEnd.getTime() - windowStart.getTime()) / (1000 * 60 * 60 * 24))
 

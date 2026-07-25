@@ -13,7 +13,7 @@ export function useMenu() {
 	const nonCateringItems: MenuItem[] = useMemo(() =>
 		items.filter((item: MenuItem) => {
 			const category = categories.find(c => c.category_id === item.category_id)
-			return category?.is_catering === null
+			return !category?.is_catering
 		}),
 		[items, categories])
 

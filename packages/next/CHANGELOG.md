@@ -1,5 +1,29 @@
 # @zorgo/next
 
+## 1.1.6
+
+### Patch Changes
+
+- type annotations
+
+## 1.1.5
+
+### Patch Changes
+
+- another small bug
+
+## 1.1.4
+
+### Patch Changes
+
+- bug fix
+
+## 1.1.3
+
+### Patch Changes
+
+- fixed partial broken package builds
+
 ## 1.1.2
 
 ### Patch Changes
