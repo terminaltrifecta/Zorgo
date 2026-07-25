@@ -74,11 +74,10 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 				set({ loadingRegistry: true });
 				try {
 					const res = await fetch(`${API_BASE_URL}/alerts/registry`);
-					if (!res.ok) throw new Error("Failed to fetch skill registry");
 					const data = await res.json();
 					set({ registry: data, loadingRegistry: false });
 				} catch (err: any) {
-					console.error("[AgentSkillConfigStore] fetchRegistry failed:", err.message);
+					console.warn("[AgentSkillConfigStore] fetchRegistry failed:", err.message);
 					set({ loadingRegistry: false });
 				}
 			},

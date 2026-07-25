@@ -8,7 +8,8 @@ import {
 	getAmountAlreadyPaid,
 } from "../../lib/utils";
 import { fetchOrder } from "../../lib/orders";
-import { refundChargeWithAmount } from "../../lib/refundOps";
+import { refundChargeWithAmount, refundOrder } from "../../lib/refunds";
+import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -68,17 +69,14 @@ app.post("/", async (c) => {
 			return c.json({ error: "Unauthorized to refund this order" }, 403);
 		}
 
-		const charges = order.charges ?? [];
-		const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
-
 		try {
-			await Promise.all(charges.map((ch) => refundChargeWithAmount(ch, stripeAccountId)));
+			await refundOrder(orderId);
 		} catch (error: any) {
 			log.error(error, "Refund error");
 			return c.json({ error: error.message, message: "Please contact support." }, 500);
 		}
 
-		await updateOrderStatusRefund(orderId);
+		retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
 		return c.json({ message: "Order refunded successfully" });
 	}
 

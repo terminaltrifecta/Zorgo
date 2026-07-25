@@ -13,5 +13,6 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts",
     "nativewind-env.d.ts"
-, "../../packages/shared/src/components/Image.tsx", "app/pages/settings/settings.tsx", "app/settings.tsx.old"  ]
+, "../../packages/shared/src/components/Image.tsx", "app/pages/settings/settings.tsx", "app/settings.tsx.old"  ],
+  "exclude": ["node_modules", "dist", "build", "coverage"]
 }

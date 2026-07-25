@@ -19,6 +19,7 @@ import {
 	sendCateringOrderEmails,
 } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { mirrorOrder } from "@zorgo/backend/integrations/outbound";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 import { log, event as backendEvent } from "../server";
 import { order as orderEvents } from "@zorgo/backend/log";
@@ -124,6 +125,11 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 	if (orderStatus === ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID) {
 		deductInventoryForCompletedOrder(orderId).catch((err) =>
 			log.error(err, `[INVENTORY] Deduction failed for order ${orderId}`),
+		);
+		// Mirroring waits for full payment: the push is built from settled charges
+		// and there is no UPDATE path, so a partial total would stick on Square.
+		mirrorOrder(orderId).catch((err) =>
+			log.error(err, `[INTEGRATION] mirror enqueue failed for order ${orderId}`),
 		);
 	}
 }

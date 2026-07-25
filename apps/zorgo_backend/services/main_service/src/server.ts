@@ -6,6 +6,7 @@ import { logger } from "hono/logger";
 import pino from "pino";
 import { z, ZodError } from "zod";
 import { startBoss } from "@zorgo/backend/messaging";
+import { createIntegrationQueues } from "@zorgo/backend/integrations/outbound";
 import { createBackendLog, api } from "@zorgo/backend/log";
 import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
 import { devMiddleware } from "./middleware/dev";
@@ -33,7 +34,9 @@ export const log = pino({
 // All structured event-catalog logging goes through this.
 export const event = createBackendLog("main_service", log);
 
-startBoss().catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"));
+startBoss()
+	.then(() => createIntegrationQueues())
+	.catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"));
 
 // Import route handlers after env validation
 import connectionTokenRoute from "./routes/connection-token";
@@ -44,6 +47,7 @@ import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
+import { integrations, integrationsPublic } from "./integrations/routes";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
 import resolveSlugRoute from "./routes/resolve-slug";
@@ -92,6 +96,7 @@ app.route("/contact", contactRoute);
 app.route("/test-service", testServiceRoute);
 app.route("/twilio/opt-out", twilioOptOutRoute);
 app.route("/device-auth", deviceRoutes);
+app.route("/integrations", integrationsPublic);
 
 // Auth middleware — all routes below require valid gateway auth context
 app.use(createAuthMiddleware(env.GATEWAY_SECRET));
@@ -124,6 +129,7 @@ app.route("/franchise-info", franchiseInfoRoute);
 app.route("/menu", menuRoute);
 app.route("/sales", salesRoute);
 app.route("/portal", portalRoute);
+app.route("/integrations", integrations);
 
 // Dev-only routes
 app.use("/dev/*", devMiddleware);

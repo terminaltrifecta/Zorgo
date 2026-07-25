@@ -40,6 +40,7 @@ export function forward(upstream: keyof typeof UPSTREAMS): MiddlewareHandler {
 			body: ["GET", "HEAD"].includes(c.req.method)
 				? undefined
 				: c.req.raw.body,
+			redirect: "manual",
 			// @ts-expect-error — Node 18 requires this for streaming request bodies
 			duplex: "half",
 		});
