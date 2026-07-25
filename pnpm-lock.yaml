@@ -1781,6 +1781,9 @@ importers:
 
   packages/next:
     dependencies:
+      '@next/env':
+        specifier: '*'
+        version: 16.2.9
       '@stripe/react-stripe-js':
         specifier: '*'
         version: 3.10.0(@stripe/stripe-js@5.10.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -1799,6 +1802,9 @@ importers:
       react-dom:
         specifier: 19.1.0
         version: 19.1.0(react@19.1.0)
+      zod:
+        specifier: ^4.x.x
+        version: 4.3.6
       zustand:
         specifier: ^4.x.x
         version: 4.5.7(@types/react@19.1.17)(immer@10.2.0)(react@19.1.0)
