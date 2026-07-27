@@ -8,10 +8,13 @@ surface, client-side Supabase access, the live RLS policy set, and external rese
 by reading the file. Findings marked 🔍 come from a repo-wide sweep and should be
 spot-checked before acting.
 
-**Status.** C1, C3 and C4 are fixed in code; C2 is written as two migrations that have
-not been applied. Everything else is still a finding. Each fixed item keeps its original
-text and carries a `**Fixed**` note — §8 is the full session log, and is the place to
-start from in a fresh session.
+**Status.** C1, C3 and C4 are fixed in code (committed as `d54a9682`). C2's main revoke is
+live; a second one-statement revoke covering the three `diagnostic_*` tables is written and
+awaiting application, and closes C2 when applied. The `DROP TABLE` migration is deferred
+until this branch merges to main and is cleanup, not a fix. Everything else is still a
+finding. Each fixed item keeps its original text and
+carries a `**Fixed**` note — §8 is the full session log, and is the place to start from in
+a fresh session.
 
 ---
 
@@ -64,13 +67,20 @@ and device tokens bypass capability checks by design.
 `role: "authenticated"`, so revoking `anon` alone should not affect POS/kiosk/KDS or the
 ordering sites — confirm against the client inventory in §3 before applying.
 
-**Written 2026-07-27, NOT APPLIED.** Two migrations, both awaiting manual application
-through the Supabase website:
+**Written 2026-07-27.** Three migrations:
 
-- `supabase/migrations/20260727_revoke_anon_grants.sql` — revokes `anon` on the seven
-  tables that survive.
-- `supabase/migrations/20260727_drop_diagnostics.sql` — drops `diagnostic_runs`,
-  `diagnostic_commands`, `diagnostic_orders` outright instead of fixing their grants.
+- ✅ **`20260727_revoke_anon_grants.sql` — APPLIED 2026-07-27.** Revokes `anon` on the
+  seven tables that survive. The unauthenticated hole, including the
+  `device_activation_requests` escalation path, is closed.
+- 🔜 `20260727_revoke_anon_diagnostics.sql` — **written, not applied.** Revokes `anon` on
+  the three `diagnostic_*` tables. Safe and merge-independent: `diagnostics.ts` reads them
+  through `createBackendSupabase` (service role, bypasses grants) and no client references
+  them, so the grant protects nothing. Applying it closes C2 in full without waiting on
+  the merge.
+- ⏸ `20260727_drop_diagnostics.sql` — **deferred.** Drops `diagnostic_runs`,
+  `diagnostic_commands`, `diagnostic_orders`. Cannot be applied while the code that reads
+  them is still deployed from `main`; it goes in once `catering-v2` merges. That is now
+  cleanup, not a security fix.
 
 ✅ Verified against the live database before writing them:
 
@@ -98,7 +108,8 @@ through the Supabase website:
 
 **Blocks the drop migration:** `main_service/src/routes/diagnostics.ts` (429 lines) is the
 only remaining reader of those three tables and must be deleted along with its `server.ts`
-registration. Not done — awaiting a decision.
+registration. Both the deletion and the migration wait on the merge — dropping the tables
+while `main` still serves the route turns every diagnostics request into a 500.
 
 ### C3 ✅ main_service's auth middleware fails open
 
@@ -189,7 +200,7 @@ Reported by the sweep, not individually verified:
 | Policies joining the `permissions` table | 25 |
 | Policies using the JWT claim helpers | 5 |
 | Tables with RLS on but zero policies (backend-only) | 33 |
-| Tables with RLS off + anon grants | 10 (see C2) — 7 revoked + 3 dropped once those migrations are applied |
+| Tables with RLS off + anon grants ✅ | **3** — was 10; 7 revoked 2026-07-27, the 3 `diagnostic_*` revoked by a written-but-unapplied migration (see C2) |
 | Policies checked into `supabase/migrations/` | **7 of 205** |
 
 ---
@@ -327,13 +338,27 @@ A second function taking the same JWT and the same capability list would just be
    while semantics are unchanged. Building the combined guard now with the tenant check
    live is steps 3 and 6 at once with no shadow period — the one thing §6 says not to do.
 
-### The express binding — do this one now
+### The express binding ✅ done 2026-07-27
 
-`requireCapability`'s structural typing was built for exactly this and needs only an
+`requireCapability`'s structural typing was built for exactly this and needed only an
 adapter: hono passes `(c, next)` with `c.get`/`c.json`, express passes `(req, res, next)`.
-A thin binding in `@zorgo/backend` lets agent_service drop the local `inFranchise` and use
-the same guard as main_service. Independent of the prerequisites above, and it stops C4's
-hand-rolled copy from becoming permanent.
+`requireCapabilityExpress` in `packages/zorgo/backend/gatewayAuth.ts` maps between them —
+it constructs the `c`-shaped object and delegates, so there is one guard, not two. Three
+tests cover pass / 403-without-capability / 403-without-auth-context.
+
+**Correction to the original plan: this does not let agent_service drop `inFranchise`.**
+The two are different checks. `inFranchise` is *tenant* (`auth.franchiseIds.includes(x)`);
+`requireCapability` is *capability* (`can(auth, cap)`), and takes no franchise. Nothing in
+agent_service is capability-gated today, so the binding ships with no call site — it is
+the adapter waiting for `franchiseOf`, not a replacement for the hand-rolled check. The
+thirteen copies of the tenant check survive until the `franchiseOf` extension lands after
+sequence step 3.
+
+Worth noting for that step: the tenant half is *not* blocked on step 3. A `franchiseOf`
+guard is `auth.franchiseIds.includes(await franchiseOf(c))` — it never touches `can()`, so
+building it now would be a pure refactor of what those thirteen files already do, with no
+semantic change and no shadow period needed. The step-3 prerequisite binds only the
+capability half. Deferring it is a sequencing choice, not a constraint.
 
 ### Where each piece ends up
 
@@ -343,7 +368,7 @@ hand-rolled copy from becoming permanent.
 | Bind to framework | hono middleware / express middleware | each service ✅ done |
 | Authorize — capability | `can` / `requireCapability` | `@zorgo/universal/capabilities` (exists, 1 route) |
 | Authorize — tenant | `franchiseOf` extension | same file, not yet written |
-| Express adapter | binding for `requireCapability` | `@zorgo/backend`, not yet written |
+| Express adapter | `requireCapabilityExpress` | `@zorgo/backend/gatewayAuth` ✅ done |
 
 Generalize the existing `assertLocationAccess` (`routes/recommendations.ts:38-55`) and
 `resolveDeviceScope` (`device-health.ts:28`) into `franchiseOf` implementations rather
@@ -354,10 +379,10 @@ route is copied from, and it is still not mounted.
 
 ## 6. Sequence
 
-0. **Fix C1–C4.** Independent of everything below. ✅ C1/C3/C4 done 2026-07-27; C2
-   migrations written but **not applied**.
-0b. **Add the express binding** (§5). Small, independent, stops C4's hand-rolled check
-   from setting a precedent.
+0. **Fix C1–C4.** Independent of everything below. ✅ C1/C3/C4 done 2026-07-27 (`d54a9682`);
+   C2's revoke applied 2026-07-27, its drop deferred to the `catering-v2` merge.
+0b. **Add the express binding** (§5). ✅ done 2026-07-27. Small, independent, stops C4's
+   hand-rolled check from setting a precedent.
 1. **Check in all 205 RLS policies** as a migration. Nothing is reviewable until this exists.
 2. **Cut dashboard tokens 8h → 15m** (`gateway/src/routes/auth.ts`). `AuthStore.getToken()`
    already re-mints at `exp − 60s`, so this is close to a constant change. It bounds the
@@ -429,33 +454,69 @@ per-franchise requirement both argue against putting role resolution in SQL.
 | `agent_service/src/routes/alerts.ts` | franchise checks on list / respond / dismiss (C4) |
 | `packages/zorgo/backend/gatewayAuth.ts` | **new** — shared HMAC verification, `timingSafeEqual` |
 | `packages/zorgo/backend/gatewayAuth.test.ts` | **new** — 5 tests |
-| `supabase/migrations/20260727_revoke_anon_grants.sql` | **new**, not applied (C2) |
-| `supabase/migrations/20260727_drop_diagnostics.sql` | **new**, not applied (C2) |
+| `supabase/migrations/20260727_revoke_anon_grants.sql` | **new** (C2) — applied later the same day |
+| `supabase/migrations/20260727_drop_diagnostics.sql` | **new** (C2) — still deferred, see below |
 
 **Verification run:** `agent_service` and `gateway` typecheck clean; `main_service` clean
 apart from pre-existing errors in `routes/portal.ts` (untouched, present before this
 work). 16 capability tests and 5 new `gatewayAuth` tests pass. The `zorgo_site` build was
 **not** run — see below.
 
+**One false alarm, recorded so it is not re-investigated:** the new `zorgo_site` middleware
+protects a route iff `pageCapability()` names one, and `ztech.page.ingredients` is not a
+capability — but `app/(dashboard)/ingredients/page.tsx` is a 5-line
+`redirect("/ingredient-inventory")` stub, and `/ingredient-inventory` *is* gated. The old
+middleware's explicit redirect was redundant with it. All 18 dashboard segments were
+diffed against `PAGE_ROUTES`; `ingredients` is the only one without a capability and it
+needs none.
+
+All of the above is committed as `d54a9682` "tighten permission scope with use(), share
+auth with agent", separate from `8a743210`'s 2026-07-26 work.
+
+### 2026-07-27 (later) — revoke applied, express binding shipped
+
+**`20260727_revoke_anon_grants.sql` applied** through the Supabase website. Seven tables
+lose their `anon` grants; the `device_activation_requests` → `devices.auth_secret_hash`
+escalation path in C2 is closed. C2's remaining exposure is the three `diagnostic_*`
+tables.
+
+**`20260727_drop_diagnostics.sql` deliberately not applied.** It cannot go in until
+`catering-v2` merges to main — `main_service/src/routes/diagnostics.ts` is still what
+production serves, and dropping the tables under it turns every request into a 500. The
+route deletion and the migration are one unit of work, gated on the merge.
+
+**`20260727_revoke_anon_diagnostics.sql` written to unblock C2 from that merge.** The
+three `diagnostic_*` tables did not need to stay world-writable for weeks just because the
+drop is gated. Verified before writing it: `diagnostics.ts` imports `supabase` from
+`lib/clients`, which is `createBackendSupabase` — service role, so grants are irrelevant
+to it — and a repo-wide grep for the three table names outside `main_service` returns
+nothing. Revoking `anon` therefore breaks no caller and is independent of the merge.
+**Apply this and C2 is closed;** the drop becomes cleanup.
+
+**Sequence step 0b — express binding.** `requireCapabilityExpress` added to
+`packages/zorgo/backend/gatewayAuth.ts` (11 lines, no new file, no express dependency —
+structurally typed like `requireCapability` itself). Three tests added to the existing
+suite; 8 pass. `packages/zorgo` and `agent_service` typecheck clean.
+
+⚠️ **It has no call site yet, and §5's claim that it would let agent_service drop
+`inFranchise` was wrong** — see the correction in §5. Tenant ≠ capability, and nothing in
+agent_service is capability-gated. The binding is real infrastructure for `franchiseOf`,
+but on its own it removes zero duplication. The thirteenth hand-rolled tenant check C4
+left behind is still there.
+
 **Open decisions, in priority order**
 
-1. **Apply the two C2 migrations** through the Supabase website. Nothing else in C2 moves
-   until this happens.
-2. **Delete `main_service/src/routes/diagnostics.ts`** (429 lines) and its `server.ts`
-   registration — required by the drop migration, not yet done.
+1. **Apply `20260727_revoke_anon_diagnostics.sql`.** Closes C2 completely. One statement,
+   no code change, no merge dependency.
+2. **After the `catering-v2` merge:** delete `main_service/src/routes/diagnostics.ts`
+   (429 lines) + its `server.ts` registration, then apply
+   `20260727_drop_diagnostics.sql`. Cleanup at that point, not a fix.
 3. **Build `apps/zorgo_site`.** The 2026-07-26 middleware rewrite dropped
    `export const runtime = "experimental-edge"`; next runs middleware on edge by default
    so this is probably a no-op, but the app deploys via OpenNext/Cloudflare and this is
    the class of change that builds fine and breaks at deploy. `8a743210`'s title claims
    build fixes — confirm whether that covered it.
-4. **Express binding** (§5), then `franchiseOf` after sequence step 3.
-
-The C1–C4 changes are uncommitted at the time of writing; `8a743210` contains only the
-2026-07-26 work, so the two land as separate, independently revertible commits.
-
-**One false alarm, recorded so it is not re-investigated:** the new middleware protects a
-route iff `pageCapability()` names one, and `ztech.page.ingredients` is not a capability —
-but `app/(dashboard)/ingredients/page.tsx` is a 5-line `redirect("/ingredient-inventory")`
-stub, and `/ingredient-inventory` *is* gated. The old middleware's explicit redirect was
-redundant with it. All 18 dashboard segments were diffed against `PAGE_ROUTES`;
-`ingredients` is the only one without a capability and it needs none.
+4. **Decide whether `franchiseOf` waits for sequence step 3.** §5 now argues it does not
+   have to: the tenant guard never calls `can()`, so it can land as a pure refactor of the
+   thirteen copies. Doing it next would give 0b's binding a purpose and retire the C4
+   debt; deferring it leaves both idle until step 3.

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { verifyGatewayAuth } from "./gatewayAuth";
+import { requireCapabilityExpress, verifyGatewayAuth } from "./gatewayAuth";
 import type { AuthContext } from "../universal/capabilities";
 
 const SECRET = "test-gateway-secret";
@@ -46,5 +46,39 @@ describe("verifyGatewayAuth", () => {
 	it("rejects a correctly signed payload that is not an auth context", () => {
 		const { ctx, sig } = sign({ franchiseIds: [1] });
 		expect(verifyGatewayAuth(ctx, sig, SECRET)).toBeNull();
+	});
+});
+
+describe("requireCapabilityExpress", () => {
+	function run(auth: AuthContext | undefined) {
+		const calls: { next: number; status?: number; body?: unknown } = { next: 0 };
+		const res = {
+			status(code: 403) {
+				calls.status = code;
+				return {
+					json(body: unknown) {
+						calls.body = body;
+						return body;
+					},
+				};
+			},
+		};
+		requireCapabilityExpress("orders.refund")({ auth }, res, () => {
+			calls.next += 1;
+		});
+		return calls;
+	}
+
+	it("calls next when the role holds the capability", () => {
+		expect(run(AUTH)).toEqual({ next: 1 });
+	});
+
+	it("403s when it does not", () => {
+		const calls = run({ ...AUTH, ztechRole: "staff" });
+		expect(calls).toEqual({ next: 0, status: 403, body: { error: "Forbidden" } });
+	});
+
+	it("403s when there is no auth context", () => {
+		expect(run(undefined).status).toBe(403);
 	});
 });
