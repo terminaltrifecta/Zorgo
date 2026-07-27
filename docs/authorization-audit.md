@@ -201,7 +201,7 @@ Reported by the sweep, not individually verified:
 | Policies using the JWT claim helpers | 5 |
 | Tables with RLS on but zero policies (backend-only) | 33 |
 | Tables with RLS off + anon grants ✅ | **3** — was 10; 7 revoked 2026-07-27, the 3 `diagnostic_*` revoked by a written-but-unapplied migration (see C2) |
-| Policies checked into `supabase/migrations/` | **7 of 205** |
+| Policies checked into `supabase/migrations/` | **205 of 205** ✅ — `20260727_baseline_rls_policies.sql`, 2026-07-27 |
 
 ---
 
@@ -384,6 +384,8 @@ route is copied from, and it is still not mounted.
 0b. **Add the express binding** (§5). ✅ done 2026-07-27. Small, independent, stops C4's
    hand-rolled check from setting a precedent.
 1. **Check in all 205 RLS policies** as a migration. Nothing is reviewable until this exists.
+   ✅ done 2026-07-27 — `supabase/migrations/20260727_baseline_rls_policies.sql`. Snapshot
+   only, **not to be applied**; every object in it is already live.
 2. **Cut dashboard tokens 8h → 15m** (`gateway/src/routes/auth.ts`). `AuthStore.getToken()`
    already re-mints at `exp − 60s`, so this is close to a constant change. It bounds the
    privilege-revocation window and is a prerequisite for step 5.
@@ -420,6 +422,11 @@ live escalation.
 - Move the `/dev/access/*` matrix from Bruno into CI, especially the raw-Supabase-token
   401 check that pins `issuer: "zorgo-gateway"`.
 - 🔍 `AgentAlertStore.ts:185,209` — wrong path and no auth header; see C4.
+- ✅ `franchise_marketing` policy "Users can manage their own marketing" is `for all` with
+  `permissions.franchise_id = permissions.franchise_id` — a column compared to itself, so
+  the tenant check is a no-op and any user holding any `permissions` row can read and write
+  every franchise's marketing. One-line fix: compare against
+  `franchise_marketing.franchise_id`. Found in the step-1 dump.
 
 ---
 
@@ -503,6 +510,28 @@ suite; 8 pass. `packages/zorgo` and `agent_service` typecheck clean.
 agent_service is capability-gated. The binding is real infrastructure for `franchiseOf`,
 but on its own it removes zero duplication. The thirteenth hand-rolled tenant check C4
 left behind is still there.
+
+### 2026-07-27 (later still) — sequence step 1: RLS baseline checked in
+
+`supabase/migrations/20260727_baseline_rls_policies.sql`, dumped from `pg_policies` and
+`pg_class.relrowsecurity`: 99 `enable row level security` statements, then all 205
+policies. Per-table policy counts were diffed against the live database and match exactly.
+**It must never be applied** — every object already exists; it is the reviewable record,
+and future policy changes are diffs against it.
+
+Three things the dump made visible that the summary counts did not:
+
+- **33 of the 99 RLS-enabled tables have zero policies** — deny-all for `anon` and
+  `authenticated`, reachable only through the service role. They are marked inline. That
+  includes `events`, `health`, `metrics`, `site_secrets`, `integration_connections` and the
+  `live_*` tables, i.e. the newer backend-only surface is already on the target model.
+- **`device_health` carries a policy while RLS is off on the table**, so the policy is
+  inert. It is the one policy-bearing table absent from the enablement section — the same
+  table C2 flagged, and noted in the file header.
+- `franchise_marketing`'s "Users can manage their own marketing" is a **no-op tenant
+  check**: `permissions.franchise_id = permissions.franchise_id` compares the column to
+  itself, so it reduces to "is any row yours", i.e. any user with any permissions row can
+  read and write every franchise's marketing. Not previously in the audit; add it to §7.
 
 **Open decisions, in priority order**
 
