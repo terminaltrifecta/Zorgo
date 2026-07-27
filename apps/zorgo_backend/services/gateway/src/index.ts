@@ -35,7 +35,6 @@ app.onError((err, c) => {
 app.route("/auth", authRoutes);
 app.all("/webhook/*", forward("main"));
 app.all("/stripe-config", forward("main"));
-app.all("/metrics", forward("main"));
 app.all("/s/*", forward("main"));
 app.all("/catering", forward("main"));
 app.all("/catering/*", forward("main"));

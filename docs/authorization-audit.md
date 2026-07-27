@@ -1,4 +1,4 @@
-# Authorization audit — 2026-07-26
+# Authorization audit — 2026-07-26 (last updated 2026-07-27)
 
 Scope: whether authorization can move out of Postgres, and what per-franchise roles
 (owner at franchise A, staff at franchise B) would cost. Covers the backend endpoint
@@ -6,7 +6,12 @@ surface, client-side Supabase access, the live RLS policy set, and external rese
 
 **Provenance.** Findings marked ✅ were verified directly against the live database or
 by reading the file. Findings marked 🔍 come from a repo-wide sweep and should be
-spot-checked before acting. Nothing here has been fixed; this is a findings document.
+spot-checked before acting.
+
+**Status.** C1, C3 and C4 are fixed in code; C2 is written as two migrations that have
+not been applied. Everything else is still a finding. Each fixed item keeps its original
+text and carries a `**Fixed**` note — §8 is the full session log, and is the place to
+start from in a fresh session.
 
 ---
 
@@ -23,6 +28,18 @@ spot-checked before acting. Nothing here has been fixed; this is a findings docu
 Anyone on the internet can read any franchise's revenue by POSTing a franchise id.
 **Fix first.** Move the route below the auth gate in both services and validate
 `franchiseId` against `auth.franchiseIds`.
+
+**Fixed 2026-07-27.** Dropped the public `/metrics` line from the gateway (the catch-all
+below the auth gate already forwards it), moved the main_service registration below
+`createAuthMiddleware`, and added the scope check to `routes/metrics.ts`: `franchiseId`
+must be in `auth.franchiseIds`, or the caller must hold a `portalRole`. Fleet-wide
+metrics (`fleet_health`, `event_histogram`) carry no franchise to check and are therefore
+portal-only. `MetricRequestSchema.franchiseId` is `string | number`, so the check coerces
+with `Number()` before comparing. `TelemetryStore` is the only caller and already goes
+through `apiFetch`, which attaches the token — the dev portal is unaffected.
+
+Still franchise-level only: a location-scoped manager can omit `locationId` and pull
+franchise-wide revenue. That needs §4's per-location resolution, not a patch here.
 
 ### C2 ✅ Ten tables are world-readable and world-writable
 
@@ -47,6 +64,42 @@ and device tokens bypass capability checks by design.
 `role: "authenticated"`, so revoking `anon` alone should not affect POS/kiosk/KDS or the
 ordering sites — confirm against the client inventory in §3 before applying.
 
+**Written 2026-07-27, NOT APPLIED.** Two migrations, both awaiting manual application
+through the Supabase website:
+
+- `supabase/migrations/20260727_revoke_anon_grants.sql` — revokes `anon` on the seven
+  tables that survive.
+- `supabase/migrations/20260727_drop_diagnostics.sql` — drops `diagnostic_runs`,
+  `diagnostic_commands`, `diagnostic_orders` outright instead of fixing their grants.
+
+✅ Verified against the live database before writing them:
+
+- `authenticated` holds **identical** grants to `anon` on all ten tables, and device
+  tokens carry `role: "authenticated"` (`gateway/src/routes/auth.ts:70`). Nothing
+  legitimate reads these as `anon`.
+- `device_activation_requests` has **zero** client-side references — all 13 are in
+  `main_service/src/routes/device-auth.ts` or `gateway/src/routes/auth.ts`. An
+  unprovisioned POS has no credential, so pairing goes through the gateway's public
+  `/device-auth/activate/*` routes and main_service writes with the service key. That is
+  the correct pattern for anything pre-auth: a public gateway route holding the service
+  key, never a table grant — a grant cannot tell "device requesting activation" apart
+  from "attacker rewriting a pending request", which is this finding's escalation path.
+- `device_health` is not written by unauthenticated devices. Of the last two days:
+  12,283 `offline`, 1,562 `degraded`, 393 `healthy`. The `offline` rows come from the
+  pg_cron job `SELECT mark_offline_devices()` (every 5 min), a plpgsql function owned by
+  `postgres` that ignores grants entirely. The `healthy`/`degraded` rows come from
+  **one** device — 697, "Tauri Kitchen Display" at location 3 — running a build older
+  than this repo. Current KDS reports through `HealthStore` → `apiFetch("/device-health")`
+  → main_service, which writes `health`, not `device_health`. `20260701_health_table.sql`
+  already calls `health` canonical and `20260706_drop_interactions.sql` carries a
+  commented-out `DROP TABLE device_health` pending ZOR-280.
+- The diagnostics feature never went live: 7 runs / 19 commands / 6 orders, nothing
+  written since 2026-04-29, and **no UI calls the endpoints**.
+
+**Blocks the drop migration:** `main_service/src/routes/diagnostics.ts` (429 lines) is the
+only remaining reader of those three tables and must be deleted along with its `server.ts`
+registration. Not done — awaiting a decision.
+
 ### C3 ✅ main_service's auth middleware fails open
 
 `main_service/src/middleware/auth.ts:18-21` — when `x-zorgo-auth-context` is absent it
@@ -55,6 +108,15 @@ never a *missing* one. Safe only while main_service is unreachable except via th
 gateway. Every `auth!.` assertion in the route files becomes a TypeError, not a 403, if
 that assumption breaks.
 
+**Fixed 2026-07-27.** A missing header is now a 401. Verified safe first: `forward.ts`
+always signs (even for public routes, where it signs `{}`), and the gateway is the only
+consumer of `MAIN_SERVICE_URL`, so nothing else reaches main_service. Public routes are
+registered above the middleware and never touch it.
+
+The principle worth keeping: network position is not a credential. The old code trusted
+an unsigned header because main_service was "private-network only" — the fix was to stop
+trusting the network, not to isolate it harder.
+
 ### C4 ✅ agent_service performs no authorization
 
 `agent_service/src/server.ts` mounts cors, json, health, alerts, internal — no gateway
@@ -62,6 +124,24 @@ auth-context parsing. `routes/alerts.ts:21` takes `franchiseId` from `req.query`
 gateway requires a valid JWT to reach `/agent/*`, but any authenticated token can then
 read, respond to, or dismiss alerts for **any** franchise. Responding executes skill
 actions (sends email, mutates inventory).
+
+**Fixed 2026-07-27.** New `agent_service/src/middleware/auth.ts` exporting `gatewayAuth`,
+mounted on `/alerts` only — `/internal` keeps its own shared-secret guard because
+main_service calls it directly, out of band, via `lib/notifyZorgoEvent.ts`. `server.ts`
+gained a `GATEWAY_SECRET` boot check next to the existing `PORTAL_URL` one. All three
+alert routes now check franchise membership: the list against the query param,
+respond/dismiss against the fetched `alert.franchise_id`.
+
+⚠️ The membership check is a **local `inFranchise` helper in `routes/alerts.ts`** — the
+thirteenth hand-rolled copy of this check in the codebase. It should become the shared
+guard in §5; this is the concrete debt C4 left behind.
+
+🔍 Found while fixing this, **not fixed**: `AgentAlertStore.ts:185,209` call
+`${API_BASE_URL}/alerts/:id/respond|dismiss` with raw `fetch` and no `Authorization`
+header. The gateway only routes agent_service under `/agent/*`, so these fall through to
+main_service's catch-all and 404 today — respond/dismiss are already broken from both the
+POS and the dashboard. They should use `apiFetch` against `/agent/alerts/:id/...`. The
+new guard therefore regresses nothing, but it also won't be exercised until this is fixed.
 
 ### C5 🔍 Further unscoped endpoints
 
@@ -89,6 +169,7 @@ Reported by the sweep, not individually verified:
 | Routes calling `requireCapability` | 8 — of which **1** is production (`POST /orders/:orderId/confirm`); 7 are dev probes |
 | Routes guarded only by coarse gateway auth | ~52 |
 | Routes with ad-hoc franchise/location checks | ~41 |
+| Files hand-rolling the tenant check ✅ | **12** — `marketing`, `recommendations`, `simultaneous-recommendations`, `refund`, `orders`, `component_rec`, `franchise-info`, `metrics`, `events`, `device-auth`, `_template`, + `agent_service/routes/alerts` |
 | Would need per-franchise resolution | **89** |
 | …of which take the franchise **from the client today** | **34** |
 
@@ -108,7 +189,7 @@ Reported by the sweep, not individually verified:
 | Policies joining the `permissions` table | 25 |
 | Policies using the JWT claim helpers | 5 |
 | Tables with RLS on but zero policies (backend-only) | 33 |
-| Tables with RLS off + anon grants | 10 (see C2) |
+| Tables with RLS off + anon grants | 10 (see C2) — 7 revoked + 3 dropped once those migrations are applied |
 | Policies checked into `supabase/migrations/` | **7 of 205** |
 
 ---
@@ -201,9 +282,82 @@ list at mint time (`gateway/src/routes/auth.ts:26-91`) instead of a bypass.
 
 ---
 
-## 5. Sequence
+## 5. Unifying the authorization layer
 
-0. **Fix C1–C4.** Independent of everything below.
+Authentication and authorization are separate jobs, and only one of them is shared today.
+
+**Authentication is done and now has one implementation.** `verifyGatewayAuth`
+(`packages/zorgo/backend/gatewayAuth.ts`, added 2026-07-27) verifies the HMAC-signed
+context the gateway forwards and returns `AuthContext | null`. main_service's hono
+middleware and agent_service's express middleware both call it; the framework-specific
+parts (`c.set("auth")`, `req.auth`, `event.context`) stay in each service. Five tests
+cover valid / missing / wrong-secret / tampered-payload / well-signed-non-context.
+
+**The capability half of authorization is shared but barely used.** `requireCapability`
+(`packages/zorgo/universal/capabilities.ts:254`) is structurally typed so the package
+stays hono-free. It lives in `universal/` rather than `backend/` deliberately —
+`zorgo_site/hooks/use-can.ts` calls the same `can()` against the same capability ids, so
+UI and server cannot drift. It guards **one** production route.
+
+**The tenant half is not shared at all** — twelve files hand-roll it (see §2). That is the
+inversion to fix: the shared guard protects almost nothing, while the check that protects
+everything is copy-pasted twelve ways.
+
+### The answer is to extend `requireCapability`, not add a sibling
+
+```ts
+requireCapability(capability, franchiseOf?: (c) => Promise<number | null>)
+```
+
+`franchiseOf` derives the franchise **from the resource** — never from client input
+(OWASP API1:2023 BOLA) — and a `null` return is a 403. The comparison itself is one line,
+which is exactly why twelve files each wrote their own. What a shared guard buys is that
+the check becomes impossible to *forget*, fails closed when the resource cannot be
+resolved, and gives one place to change when `can()` grows its franchise argument.
+
+A second function taking the same JWT and the same capability list would just be
+`requireCapability` with a different name, and the two would drift.
+
+**Two prerequisites, or the guard is theatre:**
+
+1. `requireCapability` short-circuits device tokens — `if (auth?.type === "device") return
+   next()` (`capabilities.ts:261`). Every guard built on it inherits the bypass.
+2. `can(ctx, capability)` takes no franchise. Step 3 below must land first: make it a
+   required parameter implemented as a no-op, so the compiler enumerates the call sites
+   while semantics are unchanged. Building the combined guard now with the tenant check
+   live is steps 3 and 6 at once with no shadow period — the one thing §6 says not to do.
+
+### The express binding — do this one now
+
+`requireCapability`'s structural typing was built for exactly this and needs only an
+adapter: hono passes `(c, next)` with `c.get`/`c.json`, express passes `(req, res, next)`.
+A thin binding in `@zorgo/backend` lets agent_service drop the local `inFranchise` and use
+the same guard as main_service. Independent of the prerequisites above, and it stops C4's
+hand-rolled copy from becoming permanent.
+
+### Where each piece ends up
+
+| Layer | Function | Lives in |
+|---|---|---|
+| Authenticate | `verifyGatewayAuth` | `@zorgo/backend/gatewayAuth` ✅ done |
+| Bind to framework | hono middleware / express middleware | each service ✅ done |
+| Authorize — capability | `can` / `requireCapability` | `@zorgo/universal/capabilities` (exists, 1 route) |
+| Authorize — tenant | `franchiseOf` extension | same file, not yet written |
+| Express adapter | binding for `requireCapability` | `@zorgo/backend`, not yet written |
+
+Generalize the existing `assertLocationAccess` (`routes/recommendations.ts:38-55`) and
+`resolveDeviceScope` (`device-health.ts:28`) into `franchiseOf` implementations rather
+than inventing a new shape. Update `routes/_template.ts` early — it is what every new
+route is copied from, and it is still not mounted.
+
+---
+
+## 6. Sequence
+
+0. **Fix C1–C4.** Independent of everything below. ✅ C1/C3/C4 done 2026-07-27; C2
+   migrations written but **not applied**.
+0b. **Add the express binding** (§5). Small, independent, stops C4's hand-rolled check
+   from setting a precedent.
 1. **Check in all 205 RLS policies** as a migration. Nothing is reviewable until this exists.
 2. **Cut dashboard tokens 8h → 15m** (`gateway/src/routes/auth.ts`). `AuthStore.getToken()`
    already re-mints at `exp − 60s`, so this is close to a constant change. It bounds the
@@ -211,6 +365,7 @@ list at mint time (`gateway/src/routes/auth.ts:26-91`) instead of a bypass.
 3. **Make `franchiseId` a required parameter on `can()`**, implemented to ignore it at
    first. Behaviour stays byte-identical; the compiler produces the complete call-site
    inventory. Largest, least risky step — do it while semantics are still the old ones.
+   Unblocks the `franchiseOf` extension in §5.
 4. **Reshape the table** (§4) and write both the map and the flat role, old one authoritative.
 5. **Shadow-evaluate:** compute both answers, return the old one, log disagreements.
    Run until quiet.
@@ -224,7 +379,7 @@ live escalation.
 
 ---
 
-## 6. Open items not yet actioned
+## 7. Open items not yet actioned
 
 - 🔍 Gateway and main_service disagree on public routes: main_service exposes
   `/twilio/opt-out` publicly, the gateway does not, so Twilio's STOP webhook 401s.
@@ -239,16 +394,68 @@ live escalation.
   Low priority: `anon`/`authenticated` are not owners, and `service_role` bypasses regardless.
 - Move the `/dev/access/*` matrix from Bruno into CI, especially the raw-Supabase-token
   401 check that pins `issuer: "zorgo-gateway"`.
+- 🔍 `AgentAlertStore.ts:185,209` — wrong path and no auth header; see C4.
 
 ---
 
-## 7. State of the working tree at audit time
+## 8. Session log
 
-Shipped this session (independent of the above): middleware rewrite in `zorgo_site`
-(239 → 79 lines), `resolveAccess()` in `packages/zorgo/universal/utils/access.ts`
-consolidating three copies of the permissions read, dead dev-host code removed from
-middleware / `RootShell` / auth callback, `/catering/confirm` public-exception fix,
-dropped-session-cookie fix on redirects.
+### 2026-07-26 — audit + `zorgo_site` middleware work
+
+**Committed as `8a743210` "fix some build bugs in zt + condensed auth code".**
+
+Shipped (independent of the findings): middleware rewrite in `zorgo_site` (238 → 83
+lines), `resolveAccess()` in `packages/zorgo/universal/utils/access.ts` consolidating
+three copies of the permissions read, dead dev-host code removed from middleware /
+`RootShell` / auth callback, `/catering/confirm` public-exception fix, dropped-session-
+cookie fix on redirects. The commit also removed two tracked build artifacts under
+`apps/zorgo_site/.open-next/.build/`, which were already gitignored.
 
 Prototyped and **reverted**: the Supabase custom access token hook. Research and the
 per-franchise requirement both argue against putting role resolution in SQL.
+
+### 2026-07-27 — C1, C3, C4 fixed; C2 written
+
+**Files changed**
+
+| File | Change |
+|---|---|
+| `gateway/src/index.ts` | removed the public `/metrics` forward (C1) |
+| `main_service/src/server.ts` | `/metrics` moved below `createAuthMiddleware` (C1) |
+| `main_service/src/routes/metrics.ts` | franchise-or-portal scope check (C1) |
+| `main_service/src/middleware/auth.ts` | rejects a missing header; now delegates to `verifyGatewayAuth` (C3) |
+| `agent_service/src/middleware/auth.ts` | **new** — `gatewayAuth` express middleware (C4) |
+| `agent_service/src/server.ts` | mounts `gatewayAuth` on `/alerts`; `GATEWAY_SECRET` boot check (C4) |
+| `agent_service/src/routes/alerts.ts` | franchise checks on list / respond / dismiss (C4) |
+| `packages/zorgo/backend/gatewayAuth.ts` | **new** — shared HMAC verification, `timingSafeEqual` |
+| `packages/zorgo/backend/gatewayAuth.test.ts` | **new** — 5 tests |
+| `supabase/migrations/20260727_revoke_anon_grants.sql` | **new**, not applied (C2) |
+| `supabase/migrations/20260727_drop_diagnostics.sql` | **new**, not applied (C2) |
+
+**Verification run:** `agent_service` and `gateway` typecheck clean; `main_service` clean
+apart from pre-existing errors in `routes/portal.ts` (untouched, present before this
+work). 16 capability tests and 5 new `gatewayAuth` tests pass. The `zorgo_site` build was
+**not** run — see below.
+
+**Open decisions, in priority order**
+
+1. **Apply the two C2 migrations** through the Supabase website. Nothing else in C2 moves
+   until this happens.
+2. **Delete `main_service/src/routes/diagnostics.ts`** (429 lines) and its `server.ts`
+   registration — required by the drop migration, not yet done.
+3. **Build `apps/zorgo_site`.** The 2026-07-26 middleware rewrite dropped
+   `export const runtime = "experimental-edge"`; next runs middleware on edge by default
+   so this is probably a no-op, but the app deploys via OpenNext/Cloudflare and this is
+   the class of change that builds fine and breaks at deploy. `8a743210`'s title claims
+   build fixes — confirm whether that covered it.
+4. **Express binding** (§5), then `franchiseOf` after sequence step 3.
+
+The C1–C4 changes are uncommitted at the time of writing; `8a743210` contains only the
+2026-07-26 work, so the two land as separate, independently revertible commits.
+
+**One false alarm, recorded so it is not re-investigated:** the new middleware protects a
+route iff `pageCapability()` names one, and `ztech.page.ingredients` is not a capability —
+but `app/(dashboard)/ingredients/page.tsx` is a 5-line `redirect("/ingredient-inventory")`
+stub, and `/ingredient-inventory` *is* gated. The old middleware's explicit redirect was
+redundant with it. All 18 dashboard segments were diffed against `PAGE_ROUTES`;
+`ingredients` is the only one without a capability and it needs none.

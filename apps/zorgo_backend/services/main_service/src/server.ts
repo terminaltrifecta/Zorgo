@@ -89,7 +89,6 @@ app.use(logger());
 app.route("/", healthApp);
 app.route("/webhook", webhookRoute);
 app.route("/stripe-config", stripeConfigRoute);
-app.route("/metrics", metricsRoute);
 app.route("/s", resolveSlugRoute);
 app.route("/catering", cateringRoute);
 app.route("/contact", contactRoute);
@@ -102,6 +101,7 @@ app.route("/integrations", integrationsPublic);
 app.use(createAuthMiddleware(env.GATEWAY_SECRET));
 
 // Protected routes
+app.route("/metrics", metricsRoute);
 app.route("/events", eventsRoute);
 app.route("/devices", devicesRoute);
 app.route("/device-health", deviceHealthRoute);

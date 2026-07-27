@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { AlertResponsePathSchema } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
@@ -6,6 +6,10 @@ import { skills } from "../engine/registry";
 import { executeAction } from "../engine/actionExecutor";
 
 const router = Router();
+
+/** Alerts carry a franchise; reading or acting on one requires belonging to it. */
+const inFranchise = (req: Request, franchiseId: number) =>
+	req.auth?.franchiseIds.includes(franchiseId) ?? false;
 
 router.get("/registry", (req, res) => {
 	const registry = Array.from(skills.values()).map((skill) => ({
@@ -22,6 +26,11 @@ router.get("/:id", async (req, res) => {
 
 	if (!franchiseId || isNaN(franchiseId)) {
 		res.status(400).json({ error: "franchiseId query param is required" });
+		return;
+	}
+
+	if (!inFranchise(req, franchiseId)) {
+		res.status(403).json({ error: "Forbidden" });
 		return;
 	}
 
@@ -77,6 +86,11 @@ router.post("/:id/respond", async (req, res) => {
 
 	if (fetchError || !alert) {
 		res.status(404).json({ error: "Alert not found" });
+		return;
+	}
+
+	if (!inFranchise(req, alert.franchise_id)) {
+		res.status(403).json({ error: "Forbidden" });
 		return;
 	}
 
@@ -160,6 +174,11 @@ router.post("/:id/dismiss", async (req, res) => {
 
 	if (fetchError || !alert) {
 		res.status(404).json({ error: "Alert not found" });
+		return;
+	}
+
+	if (!inFranchise(req, alert.franchise_id)) {
+		res.status(403).json({ error: "Forbidden" });
 		return;
 	}
 

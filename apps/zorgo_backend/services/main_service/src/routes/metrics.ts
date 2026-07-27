@@ -26,6 +26,16 @@ app.post("/", async (c) => {
 		return c.json({ error: "franchiseId is required for this metric" }, 400);
 	}
 
+	// Portal staff read across franchises by design, so a fleet-wide metric — one
+	// with no franchiseId to check — is portal-only. Everyone else is held to
+	// their own franchises.
+	const auth = c.get("auth");
+	const franchiseId = params.franchiseId != null ? Number(params.franchiseId) : null;
+	const inScope = franchiseId != null && (auth?.franchiseIds.includes(franchiseId) ?? false);
+	if (!inScope && !auth?.portalRole) {
+		return c.json({ error: "Forbidden" }, 403);
+	}
+
 	const handler = metricsDispatcher[params.metricId];
 	const raw = await handler(params, getPool());
 	const responseParse = MetricResponseSchema.safeParse(raw);

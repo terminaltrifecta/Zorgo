@@ -8,8 +8,10 @@ import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
 import { healthRouter } from "./health";
+import { gatewayAuth } from "./middleware/auth";
 
 if (!process.env.PORTAL_URL) throw new Error("[AGENT] PORTAL_URL is required but not set");
+if (!process.env.GATEWAY_SECRET) throw new Error("[AGENT] GATEWAY_SECRET is required but not set");
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3001", 10);
@@ -27,7 +29,7 @@ app.get("/", (_req, res) => {
 	});
 });
 
-app.use("/alerts", alertRoutes);
+app.use("/alerts", gatewayAuth, alertRoutes);
 app.use("/internal", internalRoutes);
 
 app.use((_req, res) => {
