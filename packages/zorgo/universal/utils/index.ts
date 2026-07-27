@@ -47,6 +47,7 @@ export {
 } from "./menuSlugs";
 
 export * from "./inventoryUtils";
+export { resolveAccess, NO_ACCESS } from "./access";
 
 export { default as testOrder } from "./testOrder.json";
 export { default as mockSalesResponses } from "./mockSalesResponses.json";

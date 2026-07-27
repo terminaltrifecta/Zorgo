@@ -39,13 +39,6 @@ interface SidebarProps {
     children: React.ReactNode;
 }
 
-export const DASHBOARD_ROUTES = [
-    "/locations",
-    "/franchises",
-    "/sales",
-    "/configure-location",
-];
-
 export const menuItems = [
     {
         title: "Performance",

@@ -145,7 +145,7 @@ There is exactly one page capability per navigable dashboard page, and its id is
 | `/franchises` `/locations` `/performance` | ✅ | ✅ | ✅ |
 | `/catering` `/receipts` | ✅ | ✅ | ✅ |
 | `/ingredient-inventory` `/batch-prep` `/devices` `/tables` | ✅ | ✅ | ❌ |
-| `/menu` `/components` `/configure-location` `/franchise-details` `/promotions` `/skills` | ✅ | ❌ | ❌ |
+| `/menu` `/components` `/configure-location` `/franchise-details` `/integrations` `/promotions` `/skills` | ✅ | ❌ | ❌ |
 
 The `staff` / `manager` line is the one that matters operationally: staff can see orders and catering but cannot move money (`refund`), change an order (`modify`), accept a catering booking (`confirm`), or reach the inventory/device pages.
 
@@ -154,9 +154,11 @@ The `staff` / `manager` line is the one that matters operationally: staff can se
 `requireCapability(cap)` guards backend routes; `can(ctx, cap)` gates UI. UI hiding is not security — every mutation needs the server-side guard. Page gating (`middleware.ts` redirect + hidden sidebar tabs) is UX only; it keeps a user off a screen that would be empty for them, but the endpoints the screen calls carry the real lock.
 
 The page-gating pieces in `zorgo_site`:
-- `middleware.ts` reads `permissions_scoped` once, reduces to `ResolvedAccess`, and redirects anyone off a page whose `pageCapability` they lack (to `firstAllowedPage`, so it can't loop). `DASHBOARD_PREFIXES` is derived from `PAGE_ROUTES` — the list can't drift from the capabilities.
+- `middleware.ts` resolves `ResolvedAccess` from the session token and redirects anyone off a page whose `pageCapability` they lack (to `firstAllowedPage`, so it can't loop). A route is protected iff `pageCapability` names one, so the protected list can't drift from the capabilities — and non-gated paths return before a Supabase client is even constructed.
 - `AuthStore` keeps that same `ResolvedAccess` on the client; `useCan()` reads it so components gate without passing role around.
 - `Sidebar` hides tabs whose capability the user lacks, dropping stranded separators.
+
+`resolveAccess()` in `universal/utils/access.ts` is the one read of `permissions_scoped` — middleware, `AuthStore` and the gateway's `/auth/dashboard-token` all come through it. It filters `scope is null` rows (legacy `role = 'device'` entries, half the table today): they carry no role, and since `reducePermissions` takes the last row per scope, one landing after a real row would blank out a live franchise role.
 
 **Device tokens bypass capability checks.** They carry no role (they predate the system) and are already scoped by `locationIds`, so `requireCapability` lets `type: "device"` through. Without this, guarding any endpoint the POS or kiosk calls would 403 every device in the field.
 

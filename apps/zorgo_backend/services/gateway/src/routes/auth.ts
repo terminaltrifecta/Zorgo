@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { createClient } from "@supabase/supabase-js";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
-import { reducePermissions, type PermissionRow } from "@zorgo/universal";
+import { resolveAccess } from "@zorgo/universal";
 
 function getSupabase() {
 	return createClient(
@@ -277,12 +277,7 @@ authRoutes.post("/dashboard-token", async (c) => {
 	} = await supabase.auth.getUser(bearerToken);
 	if (error || !user) return c.json({ error: "Invalid token" }, 401);
 
-	const { data: perms } = await supabase
-		.from("permissions_scoped")
-		.select("id, user_id, scope, scope_info")
-		.eq("user_id", user.id);
-
-	const access = reducePermissions((perms ?? []) as PermissionRow[]);
+	const access = await resolveAccess(supabase, user.id);
 
 	// Rows without location_ids mean full-franchise access — expand to all locations.
 	let locationIds = [...access.locationIds];

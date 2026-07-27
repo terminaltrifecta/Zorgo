@@ -42,6 +42,7 @@ export const CAPABILITIES = [
 	"ztech.page.orders",
 	"ztech.page.configure-location",
 	"ztech.page.franchise-details",
+	"ztech.page.integrations",
 	"ztech.page.menu",
 	"ztech.page.components",
 	"ztech.page.catering",
@@ -167,7 +168,9 @@ export interface ResolvedAccess {
 	fullAccessFranchiseIds: number[];
 }
 
-export function reducePermissions(rows: PermissionRow[]): ResolvedAccess {
+export function reducePermissions(
+	rows: Pick<PermissionRow, "scope" | "scope_info">[],
+): ResolvedAccess {
 	const access: ResolvedAccess = {
 		franchiseIds: [],
 		locationIds: [],

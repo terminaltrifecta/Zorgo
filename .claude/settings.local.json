@@ -75,7 +75,18 @@
       "Bash(GIT_EDITOR=true git cherry-pick --continue)",
       "Bash(unzip -l release/app-release.apk)",
       "Bash(sort -k1 -n -r)",
-      "mcp__claude_ai_Supabase__list_projects"
+      "mcp__claude_ai_Supabase__list_projects",
+      "Bash(timeout 20 tail -c 800 apps/zorgo_site/.next/dev/logs/next-development.log)",
+      "Bash(ps -o pid,pcpu,rss,etime -p 204773)",
+      "mcp__claude_ai_Supabase__execute_sql",
+      "WebFetch(domain:supabase.com)",
+      "Bash(:)",
+      "WebFetch(domain:owasp.org)",
+      "WebFetch(domain:openfga.dev)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:cheatsheetseries.owasp.org)",
+      "Bash(bash \"/home/casey/.claude/plugins/cache/ponytail/ponytail/4.7.0/hooks/ponytail-statusline.sh\")",
+      "Bash(echo \"[exit $?]\")"
     ],
     "deny": []
   },
