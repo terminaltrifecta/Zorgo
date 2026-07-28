@@ -8,11 +8,10 @@ surface, client-side Supabase access, the live RLS policy set, and external rese
 by reading the file. Findings marked 🔍 come from a repo-wide sweep and should be
 spot-checked before acting.
 
-**Status.** C1, C3 and C4 are fixed in code (committed as `d54a9682`). C2's main revoke is
-live; a second one-statement revoke covering the three `diagnostic_*` tables is written and
-awaiting application, and closes C2 when applied. The `DROP TABLE` migration is deferred
-until this branch merges to main and is cleanup, not a fix. Everything else is still a
-finding. Each fixed item keeps its original text and
+**Status.** C1, C3 and C4 are fixed in code (committed as `d54a9682`). C2 is closed — both
+revokes are live, and they now live in the schema dump rather than as standalone migrations
+(see 2026-07-28 in §8). The `DROP TABLE` migration is deferred until this branch merges to
+main and is cleanup, not a fix. Everything else is still a finding. Each fixed item keeps its original text and
 carries a `**Fixed`** note — §8 is the full session log, and is the place to start from in
 a fresh session.
 
@@ -457,10 +456,28 @@ whole model rests on. C2's revoke closed its 10 tables completely; these 99 did 
 revoking for `SELECT`/`INSERT`/`UPDATE`/`DELETE` because RLS handles those, which is
 exactly why the gap went unnoticed. `TRIGGER` and `REFERENCES` are granted just as widely
 and are equally uncheckable by RLS. **Not currently exploitable**: `anon` is `NOLOGIN` and
-PostgREST exposes no TRUNCATE verb, so reaching it needs an SQL-execution vector. Fix is
-one statement — `revoke truncate, trigger, references on all tables in schema public from
-anon, authenticated` — and it is cheap enough that "not currently exploitable" is a weak
-reason to leave it. Found 2026-07-27 while checking grants for step 4.
+PostgREST exposes no TRUNCATE verb, so reaching it needs an SQL-execution vector. Found
+2026-07-27 while checking grants for step 4.
+
+  **Written 2026-07-28 as `20260729000100_revoke_ddl_grants.sql`, and it is three
+  statements, not one.** ✅ The revoke alone wears off: Supabase's bootstrap
+  `alter default privileges for role postgres in schema public grant all on tables to
+  anon, authenticated` (dump line 16427, live `pg_default_acl` = `anon=arwdDxt/postgres`)
+  re-grants `TRUNCATE`/`TRIGGER`/`REFERENCES` on every table created afterwards, so the
+  default privilege has to change too. Live spread when written: anon on 100 tables,
+  authenticated on 110 — the 10-table gap is exactly C2's revoke.
+
+  ✅ **`anon` also holds `CREATE` on schema `public`**, from the pre-PG15
+  `grant all on schema "public" to public` (dump line 13887) — `has_schema_privilege
+  ('anon','public','CREATE')` returns true. That is what makes the `TRIGGER` grant more
+  than a curiosity: CREATE-on-schema plus TRIGGER-on-every-table lets a role attach a
+  function to a table it does not own, and the trigger then executes inside *other* roles'
+  writes. Same "needs an SQL-execution vector" caveat; the migration's third statement
+  revokes it. Found 2026-07-28.
+
+  Left out of that migration, same class and lower reach: `anon`'s `UPDATE` on public
+  sequences (`rwU` — permits `setval`, i.e. forced PK collisions) and the `staging`
+  schema's identical default privileges.
 - Move the `/dev/access/`* matrix from Bruno into CI, especially the raw-Supabase-token
 401 check that pins `issuer: "zorgo-gateway"`.
 - 🔍 `AgentAlertStore.ts:185,209` — wrong path and no auth header; see C4.
@@ -625,8 +642,8 @@ with no `franchise_id`, which the new unique index would not have tolerated.
 | File                                                        | Change                                                              |
 | ----------------------------------------------------------- | -------------------------------------------------------------------- |
 | `gateway/src/routes/auth.ts`                                | dashboard token `8h` → `15m` (step 2)                               |
-| `supabase/migrations/20260728_permissions_per_franchise.sql` | **new** — the reshape; **written, not applied**                     |
-| `supabase/migrations/20260728_permissions_drop_location_id.sql` | **new** — merge-gated half; **written, not applied**             |
+| `supabase/migrations/20260728_permissions_per_franchise.sql` | **new** — the reshape; **written, not applied** (renamed 07-28)      |
+| `supabase/migrations/20260728_permissions_drop_location_id.sql` | **new** — merge-gated half; **written, not applied** (renamed 07-28) |
 | `packages/zorgo/universal/capabilities.ts`                  | `PermissionRow` is the real row; `ResolvedAccess.franchises` map     |
 | `packages/zorgo/universal/utils/access.ts`                  | reads `permissions` directly, not `permissions_scoped`               |
 | `packages/zorgo/universal/utils/locationUtils.ts`           | `location_ids`; `grantUserPermissionToLocation` deleted              |
@@ -657,14 +674,17 @@ no writer.
 **Open decisions, in priority order**
 
 1. ✅ **Apply `20260727_revoke_anon_diagnostics.sql`.** Already run by the user. C2 closed.
-1b. **Apply `20260728_permissions_per_franchise.sql`.** Blocks steps 5–7; nothing else in
-   the sequence moves until the table has the new shape. Read it before applying — it
-   deletes 26 rows and drops a view.
-1c. **Decide on the `anon` `TRUNCATE` grant** (§7). One statement, unrelated to the
-   sequence, closes a hole RLS structurally cannot cover.
+1b. **Land `20260728230000_permissions_per_franchise.sql` on the branch database.** Blocks
+   steps 5–7; nothing else in the sequence moves until the table has the new shape. It
+   deletes 26 rows and drops a view. Renamed 2026-07-28 — see the session log for why the
+   branch could not apply it.
+1c. ✅ **The `anon` `TRUNCATE` grant** (§7) — `20260729000100_revoke_ddl_grants.sql`
+   written 2026-07-28. Unrelated to the sequence; closes a hole RLS structurally cannot
+   cover.
 2. **After the `catering-v2` merge:** delete `main_service/src/routes/diagnostics.ts`
-  (429 lines) + its `server.ts` registration, then apply `20260727_drop_diagnostics.sql`
-   **and** `20260728_permissions_drop_location_id.sql`. Both gated on the same route.
+  (429 lines) + its `server.ts` registration, then apply the archived
+   `20260727_drop_diagnostics.sql` **and** `20260729000000_permissions_drop_location_id.sql`.
+   Both gated on the same route.
 3. **Build `apps/zorgo_site`.** The 2026-07-26 middleware rewrite dropped
   `export const runtime = "experimental-edge"`; next runs middleware on edge by default
    so this is probably a no-op, but the app deploys via OpenNext/Cloudflare and this is
@@ -676,4 +696,56 @@ no writer.
    call site, and it retires the debt C4 left behind. This is the largest remaining
    duplication in the authorization layer and the only outstanding item that deletes code.
 5. **Shadow-evaluate (step 5), then flip (step 6).** Both need 1b applied first.
+
+### 2026-07-28 — migrations move to a branch database
+
+**Migrations are no longer applied by hand.** A Supabase preview branch
+(`catering-v2-authorization-changes`, project `msjionunytubbkscmbhe`, tracking git
+`catering-v2`) replays everything in `supabase/migrations/` on every push. Everything
+below is therefore reversible, which changes the cost of applying anything: reset the
+branch and it is gone. §3's remark that migrations are "a record of intent, not the
+mechanism" no longer holds for this branch.
+
+The folder was reshaped to suit that (`140f7739`): the 40 historical migrations moved to
+`supabase/migrations_archive/`, which the runner never sees, and
+`20260728220927_remote_schema.sql` — a 16.5k-line dump of production — became the single
+baseline every branch database is built from. C2's two `anon` revokes were archived along
+with everything else and so silently stopped being reproduced; `76d4e2b9` restored them as
+statements appended to the dump. They must sit after the `create table`s, because the
+bootstrap default privileges grant `anon` everything on each table as it is created.
+
+**The branch had never applied anything but the baseline.** Status `MIGRATIONS_FAILED`,
+`schema_migrations` holding one row. Three runs in `branch-action` logs:
+
+- 22:42 — baseline fails on the dump's `\restrict` psql meta-command. Fixed by `c2ee488d`.
+- 22:53 and 23:11 — baseline applies, then `20260728_permissions_drop_location_id.sql`
+  fails `SQLSTATE 2BP01`, naming the `permissions_scoped` view and the
+  `device_settings_staff` / `location_tables` policies as dependents.
+
+**Cause was filename ordering, not SQL.** Neither new migration carried a 14-digit
+version, so the runner ordered them lexically and `..._permissions_**d**rop_location_id`
+sorted ahead of `..._permissions_**p**er_franchise` — the drop ran against the un-reshaped
+table. Both files also parsed to the same version, `20260728`. Renamed:
+
+- `20260728230000_permissions_per_franchise.sql`
+- `20260729000000_permissions_drop_location_id.sql`
+
+The reshape drops or rewrites exactly the three objects the failure named, so the drop
+succeeds once it runs second. Verified that nothing else depends on the column: seven
+further policies match both `permissions` and `location_id` in their expressions
+(`employee_timeclock` ×3, `location_component_units` ×2, `location_ingredient_units` ×2,
+`promotions`), but all reference their own table's column — Postgres's dependency list is
+authoritative and named only the three.
+
+The drop is left in `migrations/` deliberately. On a branch database nothing serves
+`diagnostics.ts`, so applying it there is the cheapest available proof that the reshape
+removed every dependency. **It must come back out before the merge** unless
+`diagnostics.ts` is deleted first; the file header says so.
+
+**New: `20260729000100_revoke_ddl_grants.sql`** — §7's `TRUNCATE` item, plus the
+`CREATE`-on-`public` grant found while confirming where the privilege comes from. Three
+statements; the `alter default privileges` one is what makes it durable. See §7.
+
+**Still unapplied anywhere.** Nothing in this entry has run: the branch was still red when
+it was written.
 
