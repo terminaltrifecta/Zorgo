@@ -305,7 +305,9 @@ authRoutes.post("/dashboard-token", async (c) => {
 			overrides: access.overrides ?? null,
 			role: "authenticated",
 		},
-		"8h",
+		// Short-lived: bounds the window between revoking a permission and the
+		// token carrying it expiring. AuthStore.getToken() re-mints at exp − 60s.
+		"15m",
 	);
 
 	return c.json({ token });

@@ -86,7 +86,8 @@
       "WebFetch(domain:medium.com)",
       "WebFetch(domain:cheatsheetseries.owasp.org)",
       "Bash(bash \"/home/casey/.claude/plugins/cache/ponytail/ponytail/4.7.0/hooks/ponytail-statusline.sh\")",
-      "Bash(echo \"[exit $?]\")"
+      "Bash(echo \"[exit $?]\")",
+      "mcp__claude_ai_Supabase__list_branches"
     ],
     "deny": []
   },

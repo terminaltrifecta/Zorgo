@@ -7,10 +7,15 @@ import {
 	type PermissionRow,
 } from "./capabilities";
 
-const row = (
-	scope: PermissionRow["scope"],
-	scope_info: PermissionRow["scope_info"],
-): PermissionRow => ({ id: 1, user_id: "u1", scope, scope_info });
+const row = (r: Partial<PermissionRow>): PermissionRow => ({
+	user_id: "u1",
+	franchise_id: null,
+	role: null,
+	portal_role: null,
+	location_ids: null,
+	overrides: null,
+	...r,
+});
 
 describe("resolveCapabilities", () => {
 	it("owner wildcard covers every capability", () => {
@@ -105,23 +110,45 @@ describe("requireCapability", () => {
 describe("reducePermissions", () => {
 	it("splits franchise and portal rows into their scopes", () => {
 		const access = reducePermissions([
-			row("franchise", { role: "manager", franchise_ids: [1], location_ids: [10, 11], grant: ["menu.edit"] }),
-			row("portal", { role: "rep" }),
+			row({ franchise_id: 1, role: "manager", location_ids: [10, 11], overrides: { grant: ["menu.edit"] } }),
+			row({ portal_role: "rep" }),
 		]);
 		expect(access.ztechRole).toBe("manager");
 		expect(access.portalRole).toBe("rep");
-		expect(access.overrides).toEqual({ grant: ["menu.edit"], revoke: undefined });
+		expect(access.overrides).toEqual({ grant: ["menu.edit"] });
 		expect(access.franchiseIds).toEqual([1]);
 		expect(access.locationIds).toEqual([10, 11]);
 		expect(access.fullAccessFranchiseIds).toEqual([]);
+		expect(access.franchises).toEqual({
+			1: { role: "manager", locationIds: [10, 11], overrides: { grant: ["menu.edit"] } },
+		});
 	});
 
-	it("missing location_ids marks the franchise for full-access expansion", () => {
-		const access = reducePermissions([
-			row("franchise", { role: "owner", franchise_ids: [2] }),
-		]);
+	it("null location_ids marks the franchise for full-access expansion", () => {
+		const access = reducePermissions([row({ franchise_id: 2, role: "owner" })]);
 		expect(access.locationIds).toEqual([]);
 		expect(access.fullAccessFranchiseIds).toEqual([2]);
+		expect(access.franchises).toEqual({ 2: { role: "owner" } });
+	});
+
+	// The bug step 4 exists to fix, pinned as a disagreement rather than a fix:
+	// the map holds both roles, the flat field holds whichever row came last.
+	// Step 6 flips can() onto the map; until then this is the shadow to log.
+	it("keeps a role per franchise while the flat role collapses them", () => {
+		const access = reducePermissions([
+			row({ franchise_id: 1, role: "owner" }),
+			row({ franchise_id: 2, role: "staff" }),
+		]);
+		expect(access.franchises).toEqual({ 1: { role: "owner" }, 2: { role: "staff" } });
+		expect(access.ztechRole).toBe("staff");
+		expect(access.franchiseIds).toEqual([1, 2]);
+		expect(can(access, "menu.edit")).toBe(false); // staff's answer, applied to franchise 1 too
+	});
+
+	it("ignores rows carrying neither a franchise role nor a portal role", () => {
+		const access = reducePermissions([row({ franchise_id: 3 }), row({ role: "owner" })]);
+		expect(access.franchises).toEqual({});
+		expect(access.franchiseIds).toEqual([]);
 	});
 
 	it("no rows ⇒ no roles, no ids, can() denies", () => {

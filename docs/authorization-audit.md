@@ -13,7 +13,7 @@ live; a second one-statement revoke covering the three `diagnostic_*` tables is 
 awaiting application, and closes C2 when applied. The `DROP TABLE` migration is deferred
 until this branch merges to main and is cleanup, not a fix. Everything else is still a
 finding. Each fixed item keeps its original text and
-carries a `**Fixed**` note — §8 is the full session log, and is the place to start from in
+carries a `**Fixed`** note — §8 is the full session log, and is the place to start from in
 a fresh session.
 
 ---
@@ -24,9 +24,9 @@ a fresh session.
 
 - Gateway registers it at `gateway/src/index.ts:38`, above `app.use(auth)` at `:52`.
 - main_service registers it at `main_service/src/server.ts:92`, above
-  `createAuthMiddleware` at `:102`.
+`createAuthMiddleware` at `:102`.
 - `routes/metrics.ts` reads no auth context at all; `params.franchiseId` goes straight
-  to the dispatcher, which serves revenue, AOV, order counts, and top customers.
+to the dispatcher, which serves revenue, AOV, order counts, and top customers.
 
 Anyone on the internet can read any franchise's revenue by POSTing a franchise id.
 **Fix first.** Move the route below the auth gate in both services and validate
@@ -69,42 +69,42 @@ ordering sites — confirm against the client inventory in §3 before applying.
 
 **Written 2026-07-27.** Three migrations:
 
-- ✅ **`20260727_revoke_anon_grants.sql` — APPLIED 2026-07-27.** Revokes `anon` on the
-  seven tables that survive. The unauthenticated hole, including the
-  `device_activation_requests` escalation path, is closed.
+- ✅ `**20260727_revoke_anon_grants.sql` — APPLIED 2026-07-27.** Revokes `anon` on the
+seven tables that survive. The unauthenticated hole, including the
+`device_activation_requests` escalation path, is closed.
 - 🔜 `20260727_revoke_anon_diagnostics.sql` — **written, not applied.** Revokes `anon` on
-  the three `diagnostic_*` tables. Safe and merge-independent: `diagnostics.ts` reads them
-  through `createBackendSupabase` (service role, bypasses grants) and no client references
-  them, so the grant protects nothing. Applying it closes C2 in full without waiting on
-  the merge.
+the three `diagnostic_*` tables. Safe and merge-independent: `diagnostics.ts` reads them
+through `createBackendSupabase` (service role, bypasses grants) and no client references
+them, so the grant protects nothing. Applying it closes C2 in full without waiting on
+the merge.
 - ⏸ `20260727_drop_diagnostics.sql` — **deferred.** Drops `diagnostic_runs`,
-  `diagnostic_commands`, `diagnostic_orders`. Cannot be applied while the code that reads
-  them is still deployed from `main`; it goes in once `catering-v2` merges. That is now
-  cleanup, not a security fix.
+`diagnostic_commands`, `diagnostic_orders`. Cannot be applied while the code that reads
+them is still deployed from `main`; it goes in once `catering-v2` merges. That is now
+cleanup, not a security fix.
 
 ✅ Verified against the live database before writing them:
 
 - `authenticated` holds **identical** grants to `anon` on all ten tables, and device
-  tokens carry `role: "authenticated"` (`gateway/src/routes/auth.ts:70`). Nothing
-  legitimate reads these as `anon`.
+tokens carry `role: "authenticated"` (`gateway/src/routes/auth.ts:70`). Nothing
+legitimate reads these as `anon`.
 - `device_activation_requests` has **zero** client-side references — all 13 are in
-  `main_service/src/routes/device-auth.ts` or `gateway/src/routes/auth.ts`. An
-  unprovisioned POS has no credential, so pairing goes through the gateway's public
-  `/device-auth/activate/*` routes and main_service writes with the service key. That is
-  the correct pattern for anything pre-auth: a public gateway route holding the service
-  key, never a table grant — a grant cannot tell "device requesting activation" apart
-  from "attacker rewriting a pending request", which is this finding's escalation path.
+`main_service/src/routes/device-auth.ts` or `gateway/src/routes/auth.ts`. An
+unprovisioned POS has no credential, so pairing goes through the gateway's public
+`/device-auth/activate/*` routes and main_service writes with the service key. That is
+the correct pattern for anything pre-auth: a public gateway route holding the service
+key, never a table grant — a grant cannot tell "device requesting activation" apart
+from "attacker rewriting a pending request", which is this finding's escalation path.
 - `device_health` is not written by unauthenticated devices. Of the last two days:
-  12,283 `offline`, 1,562 `degraded`, 393 `healthy`. The `offline` rows come from the
-  pg_cron job `SELECT mark_offline_devices()` (every 5 min), a plpgsql function owned by
-  `postgres` that ignores grants entirely. The `healthy`/`degraded` rows come from
-  **one** device — 697, "Tauri Kitchen Display" at location 3 — running a build older
-  than this repo. Current KDS reports through `HealthStore` → `apiFetch("/device-health")`
-  → main_service, which writes `health`, not `device_health`. `20260701_health_table.sql`
-  already calls `health` canonical and `20260706_drop_interactions.sql` carries a
-  commented-out `DROP TABLE device_health` pending ZOR-280.
+12,283 `offline`, 1,562 `degraded`, 393 `healthy`. The `offline` rows come from the
+pg_cron job `SELECT mark_offline_devices()` (every 5 min), a plpgsql function owned by
+`postgres` that ignores grants entirely. The `healthy`/`degraded` rows come from
+**one** device — 697, "Tauri Kitchen Display" at location 3 — running a build older
+than this repo. Current KDS reports through `HealthStore` → `apiFetch("/device-health")`
+→ main_service, which writes `health`, not `device_health`. `20260701_health_table.sql`
+already calls `health` canonical and `20260706_drop_interactions.sql` carries a
+commented-out `DROP TABLE device_health` pending ZOR-280.
 - The diagnostics feature never went live: 7 runs / 19 commands / 6 orders, nothing
-  written since 2026-04-29, and **no UI calls the endpoints**.
+written since 2026-04-29, and **no UI calls the endpoints**.
 
 **Blocks the drop migration:** `main_service/src/routes/diagnostics.ts` (429 lines) is the
 only remaining reader of those three tables and must be deleted along with its `server.ts`
@@ -149,7 +149,7 @@ guard in §5; this is the concrete debt C4 left behind.
 
 🔍 Found while fixing this, **not fixed**: `AgentAlertStore.ts:185,209` call
 `${API_BASE_URL}/alerts/:id/respond|dismiss` with raw `fetch` and no `Authorization`
-header. The gateway only routes agent_service under `/agent/*`, so these fall through to
+header. The gateway only routes agent_service under `/agent/`*, so these fall through to
 main_service's catch-all and 404 today — respond/dismiss are already broken from both the
 POS and the dashboard. They should use `apiFetch` against `/agent/alerts/:id/...`. The
 new guard therefore regresses nothing, but it also won't be exercised until this is fixed.
@@ -159,11 +159,11 @@ new guard therefore regresses nothing, but it also won't be exercised until this
 Reported by the sweep, not individually verified:
 
 - `POST /connection-token` — mints a Stripe Terminal token for a client-supplied
-  `locationId` with no membership check (`routes/connection-token.ts:9-20`).
+`locationId` with no membership check (`routes/connection-token.ts:9-20`).
 - `POST /refund` — the single-charge branch at `routes/refund.ts:84` skips the
-  `locationIds.includes(order.location_id)` check the other two branches perform.
+`locationIds.includes(order.location_id)` check the other two branches perform.
 - All 19 `/inventory/*` routes read no auth context; `POST /inventory/transaction`
-  writes `location_id` and `franchise_id` verbatim from the body.
+writes `location_id` and `franchise_id` verbatim from the body.
 - `GET /devices` returns the entire fleet when the optional filter params are omitted.
 - `POST /events/query` filters on a body-supplied `franchiseId`, unvalidated.
 - `GET /get-monthly-report` — any authenticated token reads any location's revenue.
@@ -174,34 +174,40 @@ Reported by the sweep, not individually verified:
 
 ## 2. The numbers
 
-| Backend surface | |
-|---|---|
-| HTTP endpoints, all services | 135 |
-| Routes calling `requireCapability` | 8 — of which **1** is production (`POST /orders/:orderId/confirm`); 7 are dev probes |
-| Routes guarded only by coarse gateway auth | ~52 |
-| Routes with ad-hoc franchise/location checks | ~41 |
-| Files hand-rolling the tenant check ✅ | **12** — `marketing`, `recommendations`, `simultaneous-recommendations`, `refund`, `orders`, `component_rec`, `franchise-info`, `metrics`, `events`, `device-auth`, `_template`, + `agent_service/routes/alerts` |
-| Would need per-franchise resolution | **89** |
-| …of which take the franchise **from the client today** | **34** |
 
-| Client-side Supabase | |
-|---|---|
-| Direct call sites outside the backend | ~180 across 44 tables |
-| Running in browser / on-device with the anon key | ~174 |
-| Writes (insert/update/upsert/delete) | 84 |
-| Tables under RLS-enforced realtime | 6 |
-| Stores that fetch directly from Postgres | 20 of 27 |
-| Worst single file | `zorgo_site/stores/slices/MenuManagementStore.ts` — 39 sites, 36 writes |
+| Backend surface                                        |                                                                                                                                                                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP endpoints, all services                           | 135                                                                                                                                                                                                              |
+| Routes calling `requireCapability`                     | 8 — of which **1** is production (`POST /orders/:orderId/confirm`); 7 are dev probes                                                                                                                             |
+| Routes guarded only by coarse gateway auth             | ~52                                                                                                                                                                                                              |
+| Routes with ad-hoc franchise/location checks           | ~41                                                                                                                                                                                                              |
+| Files hand-rolling the tenant check ✅                  | **12** — `marketing`, `recommendations`, `simultaneous-recommendations`, `refund`, `orders`, `component_rec`, `franchise-info`, `metrics`, `events`, `device-auth`, `_template`, + `agent_service/routes/alerts` |
+| Would need per-franchise resolution                    | **89**                                                                                                                                                                                                           |
+| …of which take the franchise **from the client today** | **34**                                                                                                                                                                                                           |
 
-| Live RLS ✅ | |
-|---|---|
-| Policies | 205 across 67 tables |
-| **All** policies are `PERMISSIVE` (OR'd) | 205 |
-| Policies joining the `permissions` table | 25 |
-| Policies using the JWT claim helpers | 5 |
-| Tables with RLS on but zero policies (backend-only) | 33 |
-| Tables with RLS off + anon grants ✅ | **3** — was 10; 7 revoked 2026-07-27, the 3 `diagnostic_*` revoked by a written-but-unapplied migration (see C2) |
-| Policies checked into `supabase/migrations/` | **205 of 205** ✅ — `20260727_baseline_rls_policies.sql`, 2026-07-27 |
+
+
+| Client-side Supabase                             |                                                                         |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| Direct call sites outside the backend            | ~180 across 44 tables                                                   |
+| Running in browser / on-device with the anon key | ~174                                                                    |
+| Writes (insert/update/upsert/delete)             | 84                                                                      |
+| Tables under RLS-enforced realtime               | 6                                                                       |
+| Stores that fetch directly from Postgres         | 20 of 27                                                                |
+| Worst single file                                | `zorgo_site/stores/slices/MenuManagementStore.ts` — 39 sites, 36 writes |
+
+
+
+| Live RLS ✅                                          |                                                                                                                  |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Policies                                            | 205 across 67 tables                                                                                             |
+| **All** policies are `PERMISSIVE` (OR'd)            | 205                                                                                                              |
+| Policies joining the `permissions` table            | 25                                                                                                               |
+| Policies using the JWT claim helpers                | 5                                                                                                                |
+| Tables with RLS on but zero policies (backend-only) | 33                                                                                                               |
+| Tables with RLS off + anon grants ✅                 | **3** — was 10; 7 revoked 2026-07-27, the 3 `diagnostic_`* revoked by a written-but-unapplied migration (see C2) |
+| Policies checked into `supabase/migrations/`        | **205 of 205** ✅ — `20260727_baseline_rls_policies.sql`, 2026-07-27                                              |
+
 
 ---
 
@@ -225,12 +231,14 @@ which settles the design question: roles must live in TypeScript.
 
 **Target split:**
 
-| Layer | Job | Never |
-|---|---|---|
-| Gateway | Authenticate, mint auth context | Capability decisions |
-| Service | All capability decisions, `can(auth, cap, franchiseId)` | Trust a client-supplied franchise id |
-| RLS | Tenant isolation only — "is this row in a franchise you belong to" | Encode roles or capabilities |
-| UI | UX only | Be treated as security |
+
+| Layer   | Job                                                                | Never                                |
+| ------- | ------------------------------------------------------------------ | ------------------------------------ |
+| Gateway | Authenticate, mint auth context                                    | Capability decisions                 |
+| Service | All capability decisions, `can(auth, cap, franchiseId)`            | Trust a client-supplied franchise id |
+| RLS     | Tenant isolation only — "is this row in a franchise you belong to" | Encode roles or capabilities         |
+| UI      | UX only                                                            | Be treated as security               |
+
 
 Converting the 25 `permissions`-joining policies to claim-based membership checks makes
 the per-franchise migration touch **zero** RLS policies.
@@ -271,9 +279,22 @@ permissions (user_id, franchise_id, role, location_ids int[], overrides jsonb,
 portal_access (user_id primary key, role)
 ```
 
-`ResolvedAccess` becomes `{ franchises: Record<number, {role, locationIds?, overrides?}>,
-portalRole? }`; `franchiseIds`/`locationIds`/`fullAccessFranchiseIds` become derived.
+`ResolvedAccess` becomes `{ franchises: Record<number, {role, locationIds?, overrides?}>, portalRole? }`; `franchiseIds`/`locationIds`/`fullAccessFranchiseIds` become derived.
 `reducePermissions` stops existing. Backfill is 21 franchise rows + 5 portal rows.
+
+**Written 2026-07-27, not yet applied** — `20260728_permissions_per_franchise.sql`, plus
+the `franchises` map on `ResolvedAccess`. Three corrections to the plan above, all from
+reading the live data (details in §8):
+
+- **No `portal_access` table.** At 5 rows the split costs a table, its policies, and
+rewrites in `portal.ts`, `dev_portal/middleware.ts` and `portal/layout.tsx`, for no
+behaviour change. A partial unique index scoped to franchise rows gives the same
+invariant. The table holds three principals; splitting one out is half a cleanup.
+- **The 26 device rows are deleted, not migrated.** Nothing writes them and
+`device_locations` already reproduces them. That removes the third principal, which is
+what let `location_id` be replaced outright rather than shadowed.
+- **`reducePermissions` survives** for now. It has to: step 5 needs both answers computed
+from the same rows, and the flat one stays authoritative until step 6 flips.
 
 **The dominant cost is `can()`, not the table.** It needs a franchise argument, and that
 franchise must come from the resource — never from client input (OWASP API1:2023 BOLA).
@@ -332,9 +353,9 @@ A second function taking the same JWT and the same capability list would just be
 **Two prerequisites, or the guard is theatre:**
 
 1. `requireCapability` short-circuits device tokens — `if (auth?.type === "device") return
-   next()` (`capabilities.ts:261`). Every guard built on it inherits the bypass.
+  next() `(`capabilities.ts:261`). Every guard built on it inherits the bypass.
 2. `can(ctx, capability)` takes no franchise. Step 3 below must land first: make it a
-   required parameter implemented as a no-op, so the compiler enumerates the call sites
+  required parameter implemented as a no-op, so the compiler enumerates the call sites
    while semantics are unchanged. Building the combined guard now with the tenant check
    live is steps 3 and 6 at once with no shadow period — the one thing §6 says not to do.
 
@@ -362,13 +383,15 @@ capability half. Deferring it is a sequencing choice, not a constraint.
 
 ### Where each piece ends up
 
-| Layer | Function | Lives in |
-|---|---|---|
-| Authenticate | `verifyGatewayAuth` | `@zorgo/backend/gatewayAuth` ✅ done |
-| Bind to framework | hono middleware / express middleware | each service ✅ done |
-| Authorize — capability | `can` / `requireCapability` | `@zorgo/universal/capabilities` (exists, 1 route) |
-| Authorize — tenant | `franchiseOf` extension | same file, not yet written |
-| Express adapter | `requireCapabilityExpress` | `@zorgo/backend/gatewayAuth` ✅ done |
+
+| Layer                  | Function                             | Lives in                                          |
+| ---------------------- | ------------------------------------ | ------------------------------------------------- |
+| Authenticate           | `verifyGatewayAuth`                  | `@zorgo/backend/gatewayAuth` ✅ done               |
+| Bind to framework      | hono middleware / express middleware | each service ✅ done                               |
+| Authorize — capability | `can` / `requireCapability`          | `@zorgo/universal/capabilities` (exists, 1 route) |
+| Authorize — tenant     | `franchiseOf` extension              | same file, not yet written                        |
+| Express adapter        | `requireCapabilityExpress`           | `@zorgo/backend/gatewayAuth` ✅ done               |
+
 
 Generalize the existing `assertLocationAccess` (`routes/recommendations.ts:38-55`) and
 `resolveDeviceScope` (`device-health.ts:28`) into `franchiseOf` implementations rather
@@ -379,25 +402,33 @@ route is copied from, and it is still not mounted.
 
 ## 6. Sequence
 
-0. **Fix C1–C4.** Independent of everything below. ✅ C1/C3/C4 done 2026-07-27 (`d54a9682`);
-   C2's revoke applied 2026-07-27, its drop deferred to the `catering-v2` merge.
+1. **Fix C1–C4.** Independent of everything below. ✅ C1/C3/C4 done 2026-07-27 (`d54a9682`);
+  C2's revoke applied 2026-07-27, its drop deferred to the `catering-v2` merge.
+
 0b. **Add the express binding** (§5). ✅ done 2026-07-27. Small, independent, stops C4's
    hand-rolled check from setting a precedent.
+
 1. **Check in all 205 RLS policies** as a migration. Nothing is reviewable until this exists.
-   ✅ done 2026-07-27 — `supabase/migrations/20260727_baseline_rls_policies.sql`. Snapshot
+  ✅ done 2026-07-27 — `supabase/migrations/20260727_baseline_rls_policies.sql`. Snapshot
    only, **not to be applied**; every object in it is already live.
 2. **Cut dashboard tokens 8h → 15m** (`gateway/src/routes/auth.ts`). `AuthStore.getToken()`
-   already re-mints at `exp − 60s`, so this is close to a constant change. It bounds the
-   privilege-revocation window and is a prerequisite for step 5.
-3. **Make `franchiseId` a required parameter on `can()`**, implemented to ignore it at
-   first. Behaviour stays byte-identical; the compiler produces the complete call-site
-   inventory. Largest, least risky step — do it while semantics are still the old ones.
-   Unblocks the `franchiseOf` extension in §5.
-4. **Reshape the table** (§4) and write both the map and the flat role, old one authoritative.
+  already re-mints at `exp − 60s`, so this is close to a constant change. It bounds the
+   privilege-revocation window and is a prerequisite for step 5. ✅ done 2026-07-27.
+3. ~~**Make `franchiseId` a required parameter on `can()`**, implemented to ignore it at
+  first.~~ **Skipped 2026-07-27.** The premise did not survive contact: the step exists to
+   make the compiler enumerate `can()`'s call sites, and there are **five** non-test ones
+   (`capabilities.ts:264`, `access-check.ts:51`, `zorgo_site/middleware.ts:76`,
+   `hooks/use-can.ts:18`, `zorgo_site/utils/access.ts:36`). Not one has a franchise to
+   pass, so all five would pass `null`, and once the parameter exists the compiler will
+   not flag them again at step 6 — the inventory it buys is one grep. Threading a dead
+   parameter through `useCan`'s public signature costs more than it returns. The
+   `franchiseOf` extension in §5 is not blocked by this: it never calls `can()`.
+4. **Reshape the table** (§4) and write both the map and the flat role, old one
+  authoritative. ✅ code + migration written 2026-07-27; **migration not yet applied.**
 5. **Shadow-evaluate:** compute both answers, return the old one, log disagreements.
-   Run until quiet.
+  Run until quiet.
 6. **Flip per capability, most dangerous first** — `orders.refund`, `staff.manage`,
-   `menu.edit` before `orders.view`. Each flip independently revertible.
+  `menu.edit` before `orders.view`. Each flip independently revertible.
 7. **Remove the flat role**, drop `permissions_scoped`, delete the old columns (ZOR-382).
 8. Convert the 25 `permissions`-joining policies to claim-based membership.
 
@@ -409,24 +440,35 @@ live escalation.
 ## 7. Open items not yet actioned
 
 - 🔍 Gateway and main_service disagree on public routes: main_service exposes
-  `/twilio/opt-out` publicly, the gateway does not, so Twilio's STOP webhook 401s.
+`/twilio/opt-out` publicly, the gateway does not, so Twilio's STOP webhook 401s.
 - 🔍 `POST /auth/validate-stripe-key` is unauthenticated and registered before the rate
-  limiter — usable as a Stripe key oracle.
+limiter — usable as a Stripe key oracle.
 - 🔍 `locationUtils.ts:238` still infers ownership from `location_id IS NULL`, the exact
-  bug fixed in SQL by `20260723_permissions_scope_shim.sql:36-38`. The TypeScript copy
-  was never updated, so a manager passes this owner check.
+bug fixed in SQL by `20260723_permissions_scope_shim.sql:36-38`. The TypeScript copy
+was never updated, so a manager passes this owner check.
 - 🔍 `GET /customers` uses `auth.franchiseIds[0]` / `locationIds[0]` — already wrong for
-  multi-franchise users.
+multi-franchise users.
 - ✅ No table has `FORCE ROW LEVEL SECURITY` (99 with RLS where the owner bypasses).
-  Low priority: `anon`/`authenticated` are not owners, and `service_role` bypasses regardless.
-- Move the `/dev/access/*` matrix from Bruno into CI, especially the raw-Supabase-token
-  401 check that pins `issuer: "zorgo-gateway"`.
+Low priority: `anon`/`authenticated` are not owners, and `service_role` bypasses regardless.
+- ✅ **`anon` holds `TRUNCATE` on all 99 RLS-enabled tables**, and RLS does not apply to
+`TRUNCATE` — it is a table-privilege check only. So the verb that empties `orders`,
+`customers`, `charges` and `permissions` has never been covered by the mechanism the
+whole model rests on. C2's revoke closed its 10 tables completely; these 99 did not need
+revoking for `SELECT`/`INSERT`/`UPDATE`/`DELETE` because RLS handles those, which is
+exactly why the gap went unnoticed. `TRIGGER` and `REFERENCES` are granted just as widely
+and are equally uncheckable by RLS. **Not currently exploitable**: `anon` is `NOLOGIN` and
+PostgREST exposes no TRUNCATE verb, so reaching it needs an SQL-execution vector. Fix is
+one statement — `revoke truncate, trigger, references on all tables in schema public from
+anon, authenticated` — and it is cheap enough that "not currently exploitable" is a weak
+reason to leave it. Found 2026-07-27 while checking grants for step 4.
+- Move the `/dev/access/`* matrix from Bruno into CI, especially the raw-Supabase-token
+401 check that pins `issuer: "zorgo-gateway"`.
 - 🔍 `AgentAlertStore.ts:185,209` — wrong path and no auth header; see C4.
 - ✅ `franchise_marketing` policy "Users can manage their own marketing" is `for all` with
-  `permissions.franchise_id = permissions.franchise_id` — a column compared to itself, so
-  the tenant check is a no-op and any user holding any `permissions` row can read and write
-  every franchise's marketing. One-line fix: compare against
-  `franchise_marketing.franchise_id`. Found in the step-1 dump.
+`permissions.franchise_id = permissions.franchise_id` — a column compared to itself, so
+the tenant check is a no-op and any user holding any `permissions` row can read and write
+every franchise's marketing. One-line fix: compare against
+`franchise_marketing.franchise_id`. Found in the step-1 dump.
 
 ---
 
@@ -450,19 +492,21 @@ per-franchise requirement both argue against putting role resolution in SQL.
 
 **Files changed**
 
-| File | Change |
-|---|---|
-| `gateway/src/index.ts` | removed the public `/metrics` forward (C1) |
-| `main_service/src/server.ts` | `/metrics` moved below `createAuthMiddleware` (C1) |
-| `main_service/src/routes/metrics.ts` | franchise-or-portal scope check (C1) |
-| `main_service/src/middleware/auth.ts` | rejects a missing header; now delegates to `verifyGatewayAuth` (C3) |
-| `agent_service/src/middleware/auth.ts` | **new** — `gatewayAuth` express middleware (C4) |
-| `agent_service/src/server.ts` | mounts `gatewayAuth` on `/alerts`; `GATEWAY_SECRET` boot check (C4) |
-| `agent_service/src/routes/alerts.ts` | franchise checks on list / respond / dismiss (C4) |
-| `packages/zorgo/backend/gatewayAuth.ts` | **new** — shared HMAC verification, `timingSafeEqual` |
-| `packages/zorgo/backend/gatewayAuth.test.ts` | **new** — 5 tests |
-| `supabase/migrations/20260727_revoke_anon_grants.sql` | **new** (C2) — applied later the same day |
-| `supabase/migrations/20260727_drop_diagnostics.sql` | **new** (C2) — still deferred, see below |
+
+| File                                                  | Change                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------- |
+| `gateway/src/index.ts`                                | removed the public `/metrics` forward (C1)                          |
+| `main_service/src/server.ts`                          | `/metrics` moved below `createAuthMiddleware` (C1)                  |
+| `main_service/src/routes/metrics.ts`                  | franchise-or-portal scope check (C1)                                |
+| `main_service/src/middleware/auth.ts`                 | rejects a missing header; now delegates to `verifyGatewayAuth` (C3) |
+| `agent_service/src/middleware/auth.ts`                | **new** — `gatewayAuth` express middleware (C4)                     |
+| `agent_service/src/server.ts`                         | mounts `gatewayAuth` on `/alerts`; `GATEWAY_SECRET` boot check (C4) |
+| `agent_service/src/routes/alerts.ts`                  | franchise checks on list / respond / dismiss (C4)                   |
+| `packages/zorgo/backend/gatewayAuth.ts`               | **new** — shared HMAC verification, `timingSafeEqual`               |
+| `packages/zorgo/backend/gatewayAuth.test.ts`          | **new** — 5 tests                                                   |
+| `supabase/migrations/20260727_revoke_anon_grants.sql` | **new** (C2) — applied later the same day                           |
+| `supabase/migrations/20260727_drop_diagnostics.sql`   | **new** (C2) — still deferred, see below                            |
+
 
 **Verification run:** `agent_service` and `gateway` typecheck clean; `main_service` clean
 apart from pre-existing errors in `routes/portal.ts` (untouched, present before this
@@ -482,18 +526,18 @@ auth with agent", separate from `8a743210`'s 2026-07-26 work.
 
 ### 2026-07-27 (later) — revoke applied, express binding shipped
 
-**`20260727_revoke_anon_grants.sql` applied** through the Supabase website. Seven tables
+`**20260727_revoke_anon_grants.sql` applied** through the Supabase website. Seven tables
 lose their `anon` grants; the `device_activation_requests` → `devices.auth_secret_hash`
-escalation path in C2 is closed. C2's remaining exposure is the three `diagnostic_*`
+escalation path in C2 is closed. C2's remaining exposure is the three `diagnostic_`*
 tables.
 
-**`20260727_drop_diagnostics.sql` deliberately not applied.** It cannot go in until
+`**20260727_drop_diagnostics.sql` deliberately not applied.** It cannot go in until
 `catering-v2` merges to main — `main_service/src/routes/diagnostics.ts` is still what
 production serves, and dropping the tables under it turns every request into a 500. The
 route deletion and the migration are one unit of work, gated on the merge.
 
-**`20260727_revoke_anon_diagnostics.sql` written to unblock C2 from that merge.** The
-three `diagnostic_*` tables did not need to stay world-writable for weeks just because the
+`**20260727_revoke_anon_diagnostics.sql` written to unblock C2 from that merge.** The
+three `diagnostic_`* tables did not need to stay world-writable for weeks just because the
 drop is gated. Verified before writing it: `diagnostics.ts` imports `supabase` from
 `lib/clients`, which is `createBackendSupabase` — service role, so grants are irrelevant
 to it — and a repo-wide grep for the three table names outside `main_service` returns
@@ -522,30 +566,114 @@ and future policy changes are diffs against it.
 Three things the dump made visible that the summary counts did not:
 
 - **33 of the 99 RLS-enabled tables have zero policies** — deny-all for `anon` and
-  `authenticated`, reachable only through the service role. They are marked inline. That
-  includes `events`, `health`, `metrics`, `site_secrets`, `integration_connections` and the
-  `live_*` tables, i.e. the newer backend-only surface is already on the target model.
-- **`device_health` carries a policy while RLS is off on the table**, so the policy is
-  inert. It is the one policy-bearing table absent from the enablement section — the same
-  table C2 flagged, and noted in the file header.
+`authenticated`, reachable only through the service role. They are marked inline. That
+includes `events`, `health`, `metrics`, `site_secrets`, `integration_connections` and the
+`live_`* tables, i.e. the newer backend-only surface is already on the target model.
+- `**device_health` carries a policy while RLS is off on the table**, so the policy is
+inert. It is the one policy-bearing table absent from the enablement section — the same
+table C2 flagged, and noted in the file header.
 - `franchise_marketing`'s "Users can manage their own marketing" is a **no-op tenant
-  check**: `permissions.franchise_id = permissions.franchise_id` compares the column to
-  itself, so it reduces to "is any row yours", i.e. any user with any permissions row can
-  read and write every franchise's marketing. Not previously in the audit; add it to §7.
+check**: `permissions.franchise_id = permissions.franchise_id` compares the column to
+itself, so it reduces to "is any row yours", i.e. any user with any permissions row can
+read and write every franchise's marketing. Not previously in the audit; add it to §7.
+
+### 2026-07-27 (later still) — sequence steps 2 and 4
+
+**Step 2 — dashboard token 8h → 15m.** One constant in `gateway/src/routes/auth.ts`.
+Verified safe first: the token is only ever obtained through `AuthStore.getToken()`, which
+re-mints at `exp − 60s` off the Supabase session, and `apiFetch` is the only consumer.
+Nothing caches it elsewhere.
+
+**Step 3 — skipped, see §6** for why. Short version: five call sites, all of which would
+pass `null`.
+
+**Step 4 — the table reshape.** Verified against the live database first, and the numbers
+are much smaller than §4 estimated:
+
+- 21 franchise rows, and **exactly one** (user, franchise) duplicate — `e404f7a6` at
+franchise 15, locations 21 and 22, both `manager`. It collapses to one row with
+`location_ids = {21,22}`. The backfill is one `UPDATE` and one `DELETE`, not 26 rows.
+- Three franchise rows carry `role='admin'`, which is not a `FranchiseRole`.
+`permissions_scoped` mapped it to `owner` at read time; the migration normalises it in
+the data instead and adds a check constraint so it cannot drift back.
+- One portal row carries `role=''`.
+
+**The 26 device rows are removable, and that is what made the reshape clean.** They are a
+third principal sharing a table shaped for the other two. Evidence: **nothing writes
+them** — `device-auth.ts` and the gateway never reference `permissions`, pairing goes
+through `devices` + `device_locations`; **20 of the 26 (user, location) pairs are
+reproduced exactly** by `device_locations` ∪ `devices.location_id`, with zero orphans
+among devices that still exist; the other 6 belong to four
+`device-NNN@zorgotech.internal` auth users whose `devices` row is already gone (last
+sign-in June 2026); and the only readers are `locationUtils.getLocationDataByUserId` —
+reached solely from `zorgo_site/StoreMounter.tsx:35` with a *dashboard* user's id, since
+POS/kiosk/KDS take the JWT branch — and `diagnostics.ts:99`, in the route that never went
+live. 52 rows → 26.
+
+**`permissions_scoped` is dropped.** Its entire job was faking the new shape out of the
+old columns. Once the table has the shape, `resolveAccess` reads `permissions` directly
+(the "Users can view their own permissions" policy already covers it) and the view, the
+shim's `scope`/`scope_info` fiction, and the `admin`→`owner` mapping all delete together.
+
+**`grantUserPermissionToLocation` (`locationUtils.ts:222-261`) deleted** — zero callers,
+and it was both the §7 `location_id IS NULL` owner-inference bug *and* a writer of rows
+with no `franchise_id`, which the new unique index would not have tolerated.
+
+**Files changed**
+
+
+| File                                                        | Change                                                              |
+| ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| `gateway/src/routes/auth.ts`                                | dashboard token `8h` → `15m` (step 2)                               |
+| `supabase/migrations/20260728_permissions_per_franchise.sql` | **new** — the reshape; **written, not applied**                     |
+| `supabase/migrations/20260728_permissions_drop_location_id.sql` | **new** — merge-gated half; **written, not applied**             |
+| `packages/zorgo/universal/capabilities.ts`                  | `PermissionRow` is the real row; `ResolvedAccess.franchises` map     |
+| `packages/zorgo/universal/utils/access.ts`                  | reads `permissions` directly, not `permissions_scoped`               |
+| `packages/zorgo/universal/utils/locationUtils.ts`           | `location_ids`; `grantUserPermissionToLocation` deleted              |
+| `packages/zorgo/universal/capabilities.test.ts`             | new row shape + the flat/map disagreement pinned                     |
+
+
+`ResolvedAccess` now carries `franchises: Record<number, {role, locationIds?, overrides?}>`
+**alongside** the flat fields, and **the flat fields stay authoritative** — `can()` is
+untouched. The two disagree exactly when a user holds different roles on different
+franchises, which is the signal step 5 shadow-evaluates. A test pins that disagreement
+rather than asserting the fixed behaviour, so step 6's flip has something to flip.
+
+**Verification:** `packages/zorgo`, `zorgo_site` and `agent_service` typecheck clean. The
+gateway's one error (`--jsx` not set, in `universal/store/index.ts`) and main_service's
+`routes/portal.ts` errors were both confirmed pre-existing by stashing the change. 26
+tests pass (18 capability + 8 gatewayAuth).
+
+⚠️ **The migration has not been executed anywhere** — no staging database, and it was not
+dry-run against production. Its SQL is unvalidated by anything but review. Apply it the
+way C2's revoke was applied, and read it first.
+
+**The `permissions.location_id` drop is merge-gated**, for the same reason C2's table drop
+is: `diagnostics.ts:99` does `.select("location_id")` and PostgREST 500s on a dropped
+column. `20260728_permissions_drop_location_id.sql` goes in with the diagnostics deletion,
+alongside `20260727_drop_diagnostics.sql`. Until then the column stays, with no reader and
+no writer.
 
 **Open decisions, in priority order**
 
-1. **Apply `20260727_revoke_anon_diagnostics.sql`.** Closes C2 completely. One statement,
-   no code change, no merge dependency.
+1. ✅ **Apply `20260727_revoke_anon_diagnostics.sql`.** Already run by the user. C2 closed.
+1b. **Apply `20260728_permissions_per_franchise.sql`.** Blocks steps 5–7; nothing else in
+   the sequence moves until the table has the new shape. Read it before applying — it
+   deletes 26 rows and drops a view.
+1c. **Decide on the `anon` `TRUNCATE` grant** (§7). One statement, unrelated to the
+   sequence, closes a hole RLS structurally cannot cover.
 2. **After the `catering-v2` merge:** delete `main_service/src/routes/diagnostics.ts`
-   (429 lines) + its `server.ts` registration, then apply
-   `20260727_drop_diagnostics.sql`. Cleanup at that point, not a fix.
+  (429 lines) + its `server.ts` registration, then apply `20260727_drop_diagnostics.sql`
+   **and** `20260728_permissions_drop_location_id.sql`. Both gated on the same route.
 3. **Build `apps/zorgo_site`.** The 2026-07-26 middleware rewrite dropped
-   `export const runtime = "experimental-edge"`; next runs middleware on edge by default
+  `export const runtime = "experimental-edge"`; next runs middleware on edge by default
    so this is probably a no-op, but the app deploys via OpenNext/Cloudflare and this is
    the class of change that builds fine and breaks at deploy. `8a743210`'s title claims
    build fixes — confirm whether that covered it.
-4. **Decide whether `franchiseOf` waits for sequence step 3.** §5 now argues it does not
-   have to: the tenant guard never calls `can()`, so it can land as a pure refactor of the
-   thirteen copies. Doing it next would give 0b's binding a purpose and retire the C4
-   debt; deferring it leaves both idle until step 3.
+4. **Build the `franchiseOf` extension** (§5). No longer a question of waiting for step 3,
+  since step 3 is skipped. It is a pure refactor of the **24 hand-rolled tenant checks
+   across 13 files** (`orders.ts` alone has 6), it gives 0b's express binding its first
+   call site, and it retires the debt C4 left behind. This is the largest remaining
+   duplication in the authorization layer and the only outstanding item that deletes code.
+5. **Shadow-evaluate (step 5), then flip (step 6).** Both need 1b applied first.
+

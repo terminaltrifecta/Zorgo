@@ -13,18 +13,19 @@ export type PortalRole = "admin" | "rep"
 export const FRANCHISE_ROLES = ["owner", "manager", "staff"] as const;
 
 
-// one row per scope
+/**
+ * One row of `permissions` as it now exists — one row per (user, franchise),
+ * enforced by a unique index. A portal row carries `portal_role` and no
+ * franchise; a franchise row carries `role` and a `franchise_id`. Null
+ * `location_ids` means every location in the franchise.
+ */
 export interface PermissionRow {
-	id: number;
 	user_id: string;
-	scope: "franchise" | "portal"
-	scope_info: {
-		role: FranchiseRole | PortalRole;
-		franchise_ids?: number[]
-		location_ids?: number[] // no location ids represents access to all
-		grant?: Capability[] // user specific permissions that override capabilities associated with role
-		revoke?: Capability[]
-	}
+	franchise_id: number | null;
+	role: FranchiseRole | null;
+	portal_role: PortalRole | null;
+	location_ids: number[] | null;
+	overrides: CapabilityOverrides | null;
 }
 
 /**
@@ -153,13 +154,26 @@ export function resolveCapabilities(
 	return set;
 }
 
+/** A user's access to one franchise. Absent `locationIds` means all of them. */
+export interface FranchiseAccess {
+	role: FranchiseRole;
+	locationIds?: number[];
+	overrides?: CapabilityOverrides;
+}
+
 /**
- * Everything the gateway needs to mint a dashboard token, reduced from a
- * user's permission rows (one row per scope). Rows whose `scope_info` has no
- * `location_ids` mean full-franchise access — those franchises are listed in
- * `fullAccessFranchiseIds` for the caller to expand into concrete locations.
+ * Everything the gateway needs to mint a dashboard token, reduced from a user's
+ * permission rows.
+ *
+ * `franchises` is the target model — a role per franchise, so an owner at A and
+ * staff at B is expressible. It is **not authoritative yet**: `can()` still
+ * reads the flat `ztechRole`/`overrides` below, which collapse every franchise
+ * to one role. The two disagree exactly when a user holds different roles on
+ * different franchises, which is what sequence step 5 shadow-evaluates before
+ * step 6 flips capability by capability. See docs/authorization-audit.md §6.
  */
 export interface ResolvedAccess {
+	franchises: Record<number, FranchiseAccess>;
 	ztechRole?: FranchiseRole;
 	portalRole?: PortalRole;
 	overrides?: CapabilityOverrides;
@@ -168,27 +182,35 @@ export interface ResolvedAccess {
 	fullAccessFranchiseIds: number[];
 }
 
-export function reducePermissions(
-	rows: Pick<PermissionRow, "scope" | "scope_info">[],
-): ResolvedAccess {
+export function reducePermissions(rows: PermissionRow[]): ResolvedAccess {
 	const access: ResolvedAccess = {
+		franchises: {},
 		franchiseIds: [],
 		locationIds: [],
 		fullAccessFranchiseIds: [],
 	};
-	// ponytail: one row per scope is the table invariant; if it's ever violated the last row wins
+
 	for (const row of rows) {
-		const { role, franchise_ids = [], location_ids, grant, revoke } = row.scope_info;
-		if (row.scope === "portal") {
-			access.portalRole = role as PortalRole;
+		if (row.portal_role) {
+			access.portalRole = row.portal_role;
 			continue;
 		}
-		access.ztechRole = role as FranchiseRole;
-		if (grant?.length || revoke?.length) access.overrides = { grant, revoke };
-		access.franchiseIds.push(...franchise_ids);
-		if (location_ids?.length) access.locationIds.push(...location_ids);
-		else access.fullAccessFranchiseIds.push(...franchise_ids);
+		if (row.franchise_id == null || !row.role) continue;
+
+		access.franchises[row.franchise_id] = {
+			role: row.role,
+			...(row.location_ids?.length && { locationIds: row.location_ids }),
+			...(row.overrides && { overrides: row.overrides }),
+		};
+
+		// Flat shape, still authoritative. Last row wins, as it always has.
+		access.ztechRole = row.role;
+		if (row.overrides) access.overrides = row.overrides;
+		access.franchiseIds.push(row.franchise_id);
+		if (row.location_ids?.length) access.locationIds.push(...row.location_ids);
+		else access.fullAccessFranchiseIds.push(row.franchise_id);
 	}
+
 	access.franchiseIds = [...new Set(access.franchiseIds)];
 	access.locationIds = [...new Set(access.locationIds)];
 	return access;
