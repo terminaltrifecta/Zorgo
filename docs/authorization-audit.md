@@ -279,13 +279,15 @@ portal_access (user_id primary key, role)
 ```
 
 `ResolvedAccess` becomes `{ franchises: Record<number, {role, locationIds?, overrides?}>, portalRole? }`; `franchiseIds`/`locationIds`/`fullAccessFranchiseIds` become derived.
-`reducePermissions` stops existing. Backfill is 21 franchise rows + 5 portal rows.
+`reducePermissions` stops existing. ✅ Backfill is **21 franchise rows + 6 portal rows**
+(21 before the collapse, 20 after; 4 portal `admin` + 2 `rep`). Corrected 2026-07-28 —
+earlier revisions of this section said 5 portal rows.
 
-**Written 2026-07-27, not yet applied** — `20260728_permissions_per_franchise.sql`, plus
-the `franchises` map on `ResolvedAccess`. Three corrections to the plan above, all from
-reading the live data (details in §8):
+**Written 2026-07-27, not yet applied** — `20260728230000_permissions_per_franchise.sql`,
+plus the `franchises` map on `ResolvedAccess`. Three corrections to the plan above, all
+from reading the live data (details in §8):
 
-- **No `portal_access` table.** At 5 rows the split costs a table, its policies, and
+- **No `portal_access` table.** At 6 rows the split costs a table, its policies, and
 rewrites in `portal.ts`, `dev_portal/middleware.ts` and `portal/layout.tsx`, for no
 behaviour change. A partial unique index scoped to franchise rows gives the same
 invariant. The table holds three principals; splitting one out is half a cleanup.
@@ -293,7 +295,23 @@ invariant. The table holds three principals; splitting one out is half a cleanup
 `device_locations` already reproduces them. That removes the third principal, which is
 what let `location_id` be replaced outright rather than shadowed.
 - **`reducePermissions` survives** for now. It has to: step 5 needs both answers computed
-from the same rows, and the flat one stays authoritative until step 6 flips.
+from the same rows, and the flat one stays authoritative until step 6 flips. (Step 5 turns
+out to prove nothing on current data — see §6.)
+
+⚠️ **The reshape drops referential integrity on locations, and nothing replaces it.**
+`location_id` carries `my_permissions_location_id_fkey → locations(location_id) on delete
+cascade`: delete a location today and every permission row scoped to it disappears with
+it. An `int[]` cannot hold a foreign key, so after the drop `location_ids` can retain ids
+of locations that no longer exist, indefinitely. A dangling id is a grant to a location
+that is gone — harmless while ids are never reused, an access grant to the wrong
+restaurant if they ever are. `locations.location_id` is `generated **by default** as
+identity`, so the sequence never reissues an id on its own — but `by default` (not
+`always`) permits an insert that supplies one explicitly, so reuse takes a deliberate act
+rather than being structurally impossible. That is why this is a correctness debt rather
+than a finding.
+The options are a trigger on `locations` delete that rewrites the arrays, a periodic
+sweep, or filtering unknown ids at read time in `reducePermissions`. None is written.
+Found 2026-07-28 while dry-running the reshape.
 
 **The dominant cost is `can()`, not the table.** It needs a franchise argument, and that
 franchise must come from the resource — never from client input (OWASP API1:2023 BOLA).
@@ -423,16 +441,40 @@ route is copied from, and it is still not mounted.
    parameter through `useCan`'s public signature costs more than it returns. The
    `franchiseOf` extension in §5 is not blocked by this: it never calls `can()`.
 4. **Reshape the table** (§4) and write both the map and the flat role, old one
-  authoritative. ✅ code + migration written 2026-07-27; **migration not yet applied.**
-5. **Shadow-evaluate:** compute both answers, return the old one, log disagreements.
-  Run until quiet.
+  authoritative. ✅ code + migration written 2026-07-27; **migration not yet applied**, but
+   ✅ dry-run against production data 2026-07-28 and it passes (§8).
+5. ~~**Shadow-evaluate:** compute both answers, return the old one, log disagreements.
+  Run until quiet.~~ ⚠️ **Vacuous on current data — do not rely on it. 2026-07-28.**
+   The flat role and the `franchises` map are computed from the same rows and can differ
+   only when a user holds **different roles on different franchises**. Live: **zero** users
+   do, and zero hold mixed scope (full-franchise on one, location-scoped on another). Of 11
+   users with franchise rows, 3 span multiple franchises and every one of them is uniformly
+   `owner` — `fd082ac7` is `owner` on all seven of its. So the log stays quiet from the
+   first request regardless of whether the map is correct, and "run until quiet" is
+   satisfied by a dataset that cannot distinguish the two implementations. Worse than
+   useless: it reads as evidence.
+
+   Take one of:
+
+   - **Skip to step 6** (recommended). The per-capability flip is independently revertible,
+     which is the actual safety mechanism. `capabilities.test.ts` already pins the
+     flat/map disagreement synthetically — that is the coverage step 5 was meant to supply,
+     and it runs in CI rather than in production.
+   - **Manufacture one mixed-role user first** — a test account `manager` at one franchise
+     and `staff` at another. One row is the only way to exercise the map against real
+     request paths, and it is worth doing once before the first flip either way.
+
 6. **Flip per capability, most dangerous first** — `orders.refund`, `staff.manage`,
   `menu.edit` before `orders.view`. Each flip independently revertible.
 7. **Remove the flat role**, drop `permissions_scoped`, delete the old columns (ZOR-382).
 8. Convert the 25 `permissions`-joining policies to claim-based membership.
 
 Never widen access as an intermediate step; the window between backfill and tighten is a
-live escalation.
+live escalation. ⚠️ Note that this rule is currently **self-satisfying and therefore
+unproven**: with no mixed roles in the data, the map cannot widen anyone relative to the
+flat role. The protection appears the moment the first genuinely per-franchise user
+exists — which is the entire point of the work, so the rule starts mattering exactly when
+the safety net that was supposed to verify it (step 5) has already been passed.
 
 ---
 
@@ -478,6 +520,9 @@ PostgREST exposes no TRUNCATE verb, so reaching it needs an SQL-execution vector
   Left out of that migration, same class and lower reach: `anon`'s `UPDATE` on public
   sequences (`rwU` — permits `setval`, i.e. forced PK collisions) and the `staging`
   schema's identical default privileges.
+- ⚠️ **`location_ids` has no foreign key**, so the reshape silently drops the
+`on delete cascade` from `locations` that `location_id` carries today. Full detail in §4;
+listed here because it is an open item that needs a decision, not a documented one.
 - Move the `/dev/access/`* matrix from Bruno into CI, especially the raw-Supabase-token
 401 check that pins `issuer: "zorgo-gateway"`.
 - 🔍 `AgentAlertStore.ts:185,209` — wrong path and no auth header; see C4.
@@ -748,4 +793,67 @@ statements; the `alter default privileges` one is what makes it durable. See §7
 
 **Still unapplied anywhere.** Nothing in this entry has run: the branch was still red when
 it was written.
+
+### 2026-07-28 (later) — the reshape dry-run, and what it exposed
+
+`20260728230000_permissions_per_franchise.sql` was run against **production inside
+`begin; … rollback;`**. That is the only way to exercise the data transform: the branch
+database is `with_data: false`, and migrations run at branch creation, so there is no
+moment at which a seeded pre-state could exist there. Production is the only place holding
+the rows that make the transform non-trivial — the duplicate, the three `admin` rows, the
+`role=''` portal row, the 26 device rows. The `alter table … add column` takes a brief
+ACCESS EXCLUSIVE lock on `permissions`, which `resolveAccess` reads on every dashboard
+page load; at 53 rows it is immaterial, but it is a write lock on a live table.
+
+**It passes.** Post-transform, pre-rollback: 26 rows, 0 device, 0 roles outside
+`(owner, manager, staff)`, 0 `(user, franchise)` duplicates, `e404f7a6` collapsed to
+`location_ids = {21,22}`, all three `admin` rows normalised to `owner`, and the `role=''`
+portal row nulled. §4's ⚠️ "the migration has not been executed anywhere / its SQL is
+unvalidated by anything but review" is discharged for the data half. The DDL half — the
+policy and function rewrites — is **not** yet tested; that needs role impersonation
+against seeded rows and has not been done.
+
+**One assertion was wrong, not the migration.** A check for `location_id is not null`
+returned 1. The migration deliberately never clears the scalar — step 2 copies it into
+`location_ids` and `20260729000000` drops the column later. The correct invariant is
+containment, not absence:
+
+```sql
+select count(*) from public.permissions
+ where location_id is not null
+   and (location_ids is null or not (location_id = any(location_ids)));  -- 0
+```
+
+**The dataset is thinner than the design assumes.** Of 21 non-device franchise rows,
+**two** are location-scoped, and both belong to the same user. So:
+
+- `location_ids` — the column the entire reshape is built around — is exercised by **one
+account** in production.
+- C1's residual (a location-scoped manager omits `locationId` and pulls franchise-wide
+revenue) is a live hole affecting exactly that one account. Verifiable by hand.
+- Step 5 cannot work. Zero users hold mixed roles, zero hold mixed scope — see §6, where
+the step is now struck through with the two alternatives.
+
+**Two documented numbers were wrong** and are corrected in §4: 6 portal rows, not 5; and
+"21 franchise rows" is the count *before* the collapse, 20 after. The table also grew by
+one row mid-session (52 → 53), which is the argument for asserting invariants rather than
+counts — a row-count assertion written in the morning is stale by the afternoon.
+
+**New in §4:** `location_ids` cannot carry the `on delete cascade` that `location_id` has
+today. No fix written; three options listed.
+
+**Files changed**
+
+
+| File                                                    | Change                                          |
+| ------------------------------------------------------- | ------------------------------------------------- |
+| `docs/authorization-audit.md`                           | this entry, §4 counts + FK loss, §6 step 5, §7  |
+| `supabase/migrations/20260728230000_…per_franchise.sql` | renamed from `20260728_…` (ordering, see above) |
+| `supabase/migrations/20260729000000_…location_id.sql`   | renamed; header rewritten for branch semantics  |
+| `supabase/migrations/20260729000100_revoke_ddl_grants.sql` | **new** — §7's TRUNCATE/TRIGGER/REFERENCES + CREATE-on-public |
+
+
+**Next, in order:** push the branch and confirm it goes green; run Test B (the policy
+rewrites under `set local role authenticated`, which is the untested half); decide the
+`location_ids` FK question; then step 6, skipping step 5.
 
