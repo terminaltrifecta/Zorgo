@@ -16475,4 +16475,21 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "staging" GRANT SELECT,IN
 
 
 
+-- Audit finding C2 (originally 20260727_revoke_anon_grants.sql and
+-- 20260727_revoke_anon_diagnostics.sql, now archived). Supabase's bootstrap
+-- ALTER DEFAULT PRIVILEGES grants anon ALL on every table created in public, so
+-- this must run after the CREATE TABLEs above to reproduce production's state.
+revoke all on table
+	public.inventory_transactions,
+	public.device_activation_requests,
+	public.drawer_sessions,
+	public.usage_vectors,
+	public.item_servings_transactions,
+	public.serving_size_transactions,
+	public.device_health,
+	public.diagnostic_runs,
+	public.diagnostic_orders,
+	public.diagnostic_commands
+from anon;
+
 RESET ALL;
