@@ -7,6 +7,11 @@
 -- its server.ts registration are deleted on this branch, so the code and the
 -- schema land together at the merge.
 
-drop table if exists public.diagnostic_commands;
+-- Dependency order, not alphabetical: diagnostic_orders has foreign keys into
+-- both of the others, and diagnostic_commands into diagnostic_runs. The
+-- original order failed 2BP01 the first time the branch ran it. Deliberately
+-- not `cascade` — that would drop dependents this migration has not accounted
+-- for rather than failing and saying so.
 drop table if exists public.diagnostic_orders;
+drop table if exists public.diagnostic_commands;
 drop table if exists public.diagnostic_runs;
