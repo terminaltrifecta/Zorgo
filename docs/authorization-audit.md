@@ -318,8 +318,26 @@ identity`, so the sequence never reissues an id on its own — but `by default` 
 rather than being structurally impossible. That is why this is a correctness debt rather
 than a finding.
 The options are a trigger on `locations` delete that rewrites the arrays, a periodic
-sweep, or filtering unknown ids at read time in `reducePermissions`. None is written.
+sweep, or filtering unknown ids at read time in `reducePermissions`.
 Found 2026-07-28 while dry-running the reshape.
+
+✅ **Resolved the same evening — the trigger, in `20260729000200_prune_deleted_location_ids.sql`.**
+Read-time filtering was the cheaper-looking option and is the wrong one: `resolveAccess`
+reads `permissions` alone, so filtering unknown ids means a `locations` query on every
+dashboard page load, and it leaves the stale grant in the row where the next reader can
+still find it. The trigger reproduces the old cascade exactly — a row scoped to several
+locations loses one element, a row scoped only to the deleted location is **deleted**.
+That last part is the trap: emptying the array would not narrow the grant but widen it,
+because `reducePermissions` reads both `NULL` and `'{}'` as full franchise
+(`capabilities.ts:202`, `locationUtils.ts:100`), so the last location disappearing would
+promote a location-scoped manager to the whole franchise. `security definer`, so pruning
+does not depend on whether the user deleting the location can see the affected rows under
+RLS. Three cases are pinned in `supabase/tests/rls_permissions_scope.sql`.
+
+This also stopped being theoretical along the way: `deleteLocation()`
+(`locationUtils.ts:207`) is a hard delete reachable from two dashboard screens
+(`configure-location/page.tsx:183`, `franchise-details/components/LocationModal.tsx:170`),
+not an admin-only path.
 
 **The dominant cost is `can()`, not the table.** It needs a franchise argument, and that
 franchise must come from the resource — never from client input (OWASP API1:2023 BOLA).
@@ -360,6 +378,14 @@ UI and server cannot drift. It guards **one** production route.
 inversion to fix: the shared guard protects almost nothing, while the check that protects
 everything is copy-pasted thirteen ways.
 
+✅ **Partly closed 2026-07-28.** `requireAccess` now carries the tenant half, and the sites
+whose franchise comes straight from the request are converted: `franchise-info` (4 routes),
+`integrations` (5 copies), agent_service's alert list. The remainder all resolve the
+franchise from a resource they fetch — `orders` ×6, `refund`, `events`, `metrics`,
+`marketing`, alerts respond/dismiss — plus the three `assertLocationAccess` copies, which
+are *location*-scoped and want a `locationOf` counterpart rather than being forced through
+`franchiseOf`. That pass is what unblocks §6 step 6.
+
 ### The answer is to extend `requireCapability`, not add a sibling
 
 **Built 2026-07-28 as `requireAccess`, with an options object rather than a second
@@ -398,10 +424,16 @@ A second function taking the same JWT and the same capability list would just be
 
 1. `requireAccess` short-circuits device tokens — `if (auth?.type === "device") return
   next() `(`capabilities.ts:285`). Every guard built on it inherits the bypass.
-2. `can(ctx, capability)` takes no franchise. Step 3 below must land first: make it a
-  required parameter implemented as a no-op, so the compiler enumerates the call sites
-   while semantics are unchanged. Building the combined guard now with the tenant check
-   live is steps 3 and 6 at once with no shadow period — the one thing §6 says not to do.
+   ⚠️ **Still true of the capability half, and deliberately not of the tenant half.**
+   Device tokens carry `franchiseIds`, so `franchiseOf` applies to them normally; the
+   bypass is now scoped to `can()` rather than to the whole guard. §4's item — give devices
+   a real narrow capability list at mint time — is unchanged.
+2. ~~`can(ctx, capability)` takes no franchise. Step 3 below must land first~~ —
+  **superseded.** Step 3 was skipped (see §6) and the tenant half never calls `can()`, so
+   it shipped 2026-07-28 without it. What the prerequisite was really protecting against
+   still stands, one step later: the *capability* half cannot consult the franchises map
+   until a route supplies a franchise alongside a capability, which is §6 step 6's actual
+   blocker.
 
 ### The express binding ✅ done 2026-07-27
 
@@ -555,6 +587,13 @@ PostgREST exposes no TRUNCATE verb, so reaching it needs an SQL-execution vector
   writes. Same "needs an SQL-execution vector" caveat; the migration's third statement
   revokes it. Found 2026-07-28.
 
+  ✅ **Applied to the branch database 2026-07-28.** `anon` `TRUNCATE` went from 100 tables
+  to **3**, and `has_schema_privilege('anon','public','CREATE')` is now false. The three
+  survivors are `spatial_ref_sys`, `geometry_columns` and `geography_columns` — PostGIS
+  owns them, so the revoke cannot reach them and the `alter default privileges` change does
+  not cover them either. Not worth chasing: two are views over catalog data and the third
+  is a reference table. Production still has all 100.
+
   Left out of that migration, same class and lower reach: `anon`'s `UPDATE` on public
   sequences (`rwU` — permits `setval`, i.e. forced PK collisions) and the `staging`
   schema's identical default privileges.
@@ -577,6 +616,13 @@ a security finding; either the column becomes nullable or the FK becomes `cascad
 - Move the `/dev/access/`* matrix from Bruno into CI, especially the raw-Supabase-token
 401 check that pins `issuer: "zorgo-gateway"`.
 - 🔍 `AgentAlertStore.ts:186,210` — wrong path and no auth header; see C4.
+- 🆕 **A location-scoped manager cannot write `location_tables` even at their own
+location.** The policy "location_tables: franchise managers write" requires
+`location_ids is null`, i.e. full-franchise access; the pre-reshape policy required
+`location_id is null` and behaved identically, so this is inherited, not introduced. Made
+visible by Test B, which pins it as the current behaviour — if it is wrong, the fix is one
+policy and the test asserts the change. Affects the one location-scoped account in
+production (§8, the dry-run entry).
 - ✅ `franchise_marketing` policy "Users can manage their own marketing" is `for all` with
 `permissions.franchise_id = permissions.franchise_id` — a column compared to itself, so
 the tenant check is a no-op and any user holding any `permissions` row can read and write
@@ -662,7 +708,8 @@ nothing. Revoking `anon` therefore breaks no caller and is independent of the me
 structurally typed like `requireCapability` itself). Three tests added to the existing
 suite; 8 pass. `packages/zorgo` and `agent_service` typecheck clean.
 
-⚠️ **It has no call site yet, and §5's claim that it would let agent_service drop
+⚠️ (Superseded 2026-07-28: it has a call site now — agent_service's alert list, via
+`requireAccessExpress`.) **It has no call site yet, and §5's claim that it would let agent_service drop
 `inFranchise` was wrong** — see the correction in §5. Tenant ≠ capability, and nothing in
 agent_service is capability-gated. The binding is real infrastructure for `franchiseOf`,
 but on its own it removes zero duplication. The thirteenth hand-rolled tenant check C4
