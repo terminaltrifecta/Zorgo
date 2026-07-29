@@ -28,6 +28,27 @@
     "Read(./.env.*)",
     "Read(**/*.key)",
     "Read(./config.json)"
-  ]
-
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc --noEmit)",
+      "Bash(npx tsc --noEmit *)",
+      "Bash(pnpm exec tsc --noEmit)",
+      "Bash(pnpm exec tsc --noEmit *)",
+      "Bash(npx vitest run)",
+      "Bash(npx vitest run *)",
+      "Bash(pnpm vitest run)",
+      "Bash(pnpm vitest run *)",
+      "Bash(pnpm exec vitest run)",
+      "Bash(pnpm exec vitest run *)",
+      "Bash(journalctl *)",
+      "mcp__claude_ai_Supabase__list_projects",
+      "mcp__claude_ai_Supabase__list_branches",
+      "mcp__claude_ai_Supabase__list_migrations",
+      "mcp__claude_ai_Supabase__list_tables",
+      "mcp__claude_ai_Supabase__get_logs",
+      "mcp__linear-server__get_issue",
+      "mcp__linear-server__list_issues"
+    ]
+  }
 }
