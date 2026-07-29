@@ -1,4 +1,4 @@
-# Authorization audit — 2026-07-26 (last updated 2026-07-28, night)
+# Authorization audit — 2026-07-26 (last updated 2026-07-29)
 
 Scope: whether authorization can move out of Postgres, and what per-franchise roles
 (owner at franchise A, staff at franchise B) would cost. Covers the backend endpoint
@@ -24,7 +24,8 @@ on `public`. None of it reaches production until `catering-v2` merges.
 today.** The `refund.ts` BOLA (§5) is a live hole in the running system, patched only on
 `catering-v2`. And the first per-franchise capability flip (§6 step 6) **removes** refund
 from dashboard `staff` at merge — the only behaviour change in this branch that a user could
-notice. Neither is a database change; both ship the moment the branch merges.
+notice. Neither is a database change; both ship the moment the branch merges. The second flip
+(`catering.confirm`, 2026-07-29) is behaviour-neutral by contrast, so that "only" still holds.
 
 ---
 
@@ -191,7 +192,7 @@ writes `location_id` and `franchise_id` verbatim from the body.
 | Backend surface                                        |                                                                                                                                                                                                                  |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP endpoints, all services                           | 135                                                                                                                                                                                                              |
-| Routes calling `requireAccess`                     | 8 — of which **1** is production (`POST /orders/:orderId/confirm`); 7 are dev probes                                                                                                                             |
+| Routes calling `requireAccess` as middleware        | 17 — **10** production (`franchise-info` ×4, `integrations` ×5, agent_service's alert list) + 7 dev probes. All 10 are the **tenant** half; the capability half's only middleware site is the probe matrix, because both real enforcement sites must fetch the resource before they can name a franchise and so call `can()` in-handler |
 | Routes guarded only by coarse gateway auth             | ~52                                                                                                                                                                                                              |
 | Routes with ad-hoc franchise/location checks           | ~41                                                                                                                                                                                                              |
 | Files hand-rolling the tenant check ✅                  | **0** — was 13. Three took `requireAccess` as middleware; the other ten call the extracted `hasAccess` predicate in-handler, because each fetches its resource before it can name a franchise (`4a287fd2`) |
@@ -597,9 +598,31 @@ route is copied from, and it is still not mounted.
    Verify against a real JWT with `GET /dev/access/matrix?franchiseId=` — it reports the flip
    list, the caller's role at that franchise, and the resulting capability set.
 
-   Remaining for this step: `staff.manage`, `menu.edit`, then `orders.view`. Each needs a
-   route that names its franchise before the flip means anything, which is the same trap as
-   `orders.refund` — check for an enforcement site *before* adding the id, not after.
+   ⚠️ **There is no second capability to flip *among the six traced*. 2026-07-29.** The trace
+   §7 asked for came back empty: `orders.modify`, `catering.view`, `menu.edit`, `staff.manage`,
+   `orders.view` and `portal.page.*` are enforced on **zero** production routes — every
+   reference is the id lists in `capabilities.ts`, the `/dev/access` probe matrix, or a test.
+   `orders.refund` was not the exception, it was the first one looked at. So for those six the
+   remaining work is not "flip `staff.manage`", it is **build the enforcement site, then flip**
+   — the flip is the cheap half. `MAP_AUTHORITATIVE` now has a CI guard that refuses an id with
+   no call site (§7), so this cannot be got wrong silently again.
+
+   ✅ **The seventh id was the one to flip, and it was already enforced. `catering.confirm`
+   flipped 2026-07-29.** The trace covered six ids and missed that `catering.confirm` has
+   guarded `POST /orders/:orderId/confirm` all along — §2 recorded it as the one production
+   `requireAccess` route while §7 was concluding the capability layer enforced nothing. So the
+   second flip needed no new enforcement site, only the franchise: the guard was middleware, so
+   it ran before `fetchOrder` and had no franchise to pass. Converted to the `refund.ts` shape —
+   `can(auth, "catering.confirm", await franchiseOfLocation(order.location_id))` in-handler,
+   devices exempt — and the id added to `MAP_AUTHORITATIVE`.
+
+   **No behaviour change at merge, unlike the first flip.** `staff` never held
+   `catering.confirm` and the middleware already refused them, so the flip only changes *which
+   role* answers, not the answer: on current data every multi-franchise user is uniformly
+   `owner`. The narrowing case (a franchise absent from the map) is unreachable here because
+   `reducePermissions` builds `franchises` and `locationIds` from the same rows — the tenant
+   check refuses first. Tokens minted before the map crossed the wire fall back to the flat
+   role by construction, so there is no flag day either.
 7. **Remove the flat role**, drop `permissions_scoped`, delete the old columns (ZOR-382).
 8. Convert the 25 `permissions`-joining policies to claim-based membership.
 
@@ -636,15 +659,31 @@ not), in the `/dev/access/*` probe matrix and in a unit test — and guarded no 
 route, so the refund endpoint accepted any caller who passed the location check. The probe
 matrix is what made this invisible: it answers "does this role hold this capability", which
 was always correct, and never "does anything ask". Fixed for `orders.refund` 2026-07-28
-(`32b94f27`). **The other six ids in the probe matrix have not been audited the same way** —
+(`32b94f27`). ✅ **The other six traced 2026-07-29, and all six are unenforced** —
 `orders.modify`, `catering.view`, `menu.edit`, `staff.manage`, `orders.view` and
-`portal.page.*` should each be traced to an enforcement site or recorded as unenforced.
-Worth a grep before the next flip, since a flip onto an unenforced id changes nothing and
-reads as progress.
-- 🔍 A capability holding no enforcement site is undetectable in CI today. The cheapest
-guard is a test asserting every id in `MAP_AUTHORITATIVE` appears in at least one
-non-test, non-probe call site — it would have caught the above at the moment of the flip
-rather than during it.
+`portal.page.*` appear only in `capabilities.ts`'s id lists, the `/dev/access` probe matrix
+and tests. Not one guards a production route. `orders.refund` was not an outlier; it was
+simply the first id anyone followed to the wire. That reframes §6 step 6 for those six: the
+remaining work is building enforcement sites, not flipping ids onto a list.
+
+  ⚠️ **The trace itself was one id short, and the correction matters.** It concluded "the
+capability layer currently enforces exactly one thing" — **it enforced two.**
+`catering.confirm` guarded `POST /orders/:orderId/confirm` from before any of this work, and
+§2 of this document recorded that route in the same breath. Seven ids were in play and six
+were traced; the untraced one was the only other live guard. The lesson is not the miss but
+where it came from: the trace enumerated the ids §6 named as flip candidates rather than
+enumerating `requireAccess`'s call sites, so the one id already wired was outside its frame.
+**Trace from the enforcement sites to the ids, not from the ids to the sites** — there are far
+fewer of the former, and they are the thing that is load-bearing. `catering.confirm` is
+flipped as of 2026-07-29 (§6 step 6).
+- ✅ ~~A capability holding no enforcement site is undetectable in CI today.~~ **Closed
+2026-07-29.** `capabilities.test.ts` greps the repo for every id in `MAP_AUTHORITATIVE` and
+fails if it appears nowhere outside the id lists, the probe matrix and the tests. Verified
+in both directions: green today, and red when `menu.edit` is temporarily flipped. A `grep`
+rather than an AST walk, so a mention in a comment or a string would satisfy it — it catches
+"nothing references this at all", which is the failure that actually happened. The
+`orders.refund` control assertion pins `refund.ts` by path, so the grep going silently
+broken fails too.
 - ✅ No table has `FORCE ROW LEVEL SECURITY` (99 with RLS where the owner bypasses).
 Low priority: `anon`/`authenticated` are not owners, and `service_role` bypasses regardless.
 - ✅ **`anon` holds `TRUNCATE` on all 99 RLS-enabled tables**, and RLS does not apply to
@@ -694,11 +733,18 @@ reads both `NULL` and `'{}'` as full franchise (`capabilities.ts:202`,
 `permissions` alone, so filtering unknown ids would add a `locations` query to every
 dashboard page load. Not theoretical: `deleteLocation()` is reachable from
 `configure-location` and `franchise-details/LocationModal`.
-- 🆕 **`devices.location_id` is `NOT NULL` while its foreign key is
+- ✅ ~~🆕 **`devices.location_id` is `NOT NULL` while its foreign key is
 `on delete set null`**, so deleting a location that still has devices fails with `23502`
-— `deleteLocation()` from the dashboard cannot succeed on any location with a device.
-Found 2026-07-28 while testing the trigger above. Unrelated to this audit's work and not
-a security finding; either the column becomes nullable or the FK becomes `cascade`.
+— `deleteLocation()` from the dashboard cannot succeed on any location with a device.~~
+Found 2026-07-28 while testing the trigger above. **Resolved 2026-07-29** by
+`20260729000500_devices_location_id_nullable.sql`. The column drops `NOT NULL` rather than the
+FK becoming `cascade`, on two grounds: `set null` is what the FK already declares the intent to
+be, and the readers already assume it — `routes/devices.ts:19` and dev_portal's devices page
+both type it `number | null`, and the POS/KDS hooks all guard with `if (!device?.location_id)`.
+Cascading would delete registration rows for physical hardware instead. An orphaned device
+cannot then authenticate: `gateway/src/routes/auth.ts:36-51` resolves the location before
+signing and 403s when it is missing, so it fails closed rather than minting a token with no
+scope. Pinned by Test C.
 - Move the `/dev/access/`* matrix from Bruno into CI, especially the raw-Supabase-token
 401 check that pins `issuer: "zorgo-gateway"`.
 - 🔍 `AgentAlertStore.ts:186,210` — wrong path and no auth header; see C4.
@@ -709,11 +755,16 @@ location.** The policy "location_tables: franchise managers write" requires
 visible by Test B, which pins it as the current behaviour — if it is wrong, the fix is one
 policy and the test asserts the change. Affects the one location-scoped account in
 production (§8, the dry-run entry).
-- ✅ `franchise_marketing` policy "Users can manage their own marketing" is `for all` with
+- ✅ ~~`franchise_marketing` policy "Users can manage their own marketing" is `for all` with
 `permissions.franchise_id = permissions.franchise_id` — a column compared to itself, so
 the tenant check is a no-op and any user holding any `permissions` row can read and write
-every franchise's marketing. One-line fix: compare against
-`franchise_marketing.franchise_id`. Found in the step-1 dump.
+every franchise's marketing.~~ Found in the step-1 dump. **Resolved 2026-07-29** by
+`20260729000400_fix_franchise_marketing_policy.sql`, which compares against
+`franchise_marketing.franchise_id`. Left `for all` to `public` rather than narrowing to
+`authenticated`: with the comparison fixed, `anon` has no `auth.uid()` to match, so the
+subquery returns nothing and the grant closes for `anon` too — asserted rather than assumed
+(Test C). Confirmed against the branch database that the broken policy really did grant
+cross-franchise read **and** write before the fix.
 
 ---
 
@@ -1205,3 +1256,129 @@ Nothing in this entry touches the database, so the branch DB is unchanged and st
 before flipping `staff.manage` or `menu.edit`; then §7's `franchise_marketing`
 self-comparison one-liner and the `devices.location_id` NOT NULL mismatch, both small and
 independent.
+
+---
+
+### 2026-07-29 — the six traced, and the answer is none of them
+
+**The trace came back empty.** Every one of `orders.modify`, `catering.view`, `menu.edit`,
+`staff.manage`, `orders.view` and `portal.page.*` is referenced only by `capabilities.ts`'s
+own id lists, `access-check.ts`'s probe matrix, and tests. Zero production routes. So
+`orders.refund` was not a lapse against a working pattern — **there was no pattern**. The
+capability layer has one enforcement site in the entire system, and it is one day old.
+
+This is worth stating plainly because the audit has twice now assumed a layer was load-
+bearing on the strength of its data model: §4/§6 were written against `reducePermissions`
+without following the map to the wire, and §6 was written against `CAPABILITIES` without
+following the ids to a route. Same error, different layer. **A capability list is not an
+authorization system until something refuses a request because of it.**
+
+It also changes what step 6 *is*. "Flip per capability, most dangerous first" reads as six
+more flips of decreasing risk; in fact five of the six ids gate nothing, so flipping them
+is a no-op and the risk ordering is meaningless. The work is building the enforcement site
+— resolve the resource's franchise, call `can()` — and the flip is the last line of it.
+
+**The CI guard is in** (`capabilities.test.ts`): every id on `MAP_AUTHORITATIVE` must appear
+in at least one file that is not an id list, not the probe matrix and not a test. It is a
+`grep` on purpose — an AST walk would be more precise about what counts as a call site, and
+the failure it needs to catch is "nothing mentions this anywhere", which the cheap version
+catches exactly. Proven in both directions: 36 tests green as it stands, and temporarily
+adding `menu.edit` to the flip list turns it red. A control assertion pins `refund.ts` by
+path so that a grep that stops matching fails loudly rather than passing everything.
+
+| File | Change |
+| ---- | ------ |
+| `packages/zorgo/universal/capabilities.test.ts` | **new** — `MAP_AUTHORITATIVE` enforcement guard, 36 tests up from 34 |
+
+**Next, in order:** pick the first capability worth actually enforcing — `staff.manage` over
+the portal user-management writes is the obvious candidate, `menu.edit` the larger one — and
+build the route-side check before touching the flip list. Then §7's `franchise_marketing`
+self-comparison one-liner and the `devices.location_id` NOT NULL mismatch, both small and
+independent of everything above.
+
+---
+
+### 2026-07-29 (later) — the second flip was already enforced, and the two independents close
+
+**The previous entry's headline was wrong by one.** "The capability layer has one enforcement
+site in the entire system, and it is one day old" — it had two. `catering.confirm` has guarded
+`POST /orders/:orderId/confirm` since before this audit opened, and §2 of this document lists
+that route as the single production `requireAccess` call site. The trace enumerated the six ids
+§6 had named as flip candidates; the seventh was the only other one wired to a route, so it sat
+outside the frame of the question. **Trace from the enforcement sites to the ids, not the
+reverse** — there are two of the former and thirty-odd of the latter, and it is the sites that
+are load-bearing. That is the third time this audit has taken a layer for load-bearing on the
+strength of its data model (`reducePermissions` → the wire, `CAPABILITIES` → the routes, and now
+the trace's own frame).
+
+**Step 6's second flip therefore cost almost nothing** — the enforcement site existed, only the
+franchise was missing. The guard was middleware, so it ran before `fetchOrder` and had no
+franchise to pass; converting it to `refund.ts`'s in-handler shape supplies one:
+
+```ts
+const franchiseId = auth.type === "device" ? auth.franchiseIds?.[0] : await franchiseOfLocation(existingOrder.location_id);
+if (auth.type !== "device" && !can(auth, "catering.confirm", franchiseId)) return c.json({ error: "Forbidden" }, 403);
+```
+
+The catering branch below it was already resolving the same franchise through
+`getFranchiseForLocation` a few lines later, so hoisting the lookup removed a query rather than
+adding one, and `getFranchiseForLocation`/`requireAccess` both dropped out of `orders.ts`'s
+imports. `MAP_AUTHORITATIVE` is now `["orders.refund", "catering.confirm"]`, and the CI guard
+picked the new id up with no edit — it iterates the list.
+
+**Nothing changes at merge from this flip**, in contrast to the first: `staff` never held
+`catering.confirm`, so the middleware already refused them. The flip changes which role answers,
+not the answer, and on current data every multi-franchise user is uniformly `owner`. The
+narrowing case is structurally unreachable here — `reducePermissions` builds `franchises` and
+`locationIds` from the same rows, so a franchise missing from the map is a franchise the tenant
+check has already refused.
+
+**Worth recording about the shape.** With `orders.ts` converted, `requireAccess`'s *capability*
+half has exactly one middleware call site left in the backend, and it is the `/dev/access` probe
+matrix. Both real enforcement sites call `can()` in-handler for the same reason the tenant pass
+found ten times over: **the franchise is knowable only from the resource.** That is now the
+pattern to copy for the five unenforced ids — the guard-shaped API is for routes that name their
+franchise in the request, which capability-gated routes generally do not.
+
+**§7's two independents are written and tested.** Both were one statement each and both had a
+pre-fix behaviour worth pinning before changing:
+
+- `20260729000400_fix_franchise_marketing_policy.sql` — the self-comparison. Verified against the
+  branch database that a user holding one `permissions` row on franchise A really could read
+  **and update** franchise B's marketing row beforehand, so this was live, not theoretical.
+- `20260729000500_devices_location_id_nullable.sql` — drops `NOT NULL` to match the FK's own
+  `on delete set null`. Reproduced the `23502` first: deleting a location with a device fails
+  before the change and succeeds after, leaving the device row with a null location.
+
+**Test C — `supabase/tests/rls_franchise_marketing.sql`, 10 assertions, all pass.** Run against
+the branch database inside `begin/rollback`; the branch is untouched (fixtures gone, both objects
+still in their pre-fix state — the migrations apply when the branch replays them). Four of the
+ten assert the **pre-fix** behaviour, which is the part worth keeping: a policy test that only
+checks the fixed state passes just as happily against a policy that grants everything. It also
+covers what `USING` alone would miss — a denied `UPDATE` reports zero rows rather than raising,
+so an `INSERT` for another franchise is asserted separately to exercise `WITH CHECK`, and `anon`
+is asserted to read nothing.
+
+| File | Change |
+| ---- | ------ |
+| `main_service/src/routes/orders.ts` | confirm route: `requireAccess` middleware → in-handler `can()` with the order's franchise; franchise lookup hoisted and de-duplicated |
+| `packages/zorgo/universal/capabilities.ts` | `catering.confirm` onto `MAP_AUTHORITATIVE` |
+| `supabase/migrations/20260729000400_fix_franchise_marketing_policy.sql` | **new** — §7's self-comparison |
+| `supabase/migrations/20260729000500_devices_location_id_nullable.sql` | **new** — §7's NOT NULL/FK mismatch |
+| `supabase/tests/rls_franchise_marketing.sql` | **new** — Test C, 10 assertions |
+| `docs/authorization-audit.md` | §2 `requireAccess` count, §6 step 6, §7 ×3, this entry |
+
+**Verification.** 47 tests pass (37 capability + 10 gatewayAuth), up from 46. `tsc --noEmit`
+clean on main_service apart from the four pre-existing `routes/portal.ts` errors. Test C green on
+the branch database, with its pre-fix assertions confirming it discriminates.
+
+**Next, in order:** the merge is now the highest-value action in this document — the `refund.ts`
+BOLA is live in production and everything else here is branch-only. Then C5's unverified
+list, which is where the remaining exposure is concentrated and which `hasAccess` /
+`canReachLocation` now make one-liners: `connection-token.ts` (device-authenticated but no
+membership check, so a franchise A device mints a Stripe Terminal token for any location),
+`inventory.ts` (19 routes, no auth context at all), `get-monthly-report`, `menu/:franchiseId`,
+`GET /devices`, `/sales/*` and `/portal/users`. That is ~25 unguarded routes against two
+guarded capabilities, so it outranks the next flip. `staff.manage`'s enforcement site is
+ZOR-386's invite/list/update/remove routes — build the guard into them rather than
+retrofitting it.

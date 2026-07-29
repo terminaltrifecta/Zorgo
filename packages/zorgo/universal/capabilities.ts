@@ -266,6 +266,7 @@ export type AuthContext = z.infer<typeof authContextSchema>;
  */
 export const MAP_AUTHORITATIVE: ReadonlySet<Capability> = new Set<Capability>([
 	"orders.refund",
+	"catering.confirm",
 ]);
 
 /**

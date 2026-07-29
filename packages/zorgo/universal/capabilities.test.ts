@@ -1,7 +1,11 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	can,
 	hasAccess,
+	MAP_AUTHORITATIVE,
 	reducePermissions,
 	requireAccess,
 	resolveCapabilities,
@@ -329,4 +333,52 @@ describe("reducePermissions", () => {
 		expect(access.franchiseIds).toEqual([]);
 		expect(can(access, "orders.view")).toBe(false);
 	});
+});
+
+// A capability can sit in CAPABILITIES, in ROLE_CAPABILITIES and in the /dev probe
+// matrix while guarding no route — `orders.refund` did, and the endpoint accepted
+// anyone. The probe answers "does this role hold this", never "does anything ask".
+// Flipping such an id changes nothing and reads as progress, so the flip list is
+// what this pins. See docs/authorization-audit.md §7.
+describe("MAP_AUTHORITATIVE ids are actually enforced", () => {
+	// ponytail: grep, not an AST walk. A hit is any mention outside the id lists,
+	// the probe and the tests — an assignment or a string would pass. It catches
+	// "nothing references this at all", which is the failure that happened.
+	const root = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "../../..");
+	const callSites = (capability: string): string[] => {
+		try {
+			return execFileSync(
+				"grep",
+				[
+					"-rlF",
+					capability,
+					"--include=*.ts",
+					"--include=*.tsx",
+					"--exclude=*.test.ts",
+					"--exclude=capabilities.ts",
+					"--exclude=access-check.ts",
+					"--exclude-dir=node_modules",
+					"apps",
+					"packages",
+				],
+				{ cwd: root, encoding: "utf8" },
+			)
+				.split("\n")
+				.filter(Boolean);
+		} catch {
+			return []; // grep exits 1 when nothing matches
+		}
+	};
+
+	it("orders.refund is enforced, which is the control for the grep itself", () => {
+		expect(callSites("orders.refund")).toContain(
+			"apps/zorgo_backend/services/main_service/src/routes/refund.ts",
+		);
+	});
+
+	for (const capability of MAP_AUTHORITATIVE) {
+		it(`${capability} has a non-probe call site`, () => {
+			expect(callSites(capability)).not.toEqual([]);
+		});
+	}
 });

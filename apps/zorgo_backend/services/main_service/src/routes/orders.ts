@@ -11,11 +11,11 @@ import {
 	getSiblingLocations,
 	updateOrder,
 	getLocationsForFranchise,
-	getFranchiseForLocation,
+	can,
 	hasAccess,
-	requireAccess,
 } from "@zorgo/universal";
 import { fetchCustomer } from "../../lib/customers";
+import { franchiseOfLocation } from "../../lib/locations";
 import { fetchOrder } from "../../lib/orders";
 import { paginate } from "../../lib/pagination";
 import { supabase, resend } from "../../lib/clients";
@@ -451,7 +451,7 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 	return c.json(result);
 });
 
-app.post("/:orderId/confirm", requireAccess({ capability: "catering.confirm" }), async (c) => {
+app.post("/:orderId/confirm", async (c) => {
 	const auth = c.get("auth");
 	if (auth?.type !== "device" && auth?.type !== "dashboard") {
 		return c.json({ error: "Authentication required" }, 403);
@@ -465,6 +465,17 @@ app.post("/:orderId/confirm", requireAccess({ capability: "catering.confirm" }),
 	if (!hasAccess(auth, { locationId: existingOrder.location_id, portal: true })) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
+	// `catering.confirm` is map-authoritative, so it is answered by the caller's
+	// role at *this order's* franchise. That franchise is only knowable from the
+	// order, so the check runs here rather than as requireAccess middleware in
+	// front of a second fetchOrder. Devices are exempt as they are in
+	// requireAccess — the POS confirms, and device tokens carry no role.
+	const franchiseId = auth.type === "device"
+		? auth.franchiseIds?.[0]
+		: await franchiseOfLocation(existingOrder.location_id);
+	if (auth.type !== "device" && !can(auth, "catering.confirm", franchiseId)) {
+		return c.json({ error: "Forbidden" }, 403);
+	}
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED) {
 		return c.json({ error: "Cannot confirm a cancelled order" }, 400);
 	}
@@ -476,9 +487,6 @@ app.post("/:orderId/confirm", requireAccess({ capability: "catering.confirm" }),
 	}
 
 	if (existingOrder.is_catering) {
-		const franchiseId = auth.type === "device"
-			? auth.franchiseIds?.[0]
-			: (await getFranchiseForLocation(existingOrder.location_id, supabase))?.franchise_id;
 		if (!franchiseId) return c.json({ error: "Franchise context required to confirm catering order." }, 400);
 
 		const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
