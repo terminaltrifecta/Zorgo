@@ -945,6 +945,16 @@ instead makes the code and both drop migrations one unit that merges together: n
 `main` is affected until the merge, and the branch database proves the drops apply
 cleanly. `20260727_drop_diagnostics.sql` came out of the archive as `20260729000300`.
 
+**And it failed on first execution — `2BP01`.** The file was written 2026-07-27 and had
+never run anywhere. Its three `drop table`s were in alphabetical order, but
+`diagnostic_orders` holds foreign keys into *both* of the others, so dropping
+`diagnostic_commands` first is a dependency error. Reordered by dependency and verified in
+a rollback transaction (`b4d84eea`); deliberately not `cascade`, which would drop
+dependents the migration has not accounted for instead of failing and naming them. That is
+now **twice** a migration's first execution on the branch database has caught something
+review did not — the other was the filename-ordering failure earlier the same day. Nothing
+here should be treated as validated until it has run there.
+
 **`requireAccess`** — §5, `67095ce6`. `requireCapability` became
 `requireAccess({ capability?, franchiseOf?, portal? })`; `requireCapabilityExpress` became
 `requireAccessExpress`, whose `franchiseOf` receives express's request rather than the
