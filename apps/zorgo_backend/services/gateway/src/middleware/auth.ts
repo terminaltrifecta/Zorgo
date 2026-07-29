@@ -37,7 +37,8 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 				userId: payload.user_id as string,
 				portalRole: (payload.portal_role as "admin" | "rep" | null) ?? null,
 				ztechRole: (payload.ztech_role as FranchiseRole | null) ?? undefined,
-				overrides: (payload.overrides as CapabilityOverrides | null) ?? undefined
+				overrides: (payload.overrides as CapabilityOverrides | null) ?? undefined,
+				franchises: (payload.franchises as AuthContext["franchises"]) ?? undefined
 			};
 		}
 		logAuth(ctx, payload as Record<string, unknown>);

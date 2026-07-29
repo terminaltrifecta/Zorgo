@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { hasAccess } from "@zorgo/universal";
+import { can, hasAccess } from "@zorgo/universal";
+import { franchiseOfLocation } from "../../lib/locations";
 import { supabase } from "../../lib/clients";
 import { log } from "../server";
 import {
@@ -22,10 +23,22 @@ app.post("/", async (c) => {
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
 
-	// One check for every branch below. The single-charge branch previously had
-	// none, so any authenticated caller could refund a charge on any order.
+	// Both halves of requireAccess, run here rather than as middleware: the
+	// franchise is only knowable from the order, and fetchOrder is the deepest
+	// select in the service — a guard that re-fetched it would double the cost of
+	// every refund. One check for every branch below; the single-charge branch
+	// previously had none, so any authenticated caller could refund any order.
 	if (!hasAccess(auth, { locationId: order.location_id })) {
 		return c.json({ error: "Unauthorized to refund this order" }, 403);
+	}
+	// `orders.refund` is map-authoritative, so this is answered by the caller's
+	// role at *this order's* franchise. Devices are exempt as they are in
+	// requireAccess — the POS refunds, and device tokens carry no role.
+	if (
+		auth?.type !== "device" &&
+		!can(auth, "orders.refund", await franchiseOfLocation(order.location_id))
+	) {
+		return c.json({ error: "Forbidden" }, 403);
 	}
 
 	// Overcharge refund: refund (amount_paid - amount_due) across settled card charges

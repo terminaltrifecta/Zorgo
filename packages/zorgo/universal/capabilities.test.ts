@@ -75,6 +75,53 @@ describe("can", () => {
 	});
 });
 
+// Sequence step 6. `orders.refund` is on MAP_AUTHORITATIVE; `orders.view` is not.
+// The pair is the point — the same context must answer differently for the two,
+// or the flip list is not actually being consulted.
+describe("can — per-franchise flip", () => {
+	// owner at 1, staff at 2. The flat role is staff: whichever row came last.
+	const mixed = {
+		ztechRole: "staff" as const,
+		portalRole: undefined,
+		overrides: undefined,
+		franchises: { 1: { role: "owner" as const }, 2: { role: "staff" as const } },
+	};
+
+	it("answers a flipped capability from the named franchise, not the flat role", () => {
+		expect(can(mixed, "orders.refund", 1)).toBe(true); // owner at 1
+		expect(can(mixed, "orders.refund", 2)).toBe(false); // staff at 2
+	});
+
+	it("leaves an unflipped capability on the flat role even when a franchise is named", () => {
+		expect(can(mixed, "menu.edit", 1)).toBe(false); // owner at 1, but not flipped yet
+		expect(can(mixed, "menu.edit")).toBe(false);
+	});
+
+	it("falls back to the flat role when no franchise is named — dashboard page gates", () => {
+		expect(can(mixed, "orders.refund")).toBe(false); // staff, as before the flip
+	});
+
+	it("denies a franchise absent from the map — a missing grant is not an unknown one", () => {
+		expect(can(mixed, "orders.refund", 3)).toBe(false);
+	});
+
+	it("falls back to the flat role for a context carrying no map at all", () => {
+		const flatOnly = { ztechRole: "manager" as const, portalRole: undefined, overrides: undefined };
+		expect(can(flatOnly, "orders.refund", 1)).toBe(true);
+	});
+
+	it("honours per-franchise overrides, and portal roles still union in", () => {
+		const revoked = {
+			ztechRole: "owner" as const,
+			portalRole: undefined,
+			overrides: undefined,
+			franchises: { 1: { role: "owner" as const, overrides: { revoke: ["orders.refund" as const] } } },
+		};
+		expect(can(revoked, "orders.refund", 1)).toBe(false);
+		expect(can({ ...revoked, portalRole: "admin" as const }, "orders.refund", 1)).toBe(true);
+	});
+});
+
 describe("hasAccess", () => {
 	const auth = { franchiseIds: [1], locationIds: [10], portalRole: null };
 
@@ -187,6 +234,37 @@ describe("requireAccess", () => {
 		});
 	});
 
+	// The flip is only reachable through a route that names both. Without this,
+	// MAP_AUTHORITATIVE is a list nothing consults.
+	it("judges a flipped capability by the franchise franchiseOf resolved", async () => {
+		const mixed = {
+			type: "dashboard",
+			ztechRole: "staff",
+			franchiseIds: [1, 2],
+			franchises: { 1: { role: "owner" }, 2: { role: "staff" } },
+		};
+		const run = (franchiseId: number) => {
+			let forbidden = false;
+			let passed = false;
+			const c = {
+				get: () => mixed,
+				json: (_b: unknown, _s: 403) => {
+					forbidden = true;
+					return {} as Response;
+				},
+			} as never;
+			return requireAccess({ capability: "orders.refund", franchiseOf: () => franchiseId })(
+				c,
+				async () => {
+					passed = true;
+				},
+			).then(() => ({ forbidden, passed }));
+		};
+
+		expect(await run(1)).toEqual({ forbidden: false, passed: true });
+		expect(await run(2)).toEqual({ forbidden: true, passed: false });
+	});
+
 	it("403s a portal role unless the route opts in", async () => {
 		expect(await runTenant({ franchiseIds: [], portalRole: "admin" }, () => 2)).toEqual({
 			forbidden: true,
@@ -223,9 +301,10 @@ describe("reducePermissions", () => {
 		expect(access.franchises).toEqual({ 2: { role: "owner" } });
 	});
 
-	// The bug step 4 exists to fix, pinned as a disagreement rather than a fix:
-	// the map holds both roles, the flat field holds whichever row came last.
-	// Step 6 flips can() onto the map; until then this is the shadow to log.
+	// The map holds both roles; the flat field holds whichever row came last.
+	// Step 6 is retiring the flat field one capability at a time, so the
+	// collapse below is still what an unflipped capability sees — see
+	// "can — per-franchise flip" for the other half.
 	it("keeps a role per franchise while the flat role collapses them", () => {
 		const access = reducePermissions([
 			row({ franchise_id: 1, role: "owner" }),

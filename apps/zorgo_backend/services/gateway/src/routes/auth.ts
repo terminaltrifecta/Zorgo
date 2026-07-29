@@ -303,6 +303,9 @@ authRoutes.post("/dashboard-token", async (c) => {
 			portal_role: access.portalRole ?? null,
 			ztech_role: access.ztechRole ?? null,
 			overrides: access.overrides ?? null,
+			// A role per franchise, which ztech_role above cannot express. Flipped
+			// capabilities are answered from this; the rest still read ztech_role.
+			franchises: access.franchises,
 			role: "authenticated",
 		},
 		// Short-lived: bounds the window between revoking a permission and the

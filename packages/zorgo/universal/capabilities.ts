@@ -166,11 +166,11 @@ export interface FranchiseAccess {
  * permission rows.
  *
  * `franchises` is the target model — a role per franchise, so an owner at A and
- * staff at B is expressible. It is **not authoritative yet**: `can()` still
+ * staff at B is expressible. It is authoritative for the capabilities on
+ * `MAP_AUTHORITATIVE` and only where a franchise is named; everything else still
  * reads the flat `ztechRole`/`overrides` below, which collapse every franchise
- * to one role. The two disagree exactly when a user holds different roles on
- * different franchises, which is what sequence step 5 shadow-evaluates before
- * step 6 flips capability by capability. See docs/authorization-audit.md §6.
+ * to one role. Sequence step 6 empties the flat side one capability at a time;
+ * step 7 deletes it. See docs/authorization-audit.md §6.
  */
 export interface ResolvedAccess {
 	franchises: Record<number, FranchiseAccess>;
@@ -216,6 +216,11 @@ export function reducePermissions(rows: PermissionRow[]): ResolvedAccess {
 	return access;
 }
 
+const overridesSchema = z.object({
+	grant: z.array(z.enum(CAPABILITIES)).optional(),
+	revoke: z.array(z.enum(CAPABILITIES)).optional(),
+});
+
 /**
  * The auth context the gateway forwards to backend services. Single source of
  * truth — services parse the forwarded header with this schema and every app
@@ -232,15 +237,36 @@ export const authContextSchema = z.object({
 	platform: z.string().optional(),
 	portalRole: z.enum(["admin", "rep"]).nullish(),
 	ztechRole: z.enum(FRANCHISE_ROLES).nullish(),
-	overrides: z
-		.object({
-			grant: z.array(z.enum(CAPABILITIES)).optional(),
-			revoke: z.array(z.enum(CAPABILITIES)).optional(),
-		})
-		.nullish(),
+	overrides: overridesSchema.nullish(),
+	// The per-franchise roles `can()` reads for a flipped capability. Keys are
+	// franchise ids; JSON writes them as strings and JS coerces on lookup, so
+	// `franchises[franchiseId]` reads the same either side of the wire. Optional
+	// because device and site tokens carry no roles at all.
+	franchises: z
+		.record(
+			z.string(),
+			z.object({
+				role: z.enum(FRANCHISE_ROLES),
+				locationIds: z.array(z.number()).optional(),
+				overrides: overridesSchema.optional(),
+			}),
+		)
+		.optional(),
 });
 
 export type AuthContext = z.infer<typeof authContextSchema>;
+
+/**
+ * Capabilities answered from the per-franchise `franchises` map rather than the
+ * flat `ztechRole`. Sequence step 6 moves ids onto this list one at a time, most
+ * dangerous first, so each flip is revertible by deleting a line. When the list
+ * covers every capability the flat role can be deleted (step 7).
+ *
+ * A flip only bites where a franchise is actually known — see `can()`.
+ */
+export const MAP_AUTHORITATIVE: ReadonlySet<Capability> = new Set<Capability>([
+	"orders.refund",
+]);
 
 /**
  * The check every surface calls, on whatever carries the user's roles — the
@@ -249,6 +275,14 @@ export type AuthContext = z.infer<typeof authContextSchema>;
  * logged-in user with no permission rows can do nothing.
  *
  *   if (can(auth, "orders.refund")) renderRefundButton();
+ *   if (can(auth, "orders.refund", order.franchise_id)) processRefund();
+ *
+ * `franchiseId` is what makes a flipped capability per-franchise: given one, a
+ * flipped id is answered by that franchise's own role, so an owner at A who is
+ * staff at B is refused at B. Omit it — page gates in the dashboard have no
+ * franchise to pass — and the flat role answers as it always has. A caller with
+ * no entry for the franchise is denied: the map is the whole grant, so a missing
+ * entry is an absent one, not an unknown one.
  */
 export function can(
 	ctx:
@@ -256,9 +290,18 @@ export function can(
 		| ResolvedAccess
 		| undefined,
 	capability: Capability,
+	franchiseId?: number | null,
 ): boolean {
 	if (!ctx) return false;
-	if (resolveCapabilities(ctx.ztechRole, ctx.overrides).has(capability)) return true;
+
+	const franchises = "franchises" in ctx ? ctx.franchises : undefined;
+	if (franchiseId != null && franchises && MAP_AUTHORITATIVE.has(capability)) {
+		const grant = franchises[franchiseId];
+		if (grant && resolveCapabilities(grant.role, grant.overrides).has(capability)) return true;
+	} else if (resolveCapabilities(ctx.ztechRole, ctx.overrides).has(capability)) {
+		return true;
+	}
+
 	return resolveCapabilities(ctx.portalRole).has(capability);
 }
 
@@ -315,13 +358,18 @@ export function requireAccess<C extends GuardRequest = GuardRequest>(options: {
 	return async (c: C, next: () => Promise<void>) => {
 		const auth = c.get("auth");
 
-		if (options.franchiseOf) {
-			const franchiseId = await options.franchiseOf(c);
-			if (!hasAccess(auth, { franchiseId, portal: options.portal }))
-				return c.json({ error: "Forbidden" }, 403);
-		}
+		// Resolved once and handed to the capability check: a route that names its
+		// franchise gets per-franchise answers for flipped capabilities for free.
+		const franchiseId = options.franchiseOf ? await options.franchiseOf(c) : null;
 
-		if (options.capability && auth?.type !== "device" && !can(auth, options.capability))
+		if (options.franchiseOf && !hasAccess(auth, { franchiseId, portal: options.portal }))
+			return c.json({ error: "Forbidden" }, 403);
+
+		if (
+			options.capability &&
+			auth?.type !== "device" &&
+			!can(auth, options.capability, franchiseId)
+		)
 			return c.json({ error: "Forbidden" }, 403);
 
 		return next();

@@ -7,10 +7,28 @@ import { cached } from "./cache";
 const LOCATION_TTL = 60 * 60 * 24; // 24 hours
 
 /**
+ * The franchise a location belongs to — the lookup that turns a location-scoped
+ * request into something the per-franchise role map can answer. Cached: a
+ * location does not change hands. Null means the location does not exist, which
+ * every caller must read as "no access" rather than "unknown".
+ */
+export function franchiseOfLocation(locationId: number): Promise<number | null> {
+	return cached(`location:franchise:${locationId}`, LOCATION_TTL, async () => {
+		const { data, error } = await supabase
+			.from("locations")
+			.select("franchise_id")
+			.eq("location_id", locationId)
+			.maybeSingle();
+		if (error) throw error;
+		return data?.franchise_id ?? null;
+	});
+}
+
+/**
  * Tenant check for a location the caller named. A franchise-scoped token reaches
- * every location under it without listing them, so a miss on `locationIds` costs
- * one lookup to resolve the location's franchise — skipped when the token has no
- * franchises to match against.
+ * every location under it without listing them, so a miss on `locationIds` falls
+ * back to the location's franchise — skipped when the token has no franchises to
+ * match against.
  */
 export async function canReachLocation(
 	locationId: number,
@@ -19,14 +37,7 @@ export async function canReachLocation(
 	if (hasAccess(auth, { locationId })) return true;
 	if (!auth?.franchiseIds?.length) return false;
 
-	const { data, error } = await supabase
-		.from("locations")
-		.select("franchise_id")
-		.eq("location_id", locationId)
-		.maybeSingle();
-	if (error) throw error;
-
-	return hasAccess(auth, { franchiseId: data?.franchise_id ?? null });
+	return hasAccess(auth, { franchiseId: await franchiseOfLocation(locationId) });
 }
 
 export function fetchFranchise(franchiseId: number): Promise<Franchise> {
