@@ -1,4 +1,4 @@
-# Authorization audit — 2026-07-26 (last updated 2026-07-28)
+# Authorization audit — 2026-07-26 (last updated 2026-07-28, evening)
 
 Scope: whether authorization can move out of Postgres, and what per-franchise roles
 (owner at franchise A, staff at franchise B) would cost. Covers the backend endpoint
@@ -10,10 +10,15 @@ spot-checked before acting.
 
 **Status.** C1, C3 and C4 are fixed in code (committed as `d54a9682`). C2 is closed — both
 revokes are live, and they now live in the schema dump rather than as standalone migrations
-(see 2026-07-28 in §8). The `DROP TABLE` migration is deferred until this branch merges to
-main and is cleanup, not a fix. Everything else is still a finding. Each fixed item keeps its original text and
+(see 2026-07-28 in §8). The `DROP TABLE` migration is no longer deferred: `diagnostics.ts`
+is deleted on this branch, so the code and both drop migrations merge together. Everything
+else is still a finding. Each fixed item keeps its original text and
 carries a `**Fixed`** note — §8 is the full session log, and is the place to start from in
 a fresh session.
+
+⚠️ **Everything past C2's two revokes is applied to the branch database only.** Production
+still has the old `permissions` shape, `anon` `TRUNCATE` on 100 tables and `anon` `CREATE`
+on `public`. None of it reaches production until `catering-v2` merges.
 
 ---
 
@@ -77,10 +82,11 @@ through `createBackendSupabase` (service role, bypasses grants) and no client re
 them, so the grant protected nothing. **C2 is closed.** Both revoke files now live in
 `supabase/migrations_archive/`; the statements are reproduced at the end of the
 `20260728220927_remote_schema.sql` baseline (see 2026-07-28 in §8).
-- ⏸ `20260727_drop_diagnostics.sql` — **deferred.** Drops `diagnostic_runs`,
-`diagnostic_commands`, `diagnostic_orders`. Cannot be applied while the code that reads
-them is still deployed from `main`; it goes in once `catering-v2` merges. That is now
-cleanup, not a security fix.
+- ✅ `20260729000300_drop_diagnostics.sql` — **applied to the branch 2026-07-28.** Drops
+`diagnostic_runs`, `diagnostic_commands`, `diagnostic_orders`. Was deferred while
+`routes/diagnostics.ts` still read them; that file is deleted on this branch, so the code
+and the drop merge as one unit. Renamed out of `migrations_archive/` for the 14-digit
+ordering the branch runner needs.
 
 ✅ Verified against the live database before writing them:
 
@@ -106,10 +112,11 @@ commented-out `DROP TABLE device_health` pending ZOR-280.
 - The diagnostics feature never went live: 7 runs / 19 commands / 6 orders, nothing
 written since 2026-04-29, and **no UI calls the endpoints**.
 
-**Blocks the drop migration:** `main_service/src/routes/diagnostics.ts` (429 lines) is the
+~~**Blocks the drop migration:** `main_service/src/routes/diagnostics.ts` (429 lines) is the
 only remaining reader of those three tables and must be deleted along with its `server.ts`
-registration. Both the deletion and the migration wait on the merge — dropping the tables
-while `main` still serves the route turns every diagnostics request into a 500.
+registration.~~ **Deleted 2026-07-28** (`f011bb9b`), with its `server.ts` registration. It
+was also the last reader of `permissions.location_id`, so deleting it on the branch rather
+than after the merge dissolved both merge gates at once.
 
 ### C3 ✅ main_service's auth middleware fails open
 
@@ -178,10 +185,10 @@ writes `location_id` and `franchise_id` verbatim from the body.
 | Backend surface                                        |                                                                                                                                                                                                                  |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | HTTP endpoints, all services                           | 135                                                                                                                                                                                                              |
-| Routes calling `requireCapability`                     | 8 — of which **1** is production (`POST /orders/:orderId/confirm`); 7 are dev probes                                                                                                                             |
+| Routes calling `requireAccess`                     | 8 — of which **1** is production (`POST /orders/:orderId/confirm`); 7 are dev probes                                                                                                                             |
 | Routes guarded only by coarse gateway auth             | ~52                                                                                                                                                                                                              |
 | Routes with ad-hoc franchise/location checks           | ~41                                                                                                                                                                                                              |
-| Files hand-rolling the tenant check ✅                  | **13** — `marketing`, `recommendations`, `simultaneous-recommendations`, `refund`, `orders`, `component_rec`, `franchise-info`, `metrics`, `events`, `device-auth`, `integrations/routes`, `_template`, + `agent_service/routes/alerts` |
+| Files hand-rolling the tenant check ✅                  | was **13** — `franchise-info` and `integrations/routes` converted to `requireAccess` 2026-07-28, `agent_service/routes/alerts` partly. Left: `marketing`, `recommendations`, `simultaneous-recommendations`, `refund`, `orders`, `component_rec`, `metrics`, `events`, `device-auth`, `_template` |
 | Would need per-franchise resolution                    | **89**                                                                                                                                                                                                           |
 | …of which take the franchise **from the client today** | **34**                                                                                                                                                                                                           |
 
@@ -316,7 +323,7 @@ Found 2026-07-28 while dry-running the reshape.
 
 **The dominant cost is `can()`, not the table.** It needs a franchise argument, and that
 franchise must come from the resource — never from client input (OWASP API1:2023 BOLA).
-34 endpoints take it from the client today. `requireCapability` needs a franchise
+34 endpoints take it from the client today. `requireAccess` needs a franchise
 extractor per route, which means a resource lookup before the check on most of them.
 
 **Reference implementations already in the repo:** `assertLocationAccess`
@@ -326,7 +333,7 @@ Generalize these rather than inventing something new. `routes/_template.ts` is t
 every new route is copied from and is **not mounted** — update it early.
 
 🔍 **Device tokens are currently more privileged than staff** on any capability-guarded
-route: `requireCapability` short-circuits with `if (auth?.type === "device") return next()`
+route: `requireAccess` short-circuits with `if (auth?.type === "device") return next()`
 (`packages/zorgo/universal/capabilities.ts:285`). Give devices a real narrow capability
 list at mint time (`gateway/src/routes/auth.ts:26-91`) instead of a bypass.
 
@@ -343,7 +350,7 @@ middleware and agent_service's express middleware both call it; the framework-sp
 parts (`c.set("auth")`, `req.auth`, `event.context`) stay in each service. Five tests
 cover valid / missing / wrong-secret / tampered-payload / well-signed-non-context.
 
-**The capability half of authorization is shared but barely used.** `requireCapability`
+**The capability half of authorization is shared but barely used.** `requireAccess`
 (`packages/zorgo/universal/capabilities.ts:254`) is structurally typed so the package
 stays hono-free. It lives in `universal/` rather than `backend/` deliberately —
 `zorgo_site/hooks/use-can.ts` calls the same `can()` against the same capability ids, so
@@ -354,6 +361,25 @@ inversion to fix: the shared guard protects almost nothing, while the check that
 everything is copy-pasted thirteen ways.
 
 ### The answer is to extend `requireCapability`, not add a sibling
+
+**Built 2026-07-28 as `requireAccess`, with an options object rather than a second
+positional parameter** (`67095ce6`):
+
+```ts
+requireAccess({ capability?, franchiseOf?: (c) => number | null | Promise<…>, portal? })
+```
+
+The plan below wrote `franchiseOf` as an extra argument to `requireCapability`, which
+assumed every guarded route has a capability to name. Most do not — `franchise-info` and
+`integrations` are pure tenant checks — and those call sites would have had to pass a
+load-bearing `null` capability. Both halves are therefore optional, and the guard is still
+one function, which is what the argument below is actually defending. `portal` is opt-in
+per route so that converting a route cannot silently widen it to Zorgo staff; two of the
+converted routes want that allowance and the rest do not. Device tokens keep the
+capability bypass and are now held to the tenant check — they carry `franchiseIds`, so
+nothing in the field changes.
+
+The original plan, which the above supersedes:
 
 ```ts
 requireCapability(capability, franchiseOf?: (c) => Promise<number | null>)
@@ -370,7 +396,7 @@ A second function taking the same JWT and the same capability list would just be
 
 **Two prerequisites, or the guard is theatre:**
 
-1. `requireCapability` short-circuits device tokens — `if (auth?.type === "device") return
+1. `requireAccess` short-circuits device tokens — `if (auth?.type === "device") return
   next() `(`capabilities.ts:285`). Every guard built on it inherits the bypass.
 2. `can(ctx, capability)` takes no franchise. Step 3 below must land first: make it a
   required parameter implemented as a no-op, so the compiler enumerates the call sites
@@ -379,15 +405,15 @@ A second function taking the same JWT and the same capability list would just be
 
 ### The express binding ✅ done 2026-07-27
 
-`requireCapability`'s structural typing was built for exactly this and needed only an
+`requireAccess`'s structural typing was built for exactly this and needed only an
 adapter: hono passes `(c, next)` with `c.get`/`c.json`, express passes `(req, res, next)`.
-`requireCapabilityExpress` in `packages/zorgo/backend/gatewayAuth.ts` maps between them —
+`requireAccessExpress` in `packages/zorgo/backend/gatewayAuth.ts` maps between them —
 it constructs the `c`-shaped object and delegates, so there is one guard, not two. Three
 tests cover pass / 403-without-capability / 403-without-auth-context.
 
 **Correction to the original plan: this does not let agent_service drop `inFranchise`.**
 The two are different checks. `inFranchise` is *tenant* (`auth.franchiseIds.includes(x)`);
-`requireCapability` is *capability* (`can(auth, cap)`), and takes no franchise. Nothing in
+`requireAccess`'s capability half is `can(auth, cap)`, which takes no franchise. Nothing in
 agent_service is capability-gated today, so the binding ships with no call site — it is
 the adapter waiting for `franchiseOf`, not a replacement for the hand-rolled check. The
 thirteen copies of the tenant check survive until the `franchiseOf` extension lands after
@@ -406,9 +432,9 @@ capability half. Deferring it is a sequencing choice, not a constraint.
 | ---------------------- | ------------------------------------ | ------------------------------------------------- |
 | Authenticate           | `verifyGatewayAuth`                  | `@zorgo/backend/gatewayAuth` ✅ done               |
 | Bind to framework      | hono middleware / express middleware | each service ✅ done                               |
-| Authorize — capability | `can` / `requireCapability`          | `@zorgo/universal/capabilities` (exists, 1 route) |
-| Authorize — tenant     | `franchiseOf` extension              | same file, not yet written                        |
-| Express adapter        | `requireCapabilityExpress`           | `@zorgo/backend/gatewayAuth` ✅ done               |
+| Authorize — capability | `can` / `requireAccess`              | `@zorgo/universal/capabilities` (exists, 1 route) |
+| Authorize — tenant     | `requireAccess({ franchiseOf })`     | same function ✅ done 2026-07-28                   |
+| Express adapter        | `requireAccessExpress`               | `@zorgo/backend/gatewayAuth` ✅ done               |
 
 
 Generalize the existing `assertLocationAccess` (`routes/recommendations.ts:38-55`) and
@@ -443,8 +469,11 @@ route is copied from, and it is still not mounted.
    parameter through `useCan`'s public signature costs more than it returns. The
    `franchiseOf` extension in §5 is not blocked by this: it never calls `can()`.
 4. **Reshape the table** (§4) and write both the map and the flat role, old one
-  authoritative. ✅ code + migration written 2026-07-27; **migration not yet applied**, but
-   ✅ dry-run against production data 2026-07-28 and it passes (§8).
+  authoritative. ✅ code + migration written 2026-07-27, ✅ dry-run against production data
+   2026-07-28, ✅ **applied to the branch database 2026-07-28** along with the
+   `location_id` drop, and ✅ the policy rewrites verified under role impersonation
+   (Test B, `supabase/tests/rls_permissions_scope.sql`, 24 assertions). Production is
+   untouched until the merge.
 5. ~~**Shadow-evaluate:** compute both answers, return the old one, log disagreements.
   Run until quiet.~~ ⚠️ **Vacuous on current data — do not rely on it. 2026-07-28.**
    The flat role and the `franchises` map are computed from the same rows and can differ
@@ -468,6 +497,13 @@ route is copied from, and it is still not mounted.
 
 6. **Flip per capability, most dangerous first** — `orders.refund`, `staff.manage`,
   `menu.edit` before `orders.view`. Each flip independently revertible.
+   ⚠️ **Blocked on the second `requireAccess` pass, not on step 5.** The flip is "check the
+   capability against `franchises[franchiseId].role` instead of the flat `ztechRole`", and
+   only `requireAccess` knows a franchise. **Zero routes pass both a capability and a
+   `franchiseOf` today** — the one capability-guarded production route
+   (`POST /orders/:orderId/confirm`) has no franchise extractor, and the converted tenant
+   routes have no capability. Building the flip now would be a branch nothing reaches.
+   Convert the resource-lookup sites first (§8, 2026-07-28 evening).
 7. **Remove the flat role**, drop `permissions_scoped`, delete the old columns (ZOR-382).
 8. Convert the 25 `permissions`-joining policies to claim-based membership.
 
@@ -522,9 +558,22 @@ PostgREST exposes no TRUNCATE verb, so reaching it needs an SQL-execution vector
   Left out of that migration, same class and lower reach: `anon`'s `UPDATE` on public
   sequences (`rwU` — permits `setval`, i.e. forced PK collisions) and the `staging`
   schema's identical default privileges.
-- ⚠️ **`location_ids` has no foreign key**, so the reshape silently drops the
-`on delete cascade` from `locations` that `location_id` carries today. Full detail in §4;
-listed here because it is an open item that needs a decision, not a documented one.
+- ✅ ~~**`location_ids` has no foreign key**, so the reshape silently drops the
+`on delete cascade` from `locations` that `location_id` carries today.~~ **Resolved
+2026-07-28** by `20260729000200_prune_deleted_location_ids.sql`: an after-delete trigger on
+`locations` reproduces the old cascade exactly — a row scoped to several locations loses
+one element, a row scoped only to the deleted location is deleted. Deleting the row is the
+non-obvious half: emptying the array would *widen* the grant, because `reducePermissions`
+reads both `NULL` and `'{}'` as full franchise (`capabilities.ts:202`,
+`locationUtils.ts:100`). The read-time-filter option was rejected — `resolveAccess` reads
+`permissions` alone, so filtering unknown ids would add a `locations` query to every
+dashboard page load. Not theoretical: `deleteLocation()` is reachable from
+`configure-location` and `franchise-details/LocationModal`.
+- 🆕 **`devices.location_id` is `NOT NULL` while its foreign key is
+`on delete set null`**, so deleting a location that still has devices fails with `23502`
+— `deleteLocation()` from the dashboard cannot succeed on any location with a device.
+Found 2026-07-28 while testing the trigger above. Unrelated to this audit's work and not
+a security finding; either the column becomes nullable or the FK becomes `cascade`.
 - Move the `/dev/access/`* matrix from Bruno into CI, especially the raw-Supabase-token
 401 check that pins `issuer: "zorgo-gateway"`.
 - 🔍 `AgentAlertStore.ts:186,210` — wrong path and no auth header; see C4.
@@ -858,4 +907,78 @@ today. No fix written; three options listed.
 **Next, in order:** push the branch and confirm it goes green; run Test B (the policy
 rewrites under `set local role authenticated`, which is the untested half); decide the
 `location_ids` FK question; then step 6, skipping step 5.
+
+### 2026-07-28 (evening) — branch green, Test B passes, the tenant guard lands
+
+**The branch database applied everything.** Status `FUNCTIONS_DEPLOYED`,
+`schema_migrations` holding all five migrations. Two corrections to the entry above: the
+branch is **`catering-authorization-changes`, project `vbckgqsphaytqchptzmb`** — the ref
+recorded earlier is not the live one — and "still unapplied anywhere" no longer holds.
+Verified directly: `permissions` is `(id, user_id, franchise_id, role, portal_role,
+overrides, location_ids)`, `permissions_scoped` is gone, 205 policies replayed, `anon`
+`CREATE` on `public` is false, and `anon` `TRUNCATE` is down from 100 tables to **3** —
+`spatial_ref_sys`, `geometry_columns`, `geography_columns`, all PostGIS-owned and outside
+the revoke's reach. Production is unchanged on every count.
+
+**Test B — `supabase/tests/rls_permissions_scope.sql`, 24 assertions, all pass.** The DDL
+half of step 4 was the last unvalidated piece. The test seeds three principals (a
+full-franchise owner, a location-scoped manager on the same franchise, a user on a second
+franchise), impersonates each with `set local role authenticated` plus a forged `sub`
+claim, and asserts what every affected policy grants *and* denies. It runs inside
+`begin/rollback`, so it leaves nothing behind and is safe against any database with the
+reshape applied.
+
+The surface is larger than the two rewritten policies: `is_authenticated` and
+`is_franchise_owner` are called by four more policies across `franchise_feature_config`,
+`location_tables` and `permissions` itself. The test discriminates — the owner reads two
+`device_settings` rows where the manager reads one, and out-of-scope updates report zero
+rows — so a broken `location_ids` rewrite would fail it rather than pass vacuously.
+
+**The `location_ids` cascade is written and tested** — see §7. The trigger deletes rows
+whose last location disappears rather than emptying their array, because an empty array
+reads as full-franchise access.
+
+**`routes/diagnostics.ts` deleted (429 lines) and both merge gates dissolved.** The audit
+had been carrying two post-merge chores — pull `20260729000000` back out of `migrations/`,
+then delete the route and apply the table drop. Deleting the route *on this branch*
+instead makes the code and both drop migrations one unit that merges together: nothing on
+`main` is affected until the merge, and the branch database proves the drops apply
+cleanly. `20260727_drop_diagnostics.sql` came out of the archive as `20260729000300`.
+
+**`requireAccess`** — §5, `67095ce6`. `requireCapability` became
+`requireAccess({ capability?, franchiseOf?, portal? })`; `requireCapabilityExpress` became
+`requireAccessExpress`, whose `franchiseOf` receives express's request rather than the
+adapter. Converted: `franchise-info` (4 routes, and the guard sits on the *path* so a new
+route inherits it), `integrations` (5 copies of `assertFranchise`), and agent_service's
+alert list. 31 tests pass, 5 of them new for the tenant half — including that a `null`
+franchise is a 403 and that a portal role is refused unless the route opts in.
+
+Two things this pass could not reach. The remaining checks all need the resource fetched
+before the franchise is known (`orders` ×6, `refund`, `events`, `metrics`, `marketing`,
+alerts respond/dismiss, and the three `assertLocationAccess` copies, which are
+*location*-scoped and want a `locationOf` counterpart). And **step 6 is blocked on that
+pass** — see §6: no route passes both halves yet, so there is nothing to flip.
+
+**`apps/zorgo_site` builds**, both `next build` and `opennextjs-cloudflare build`
+(worker emitted, middleware bundled). Open decision 3 from 2026-07-27 is discharged: the
+dropped `experimental-edge` runtime export was a no-op.
+
+**Files changed**
+
+| File                                                          | Change                                                       |
+| ------------------------------------------------------------- | ------------------------------------------------------------ |
+| `supabase/tests/rls_permissions_scope.sql`                    | **new** — Test B, 24 assertions                              |
+| `supabase/migrations/20260729000200_prune_deleted_location_ids.sql` | **new** — the cascade replacement                      |
+| `supabase/migrations/20260729000300_drop_diagnostics.sql`     | out of the archive, renamed for ordering                     |
+| `supabase/migrations/20260729000000_…location_id.sql`         | header: the merge gate is gone                               |
+| `main_service/src/routes/diagnostics.ts`                      | **deleted** (429 lines), with its `server.ts` registration   |
+| `packages/zorgo/universal/capabilities.ts`                    | `requireCapability` → `requireAccess`, tenant half added     |
+| `packages/zorgo/backend/gatewayAuth.ts`                       | `requireCapabilityExpress` → `requireAccessExpress`          |
+| `main_service/src/routes/franchise-info.ts`                   | `authorizedFranchiseId` → path-level guard                   |
+| `main_service/src/integrations/routes.ts`                     | 5 × `assertFranchise` → `ownerOrRep(...)`                    |
+| `agent_service/src/routes/alerts.ts`                          | list route converted; respond/dismiss still hand-rolled      |
+
+**Next, in order:** the resource-lookup conversion pass; then step 6; then §7's
+`franchise_marketing` self-comparison one-liner and the `devices.location_id` NOT NULL
+mismatch, both of which are small and independent.
 
