@@ -12,6 +12,7 @@ import {
 	updateOrder,
 	getLocationsForFranchise,
 	getFranchiseForLocation,
+	hasAccess,
 	requireAccess,
 } from "@zorgo/universal";
 import { fetchCustomer } from "../../lib/customers";
@@ -55,7 +56,7 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 	// Portal devs/reps have global access — unbounded unless they pin a franchise/location.
 	const isGlobal = auth?.type === "dashboard" && auth.portalRole != null;
 
-	if (franchiseId != null && !isGlobal && !auth!.franchiseIds.includes(franchiseId)) {
+	if (franchiseId != null && !hasAccess(auth, { franchiseId, portal: true })) {
 		return c.json({ error: "Franchise not accessible" }, 403);
 	}
 
@@ -242,7 +243,7 @@ app.post("/:orderId/modify", async (c) => {
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 	if (existingOrder.method_id !== 3) return c.json({ error: "Only POS orders can be modified." }, 400);
-	if (!auth.locationIds.includes(existingOrder.location_id)) {
+	if (!hasAccess(auth, { locationId: existingOrder.location_id })) {
 		return c.json({ error: "Unauthorized to modify this order" }, 403);
 	}
 
@@ -413,7 +414,7 @@ app.post("/:orderId/void", async (c) => {
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	if (!auth.locationIds.includes(existingOrder.location_id)) {
+	if (!hasAccess(auth, { locationId: existingOrder.location_id })) {
 		return c.json({ error: "Unauthorized to void this order" }, 403);
 	}
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED)
@@ -439,7 +440,7 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	if (!auth.locationIds.includes(existingOrder.location_id)) {
+	if (!hasAccess(auth, { locationId: existingOrder.location_id })) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 
@@ -461,9 +462,7 @@ app.post("/:orderId/confirm", requireAccess({ capability: "catering.confirm" }),
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	// Portal devs/reps have global access; everyone else is scoped to their locations.
-	const isGlobal = auth.type === "dashboard" && auth.portalRole != null;
-	if (!isGlobal && !auth.locationIds.includes(existingOrder.location_id)) {
+	if (!hasAccess(auth, { locationId: existingOrder.location_id, portal: true })) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED) {
@@ -511,8 +510,7 @@ app.get("/:orderId/detail", async (c) => {
 
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
-	const isGlobal = auth.type === "dashboard" && auth.portalRole != null;
-	if (!isGlobal && !auth.locationIds.includes(order.location_id)) {
+	if (!hasAccess(auth, { locationId: order.location_id, portal: true })) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 

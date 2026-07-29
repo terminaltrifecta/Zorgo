@@ -263,6 +263,28 @@ export function can(
 }
 
 /**
+ * The tenant check: does this caller reach the thing this request is about.
+ * Scopes are OR'd, and an empty scope is false, so it fails closed — a resource
+ * whose franchise could not be resolved is refused rather than allowed.
+ *
+ * Callers that already hold the resource use this directly; `requireAccess`
+ * below is the same check as middleware for routes that can name the franchise
+ * from the request alone. Either way the rule lives here once.
+ *
+ * `portal` opts in to Zorgo staff, who are cross-franchise by design. Only
+ * dashboard tokens ever carry `portalRole`, so the option needs no type check.
+ */
+export function hasAccess(
+	auth: Partial<Pick<AuthContext, "franchiseIds" | "locationIds" | "portalRole">> | undefined,
+	scope: { franchiseId?: number | null; locationId?: number | null; portal?: boolean },
+): boolean {
+	if (scope.portal && auth?.portalRole) return true;
+	if (scope.locationId != null && auth?.locationIds?.includes(scope.locationId)) return true;
+	if (scope.franchiseId != null && auth?.franchiseIds?.includes(scope.franchiseId)) return true;
+	return false;
+}
+
+/**
  * Authorization guard for hono routes in any backend service, run after the
  * auth middleware has set `auth`. Typed structurally so this package stays free
  * of a hono dependency.
@@ -295,9 +317,7 @@ export function requireAccess<C extends GuardRequest = GuardRequest>(options: {
 
 		if (options.franchiseOf) {
 			const franchiseId = await options.franchiseOf(c);
-			const belongs =
-				franchiseId != null && (auth?.franchiseIds?.includes(franchiseId) ?? false);
-			if (!belongs && !(options.portal && auth?.portalRole))
+			if (!hasAccess(auth, { franchiseId, portal: options.portal }))
 				return c.json({ error: "Forbidden" }, 403);
 		}
 
@@ -309,7 +329,7 @@ export function requireAccess<C extends GuardRequest = GuardRequest>(options: {
 }
 
 type GuardContext = Pick<AuthContext, "ztechRole" | "portalRole" | "overrides"> &
-	Partial<Pick<AuthContext, "type" | "franchiseIds">>;
+	Partial<Pick<AuthContext, "type" | "franchiseIds" | "locationIds">>;
 
 type GuardRequest = {
 	get(key: "auth"): GuardContext | undefined;

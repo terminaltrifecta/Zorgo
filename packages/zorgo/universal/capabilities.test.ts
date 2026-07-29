@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	can,
+	hasAccess,
 	reducePermissions,
 	requireAccess,
 	resolveCapabilities,
@@ -71,6 +72,39 @@ describe("can", () => {
 	it("overrides apply to the franchise scope only", () => {
 		const ctx = { ztechRole: undefined, portalRole: "rep" as const, overrides: { grant: ["menu.edit" as const] } };
 		expect(can(ctx, "menu.edit")).toBe(false);
+	});
+});
+
+describe("hasAccess", () => {
+	const auth = { franchiseIds: [1], locationIds: [10], portalRole: null };
+
+	it("matches on either scope", () => {
+		expect(hasAccess(auth, { franchiseId: 1 })).toBe(true);
+		expect(hasAccess(auth, { locationId: 10 })).toBe(true);
+		expect(hasAccess(auth, { franchiseId: 2 })).toBe(false);
+		expect(hasAccess(auth, { locationId: 11 })).toBe(false);
+	});
+
+	it("ORs the scopes — a location miss still passes on the franchise", () => {
+		expect(hasAccess(auth, { franchiseId: 1, locationId: 11 })).toBe(true);
+		expect(hasAccess(auth, { franchiseId: 2, locationId: 10 })).toBe(true);
+		expect(hasAccess(auth, { franchiseId: 2, locationId: 11 })).toBe(false);
+	});
+
+	// Every caller here is a tenant check on a resource; an unresolvable
+	// resource must read as "no" rather than skipping the check.
+	it("fails closed on an empty scope, null ids, or no auth", () => {
+		expect(hasAccess(auth, {})).toBe(false);
+		expect(hasAccess(auth, { franchiseId: null, locationId: null })).toBe(false);
+		expect(hasAccess(undefined, { franchiseId: 1 })).toBe(false);
+		expect(hasAccess({}, { franchiseId: 1 })).toBe(false);
+	});
+
+	it("admits portal roles only where the caller opts in", () => {
+		const rep = { franchiseIds: [], locationIds: [], portalRole: "rep" as const };
+		expect(hasAccess(rep, { franchiseId: 2 })).toBe(false);
+		expect(hasAccess(rep, { franchiseId: 2, portal: true })).toBe(true);
+		expect(hasAccess(auth, { franchiseId: 2, portal: true })).toBe(false);
 	});
 });
 

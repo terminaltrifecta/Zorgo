@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import {
+	hasAccess,
 	MetricRequestSchema,
 	MetricResponseSchema
 } from "@zorgo/universal";
@@ -31,8 +32,7 @@ app.post("/", async (c) => {
 	// their own franchises.
 	const auth = c.get("auth");
 	const franchiseId = params.franchiseId != null ? Number(params.franchiseId) : null;
-	const inScope = franchiseId != null && (auth?.franchiseIds.includes(franchiseId) ?? false);
-	if (!inScope && !auth?.portalRole) {
+	if (!hasAccess(auth, { franchiseId, portal: true })) {
 		return c.json({ error: "Forbidden" }, 403);
 	}
 

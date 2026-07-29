@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
+import { canReachLocation } from "../../lib/locations";
 import { resolveRecommendationIdentity } from "@zorgo/backend";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
@@ -88,36 +89,6 @@ function resolveComponentRecommendationServiceUrl(model: "32d" | "128d") {
 	const defaultPath =
 		model === "128d" ? "/component-recommendations/128" : "/component-recommendations/32";
 	return `${baseUrl.replace(/\/+$/, "")}${normalizePath(explicitPath || defaultPath)}`;
-}
-
-async function assertLocationAccess(
-	locationId: number,
-	auth: { franchiseIds?: number[]; locationIds?: number[] } | undefined,
-) {
-	if (!auth) return { ok: false as const, status: 401, error: "Authentication context missing" };
-
-	const hasDirectLocationAccess = auth.locationIds?.includes(locationId) ?? false;
-	let hasFranchiseAccess = false;
-
-	if (!hasDirectLocationAccess && auth.franchiseIds?.length) {
-		const { data: locationRow, error: locationError } = await supabase
-			.from("locations")
-			.select("franchise_id")
-			.eq("location_id", locationId)
-			.maybeSingle();
-
-		if (locationError) throw new Error(`Failed to resolve franchise access: ${locationError.message}`);
-
-		hasFranchiseAccess =
-			typeof locationRow?.franchise_id === "number" &&
-			auth.franchiseIds.includes(locationRow.franchise_id);
-	}
-
-	if (!hasDirectLocationAccess && !hasFranchiseAccess) {
-		return { ok: false as const, status: 403, error: "Requested location is not accessible for this credential" };
-	}
-
-	return { ok: true as const };
 }
 
 async function enrichComponentRecommendations(
@@ -214,8 +185,9 @@ app.post("/", async (c) => {
 		return c.json({ error: "Either userKey or customerId is required" }, 400);
 	}
 
-	const access = await assertLocationAccess(request.locationId, c.get("auth"));
-	if (!access.ok) return c.json({ error: access.error }, access.status as any);
+	if (!(await canReachLocation(request.locationId, c.get("auth")))) {
+		return c.json({ error: "Requested location is not accessible for this credential" }, 403);
+	}
 
 	const requestedUserKey = request.userKey ?? `customer:${String(request.customerId).trim()}`;
 	const resolvedIdentity = await resolveRecommendationIdentity(supabase, {

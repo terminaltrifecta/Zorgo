@@ -5,6 +5,7 @@ import {
 	createPersonalMarketerRun,
 	getBoss,
 } from "@zorgo/backend/messaging";
+import { hasAccess } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
@@ -17,7 +18,7 @@ app.post("/create-run", async (c) => {
 
 	const body = CreateMarketerRunBodySchema.parse(await c.req.json() ?? {});
 
-	if (!auth.franchiseIds || !auth.franchiseIds.includes(body.franchiseId)) {
+	if (!hasAccess(auth, { franchiseId: body.franchiseId })) {
 		return c.json({ ok: false, error: "No permission for this franchise" }, 403);
 	}
 

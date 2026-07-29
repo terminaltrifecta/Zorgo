@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { hasAccess } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { log } from "../server";
 import {
@@ -17,17 +18,18 @@ const app = new Hono<AppEnv>();
 app.post("/", async (c) => {
 	let { orderId, chargeId, charge, amount, type } = await c.req.json();
 	const auth = c.get("auth");
-	const { locationIds, franchiseIds } = auth!;
 
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
 
+	// One check for every branch below. The single-charge branch previously had
+	// none, so any authenticated caller could refund a charge on any order.
+	if (!hasAccess(auth, { locationId: order.location_id })) {
+		return c.json({ error: "Unauthorized to refund this order" }, 403);
+	}
+
 	// Overcharge refund: refund (amount_paid - amount_due) across settled card charges
 	if (type === "overcharge") {
-		if (!locationIds.includes(order.location_id)) {
-			return c.json({ error: "Unauthorized to refund this order" }, 403);
-		}
-
 		const charges = order.charges ?? [];
 		const settledCharges = getSettledCharges({ charges } as any);
 		const amountPaid = getAmountAlreadyPaid(settledCharges);
@@ -65,10 +67,6 @@ app.post("/", async (c) => {
 
 	// Full order refund
 	if (orderId && !chargeId) {
-		if (!locationIds.includes(order.location_id)) {
-			return c.json({ error: "Unauthorized to refund this order" }, 403);
-		}
-
 		try {
 			await refundOrder(orderId);
 		} catch (error: any) {

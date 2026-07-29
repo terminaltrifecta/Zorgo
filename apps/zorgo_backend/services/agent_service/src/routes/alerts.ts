@@ -1,5 +1,5 @@
 import { Router, type Request } from "express";
-import { AlertResponsePathSchema } from "@zorgo/universal";
+import { AlertResponsePathSchema, hasAccess } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { requireAccessExpress } from "@zorgo/backend/gatewayAuth";
@@ -8,15 +8,10 @@ import { executeAction } from "../engine/actionExecutor";
 
 const router = Router();
 
-/**
- * Alerts carry a franchise; reading or acting on one requires belonging to it.
- * respond/dismiss still check by hand because their franchise comes from the
- * alert row they already fetch — routing that through requireAccessExpress
- * would fetch it twice. They convert with the other resource-lookup routes.
- */
-const inFranchise = (req: Request, franchiseId: number) =>
-	req.auth?.franchiseIds.includes(franchiseId) ?? false;
-
+// Alerts carry a franchise; reading or acting on one requires belonging to it.
+// respond/dismiss call hasAccess directly rather than mounting the guard: their
+// franchise comes from the alert row they already fetch, so the middleware form
+// would fetch it a second time.
 const franchiseFromQuery = (req: Request) => {
 	const franchiseId = Number(req.query.franchiseId);
 	return Number.isInteger(franchiseId) ? franchiseId : null;
@@ -90,7 +85,7 @@ router.post("/:id/respond", async (req, res) => {
 		return;
 	}
 
-	if (!inFranchise(req, alert.franchise_id)) {
+	if (!hasAccess(req.auth, { franchiseId: alert.franchise_id })) {
 		res.status(403).json({ error: "Forbidden" });
 		return;
 	}
@@ -178,7 +173,7 @@ router.post("/:id/dismiss", async (req, res) => {
 		return;
 	}
 
-	if (!inFranchise(req, alert.franchise_id)) {
+	if (!hasAccess(req.auth, { franchiseId: alert.franchise_id })) {
 		res.status(403).json({ error: "Forbidden" });
 		return;
 	}
