@@ -12,7 +12,7 @@ import {
 	updateOrder,
 	getLocationsForFranchise,
 	getFranchiseForLocation,
-	requireCapability,
+	requireAccess,
 } from "@zorgo/universal";
 import { fetchCustomer } from "../../lib/customers";
 import { fetchOrder } from "../../lib/orders";
@@ -450,7 +450,7 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 	return c.json(result);
 });
 
-app.post("/:orderId/confirm", requireCapability("catering.confirm"), async (c) => {
+app.post("/:orderId/confirm", requireAccess({ capability: "catering.confirm" }), async (c) => {
 	const auth = c.get("auth");
 	if (auth?.type !== "device" && auth?.type !== "dashboard") {
 		return c.json({ error: "Authentication required" }, 403);

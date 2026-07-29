@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	can,
 	reducePermissions,
-	requireCapability,
+	requireAccess,
 	resolveCapabilities,
 	type PermissionRow,
 } from "./capabilities";
@@ -74,7 +74,7 @@ describe("can", () => {
 	});
 });
 
-describe("requireCapability", () => {
+describe("requireAccess", () => {
 	const run = (auth: unknown) => {
 		let forbidden = false;
 		let passed = false;
@@ -85,7 +85,7 @@ describe("requireCapability", () => {
 				return {} as Response;
 			},
 		} as never;
-		return requireCapability("orders.refund")(c, async () => {
+		return requireAccess({ capability: "orders.refund" })(c, async () => {
 			passed = true;
 		}).then(() => ({ forbidden, passed }));
 	};
@@ -104,6 +104,64 @@ describe("requireCapability", () => {
 
 	it("403s an absent auth context", async () => {
 		expect(await run(undefined)).toEqual({ forbidden: true, passed: false });
+	});
+
+	const runTenant = (
+		auth: unknown,
+		franchiseOf: () => number | null,
+		portal?: boolean,
+	) => {
+		let forbidden = false;
+		let passed = false;
+		const c = {
+			get: () => auth,
+			json: (_b: unknown, _s: 403) => {
+				forbidden = true;
+				return {} as Response;
+			},
+		} as never;
+		return requireAccess({ franchiseOf, portal })(c, async () => {
+			passed = true;
+		}).then(() => ({ forbidden, passed }));
+	};
+
+	it("passes a caller who belongs to the resource's franchise", async () => {
+		expect(await runTenant({ franchiseIds: [1, 2] }, () => 2)).toEqual({
+			forbidden: false,
+			passed: true,
+		});
+	});
+
+	it("403s a caller who does not", async () => {
+		expect(await runTenant({ franchiseIds: [1] }, () => 2)).toEqual({
+			forbidden: true,
+			passed: false,
+		});
+	});
+
+	it("403s when the franchise cannot be resolved — fails closed", async () => {
+		expect(await runTenant({ franchiseIds: [1] }, () => null)).toEqual({
+			forbidden: true,
+			passed: false,
+		});
+	});
+
+	it("holds device tokens to the tenant check even though they skip capabilities", async () => {
+		expect(await runTenant({ type: "device", franchiseIds: [1] }, () => 2)).toEqual({
+			forbidden: true,
+			passed: false,
+		});
+	});
+
+	it("403s a portal role unless the route opts in", async () => {
+		expect(await runTenant({ franchiseIds: [], portalRole: "admin" }, () => 2)).toEqual({
+			forbidden: true,
+			passed: false,
+		});
+		expect(await runTenant({ franchiseIds: [], portalRole: "admin" }, () => 2, true)).toEqual({
+			forbidden: false,
+			passed: true,
+		});
 	});
 });
 

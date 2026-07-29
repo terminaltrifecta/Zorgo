@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { requireCapabilityExpress, verifyGatewayAuth } from "./gatewayAuth";
+import { requireAccessExpress, verifyGatewayAuth } from "./gatewayAuth";
 import type { AuthContext } from "../universal/capabilities";
 
 const SECRET = "test-gateway-secret";
@@ -49,7 +49,7 @@ describe("verifyGatewayAuth", () => {
 	});
 });
 
-describe("requireCapabilityExpress", () => {
+describe("requireAccessExpress", () => {
 	function run(auth: AuthContext | undefined) {
 		const calls: { next: number; status?: number; body?: unknown } = { next: 0 };
 		const res = {
@@ -63,7 +63,7 @@ describe("requireCapabilityExpress", () => {
 				};
 			},
 		};
-		requireCapabilityExpress("orders.refund")({ auth }, res, () => {
+		requireAccessExpress({ capability: "orders.refund" })({ auth }, res, () => {
 			calls.next += 1;
 		});
 		return calls;

@@ -9,7 +9,7 @@
 
 import { Hono } from "hono";
 import { CAPABILITIES, can, type Capability } from "@zorgo";
-import { requireCapability, type AppEnv } from "../middleware/auth";
+import { requireAccess, type AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
@@ -40,7 +40,7 @@ const PROBES: Record<string, Capability> = {
 };
 
 for (const [path, capability] of Object.entries(PROBES)) {
-	app.get(`/${path}`, requireCapability(capability), (c) =>
+	app.get(`/${path}`, requireAccess({ capability }), (c) =>
 		c.json({ data: { capability, allowed: true } }),
 	);
 }

@@ -3,23 +3,20 @@ import { fetchFranchise } from "../../lib/locations";
 import { fetchLogo } from "../../lib/logo";
 import { fetchMenu } from "../../lib/menu";
 import { fetchStyles } from "../../lib/styles";
-import type { AppContext, AppEnv } from "../middleware/auth";
+import { requireAccess, type AppContext, type AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
-function authorizedFranchiseId(c: AppContext): number | null {
+const franchiseParam = (c: AppContext) => {
     const franchiseId = Number(c.req.param("franchiseId"));
-    if (!Number.isInteger(franchiseId)) return null;
-    if (!c.get("auth")?.franchiseIds.includes(franchiseId)) return null;
-    return franchiseId;
-}
+    return Number.isInteger(franchiseId) ? franchiseId : null;
+};
+
+app.use("/:route/:franchiseId", requireAccess<AppContext>({ franchiseOf: franchiseParam }));
 
 // logo route
 app.get("/logo/:franchiseId", async (c) => {
-    const franchiseId = authorizedFranchiseId(c);
-    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
-
-    const logo = await fetchLogo(franchiseId);
+    const logo = await fetchLogo(Number(c.req.param("franchiseId")));
     if (!logo) return c.json({ error: "Logo not found" }, 404);
 
     return c.body(await logo.blob.arrayBuffer(), 200, { "Content-Type": logo.contentType });
@@ -27,28 +24,19 @@ app.get("/logo/:franchiseId", async (c) => {
 
 // menu route
 app.get("/menu/:franchiseId", async (c) => {
-    const franchiseId = authorizedFranchiseId(c);
-    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
-
-    const menu = await fetchMenu(franchiseId);
+    const menu = await fetchMenu(Number(c.req.param("franchiseId")));
     return c.json({ data: menu });
 });
 
 // styles route
 app.get("/styles/:franchiseId", async (c) => {
-    const franchiseId = authorizedFranchiseId(c);
-    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
-
-    const styles = await fetchStyles(franchiseId);
+    const styles = await fetchStyles(Number(c.req.param("franchiseId")));
     return c.json({ data: styles });
 });
 
 // franchise route (name, site_url, etc. — feeds the site's JSON-LD)
 app.get("/franchise/:franchiseId", async (c) => {
-    const franchiseId = authorizedFranchiseId(c);
-    if (franchiseId === null) return c.json({ error: "Not authorized for this franchise" }, 403);
-
-    const franchise = await fetchFranchise(franchiseId);
+    const franchise = await fetchFranchise(Number(c.req.param("franchiseId")));
     return c.json({ data: franchise });
 });
 

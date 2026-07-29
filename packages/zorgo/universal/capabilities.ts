@@ -263,30 +263,55 @@ export function can(
 }
 
 /**
- * Capability guard for hono routes in any backend service, run after the auth
- * middleware has set `auth`. Typed structurally so this package stays free of
- * a hono dependency.
+ * Authorization guard for hono routes in any backend service, run after the
+ * auth middleware has set `auth`. Typed structurally so this package stays free
+ * of a hono dependency.
  *
- *   app.post("/refund", requireCapability("orders.refund"), handler);
+ *   app.post("/refund", requireAccess({ capability: "orders.refund" }), handler);
+ *   app.use("/:franchiseId/*", requireAccess({ franchiseOf: fromParam }), handler);
  *
- * Device tokens carry no role, so they would fail every check. They predate
- * capabilities and are already scoped by `locationIds`, so they pass through —
- * guarding a shared endpoint must not 403 every POS and kiosk in the field.
+ * The two halves are separate jobs and either may be omitted. `franchiseOf` is
+ * the tenant check — does the caller belong to the franchise this request is
+ * about — and it must derive the franchise from the *resource*, never from
+ * client input (OWASP API1:2023 BOLA); returning null is a 403, so it fails
+ * closed when the resource cannot be resolved. `capability` is the role check.
+ *
+ * `portal` opts a route into portal roles satisfying the tenant check. Zorgo
+ * staff are cross-franchise by design, but the allowance is per route rather
+ * than global, so converting a route to this guard cannot silently widen it.
+ *
+ * Device tokens carry no role, so they would fail every capability check. They
+ * predate capabilities and are already scoped by `locationIds`, so they skip
+ * that half — guarding a shared endpoint must not 403 every POS and kiosk in
+ * the field. They do carry `franchiseIds`, so the tenant half still applies.
  */
-export function requireCapability(capability: Capability) {
-	return async (
-		c: {
-			get(key: "auth"): GuardContext | undefined;
-			json(body: unknown, status: 403): Response;
-		},
-		next: () => Promise<void>,
-	) => {
+export function requireAccess<C extends GuardRequest = GuardRequest>(options: {
+	capability?: Capability;
+	franchiseOf?: (c: C) => number | null | Promise<number | null>;
+	portal?: boolean;
+}) {
+	return async (c: C, next: () => Promise<void>) => {
 		const auth = c.get("auth");
-		if (auth?.type === "device") return next();
-		if (!can(auth, capability)) return c.json({ error: "Forbidden" }, 403);
+
+		if (options.franchiseOf) {
+			const franchiseId = await options.franchiseOf(c);
+			const belongs =
+				franchiseId != null && (auth?.franchiseIds?.includes(franchiseId) ?? false);
+			if (!belongs && !(options.portal && auth?.portalRole))
+				return c.json({ error: "Forbidden" }, 403);
+		}
+
+		if (options.capability && auth?.type !== "device" && !can(auth, options.capability))
+			return c.json({ error: "Forbidden" }, 403);
+
 		return next();
 	};
 }
 
 type GuardContext = Pick<AuthContext, "ztechRole" | "portalRole" | "overrides"> &
-	Partial<Pick<AuthContext, "type">>;
+	Partial<Pick<AuthContext, "type" | "franchiseIds">>;
+
+type GuardRequest = {
+	get(key: "auth"): GuardContext | undefined;
+	json(body: unknown, status: 403): Response;
+};

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
 	authContextSchema,
-	requireCapability,
+	requireAccess,
 	type AuthContext,
 	type Capability,
 } from "../universal/capabilities";
@@ -33,20 +33,32 @@ export function verifyGatewayAuth(
 }
 
 /**
- * Express binding for `requireCapability`, which is typed structurally so hono
- * and express can share one guard rather than each service growing its own.
- * Typed structurally here too — this package does not depend on express.
+ * Express binding for `requireAccess`, which is typed structurally so hono and
+ * express can share one guard rather than each service growing its own. Typed
+ * structurally here too — this package does not depend on express.
  *
- *   router.post("/:id/respond", requireCapabilityExpress("orders.refund"), handler);
+ *   router.get("/", requireAccessExpress({ franchiseOf: (req) => Number(req.query.franchiseId) }), handler);
+ *
+ * `franchiseOf` receives express's request rather than the adapter, so a route
+ * reads its franchise the way express routes read everything else.
  */
-export function requireCapabilityExpress(capability: Capability) {
-	const guard = requireCapability(capability);
-
+export function requireAccessExpress<Req extends { auth?: AuthContext }>(options: {
+	capability?: Capability;
+	franchiseOf?: (req: Req) => number | null | Promise<number | null>;
+	portal?: boolean;
+}) {
 	return (
-		req: { auth?: AuthContext },
+		req: Req,
 		res: { status(code: 403): { json(body: unknown): unknown } },
 		next: () => void,
 	) => {
+		const { franchiseOf } = options;
+		const guard = requireAccess({
+			capability: options.capability,
+			portal: options.portal,
+			...(franchiseOf && { franchiseOf: () => franchiseOf(req) }),
+		});
+
 		void guard(
 			{
 				get: () => req.auth,

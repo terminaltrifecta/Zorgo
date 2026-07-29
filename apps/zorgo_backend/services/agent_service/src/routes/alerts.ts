@@ -2,14 +2,25 @@ import { Router, type Request } from "express";
 import { AlertResponsePathSchema } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
+import { requireAccessExpress } from "@zorgo/backend/gatewayAuth";
 import { skills } from "../engine/registry";
 import { executeAction } from "../engine/actionExecutor";
 
 const router = Router();
 
-/** Alerts carry a franchise; reading or acting on one requires belonging to it. */
+/**
+ * Alerts carry a franchise; reading or acting on one requires belonging to it.
+ * respond/dismiss still check by hand because their franchise comes from the
+ * alert row they already fetch — routing that through requireAccessExpress
+ * would fetch it twice. They convert with the other resource-lookup routes.
+ */
 const inFranchise = (req: Request, franchiseId: number) =>
 	req.auth?.franchiseIds.includes(franchiseId) ?? false;
+
+const franchiseFromQuery = (req: Request) => {
+	const franchiseId = Number(req.query.franchiseId);
+	return Number.isInteger(franchiseId) ? franchiseId : null;
+};
 
 router.get("/registry", (req, res) => {
 	const registry = Array.from(skills.values()).map((skill) => ({
@@ -21,18 +32,8 @@ router.get("/registry", (req, res) => {
 	res.json(registry);
 });
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requireAccessExpress({ franchiseOf: franchiseFromQuery }), async (req, res) => {
 	const franchiseId = Number(req.query.franchiseId);
-
-	if (!franchiseId || isNaN(franchiseId)) {
-		res.status(400).json({ error: "franchiseId query param is required" });
-		return;
-	}
-
-	if (!inFranchise(req, franchiseId)) {
-		res.status(403).json({ error: "Forbidden" });
-		return;
-	}
 
 	const locationId = req.query.locationId
 		? Number(req.query.locationId)
