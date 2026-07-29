@@ -190,6 +190,27 @@ begin
 	perform set_config('request.jwt.claims', '', true);
 end $$;
 
+-- 20260729000200's trigger, which replaces the on delete cascade the reshape
+-- dropped. Runs after the policy assertions because it destroys their fixtures.
+insert into auth.users (id, email) values
+	('00000000-0000-4000-8000-000000000005', 'multi-a@test.invalid');
+
+insert into public.permissions (user_id, franchise_id, role, location_ids) values
+	('00000000-0000-4000-8000-000000000005', 9001, 'manager', array[9101, 9102]);
+
+delete from public.locations where location_id = 9101;
+
+insert into tb values
+	('deleting a location deletes the single-scope row',
+		(select count(*)::text from public.permissions
+			where user_id = '00000000-0000-4000-8000-000000000002'), '0'),
+	('deleting a location prunes the multi-scope row',
+		(select coalesce(location_ids::text, 'null') from public.permissions
+			where user_id = '00000000-0000-4000-8000-000000000005'), '{9102}'),
+	('deleting a location leaves full-franchise rows alone',
+		(select coalesce(location_ids::text, 'null') from public.permissions
+			where user_id = '00000000-0000-4000-8000-000000000001'), 'null');
+
 select name, got, want, got = want as pass from tb order by pass, name;
 
 rollback;
