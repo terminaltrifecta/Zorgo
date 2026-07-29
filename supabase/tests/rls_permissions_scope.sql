@@ -198,6 +198,11 @@ insert into auth.users (id, email) values
 insert into public.permissions (user_id, franchise_id, role, location_ids) values
 	('00000000-0000-4000-8000-000000000005', 9001, 'manager', array[9101, 9102]);
 
+-- devices.location_id is NOT NULL while its foreign key is on delete set null,
+-- so a location with devices attached cannot be deleted at all — unrelated to
+-- the reshape, and recorded in the audit rather than worked around here.
+delete from public.devices where location_id = 9101;
+
 delete from public.locations where location_id = 9101;
 
 insert into tb values

@@ -67,7 +67,6 @@ import { deviceRoutes, managementRoutes } from "./routes/device-auth";
 import eventsRoute from "./routes/events";
 import devicesRoute from "./routes/devices";
 import deviceHealthRoute from "./routes/device-health";
-import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
 import customersRoute from "./routes/customers";
@@ -122,7 +121,6 @@ app.route("/simultaneous-suggestions-and-component-edits", simultaneousRecommend
 app.route("/item-image", itemImageRoute);
 app.route("/pos-payment-failures", posPaymentFailuresRoute);
 app.route("/customers", customersRoute);
-app.route("/diagnostics", diagnosticsRoute);
 app.route("/distance-matrix", distanceMatrixRoute);
 app.route("/get-monthly-report", getMonthlyReportRoute);
 app.route("/franchise-info", franchiseInfoRoute);

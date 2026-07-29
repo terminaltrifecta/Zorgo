@@ -1,10 +1,10 @@
--- The merge-gated half of sequence step 4. Safe on the catering-v2 branch
--- database — nothing serves it — but it must not reach production until
--- main_service/src/routes/diagnostics.ts is deleted: line 99 still does
--- `.select("location_id")` against this table and PostgREST 500s on a dropped
--- column. Pull this file back out of migrations/ before the merge if that
--- deletion has not landed. It goes in with C2's archived
--- 20260727_drop_diagnostics.sql — same gate, same unit of work.
+-- The second half of sequence step 4. This was merge-gated on
+-- main_service/src/routes/diagnostics.ts, whose line 99 did
+-- `.select("location_id")` against this table — PostgREST 500s on a dropped
+-- column. That route is deleted on this branch, so the gate is gone and this
+-- migration merges with the rest. 20260729000300_drop_diagnostics.sql, which
+-- drops the tables the same route read, came out of the archive for the same
+-- reason.
 --
 -- Everything else already moved to location_ids in
 -- 20260728230000_permissions_per_franchise.sql, which drops the three objects
