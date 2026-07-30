@@ -3,6 +3,7 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { getPool } from "../../lib/db";
 import { MonthlyReportReturnSchema } from "@zorgo/universal";
+import { canReachLocation } from "../../lib/locations";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -15,6 +16,10 @@ const QuerySchema = z.object({
 
 app.get("/", zValidator("query", QuerySchema), async (c) => {
 	const { locationId, startDate, endDate } = c.req.valid("query");
+
+	if (!(await canReachLocation(locationId, c.get("auth"))))
+		return c.json({ error: "Forbidden" }, 403);
+
 	const pool = getPool();
 
 	const { rows } = await pool.query<{

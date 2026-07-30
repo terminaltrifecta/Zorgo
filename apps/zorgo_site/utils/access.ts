@@ -1,7 +1,7 @@
 import {
 	CAPABILITIES,
-	can,
-	type Capability,
+	canPage,
+	type PageCapability,
 	type ResolvedAccess,
 } from "@zorgo/universal/capabilities";
 
@@ -17,10 +17,10 @@ export const PAGE_ROUTES = CAPABILITIES.filter((c) =>
  * auth, the public catering confirmation). Page ids are the route's first
  * segment, so adding a page to CAPABILITIES is the whole wiring.
  */
-export function pageCapability(pathname: string): Capability | null {
+export function pageCapability(pathname: string): PageCapability | null {
 	const capability = `${PAGE_PREFIX}${pathname.split("/")[1] ?? ""}`;
 	return (CAPABILITIES as readonly string[]).includes(capability)
-		? (capability as Capability)
+		? (capability as PageCapability)
 		: null;
 }
 
@@ -31,7 +31,7 @@ export function pageCapability(pathname: string): Capability | null {
  * back to onboarding is a loop for anyone already there.
  */
 export function firstAllowedPage(
-	access: Pick<ResolvedAccess, "ztechRole" | "portalRole" | "overrides">,
+	access: Pick<ResolvedAccess, "portalRole" | "franchises">,
 ): string | null {
-	return PAGE_ROUTES.find((r) => can(access, pageCapability(r)!)) ?? null;
+	return PAGE_ROUTES.find((r) => canPage(access, pageCapability(r)!)) ?? null;
 }

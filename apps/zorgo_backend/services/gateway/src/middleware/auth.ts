@@ -1,6 +1,6 @@
 import { jwtVerify } from "jose";
 import type { MiddlewareHandler } from "hono";
-import type { AuthContext, CapabilityOverrides, FranchiseRole } from "@zorgo/universal";
+import type { AuthContext } from "@zorgo/universal";
 import { log, event } from "../logger";
 
 function getJwtSecret() {
@@ -36,8 +36,6 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 				locationIds: payload.location_ids as number[],
 				userId: payload.user_id as string,
 				portalRole: (payload.portal_role as "admin" | "rep" | null) ?? null,
-				ztechRole: (payload.ztech_role as FranchiseRole | null) ?? undefined,
-				overrides: (payload.overrides as CapabilityOverrides | null) ?? undefined,
 				franchises: (payload.franchises as AuthContext["franchises"]) ?? undefined
 			};
 		}

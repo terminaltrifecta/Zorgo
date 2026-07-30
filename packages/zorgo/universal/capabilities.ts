@@ -165,18 +165,14 @@ export interface FranchiseAccess {
  * Everything the gateway needs to mint a dashboard token, reduced from a user's
  * permission rows.
  *
- * `franchises` is the target model — a role per franchise, so an owner at A and
- * staff at B is expressible. It is authoritative for the capabilities on
- * `MAP_AUTHORITATIVE` and only where a franchise is named; everything else still
- * reads the flat `ztechRole`/`overrides` below, which collapse every franchise
- * to one role. Sequence step 6 empties the flat side one capability at a time;
- * step 7 deletes it. See docs/authorization-audit.md §6.
+ * `franchises` is the only role model — a role per franchise, so an owner at A
+ * and staff at B is expressible and is answered as two different people. Keyed
+ * by string because JSON writes it that way; a numeric index reads the same
+ * entry either side of the wire.
  */
 export interface ResolvedAccess {
-	franchises: Record<number, FranchiseAccess>;
-	ztechRole?: FranchiseRole;
+	franchises: Record<string, FranchiseAccess>;
 	portalRole?: PortalRole;
-	overrides?: CapabilityOverrides;
 	franchiseIds: number[];
 	locationIds: number[];
 	fullAccessFranchiseIds: number[];
@@ -203,9 +199,6 @@ export function reducePermissions(rows: PermissionRow[]): ResolvedAccess {
 			...(row.overrides && { overrides: row.overrides }),
 		};
 
-		// Flat shape, still authoritative. Last row wins, as it always has.
-		access.ztechRole = row.role;
-		if (row.overrides) access.overrides = row.overrides;
 		access.franchiseIds.push(row.franchise_id);
 		if (row.location_ids?.length) access.locationIds.push(...row.location_ids);
 		else access.fullAccessFranchiseIds.push(row.franchise_id);
@@ -224,9 +217,8 @@ const overridesSchema = z.object({
 /**
  * The auth context the gateway forwards to backend services. Single source of
  * truth — services parse the forwarded header with this schema and every app
- * infers `AuthContext` from it. `ztechRole` is the franchise role used for
- * capability checks; it is deliberately separate from the JWT `role` claim,
- * which Supabase uses to mark the user as authenticated.
+ * infers `AuthContext` from it. The JWT `role` claim is Supabase's own and means
+ * only "authenticated"; the roles that decide anything are in `franchises`.
  */
 export const authContextSchema = z.object({
 	type: z.enum(["device", "site", "dashboard"]),
@@ -236,12 +228,10 @@ export const authContextSchema = z.object({
 	deviceId: z.number().optional(),
 	platform: z.string().optional(),
 	portalRole: z.enum(["admin", "rep"]).nullish(),
-	ztechRole: z.enum(FRANCHISE_ROLES).nullish(),
-	overrides: overridesSchema.nullish(),
-	// The per-franchise roles `can()` reads for a flipped capability. Keys are
-	// franchise ids; JSON writes them as strings and JS coerces on lookup, so
-	// `franchises[franchiseId]` reads the same either side of the wire. Optional
-	// because device and site tokens carry no roles at all.
+	// Every franchise role the caller holds. Keys are franchise ids; JSON writes
+	// them as strings and JS coerces on lookup, so `franchises[franchiseId]`
+	// reads the same either side of the wire. Optional because device and site
+	// tokens carry no roles at all.
 	franchises: z
 		.record(
 			z.string(),
@@ -257,53 +247,60 @@ export const authContextSchema = z.object({
 export type AuthContext = z.infer<typeof authContextSchema>;
 
 /**
- * Capabilities answered from the per-franchise `franchises` map rather than the
- * flat `ztechRole`. Sequence step 6 moves ids onto this list one at a time, most
- * dangerous first, so each flip is revertible by deleting a line. When the list
- * covers every capability the flat role can be deleted (step 7).
- *
- * A flip only bites where a franchise is actually known — see `can()`.
+ * Page ids gate a route; every other id gates an action. The split is the whole
+ * shape of the system: an action always happens *at* a franchise and is answered
+ * by that franchise's role, while a page gate runs in middleware before any
+ * franchise is selected and so asks the coarser question below.
  */
-export const MAP_AUTHORITATIVE: ReadonlySet<Capability> = new Set<Capability>([
-	"orders.refund",
-	"catering.confirm",
-]);
+export type PageCapability = Extract<Capability, `${string}.page.${string}`>;
+export type ActionCapability = Exclude<Capability, PageCapability>;
+
+/** Whatever carries the caller's roles — an AuthContext on the backend, a ResolvedAccess in zorgo_site. */
+type CanContext =
+	| { portalRole?: PortalRole | null; franchises?: Record<string, FranchiseAccess> }
+	| undefined;
 
 /**
- * The check every surface calls, on whatever carries the user's roles — the
- * request's AuthContext on the backend, ResolvedAccess in zorgo_site. Unions
- * the franchise and portal scopes; no roles ⇒ always false, so a freshly
- * logged-in user with no permission rows can do nothing.
+ * Can this caller take this action at this franchise. The franchise is required
+ * and answers the question alone, so an owner at A who is staff at B is refused
+ * at B:
  *
- *   if (can(auth, "orders.refund")) renderRefundButton();
  *   if (can(auth, "orders.refund", order.franchise_id)) processRefund();
  *
- * `franchiseId` is what makes a flipped capability per-franchise: given one, a
- * flipped id is answered by that franchise's own role, so an owner at A who is
- * staff at B is refused at B. Omit it — page gates in the dashboard have no
- * franchise to pass — and the flat role answers as it always has. A caller with
- * no entry for the franchise is denied: the map is the whole grant, so a missing
- * entry is an absent one, not an unknown one.
+ * Null is accepted, for a resource whose franchise could not be resolved, and
+ * denies — as does a franchise absent from the map, since a missing entry is an
+ * absent grant rather than an unknown one. Portal roles union in on top: Zorgo
+ * staff are cross-franchise by design.
  */
 export function can(
-	ctx:
-		| Pick<AuthContext, "ztechRole" | "portalRole" | "overrides">
-		| ResolvedAccess
-		| undefined,
-	capability: Capability,
-	franchiseId?: number | null,
+	ctx: CanContext,
+	capability: ActionCapability,
+	franchiseId: number | null,
 ): boolean {
 	if (!ctx) return false;
 
-	const franchises = "franchises" in ctx ? ctx.franchises : undefined;
-	if (franchiseId != null && franchises && MAP_AUTHORITATIVE.has(capability)) {
-		const grant = franchises[franchiseId];
-		if (grant && resolveCapabilities(grant.role, grant.overrides).has(capability)) return true;
-	} else if (resolveCapabilities(ctx.ztechRole, ctx.overrides).has(capability)) {
-		return true;
-	}
+	const grant = franchiseId == null ? undefined : ctx.franchises?.[franchiseId];
+	if (grant && resolveCapabilities(grant.role, grant.overrides).has(capability)) return true;
 
 	return resolveCapabilities(ctx.portalRole).has(capability);
+}
+
+/**
+ * May this caller open this page anywhere. Middleware runs before a franchise is
+ * selected, so a page gate is the union over every franchise the caller holds —
+ * holding the page at one of them is enough to reach the screen, and the
+ * per-franchise question is asked inside the page, where the selection exists.
+ *
+ * That is the honest bound: this gate keeps someone off a screen that would be
+ * empty for them, and the endpoints the screen calls carry the real check.
+ */
+export function canPage(ctx: CanContext, page: PageCapability): boolean {
+	if (!ctx) return false;
+	if (resolveCapabilities(ctx.portalRole).has(page)) return true;
+
+	return Object.values(ctx.franchises ?? {}).some((f) =>
+		resolveCapabilities(f.role, f.overrides).has(page),
+	);
 }
 
 /**
@@ -333,14 +330,15 @@ export function hasAccess(
  * auth middleware has set `auth`. Typed structurally so this package stays free
  * of a hono dependency.
  *
- *   app.post("/refund", requireAccess({ capability: "orders.refund" }), handler);
+ *   app.post("/refund", requireAccess({ capability: "orders.refund", franchiseOf: fromOrder }), handler);
  *   app.use("/:franchiseId/*", requireAccess({ franchiseOf: fromParam }), handler);
  *
- * The two halves are separate jobs and either may be omitted. `franchiseOf` is
- * the tenant check — does the caller belong to the franchise this request is
- * about — and it must derive the franchise from the *resource*, never from
- * client input (OWASP API1:2023 BOLA); returning null is a 403, so it fails
- * closed when the resource cannot be resolved. `capability` is the role check.
+ * `franchiseOf` is the tenant check — does the caller belong to the franchise
+ * this request is about — and it must derive the franchise from the *resource*,
+ * never from client input (OWASP API1:2023 BOLA); returning null is a 403, so it
+ * fails closed when the resource cannot be resolved. It is required, because
+ * `capability` is answered by the franchise and a route that cannot name one has
+ * no question to ask.
  *
  * `portal` opts a route into portal roles satisfying the tenant check. Zorgo
  * staff are cross-franchise by design, but the allowance is per route rather
@@ -352,18 +350,18 @@ export function hasAccess(
  * the field. They do carry `franchiseIds`, so the tenant half still applies.
  */
 export function requireAccess<C extends GuardRequest = GuardRequest>(options: {
-	capability?: Capability;
-	franchiseOf?: (c: C) => number | null | Promise<number | null>;
+	capability?: ActionCapability;
+	franchiseOf: (c: C) => number | null | Promise<number | null>;
 	portal?: boolean;
 }) {
 	return async (c: C, next: () => Promise<void>) => {
 		const auth = c.get("auth");
 
-		// Resolved once and handed to the capability check: a route that names its
-		// franchise gets per-franchise answers for flipped capabilities for free.
-		const franchiseId = options.franchiseOf ? await options.franchiseOf(c) : null;
+		// Resolved once and handed to both halves: the tenant check asks whether the
+		// caller reaches this franchise, the capability check what they may do there.
+		const franchiseId = await options.franchiseOf(c);
 
-		if (options.franchiseOf && !hasAccess(auth, { franchiseId, portal: options.portal }))
+		if (!hasAccess(auth, { franchiseId, portal: options.portal }))
 			return c.json({ error: "Forbidden" }, 403);
 
 		if (
@@ -377,8 +375,8 @@ export function requireAccess<C extends GuardRequest = GuardRequest>(options: {
 	};
 }
 
-type GuardContext = Pick<AuthContext, "ztechRole" | "portalRole" | "overrides"> &
-	Partial<Pick<AuthContext, "type" | "franchiseIds" | "locationIds">>;
+type GuardContext = Pick<AuthContext, "portalRole"> &
+	Partial<Pick<AuthContext, "type" | "franchiseIds" | "locationIds" | "franchises">>;
 
 type GuardRequest = {
 	get(key: "auth"): GuardContext | undefined;

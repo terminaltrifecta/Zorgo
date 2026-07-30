@@ -11,7 +11,7 @@ const AUTH: AuthContext = {
 	userId: "user-1",
 	franchiseIds: [1, 2],
 	locationIds: [10],
-	ztechRole: "owner",
+	franchises: { 1: { role: "owner" }, 2: { role: "staff" } },
 };
 
 function sign(auth: unknown, secret = SECRET) {
@@ -53,8 +53,7 @@ describe("verifyGatewayAuth", () => {
 	// no other option. can() indexes it with a number, so the round-trip is the
 	// thing that has to hold, not the key type at either end.
 	it("carries the per-franchise map across the wire, numeric lookup intact", () => {
-		const withMap = { ...AUTH, franchises: { 1: { role: "owner" as const }, 2: { role: "staff" as const } } };
-		const { ctx, sig } = sign(withMap);
+		const { ctx, sig } = sign(AUTH);
 
 		const parsed = verifyGatewayAuth(ctx, sig, SECRET);
 		expect(parsed?.franchises?.[1]).toEqual({ role: "owner" });
@@ -69,7 +68,9 @@ describe("verifyGatewayAuth", () => {
 });
 
 describe("requireAccessExpress", () => {
-	function run(auth: AuthContext | undefined) {
+	// franchise 1, where AUTH is owner. Franchise 2 is the same token at a
+	// franchise it only staffs, which is the case the express twin must not lose.
+	async function run(auth: AuthContext | undefined, franchiseId = 1) {
 		const calls: { next: number; status?: number; body?: unknown } = { next: 0 };
 		const res = {
 			status(code: 403) {
@@ -82,22 +83,25 @@ describe("requireAccessExpress", () => {
 				};
 			},
 		};
-		requireAccessExpress({ capability: "orders.refund" })({ auth }, res, () => {
-			calls.next += 1;
-		});
+		await requireAccessExpress({ capability: "orders.refund", franchiseOf: () => franchiseId })(
+			{ auth },
+			res,
+			() => {
+				calls.next += 1;
+			},
+		);
 		return calls;
 	}
 
-	it("calls next when the role holds the capability", () => {
-		expect(run(AUTH)).toEqual({ next: 1 });
+	it("calls next when the role holds the capability", async () => {
+		expect(await run(AUTH)).toEqual({ next: 1 });
 	});
 
-	it("403s when it does not", () => {
-		const calls = run({ ...AUTH, ztechRole: "staff" });
-		expect(calls).toEqual({ next: 0, status: 403, body: { error: "Forbidden" } });
+	it("403s when it does not", async () => {
+		expect(await run(AUTH, 2)).toEqual({ next: 0, status: 403, body: { error: "Forbidden" } });
 	});
 
-	it("403s when there is no auth context", () => {
-		expect(run(undefined).status).toBe(403);
+	it("403s when there is no auth context", async () => {
+		expect((await run(undefined)).status).toBe(403);
 	});
 });

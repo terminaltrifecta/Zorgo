@@ -4,11 +4,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	can,
+	canPage,
+	CAPABILITIES,
 	hasAccess,
-	MAP_AUTHORITATIVE,
 	reducePermissions,
 	requireAccess,
 	resolveCapabilities,
+	type ActionCapability,
 	type PermissionRow,
 } from "./capabilities";
 
@@ -60,69 +62,68 @@ describe("resolveCapabilities", () => {
 	});
 });
 
+// owner at 1, staff at 2 — one user who must be answered as two different
+// people. Every test below is some version of that.
+const mixed = {
+	portalRole: undefined,
+	franchises: { 1: { role: "owner" as const }, 2: { role: "staff" as const } },
+};
+
 describe("can", () => {
-	it("unions the franchise and portal scopes", () => {
-		const ctx = { ztechRole: "staff" as const, portalRole: "rep" as const, overrides: undefined };
-		expect(can(ctx, "orders.view")).toBe(true); // from staff
-		expect(can(ctx, "portal.page.sales")).toBe(true); // from rep
-		expect(can(ctx, "menu.edit")).toBe(false);
-	});
-
-	it("logged in but no roles ⇒ nothing is allowed", () => {
-		expect(can(undefined, "orders.view")).toBe(false);
-		expect(can({ ztechRole: null, portalRole: null, overrides: null }, "orders.view")).toBe(false);
-	});
-
-	it("overrides apply to the franchise scope only", () => {
-		const ctx = { ztechRole: undefined, portalRole: "rep" as const, overrides: { grant: ["menu.edit" as const] } };
-		expect(can(ctx, "menu.edit")).toBe(false);
-	});
-});
-
-// Sequence step 6. `orders.refund` is on MAP_AUTHORITATIVE; `orders.view` is not.
-// The pair is the point — the same context must answer differently for the two,
-// or the flip list is not actually being consulted.
-describe("can — per-franchise flip", () => {
-	// owner at 1, staff at 2. The flat role is staff: whichever row came last.
-	const mixed = {
-		ztechRole: "staff" as const,
-		portalRole: undefined,
-		overrides: undefined,
-		franchises: { 1: { role: "owner" as const }, 2: { role: "staff" as const } },
-	};
-
-	it("answers a flipped capability from the named franchise, not the flat role", () => {
+	it("answers from the named franchise's role, not from any other", () => {
 		expect(can(mixed, "orders.refund", 1)).toBe(true); // owner at 1
 		expect(can(mixed, "orders.refund", 2)).toBe(false); // staff at 2
+		expect(can(mixed, "menu.edit", 1)).toBe(true);
+		expect(can(mixed, "menu.edit", 2)).toBe(false);
 	});
 
-	it("leaves an unflipped capability on the flat role even when a franchise is named", () => {
-		expect(can(mixed, "menu.edit", 1)).toBe(false); // owner at 1, but not flipped yet
-		expect(can(mixed, "menu.edit")).toBe(false);
-	});
-
-	it("falls back to the flat role when no franchise is named — dashboard page gates", () => {
-		expect(can(mixed, "orders.refund")).toBe(false); // staff, as before the flip
-	});
-
-	it("denies a franchise absent from the map — a missing grant is not an unknown one", () => {
+	// The hole this closed: the franchise used to be optional and omitting it fell
+	// back to a flat role that collapsed every franchise, so a caller who simply
+	// forgot the argument got the union of every privilege they held anywhere.
+	it("denies when the franchise is unknown or unheld — a missing grant is not an unknown one", () => {
+		expect(can(mixed, "orders.refund", null)).toBe(false);
 		expect(can(mixed, "orders.refund", 3)).toBe(false);
 	});
 
-	it("falls back to the flat role for a context carrying no map at all", () => {
-		const flatOnly = { ztechRole: "manager" as const, portalRole: undefined, overrides: undefined };
-		expect(can(flatOnly, "orders.refund", 1)).toBe(true);
+	it("logged in but no roles ⇒ nothing is allowed", () => {
+		expect(can(undefined, "orders.view", 1)).toBe(false);
+		expect(can({ portalRole: null, franchises: {} }, "orders.view", 1)).toBe(false);
 	});
 
-	it("honours per-franchise overrides, and portal roles still union in", () => {
+	it("honours per-franchise overrides, and portal roles union in on top", () => {
 		const revoked = {
-			ztechRole: "owner" as const,
 			portalRole: undefined,
-			overrides: undefined,
 			franchises: { 1: { role: "owner" as const, overrides: { revoke: ["orders.refund" as const] } } },
 		};
 		expect(can(revoked, "orders.refund", 1)).toBe(false);
 		expect(can({ ...revoked, portalRole: "admin" as const }, "orders.refund", 1)).toBe(true);
+	});
+
+	// String keys are what survives JSON; a numeric lookup must find the same row.
+	it("reads the same entry whether the map came from JSON or from memory", () => {
+		const parsed = JSON.parse(JSON.stringify(mixed)) as typeof mixed;
+		expect(can(parsed, "orders.refund", 1)).toBe(true);
+		expect(can(parsed, "orders.refund", 2)).toBe(false);
+	});
+});
+
+describe("canPage", () => {
+	// The deliberate looseness: a page gate runs in middleware, before a franchise
+	// is selected, so holding the page anywhere opens the screen. The per-franchise
+	// question is asked inside the page — and on the endpoints it calls.
+	it("unions over franchises — held at one is enough", () => {
+		expect(canPage(mixed, "ztech.page.menu")).toBe(true); // owner at 1 only
+		expect(canPage({ ...mixed, franchises: { 2: { role: "staff" } } }, "ztech.page.menu")).toBe(false);
+	});
+
+	it("admits portal roles, which hold no franchise at all", () => {
+		expect(canPage({ portalRole: "rep", franchises: {} }, "portal.page.sales")).toBe(true);
+		expect(canPage({ portalRole: "rep", franchises: {} }, "portal.page.settings")).toBe(false);
+	});
+
+	it("no roles ⇒ no pages", () => {
+		expect(canPage(undefined, "ztech.page.orders")).toBe(false);
+		expect(canPage({ franchises: {} }, "ztech.page.orders")).toBe(false);
 	});
 });
 
@@ -170,21 +171,26 @@ describe("requireAccess", () => {
 				return {} as Response;
 			},
 		} as never;
-		return requireAccess({ capability: "orders.refund" })(c, async () => {
+		return requireAccess({ capability: "orders.modify", franchiseOf: () => 1 })(c, async () => {
 			passed = true;
 		}).then(() => ({ forbidden, passed }));
 	};
 
+	const at = (role: string) => ({ franchiseIds: [1], franchises: { 1: { role } } });
+
 	it("403s a role that lacks the capability", async () => {
-		expect(await run({ ztechRole: "staff" })).toEqual({ forbidden: true, passed: false });
+		expect(await run(at("staff"))).toEqual({ forbidden: true, passed: false });
 	});
 
 	it("passes a role that has it", async () => {
-		expect(await run({ ztechRole: "manager" })).toEqual({ forbidden: false, passed: true });
+		expect(await run(at("manager"))).toEqual({ forbidden: false, passed: true });
 	});
 
 	it("lets device tokens through — they predate capabilities", async () => {
-		expect(await run({ type: "device" })).toEqual({ forbidden: false, passed: true });
+		expect(await run({ type: "device", franchiseIds: [1] })).toEqual({
+			forbidden: false,
+			passed: true,
+		});
 	});
 
 	it("403s an absent auth context", async () => {
@@ -238,12 +244,11 @@ describe("requireAccess", () => {
 		});
 	});
 
-	// The flip is only reachable through a route that names both. Without this,
-	// MAP_AUTHORITATIVE is a list nothing consults.
-	it("judges a flipped capability by the franchise franchiseOf resolved", async () => {
+	// The whole model, end to end: one token, one route, two franchises, two
+	// answers. Without this the per-franchise map is a thing nothing consults.
+	it("judges the capability by the franchise franchiseOf resolved", async () => {
 		const mixed = {
 			type: "dashboard",
-			ztechRole: "staff",
 			franchiseIds: [1, 2],
 			franchises: { 1: { role: "owner" }, 2: { role: "staff" } },
 		};
@@ -287,9 +292,7 @@ describe("reducePermissions", () => {
 			row({ franchise_id: 1, role: "manager", location_ids: [10, 11], overrides: { grant: ["menu.edit"] } }),
 			row({ portal_role: "rep" }),
 		]);
-		expect(access.ztechRole).toBe("manager");
 		expect(access.portalRole).toBe("rep");
-		expect(access.overrides).toEqual({ grant: ["menu.edit"] });
 		expect(access.franchiseIds).toEqual([1]);
 		expect(access.locationIds).toEqual([10, 11]);
 		expect(access.fullAccessFranchiseIds).toEqual([]);
@@ -305,19 +308,18 @@ describe("reducePermissions", () => {
 		expect(access.franchises).toEqual({ 2: { role: "owner" } });
 	});
 
-	// The map holds both roles; the flat field holds whichever row came last.
-	// Step 6 is retiring the flat field one capability at a time, so the
-	// collapse below is still what an unflipped capability sees — see
-	// "can — per-franchise flip" for the other half.
-	it("keeps a role per franchise while the flat role collapses them", () => {
-		const access = reducePermissions([
-			row({ franchise_id: 1, role: "owner" }),
-			row({ franchise_id: 2, role: "staff" }),
-		]);
+	// Two rows used to collapse into one flat role, so whichever franchise lost the
+	// collapse got the other's answer. Nothing collapses now, and the read has no
+	// ORDER BY, so the result must not depend on the order rows arrive in either.
+	it("keeps a role per franchise, whichever order the rows arrive in", () => {
+		const rows = [row({ franchise_id: 1, role: "owner" }), row({ franchise_id: 2, role: "staff" })];
+		const access = reducePermissions(rows);
+
 		expect(access.franchises).toEqual({ 1: { role: "owner" }, 2: { role: "staff" } });
-		expect(access.ztechRole).toBe("staff");
 		expect(access.franchiseIds).toEqual([1, 2]);
-		expect(can(access, "menu.edit")).toBe(false); // staff's answer, applied to franchise 1 too
+		expect(can(access, "menu.edit", 1)).toBe(true);
+		expect(can(access, "menu.edit", 2)).toBe(false); // never inherits franchise 1's owner
+		expect(reducePermissions([...rows].reverse()).franchises).toEqual(access.franchises);
 	});
 
 	it("ignores rows carrying neither a franchise role nor a portal role", () => {
@@ -328,19 +330,31 @@ describe("reducePermissions", () => {
 
 	it("no rows ⇒ no roles, no ids, can() denies", () => {
 		const access = reducePermissions([]);
-		expect(access.ztechRole).toBeUndefined();
 		expect(access.portalRole).toBeUndefined();
 		expect(access.franchiseIds).toEqual([]);
-		expect(can(access, "orders.view")).toBe(false);
+		expect(can(access, "orders.view", 1)).toBe(false);
 	});
 });
 
 // A capability can sit in CAPABILITIES, in ROLE_CAPABILITIES and in the /dev probe
 // matrix while guarding no route — `orders.refund` did, and the endpoint accepted
 // anyone. The probe answers "does this role hold this", never "does anything ask".
-// Flipping such an id changes nothing and reads as progress, so the flip list is
-// what this pins. See docs/authorization-audit.md §7.
-describe("MAP_AUTHORITATIVE ids are actually enforced", () => {
+//
+// Every action id below guards nothing today. The list is deliberately explicit:
+// adding a capability without a guard fails this suite until it is either wired
+// up or admitted here, so "defined" never again gets mistaken for "enforced".
+// See docs/authorization-audit.md §7.
+const UNENFORCED: ActionCapability[] = [
+	"orders.view",
+	"orders.modify",
+	"catering.view",
+	"menu.edit",
+	"promotions.edit",
+	"staff.manage",
+	"notifications.manage_self",
+];
+
+describe("action capabilities are actually enforced", () => {
 	// ponytail: grep, not an AST walk. A hit is any mention outside the id lists,
 	// the probe and the tests — an assignment or a string would pass. It catches
 	// "nothing references this at all", which is the failure that happened.
@@ -376,9 +390,21 @@ describe("MAP_AUTHORITATIVE ids are actually enforced", () => {
 		);
 	});
 
-	for (const capability of MAP_AUTHORITATIVE) {
+	const actions = CAPABILITIES.filter(
+		(c): c is ActionCapability => !c.includes(".page."),
+	);
+
+	for (const capability of actions.filter((c) => !UNENFORCED.includes(c))) {
 		it(`${capability} has a non-probe call site`, () => {
 			expect(callSites(capability)).not.toEqual([]);
+		});
+	}
+
+	// The other direction: an id that gets guarded must leave this list, or the
+	// list rots into a permanent excuse.
+	for (const capability of UNENFORCED) {
+		it(`${capability} is still unguarded, as UNENFORCED claims`, () => {
+			expect(callSites(capability)).toEqual([]);
 		});
 	}
 });

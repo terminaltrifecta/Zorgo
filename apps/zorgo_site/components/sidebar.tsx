@@ -32,7 +32,7 @@ import {
     navigateWithLoading,
     useRouteLoadingStore,
 } from "@/stores/RouteLoadingStore";
-import { useCan } from "@/hooks/use-can";
+import { useCanPage } from "@/hooks/use-can";
 import { pageCapability } from "@/utils/access";
 
 interface SidebarProps {
@@ -128,7 +128,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const franchiseId = LocationStore((state) => state.franchiseId);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const navScope = LocationStore((state) => state.navScope);
-    const canAccess = useCan();
+    const canAccess = useCanPage();
     const exitToFranchise = LocationStore((state) => state.exitToFranchise);
     const exitToAccount = LocationStore((state) => state.exitToAccount);
     const visibleMenuItems = menuItems.filter(

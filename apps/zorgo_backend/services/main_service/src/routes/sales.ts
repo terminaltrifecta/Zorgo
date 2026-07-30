@@ -7,6 +7,7 @@ import {
 	H3_RESOLUTION,
 	isBlockStale,
 	REJECT_FILTER_VERSION,
+	hasAccess,
 	type Place,
 	type Lead,
 	type SalesBlock,
@@ -21,6 +22,20 @@ import { enqueueEligibilityResearch } from "../sales/producer";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
+
+// Prospecting is Zorgo's own funnel, not a tenant's — leads, blocks and the
+// Places spend behind /research and /preview. Every handler below checked only
+// that a caller was signed in, so any franchise token reached all of it. Sits on
+// the path so a new sales route inherits it.
+//
+// This is the tenant check, not a capability one: `owner` resolves to `"*"`, so
+// a franchise owner holds `portal.page.sales` and can() cannot tell them apart
+// from Zorgo staff. Only portalRole can.
+app.use("*", async (c, next) => {
+	if (!hasAccess(c.get("auth"), { portal: true }))
+		return c.json({ error: "Forbidden" }, 403);
+	return next();
+});
 
 async function resolveLocationBlocks(idSet: Set<string>) {
 	const all = await fetchAllLocationBlocks();

@@ -301,10 +301,9 @@ authRoutes.post("/dashboard-token", async (c) => {
 			franchise_ids: access.franchiseIds,
 			location_ids: locationIds,
 			portal_role: access.portalRole ?? null,
-			ztech_role: access.ztechRole ?? null,
-			overrides: access.overrides ?? null,
-			// A role per franchise, which ztech_role above cannot express. Flipped
-			// capabilities are answered from this; the rest still read ztech_role.
+			// Every franchise role the user holds, each answered on its own. A token
+			// minted before this claim existed carries no roles and so resolves to no
+			// access — the holder re-mints on their next request.
 			franchises: access.franchises,
 			role: "authenticated",
 		},

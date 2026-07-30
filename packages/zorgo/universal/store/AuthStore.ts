@@ -58,7 +58,7 @@ const AuthStore = create<AuthState>()(
 
 					// Holding a franchise role *is* what healthy means. The requests
 					// table only describes users who don't have one yet.
-					if (access.ztechRole) {
+					if (access.franchiseIds.length > 0) {
 						set({ franchiseStatus: "healthy" });
 						return "healthy";
 					}

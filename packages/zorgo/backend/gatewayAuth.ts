@@ -2,8 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import {
 	authContextSchema,
 	requireAccess,
+	type ActionCapability,
 	type AuthContext,
-	type Capability,
 } from "../universal/capabilities";
 
 /**
@@ -43,8 +43,8 @@ export function verifyGatewayAuth(
  * reads its franchise the way express routes read everything else.
  */
 export function requireAccessExpress<Req extends { auth?: AuthContext }>(options: {
-	capability?: Capability;
-	franchiseOf?: (req: Req) => number | null | Promise<number | null>;
+	capability?: ActionCapability;
+	franchiseOf: (req: Req) => number | null | Promise<number | null>;
 	portal?: boolean;
 }) {
 	return (
@@ -52,14 +52,16 @@ export function requireAccessExpress<Req extends { auth?: AuthContext }>(options
 		res: { status(code: 403): { json(body: unknown): unknown } },
 		next: () => void,
 	) => {
-		const { franchiseOf } = options;
 		const guard = requireAccess({
 			capability: options.capability,
 			portal: options.portal,
-			...(franchiseOf && { franchiseOf: () => franchiseOf(req) }),
+			franchiseOf: () => options.franchiseOf(req),
 		});
 
-		void guard(
+		// Returned, not fired and forgotten: `franchiseOf` may hit the database, so
+		// the guard is always async and a caller that drops this promise cannot see
+		// it reject. Express ignores the return value.
+		return guard(
 			{
 				get: () => req.auth,
 				// express's res.json returns express's Response, not the fetch one
