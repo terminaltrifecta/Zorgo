@@ -11,12 +11,11 @@ import {
 	getSiblingLocations,
 	updateOrder,
 	getLocationsForFranchise,
-	can,
-	hasAccess,
+	authorize,
 } from "@zorgo/universal";
 import { fetchCustomer } from "../../lib/customers";
 import { franchiseOfLocation } from "../../lib/locations";
-import { fetchOrder } from "../../lib/orders";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { paginate } from "../../lib/pagination";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
@@ -56,7 +55,7 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 	// Portal devs/reps have global access — unbounded unless they pin a franchise/location.
 	const isGlobal = auth?.type === "dashboard" && auth.portalRole != null;
 
-	if (franchiseId != null && !hasAccess(auth, { franchiseId, portal: true })) {
+	if (franchiseId != null && !authorize(auth, { franchiseId, portal: true })) {
 		return c.json({ error: "Franchise not accessible" }, 403);
 	}
 
@@ -243,7 +242,7 @@ app.post("/:orderId/modify", async (c) => {
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
 	if (existingOrder.method_id !== 3) return c.json({ error: "Only POS orders can be modified." }, 400);
-	if (!hasAccess(auth, { locationId: existingOrder.location_id })) {
+	if (!authorize(auth, { locationId: existingOrder.location_id })) {
 		return c.json({ error: "Unauthorized to modify this order" }, 403);
 	}
 
@@ -414,7 +413,7 @@ app.post("/:orderId/void", async (c) => {
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	if (!hasAccess(auth, { locationId: existingOrder.location_id })) {
+	if (!authorize(auth, { locationId: existingOrder.location_id })) {
 		return c.json({ error: "Unauthorized to void this order" }, 403);
 	}
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED)
@@ -426,6 +425,7 @@ app.post("/:orderId/void", async (c) => {
 	}
 
 	await voidOrder(orderId);
+	backendEvent.info(orderEvents.canceled, { orderId, reason: null });
 	retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
 
 	return c.json({ success: true });
@@ -440,7 +440,7 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	if (!hasAccess(auth, { locationId: existingOrder.location_id })) {
+	if (!authorize(auth, { locationId: existingOrder.location_id })) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 
@@ -462,18 +462,18 @@ app.post("/:orderId/confirm", async (c) => {
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	if (!hasAccess(auth, { locationId: existingOrder.location_id, portal: true })) {
-		return c.json({ error: "Unauthorized" }, 403);
-	}
-	// `catering.confirm` is map-authoritative, so it is answered by the caller's
-	// role at *this order's* franchise. That franchise is only knowable from the
-	// order, so the check runs here rather than as requireAccess middleware in
-	// front of a second fetchOrder. Devices are exempt as they are in
-	// requireAccess — the POS confirms, and device tokens carry no role.
-	const franchiseId = auth.type === "device"
-		? auth.franchiseIds?.[0]
-		: await franchiseOfLocation(existingOrder.location_id);
-	if (auth.type !== "device" && !can(auth, "catering.confirm", franchiseId)) {
+	// Answered at *this order's* franchise, which is only knowable from the order —
+	// so the check runs here rather than as a requireAccess guard in front of a
+	// second fetchOrder.
+	const franchiseId = await franchiseOfLocation(existingOrder.location_id);
+	if (
+		!authorize(auth, {
+			capability: "catering.confirm",
+			franchiseId,
+			locationId: existingOrder.location_id,
+			portal: true,
+		})
+	) {
 		return c.json({ error: "Forbidden" }, 403);
 	}
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED) {
@@ -518,7 +518,7 @@ app.get("/:orderId/detail", async (c) => {
 
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
-	if (!hasAccess(auth, { locationId: order.location_id, portal: true })) {
+	if (!authorize(auth, { locationId: order.location_id, portal: true })) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 

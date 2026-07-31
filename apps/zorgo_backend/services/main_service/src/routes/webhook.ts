@@ -14,7 +14,7 @@ import {
 	getOrder,
 	updateOrder,
 } from "@zorgo/universal";
-import { fetchOrder } from "../../lib/orders";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import {
 	sendCateringOrderEmails,
 } from "@zorgo/backend";

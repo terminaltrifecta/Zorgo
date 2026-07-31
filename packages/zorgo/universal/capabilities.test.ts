@@ -3,19 +3,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
-	can,
-	canPage,
+	authorize,
 	CAPABILITIES,
-	hasAccess,
+	FRANCHISE_ROLES,
+	PORTAL_ROLES,
 	reducePermissions,
-	requireAccess,
 	resolveCapabilities,
+	type Access,
 	type ActionCapability,
 	type PermissionRow,
 } from "./capabilities";
 
 const row = (r: Partial<PermissionRow>): PermissionRow => ({
-	user_id: "u1",
 	franchise_id: null,
 	role: null,
 	portal_role: null,
@@ -60,229 +59,198 @@ describe("resolveCapabilities", () => {
 		expect(resolveCapabilities(null).size).toBe(0);
 		expect(resolveCapabilities("device" as never).size).toBe(0);
 	});
+
+	// `manager` is written as `[...STAFF_CAPABILITIES, …]` so the two lists cannot
+	// drift. This pins what each role actually resolves to, so writing one role in
+	// terms of another can never quietly change what anyone holds.
+	it("every role resolves to exactly the set it is meant to", () => {
+		const held = (role: (typeof FRANCHISE_ROLES | typeof PORTAL_ROLES)[number]) =>
+			[...resolveCapabilities(role)].sort();
+
+		expect(held("staff")).toEqual(
+			[
+				"ztech.page.franchises",
+				"ztech.page.locations",
+				"ztech.page.performance",
+				"ztech.page.orders",
+				"ztech.page.catering",
+				"ztech.page.receipts",
+				"orders.view",
+				"catering.view",
+				"notifications.manage_self",
+			].sort(),
+		);
+
+		expect(held("manager")).toEqual(
+			[
+				...held("staff"),
+				"ztech.page.ingredient-inventory",
+				"ztech.page.batch-prep",
+				"ztech.page.devices",
+				"ztech.page.tables",
+				"orders.refund",
+				"orders.modify",
+				"catering.confirm",
+			].sort(),
+		);
+
+		expect(held("rep")).toEqual(
+			[
+				"portal.page.sales",
+				"portal.page.analytics",
+				"portal.page.analytics.overview",
+				"portal.page.analytics.devices",
+				"portal.page.analytics.website",
+				"notifications.manage_self",
+			].sort(),
+		);
+
+		expect(held("owner")).toEqual([...CAPABILITIES].sort());
+		expect(held("admin")).toEqual([...CAPABILITIES].sort());
+	});
 });
 
 // owner at 1, staff at 2 — one user who must be answered as two different
 // people. Every test below is some version of that.
-const mixed = {
-	portalRole: undefined,
-	franchises: { 1: { role: "owner" as const }, 2: { role: "staff" as const } },
+const mixed: Access = {
+	franchises: { 1: { role: "owner" }, 2: { role: "staff" } },
+	franchiseIds: [1, 2],
+	locationIds: [],
 };
 
-describe("can", () => {
+describe("authorize — actions", () => {
 	it("answers from the named franchise's role, not from any other", () => {
-		expect(can(mixed, "orders.refund", 1)).toBe(true); // owner at 1
-		expect(can(mixed, "orders.refund", 2)).toBe(false); // staff at 2
-		expect(can(mixed, "menu.edit", 1)).toBe(true);
-		expect(can(mixed, "menu.edit", 2)).toBe(false);
+		expect(authorize(mixed, { capability: "orders.refund", franchiseId: 1 })).toBe(true); // owner at 1
+		expect(authorize(mixed, { capability: "orders.refund", franchiseId: 2 })).toBe(false); // staff at 2
+		expect(authorize(mixed, { capability: "menu.edit", franchiseId: 1 })).toBe(true);
+		expect(authorize(mixed, { capability: "menu.edit", franchiseId: 2 })).toBe(false);
 	});
 
 	// The hole this closed: the franchise used to be optional and omitting it fell
 	// back to a flat role that collapsed every franchise, so a caller who simply
-	// forgot the argument got the union of every privilege they held anywhere.
+	// forgot the argument got the union of every privilege they held anywhere. The
+	// overloads make omitting it a compile error now; null still has to deny.
 	it("denies when the franchise is unknown or unheld — a missing grant is not an unknown one", () => {
-		expect(can(mixed, "orders.refund", null)).toBe(false);
-		expect(can(mixed, "orders.refund", 3)).toBe(false);
+		expect(authorize(mixed, { capability: "orders.refund", franchiseId: null })).toBe(false);
+		expect(authorize(mixed, { capability: "orders.refund", franchiseId: 3 })).toBe(false);
 	});
 
 	it("logged in but no roles ⇒ nothing is allowed", () => {
-		expect(can(undefined, "orders.view", 1)).toBe(false);
-		expect(can({ portalRole: null, franchises: {} }, "orders.view", 1)).toBe(false);
+		expect(authorize(undefined, { capability: "orders.view", franchiseId: 1 })).toBe(false);
+		expect(
+			authorize(
+				{ portalRole: null, franchises: {}, franchiseIds: [], locationIds: [] },
+				{ capability: "orders.view", franchiseId: 1 },
+			),
+		).toBe(false);
 	});
 
 	it("honours per-franchise overrides, and portal roles union in on top", () => {
-		const revoked = {
-			portalRole: undefined,
-			franchises: { 1: { role: "owner" as const, overrides: { revoke: ["orders.refund" as const] } } },
+		const revoked: Access = {
+			franchises: { 1: { role: "owner", overrides: { revoke: ["orders.refund"] } } },
+			franchiseIds: [1],
+			locationIds: [],
 		};
-		expect(can(revoked, "orders.refund", 1)).toBe(false);
-		expect(can({ ...revoked, portalRole: "admin" as const }, "orders.refund", 1)).toBe(true);
+		expect(authorize(revoked, { capability: "orders.refund", franchiseId: 1 })).toBe(false);
+		expect(
+			authorize({ ...revoked, portalRole: "admin" }, { capability: "orders.refund", franchiseId: 1 }),
+		).toBe(true);
 	});
 
 	// String keys are what survives JSON; a numeric lookup must find the same row.
 	it("reads the same entry whether the map came from JSON or from memory", () => {
-		const parsed = JSON.parse(JSON.stringify(mixed)) as typeof mixed;
-		expect(can(parsed, "orders.refund", 1)).toBe(true);
-		expect(can(parsed, "orders.refund", 2)).toBe(false);
+		const parsed = JSON.parse(JSON.stringify(mixed)) as Access;
+		expect(authorize(parsed, { capability: "orders.refund", franchiseId: 1 })).toBe(true);
+		expect(authorize(parsed, { capability: "orders.refund", franchiseId: 2 })).toBe(false);
 	});
 });
 
-describe("canPage", () => {
+describe("authorize — pages", () => {
 	// The deliberate looseness: a page gate runs in middleware, before a franchise
 	// is selected, so holding the page anywhere opens the screen. The per-franchise
 	// question is asked inside the page — and on the endpoints it calls.
 	it("unions over franchises — held at one is enough", () => {
-		expect(canPage(mixed, "ztech.page.menu")).toBe(true); // owner at 1 only
-		expect(canPage({ ...mixed, franchises: { 2: { role: "staff" } } }, "ztech.page.menu")).toBe(false);
+		expect(authorize(mixed, { capability: "ztech.page.menu" })).toBe(true); // owner at 1 only
+		expect(
+			authorize({ ...mixed, franchises: { 2: { role: "staff" } } }, { capability: "ztech.page.menu" }),
+		).toBe(false);
 	});
 
+	// A page asks no tenant question, so a portal role with no franchise anywhere
+	// still reaches its own pages.
 	it("admits portal roles, which hold no franchise at all", () => {
-		expect(canPage({ portalRole: "rep", franchises: {} }, "portal.page.sales")).toBe(true);
-		expect(canPage({ portalRole: "rep", franchises: {} }, "portal.page.settings")).toBe(false);
+		const rep: Access = { portalRole: "rep", franchises: {}, franchiseIds: [], locationIds: [] };
+		expect(authorize(rep, { capability: "portal.page.sales" })).toBe(true);
+		expect(authorize(rep, { capability: "portal.page.settings" })).toBe(false);
 	});
 
 	it("no roles ⇒ no pages", () => {
-		expect(canPage(undefined, "ztech.page.orders")).toBe(false);
-		expect(canPage({ franchises: {} }, "ztech.page.orders")).toBe(false);
+		expect(authorize(undefined, { capability: "ztech.page.orders" })).toBe(false);
+		expect(
+			authorize({ franchises: {}, franchiseIds: [], locationIds: [] }, { capability: "ztech.page.orders" }),
+		).toBe(false);
 	});
 });
 
-describe("hasAccess", () => {
-	const auth = { franchiseIds: [1], locationIds: [10], portalRole: null };
+describe("authorize — tenant", () => {
+	const auth: Access = { franchiseIds: [1], locationIds: [10], portalRole: null };
 
 	it("matches on either scope", () => {
-		expect(hasAccess(auth, { franchiseId: 1 })).toBe(true);
-		expect(hasAccess(auth, { locationId: 10 })).toBe(true);
-		expect(hasAccess(auth, { franchiseId: 2 })).toBe(false);
-		expect(hasAccess(auth, { locationId: 11 })).toBe(false);
+		expect(authorize(auth, { franchiseId: 1 })).toBe(true);
+		expect(authorize(auth, { locationId: 10 })).toBe(true);
+		expect(authorize(auth, { franchiseId: 2 })).toBe(false);
+		expect(authorize(auth, { locationId: 11 })).toBe(false);
 	});
 
 	it("ORs the scopes — a location miss still passes on the franchise", () => {
-		expect(hasAccess(auth, { franchiseId: 1, locationId: 11 })).toBe(true);
-		expect(hasAccess(auth, { franchiseId: 2, locationId: 10 })).toBe(true);
-		expect(hasAccess(auth, { franchiseId: 2, locationId: 11 })).toBe(false);
+		expect(authorize(auth, { franchiseId: 1, locationId: 11 })).toBe(true);
+		expect(authorize(auth, { franchiseId: 2, locationId: 10 })).toBe(true);
+		expect(authorize(auth, { franchiseId: 2, locationId: 11 })).toBe(false);
 	});
 
 	// Every caller here is a tenant check on a resource; an unresolvable
 	// resource must read as "no" rather than skipping the check.
 	it("fails closed on an empty scope, null ids, or no auth", () => {
-		expect(hasAccess(auth, {})).toBe(false);
-		expect(hasAccess(auth, { franchiseId: null, locationId: null })).toBe(false);
-		expect(hasAccess(undefined, { franchiseId: 1 })).toBe(false);
-		expect(hasAccess({}, { franchiseId: 1 })).toBe(false);
+		expect(authorize(auth, {})).toBe(false);
+		expect(authorize(auth, { franchiseId: null, locationId: null })).toBe(false);
+		expect(authorize(undefined, { franchiseId: 1 })).toBe(false);
+		expect(authorize({} as Access, { franchiseId: 1 })).toBe(false);
 	});
 
-	it("admits portal roles only where the caller opts in", () => {
-		const rep = { franchiseIds: [], locationIds: [], portalRole: "rep" as const };
-		expect(hasAccess(rep, { franchiseId: 2 })).toBe(false);
-		expect(hasAccess(rep, { franchiseId: 2, portal: true })).toBe(true);
-		expect(hasAccess(auth, { franchiseId: 2, portal: true })).toBe(false);
-	});
-});
-
-describe("requireAccess", () => {
-	const run = (auth: unknown) => {
-		let forbidden = false;
-		let passed = false;
-		const c = {
-			get: () => auth,
-			json: (_b: unknown, _s: 403) => {
-				forbidden = true;
-				return {} as Response;
-			},
-		} as never;
-		return requireAccess({ capability: "orders.modify", franchiseOf: () => 1 })(c, async () => {
-			passed = true;
-		}).then(() => ({ forbidden, passed }));
-	};
-
-	const at = (role: string) => ({ franchiseIds: [1], franchises: { 1: { role } } });
-
-	it("403s a role that lacks the capability", async () => {
-		expect(await run(at("staff"))).toEqual({ forbidden: true, passed: false });
-	});
-
-	it("passes a role that has it", async () => {
-		expect(await run(at("manager"))).toEqual({ forbidden: false, passed: true });
-	});
-
-	it("lets device tokens through — they predate capabilities", async () => {
-		expect(await run({ type: "device", franchiseIds: [1] })).toEqual({
-			forbidden: false,
-			passed: true,
-		});
-	});
-
-	it("403s an absent auth context", async () => {
-		expect(await run(undefined)).toEqual({ forbidden: true, passed: false });
-	});
-
-	const runTenant = (
-		auth: unknown,
-		franchiseOf: () => number | null,
-		portal?: boolean,
-	) => {
-		let forbidden = false;
-		let passed = false;
-		const c = {
-			get: () => auth,
-			json: (_b: unknown, _s: 403) => {
-				forbidden = true;
-				return {} as Response;
-			},
-		} as never;
-		return requireAccess({ franchiseOf, portal })(c, async () => {
-			passed = true;
-		}).then(() => ({ forbidden, passed }));
-	};
-
-	it("passes a caller who belongs to the resource's franchise", async () => {
-		expect(await runTenant({ franchiseIds: [1, 2] }, () => 2)).toEqual({
-			forbidden: false,
-			passed: true,
-		});
-	});
-
-	it("403s a caller who does not", async () => {
-		expect(await runTenant({ franchiseIds: [1] }, () => 2)).toEqual({
-			forbidden: true,
-			passed: false,
-		});
-	});
-
-	it("403s when the franchise cannot be resolved — fails closed", async () => {
-		expect(await runTenant({ franchiseIds: [1] }, () => null)).toEqual({
-			forbidden: true,
-			passed: false,
-		});
-	});
-
-	it("holds device tokens to the tenant check even though they skip capabilities", async () => {
-		expect(await runTenant({ type: "device", franchiseIds: [1] }, () => 2)).toEqual({
-			forbidden: true,
-			passed: false,
-		});
-	});
-
-	// The whole model, end to end: one token, one route, two franchises, two
-	// answers. Without this the per-franchise map is a thing nothing consults.
-	it("judges the capability by the franchise franchiseOf resolved", async () => {
-		const mixed = {
-			type: "dashboard",
-			franchiseIds: [1, 2],
-			franchises: { 1: { role: "owner" }, 2: { role: "staff" } },
+	// The tenant half runs before the capability half, so a caller who reaches
+	// nothing is refused before their role is ever consulted.
+	it("refuses a capability at a franchise the caller does not reach", () => {
+		const stranger: Access = {
+			franchises: { 1: { role: "owner" } },
+			franchiseIds: [],
+			locationIds: [],
 		};
-		const run = (franchiseId: number) => {
-			let forbidden = false;
-			let passed = false;
-			const c = {
-				get: () => mixed,
-				json: (_b: unknown, _s: 403) => {
-					forbidden = true;
-					return {} as Response;
-				},
-			} as never;
-			return requireAccess({ capability: "orders.refund", franchiseOf: () => franchiseId })(
-				c,
-				async () => {
-					passed = true;
-				},
-			).then(() => ({ forbidden, passed }));
-		};
-
-		expect(await run(1)).toEqual({ forbidden: false, passed: true });
-		expect(await run(2)).toEqual({ forbidden: true, passed: false });
+		expect(authorize(stranger, { capability: "orders.refund", franchiseId: 1 })).toBe(false);
 	});
 
-	it("403s a portal role unless the route opts in", async () => {
-		expect(await runTenant({ franchiseIds: [], portalRole: "admin" }, () => 2)).toEqual({
-			forbidden: true,
-			passed: false,
-		});
-		expect(await runTenant({ franchiseIds: [], portalRole: "admin" }, () => 2, true)).toEqual({
-			forbidden: false,
-			passed: true,
-		});
+	it("admits rep only where the caller opts in", () => {
+		const rep: Access = { franchiseIds: [], locationIds: [], portalRole: "rep" };
+		expect(authorize(rep, { franchiseId: 2 })).toBe(false);
+		expect(authorize(rep, { franchiseId: 2, portal: true })).toBe(true);
+		expect(authorize(auth, { franchiseId: 2, portal: true })).toBe(false);
+	});
+
+	// Admin is the Zorgo developer role: wildcard capabilities, zero franchise
+	// rows. Gating it on the per-call opt-in would deny it everywhere the opt-in
+	// was not remembered, which is most places.
+	it("admits admin everywhere, without the opt-in", () => {
+		const admin: Access = { franchiseIds: [], locationIds: [], portalRole: "admin" };
+		expect(authorize(admin, { franchiseId: 999 })).toBe(true);
+		expect(authorize(admin, { locationId: 999 })).toBe(true);
+		expect(authorize(admin, {})).toBe(true);
+	});
+
+	// Device tokens carry no role, so the capability half would refuse every POS
+	// and kiosk in the field. They skip it — but not the tenant half.
+	it("exempts device tokens from the capability half, not from the tenant half", () => {
+		const device: Access = { type: "device", franchiseIds: [1], locationIds: [10] };
+		expect(authorize(device, { capability: "orders.refund", franchiseId: 1 })).toBe(true);
+		expect(authorize(device, { capability: "orders.refund", franchiseId: 2 })).toBe(false);
 	});
 });
 
@@ -295,17 +263,18 @@ describe("reducePermissions", () => {
 		expect(access.portalRole).toBe("rep");
 		expect(access.franchiseIds).toEqual([1]);
 		expect(access.locationIds).toEqual([10, 11]);
-		expect(access.fullAccessFranchiseIds).toEqual([]);
 		expect(access.franchises).toEqual({
 			1: { role: "manager", locationIds: [10, 11], overrides: { grant: ["menu.edit"] } },
 		});
 	});
 
-	it("null location_ids marks the franchise for full-access expansion", () => {
+	// An entry without locationIds is what full-franchise access looks like — the
+	// gateway reads exactly that to expand a token's location ids at mint time.
+	it("null location_ids leaves the franchise entry unscoped", () => {
 		const access = reducePermissions([row({ franchise_id: 2, role: "owner" })]);
 		expect(access.locationIds).toEqual([]);
-		expect(access.fullAccessFranchiseIds).toEqual([2]);
 		expect(access.franchises).toEqual({ 2: { role: "owner" } });
+		expect(access.franchises![2].locationIds).toBeUndefined();
 	});
 
 	// Two rows used to collapse into one flat role, so whichever franchise lost the
@@ -317,8 +286,9 @@ describe("reducePermissions", () => {
 
 		expect(access.franchises).toEqual({ 1: { role: "owner" }, 2: { role: "staff" } });
 		expect(access.franchiseIds).toEqual([1, 2]);
-		expect(can(access, "menu.edit", 1)).toBe(true);
-		expect(can(access, "menu.edit", 2)).toBe(false); // never inherits franchise 1's owner
+		expect(authorize(access, { capability: "menu.edit", franchiseId: 1 })).toBe(true);
+		// never inherits franchise 1's owner
+		expect(authorize(access, { capability: "menu.edit", franchiseId: 2 })).toBe(false);
 		expect(reducePermissions([...rows].reverse()).franchises).toEqual(access.franchises);
 	});
 
@@ -328,11 +298,11 @@ describe("reducePermissions", () => {
 		expect(access.franchiseIds).toEqual([]);
 	});
 
-	it("no rows ⇒ no roles, no ids, can() denies", () => {
+	it("no rows ⇒ no roles, no ids, authorize() denies", () => {
 		const access = reducePermissions([]);
 		expect(access.portalRole).toBeUndefined();
 		expect(access.franchiseIds).toEqual([]);
-		expect(can(access, "orders.view", 1)).toBe(false);
+		expect(authorize(access, { capability: "orders.view", franchiseId: 1 })).toBe(false);
 	});
 });
 

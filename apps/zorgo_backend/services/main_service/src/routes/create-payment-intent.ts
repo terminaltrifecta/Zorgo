@@ -13,7 +13,7 @@ import {
 	getStripeAccountIdForLocation,
 	updateCharge,
 } from "../../lib/utils";
-import { fetchOrder } from "../../lib/orders";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();

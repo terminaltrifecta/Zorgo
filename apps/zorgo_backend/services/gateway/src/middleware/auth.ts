@@ -14,7 +14,6 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 		});
 		let ctx: AuthContext | null = null;
 
-		console.log("[PAYLOAD]", payload);
 		if (payload.type === "site") {
 			ctx = {
 				type: "site",
@@ -39,17 +38,12 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 				franchises: (payload.franchises as AuthContext["franchises"]) ?? undefined
 			};
 		}
-		logAuth(ctx, payload as Record<string, unknown>);
+		log.info({ exp: payload.exp, sub: payload.sub, ...ctx }, "[gateway:auth] decoded JWT");
 		return ctx;
 	} catch (error) {
-
-		console.error("[ERROR]", error);
+		log.warn({ err: error }, "[gateway:auth] JWT verification failed");
 		return null;
 	}
-}
-
-function logAuth(ctx: AuthContext | null, payload: Record<string, unknown>) {
-	log.info({ exp: payload.exp, sub: payload.sub, ...ctx }, "[gateway:auth] decoded JWT");
 }
 
 export const auth: MiddlewareHandler = async (c, next) => {

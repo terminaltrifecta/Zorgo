@@ -1,6 +1,6 @@
 import { latLngToCell } from "h3-js";
-import { H3_RESOLUTION, hasAccess } from "@zorgo/universal";
-import type { Franchise } from "@zorgo/universal";
+import { H3_RESOLUTION, authorize } from "@zorgo/universal";
+import type { AuthContext, Franchise } from "@zorgo/universal";
 import { supabase } from "./clients";
 import { cached } from "./cache";
 
@@ -25,19 +25,20 @@ export function franchiseOfLocation(locationId: number): Promise<number | null> 
 }
 
 /**
- * Tenant check for a location the caller named. A franchise-scoped token reaches
- * every location under it without listing them, so a miss on `locationIds` falls
- * back to the location's franchise — skipped when the token has no franchises to
- * match against.
+ * `authorize` for a caller who named a location and nothing else — the one place
+ * the franchise lookup is worth doing on the way. A franchise-scoped token
+ * reaches every location under it without listing them, so a miss on
+ * `locationIds` falls back to the location's franchise; a caller holding neither
+ * cannot be helped by the lookup, so it is skipped.
  */
-export async function canReachLocation(
+export async function authorizeLocation(
+	auth: AuthContext | undefined,
 	locationId: number,
-	auth: Parameters<typeof hasAccess>[0],
 ): Promise<boolean> {
-	if (hasAccess(auth, { locationId })) return true;
+	if (authorize(auth, { locationId })) return true;
 	if (!auth?.franchiseIds?.length) return false;
 
-	return hasAccess(auth, { franchiseId: await franchiseOfLocation(locationId) });
+	return authorize(auth, { franchiseId: await franchiseOfLocation(locationId) });
 }
 
 export function fetchFranchise(franchiseId: number): Promise<Franchise> {

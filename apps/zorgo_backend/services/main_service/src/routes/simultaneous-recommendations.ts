@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
-import { canReachLocation } from "../../lib/locations";
+import { authorizeLocation } from "../../lib/locations";
 import { resolveRecommendationIdentity } from "@zorgo/backend";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
@@ -195,7 +195,7 @@ app.post("/", async (c) => {
 		return c.json({ error: "Either userKey or customerId is required" }, 400);
 	}
 
-	if (!(await canReachLocation(request.locationId, c.get("auth")))) {
+	if (!(await authorizeLocation(c.get("auth"), request.locationId))) {
 		return c.json({ error: "Requested location is not accessible for this credential" }, 403);
 	}
 

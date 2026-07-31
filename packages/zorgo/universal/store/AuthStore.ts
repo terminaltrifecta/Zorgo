@@ -5,8 +5,7 @@ import { supabase } from "../utils/supabase";
 import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
 import { API_BASE_URL } from "../constants";
 import { decodeJwtPayload } from "../utils/authUtils";
-import type { ResolvedAccess } from "../capabilities";
-import { NO_ACCESS, resolveAccess } from "../utils/access";
+import { NO_ACCESS, resolveAccess, type Access } from "../capabilities";
 
 interface AuthState {
 	session: Session | null;
@@ -16,7 +15,7 @@ interface AuthState {
 	isInitialized: boolean;
 	franchiseStatus: FranchiseStatus;
 	/** Roles + capability overrides, resolved from the same query as franchiseStatus. */
-	access: ResolvedAccess;
+	access: Access;
 	dashboardToken: string | null;
 	setSession: (session: Session | null) => Promise<void>;
 	setLoading: (loading: boolean) => void;
@@ -57,8 +56,9 @@ const AuthStore = create<AuthState>()(
 					set({ access });
 
 					// Holding a franchise role *is* what healthy means. The requests
-					// table only describes users who don't have one yet.
-					if (access.franchiseIds.length > 0) {
+					// table only describes users who don't have one yet — and portal
+					// admins never appear in it, so they are healthy by role instead.
+					if (access.franchiseIds.length > 0 || access.portalRole === "admin") {
 						set({ franchiseStatus: "healthy" });
 						return "healthy";
 					}

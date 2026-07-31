@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { getFranchiseForLocation, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
-import { fetchOrder } from "../../lib/orders";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { supabase, redis, resend } from "../../lib/clients";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { consumeToken } from "@zorgo/backend/tokenUtils";

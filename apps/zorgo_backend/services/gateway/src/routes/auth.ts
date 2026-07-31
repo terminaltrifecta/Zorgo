@@ -279,13 +279,18 @@ authRoutes.post("/dashboard-token", async (c) => {
 
 	const access = await resolveAccess(supabase, user.id);
 
-	// Rows without location_ids mean full-franchise access — expand to all locations.
+	// A franchise entry without locationIds means full-franchise access — the
+	// token carries explicit ids, so expand it to every location under them.
+	const fullAccessFranchiseIds = Object.entries(access.franchises ?? {})
+		.filter(([, f]) => !f.locationIds?.length)
+		.map(([franchiseId]) => Number(franchiseId));
+
 	let locationIds = [...access.locationIds];
-	if (access.fullAccessFranchiseIds.length > 0) {
+	if (fullAccessFranchiseIds.length > 0) {
 		const { data: allLocations } = await supabase
 			.from("locations")
 			.select("location_id")
-			.in("franchise_id", access.fullAccessFranchiseIds);
+			.in("franchise_id", fullAccessFranchiseIds);
 
 		const expanded = (allLocations ?? []).map(
 			(l: { location_id: number }) => l.location_id,

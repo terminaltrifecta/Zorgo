@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { RecommendationRequest } from "@zorgo/universal/interfaces";
 import { supabase } from "../../lib/clients";
-import { canReachLocation } from "../../lib/locations";
+import { authorizeLocation } from "../../lib/locations";
 import {
 	getRecommendations,
 	processRecommendations,
@@ -36,7 +36,7 @@ app.post("/", async (c) => {
 
 	if (!auth) return c.json({ error: "Authentication context missing" }, 401);
 
-	if (!(await canReachLocation(locationId, auth))) {
+	if (!(await authorizeLocation(auth, locationId))) {
 		return c.json({ error: "Requested location is not accessible for this credential" }, 403);
 	}
 

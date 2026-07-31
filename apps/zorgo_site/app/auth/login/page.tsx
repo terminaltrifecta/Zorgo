@@ -1,9 +1,27 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AuthStore } from "@zorgo/universal";
+import { AuthStore, SUPABASE_URL } from "@zorgo/universal";
+import { supabase } from "@zorgo/universal/utils/supabase";
 import { Loader2 } from "lucide-react";
+
+/**
+ * Password sign-in exists only to reach the seeded mixed-role accounts in
+ * supabase/seeds/mixed_role_dev.sql — Google is the real and only provider, and
+ * signing in with it authenticates a *Google* account, so there is no way to
+ * become mixed@zorgo.test through it.
+ *
+ * Gated on the app not pointing at the production project rather than on
+ * NODE_ENV: the thing that makes this safe is which database is behind it, so
+ * that is what it tests. A production build reading production constants cannot
+ * render the form.
+ */
+const PRODUCTION_SUPABASE = "https://dhnpoxorllfdobwftkyb.supabase.co";
+const DEV_LOGIN = SUPABASE_URL !== PRODUCTION_SUPABASE;
 
 const IconWrapper = ({ icon: Icon, ...props }: { icon: any; [key: string]: any }) => {
   return <Icon {...props} />
@@ -11,6 +29,10 @@ const IconWrapper = ({ icon: Icon, ...props }: { icon: any; [key: string]: any }
 
 export default function LoginPage() {
   const loading = AuthStore((state) => state.loading);
+  const router = useRouter();
+  const [email, setEmail] = useState("mixed@zorgo.test");
+  const [password, setPassword] = useState("zorgo-dev-password");
+  const [devError, setDevError] = useState<string | null>(null);
 
   const handleGoogleSignIn = async () => {
     try {
@@ -18,6 +40,17 @@ export default function LoginPage() {
     } catch (error) {
       console.error('Failed to sign in with Google:', error);
     }
+  };
+
+  // Goes through the same browser client the OAuth path uses, so @supabase/ssr
+  // writes the session cookie itself — middleware then reads it exactly as it
+  // reads a Google session, which is the point of testing this way at all.
+  const handleDevSignIn = async () => {
+    setDevError(null);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return setDevError(error.message);
+    router.push("/franchises");
+    router.refresh();
   };
 
   if (loading) {
@@ -63,6 +96,33 @@ export default function LoginPage() {
             </svg>
             Continue with Google
           </Button>
+
+          {DEV_LOGIN && (
+            <div className="mt-6 border-t pt-4">
+              <p className="mb-2 text-sm text-muted-foreground">
+                Dev sign-in — non-production database
+              </p>
+              <div className="flex flex-col gap-2">
+                <Input
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="email"
+                  autoComplete="off"
+                />
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="password"
+                  autoComplete="off"
+                />
+                <Button variant="secondary" onClick={handleDevSignIn}>
+                  Sign in with password
+                </Button>
+                {devError && <p className="text-sm text-destructive">{devError}</p>}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

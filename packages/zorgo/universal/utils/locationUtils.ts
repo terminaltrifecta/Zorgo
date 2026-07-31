@@ -87,10 +87,20 @@ export async function getLocationDataByUserId(userId: string, supabaseOverride?:
 
 	const { data: permissionData, error: permissionError } = await supabase
 		.from("permissions")
-		.select("franchise_id, location_ids")
+		.select("franchise_id, location_ids, portal_role")
 		.eq("user_id", userId);
 
 	if (permissionError) throw permissionError;
+
+	// Portal admins hold no franchise row, so the id sets below would come back
+	// empty and hand them an empty dashboard. They reach every franchise instead.
+	if (permissionData?.some((p) => p.portal_role === "admin")) {
+		const [franchises, locations] = await Promise.all([
+			supabase.from("franchises").select("*").throwOnError(),
+			supabase.from("locations").select("*").throwOnError(),
+		]);
+		return { franchises: franchises.data, locations: locations.data };
+	}
 
 	// step 2. return all franchises and locations in set
 

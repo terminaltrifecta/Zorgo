@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { Hono } from "hono";
 import { z } from "zod";
-import { hasAccess } from "@zorgo/universal";
+import { authorize } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { log, event } from "../server";
 import { api } from "@zorgo/backend/log";
@@ -250,7 +250,7 @@ managementRoutes.post("/activate/approve", async (c) => {
 	try {
 		const body = approveActivationSchema.parse(await c.req.json());
 		const auth = c.get("auth");
-		if (!hasAccess(auth, { locationId: body.locationId })) {
+		if (!authorize(auth, { locationId: body.locationId })) {
 			return c.json({ error: "Not authorized for this location" }, 403);
 		}
 
@@ -354,7 +354,7 @@ managementRoutes.post("/devices/:deviceId/access", async (c) => {
 		const body = updateDeviceAccessSchema.parse(await c.req.json());
 		const auth = c.get("auth");
 
-		if (!hasAccess(auth, { locationId: body.locationId })) {
+		if (!authorize(auth, { locationId: body.locationId })) {
 			return c.json({ error: "Not authorized for this location" }, 403);
 		}
 
@@ -429,7 +429,7 @@ managementRoutes.delete("/devices/:deviceId/access/:locationId", async (c) => {
 		const locationId = z.coerce.number().int().positive().parse(c.req.param("locationId"));
 		const auth = c.get("auth");
 
-		if (!hasAccess(auth, { locationId })) {
+		if (!authorize(auth, { locationId })) {
 			return c.json({ error: "Not authorized for this location" }, 403);
 		}
 

@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Undo } from "iconoir-react";
 import { Order } from "../../interfaces";
-import { getOrderMethod } from "../../utils/orderUtils";
 import { formatPrice } from "../../utils/receiptUtils";
 import { ORDER_STORE_CONSTANTS } from "../../constants";
 import { apiFetch } from "../../utils/api";
@@ -44,19 +43,6 @@ const orderTotal = (o: Order) => o.charges.reduce((acc, c) => acc + c.total, 0);
 const customerName = (o: Order) =>
   `${o.customer.first_name} ${o.customer.last_name ?? ""}`.trim();
 
-// Default row order: actionable statuses float to the top, everything else after.
-// TanStack renders `data` order when no column sort is active, so this becomes the
-// default and any column-header sort overrides it (and removing the sort restores it).
-const STATUS_RANK: Record<number, number> = {
-  [S.REQUESTED]: 0,
-  [S.PREPARING]: 1,
-  [S.COMPLETED]: 2,
-};
-const statusRank = (o: Order) => STATUS_RANK[o.order_status] ?? 3;
-const byDefaultOrder = (a: Order, b: Order) =>
-  statusRank(a) - statusRank(b) ||
-  new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime();
-
 function refundOrder(order: Order) {
   useModalStore.getState().openModal({
     type: "CONFIRMATION_MODAL",
@@ -90,16 +76,18 @@ const actions: Action<Order>[] = [
 ];
 
 const BASE_COLUMNS: ColumnDef<Order>[] = [
-
   {
     id: "order_code",
     header: "Order Code",
-    accessorFn: (o) => o.order_code,
-    cell: ({ getValue }) => (
-      <span className="text-white/40 tabular-nums font-mono text-xs">
-        #{getValue<number>()}
-      </span>
-    ),
+    accessorFn: (o) => o.order_code ?? "",
+    cell: ({ getValue }) => {
+      const code = getValue<string>();
+      return (
+        <span className="text-white/40 tabular-nums font-mono text-xs">
+          {code ? `#${code}` : "—"}
+        </span>
+      );
+    },
   },
   {
     id: "total",
@@ -189,14 +177,11 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
     [franchiseId, locationId, debounced],
   );
 
-  const {
-    data,
-    loading,
-    page,
-    setPage
-  } = usePagedData(fetcher, [franchiseId, locationId, debounced]);
-
-  const sortedRows = useMemo(() => [...data.rows].sort(byDefaultOrder), [data.rows]);
+  const { data, loading, page, setPage } = usePagedData(fetcher, [
+    franchiseId,
+    locationId,
+    debounced,
+  ]);
 
   const columns = useMemo((): ColumnDef<Order>[] => {
     const extra: ColumnDef<Order>[] = [];
@@ -237,7 +222,7 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
       />
       <Table
         mode="spacious"
-        data={sortedRows}
+        data={data.rows}
         columns={columns}
         actions={actions}
         loading={loading}

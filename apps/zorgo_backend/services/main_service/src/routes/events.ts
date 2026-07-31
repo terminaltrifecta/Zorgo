@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { Queue } from "bullmq";
-import { hasAccess, SourceSchema } from "@zorgo";
+import { authorize, SourceSchema } from "@zorgo";
 import type { EventRow } from "@zorgo";
 import type { AppEnv, AuthContext } from "../middleware/auth";
 import { getPool } from "../../lib/db";
@@ -52,10 +52,10 @@ app.post("/", zValidator("json", IngestSchema), async (c) => {
 	if (!auth) return c.json({ error: "Unauthorized" }, 401);
 	if (!validateSource(auth, body.source)) return c.json({ error: "Source does not match auth context" }, 403);
 
-	if (body.location_id != null && !hasAccess(auth, { locationId: body.location_id })) {
+	if (body.location_id != null && !authorize(auth, { locationId: body.location_id })) {
 		return c.json({ error: "Not authorized to write to this location" }, 403);
 	}
-	if (body.franchise_id != null && !hasAccess(auth, { franchiseId: body.franchise_id })) {
+	if (body.franchise_id != null && !authorize(auth, { franchiseId: body.franchise_id })) {
 		return c.json({ error: "Not authorized to write to this franchise" }, 403);
 	}
 

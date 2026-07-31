@@ -32,7 +32,7 @@ import {
     navigateWithLoading,
     useRouteLoadingStore,
 } from "@/stores/RouteLoadingStore";
-import { useCanPage } from "@/hooks/use-can";
+import { authorize } from "@zorgo/universal/capabilities";
 import { pageCapability } from "@/utils/access";
 
 interface SidebarProps {
@@ -128,7 +128,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const franchiseId = LocationStore((state) => state.franchiseId);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const navScope = LocationStore((state) => state.navScope);
-    const canAccess = useCanPage();
+    const access = AuthStore((state) => state.access);
     const exitToFranchise = LocationStore((state) => state.exitToFranchise);
     const exitToAccount = LocationStore((state) => state.exitToAccount);
     const visibleMenuItems = menuItems.filter(
@@ -241,7 +241,7 @@ export default function Sidebar({ children }: SidebarProps) {
         .filter((title) => {
             if (title === "|") return true;
             const capability = pageCapability(getMenuItem(title)?.route ?? "");
-            return !capability || canAccess(capability);
+            return !capability || authorize(access, { capability });
         })
         .reduce<string[]>((kept, title) => {
             if (title !== "|" || (kept.length > 0 && kept.at(-1) !== "|"))

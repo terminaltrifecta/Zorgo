@@ -1,8 +1,8 @@
 import {
 	CAPABILITIES,
-	canPage,
+	authorize,
+	type PageAccess,
 	type PageCapability,
-	type ResolvedAccess,
 } from "@zorgo/universal/capabilities";
 
 const PAGE_PREFIX = "ztech.page.";
@@ -30,8 +30,6 @@ export function pageCapability(pathname: string): PageCapability | null {
  * Null when they hold no pages at all — callers decide, because sending them
  * back to onboarding is a loop for anyone already there.
  */
-export function firstAllowedPage(
-	access: Pick<ResolvedAccess, "portalRole" | "franchises">,
-): string | null {
-	return PAGE_ROUTES.find((r) => canPage(access, pageCapability(r)!)) ?? null;
+export function firstAllowedPage(access: PageAccess): string | null {
+	return PAGE_ROUTES.find((r) => authorize(access, { capability: pageCapability(r)! })) ?? null;
 }

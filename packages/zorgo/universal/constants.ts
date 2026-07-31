@@ -1,6 +1,17 @@
-export const SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co";
+// Env first, hardcoded production second — the same shape POS and kiosk already
+// use in their own config/environment.ts. Both bundlers inline these by literal
+// name (Next NEXT_PUBLIC_*, Expo EXPO_PUBLIC_*), so the lookups have to stay
+// written out; a destructured or computed read is not substituted. Without this
+// the two vars zorgo_site/.env already declares were dead, and pointing any app
+// at a Supabase preview branch meant editing this file.
+export const SUPABASE_URL =
+	process.env.NEXT_PUBLIC_SUPABASE_URL ||
+	process.env.EXPO_PUBLIC_SUPABASE_URL ||
+	"https://dhnpoxorllfdobwftkyb.supabase.co";
 
 export const SUPABASE_ANON_KEY =
+	process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+	process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
 	"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI";
 export const ZORGO_PURPLE = "rgb(153,67,233)";
 

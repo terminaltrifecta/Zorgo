@@ -1,8 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
-import { canPage } from "@zorgo/universal/capabilities";
-import { resolveAccess } from "@zorgo/universal/utils/access";
+import { authorize, resolveAccess } from "@zorgo/universal/capabilities";
 import { firstAllowedPage, pageCapability } from "@/utils/access";
 
 const LOGIN = "/auth/login";
@@ -74,7 +73,7 @@ export default async function middleware(request: NextRequest) {
 	// The page gate. Server-side enforcement lives on the endpoints these pages
 	// call — this only keeps someone off a screen that would be empty for them,
 	// which is why holding the page at any one franchise is enough to pass.
-	return canPage(access, capability!) ? res : to(landing);
+	return authorize(access, { capability: capability! }) ? res : to(landing);
 }
 
 export const config = {

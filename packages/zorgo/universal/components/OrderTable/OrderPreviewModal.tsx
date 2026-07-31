@@ -37,6 +37,8 @@ const ORDER_EVENT_DISPLAY: Record<string, { label: string; color: "blue" | "gree
   "order.completed":            { label: "Completed",     color: "green", icon: BadgeCheck },
   "order.failed":               { label: "Failed",        color: "red",   icon: XmarkCircle },
   "order.canceled":             { label: "Cancelled",     color: "red",   icon: Slash },
+  // Rows written before the id lost its second "l" — still in the events table.
+  "order.cancelled":            { label: "Cancelled",     color: "red",   icon: Slash },
 };
 
 function resolveDisplay(eventName: string) {

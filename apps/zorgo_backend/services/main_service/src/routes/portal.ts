@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { hasAccess } from "@zorgo/universal";
+import { authorize } from "@zorgo/universal";
 import { supabase, resend, redis } from "../../lib/clients";
 import type { AppEnv } from "../middleware/auth";
 
@@ -14,7 +14,7 @@ const INVITE_TTL = 60 * 60 * 24 * 7; // 7 days
 // not hold a portal role yet, so gating the whole route would close the door
 // this endpoint exists to open.
 app.get("/users", async (c) => {
-	if (!hasAccess(c.get("auth"), { portal: true }))
+	if (!authorize(c.get("auth"), { portal: true }))
 		return c.json({ error: "Forbidden" }, 403);
 
 	const { data: perms } = await supabase

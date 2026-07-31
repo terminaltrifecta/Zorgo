@@ -1,4 +1,10 @@
-# Authorization audit — 2026-07-26 (last updated 2026-07-29)
+# Authorization audit — 2026-07-26 (last updated 2026-07-30)
+
+> **This is a session log, not the API reference.** `hasAccess`, `can`, `canPage`,
+> `canReachLocation` and `useCan` below are all names of things that were folded into a
+> single `authorize()` on 2026-07-30; `requireAccess` moved to `@zorgo/backend/gatewayAuth`.
+> The findings and the reasoning still hold — read the shape of the system off
+> [authentication.md](./authentication.md) § Enforcement, not off the identifiers here.
 
 Scope: whether authorization can move out of Postgres, and what per-franchise roles
 (owner at franchise A, staff at franchise B) would cost. Covers the backend endpoint

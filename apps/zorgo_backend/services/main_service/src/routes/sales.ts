@@ -7,7 +7,7 @@ import {
 	H3_RESOLUTION,
 	isBlockStale,
 	REJECT_FILTER_VERSION,
-	hasAccess,
+	authorize,
 	type Place,
 	type Lead,
 	type SalesBlock,
@@ -29,10 +29,10 @@ const app = new Hono<AppEnv>();
 // the path so a new sales route inherits it.
 //
 // This is the tenant check, not a capability one: `owner` resolves to `"*"`, so
-// a franchise owner holds `portal.page.sales` and can() cannot tell them apart
-// from Zorgo staff. Only portalRole can.
+// a franchise owner holds `portal.page.sales` and a capability check cannot tell
+// them apart from Zorgo staff. Only portalRole can.
 app.use("*", async (c, next) => {
-	if (!hasAccess(c.get("auth"), { portal: true }))
+	if (!authorize(c.get("auth"), { portal: true }))
 		return c.json({ error: "Forbidden" }, 403);
 	return next();
 });

@@ -4,7 +4,7 @@ import { verifyGatewayAuth } from "@zorgo/backend/gatewayAuth";
 import { event } from "../server";
 
 export type { AuthContext };
-export { requireAccess } from "@zorgo";
+export { requireAccess } from "@zorgo/backend/gatewayAuth";
 export type AppEnv = { Variables: { auth: AuthContext | undefined } };
 export type AppContext = Context<AppEnv>;
 

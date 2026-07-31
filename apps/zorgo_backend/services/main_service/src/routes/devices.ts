@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { hasAccess } from "@zorgo/universal";
+import { authorize } from "@zorgo/universal";
 import type { AppEnv } from "../middleware/auth";
 import { getPool } from "../../lib/db";
 import { paginate } from "../../lib/pagination";
@@ -34,7 +34,7 @@ app.get("/", zValidator("query", QuerySchema), async (c) => {
 	// caller. Both filter params are optional, so anything less than this returns
 	// the whole fleet to any authenticated token. Scope it per franchise when a
 	// franchise-side caller actually exists.
-	if (!hasAccess(c.get("auth"), { portal: true }))
+	if (!authorize(c.get("auth"), { portal: true }))
 		return c.json({ error: "Forbidden" }, 403);
 
 	const { page, pageSize, franchiseId, locationId } = c.req.valid("query");

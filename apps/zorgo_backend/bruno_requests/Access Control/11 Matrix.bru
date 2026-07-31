@@ -5,9 +5,13 @@ meta {
 }
 
 get {
-  url: {{base_url}}/dev/access/matrix
+  url: {{base_url}}/dev/access/matrix?franchiseId={{franchise_id}}
   body: none
   auth: bearer
+}
+
+params:query {
+  franchiseId: {{franchise_id}}
 }
 
 auth:bearer {
@@ -19,6 +23,8 @@ assert {
 }
 
 docs {
-  Every capability this caller holds, in one response. Faster than reading the
-  individual 403s when you are debugging why a role resolved wrong.
+  Every capability this caller holds, in one response — `heldActions` answered at
+  `franchiseId`, `heldPages` unioned over every franchise. Change `franchise_id`
+  to a second franchise the same user holds and `heldActions` should change with
+  it; that difference is the per-franchise model working.
 }

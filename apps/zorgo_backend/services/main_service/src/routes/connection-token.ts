@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import Stripe from "stripe";
 import { getStripeAccountIdForLocation } from "../../lib/utils";
-import { canReachLocation } from "../../lib/locations";
+import { authorizeLocation } from "../../lib/locations";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
@@ -17,7 +17,7 @@ app.post("/", async (c) => {
 	// Being a device is not being *this* device: the token names its own scope and
 	// the body names a location, so without this a franchise A terminal mints a
 	// Stripe Terminal token against any location's connected account.
-	if (!(await canReachLocation(parseInt(locationId), auth)))
+	if (!(await authorizeLocation(auth, parseInt(locationId))))
 		return c.json({ error: "Forbidden" }, 403);
 
 	const stripeSecretKey = process.env.STRIPE_SECRET_KEY;

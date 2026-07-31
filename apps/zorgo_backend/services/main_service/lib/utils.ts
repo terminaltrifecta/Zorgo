@@ -34,7 +34,7 @@ import {
 	isGuestCustomer,
 	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
-import { fetchOrder } from "./orders";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { getComponents } from "@zorgo/universal/utils/menuUtils";
 import { createBackendLog, order } from "@zorgo/backend/log";
 import {
