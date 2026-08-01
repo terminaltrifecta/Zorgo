@@ -4,7 +4,7 @@ import {
 	authContextSchema,
 	authorize,
 	type ActionCapability,
-	type AuthContext,
+	type Access,
 } from "../universal/capabilities";
 
 /**
@@ -17,12 +17,16 @@ export function verifyGatewayAuth(
 	ctx: string | undefined,
 	sig: string | undefined,
 	secret: string,
-): AuthContext | null {
+): Access | null {
 	if (!ctx || !sig) return null;
 
-	const expected = createHmac("sha256", secret).update(ctx).digest("hex");
-	if (sig.length !== expected.length) return null;
-	if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+	// Compared as bytes, not as strings: timingSafeEqual throws on a length
+	// mismatch, and a 64-character signature can still decode to the wrong number
+	// of bytes. Decoding first also rejects non-hex, which shortens the buffer.
+	const expected = createHmac("sha256", secret).update(ctx).digest();
+	const actual = Buffer.from(sig, "hex");
+	if (actual.length !== expected.length) return null;
+	if (!timingSafeEqual(actual, expected)) return null;
 
 	try {
 		return authContextSchema.parse(
@@ -50,10 +54,16 @@ interface GuardOptions<T> {
 	portal?: boolean;
 }
 
-type AuthedContext = Context<{ Variables: { auth: AuthContext | undefined } }>;
+// The minimum hono env the guard needs. `undefined` is deliberate: it mirrors the
+// unset variable, so a route mounted above the auth middleware is a denial rather
+// than a type error nobody sees until runtime.
+type AuthedContext = Context<{ Variables: { auth: Access | undefined } }>;
 
+// The branch is `authorize`'s overloads, not a behavioural difference: an action
+// capability may only be asked with a franchise, so the two shapes cannot be one
+// object literal. Shared so the hono and express guards cannot drift apart.
 const allowed = <T>(
-	auth: AuthContext | undefined,
+	auth: Access | undefined,
 	franchiseId: number | null,
 	o: GuardOptions<T>,
 ) =>
@@ -87,7 +97,7 @@ export function requireAccess<C extends AuthedContext = AuthedContext>(
  *
  *   router.get("/", requireAccessExpress({ franchiseOf: (req) => Number(req.query.franchiseId) }), handler);
  */
-export function requireAccessExpress<Req extends { auth?: AuthContext }>(
+export function requireAccessExpress<Req extends { auth?: Access }>(
 	options: GuardOptions<Req>,
 ) {
 	return async (

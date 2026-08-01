@@ -1,31 +1,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-// Capability-based access control for the dashboard (zorgo_site) and the
-// services behind it. A *capability* is a stable id for one ability; a *role*
-// is a named bundle of capabilities defined here in code. User rows store only
-// a role + optional overrides — the effective set is computed at read time so
-// redefining a role updates everyone at once. See ZOR-377.
-//
-// The file reads in one direction: ids → roles → a permission row → the
-// effective set → `authorize`, the single predicate every surface asks.
 
-// same type used in table permissions.role. gets rid of device roles.
+// Two independent role axes: a franchise-side role (scoped to one franchise) and a
+// Zorgo-side portal role (cross-franchise). One user can hold both. `as const` so each
+// list yields both a zod enum and a TS union from a single declaration.
 export const FRANCHISE_ROLES = ["owner", "manager", "staff"] as const;
 export const PORTAL_ROLES = ["admin", "rep"] as const;
 
-export type FranchiseRole = (typeof FRANCHISE_ROLES)[number];
-export type PortalRole = (typeof PORTAL_ROLES)[number];
+// The `.page.` segment IS the discriminator — avoids maintaining a second list of which
+// capabilities are pages.
+export const isPageCapability = (c: Capability): c is PageCapability => c.includes(".page.");
 
-/**
- * Every capability id. Pages are coarse capabilities (`page.*`); actions are
- * fine-grained (`orders.refund`). The UI gates on the same ids the server
- * enforces. Add new ids here as features land.
- */
+// Shared deny-everything literal so failed auth paths don't hand-roll their own empty shape.
+export const NO_ACCESS: Access = { franchises: {}, franchiseIds: [], locationIds: [] };
+
+// Single source of truth for every permission string in the system. `as const` makes a typo
+// a typecheck failure instead of a silent deny at runtime.
 export const CAPABILITIES = [
-	// ztech pages — one per navigable page, and the id is always
-	// `ztech.page.<first route segment>`, so gating a route needs no lookup
-	// table. Order matters: the first one a user holds is where they land.
 	"ztech.page.franchises",
 	"ztech.page.locations",
 	"ztech.page.performance",
@@ -45,7 +37,7 @@ export const CAPABILITIES = [
 	"ztech.page.tables",
 
 	"portal.page.sales",
-	"portal.page.analytics", // analytic subroutes
+	"portal.page.analytics",
 	"portal.page.analytics.overview",
 	"portal.page.analytics.devices",
 	"portal.page.analytics.backend",
@@ -54,7 +46,6 @@ export const CAPABILITIES = [
 	"portal.page.settings",
 
 
-	// api access
 	"orders.view",
 	"orders.refund",
 	"orders.modify",
@@ -66,20 +57,8 @@ export const CAPABILITIES = [
 	"notifications.manage_self",
 ] as const;
 
-export type Capability = (typeof CAPABILITIES)[number];
 
-/**
- * Page ids gate a route; every other id gates an action. The split is the whole
- * shape of the system: an action always happens *at* a franchise and is answered
- * by that franchise's role, while a page gate runs in middleware before any
- * franchise is selected and so asks the coarser question `authorize` documents.
- */
-export type PageCapability = Extract<Capability, `${string}.page.${string}`>;
-export type ActionCapability = Exclude<Capability, PageCapability>;
-
-export const isPageCapability = (c: Capability): c is PageCapability => c.includes(".page.");
-
-/** Everything `staff` holds, and the floor `manager` builds on. */
+// Private: manager is staff + extras, so the shared floor lives in exactly one place.
 const STAFF_CAPABILITIES: Capability[] = [
 	"ztech.page.franchises",
 	"ztech.page.locations",
@@ -92,11 +71,9 @@ const STAFF_CAPABILITIES: Capability[] = [
 	"notifications.manage_self",
 ];
 
-/**
- * Default capabilities per role — the single source of truth. `owner` gets a
- * wildcard so new capabilities are covered without editing this map, and
- * `manager` is written as staff plus its additions so the two cannot drift.
- */
+
+// The role → capability defaults. `"*"` rather than an exhaustive list so a newly added
+// capability is granted to owner/admin by default and denied to everyone else.
 export const ROLE_CAPABILITIES: Record<
 	FranchiseRole | PortalRole,
 	Capability[] | "*"
@@ -124,82 +101,41 @@ export const ROLE_CAPABILITIES: Record<
 	staff: STAFF_CAPABILITIES,
 };
 
-/**
- * The wire format, and the only place these shapes are written down — every
- * type below is inferred from it, so a claim cannot drift from its parser.
- *
- * `accessSchema` is what answers an authorization question: the roles a caller
- * holds and the tenants they reach. `authContextSchema` adds what a *token*
- * carries on top, and is what the gateway signs and services parse.
- */
+
+// Per-user deltas on top of the role defaults, stored as jsonb in `permissions.overrides`.
+// Validated with zod because it arrives as untrusted JSON from the DB.
 const overridesSchema = z.object({
 	grant: z.array(z.enum(CAPABILITIES)).optional(),
 	revoke: z.array(z.enum(CAPABILITIES)).optional(),
 });
 
+// One franchise's grant: the role, an optional narrowing to specific locations, and overrides.
 const franchiseAccessSchema = z.object({
 	role: z.enum(FRANCHISE_ROLES),
-	/** Absent means every location in the franchise. */
 	locationIds: z.array(z.number()).optional(),
 	overrides: overridesSchema.optional(),
 });
 
-const accessSchema = z.object({
+// The full shape of a resolved caller — the only thing `authorize` reads. It's a schema, not
+// a bare type, because it's parsed at trust boundaries (JWT claims, DB rows), and `Access` is
+// inferred from it so the runtime check and the compile-time type can't drift apart.
+export const authContextSchema = z.object({
 	portalRole: z.enum(PORTAL_ROLES).nullish(),
-	// Every franchise role the caller holds. Keys are franchise ids; JSON writes
-	// them as strings and JS coerces on lookup, so `franchises[franchiseId]`
-	// reads the same either side of the wire. Optional because device and site
-	// tokens carry no roles at all.
 	franchises: z.record(z.string(), franchiseAccessSchema).optional(),
 	franchiseIds: z.array(z.number()),
 	locationIds: z.array(z.number()),
-	// Only tokens carry a type; a caller resolved straight from `permissions`
-	// has none. Device tokens are the one caller that skips the capability half.
+	// Token-only claims, set at mint time by the gateway. Absent on access
+	// resolved straight from the `permissions` table.
 	type: z.enum(["device", "site", "dashboard"]).optional(),
-});
-
-/**
- * The auth context the gateway forwards to backend services. Services parse the
- * forwarded header with this schema and every app infers `AuthContext` from it.
- * The JWT `role` claim is Supabase's own and means only "authenticated"; the
- * roles that decide anything are in `franchises`.
- */
-export const authContextSchema = accessSchema.extend({
-	type: z.enum(["device", "site", "dashboard"]),
 	userId: z.string().optional(),
 	deviceId: z.number().optional(),
 	platform: z.string().optional(),
 });
 
-/** Per-user exceptions to a role's defaults, stored in `permissions.overrides`. */
-export type CapabilityOverrides = z.infer<typeof overridesSchema>;
-/** A user's access to one franchise. Absent `locationIds` means all of them. */
-export type FranchiseAccess = z.infer<typeof franchiseAccessSchema>;
-/** Whatever carries a caller's roles — a parsed token, or a user's resolved rows. */
-export type Access = z.infer<typeof accessSchema>;
-export type AuthContext = z.infer<typeof authContextSchema>;
 
-/** No role anywhere — the starting point for a signed-out or unpermissioned user. */
-export const NO_ACCESS: Access = { franchises: {}, franchiseIds: [], locationIds: [] };
 
-/**
- * One row of `permissions` as it now exists — one row per (user, franchise),
- * enforced by a unique index. A portal row carries `portal_role` and no
- * franchise; a franchise row carries `role` and a `franchise_id`. Null
- * `location_ids` means every location in the franchise.
- */
-export interface PermissionRow {
-	franchise_id: number | null;
-	role: FranchiseRole | null;
-	portal_role: PortalRole | null;
-	location_ids: number[] | null;
-	overrides: CapabilityOverrides | null;
-}
-
-/**
- * `franchises` is the only role model — a role per franchise, so an owner at A
- * and staff at B is expressible and is answered as two different people.
- */
+// Flattens N permission rows into one Access. Split out from resolveAccess so token minting
+// can reuse it on rows it already has, and so it's testable without a DB.
 export function reducePermissions(rows: PermissionRow[]): Access {
 	const access: Access = { franchises: {}, franchiseIds: [], locationIds: [] };
 
@@ -225,10 +161,7 @@ export function reducePermissions(rows: PermissionRow[]): Access {
 	return access;
 }
 
-/**
- * A user's roles and capability overrides. The one read of `permissions` —
- * middleware, AuthStore and the gateway all come through here.
- */
+// get permission/role data from the table
 export async function resolveAccess(
 	supabase: SupabaseClient,
 	userId: string,
@@ -241,11 +174,7 @@ export async function resolveAccess(
 	return reducePermissions(data ?? []);
 }
 
-/**
- * Resolve the effective capability set for one role. Pure core used by every
- * surface — the gateway at mint time works from PermissionRows, middleware and
- * pages work from JWT claims, but both reduce to (role, overrides).
- */
+// make set of default permissions + overrides
 export function resolveCapabilities(
 	role: FranchiseRole | PortalRole | null | undefined,
 	overrides?: CapabilityOverrides | null,
@@ -261,66 +190,43 @@ export function resolveCapabilities(
 	return set;
 }
 
-/**
- * All a page gate reads. A page asks no tenant question, so middleware can ask it
- * with roles alone — before a franchise is selected, and before a token exists.
- */
-export type PageAccess = Pick<Access, "portalRole" | "franchises">;
 
-/** Which tenant the question is about, and whether Zorgo staff may answer it. */
-export interface TenantScope {
-	franchiseId?: number | null;
-	locationId?: number | null;
-	/**
-	 * Opts in to portal roles satisfying the tenant half. Zorgo staff are
-	 * cross-franchise by design, but the allowance is per call rather than
-	 * global, so guarding a route cannot silently widen it. `admin` needs no
-	 * opt-in — see below.
-	 */
-	portal?: boolean;
-}
+// The one authorization predicate. The overloads exist to make the wrong call unspellable:
+// each of the three real questions has different required arguments, and the shared
+// implementation signature (which allows all of them) is deliberately not exported.
 
-/**
- * May this caller do this here. The one authorization predicate: every surface
- * asks it, and every rule below is stated only here.
- *
- *   authorize(auth, { locationId })                        // tenant only
- *   authorize(auth, { portal: true })                      // Zorgo staff gate
- *   authorize(auth, { capability: "orders.refund", franchiseId, locationId })
- *   authorize(access, { capability: "ztech.page.orders" }) // page, any franchise
- *
- * An action names the franchise it happens at, because that franchise's role is
- * what answers it — an owner at A who is staff at B is refused at B. The
- * franchise must come from the *resource*, never from client input (OWASP
- * API1:2023 BOLA); passing `null` for a resource whose franchise could not be
- * resolved denies, so it fails closed.
- *
- * A page carries no franchise: middleware runs before one is selected, so a page
- * gate is the union over every franchise the caller holds. That is the honest
- * bound — it keeps someone off a screen that would be empty for them, and the
- * endpoints the screen calls carry the real check.
- *
- * The overloads enforce that split, so an action id without a franchise and a
- * page id with one are both compile errors rather than silent widenings.
- */
-export function authorize(ctx: Access | undefined, scope: TenantScope): boolean;
+// 1. Tenant-only: "does this caller reach this franchise/location at all?" — no capability
+//    to check, e.g. row-level scoping on a list endpoint.
 export function authorize(
 	ctx: Access | undefined,
-	scope: TenantScope & { capability: ActionCapability; franchiseId: number | null },
+	scope: TenantScope
 ): boolean;
+
+// 2. Action: an action capability is meaningless without the tenant it applies to, so
+//    franchiseId is required here (nullable, not optional — you must state there isn't one).
 export function authorize(
-	ctx: PageAccess | undefined,
+	ctx: Access | undefined,
+	scope: TenantScope & {
+		capability: ActionCapability;
+		franchiseId: number | null
+	},
+): boolean;
+
+// 3. Page: nav/route visibility is tenant-independent — true if ANY grant allows it — so
+//    passing a tenant here would be misleading and is rejected.
+export function authorize(
+	ctx: Access | undefined,
 	scope: { capability: PageCapability },
 ): boolean;
+
 export function authorize(
-	ctx: Partial<Access> | undefined,
+	ctx: Access | undefined,
 	scope: TenantScope & { capability?: Capability },
 ): boolean {
+	// do not for no context
 	if (!ctx) return false;
 
-	// The Zorgo developer role: a wildcard capability set and no franchise rows,
-	// so gating it on the per-call opt-in would deny it everywhere the opt-in was
-	// not remembered, which is most places. `rep` keeps the opt-in.
+	// always allow for admin
 	if (ctx.portalRole === "admin") return true;
 
 	const { capability } = scope;
@@ -333,19 +239,20 @@ export function authorize(
 			)
 		);
 
-	// Tenant half: does this caller reach the thing the request is about. Scopes
-	// are OR'd and an empty scope is false, so a resource whose franchise could
-	// not be resolved is refused rather than allowed.
 	const reachesTenant =
+		// if we're dealing with the portal and the user has a portal role
 		(scope.portal === true && ctx.portalRole != null) ||
+
+		// if user is accessing a resource scoped to a location
 		(scope.locationId != null && (ctx.locationIds?.includes(scope.locationId) ?? false)) ||
+
+		// if user is accessing a resource scoped to a franchise
 		(scope.franchiseId != null && (ctx.franchiseIds?.includes(scope.franchiseId) ?? false));
+
+	// can be extended to include user-level personal settings, like profile
 	if (!reachesTenant) return false;
 
-	// Device tokens carry no role, so they would fail every capability check.
-	// They predate capabilities and are already scoped by `locationIds`, so they
-	// skip that half — a shared endpoint must not 403 every POS and kiosk in the
-	// field. The tenant half above still applies to them.
+
 	if (!capability || ctx.type === "device") return true;
 
 	const grant = scope.franchiseId == null ? undefined : ctx.franchises?.[scope.franchiseId];
@@ -353,4 +260,39 @@ export function authorize(
 
 	// Portal roles union in on top: Zorgo staff are cross-franchise by design.
 	return resolveCapabilities(ctx.portalRole).has(capability);
+}
+
+
+// Everything below is derived, not declared — the const arrays and schemas above are the
+// source of truth, so there is nothing here that can drift out of sync with them.
+
+export type FranchiseRole = (typeof FRANCHISE_ROLES)[number];
+export type PortalRole = (typeof PORTAL_ROLES)[number];
+
+export type Capability = (typeof CAPABILITIES)[number];
+
+// Splitting the union by the `.page.` segment is what lets the authorize overloads require a
+// tenant for actions and forbid one for pages.
+export type PageCapability = Extract<Capability, `${string}.page.${string}`>;
+export type ActionCapability = Exclude<Capability, PageCapability>;
+
+export type CapabilityOverrides = z.infer<typeof overridesSchema>;
+export type Access = z.infer<typeof authContextSchema>;
+
+// The `permissions` table row, snake_case as it comes back from Postgres. A plain interface
+// rather than a schema: it's our own table, and reducePermissions is the only consumer.
+export interface PermissionRow {
+	franchise_id: number | null;
+	role: FranchiseRole | null;
+	portal_role: PortalRole | null;
+	location_ids: number[] | null;
+	overrides: CapabilityOverrides | null;
+}
+
+// Which tenant a request touches. One shape for every caller so adding a future scope
+// dimension is a change here, not at every call site.
+export interface TenantScope {
+	franchiseId?: number | null;
+	locationId?: number | null;
+	portal?: boolean;
 }

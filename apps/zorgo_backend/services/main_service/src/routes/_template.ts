@@ -5,7 +5,7 @@
  * Patterns enforced here:
  *   1. Zod schemas at the top of the file — visible at a glance
  *   2. zValidator as a handler arg — bad input never reaches your code
- *   3. c.get('auth') — typed AuthContext | undefined from gateway
+ *   3. c.get('auth') — typed Access | undefined from gateway
  *   4. { data } on success, { error } on failure — consistent shape for clients
  */
 

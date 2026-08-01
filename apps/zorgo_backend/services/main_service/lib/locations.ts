@@ -1,6 +1,6 @@
 import { latLngToCell } from "h3-js";
 import { H3_RESOLUTION, authorize } from "@zorgo/universal";
-import type { AuthContext, Franchise } from "@zorgo/universal";
+import type { Access, Franchise } from "@zorgo/universal";
 import { supabase } from "./clients";
 import { cached } from "./cache";
 
@@ -32,7 +32,7 @@ export function franchiseOfLocation(locationId: number): Promise<number | null> 
  * cannot be helped by the lookup, so it is skipped.
  */
 export async function authorizeLocation(
-	auth: AuthContext | undefined,
+	auth: Access | undefined,
 	locationId: number,
 ): Promise<boolean> {
 	if (authorize(auth, { locationId })) return true;

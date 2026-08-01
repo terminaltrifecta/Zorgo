@@ -2,11 +2,11 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { requireAccess, requireAccessExpress, verifyGatewayAuth } from "./gatewayAuth";
 import { authorize } from "../universal/capabilities";
-import type { AuthContext } from "../universal/capabilities";
+import type { Access } from "../universal/capabilities";
 
 const SECRET = "test-gateway-secret";
 
-const AUTH: AuthContext = {
+const AUTH: Access = {
 	type: "dashboard",
 	userId: "user-1",
 	franchiseIds: [1, 2],
@@ -29,6 +29,14 @@ describe("verifyGatewayAuth", () => {
 		const { sig } = sign(AUTH);
 		expect(verifyGatewayAuth(undefined, sig, SECRET)).toBeNull();
 		expect(verifyGatewayAuth("", "", SECRET)).toBeNull();
+	});
+
+	// A signature's byte length is not its character length. These have to deny
+	// rather than throw past the caller, which would surface as a 500.
+	it("rejects a right-length signature that is not hex", () => {
+		const { ctx, sig } = sign(AUTH);
+		expect(verifyGatewayAuth(ctx, `é${sig.slice(1)}`, SECRET)).toBeNull();
+		expect(verifyGatewayAuth(ctx, "z".repeat(sig.length), SECRET)).toBeNull();
 	});
 
 	it("rejects a context signed with a different secret", () => {
@@ -176,7 +184,7 @@ describe("requireAccess", () => {
 describe("requireAccessExpress", () => {
 	// franchise 1, where AUTH is owner. Franchise 2 is the same token at a
 	// franchise it only staffs, which is the case the express twin must not lose.
-	async function run(auth: AuthContext | undefined, franchiseId = 1) {
+	async function run(auth: Access | undefined, franchiseId = 1) {
 		const calls: { next: number; status?: number; body?: unknown } = { next: 0 };
 		const res = {
 			status(code: 403) {

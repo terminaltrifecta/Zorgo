@@ -26,6 +26,8 @@ describe("pageCapability", () => {
 describe("firstAllowedPage", () => {
 	const at = (role: "owner" | "staff", overrides?: CapabilityOverrides) => ({
 		franchises: { 1: { role, ...(overrides && { overrides }) } },
+		franchiseIds: [1],
+		locationIds: [],
 	});
 
 	it("sends a role to the first page it holds", () => {
@@ -49,12 +51,14 @@ describe("firstAllowedPage", () => {
 					1: { role: "staff", overrides: { revoke: ["ztech.page.franchises"] } },
 					2: { role: "staff" },
 				},
+				franchiseIds: [1, 2],
+				locationIds: [],
 			}),
 		).toBe("/franchises");
 	});
 
 	it("is null when the user holds no pages, so callers do not loop", () => {
-		expect(firstAllowedPage({ franchises: {} })).toBeNull();
+		expect(firstAllowedPage({ franchises: {}, franchiseIds: [], locationIds: [] })).toBeNull();
 		expect(
 			firstAllowedPage(
 				at("staff", {

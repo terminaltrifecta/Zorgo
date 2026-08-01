@@ -1,11 +1,11 @@
 import type { MiddlewareHandler, Context } from "hono";
-import type { AuthContext } from "@zorgo";
+import type { Access } from "@zorgo";
 import { verifyGatewayAuth } from "@zorgo/backend/gatewayAuth";
 import { event } from "../server";
 
-export type { AuthContext };
+export type { Access };
 export { requireAccess } from "@zorgo/backend/gatewayAuth";
-export type AppEnv = { Variables: { auth: AuthContext | undefined } };
+export type AppEnv = { Variables: { auth: Access | undefined } };
 export type AppContext = Context<AppEnv>;
 
 // Every route mounted below this requires a gateway-signed auth context: a

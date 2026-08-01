@@ -1,7 +1,7 @@
 import {
 	CAPABILITIES,
 	authorize,
-	type PageAccess,
+	type Access,
 	type PageCapability,
 } from "@zorgo/universal/capabilities";
 
@@ -30,6 +30,6 @@ export function pageCapability(pathname: string): PageCapability | null {
  * Null when they hold no pages at all — callers decide, because sending them
  * back to onboarding is a loop for anyone already there.
  */
-export function firstAllowedPage(access: PageAccess): string | null {
+export function firstAllowedPage(access: Access): string | null {
 	return PAGE_ROUTES.find((r) => authorize(access, { capability: pageCapability(r)! })) ?? null;
 }

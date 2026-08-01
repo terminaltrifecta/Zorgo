@@ -1,11 +1,11 @@
 import type { RequestHandler } from "express";
-import type { AuthContext } from "@zorgo";
+import type { Access } from "@zorgo";
 import { verifyGatewayAuth } from "@zorgo/backend/gatewayAuth";
 
 declare global {
 	namespace Express {
 		interface Request {
-			auth?: AuthContext;
+			auth?: Access;
 		}
 	}
 }
