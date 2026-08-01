@@ -58,27 +58,36 @@ export const CAPABILITIES = [
 ] as const;
 
 
-// Private: manager is staff + extras, so the shared floor lives in exactly one place.
-const STAFF_CAPABILITIES: Capability[] = [
+// Private: every ztech page a franchise-side role may open, owner included. Performance
+// and orders are the only feature pages; franchises/locations are the selectors that
+// reach them, and everything else on ztech is Zorgo-side.
+const FRANCHISE_PAGES: Capability[] = [
 	"ztech.page.franchises",
 	"ztech.page.locations",
 	"ztech.page.performance",
 	"ztech.page.orders",
-	"ztech.page.catering",
-	"ztech.page.receipts",
+];
+
+// Private: manager is staff + extras, so the shared floor lives in exactly one place.
+const STAFF_CAPABILITIES: Capability[] = [
+	...FRANCHISE_PAGES,
 	"orders.view",
 	"catering.view",
 	"notifications.manage_self",
 ];
 
 
-// The role → capability defaults. `"*"` rather than an exhaustive list so a newly added
-// capability is granted to owner/admin by default and denied to everyone else.
+// The role → capability defaults. `admin` is `"*"` rather than an exhaustive list, so a
+// newly added capability is granted to Zorgo admins by default and denied to everyone
+// else — including owner, whose pages are capped at FRANCHISE_PAGES.
 export const ROLE_CAPABILITIES: Record<
 	FranchiseRole | PortalRole,
 	Capability[] | "*"
 > = {
-	owner: "*",
+	owner: [
+		...FRANCHISE_PAGES,
+		...CAPABILITIES.filter((c) => !isPageCapability(c)),
+	],
 	admin: "*",
 	rep: [
 		"portal.page.sales",
@@ -90,10 +99,6 @@ export const ROLE_CAPABILITIES: Record<
 	],
 	manager: [
 		...STAFF_CAPABILITIES,
-		"ztech.page.ingredient-inventory",
-		"ztech.page.batch-prep",
-		"ztech.page.devices",
-		"ztech.page.tables",
 		"orders.refund",
 		"orders.modify",
 		"catering.confirm",

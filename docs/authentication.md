@@ -106,7 +106,7 @@ Two independent scopes, unioned by `authorize()`:
 | `franchise` | `owner`, `manager`, `staff` | restaurant staff using ZTech |
 | `portal` | `admin`, `rep` | Zorgo internal, dev portal |
 
-`owner` and `admin` are wildcards (`"*"`) — they hold every capability in `CAPABILITIES`, including ones added later. A wildcard is expanded before overrides are applied, so `revoke` still bites an owner.
+`admin` is a wildcard (`"*"`) — it holds every capability in `CAPABILITIES`, including ones added later. A wildcard is expanded before overrides are applied, so `revoke` still bites. `owner` holds every *action* capability the same way, but its pages are capped at the four in `FRANCHISE_PAGES`: the rest of ztech is a Zorgo-side surface, so no franchise role reaches it however senior.
 
 **Resolution order:** role defaults → apply `grant` → apply `revoke`. Revoke wins over grant. No role at all ⇒ empty set, so a freshly signed-up user with no permission rows can do nothing.
 
@@ -142,12 +142,13 @@ There is exactly one page capability per navigable dashboard page, and its id is
 
 | Page | owner | manager | staff |
 |---|:--:|:--:|:--:|
-| `/franchises` `/locations` `/performance` | ✅ | ✅ | ✅ |
-| `/catering` `/receipts` | ✅ | ✅ | ✅ |
-| `/ingredient-inventory` `/batch-prep` `/devices` `/tables` | ✅ | ✅ | ❌ |
-| `/menu` `/components` `/configure-location` `/franchise-details` `/integrations` `/promotions` `/skills` | ✅ | ❌ | ❌ |
+| `/performance` `/orders` | ✅ | ✅ | ✅ |
+| `/franchises` `/locations` | ✅ | ✅ | ✅ |
+| everything else under `ztech.page.*` | ❌ | ❌ | ❌ |
 
-The `staff` / `manager` line is the one that matters operationally: staff can see orders and catering but cannot move money (`refund`), change an order (`modify`), accept a catering booking (`confirm`), or reach the inventory/device pages.
+Franchise roles do not differ by page at all — `/performance` and `/orders` are the whole ztech surface for them, and `/franchises` / `/locations` are only the selectors that reach those two. Every other page is Zorgo-side (`admin`). The roles differ by *action*: staff can see orders and catering but cannot move money (`refund`), change an order (`modify`), or accept a catering booking (`confirm`).
+
+Because the selectors carry no content of their own, ztech skips one when it has nothing to select — a user with a single franchise never sees `/franchises`, a single location never sees `/locations`, and both are entered and forwarded through automatically. The sidebar hides the corresponding tab and the back button skips the level, so a skipped screen is never reachable by any route.
 
 ### Enforcement
 

@@ -24,9 +24,11 @@ const row = (r: Partial<PermissionRow>): PermissionRow => ({
 });
 
 describe("resolveCapabilities", () => {
-	it("owner wildcard covers every capability", () => {
+	it("owner covers every action, but only the franchise-side pages", () => {
 		expect(resolveCapabilities("owner").has("menu.edit")).toBe(true);
 		expect(resolveCapabilities("owner").has("staff.manage")).toBe(true);
+		expect(resolveCapabilities("owner").has("ztech.page.menu")).toBe(false);
+		expect(resolveCapabilities("owner").has("portal.page.sales")).toBe(false);
 	});
 
 	it("portal roles resolve, they are not silently empty", () => {
@@ -73,8 +75,6 @@ describe("resolveCapabilities", () => {
 				"ztech.page.locations",
 				"ztech.page.performance",
 				"ztech.page.orders",
-				"ztech.page.catering",
-				"ztech.page.receipts",
 				"orders.view",
 				"catering.view",
 				"notifications.manage_self",
@@ -84,10 +84,6 @@ describe("resolveCapabilities", () => {
 		expect(held("manager")).toEqual(
 			[
 				...held("staff"),
-				"ztech.page.ingredient-inventory",
-				"ztech.page.batch-prep",
-				"ztech.page.devices",
-				"ztech.page.tables",
 				"orders.refund",
 				"orders.modify",
 				"catering.confirm",
@@ -105,7 +101,24 @@ describe("resolveCapabilities", () => {
 			].sort(),
 		);
 
-		expect(held("owner")).toEqual([...CAPABILITIES].sort());
+		// Owner is every action plus the same four pages the roles under it hold —
+		// the rest of ztech, and all of the portal, is Zorgo-side.
+		expect(held("owner")).toEqual(
+			[
+				...held("staff").filter((c) => !c.includes(".page.")),
+				"ztech.page.franchises",
+				"ztech.page.locations",
+				"ztech.page.performance",
+				"ztech.page.orders",
+				"orders.refund",
+				"orders.modify",
+				"catering.confirm",
+				"menu.edit",
+				"promotions.edit",
+				"staff.manage",
+			].sort(),
+		);
+
 		expect(held("admin")).toEqual([...CAPABILITIES].sort());
 	});
 });
@@ -170,9 +183,15 @@ describe("authorize — pages", () => {
 	// is selected, so holding the page anywhere opens the screen. The per-franchise
 	// question is asked inside the page — and on the endpoints it calls.
 	it("unions over franchises — held at one is enough", () => {
-		expect(authorize(mixed, { capability: "ztech.page.menu" })).toBe(true); // owner at 1 only
+		const revokedAtOne = { role: "owner", overrides: { revoke: ["ztech.page.orders"] } } as const;
 		expect(
-			authorize({ ...mixed, franchises: { 2: { role: "staff" } } }, { capability: "ztech.page.menu" }),
+			authorize(
+				{ ...mixed, franchises: { 1: revokedAtOne, 2: { role: "staff" } } },
+				{ capability: "ztech.page.orders" },
+			),
+		).toBe(true); // staff at 2 still holds it
+		expect(
+			authorize({ ...mixed, franchises: { 1: revokedAtOne } }, { capability: "ztech.page.orders" }),
 		).toBe(false);
 	});
 

@@ -125,6 +125,7 @@ export default function Sidebar({ children }: SidebarProps) {
     const pathname = usePathname();
     const userEmail = AuthStore((s) => s.user?.email);
     const franchises = LocationStore((state) => state.franchises);
+    const locations = LocationStore((state) => state.locations);
     const franchiseId = LocationStore((state) => state.franchiseId);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const navScope = LocationStore((state) => state.navScope);
@@ -222,6 +223,7 @@ export default function Sidebar({ children }: SidebarProps) {
         Location: [
             "Configure Location",
             "Performance",
+            "Orders",
             "|",
             "Ingredient Inventory",
             "Batch Prep",
@@ -234,12 +236,24 @@ export default function Sidebar({ children }: SidebarProps) {
         return menuItems.find((item) => item.title === menuItem);
     };
 
+    // A selector screen with one option to select isn't a choice — those pages
+    // forward straight through, so a tab pointing at them leads nowhere.
+    const hiddenSelectors = new Set([
+        ...(franchises.length > 1 ? [] : ["Franchises"]),
+        ...(locations.filter(
+            (l) => l.franchise_id === franchiseId && l.location_id !== 0,
+        ).length > 1
+            ? []
+            : ["Locations"]),
+    ]);
+
     // Only show tabs the user can actually open — middleware would bounce them
     // off the rest anyway. Separators left stranded by the filter are dropped
     // so a hidden section doesn't leave a double divider behind.
     const visibleEntries = sidebarOrganization[sidebarLevel]
         .filter((title) => {
             if (title === "|") return true;
+            if (hiddenSelectors.has(title)) return false;
             const capability = pageCapability(getMenuItem(title)?.route ?? "");
             return !capability || authorize(access, { capability });
         })
@@ -269,22 +283,29 @@ export default function Sidebar({ children }: SidebarProps) {
         goBackText = goBackText.slice(0, 22) + "...";
     }
 
+    // Skip past any level whose selector is hidden — that screen would forward
+    // straight back here. Null when every level above is skipped, i.e. there is
+    // nowhere left to go up to.
+    const backTo =
+        sidebarLevel === "Account"
+            ? "/"
+            : sidebarLevel === "Location" && !hiddenSelectors.has("Locations")
+              ? "/locations"
+              : hiddenSelectors.has("Franchises")
+                ? null
+                : "/franchises";
+
     const goBack = () => {
-        if (sidebarLevel === "Location") {
-            exitToFranchise();
-            navigateWithLoading(router, "/locations");
-        } else if (sidebarLevel === "Franchise") {
-            exitToAccount();
-            navigateWithLoading(router, "/franchises");
-        } else {
-            navigateWithLoading(router, "/");
-        }
+        if (!backTo) return;
+        if (backTo === "/locations") exitToFranchise();
+        else if (backTo === "/franchises") exitToAccount();
+        navigateWithLoading(router, backTo);
     };
 
     // content of the menu, same for desktop and mobile
     const menuContent = (
         <>
-            {sidebarLevel === "Account" ? (
+            {sidebarLevel === "Account" || !backTo ? (
                 <Button
                     onClick={() => router.push("/")}
                     className="flex justify-center items-center gap-3 my-5 mb-8 opacity-75"
