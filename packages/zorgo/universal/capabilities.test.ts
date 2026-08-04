@@ -87,6 +87,7 @@ describe("resolveCapabilities", () => {
 				"orders.refund",
 				"orders.modify",
 				"catering.confirm",
+				"staff.manage",
 			].sort(),
 		);
 
@@ -339,7 +340,6 @@ const UNENFORCED: ActionCapability[] = [
 	"catering.view",
 	"menu.edit",
 	"promotions.edit",
-	"staff.manage",
 	"notifications.manage_self",
 ];
 

@@ -5,6 +5,8 @@ import { z } from "zod";
 // Two independent role axes: a franchise-side role (scoped to one franchise) and a
 // Zorgo-side portal role (cross-franchise). One user can hold both. `as const` so each
 // list yields both a zod enum and a TS union from a single declaration.
+// FRANCHISE_ROLES is ordered most- to least-privileged: invites compare indices to stop
+// a caller handing out more than they hold.
 export const FRANCHISE_ROLES = ["owner", "manager", "staff"] as const;
 export const PORTAL_ROLES = ["admin", "rep"] as const;
 
@@ -102,6 +104,7 @@ export const ROLE_CAPABILITIES: Record<
 		"orders.refund",
 		"orders.modify",
 		"catering.confirm",
+		"staff.manage",
 	],
 	staff: STAFF_CAPABILITIES,
 };
@@ -120,6 +123,37 @@ const franchiseAccessSchema = z.object({
 	locationIds: z.array(z.number()).optional(),
 	overrides: overridesSchema.optional(),
 });
+
+// An invite IS a permissions row — written when the invite is sent, not when it is
+// accepted — so it is stated in the row's own terms: one axis or the other, never both.
+// `overrides` is deliberately absent: an invite hands out a role, not a hand-picked
+// capability set.
+export const inviteGrantSchema = z.union([
+	z.object({ portal_role: z.enum(PORTAL_ROLES) }),
+	z.object({
+		franchise_id: z.number(),
+		role: z.enum(FRANCHISE_ROLES),
+		location_ids: z.array(z.number()).optional(),
+	}),
+]);
+
+// Supabase Dashboard → Auth → Email link expiry. The grant itself never expires; only the
+// link that lets someone reach it does, which is why "expired" is a clock over one row
+// rather than a state anything stores.
+const INVITE_LINK_TTL_MS = 24 * 60 * 60 * 1000;
+
+export type InviteState = "active" | "pending" | "expired";
+
+export function inviteState(user: {
+	invited_at?: string | null;
+	email_confirmed_at?: string | null;
+}): InviteState {
+	if (user.email_confirmed_at) return "active";
+	if (!user.invited_at) return "pending";
+	return Date.now() - Date.parse(user.invited_at) > INVITE_LINK_TTL_MS
+		? "expired"
+		: "pending";
+}
 
 // The full shape of a resolved caller — the only thing `authorize` reads. It's a schema, not
 // a bare type, because it's parsed at trust boundaries (JWT claims, DB rows), and `Access` is
@@ -282,6 +316,7 @@ export type PageCapability = Extract<Capability, `${string}.page.${string}`>;
 export type ActionCapability = Exclude<Capability, PageCapability>;
 
 export type CapabilityOverrides = z.infer<typeof overridesSchema>;
+export type InviteGrant = z.infer<typeof inviteGrantSchema>;
 export type Access = z.infer<typeof authContextSchema>;
 
 // The `permissions` table row, snake_case as it comes back from Postgres. A plain interface
@@ -292,6 +327,17 @@ export interface PermissionRow {
 	portal_role: PortalRole | null;
 	location_ids: number[] | null;
 	overrides: CapabilityOverrides | null;
+}
+
+// One row of `list_grants`: a permissions row joined to the auth user holding it. Only
+// one of `role`/`portal_role` is ever set — which one depends on the axis queried.
+export interface UserGrant extends Omit<PermissionRow, "franchise_id"> {
+	user_id: string;
+	email: string | null;
+	name: string | null;
+	avatar_url: string | null;
+	invited_at: string | null;
+	email_confirmed_at: string | null;
 }
 
 // Which tenant a request touches. One shape for every caller so adding a future scope

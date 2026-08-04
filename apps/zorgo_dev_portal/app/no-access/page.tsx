@@ -1,30 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
-import { apiFetch } from "@zorgo/universal/utils/api";
 
 export default function NoAccessPage() {
     const router = useRouter();
-    const [checked, setChecked] = useState(false);
-
-    useEffect(() => {
-        apiFetch("/portal/claim-invite", { method: "POST" })
-            .then((r) => r.json())
-            .then(({ role }) => {
-                if (role) router.replace("/portal");
-                else setChecked(true);
-            })
-            .catch(() => setChecked(true));
-    }, [router]);
 
     async function handleSignOut() {
         await AuthStore.getState().signOut();
         router.push("/");
     }
-
-    if (!checked) return null;
 
     return (
         <div className="flex min-h-screen flex-col items-center justify-center bg-backgroundBlack text-white gap-4">

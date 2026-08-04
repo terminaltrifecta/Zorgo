@@ -20,6 +20,7 @@ import {
     Box,
     ClipboardList,
     Plug,
+    User,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -110,6 +111,11 @@ export const menuItems = [
         icon: Receipt,
         route: "/receipts",
     },
+    {
+        title: "Users",
+        icon: User,
+        route: "/users",
+    }
 ];
 
 export default function Sidebar({ children }: SidebarProps) {
@@ -200,8 +206,8 @@ export default function Sidebar({ children }: SidebarProps) {
         navScope === "account"
             ? "Account"
             : navScope === "location"
-              ? "Location"
-              : "Franchise";
+                ? "Location"
+                : "Franchise";
     const sidebarOrganization: Record<SidebarLevel, string[]> = {
         Account: ["Franchises", "Sales"],
         Franchise: [
@@ -219,6 +225,7 @@ export default function Sidebar({ children }: SidebarProps) {
             "Skills",
             "|",
             "Receipts",
+            "Users",
         ],
         Location: [
             "Configure Location",
@@ -272,7 +279,7 @@ export default function Sidebar({ children }: SidebarProps) {
         goBackText =
             franchiseId != null
                 ? (franchises?.find((f) => f.franchise_id === franchiseId)
-                      ?.name ?? "Franchise")
+                    ?.name ?? "Franchise")
                 : "Franchise";
     } else {
         goBackText = "Zorgo";
@@ -290,10 +297,10 @@ export default function Sidebar({ children }: SidebarProps) {
         sidebarLevel === "Account"
             ? "/"
             : sidebarLevel === "Location" && !hiddenSelectors.has("Locations")
-              ? "/locations"
-              : hiddenSelectors.has("Franchises")
-                ? null
-                : "/franchises";
+                ? "/locations"
+                : hiddenSelectors.has("Franchises")
+                    ? null
+                    : "/franchises";
 
     const goBack = () => {
         if (!backTo) return;

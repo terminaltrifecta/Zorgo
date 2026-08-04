@@ -178,7 +178,7 @@ export default function SalesPage() {
     }, [debouncedBlock]);
 
     useEffect(() => {
-        apiFetch("/portal/users")
+        apiFetch("/invites")
             .then((r) => r.json())
             .then((data: PortalUser[]) => { if (data) setPortalUsers(data); })
             .catch(console.error);

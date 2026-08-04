@@ -13,8 +13,6 @@ import { openCategoryModal, openItemModal } from "@/components/ModalMounter";
 
 export default function MenuPage() {
     // ensures user is logged in
-    const user = AuthStore((state) => state.user);
-    const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
     const franchiseId = LocationStore((state) => state.franchiseId);
 
     // get items & categories from menu store
@@ -51,26 +49,6 @@ export default function MenuPage() {
         [categories, items, searchQuery],
     );
 
-    if (!user) {
-        return (
-            <div className="min-h-screen bg-darkerBg text-white flex items-center justify-center p-6">
-                <div className="w-full max-w-lg rounded-2xl border border-faintWhite bg-primaryBg p-6 sm:p-8 shadow-lg">
-                    <div className="text-2xl font-semibold tracking-tight">
-                        Manage Menu
-                    </div>
-                    <p className="mt-2 text-white/60">
-                        Please log in to manage your menu.
-                    </p>
-                    <Button
-                        onClick={() => signInWithGoogle()}
-                        className="mt-6 w-full justify-center rounded-full bg-white px-6 py-3 font-semibold text-primaryBg transition-all hover:opacity-90"
-                    >
-                        Log in
-                    </Button>
-                </div>
-            </div>
-        );
-    }
 
     return (
         <div className="w-full min-h-screen bg-primaryBg text-white px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
