@@ -4,6 +4,7 @@ import {
 	getFranchiseIdsForTwilioPhoneNumber,
 	unsubscribeCustomerFromSms,
 } from "@zorgo/backend/messaging";
+import { setSmsConsent } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
@@ -15,6 +16,29 @@ function isStopMessage(body: string | undefined): boolean {
 	return ["STOP", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"].includes(msg);
 }
 
+// Staff consent is one record per user, not per franchise, so there is no franchise loop
+// here — STOP from a staff number silences catering alerts from every franchise at once.
+// Never throws: Twilio retries a non-2xx, and a failed staff lookup must not cost the
+// customer unsubscribe below.
+async function unsubscribeStaffFromSms(from: string): Promise<void> {
+	try {
+		const { data, error } = await supabase.rpc("get_user_ids_by_phone", {
+			user_phone: from,
+		});
+		if (error) throw error;
+
+		for (const { id } of (data ?? []) as { id: string }[])
+			await setSmsConsent({
+				userId: id,
+				status: "unsubscribed",
+				source: "twilio_stop",
+				supabase,
+			});
+	} catch (err) {
+		log.error({ err }, "[TWILIO][OPTOUT] Staff unsubscribe error");
+	}
+}
+
 // Twilio posts URL-encoded bodies; Hono's parseBody() handles this natively
 app.post("/", async (c) => {
 	const body = await c.req.parseBody();
@@ -24,6 +48,10 @@ app.post("/", async (c) => {
 
 	if (!from) return c.text("Missing From", 400);
 	if (!isStopMessage(smsBody)) return c.text("Ignored", 200);
+
+	// One number can be both a diner and a staff account, so these are two independent
+	// unsubscribes rather than a lookup chain — a match on either must not skip the other.
+	await unsubscribeStaffFromSms(from);
 
 	const { data: customer, error } = await supabase
 		.from("customers")
