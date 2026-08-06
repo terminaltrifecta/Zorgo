@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,25 +11,27 @@ import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import useAgentAlertStore from "@zorgo/universal/store/AgentAlertStore";
 import type { AgentAlert } from "@zorgo/universal/store/AgentAlertStore";
 import SalesStore from "@zorgo/universal/store/SalesStore";
-import { supabase } from "@zorgo";
+import { useAccess } from "@zorgo/universal/hooks/useAccess";
+import type { PageCapability } from "@zorgo/universal/capabilities";
 import { CommandPalette } from "@/components/CommandPalette";
 import { useSyncFilters } from "@/hooks/useSyncFilters";
 import ToastStore from "@/store/ToastStore";
 
 function FilterSync() { useSyncFilters(); return null; }
 
-const NAV_ITEMS = [
-    { title: "Sales", href: "/portal/sales", icon: GraphUp },
-    { title: "Analytics", href: "/portal", icon: Activity },
+// Every tab carries the capability that opens it, so the nav and the middleware agree by
+// construction rather than by two lists someone has to keep in step.
+const NAV_ITEMS: { title: string; href: string; icon: typeof GraphUp; capability: PageCapability }[] = [
+    { title: "Sales", href: "/portal/sales", icon: GraphUp, capability: "portal.page.sales" },
+    { title: "Analytics", href: "/portal", icon: Activity, capability: "portal.page.analytics" },
+    { title: "Settings", href: "/portal/settings", icon: Settings, capability: "portal.page.settings" },
 ];
 
-const SETTINGS_NAV_ITEM = { title: "Settings", href: "/portal/settings", icon: Settings };
-
-const SUB_NAV_ITEMS = [
-    { title: "Overview", href: "/portal" },
-    { title: "Devices", href: "/portal/devices" },
-    { title: "Backend", href: "/portal/backend" },
-    { title: "Website", href: "/portal/website" },
+const SUB_NAV_ITEMS: { title: string; href: string; capability: PageCapability }[] = [
+    { title: "Overview", href: "/portal", capability: "portal.page.analytics.overview" },
+    { title: "Devices", href: "/portal/devices", capability: "portal.page.analytics.devices" },
+    { title: "Backend", href: "/portal/backend", capability: "portal.page.analytics.backend" },
+    { title: "Website", href: "/portal/website", capability: "portal.page.analytics.website" },
 ];
 
 // ─── Toaster ──────────────────────────────────────────────────────────────────
@@ -135,20 +137,7 @@ export default function DevPortalLayout({
 }) {
     const pathname = usePathname();
     const router = useRouter();
-    const [portalRole, setPortalRole] = useState<string | null>(null);
-
-    useEffect(() => {
-        supabase.auth.getUser().then(({ data: { user } }) => {
-            if (!user) return;
-            supabase
-                .from("permissions")
-                .select("portal_role")
-                .eq("user_id", user.id)
-                .not("portal_role", "is", null)
-                .maybeSingle()
-                .then(({ data }) => setPortalRole(data?.portal_role ?? null));
-        });
-    }, []);
+    const { can } = useAccess();
 
     const handleSignOut = async () => {
         await AuthStore.getState().signOut();
@@ -169,7 +158,7 @@ export default function DevPortalLayout({
                             className="h-7 w-auto"
                         />
                         <nav className="flex items-center gap-1">
-                            {[...NAV_ITEMS, ...(portalRole === "admin" ? [SETTINGS_NAV_ITEM] : [])].map((item) => {
+                            {NAV_ITEMS.filter((item) => can(item.capability)).map((item) => {
                                 const Icon = item.icon;
                                 const isActive =
                                     item.href === "/portal"
@@ -210,7 +199,7 @@ export default function DevPortalLayout({
                 {/* Developer sub-nav */}
                 {pathname.startsWith("/portal") && !pathname.startsWith("/portal/sales") && !pathname.startsWith("/portal/settings") && (
                     <nav className="flex items-center gap-1 border-t border-white/5 px-4 pb-2 pt-1 sm:px-6">
-                        {SUB_NAV_ITEMS.map((item) => {
+                        {SUB_NAV_ITEMS.filter((item) => can(item.capability)).map((item) => {
                             const isActive = item.href === "/portal"
                                 ? pathname === "/portal"
                                 : pathname.startsWith(item.href);

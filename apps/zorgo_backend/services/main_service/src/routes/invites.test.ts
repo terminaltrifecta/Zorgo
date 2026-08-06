@@ -1,11 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import type { Access } from "@zorgo/universal";
-
-// The route imports live Supabase/Resend clients at module scope, and this suite only
-// exercises the pure grant check. vi.mock is hoisted above the import below.
-vi.mock("../../lib/clients", () => ({ supabase: {}, resend: {} }));
-
-import { canGrant } from "./invites";
+import { describe, expect, it } from "vitest";
+import { canGrant, type Access } from "@zorgo/universal";
 
 const access = (a: Partial<Access>): Access => ({
 	franchiseIds: [],

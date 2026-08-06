@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Settings } from "iconoir-react";
 import { apiFetch } from "@zorgo/universal/utils/api";
-import type { UserGrant } from "@zorgo/universal/capabilities";
+import { PORTAL_ROLES, type UserGrant } from "@zorgo/universal/capabilities";
 import { UserList } from "@zorgo/universal/components";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
@@ -115,7 +115,12 @@ export default function SettingsPage() {
             {/* Users table */}
             <section className="flex flex-col gap-4">
                 <h2 className="text-base font-semibold text-white">Portal users</h2>
-                <UserList users={users} loading={loadingUsers} empty="No portal users yet." />
+                <UserList
+                    users={users}
+                    loading={loadingUsers}
+                    empty="No portal users yet."
+                    roles={PORTAL_ROLES}
+                />
             </section>
         </Page>
     );

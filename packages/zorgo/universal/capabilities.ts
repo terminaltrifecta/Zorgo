@@ -33,6 +33,7 @@ export const CAPABILITIES = [
 	"ztech.page.promotions",
 	"ztech.page.skills",
 	"ztech.page.receipts",
+	"ztech.page.users",
 	"ztech.page.ingredient-inventory",
 	"ztech.page.batch-prep",
 	"ztech.page.devices",
@@ -70,6 +71,10 @@ const FRANCHISE_PAGES: Capability[] = [
 	"ztech.page.orders",
 ];
 
+// Private: the screen `staff.manage` exists for. Deliberately not in FRANCHISE_PAGES —
+// that list is the floor every franchise role stands on, and staff must not reach this.
+const USER_MANAGEMENT_PAGES: Capability[] = ["ztech.page.users"];
+
 // Private: manager is staff + extras, so the shared floor lives in exactly one place.
 const STAFF_CAPABILITIES: Capability[] = [
 	...FRANCHISE_PAGES,
@@ -88,6 +93,7 @@ export const ROLE_CAPABILITIES: Record<
 > = {
 	owner: [
 		...FRANCHISE_PAGES,
+		...USER_MANAGEMENT_PAGES,
 		...CAPABILITIES.filter((c) => !isPageCapability(c)),
 	],
 	admin: "*",
@@ -101,6 +107,7 @@ export const ROLE_CAPABILITIES: Record<
 	],
 	manager: [
 		...STAFF_CAPABILITIES,
+		...USER_MANAGEMENT_PAGES,
 		"orders.refund",
 		"orders.modify",
 		"catering.confirm",
@@ -299,6 +306,29 @@ export function authorize(
 
 	// Portal roles union in on top: Zorgo staff are cross-franchise by design.
 	return resolveCapabilities(ctx.portalRole).has(capability);
+}
+
+
+// Nobody hands out more than they hold. staff.manage alone is not enough on the franchise
+// axis: a manager holds it, and without the rank check could invite a second account of
+// their own as owner. Portal staff hold it without holding any franchise role, which is
+// the cross-franchise grant the portal exists for.
+// Lives beside `authorize` rather than in the invite route because the UI asks the same
+// question to decide which rows are actionable — two copies of a rank rule drift.
+export function canGrant(auth: Access | undefined, grant: InviteGrant): boolean {
+	if ("portal_role" in grant)
+		return authorize(auth, {
+			portal: true,
+			capability: "staff.manage",
+			franchiseId: null,
+		});
+
+	if (!authorize(auth, { franchiseId: grant.franchise_id, capability: "staff.manage" }))
+		return false;
+
+	const callerRole = auth?.franchises?.[grant.franchise_id]?.role;
+	if (!callerRole) return true;
+	return FRANCHISE_ROLES.indexOf(grant.role) >= FRANCHISE_ROLES.indexOf(callerRole);
 }
 
 

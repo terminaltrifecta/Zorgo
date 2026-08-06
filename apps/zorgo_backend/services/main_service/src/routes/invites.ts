@@ -1,10 +1,9 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import {
-	FRANCHISE_ROLES,
 	authorize,
+	canGrant,
 	inviteGrantSchema,
-	type Access,
 	type FranchiseRole,
 	type InviteGrant,
 	type PortalRole,
@@ -19,26 +18,6 @@ const inviteSchema = z.object({
 	appUrl: z.string().url(),
 	grant: inviteGrantSchema,
 });
-
-// Nobody hands out more than they hold. staff.manage alone is not enough on the franchise
-// axis: a manager holds it, and without the rank check could invite a second account of
-// their own as owner. Portal staff hold it without holding any franchise role, which is
-// the cross-franchise grant the portal exists for.
-export function canGrant(auth: Access | undefined, grant: InviteGrant): boolean {
-	if ("portal_role" in grant)
-		return authorize(auth, {
-			portal: true,
-			capability: "staff.manage",
-			franchiseId: null,
-		});
-
-	if (!authorize(auth, { franchiseId: grant.franchise_id, capability: "staff.manage" }))
-		return false;
-
-	const callerRole = auth?.franchises?.[grant.franchise_id]?.role;
-	if (!callerRole) return true;
-	return FRANCHISE_ROLES.indexOf(grant.role) >= FRANCHISE_ROLES.indexOf(callerRole);
-}
 
 // Re-granting replaces rather than stacks — the unique indexes allow one portal row and
 // one row per franchise per user, so the delete is scoped to the axis being written.

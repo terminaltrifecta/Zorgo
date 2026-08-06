@@ -88,6 +88,7 @@ describe("resolveCapabilities", () => {
 				"orders.modify",
 				"catering.confirm",
 				"staff.manage",
+				"ztech.page.users",
 			].sort(),
 		);
 
@@ -102,8 +103,9 @@ describe("resolveCapabilities", () => {
 			].sort(),
 		);
 
-		// Owner is every action plus the same four pages the roles under it hold —
-		// the rest of ztech, and all of the portal, is Zorgo-side.
+		// Owner is every action plus the same four pages the roles under it hold, and the
+		// users page that comes with staff.manage — the rest of ztech, and all of the
+		// portal, is Zorgo-side.
 		expect(held("owner")).toEqual(
 			[
 				...held("staff").filter((c) => !c.includes(".page.")),
@@ -111,6 +113,7 @@ describe("resolveCapabilities", () => {
 				"ztech.page.locations",
 				"ztech.page.performance",
 				"ztech.page.orders",
+				"ztech.page.users",
 				"orders.refund",
 				"orders.modify",
 				"catering.confirm",
