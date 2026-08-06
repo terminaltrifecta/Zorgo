@@ -6,7 +6,9 @@
 
 ## The job
 
-Let staff manage their own notification preferences — which locations they get catering-order alerts for, on email and SMS — with the SMS half tied to a real, revocable consent record. Migrations are applied **manually by the user via the Supabase website**; never auto-apply.
+Let staff manage their own notification preferences — which locations they get catering-order alerts for, on email and SMS — with the SMS half tied to a real, revocable consent record.
+
+**Migrations:** every migration on this git branch is applied to the branched Supabase project automatically when a commit is pushed. Production stays manual, via the Supabase website. Never auto-apply to prod.
 
 ---
 
@@ -16,7 +18,7 @@ Seven files. Typechecks clean in `main_service`; 5/5 tests pass via `npx vitest 
 
 | File | State |
 |---|---|
-| `supabase/migrations/20260806040000_user_settings_prefs_and_sms_consent.sql` | **NOT APPLIED** |
+| `supabase/migrations/20260806040000_user_settings_prefs_and_sms_consent.sql` | applies to the branch project on push |
 | `packages/zorgo/universal/schemas/userSettingsSchema.ts` | new |
 | `packages/zorgo/universal/utils/userSettingsUtils.ts` | new |
 | `packages/zorgo/universal/utils/userSettingsUtils.test.ts` | new |
@@ -81,7 +83,11 @@ Installed CLI is 2.24.3 against 2.111.0 current; `[remotes.<name>]` and most of 
 
 ---
 
-## Part 3 — Twilio setup for staff alerts (NOT STARTED)
+## Part 3 — Twilio setup for staff alerts (A2P SUBMITTED, IN REVIEW)
+
+**Status: the A2P 10DLC Brand + Campaign registration has been submitted and is under review by Twilio.** Steps 1–3 below are done; 4 and 5 are blocked until it clears.
+
+**Franchise subaccounts are out of scope and are not a compliance gap.** Messages sent on a franchise's behalf are authorized under a separate service registered for marketing, which the customer explicitly consents into. That path keeps sending with a bare `from` number and is unaffected by everything below.
 
 **Decision: send staff alerts from one Zorgo-owned number on the master account, not from per-franchise subaccounts.** The consent record is one row per user, global. Per-franchise senders would contradict it — an employee at three franchises would get texts from three unknown numbers — and each subaccount's A2P campaign is registered under a use case that operational staff alerts may not match. One Zorgo sender means one registration.
 
@@ -93,21 +99,50 @@ Installed CLI is 2.24.3 against 2.111.0 current; `[remotes.<name>]` and most of 
 
 ---
 
-## Part 4 — Code tasks (NOT STARTED, none begun)
+## Part 4 — Code tasks (4a, 4b, 4c DONE — uncommitted on `catering-v2`)
 
-### 4a. Extract the send core from `sendFranchiseSms`
+Diff at time of writing: 7 files, +95/−52, plus two new test files. `npx tsc --noEmit` clean in `main_service`; 22/22 tests pass in `main_service` and 5/5 in `packages/zorgo/backend/messaging` — **run vitest from the repo root**, the only `vitest.config.ts` lives there.
 
-`packages/zorgo/backend/messaging/sms.ts` bakes franchise scoping into every layer — `getFranchiseTwilioConfig` (`sms.ts:56`) resolves subaccount and number together, and `sendFranchiseSms` (`sms.ts:98`) takes a `franchiseId`. It **cannot send a Zorgo-sender staff alert as written.**
+### 4a. Extract the send core from `sendFranchiseSms` — DONE
 
-Extend rather than fork: pull the bottom half into `sendSms({ subaccountSid?, messagingServiceSid | from, to, body, force })` keeping the existing cost check and `SendSmsResult` shape, leaving `sendFranchiseSms` a thin resolve-then-call. The staff path calls the same core with master creds and no subaccount, so Twilio error handling stays in one place.
+`packages/zorgo/backend/messaging/sms.ts` now exposes `sendSms({ accountSid, to, body, messagingServiceSid?, from?, force? })` as the core, with `sendFranchiseSms({ franchiseId, to, body, force? })` reduced to a resolve-then-call. Cost check and `SendSmsResult` shape are unchanged and live in the core. Both are re-exported from `messaging/index.ts` alongside the new `SendFranchiseSmsOptions` type.
 
-### 4b. Env + healthcheck
+Two deviations from the original sketch, both deliberate:
 
-One new env var for the Zorgo Messaging Service SID — master API keys (`TWILIO_API_KEY_SID`/`TWILIO_API_KEY_SECRET`) already exist. Add it to the `twilio_keys` check at `apps/zorgo_backend/services/main_service/src/health.ts:38` (and the matching one in `background_workers/src/health.ts:30`) so a missing SID fails the healthcheck rather than a send.
+- **`accountSid` is required, not an optional `subaccountSid?`.** API-key auth puts the account SID in the request path, and the Twilio SDK silently falls back to the `SK…` key SID when it is omitted, which 404s. Making it an explicit param removes the hidden default and the branch. Consequence: the staff path needs the **master account SID**, which did not exist as an env var — see 4b.
+- **No "exactly one of `from`/`messagingServiceSid`" guard.** Twilio returns a clear error when both are missing and the existing catch surfaces it. `messagingServiceSid` wins if both are passed.
 
-### 4c. Secure `/twilio/opt-out`
+`getTwilioClientForSubaccount` became `getTwilioClient(accountSid)`. The identical copy in `main_service/lib/clients.ts` turned out to have **zero importers** — it was dead code, not duplication to consolidate. Deleted, along with a stale block comment documenting a `curl` against a `/send-sms` route that does not exist. That file is now 40 → 12 lines and holds only `supabase` (38 importers), `redis` (4), `resend` (4).
 
-Mounted above the auth middleware at `apps/zorgo_backend/services/main_service/src/server.ts:94`, public and unauthenticated, with **no Twilio signature validation**. That was low-stakes when it only touched `marketing_consent`; it now writes `user_settings`, so an unauthenticated POST of `From=<number>&Body=STOP` can silence any employee whose number the sender knows. A single Zorgo Messaging Service means a single Auth Token, which makes real `twilio.validateRequest` viable here — the thing per-franchise subaccounts made awkward. Do this properly rather than using a secret path segment.
+**Franchise blasts are byte-identical to before**, verified by test rather than inspection: `sendFranchiseSms` still produces `twilio(SK, secret, { accountSid: <subaccount> })` and `create({ body, to, from: <number> })`, asserted with `toEqual` so a stray `messagingServiceSid` would fail. The only production call site is the blast worker at `background_workers/src/workers/smsExecutorWorker.ts:216`, which passes no `force`.
+
+One cosmetic behavior change: the cost check now runs *after* the franchise config lookup, so a franchise with no Twilio config sending an over-limit body returns `No Twilio config found` where it previously returned `COST_SAFETY`. Both land as `status: "failed"` in the worker; only the `errorMessage` string differs.
+
+### 4b. Env + healthcheck — DONE
+
+**Three** new env vars, not the one originally predicted. None of them existed in the repo; there is no `.env.example` anywhere, so these healthcheck calls are the only written record of what Twilio needs.
+
+| Var | Why | Declared in |
+|---|---|---|
+| `TWILIO_ACCOUNT_SID` | master account SID for the request path (see 4a) | both services |
+| `TWILIO_MESSAGING_SERVICE_SID` | the Zorgo staff sender | both services |
+| `TWILIO_AUTH_TOKEN` | signature validation (see 4c) | `main_service` only |
+
+Dropped the `ZORGO_` infix the original note used — the whole env is Zorgo's, and franchise senders come from `franchise_info`, so there is nothing to disambiguate against.
+
+All added to the existing non-critical `twilio_keys` check, matching `stripe_key`/`resend_key`. Practical effect: **both services report `degraded` (HTTP 200, not 503) until the vars are set**, which will be the case until A2P clears and the Messaging Service exists. That is the check working, not a regression.
+
+**Open, deliberately left as-is:** `TWILIO_ACCOUNT_SID` and `TWILIO_MESSAGING_SERVICE_SID` are declared in `background_workers/src/health.ts` too, but that service only sends franchise blasts and reads neither. It will show `degraded` for vars it never uses. Drop them from that file unless 4d ends up sending staff alerts from a worker.
+
+### 4c. Secure `/twilio/opt-out` — DONE
+
+Real `twilio.validateRequest` in `main_service/src/routes/twilio-opt-out.ts`, inline at the top of the handler after the single `parseBody()` (a middleware would have had to parse the body a second time). Returns 403 on any failure and **fails closed when `TWILIO_AUTH_TOKEN` is unset**.
+
+**Deploying this without setting `TWILIO_AUTH_TOKEN` breaks the existing customer opt-out path** — every webhook 403s. Correct failure direction, but it is a live behavior change, not a dormant one. Set the var before this merges.
+
+**The fragile part is URL reconstruction, not the crypto.** Twilio signs the exact public URL it posted to; TLS terminates at Railway's edge, so the request reaches the process as `http` on an internal host and a naive `c.req.url` would fail every signature. `signedUrl()` rebuilds from `x-forwarded-proto` / `x-forwarded-host`, falling back to `host`. If signatures fail in staging, look there first — the failure log includes the computed URL, so compare it against the webhook URL in the Twilio console. Comma-separated `x-forwarded-host` (multi-proxy) is not handled.
+
+`twilio-opt-out.test.ts` pins five cases: valid signature succeeds and unsubscribes staff; missing signature, wrong-token signature, and a valid signature replayed against a different URL all 403 without touching consent; unset token 403s. The test mounts the route under a parent Hono at `/twilio/opt-out` exactly as `server.ts` does — **the mount path is part of the signed URL**, and mounting at `/` makes the valid-signature case fail. It uses `vi.hoisted` + static imports because `main_service`'s tsconfig rejects top-level `await`.
 
 ### 4d. Send-side fan-out (explicitly deferred, not designed)
 
@@ -117,7 +152,7 @@ Nothing reads `user_settings` yet. Current recipients come only from `franchise_
 
 The settings surface at `apps/zorgo_site/app/(dashboard)/users/`. Display name lives in `auth.users.user_metadata`, written with `supabase.auth.updateUser({ data: { full_name } })` — deliberately **not** in `user_settings`, and never anywhere authorization is read from, since `user_metadata` is user-writable. Three sites already read it; nothing writes it yet.
 
-### 4f. Loose thread
+### 4f. Loose thread (NOT STARTED)
 
 `notifications.manage_self` is declared at `packages/zorgo/universal/capabilities.ts:60` and granted to staff/manager/owner/rep (lines 83, 106) but **enforced nowhere**. Decide whether the preferences endpoint checks it or whether the capability should be deleted.
 

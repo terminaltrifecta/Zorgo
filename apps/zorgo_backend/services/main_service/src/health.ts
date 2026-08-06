@@ -37,7 +37,13 @@ const healthChecks: HealthCheckDef[] = [
 	{
 		name: "twilio_keys",
 		critical: false,
-		check: checkEnvVars("TWILIO_API_KEY_SID", "TWILIO_API_KEY_SECRET"),
+		check: checkEnvVars(
+			"TWILIO_API_KEY_SID",
+			"TWILIO_API_KEY_SECRET",
+			"TWILIO_ACCOUNT_SID",
+			"TWILIO_MESSAGING_SERVICE_SID",
+			"TWILIO_AUTH_TOKEN",
+		),
 	},
 ];
 

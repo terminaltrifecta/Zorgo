@@ -1,4 +1,5 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import twilio from "twilio";
 import {
 	cancelQueuedMessages,
 	getFranchiseIdsForTwilioPhoneNumber,
@@ -10,6 +11,18 @@ import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
+
+// Twilio signs the exact public URL it posted to. TLS terminates at the edge, so the
+// request reaches this process as http on an internal host — the forwarded headers are
+// what reconstruct the URL Twilio actually signed.
+function signedUrl(c: Context): string {
+	const url = new URL(c.req.url);
+	const proto = c.req.header("x-forwarded-proto");
+	const host = c.req.header("x-forwarded-host") ?? c.req.header("host");
+	if (proto) url.protocol = `${proto}:`;
+	if (host) url.host = host;
+	return url.toString();
+}
 
 function isStopMessage(body: string | undefined): boolean {
 	const msg = (body ?? "").trim().toUpperCase();
@@ -42,6 +55,32 @@ async function unsubscribeStaffFromSms(from: string): Promise<void> {
 // Twilio posts URL-encoded bodies; Hono's parseBody() handles this natively
 app.post("/", async (c) => {
 	const body = await c.req.parseBody();
+
+	// This endpoint is mounted above the auth middleware and writes staff consent, so the
+	// signature is the only thing standing between an attacker and silencing any employee
+	// whose number they know. Fail closed when the token is unset.
+	const authToken = process.env.TWILIO_AUTH_TOKEN;
+	const signature = c.req.header("x-twilio-signature");
+	const params = Object.fromEntries(
+		Object.entries(body).map(([k, v]) => [k, String(v)]),
+	);
+
+	if (!authToken) {
+		log.error("[TWILIO][OPTOUT] TWILIO_AUTH_TOKEN unset — rejecting webhook");
+		return c.text("Forbidden", 403);
+	}
+
+	if (
+		!signature ||
+		!twilio.validateRequest(authToken, signature, signedUrl(c), params)
+	) {
+		log.warn(
+			{ from: body["From"], url: signedUrl(c) },
+			"[TWILIO][OPTOUT] Invalid signature",
+		);
+		return c.text("Forbidden", 403);
+	}
+
 	const from = String(body["From"] ?? "");
 	const smsBody = String(body["Body"] ?? "");
 	const to = String(body["To"] ?? "");

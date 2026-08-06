@@ -44,9 +44,11 @@ export {
 export { generateSlug, createShortUrl, buildSmsText } from "./shortUrl";
 
 export {
+	sendSms,
 	sendFranchiseSms,
 	validateMessageCost,
 	type SendSmsOptions,
+	type SendFranchiseSmsOptions,
 	type SendSmsResult,
 } from "./sms";
 
