@@ -15,9 +15,20 @@ export default function RootShell({ children }: { children: React.ReactNode }) {
 
 	return (
 		<>
-			{!isDashboardPage && <Navbar />}
+			{/* `contents` keeps the wrapper out of layout so the navbar's sticky
+			    positioning still resolves against body; `print:hidden` overrides it
+			    so site chrome stays out of printed/PDF'd legal pages. */}
+			{!isDashboardPage && (
+				<div className="contents print:hidden">
+					<Navbar />
+				</div>
+			)}
 			{children}
-			{!isDashboardPage && <Footer />}
+			{!isDashboardPage && (
+				<div className="contents print:hidden">
+					<Footer />
+				</div>
+			)}
 		</>
 	);
 }

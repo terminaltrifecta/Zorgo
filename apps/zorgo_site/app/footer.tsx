@@ -21,6 +21,13 @@ export default function Footer() {
                 >
                     Privacy Policy (Zorgo App)
                 </Link>
+
+                <Link
+                    className="opacity-75 hover:opacity-100 transition-opacity duration-200 underline"
+                    href="/tc"
+                >
+                    SMS Terms &amp; Conditions
+                </Link>
             </div>
             <Separator className="my-2 sm:my-4 w-full max-w-sm opacity-20" />
             <p className="text-sm opacity-50">
