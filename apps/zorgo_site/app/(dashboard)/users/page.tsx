@@ -4,9 +4,14 @@ import User from "lucide-react/icons/user";
 import { LocationStore, useModalStore } from "@zorgo";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import { useAccess } from "@zorgo/universal/hooks/useAccess";
-import { type UserGrant } from "@zorgo/universal/capabilities";
+import { type FranchiseRole, type UserGrant } from "@zorgo/universal/capabilities";
 import { UserList } from "@zorgo/universal/components";
-import { openConfirmationModal } from "@/components/ModalMounter";
+import {
+    openConfirmationModal,
+    openInviteUsersModal,
+    openManageUserModal,
+} from "@/components/ModalMounter";
+import { saveGrant, updateGrant, type GrantChanges } from "@/utils/access";
 
 // share between pages
 function PageHeader({
@@ -35,7 +40,7 @@ function PageHeader({
 
 export default function UsersPage() {
     const locations = LocationStore((state) => state.locations);
-    const { user, franchiseId, canGrant } = useAccess();
+    const { user, franchiseId, canGrant, can } = useAccess();
 
     const [users, setUsers] = useState<UserGrant[]>([]);
     const [loading, setLoading] = useState(true);
@@ -69,28 +74,49 @@ export default function UsersPage() {
         loadUsers();
     }
 
-    // Re-granting replaces the row, so the existing location scope has to be resent or a
-    // role change would silently widen everyone to all locations.
+    // UserList offers whichever ladder it was given, so the role arrives as a string.
     const changeRole = (targets: UserGrant[], role: string) =>
         applyAll(
             targets,
             (user) =>
+                updateGrant(user.user_id, franchiseId!, { role: role as FranchiseRole }),
+            "Role change failed",
+        );
+
+    const saveUser = async (target: UserGrant, draft: GrantChanges) => {
+        await saveGrant(target.user_id, franchiseId!, draft);
+        loadUsers();
+    };
+
+    const sendInvites = async (invite: {
+        emails: string[];
+        role: FranchiseRole;
+        location_ids: number[] | null;
+    }) => {
+        const results = await Promise.all(
+            invite.emails.map((email) =>
                 apiFetch("/invites", {
                     method: "POST",
                     body: JSON.stringify({
-                        email: user.email,
+                        email,
                         appUrl: window.location.origin,
                         grant: {
                             franchise_id: franchiseId,
-                            role,
-                            ...(user.location_ids?.length && {
-                                location_ids: user.location_ids,
-                            }),
+                            role: invite.role,
+                            ...(invite.location_ids && { location_ids: invite.location_ids }),
                         },
                     }),
                 }),
-            "Role change failed",
+            ),
         );
+
+        loadUsers();
+
+        // Named, not counted: the ones that failed are the ones still worth retyping.
+        const failed = invite.emails.filter((_, i) => !results[i]!.ok);
+        if (failed.length)
+            throw new Error(`Couldn't invite ${failed.join(", ")}. Everyone else was sent.`);
+    };
 
     // Settles when the modal leaves the stack, not on the reject handler: a backdrop or
     // Escape dismissal closes it without calling either handler, and a promise the list
@@ -110,6 +136,10 @@ export default function UsersPage() {
                 confirm: {
                     text: "Revoke access",
                     variant: "destructive",
+                    // Clears the stack rather than stepping back one, so revoking from
+                    // inside the manage modal does not return to a user who is now gone.
+                    // Cancelling still steps back, which is where you were.
+                    dismissMode: "close",
                     handle: () =>
                         applyAll(
                             targets,
@@ -128,6 +158,13 @@ export default function UsersPage() {
             });
         });
 
+    const franchiseLocations = locations.filter(
+        (loc) => loc.franchise_id === franchiseId && loc.location_id !== 0,
+    );
+
+    const canGrantRole = (role: FranchiseRole) =>
+        franchiseId != null && canGrant({ franchise_id: franchiseId, role });
+
     return (
         <div className="flex flex-col gap-16 text-white">
             <PageHeader
@@ -140,11 +177,25 @@ export default function UsersPage() {
                 users={users}
                 loading={loading || franchiseId == null}
                 empty="No one has access yet. Invite someone to get started."
-                locations={locations.filter(
-                    (loc) => loc.franchise_id === franchiseId && loc.location_id !== 0,
-                )}
+                locations={franchiseLocations}
                 canActOn={canActOn}
-                onInvite={() => { }}
+                onInvite={() =>
+                    openInviteUsersModal({
+                        locations: franchiseLocations,
+                        canGrantRole,
+                        onSave: sendInvites,
+                    })
+                }
+                onManage={(target) =>
+                    openManageUserModal({
+                        user: target,
+                        locations: franchiseLocations,
+                        canGrantRole,
+                        canGrantCapability: can,
+                        onSave: (draft) => saveUser(target, draft),
+                        onRevoke: () => revoke([target]),
+                    })
+                }
                 onChangeRole={changeRole}
                 onRevoke={revoke}
             />

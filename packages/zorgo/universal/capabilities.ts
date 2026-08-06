@@ -118,8 +118,9 @@ export const ROLE_CAPABILITIES: Record<
 
 
 // Per-user deltas on top of the role defaults, stored as jsonb in `permissions.overrides`.
-// Validated with zod because it arrives as untrusted JSON from the DB.
-const overridesSchema = z.object({
+// Validated with zod because it arrives as untrusted JSON from the DB — and from the
+// route that edits it, which is why it is exported.
+export const overridesSchema = z.object({
 	grant: z.array(z.enum(CAPABILITIES)).optional(),
 	revoke: z.array(z.enum(CAPABILITIES)).optional(),
 });
@@ -329,6 +330,23 @@ export function canGrant(auth: Access | undefined, grant: InviteGrant): boolean 
 	const callerRole = auth?.franchises?.[grant.franchise_id]?.role;
 	if (!callerRole) return true;
 	return FRANCHISE_ROLES.indexOf(grant.role) >= FRANCHISE_ROLES.indexOf(callerRole);
+}
+
+
+// The same "nobody hands out more than they hold" rule, asked of an override. It needs its
+// own predicate because `grant` names capabilities directly and so steps around the role
+// ladder canGrant ranks: without this a manager could hand themselves `menu.edit`, which
+// no role they can assign carries. Revokes are unchecked — taking away is not escalation.
+export function canGrantOverrides(
+	auth: Access | undefined,
+	franchiseId: number,
+	overrides: CapabilityOverrides | null | undefined,
+): boolean {
+	return (overrides?.grant ?? []).every((capability) =>
+		isPageCapability(capability)
+			? authorize(auth, { capability })
+			: authorize(auth, { franchiseId, capability }),
+	);
 }
 
 

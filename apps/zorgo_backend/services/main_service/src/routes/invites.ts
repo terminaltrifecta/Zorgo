@@ -3,7 +3,10 @@ import { z } from "zod";
 import {
 	authorize,
 	canGrant,
+	canGrantOverrides,
+	FRANCHISE_ROLES,
 	inviteGrantSchema,
+	overridesSchema,
 	type FranchiseRole,
 	type InviteGrant,
 	type PortalRole,
@@ -46,6 +49,19 @@ async function grantLabel(grant: InviteGrant): Promise<string> {
 
 const titleCase = (s: string) => s[0].toUpperCase() + s.slice(1);
 
+// A franchise with no owner is a franchise nobody can administer — and nothing else in
+// this flow can put one back, since granting owner needs an owner. Asked by both routes
+// that can take the last one away.
+async function isLastOwner(franchiseId: number): Promise<boolean> {
+	const { count } = await supabase
+		.from("permissions")
+		.select("user_id", { count: "exact", head: true })
+		.eq("franchise_id", franchiseId)
+		.eq("role", "owner");
+
+	return (count ?? 0) <= 1;
+}
+
 // Deliberately not canGrant's check: seeing who your colleagues are is not the power to
 // change it. The portal axis stays at "holds any portal role" because reps read this
 // roster to assign leads, while inviting still needs staff.manage.
@@ -82,6 +98,12 @@ app.post("/", async (c) => {
 
 	const { data } = await supabase.rpc("get_user_id_by_email", { user_email: email });
 	const existing = data?.[0] as { id: string; email_confirmed_at: string | null } | undefined;
+
+	// Re-granting yourself is an edit of your own row wearing an invite's clothes, and
+	// applyGrant replaces the row — so it would clear any override an owner revoked from
+	// you. canGrant cannot see it: the role you hand yourself is one you already hold.
+	if (existing?.id === auth.userId)
+		return c.json({ error: "You cannot change your own access" }, 403);
 
 	// Not "does the user exist": generateLink creates the auth.users row at the first
 	// invite, so that is always true on a re-invite. Only someone who has never
@@ -159,22 +181,82 @@ app.delete("/", async (c) => {
 			: { franchise_id, role: row.role as FranchiseRole };
 	if (!canGrant(auth, grant)) return c.json({ error: "Forbidden" }, 403);
 
-	// A franchise with no owner is a franchise nobody can administer — and nothing else
-	// in this flow can put one back, since granting owner needs an owner.
-	if (franchise_id != null && row.role === "owner") {
-		const { count } = await supabase
-			.from("permissions")
-			.select("user_id", { count: "exact", head: true })
-			.eq("franchise_id", franchise_id)
-			.eq("role", "owner");
-		if ((count ?? 0) <= 1)
-			return c.json({ error: "A franchise must keep at least one owner" }, 400);
-	}
+	if (franchise_id != null && row.role === "owner" && (await isLastOwner(franchise_id)))
+		return c.json({ error: "A franchise must keep at least one owner" }, 400);
 
 	const del = supabase.from("permissions").delete().eq("user_id", user_id);
 	const { error } = await (franchise_id == null
 		? del.not("portal_role", "is", null)
 		: del.eq("franchise_id", franchise_id).is("portal_role", null));
+	if (error) return c.json({ error: error.message }, 500);
+
+	return c.json({ ok: true });
+});
+
+const updateSchema = z.object({
+	user_id: z.string().uuid(),
+	franchise_id: z.number(),
+	role: z.enum(FRANCHISE_ROLES).optional(),
+	// An empty array would read as "no locations" but resolves as "all of them", so it is
+	// rejected rather than quietly widening the grant it was meant to narrow.
+	location_ids: z.array(z.number()).min(1).nullable().optional(),
+	overrides: overridesSchema.nullable().optional(),
+});
+
+// Changing what someone already holds, rather than handing out a grant: no email, and
+// overrides are in scope here precisely because they are the thing an invite cannot say.
+// POST would also do, but it replaces the row — which drops the overrides it never
+// carries — and tells the user they have been granted access they already had.
+app.patch("/", async (c) => {
+	const auth = c.get("auth");
+	if (!auth?.userId) return c.json({ error: "Unauthorized" }, 401);
+
+	const parsed = updateSchema.safeParse(await c.req.json());
+	if (!parsed.success) return c.json({ error: "Invalid body" }, 400);
+	const { user_id, franchise_id, role, location_ids, overrides } = parsed.data;
+
+	// Same rule DELETE keeps: your own grant is not yours to edit. Rank checks cannot
+	// stand in for it — everything you already hold passes them by definition, so an
+	// owner could widen their locations or drop a revoke an admin placed on them.
+	if (user_id === auth.userId)
+		return c.json({ error: "You cannot change your own access" }, 403);
+
+	const { data: row } = await supabase
+		.from("permissions")
+		.select("role")
+		.eq("user_id", user_id)
+		.eq("franchise_id", franchise_id)
+		.is("portal_role", null)
+		.maybeSingle();
+
+	if (!row?.role) return c.json({ error: "No such grant" }, 404);
+	const current = row.role as FranchiseRole;
+
+	// Both ends of the change are ranked: what they hold now, so a manager cannot touch an
+	// owner, and what they would hold after, so nobody is promoted past the caller.
+	if (
+		!canGrant(auth, { franchise_id, role: current }) ||
+		(role && !canGrant(auth, { franchise_id, role })) ||
+		!canGrantOverrides(auth, franchise_id, overrides)
+	)
+		return c.json({ error: "Forbidden" }, 403);
+
+	if (current === "owner" && role && role !== "owner" && (await isLastOwner(franchise_id)))
+		return c.json({ error: "A franchise must keep at least one owner" }, 400);
+
+	const empty = !overrides?.grant?.length && !overrides?.revoke?.length;
+
+	const { error } = await supabase
+		.from("permissions")
+		.update({
+			...(role && { role }),
+			...(location_ids !== undefined && { location_ids }),
+			...(overrides !== undefined && { overrides: empty ? null : overrides }),
+		})
+		.eq("user_id", user_id)
+		.eq("franchise_id", franchise_id)
+		.is("portal_role", null);
+
 	if (error) return c.json({ error: error.message }, 500);
 
 	return c.json({ ok: true });

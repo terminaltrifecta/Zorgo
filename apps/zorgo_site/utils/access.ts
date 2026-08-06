@@ -2,8 +2,51 @@ import {
 	CAPABILITIES,
 	authorize,
 	type Access,
+	type CapabilityOverrides,
+	type FranchiseRole,
 	type PageCapability,
 } from "@zorgo/universal/capabilities";
+import { apiFetch } from "@zorgo/universal/utils/api";
+
+export interface GrantChanges {
+	role?: FranchiseRole;
+	location_ids?: number[] | null;
+	overrides?: CapabilityOverrides;
+}
+
+/**
+ * Edits a permissions row in place. PATCH rather than POST because POST replaces the
+ * row — dropping the overrides it doesn't carry — and emails the user about it.
+ */
+export function updateGrant(
+	userId: string,
+	franchiseId: number,
+	changes: GrantChanges,
+) {
+	return apiFetch("/invites", {
+		method: "PATCH",
+		body: JSON.stringify({
+			user_id: userId,
+			franchise_id: franchiseId,
+			...changes,
+		}),
+	});
+}
+
+/**
+ * The same call, but a failure throws the server's own message. Modals use this: the
+ * one holding the edits stays open, which is the only copy of them.
+ */
+export async function saveGrant(
+	userId: string,
+	franchiseId: number,
+	changes: GrantChanges,
+) {
+	const res = await updateGrant(userId, franchiseId, changes);
+	if (res.ok) return;
+	const body = await res.json().catch(() => null);
+	throw new Error(body?.error ?? "Couldn't save changes.");
+}
 
 const PAGE_PREFIX = "ztech.page.";
 

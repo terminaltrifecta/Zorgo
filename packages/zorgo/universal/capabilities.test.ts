@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
 	authorize,
+	canGrantOverrides,
 	CAPABILITIES,
 	FRANCHISE_ROLES,
 	PORTAL_ROLES,
@@ -179,6 +180,43 @@ describe("authorize — actions", () => {
 		const parsed = JSON.parse(JSON.stringify(mixed)) as Access;
 		expect(authorize(parsed, { capability: "orders.refund", franchiseId: 1 })).toBe(true);
 		expect(authorize(parsed, { capability: "orders.refund", franchiseId: 2 })).toBe(false);
+	});
+});
+
+describe("canGrantOverrides", () => {
+	// The escalation this closes: canGrant ranks roles, but an override names capabilities
+	// directly, so a manager editing anyone could have written themselves a capability no
+	// role they are allowed to assign carries.
+	const manager: Access = {
+		franchises: { 1: { role: "manager" } },
+		franchiseIds: [1],
+		locationIds: [],
+	};
+
+	it("refuses to hand out what the caller does not hold", () => {
+		expect(resolveCapabilities("manager").has("menu.edit")).toBe(false); // the premise
+		expect(canGrantOverrides(manager, 1, { grant: ["menu.edit"] })).toBe(false);
+		expect(canGrantOverrides(manager, 1, { grant: ["orders.refund"] })).toBe(true);
+	});
+
+	it("checks every entry, not just the first", () => {
+		expect(canGrantOverrides(manager, 1, { grant: ["orders.refund", "menu.edit"] })).toBe(false);
+	});
+
+	// Handing out a capability at a franchise you hold it in says nothing about another.
+	it("is asked per franchise", () => {
+		expect(canGrantOverrides(mixed, 1, { grant: ["menu.edit"] })).toBe(true); // owner at 1
+		expect(canGrantOverrides(mixed, 2, { grant: ["menu.edit"] })).toBe(false); // staff at 2
+	});
+
+	it("lets a revoke through — taking away is not escalation", () => {
+		expect(canGrantOverrides(manager, 1, { revoke: ["menu.edit"] })).toBe(true);
+		expect(canGrantOverrides(manager, 1, {})).toBe(true);
+		expect(canGrantOverrides(manager, 1, null)).toBe(true);
+	});
+
+	it("denies a caller with no access at all", () => {
+		expect(canGrantOverrides(undefined, 1, { grant: ["orders.view"] })).toBe(false);
 	});
 });
 

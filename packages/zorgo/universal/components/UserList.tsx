@@ -288,11 +288,15 @@ export function UserList({
                         const pick = () =>
                           setSelected(toggle(selected, user.user_id));
                         const checked = selectedUsers.includes(user);
+                        // The checkbox is what selects, so the row itself is free to be
+                        // the way in to one user. Falls back to selecting when there is
+                        // nowhere to go.
+                        const open = onManage ? () => onManage(user) : pick;
 
                         return (
                           <li
                             key={user.user_id}
-                            onClick={canPick(user) ? pick : undefined}
+                            onClick={canPick(user) ? open : undefined}
                             className={`${grid} border-t border-white/5 py-3 transition-colors ${
                               checked
                                 ? "bg-white/10"

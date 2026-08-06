@@ -35,6 +35,7 @@ import {
 } from "@/stores/RouteLoadingStore";
 import { authorize } from "@zorgo/universal/capabilities";
 import { pageCapability } from "@/utils/access";
+import { openManageUserModal } from "@/components/ModalMounter";
 
 interface SidebarProps {
     children: React.ReactNode;
@@ -129,7 +130,8 @@ export default function Sidebar({ children }: SidebarProps) {
     const setRouteLoading = useRouteLoadingStore((s) => s.setRouteLoading);
     const router = useRouter();
     const pathname = usePathname();
-    const userEmail = AuthStore((s) => s.user?.email);
+    const user = AuthStore((s) => s.user);
+    const userEmail = user?.email;
     const franchises = LocationStore((state) => state.franchises);
     const locations = LocationStore((state) => state.locations);
     const franchiseId = LocationStore((state) => state.franchiseId);
@@ -309,6 +311,28 @@ export default function Sidebar({ children }: SidebarProps) {
         navigateWithLoading(router, backTo);
     };
 
+    const grant = franchiseId == null ? undefined : access.franchises?.[franchiseId];
+
+    // The same modal a user row opens. It reads the session itself and shows the profile
+    // face for the caller, so this only has to say who is being opened.
+    const openProfile = () => {
+        if (!user) return;
+        openManageUserModal({
+            user: {
+                user_id: user.id,
+                email: user.email ?? null,
+                name: user.user_metadata?.full_name ?? null,
+                avatar_url: user.user_metadata?.avatar_url ?? null,
+                invited_at: null,
+                email_confirmed_at: user.email_confirmed_at ?? null,
+                role: grant?.role ?? null,
+                portal_role: access.portalRole ?? null,
+                location_ids: grant?.locationIds ?? null,
+                overrides: grant?.overrides ?? null,
+            },
+        });
+    };
+
     // content of the menu, same for desktop and mobile
     const menuContent = (
         <>
@@ -387,6 +411,37 @@ export default function Sidebar({ children }: SidebarProps) {
                     );
                 })}
             </div>
+
+            {user && (
+                <button
+                    onClick={() => {
+                        setMobileExpanded(false);
+                        openProfile();
+                    }}
+                    className="mt-2 flex items-center gap-3 rounded-sm p-2 px-3 text-left opacity-50 transition-all duration-200 hover:bg-white/5 hover:opacity-100"
+                >
+                    {user.user_metadata?.avatar_url ? (
+                        <img
+                            src={user.user_metadata.avatar_url}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="size-6 shrink-0 rounded-full"
+                        />
+                    ) : (
+                        <User size={24} aria-hidden="true" />
+                    )}
+                    <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm">
+                            {user.user_metadata?.full_name ?? userEmail}
+                        </span>
+                        {grant?.role && (
+                            <span className="truncate text-xs capitalize opacity-60">
+                                {grant.role}
+                            </span>
+                        )}
+                    </span>
+                </button>
+            )}
         </>
     );
 
