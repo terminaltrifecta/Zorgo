@@ -1,5 +1,5 @@
-import { getBoss } from "@zorgo/backend/messaging";
-import { skills } from "./registry";
+import { getBoss, MessagingQueues, type AgentEventJob } from "@zorgo/backend/messaging";
+import { skills, getSkillsByEvent } from "./registry";
 import { dispatchAlert } from "./alertManager";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
@@ -147,6 +147,34 @@ export async function registerTriggerWorkers(): Promise<void> {
 
 		console.log(`[TRIGGER_WORKER] Worker registered for queue "${queueName}"`);
 	}
+
+	// Fan-out consumer: main_service enqueues one job per event, routing happens here so the
+	// registry stays next to the skills. handleTriggerJob swallows per-skill errors, so a retry
+	// of this job only ever fires on process death.
+	await boss.work(MessagingQueues.AGENT_EVENTS, async (jobs) => {
+		for (const job of jobs) {
+			const { eventName, franchiseId, locationId, payload } = (job.data ??
+				{}) as AgentEventJob;
+			const subscribed = getSkillsByEvent(eventName);
+			if (subscribed.length === 0) continue;
+
+			console.log(
+				`[TRIGGER_WORKER] Routing "${eventName}" to ${subscribed.length} skill(s)`,
+			);
+
+			for (const skill of subscribed) {
+				await handleTriggerJob(skill.skillId, {
+					franchiseId,
+					locationId,
+					invokedBy: { type: "event", eventName, eventPayload: payload },
+				});
+			}
+		}
+	});
+
+	console.log(
+		`[TRIGGER_WORKER] Worker registered for queue "${MessagingQueues.AGENT_EVENTS}"`,
+	);
 }
 
 /** Same work as the pg-boss worker, for demos and one-off checks (no queue). */

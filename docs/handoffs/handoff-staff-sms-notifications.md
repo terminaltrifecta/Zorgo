@@ -158,6 +158,57 @@ The settings surface at `apps/zorgo_site/app/(dashboard)/users/`. Display name l
 
 ---
 
+## Part 5: Worklog. Update after every batch of changes — Event-driven notifications, Phase 1 (DONE, verified end to end — uncommitted on `catering-v2`)
+
+Plan: `docs/notifications/plan-event-driven-notifications.md`. Phase 1 only — durable transport, no call sites change. **Phases 2–5 are unstarted.**
+
+The HTTP hop from `main_service` → `agent_service /internal/zorgo-events` was fire-and-forget, so every event emitted while `agent_service` was down was lost. It is now a pg-boss job on the shared `DATABASE_URL`.
+
+| File | State |
+|---|---|
+| `packages/zorgo/backend/messaging/emitAgentEvent.ts` | new — `emitAgentEvent(job)` + `AgentEventJob` |
+| `packages/zorgo/backend/messaging/emitAgentEvent.test.ts` | new — 4 tests |
+| `packages/zorgo/backend/messaging/messagingQueues.ts` | +1 line: `AGENT_EVENTS: "agent-events"` |
+| `packages/zorgo/backend/messaging/index.ts` | +1 export line |
+| `apps/zorgo_backend/services/main_service/lib/notifyZorgoEvent.ts` | body swapped to `emitAgentEvent`; name and signature unchanged |
+| `apps/zorgo_backend/services/main_service/lib/logger.ts` | new — the pino instance, moved out of `src/server.ts` |
+| `apps/zorgo_backend/services/main_service/src/server.ts` | now `import { log } from "../lib/logger"; export { log };` |
+| `apps/zorgo_backend/services/agent_service/src/engine/triggerWorker.ts` | fan-out consumer on `AGENT_EVENTS` |
+| `apps/zorgo_backend/services/main_service/scripts/emit-agent-test.mjs` + `package.json` | new — `pnpm emit:agent-test <franchiseId>` |
+
+`npx tsc --noEmit` clean in `main_service`. `pnpm test` from the repo root: **182/184**, the 2 failures being `marketingConsent.test.ts` and `targeting.test.ts`, both pre-existing — proven by a `git stash -u` baseline of `2 failed | 178 passed (180)`, not by inspection. Don't chase them as part of this work.
+
+### Decisions worth not relitigating
+
+- **All 8 `notifyZorgoEvent` call sites are untouched.** The function kept its name, signature, `void` return, and never-throws contract; only the body changed. That was the point of Phase 1 — `webhook.ts:117`, `inventory.ts:165/406/415`, `create-order.ts:99`, `deduction.ts:64`, `cateringCharge.ts:68/107`, `utils.ts:233` are all unmodified.
+- **Routing lives on the consumer.** `main_service` enqueues one job per event and knows nothing about skills; `agent_service` resolves subscribers via `getSkillsByEvent`. The registry stays next to the skills, and adding a skill needs no `main_service` deploy.
+- **`singletonKey` is a debounce window, not idempotency.** A second send inside `singletonSeconds` is dropped on the floor. So the key is applied *only* when `payload.order_id` is a number (`eventName:order_id`, 1h) — `inventory.stock_changed` fires repeatedly for the same franchise with no order identity, and any coarser key would silently eat real events. There is a test named for exactly this; don't "improve" it by adding a fallback key.
+- **The enqueue is not atomic with the Supabase write above it.** `boss.send()` runs on its own connection, so a crash between the two loses the event. Accepted, marked with a `ponytail:` comment. A real transactional outbox is the upgrade path if it ever bites.
+- **The consumer calls the module-private `handleTriggerJob`, not `runAgentTriggerJob`** as the plan sketched — the latter is a thin wrapper kept for demos. `handleTriggerJob` swallows per-skill errors, so a pg-boss retry of an `AGENT_EVENTS` job only ever happens on process death, which is the intent.
+- **`emitZorgoEvent` and `/internal/zorgo-events` are still live.** Phase 5 deletes them. Nothing was ripped out early.
+- **The pino instance moved to `lib/logger.ts` rather than `lib/` importing `../src/server`.** `server.ts` ends in `serve(...)`, so that import would boot an HTTP listener from any CLI entry reaching `notifyZorgoEvent` — concretely, it would have broken `emit:agent-test`. `server.ts` re-exports `log`, so the ~20 `import { log } from "../server"` call sites still resolve.
+
+### Verifying it locally
+
+```bash
+export DATABASE_URL=$(grep '^DATABASE_URL=' .env | cut -d= -f2- | tr -d '"')   # from main_service/
+pnpm emit:agent-test 11
+```
+
+**`agent_service` must be restarted** for the new `AGENT_EVENTS` worker to register.
+
+Use **franchise 11**. Franchise 1 has an `agent_skill_config` row for `agent-test` with `enabled = false` and is deliberately left that way as a live negative control — it logs `No enabled config for "agent-test" (franchise=1); skipping.`, which is the config gate working, not a transport failure.
+
+Test 1 (happy path, franchise 11) is confirmed working. **Test 2 — the durability half — has not been run:** kill `agent_service`, emit, confirm the `pgboss.job` row sits at `state = 'created'`, restart, and watch `[AGENT_TEST]` fire on boot. That is the whole reason for Phase 1; run it before trusting it.
+
+### Blocker for Phase 4
+
+`main_service`'s `DATABASE_URL` points at **`dhnpoxorllfdobwftkyb`** while its `SUPABASE_URL` points at **`vbckgqsphaytqchptzmb`**. `agent_service` has both on `dhnpo…`. The shared `DATABASE_URL` is the only reason the pg-boss transport works at all — but `main_service` writes business data over PostgREST to a *different* project than `agent_service` reads from.
+
+Harmless for `agent.test`, which carries no data. **It will break Phase 4's `orderNotifications`**, which re-fetches the order by id from the payload. Decide which project is canonical before starting Phase 4.
+
+---
+
 ## Reference
 
 - Verification script for the OTP path (throwaway user, real OTP, asserts `phone_confirmed_at`, fails loudly if no OTP was required): `/tmp/claude-1000/-home-casey-Documents-GitHub-Zorgo/ef195d83-53e9-45ab-9ac5-2519da0f439a/scratchpad/verify-phone-otp.mjs`. Scratchpad — recreate it if gone rather than hunting for it.

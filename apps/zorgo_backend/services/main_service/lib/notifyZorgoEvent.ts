@@ -1,10 +1,9 @@
 import type { ZorgoEventName } from "@zorgo/universal";
-
-const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL;
-const SECRET = process.env.ZORGO_INTERNAL_SERVICE_SECRET;
+import { emitAgentEvent } from "@zorgo/backend/messaging";
+import { log } from "./logger";
 
 /**
- * Fire-and-forget notification to the agent service.
+ * Fire-and-forget notification to the agent service, via the durable AGENT_EVENTS queue.
  * Never throws — failures are logged so calling code (webhooks, charges) is unaffected.
  */
 export function notifyZorgoEvent(
@@ -13,24 +12,12 @@ export function notifyZorgoEvent(
 	payload: Record<string, unknown> = {},
 	locationId?: number,
 ): void {
-	if (!AGENT_SERVICE_URL || !SECRET) return;
-
-	fetch(`${AGENT_SERVICE_URL}/internal/zorgo-events`, {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			"X-Zorgo-Internal-Secret": SECRET,
+	void emitAgentEvent({ eventName, franchiseId, locationId, payload }).catch(
+		(err: Error) => {
+			log.error(
+				err,
+				`[notifyZorgoEvent] Failed to enqueue "${eventName}" for franchise ${franchiseId}`,
+			);
 		},
-		body: JSON.stringify({
-			eventName,
-			franchiseId,
-			locationId,
-			payload,
-		}),
-	}).catch((err) => {
-		console.error(
-			`[notifyZorgoEvent] Failed to emit "${eventName}" for franchise ${franchiseId}:`,
-			err.message,
-		);
-	});
+	);
 }

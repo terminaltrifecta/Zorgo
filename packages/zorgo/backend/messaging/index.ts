@@ -17,6 +17,7 @@ export {
 } from "./messagingQueues";
 
 export { getBoss, startBoss, stopBoss } from "./boss";
+export { emitAgentEvent, type AgentEventJob } from "./emitAgentEvent";
 export { cancelQueuedMessages } from "./cancelQueuedMessages";
 
 export {

@@ -3,11 +3,11 @@ import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-import pino from "pino";
 import { z, ZodError } from "zod";
 import { startBoss } from "@zorgo/backend/messaging";
 import { createIntegrationQueues } from "@zorgo/backend/integrations/outbound";
 import { createBackendLog, api } from "@zorgo/backend/log";
+import { log } from "../lib/logger";
 import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
 import { devMiddleware } from "./middleware/dev";
 import { healthApp } from "./health";
@@ -24,11 +24,8 @@ const env = z.object({
 	NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 }).parse(process.env);
 
-// Pattern 2: pino logger — exported for use in route files
-export const log = pino({
-	level: process.env.LOG_LEVEL ?? "info",
-	...(env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
-});
+// Pattern 2: pino logger — re-exported here for use in route files
+export { log };
 
 // Named `event` (not `log`) because `log` is taken by the pino instance above.
 // All structured event-catalog logging goes through this.
