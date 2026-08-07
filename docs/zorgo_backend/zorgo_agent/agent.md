@@ -44,7 +44,9 @@ After creating the skill folder, **you must add a static import** in `src/engine
 
 ### Event triggers
 
-Skills can subscribe to domain events via `trigger.events` in their `SkillTriggerConfig`. The canonical list of supported events is defined in `packages/zorgo/universal/zorgoEvents.ts` (`ZorgoEventNameSchema`). Events use dot notation (`order.placed`, `order.completed`) and are distinct from `interactions.event_name` (which uses underscores for analytics). Events are delivered to the agent service via `POST /internal/zorgo-events` (guarded by `ZORGO_INTERNAL_SERVICE_SECRET`).
+Skills can subscribe to domain events via `trigger.events` in their `SkillTriggerConfig`. Events are the descriptors in `packages/zorgo/universal/log/events/` — the same vocabulary the backend logger writes, using dot notation (`order.placed`, `order.catering.requested`) and distinct from `interactions.event_name` (which uses underscores for analytics).
+
+Delivery is a durable pg-boss job, not an HTTP call. `createBackendLog`'s `emit` enqueues onto the `AGENT_EVENTS` queue for descriptors listed in `ACTIONABLE_EVENTS` (`log/events/index.ts`) and only those; `registerTriggerWorkers` consumes that queue, resolves subscribers with `getSkillsByEvent`, and runs one `handleTriggerJob` per skill. A restart therefore delays events rather than losing them. Dedupe is keyed on `orderId` where the payload has one — see `emitAgentEvent.ts`.
 
 ### Environment variables
 

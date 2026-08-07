@@ -55,7 +55,6 @@ export * from "./agentRegistry";
 // =================================================================
 // Zorgo domain events (cross-service registry for routing to agent skills)
 // =================================================================
-export * from "./zorgoEvents";
 
 // =================================================================
 // Logging v2 (createLog + event catalog)

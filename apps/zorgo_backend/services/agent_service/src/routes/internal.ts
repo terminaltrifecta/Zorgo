@@ -1,9 +1,10 @@
 import { Router } from "express";
-import { EmitZorgoEventBodySchema } from "@zorgo/universal";
-import { emitZorgoEvent } from "../engine/registry";
 
 const router = Router();
 
+// Router-level shared-secret guard. It currently protects no routes — /zorgo-events was
+// deleted when events moved onto the durable AGENT_EVENTS queue — and is kept so anything
+// mounted here later is guarded by default rather than by remembering to add it.
 router.use((req, res, next) => {
 	const secret = req.headers["x-zorgo-internal-secret"];
 	if (!process.env.ZORGO_INTERNAL_SERVICE_SECRET) {
@@ -16,31 +17,6 @@ router.use((req, res, next) => {
 		return;
 	}
 	next();
-});
-
-router.post("/zorgo-events", async (req, res) => {
-	const parseResult = EmitZorgoEventBodySchema.safeParse(req.body);
-	if (!parseResult.success) {
-		res.status(400).json({
-			error: "Invalid body",
-			issues: parseResult.error.issues,
-		});
-		return;
-	}
-
-	const { eventName, franchiseId, locationId, payload } = parseResult.data;
-
-	try {
-		await emitZorgoEvent(eventName, {
-			franchiseId: Number(franchiseId),
-			locationId: locationId != null ? Number(locationId) : undefined,
-			payload: payload ?? {},
-		});
-		res.json({ success: true, eventName, franchiseId, locationId });
-	} catch (err: any) {
-		console.error("[INTERNAL] Failed to emit zorgo event:", err);
-		res.status(500).json({ error: "Failed to emit event" });
-	}
 });
 
 export default router;

@@ -55,7 +55,6 @@ export { CustomerCateringConfirmedEmail, type CustomerCateringConfirmedProps } f
 export { CateringBriefEmail, type CateringBriefEmailProps } from "./emails/catering-brief";
 export { OrderConfirmationEmail, type OrderConfirmationEmailProps } from "./emails/order-confirmation";
 export { generateCateringOrderPdf } from "./cateringPdf";
-export { sendCateringOrderEmails, sendCateringConfirmedEmail } from "./backendCateringUtils";
 
 export {
 	subscribersForLocation,

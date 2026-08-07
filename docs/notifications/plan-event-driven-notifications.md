@@ -443,6 +443,13 @@ nothing sends twice. **And grep the logs for `[log] invalid payload`** before ca
 
 ## Phase 5 — Cleanup
 
+> **DONE** — worklog in `docs/handoffs/handoff-staff-sms-notifications.md` Part 9. Four things below
+> were not written down here and had to be handled: `emitZorgoEvent` in `registry.ts` lost its only
+> caller with the route and went too, `backendCateringUtils.ts` turned out to be *entirely* the two
+> send functions so the whole file went, `scripts/emit-agent-test.mjs` imported the deleted
+> `notifyZorgoEvent` and was repointed at `emitAgentEvent`, and the bruno request +
+> `docs/zorgo_backend/zorgo_agent/agent.md` still documented the deleted HTTP route.
+
 - Delete `notifyZorgoEvent.ts`, `agent_service/src/routes/internal.ts`'s `/zorgo-events` handler,
   and `zorgoEvents.ts`.
 - **Both env vars stay.** Already checked, do not re-derive:

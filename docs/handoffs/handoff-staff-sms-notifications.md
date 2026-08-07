@@ -452,6 +452,60 @@ in.
 
 ---
 
+## Part 9: Worklog — Event-driven notifications, Phase 5 (DONE — deletions only, no behavior change)
+
+Plan: `docs/notifications/plan-event-driven-notifications.md`, Phase 5. **The whole plan is now
+implemented.** What remains open is verification, not code: Phase 2's `[log] invalid payload` grep and
+checkpoint 3's end-to-end run, both still blocked on the `DATABASE_URL` item in Part 8's "Do not deploy
+before". Phase 5 did not touch that.
+
+The old HTTP bridge is gone. Every event now travels the pg-boss `AGENT_EVENTS` queue and nothing else.
+
+| File | State |
+|---|---|
+| `main_service/lib/notifyZorgoEvent.ts` | **deleted** — zero call sites since Phase 2 |
+| `packages/zorgo/universal/zorgoEvents.ts` | **deleted** — the second registry; `universal/index.ts` loses its `export *` |
+| `packages/zorgo/backend/backendCateringUtils.ts` | **deleted whole** — the file *was* the two send functions (and the debug block); `backend/index.ts` loses its export line |
+| `agent_service/src/routes/internal.ts` | `/zorgo-events` handler deleted; the router-level secret guard kept, with a comment saying why it now guards nothing |
+| `agent_service/src/engine/registry.ts` | `emitZorgoEvent` **deleted** (the route was its only caller) + the now-unused `getBoss` import |
+| `main_service/scripts/emit-agent-test.mjs` | repointed at `emitAgentEvent`; the 1500 ms sleep is gone |
+| `bruno_requests/Agent/Emit agent test.bru` | **deleted** — posted to the deleted route |
+| `docs/zorgo_backend/zorgo_agent/agent.md` | "Event triggers" rewritten: descriptors + `ACTIONABLE_EVENTS` + the queue, not `ZorgoEventNameSchema` + the HTTP POST |
+
+`npx tsc --noEmit` clean in both services; `packages/zorgo` shows only the pre-existing
+`logDiagnostics.ts` TS2307. `pnpm test` from the repo root: **248 passed / 250**, the same two
+pre-existing `marketingConsent` / `targeting` failures as Part 8 — unchanged count, unchanged names.
+`agent_service`'s own `pnpm test`: **22/22**.
+
+### Decisions worth not relitigating
+
+- **Four deletions the plan did not list.** It named three files and one handler; the transitive dead
+  code was `emitZorgoEvent` (whose only caller was the handler), the `getBoss` import it left behind,
+  the bruno request, and the doc paragraph. A grep for every deleted symbol now returns only the
+  explanatory comment in `internal.ts`.
+- **`backendCateringUtils.ts` went entirely, not partially.** The plan said "delete the send functions
+  and the debug block at `:42-55`", which is the whole file — there was nothing else in it. The email
+  templates and `generateCateringOrderPdf` it imported live in `backend/emails/` and `cateringPdf.tsx`
+  and are imported directly by `orderNotifications` and `cateringBrief`; verified before deleting.
+- **The `/internal` router survives with zero routes.** Per the plan: the guard is router-level, so
+  keeping it means whatever lands there next is protected by default. This is deliberately dead code
+  and is commented as such. If it is still empty next time someone is in this file, delete the router
+  and drop `ZORGO_INTERNAL_SERVICE_SECRET` from `agent_service/src/health.ts:32` in the same change —
+  the env var's only remaining consumer is that guard.
+- **`emit-agent-test.mjs` was kept, not deleted.** It is the only way to fire `agent.test` — there is
+  no `agent.test` descriptor and it is deliberately absent from `ACTIONABLE_EVENTS`, so the logger
+  will never enqueue it. It is also what makes the Phase 1 durability check runnable, which is still
+  un-run. It now `await`s `emitAgentEvent` directly, so the sleep that existed only to let a
+  fire-and-forget call land is gone.
+- **All four env vars stay, re-verified rather than assumed:** `AGENT_SERVICE_URL`
+  (`gateway/src/middleware/forward.ts:7`, `main_service/src/health.ts:56`),
+  `ZORGO_INTERNAL_SERVICE_SECRET` (the surviving guard + `agent_service/src/health.ts:32`), and
+  `TWILIO_ACCOUNT_SID` / `TWILIO_MESSAGING_SERVICE_SID` in both `background_workers/src/health.ts:35-36`
+  and `main_service/src/health.ts:43-44` — plus `agent_service/src/health.ts:42` and
+  `notifications/transports.ts:54-55`, which is the consumer that settles the question.
+
+---
+
 ## Reference
 
 - Verification script for the OTP path (throwaway user, real OTP, asserts `phone_confirmed_at`, fails loudly if no OTP was required): `/tmp/claude-1000/-home-casey-Documents-GitHub-Zorgo/ef195d83-53e9-45ab-9ac5-2519da0f439a/scratchpad/verify-phone-otp.mjs`. Scratchpad — recreate it if gone rather than hunting for it.
