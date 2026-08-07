@@ -51,7 +51,7 @@ Three failure modes were hit getting there; an agent re-treading this should rec
 
 | Symptom | Cause |
 |---|---|
-| `403 invalid JWT: unable to parse or verify signature` | Used an `sb_secret_…`/`sb_publishable_…` key. This project's GoTrue admin endpoints need the **legacy JWT** keys (`eyJ…`). Also check the JWT's `ref` claim matches the branch, not prod. |
+| `403 invalid JWT: unable to parse or verify signature` | Wrong key for the endpoint, or a JWT whose `ref` claim is prod rather than the branch. **Corrected 2026-08-07:** the blanket claim that admin endpoints need legacy `eyJ…` keys is wrong — `GET /auth/v1/admin/users` on `vbckgqsphaytqchptzmb` returns 200 with the `sb_secret_…` key, verified by curl. This matters because `recipients.ts:29` calls `auth.admin.getUserById` to read the phone; it works on the modern key. |
 | `PUT /user` returns 200, phone applied, **no SMS sent, no Twilio log entry** | `sms_autoconfirm` was on / phone confirmations off. |
 | `sms_send_failed: Invalid From Number (caller ID): VA0b2e…` | Provider dropdown was "Twilio" instead of "Twilio Verify", so the Verify SID was passed as a From number. |
 
@@ -313,6 +313,142 @@ the repo root: **226 passed / 228**, the same 2 pre-existing `marketingConsent` 
 `subscribersForLocation` returns **only the legacy `franchise_feature_config` emails** on any real data today,
 because 4e has not shipped and nothing writes `catering_notify`. That is today's behavior routed through one
 function. It is not "staff can now subscribe."
+
+---
+
+## Part 8: Worklog — Event-driven notifications, Phase 4 (DONE in code; NOT verified end to end)
+
+Plan: `docs/notifications/plan-event-driven-notifications.md`, Phase 4. **Phase 5 unstarted.** Phase 2's
+runtime gate and the Phase 4 `DATABASE_URL`/`SUPABASE_URL` split (Part 5, "Blocker for Phase 4") are both
+**still open** — see "Do not deploy before" below.
+
+Every per-order send moved out of `main_service` and onto the durable event transport. `main_service` now
+emits and nothing else; `agent_service`'s new `orderNotifications` skill does all the sending.
+
+| File | State |
+|---|---|
+| `agent_service/src/skills/orderNotifications/skill.ts` | new — `alwaysOn: true`, `channel: "tech"` |
+| `agent_service/src/skills/orderNotifications/trigger.ts` | new — the three flows + private `itemDisplayNames` |
+| `agent_service/src/skills/orderNotifications/alert.ts` | new — `delivery-failed` / `no-recipients` / `null` |
+| `agent_service/src/skills/orderNotifications/trigger.test.ts` | new — 17 tests |
+| `agent_service/src/engine/types.ts` | + `alwaysOn?: true` on `SkillDefinition` |
+| `agent_service/src/engine/triggerWorker.ts` | config lookup factored into `resolveFranchiseConfigs`, which short-circuits for `alwaysOn` |
+| `agent_service/src/engine/triggerWorker.test.ts` | new — 5 tests |
+| `agent_service/src/engine/registry.ts` | + `orderNotifications` |
+| `agent_service/lib/clients.ts` | + `resend`, + `event` (`createBackendLog("agent_service")`) |
+| `agent_service/vitest.config.ts` | + the root config's `@zorgo/*` aliases |
+| `agent_service/src/health.ts` | + `notification_keys` (`RESEND_API_KEY`, `ZORGO_SITE_URL`) and `twilio_keys`, both non-critical |
+| `agent_service/src/skills/cateringBrief/{skill,trigger}.ts` | stays cron-only; description corrected; own `new Resend(...)` → shared client |
+| `packages/zorgo/backend/emails/order-confirmation.tsx` | moved from `main_service/lib/OrderConfirmationEmail.tsx` |
+| `packages/zorgo/backend/index.ts` | +1 export line |
+| `main_service/lib/utils.ts` | −166 lines: `sendOrderConfirmation` + `getItemDisplayNames` gone |
+| `main_service/src/routes/{webhook,catering,orders}.ts` | all four send call sites deleted |
+
+`npx tsc --noEmit` clean in both services; `packages/zorgo` shows only the pre-existing `logDiagnostics.ts`
+TS2307. `pnpm test` from the repo root: **248 passed / 250**, the same 2 pre-existing `marketingConsent` /
+`targeting` failures — re-proven with a `git stash -u` baseline of `2 failed | 226 passed (228)`, not by
+inspection. `agent_service`'s own `pnpm test`: **22/22** (it had no test files before this phase).
+
+### Decisions worth not relitigating
+
+- **`cateringBrief` did not become event-triggered, and gained no `trigger.events`.** The plan's 4c left the
+  split open and warned that the one thing that must not happen is both skills sending on
+  `order.catering.requested`. `orderNotifications` owns every per-order send (staff brief + PDF, staff SMS,
+  both customer emails); `cateringBrief` keeps only its cron digest. Its recipient lookup was *not* replaced
+  with `subscribersForLocation` either — the digest deliberately spans every location and filters to
+  `location_id == null`, and `subscribersForLocation` is keyed by a single location, so it does not fit. Its
+  description was corrected instead: it no longer claims to send per-order.
+- **The customer receipt hangs off `order.completed`, not `order.placed`.** The plan's flow list said
+  `order.placed`, but that fires at `create-order.ts` *before* payment and no `charge` exists yet —
+  `OrderConfirmationEmail` needs `subtotal/tax/tip/total`. `order.completed` is emitted at `webhook.ts:119`,
+  which is the exact point `sendOrderConfirmation` used to be called from. `orderNotifications` therefore
+  subscribes to three events, not four, and `order.placed` reaches no skill.
+- **The charge comes off `order.charges`, not a fresh query.** `getOrder` already populates it
+  (`orderUtils.ts:563`), so the skill picks the `CHARGE_STATUSES.SUCCESS` row from what it already fetched.
+  No schema change to carry `chargeId` on the event.
+- **`order.completed` for a catering order sends nothing.** Catering customers are receipted by the
+  `order.catering.confirmed` flow. `webhook.ts` emits `order.completed` for catering orders too, so without
+  this guard a catering customer gets two emails for one order. There is a test named for it.
+- **No react-email template for the staff "catering confirmed" notice.** It is one sentence of inline HTML,
+  marked `ponytail:`. The other three flows reuse the existing templates unchanged.
+- **Customer emails go through `sendNotificationEmail` with a synthetic one-element `Recipient`**
+  (`{email, channels:["email"]}`) rather than a second `resend.emails.send` path. One transport, one place
+  that turns a failure into `errors`.
+- **The skill hands the *same* recipient list to both transports and does no channel filtering of its own.**
+  Consent lives in `subscribersForLocation`, channel selection in the transports. Pinned by a test.
+- **`buildAlert` ranks `delivery-failed` above `no-recipients`.** An empty list with a failure must name the
+  failure. Also pinned.
+- **`alwaysOn` short-circuits before the `agent_skill_config` read entirely**, so an explicit
+  `enabled: false` row cannot switch off a customer receipt. The test asserts the table was never queried,
+  not just that the skill ran.
+- **`agent_service/vitest.config.ts` needed the root config's `@zorgo/*` aliases.** The package's
+  `./backend/*` → `./backend/*.ts` export map cannot resolve `@zorgo/backend/log`, which is a directory.
+  Without the alias the skill's test file fails to collect.
+
+### Behavior changes worth watching
+
+- **An order whose franchise/location cannot be resolved now loses its customer receipt.** `webhook.ts`
+  emits `order.paid`/`order.completed` only inside `if (franchiseId && locationId)`; `sendOrderConfirmation`
+  used to run before that guard. The guard is load-bearing (a missing `franchiseId` fans a job out to every
+  franchise on the platform), so the receipt rides on it. It already logs
+  `[WEBHOOK] No franchise/location for order; paid+completed not logged` when this happens — watch that line.
+- **Customer receipts and catering emails now depend on `agent_service` being up.** pg-boss persists the job,
+  so a down `agent_service` means delayed, not lost. This is the accepted risk the plan records, now live.
+- **Staff are notified on `order.catering.confirmed`.** That is new; previously only the customer was.
+- The leading space in the staff catering-request subject (`" [Downtown] — New …"`, `backendCateringUtils.ts:64`)
+  is gone, and `franchise_branding` is now read with `maybeSingle()` instead of `single()`, so a franchise
+  with no branding row no longer errors into the catch.
+
+### Do not deploy before
+
+**Decided 2026-08-07: `vbckgqsphaytqchptzmb` is canonical for this branch.** Progress against the blocker:
+
+1. ~~`agent_service` reads the wrong project~~ — **DONE locally.** Its `SUPABASE_URL` and `SUPABASE_SECRET_KEY`
+   now point at `vbckg…`, reusing the `sb_secret_…` key `main_service` already had. Backup of the previous
+   `.env` is in the session scratchpad. The same change is still needed on Railway.
+2. ~~`ZORGO_SITE_URL` unset on `agent_service`~~ — **DONE locally** (`RESEND_API_KEY` was already present).
+3. **`DATABASE_URL` still points at `dhnpo…` in both services** — i.e. the pg-boss queue runs on production
+   while the data lives on the branch. The transport works because both services agree, but branch test jobs
+   write rows into prod's `pgboss` schema. Needs the branch DB password (Supabase dashboard →
+   `vbckgqsphaytqchptzmb` → Connect); the parent's password is not shared, confirmed by a failed connect.
+   The `pgboss` schema already exists on `vbckg…`, so the move needs no migration.
+4. Phase 2's ungated `[log] invalid payload` grep, which is still un-run.
+
+### The branch project has no data to fan out to
+
+Verified on `vbckg…` (it was branched `with_data: false`):
+
+| Table | Rows |
+|---|---|
+| `franchises` / `locations` | 2 (`9001`, `9002`) / 3 (`9101`, `9102`, `9201`) |
+| `permissions` | 8 |
+| `auth.users` | 10, **0 with `phone_confirmed_at`** |
+| `franchise_feature_config` | **0** |
+| `user_settings` | **0** |
+| `orders` / `customers` | **0 / 0** |
+| `agent_skill_config` | 0 |
+
+So `subscribersForLocation` returns `[]` for every location on this project today: no `user_settings` row
+means no `catering_notify` prefs, and no `franchise_feature_config` row means no legacy emails to union in.
+A catering request would correctly raise `no-recipients` and send zero staff emails. **Seed
+`franchise_feature_config.catering.notification_emails` and at least one `user_settings` row before
+concluding anything about fan-out.** Zero `agent_skill_config` rows is fine and is not a gate —
+`orderNotifications` is `alwaysOn`, and even a non-`alwaysOn` skill runs on an empty config when no row
+exists.
+
+Phase 1's franchise 11 does not exist here; use `9001` / location `9101`.
+
+### Not done — checkpoint 3's end-to-end run
+
+The plan gates this checkpoint on: one requested order producing exactly one staff email, one SMS per
+opted-in manager, and one customer email; re-delivering the same Stripe webhook and asserting nothing sends
+twice; and a `[log] invalid payload` grep. **None of that has been run** — blocked on item 1 above.
+
+SMS is expected to send nothing today and that is not a failure: nothing writes `catering_notify` until 4e,
+so `subscribersForLocation` returns only legacy `franchise_feature_config` emails, which carry no `sms`
+channel. `sendNotificationSms` returns early on an empty list, *before* its env check, so the unset
+`TWILIO_MESSAGING_SERVICE_SID` will not raise a spurious `delivery-failed` alert until someone actually opts
+in.
 
 ---
 

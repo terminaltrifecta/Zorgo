@@ -359,6 +359,12 @@ Supabase (follow `userSettingsUtils.test.ts`'s hand-rolled client):
 
 ## Phase 4 — The skills (highest blast radius)
 
+> **DONE in code** — worklog and deviations in `docs/handoffs/handoff-staff-sms-notifications.md` Part 8.
+> Three things below were not built as written: `cateringBrief` stayed cron-only (4c's split resolved in
+> favour of `orderNotifications` owning every per-order send), the customer receipt hangs off
+> `order.completed` rather than `order.placed` (no charge exists at placed-time), and the end-to-end run is
+> **blocked** on the `DATABASE_URL`/`SUPABASE_URL` split.
+
 ### 4a. `alwaysOn` skills
 
 `SkillDefinition` gains `alwaysOn?: true`. In `handleTriggerJob`, an `alwaysOn` skill skips the

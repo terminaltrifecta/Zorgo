@@ -3,7 +3,7 @@ import { skills, getSkillsByEvent } from "./registry";
 import { dispatchAlert } from "./alertManager";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
-import type { SkillTriggerContext } from "./types";
+import type { SkillDefinition, SkillTriggerContext } from "./types";
 
 export type AgentTriggerJobPayload = {
 	franchiseId?: number;
@@ -58,6 +58,18 @@ async function getFranchiseConfigsForEvent(
 	return [{ franchise_id: franchiseId, config: {} }];
 }
 
+async function resolveFranchiseConfigs(
+	skill: SkillDefinition,
+	franchiseId: number | undefined,
+	invokedByType: SkillTriggerContext["invokedBy"]["type"],
+): Promise<Array<{ franchise_id: number; config: Record<string, unknown> }>> {
+	if (!franchiseId) return getEnabledFranchises(skill.skillId);
+	if (skill.alwaysOn) return [{ franchise_id: franchiseId, config: {} }];
+	return invokedByType === "event"
+		? getFranchiseConfigsForEvent(skill.skillId, franchiseId)
+		: getFranchiseConfigs(skill.skillId, franchiseId);
+}
+
 async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload): Promise<void> {
 	const skill = skills.get(skillId);
 	if (!skill) {
@@ -66,11 +78,11 @@ async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload
 	}
 
 	const invokedBy = jobData.invokedBy ?? { type: "cron" };
-	const franchiseConfigs = jobData.franchiseId
-		? invokedBy.type === "event"
-			? await getFranchiseConfigsForEvent(skillId, jobData.franchiseId)
-			: await getFranchiseConfigs(skillId, jobData.franchiseId)
-		: await getEnabledFranchises(skillId);
+	const franchiseConfigs = await resolveFranchiseConfigs(
+		skill,
+		jobData.franchiseId,
+		invokedBy.type,
+	);
 
 	if (franchiseConfigs.length === 0) {
 		console.log(

@@ -17,8 +17,7 @@ import { fetchCustomer } from "../../lib/customers";
 import { franchiseOfLocation } from "../../lib/locations";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { paginate } from "../../lib/pagination";
-import { supabase, resend } from "../../lib/clients";
-import { sendCateringConfirmedEmail } from "@zorgo/backend";
+import { supabase } from "../../lib/clients";
 import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
 import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import {
@@ -502,11 +501,6 @@ app.post("/:orderId/confirm", async (c) => {
 		backendEvent.info(orderEvents.catering.confirmed, auth.type === "device"
 			? { ...scope, via: "pos", deviceId: auth.deviceId }
 			: { ...scope, via: "dashboard", userId: auth.userId });
-		sendCateringConfirmedEmail(existingOrder, Number(franchiseId), { supabase, resend })
-			.then((recipient) => {
-				if (recipient) backendEvent.info(orderEvents.confirmation_email_sent, { orderId, recipient });
-			})
-			.catch((err) => log.error(err, "[sendCateringConfirmedEmail]"));
 		return c.json({ success: true, paymentIntentId });
 	}
 

@@ -1,4 +1,3 @@
-import { Resend } from "resend";
 import { render } from "@react-email/render";
 import { format } from "date-fns";
 import { CateringBriefEmail, generateCateringOrderPdf } from "@zorgo/backend";
@@ -15,13 +14,11 @@ import type {
 	SkillTriggerOutput,
 } from "../../engine/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resend } from "../../../lib/clients";
 
 export const triggerConfig: SkillTriggerConfig = {
 	cron: "0 * * * *",
 };
-
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 
 async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: number) {
 	const [cateringConfig, { data: franchise }] = await Promise.all([
@@ -43,7 +40,7 @@ async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: numb
 
 	// The weekly brief spans every location, so it only goes to franchise-wide
 	// recipients (no per-location filter). Location-scoped recipients are handled
-	// per-order in sendCateringOrderEmails.
+	// per-order by the orderNotifications skill.
 	const recipientEmails = (cateringConfig?.notification_emails ?? [])
 		.filter((r) => r.location_id == null)
 		.map((r) => r.email);

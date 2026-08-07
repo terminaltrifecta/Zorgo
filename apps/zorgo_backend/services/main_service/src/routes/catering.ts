@@ -3,11 +3,10 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { getFranchiseForLocation, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
-import { supabase, redis, resend } from "../../lib/clients";
+import { supabase, redis } from "../../lib/clients";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { consumeToken } from "@zorgo/backend/tokenUtils";
-import { sendCateringConfirmedEmail } from "@zorgo/backend";
-import { log, event as backendEvent } from "../server";
+import { event as backendEvent } from "../server";
 import { order as orderEvents } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
 
@@ -57,12 +56,6 @@ app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })),
 		locationId: order.location_id,
 		via: "email_link",
 	});
-
-	sendCateringConfirmedEmail(order, franchise.franchise_id, { supabase, resend })
-		.then((recipient) => {
-			if (recipient) backendEvent.info(orderEvents.confirmation_email_sent, { orderId: order.order_id, recipient });
-		})
-		.catch((err) => log.error(err, "[sendCateringConfirmedEmail]"));
 
 	return c.json({ success: true, paymentIntentId });
 });

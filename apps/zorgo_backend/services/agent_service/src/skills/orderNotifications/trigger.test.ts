@@ -1,0 +1,282 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Order } from "@zorgo/universal";
+import type { SkillTriggerContext } from "../../engine/types";
+
+const h = vi.hoisted(() => ({
+	emails: [] as Array<{ recipients: any[]; subject: string; attachments?: unknown[] }>,
+	texts: [] as Array<{ recipients: any[]; body: string }>,
+	emailResult: { sent: ["ok"], errors: [] as string[] },
+	smsResult: { sent: ["ok"], errors: [] as string[] },
+	subscribers: [] as any[],
+	subscribersCalls: [] as Array<[number, number]>,
+	order: null as Order | null,
+	logged: [] as Array<{ name: string; payload: any }>,
+}));
+
+vi.mock("@zorgo/backend", () => ({
+	OPT_OUT_FOOTER: "\nReply STOP to opt out",
+	CustomerCateringConfirmedEmail: () => null,
+	CustomerCateringRequestEmail: () => null,
+	FranchiseCateringRequestEmail: () => null,
+	OrderConfirmationEmail: () => null,
+	generateCateringOrderPdf: async () => Buffer.from("pdf"),
+	subscribersForLocation: async (locationId: number, franchiseId: number) => {
+		h.subscribersCalls.push([locationId, franchiseId]);
+		return h.subscribers;
+	},
+	sendNotificationEmail: async (p: any) => {
+		h.emails.push({ recipients: p.recipients, subject: p.subject, attachments: p.attachments });
+		return h.emailResult;
+	},
+	sendNotificationSms: async (p: any) => {
+		h.texts.push({ recipients: p.recipients, body: p.body });
+		return h.smsResult;
+	},
+}));
+
+vi.mock("@zorgo/backend/tokenUtils", () => ({
+	generateToken: async () => "tok",
+}));
+
+vi.mock("@react-email/render", () => ({
+	render: async () => "<html/>",
+}));
+
+vi.mock("@zorgo/universal", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@zorgo/universal")>();
+	return {
+		...actual,
+		getOrder: async () => h.order,
+		getOrderComponentBreakdown: () => [],
+	};
+});
+
+vi.mock("../../../lib/clients", () => ({
+	redis: {},
+	resend: {},
+	event: {
+		info: (d: { name: string }, payload: unknown) => h.logged.push({ name: d.name, payload }),
+	},
+}));
+
+import { buildAlert } from "./alert";
+import { onTrigger, triggerConfig } from "./trigger";
+
+const supabase = {
+	from: (table: string) => {
+		const rows: Record<string, unknown> = {
+			franchises: { franchise_id: 7, name: "Amigos" },
+			franchise_branding: { primary: "#ff0000" },
+			locations: { name: "Downtown", address: "1 Main St", franchises: { name: "Amigos" } },
+			items: [],
+			base_items: [],
+		};
+		const chain: any = {
+			select: () => chain,
+			eq: () => chain,
+			in: () => Promise.resolve({ data: [], error: null }),
+			maybeSingle: () => Promise.resolve({ data: rows[table] ?? null, error: null }),
+			single: () => Promise.resolve({ data: rows[table] ?? null, error: null }),
+		};
+		return chain;
+	},
+} as any;
+
+function makeOrder(overrides: Partial<Order> = {}): Order {
+	return {
+		order_id: 42,
+		order_code: "A42",
+		customer: {
+			customer_id: 1,
+			first_name: "Sam",
+			last_name: "Doe",
+			phone: "555",
+			email: "sam@example.com",
+		},
+		location_id: 3,
+		location_name: "Downtown",
+		method_id: 1,
+		type_id: 1,
+		time_placed: new Date("2026-03-01T12:00:00Z"),
+		items: [{ item_id: 9, name: "Taco", quantity: 1, price: 500 } as any],
+		order_status: 1,
+		charges: [{ id: 1, total: 1000, subtotal: 900, tax: 100, charge_status: 1 }],
+		...overrides,
+	} as Order;
+}
+
+function context(eventName: string, payload: Record<string, unknown> = { orderId: 42 }): SkillTriggerContext {
+	return {
+		supabase,
+		franchiseId: 7,
+		locationId: 3,
+		skillConfig: {},
+		invokedBy: { type: "event", eventName, eventPayload: payload },
+	};
+}
+
+const staff = [{ userId: "u1", email: "boss@shop.com", phone: "+15551234567", channels: ["email", "sms"] }];
+
+beforeEach(() => {
+	h.emails.length = 0;
+	h.texts.length = 0;
+	h.subscribersCalls.length = 0;
+	h.logged.length = 0;
+	h.emailResult = { sent: ["ok"], errors: [] };
+	h.smsResult = { sent: ["ok"], errors: [] };
+	h.subscribers = staff;
+	h.order = makeOrder();
+});
+
+describe("orderNotifications trigger config", () => {
+	it("subscribes to the three descriptors it handles", () => {
+		expect(triggerConfig.events).toEqual([
+			"order.catering.requested",
+			"order.catering.confirmed",
+			"order.completed",
+		]);
+	});
+});
+
+describe("order.catering.requested", () => {
+	it("sends the staff brief with the PDF, the staff text, and the customer request email", async () => {
+		await onTrigger(context("order.catering.requested"));
+
+		expect(h.emails).toHaveLength(2);
+		expect(h.emails[0].subject).toContain("New Amigos Catering Request — #A42");
+		expect(h.emails[0].recipients).toBe(staff);
+		expect(h.emails[0].attachments).toEqual([
+			{ filename: "catering-brief-42.pdf", content: Buffer.from("pdf") },
+		]);
+		expect(h.emails[1].subject).toBe("Your Amigos Catering Request — #A42");
+		expect(h.emails[1].recipients).toEqual([{ email: "sam@example.com", channels: ["email"] }]);
+
+		expect(h.texts).toHaveLength(1);
+		expect(h.texts[0].body).toContain("New Amigos catering request #A42");
+		expect(h.texts[0].body).toContain("Reply STOP to opt out");
+	});
+
+	it("resolves recipients at the order's location, not the job's", async () => {
+		h.order = makeOrder({ location_id: 11 });
+		await onTrigger(context("order.catering.requested"));
+		expect(h.subscribersCalls).toEqual([[11, 7]]);
+	});
+
+	it("skips the customer email when the order has no customer email", async () => {
+		h.order = makeOrder({ customer: { ...makeOrder().customer, email: undefined } as any });
+		await onTrigger(context("order.catering.requested"));
+		expect(h.emails).toHaveLength(1);
+	});
+
+	// Channel filtering belongs to the transports (and consent to subscribersForLocation);
+	// the skill must hand both the same list rather than second-guessing it.
+	it("hands the identical recipient list to both transports", async () => {
+		await onTrigger(context("order.catering.requested"));
+		expect(h.texts[0].recipients).toBe(h.emails[0].recipients);
+	});
+});
+
+describe("order.catering.confirmed", () => {
+	it("sends staff email + text and the customer confirmation, and logs the send", async () => {
+		await onTrigger(context("order.catering.confirmed"));
+
+		expect(h.emails.map((e) => e.subject)).toEqual([
+			"[Downtown] — Amigos Catering Order Confirmed — #A42",
+			"Your Amigos Catering Order is Confirmed — #A42",
+		]);
+		expect(h.texts).toHaveLength(1);
+		expect(h.logged).toEqual([
+			{
+				name: "order.confirmation_email_sent",
+				payload: { orderId: 42, recipient: "sam@example.com" },
+			},
+		]);
+	});
+
+	it("does not log a confirmation email that failed to send", async () => {
+		h.emailResult = { sent: [], errors: ["resend exploded"] };
+		await onTrigger(context("order.catering.confirmed"));
+		expect(h.logged).toEqual([]);
+	});
+});
+
+describe("order.completed", () => {
+	it("emails the customer their receipt and never touches staff subscribers", async () => {
+		const out = await onTrigger(context("order.completed"));
+
+		expect(h.emails).toHaveLength(1);
+		expect(h.emails[0].subject).toBe("Order Confirmation - Amigos");
+		expect(h.emails[0].recipients).toEqual([{ email: "sam@example.com", channels: ["email"] }]);
+		expect(h.texts).toHaveLength(0);
+		expect(h.subscribersCalls).toEqual([]);
+		expect(out[0].skillData.staffRecipients).toBeUndefined();
+	});
+
+	// Catering orders get their receipt from the confirmed flow; this guard is what stops
+	// a catering customer being emailed twice for one order.
+	it("sends nothing for a catering order", async () => {
+		h.order = makeOrder({ is_catering: true });
+		const out = await onTrigger(context("order.completed"));
+		expect(out).toEqual([]);
+		expect(h.emails).toHaveLength(0);
+	});
+
+	it("reports an error when the order carries no charge", async () => {
+		h.order = makeOrder({ charges: [] });
+		const out = await onTrigger(context("order.completed"));
+		expect(h.emails).toHaveLength(0);
+		expect(buildAlert({ franchiseId: 7, ...out[0] } as any)?.pageId).toBe("delivery-failed");
+	});
+});
+
+describe("alerting", () => {
+	it("returns null when everything sent", async () => {
+		const out = await onTrigger(context("order.catering.requested"));
+		expect(buildAlert({ franchiseId: 7, ...out[0] } as any)).toBeNull();
+	});
+
+	it("raises no-recipients when nobody is subscribed at the location", async () => {
+		h.subscribers = [];
+		const out = await onTrigger(context("order.catering.requested"));
+		expect(h.emails[0].recipients).toEqual([]);
+		const alert = buildAlert({ franchiseId: 7, ...out[0] } as any);
+		expect(alert?.pageId).toBe("no-recipients");
+		expect(out[0].severity).toBe("warning");
+	});
+
+	it("raises delivery-failed naming the transport failure", async () => {
+		h.smsResult = { sent: [], errors: ["+15551234567: 21610 unsubscribed"] };
+		const out = await onTrigger(context("order.catering.requested"));
+		const alert = buildAlert({ franchiseId: 7, ...out[0] } as any);
+		expect(alert?.pageId).toBe("delivery-failed");
+		expect(alert?.body).toContain("21610 unsubscribed");
+		expect(out[0].severity).toBe("critical");
+	});
+
+	// A failure outranks an empty recipient list: the alert must name what broke.
+	it("prefers delivery-failed over no-recipients", async () => {
+		h.subscribers = [];
+		h.emailResult = { sent: [], errors: ["resend exploded"] };
+		const out = await onTrigger(context("order.catering.requested"));
+		expect(buildAlert({ franchiseId: 7, ...out[0] } as any)?.pageId).toBe("delivery-failed");
+	});
+});
+
+describe("guards", () => {
+	it("ignores a cron invocation", async () => {
+		expect(
+			await onTrigger({ ...context("order.completed"), invokedBy: { type: "cron" } }),
+		).toEqual([]);
+		expect(h.emails).toHaveLength(0);
+	});
+
+	it("ignores an event with no orderId", async () => {
+		expect(await onTrigger(context("order.completed", {}))).toEqual([]);
+	});
+
+	it("reports a missing order rather than throwing", async () => {
+		h.order = null;
+		const out = await onTrigger(context("order.catering.requested"));
+		expect(buildAlert({ franchiseId: 7, ...out[0] } as any)?.body).toContain("not found");
+	});
+});

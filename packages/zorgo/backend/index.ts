@@ -53,6 +53,7 @@ export { FranchiseCateringRequestEmail, type FranchiseCateringRequestProps } fro
 export { CustomerCateringRequestEmail, type CustomerCateringRequestProps } from "./emails/customer-catering-request";
 export { CustomerCateringConfirmedEmail, type CustomerCateringConfirmedProps } from "./emails/customer-catering-confirmed";
 export { CateringBriefEmail, type CateringBriefEmailProps } from "./emails/catering-brief";
+export { OrderConfirmationEmail, type OrderConfirmationEmailProps } from "./emails/order-confirmation";
 export { generateCateringOrderPdf } from "./cateringPdf";
 export { sendCateringOrderEmails, sendCateringConfirmedEmail } from "./backendCateringUtils";
 

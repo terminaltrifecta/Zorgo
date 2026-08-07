@@ -41,6 +41,8 @@ export interface SkillDefinition {
 	description: string;
 	version: number;
 	channel: AgentAlertChannel;
+	/** Runs on an empty config with no `agent_skill_config` row — for obligations a franchise cannot toggle off. */
+	alwaysOn?: true;
 	trigger: SkillTriggerConfig;
 	onTrigger: (context: SkillTriggerContext) => Promise<SkillTriggerOutput[]>;
 	buildAlert: (triggerResult: TriggerResult) => AlertPage | null;

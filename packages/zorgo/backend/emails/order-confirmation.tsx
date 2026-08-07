@@ -15,11 +15,11 @@ import {
 import * as React from "react";
 import { addMinutes, isValid } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
-import { Order, RuleSelection } from "@zorgo/universal";
+import type { Order, RuleSelection } from "../../universal";
 
 const READY_MINUTES = 20;
 
-interface OrderConfirmationEmailProps {
+export interface OrderConfirmationEmailProps {
 	order: Order;
 	restaurant: {
 		name: string;
