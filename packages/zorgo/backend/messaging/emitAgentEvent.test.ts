@@ -13,33 +13,33 @@ describe("emitAgentEvent", () => {
 		send.mockClear();
 
 		await emitAgentEvent({
-			eventName: "catering_order.requested",
+			eventName: "order.catering.requested",
 			franchiseId: 1,
 			locationId: 7,
-			payload: { order_id: 42 },
+			payload: { orderId: 42 },
 		});
 
 		const [queue, data] = lastSend();
 		expect(queue).toBe("agent-events");
 		expect(data).toEqual({
-			eventName: "catering_order.requested",
+			eventName: "order.catering.requested",
 			franchiseId: 1,
 			locationId: 7,
-			payload: { order_id: 42 },
+			payload: { orderId: 42 },
 		});
 	});
 
-	it("dedupes an order-scoped event on eventName:order_id", async () => {
+	it("dedupes an order-scoped event on eventName:orderId", async () => {
 		send.mockClear();
 
 		await emitAgentEvent({
-			eventName: "catering_order.confirmed",
+			eventName: "order.catering.confirmed",
 			franchiseId: 1,
-			payload: { order_id: 42 },
+			payload: { orderId: 42 },
 		});
 
 		expect(lastSend()[2]).toMatchObject({
-			singletonKey: "catering_order.confirmed:42",
+			singletonKey: "order.catering.confirmed:42",
 			singletonSeconds: 3600,
 		});
 	});
@@ -52,7 +52,7 @@ describe("emitAgentEvent", () => {
 			eventName: "inventory.stock_changed",
 			franchiseId: 1,
 			locationId: 7,
-			payload: { location_id: 7 },
+			payload: { franchiseId: 1, locationId: 7 },
 		});
 
 		const options = lastSend()[2];
@@ -69,7 +69,7 @@ describe("emitAgentEvent", () => {
 		await emitAgentEvent({
 			eventName: "order.placed",
 			franchiseId: 1,
-			payload: { order_id: 9 },
+			payload: { orderId: 9 },
 		});
 		expect(lastSend()[2]).toMatchObject({ retryLimit: 3, retryBackoff: true });
 	});

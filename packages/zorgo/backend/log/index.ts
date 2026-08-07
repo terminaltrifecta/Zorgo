@@ -8,6 +8,8 @@ import type { Service } from "../../universal/types/sources";
 import { z } from "zod";
 
 export * from "../../universal/log/events";
+import { ACTIONABLE_EVENTS } from "../../universal/log/events";
+import { emitAgentEvent } from "../messaging/emitAgentEvent";
 import { createBackendSupabase } from "../supabase";
 
 const als = new AsyncLocalStorage<Partial<EventRow>>();
@@ -28,6 +30,21 @@ export function createBackendLog(service: Service, pino?: PinoLogger) {
 			console.error(`[log] invalid payload for ${d.name}:`, parsed.error.issues);
 			return;
 		}
+		// Enqueue before the log row: a failed `events` insert must never swallow the job.
+		// ponytail: not atomic with the insert (nor with the DB write above it) — boss.send runs on
+		// its own connection. A true transactional outbox needs pg access the supabase client lacks.
+		if (ACTIONABLE_EVENTS.has(d.name)) {
+			const scoped = parsed.data as { franchiseId: number; locationId?: number };
+			void emitAgentEvent({
+				eventName: d.name,
+				franchiseId: scoped.franchiseId,
+				locationId: scoped.locationId,
+				payload: parsed.data as Record<string, unknown>,
+			}).catch((err: Error) => {
+				console.error(`[log] enqueue failed for ${d.name}:`, err.message);
+			});
+		}
+
 		const ctx = als.getStore() ?? {};
 		const stack =
 			severity === "error"

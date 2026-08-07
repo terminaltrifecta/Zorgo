@@ -60,6 +60,9 @@ notifications become skills.
 
 ## Phase 1 — Durable transport (no call sites change)
 
+> **DONE** — see `docs/handoffs/handoff-staff-sms-notifications.md` Part 5. The durability half of
+> the manual check (kill agent_service, emit, restart) is still un-run.
+
 Prove pg-boss end to end while every event keeps its current name. Independently shippable.
 
 | File | Change |
@@ -127,6 +130,11 @@ the phase and no unit test covers it.
 ---
 
 ## Phase 2 — One vocabulary
+
+> **DONE in code** — worklog, deviations and the un-run runtime gate are in
+> `docs/handoffs/handoff-staff-sms-notifications.md` Part 6. Three things below were *not* built as
+> written: `cateringCharge.ts` does not emit `confirmed` (its callers do, and they know `via`),
+> there is no `agent.test` descriptor, and 2a took the uniform-required option.
 
 ### 2a. Merge the registries into the descriptor tree
 

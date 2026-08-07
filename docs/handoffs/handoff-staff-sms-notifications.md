@@ -209,6 +209,52 @@ Harmless for `agent.test`, which carries no data. **It will break Phase 4's `ord
 
 ---
 
+## Part 6: Worklog — Event-driven notifications, Phase 2 (DONE in code; the runtime gate has NOT been run)
+
+Plan: `docs/notifications/plan-event-driven-notifications.md`, Phase 2. **Phases 3–5 unstarted.** The Phase 4 blocker above is still open and untouched.
+
+Two event vocabularies became one. `zorgoEvents.ts`'s `ZorgoEventNameSchema` is no longer referenced by any emitter, and `emit()` in the backend logger now writes the `events` row *and* enqueues the `AGENT_EVENTS` job. All 8 `notifyZorgoEvent` call sites are gone.
+
+| File | State |
+|---|---|
+| `packages/zorgo/universal/log/events/order.ts` | rewritten — `orderShapes` spread into both `order` and a nested `order.catering` subtree; `franchiseId`+`locationId` required on every shared action |
+| `packages/zorgo/universal/log/events/inventory.ts` | new — the 3 inventory descriptors, migrated out of `zorgoEvents.ts` |
+| `packages/zorgo/universal/log/events/index.ts` | + `ACTIONABLE_EVENTS` (8 members, descriptors not strings) |
+| `packages/zorgo/universal/log/events/events.test.ts` | new — 22 tests |
+| `packages/zorgo/backend/log/index.ts` | `emit()` enqueues via `emitAgentEvent` when `ACTIONABLE_EVENTS.has(d.name)`, before the insert |
+| `packages/zorgo/backend/log/emit.test.ts` | new — 4 tests |
+| `packages/zorgo/backend/messaging/emitAgentEvent.ts` + `.test.ts` | dedupe key `payload.order_id` → `payload.orderId` |
+| `main_service`: `create-order.ts`, `webhook.ts`, `lib/utils.ts`, `lib/cateringCharge.ts`, `routes/orders.ts`, `routes/catering.ts`, `routes/inventory.ts`, `inventory/deduction.ts` | all 8 `notifyZorgoEvent` calls → `event.info(<descriptor>, …)` |
+| `packages/zorgo/universal/store/OrderStore.ts` | `order.placed` / `order.completed` now carry `franchiseId`+`locationId`, sourced from `LocationStore` |
+| `packages/zorgo/universal/components/OrderTable/OrderPreviewModal.tsx` | + 3 `order.catering.*` display labels |
+| `agent_service` `ingredientUnitSetup` / `componentUnitSetup` / `inventoryAlert` triggers | `eventPayload` readers snake_case → camelCase |
+
+`npx tsc --noEmit` clean in `main_service` and `agent_service`; `packages/zorgo` shows only the pre-existing `logDiagnostics.ts` TS2307. `pnpm test` from the repo root: **208 passed / 210**, the same 2 pre-existing `marketingConsent` / `targeting` failures, re-proven against a `git stash` baseline. `agent_service`'s own `pnpm test` still has no test files (Phase 4 adds them).
+
+### Decisions worth not relitigating
+
+- **`franchiseId`+`locationId` are required on *all* of `orderShapes`, not just the actionable ones.** The plan offered both; uniform won because it keeps one canonical shape per action and preserves zod inference (a `z.ZodRawShape` helper to apply scope selectively would have erased `z.input<D["schema"]>`). The cost was plumbing at 5 emitters, all of which already had the data or could reach it through the existing `franchiseOfLocation`. `order.failed`, `order.realtime_disconnected` and `order.confirmation_email_sent` are outside `orderShapes` and unchanged.
+- **`order.placed` for notification purposes means the backend emit** (`create-order.ts`). Arming `emit()` arms backend emits only — the client path (`POST /events` → BullMQ) is a separate writer and was left alone. `OrderStore.createPosOrder` still writes its log row but never enqueues; POS orders reach the agent side via `order.completed` from `webhook.ts`. This was 2c-bis's default option, chosen deliberately.
+- **`cateringCharge.ts` does *not* emit `order.catering.confirmed`**, though the plan's 2d table lists it. `orders.ts` and `catering.ts` both emit it immediately after `chargeCateringOrder` returns, so following the table literally would double-fire — and `via` (`pos`/`dashboard`/`email_link`) is only knowable at the callers. `charge_failed` stays in `cateringCharge`, which is the only place that sees it.
+- **No `agent.test` descriptor, so it is absent from `ACTIONABLE_EVENTS`** despite the plan listing `agentTest.name`. Nothing emits it through the logger; `scripts/emit-agent-test.mjs` calls `notifyZorgoEvent` → `emitAgentEvent` directly and still works. A descriptor whose only purpose is membership in an allowlist it never consults is dead weight.
+- **The dedupe key had to move to `orderId`.** Payloads are camelCase now; leaving `payload.order_id` would have silently disabled every `singletonKey` without failing a thing.
+- **`notifyZorgoEvent.ts`, `zorgoEvents.ts` and `/internal/zorgo-events` are still live.** Phase 5 deletes them. `emit-agent-test.mjs` is now their only remaining caller — that is what keeps the Phase 1 durability check runnable.
+- **`cateringCharge.ts` and `deduction.ts` build their own `createBackendLog("main_service")` at module scope** rather than importing `event` from `../server`. `server.ts` ends in `serve(...)` and imports the routes that import these modules, so either direction is a cycle or an accidental HTTP listener. Same reasoning as Phase 1's `lib/logger.ts` split.
+
+### Behavior change worth watching
+
+`webhook.ts` now writes an `order.completed` **row**; previously it only fired the agent event and no row existed. `conversionMetrics.ts` counts `DISTINCT anonymous_id` on that name `FROM events`, so the website funnel's completed stage will start reporting real numbers instead of near-zero. Read as a fix, but it is a dashboard number that will visibly jump.
+
+### Not done — checkpoint 2's runtime gate
+
+The plan gates this checkpoint on a grep proving **zero** `[log] invalid payload` lines across a full POS → pay → complete → catering-request run. **That has not been run.** A `safeParse` failure only `console.error`s and drops the row, so this is the failure mode of the entire phase and it will not announce itself.
+
+The static stand-in is the 17-case table at the bottom of `events.test.ts` — one case per live emitter, building that call site's exact payload. It catches schema drift; it cannot catch an emitter nobody migrated. Run the real thing before Phase 4.
+
+Nothing new sends yet, by design: `getSkillsByEvent("order.catering.requested")` returns `[]` today. Only `agentTest` and the three inventory skills declare `trigger.events`, and the inventory three are still commented out of the registry (`registry.ts:16-18`).
+
+---
+
 ## Reference
 
 - Verification script for the OTP path (throwaway user, real OTP, asserts `phone_confirmed_at`, fails loudly if no OTP was required): `/tmp/claude-1000/-home-casey-Documents-GitHub-Zorgo/ef195d83-53e9-45ab-9ac5-2519da0f439a/scratchpad/verify-phone-otp.mjs`. Scratchpad — recreate it if gone rather than hunting for it.

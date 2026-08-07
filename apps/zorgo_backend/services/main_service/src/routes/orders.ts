@@ -425,7 +425,15 @@ app.post("/:orderId/void", async (c) => {
 	}
 
 	await voidOrder(orderId);
-	backendEvent.info(orderEvents.canceled, { orderId, reason: null });
+	const canceledFranchiseId = await franchiseOfLocation(existingOrder.location_id);
+	if (canceledFranchiseId) {
+		backendEvent.info(orderEvents.canceled, {
+			orderId,
+			franchiseId: canceledFranchiseId,
+			locationId: existingOrder.location_id,
+			reason: null,
+		});
+	}
 	retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
 
 	return c.json({ success: true });
@@ -490,9 +498,10 @@ app.post("/:orderId/confirm", async (c) => {
 		if (!franchiseId) return c.json({ error: "Franchise context required to confirm catering order." }, 400);
 
 		const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
-		backendEvent.info(orderEvents.confirmed, auth.type === "device"
-			? { orderId, via: "pos", deviceId: auth.deviceId }
-			: { orderId, via: "dashboard", userId: auth.userId });
+		const scope = { orderId, franchiseId: Number(franchiseId), locationId: existingOrder.location_id };
+		backendEvent.info(orderEvents.catering.confirmed, auth.type === "device"
+			? { ...scope, via: "pos", deviceId: auth.deviceId }
+			: { ...scope, via: "dashboard", userId: auth.userId });
 		sendCateringConfirmedEmail(existingOrder, Number(franchiseId), { supabase, resend })
 			.then((recipient) => {
 				if (recipient) backendEvent.info(orderEvents.confirmation_email_sent, { orderId, recipient });

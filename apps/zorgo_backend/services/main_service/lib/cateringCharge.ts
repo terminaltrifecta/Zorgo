@@ -9,7 +9,9 @@ import {
 	updateOrder,
 } from "@zorgo/universal";
 import { getBoss, MessagingQueues } from "@zorgo/backend/messaging";
-import { notifyZorgoEvent } from "./notifyZorgoEvent";
+import { createBackendLog, order as orderEvents } from "@zorgo/backend/log";
+
+const backendEvent = createBackendLog("main_service");
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -65,17 +67,12 @@ export async function chargeCateringOrder(
 			.eq("id", queuedCharge.id)
 			.throwOnError();
 
-		notifyZorgoEvent(
-			"catering_order.charge_failed",
+		backendEvent.warn(orderEvents.catering.charge_failed, {
+			orderId: order.order_id,
 			franchiseId,
-			{
-				order_id: order.order_id,
-				location_id: order.location_id,
-				franchise_id: franchiseId,
-				charge_id: queuedCharge.id,
-			},
-			order.location_id,
-		);
+			locationId: Number(order.location_id),
+			chargeId: queuedCharge.id,
+		});
 
 		throw new Error(`Payment failed: ${stripeErr.message}`);
 	}
@@ -104,16 +101,6 @@ export async function chargeCateringOrder(
 		);
 	}
 
-	notifyZorgoEvent(
-		"catering_order.confirmed",
-		franchiseId,
-		{
-			order_id: order.order_id,
-			location_id: order.location_id,
-			franchise_id: franchiseId,
-		},
-		order.location_id,
-	);
-
+	// order.catering.confirmed is emitted by the callers — they know `via`, this doesn't.
 	return { paymentIntentId: paymentIntent.id };
 }

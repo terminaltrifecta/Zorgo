@@ -36,13 +36,12 @@ import {
 } from "@zorgo/universal/utils/orderUtils";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { getComponents } from "@zorgo/universal/utils/menuUtils";
-import { createBackendLog, order } from "@zorgo/backend/log";
+import { createBackendLog, order as orderEvents } from "@zorgo/backend/log";
 import {
 	CHECKOUT_MARKETING_CHANNELS,
 	getFranchiseIdForLocation,
 	upsertMarketingConsent,
 } from "@zorgo/backend/messaging";
-import { notifyZorgoEvent } from "./notifyZorgoEvent";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -230,16 +229,11 @@ export async function processNewOrder(
 
 
 		if (isCatering) {
-			notifyZorgoEvent(
-				"catering_order.requested",
-				Number(franchise_id),
-				{
-					order_id: order.order_id,
-					location_id: order.location_id,
-					franchise_id,
-				},
-				order.location_id,
-			);
+			createBackendLog("main_service").info(orderEvents.catering.requested, {
+				orderId: order.order_id,
+				franchiseId: Number(franchise_id),
+				locationId: Number(order.location_id),
+			});
 		}
 
 		const timePlaced = new Date();
@@ -1018,7 +1012,11 @@ export async function trackOrderCompleted(
 		franchise_id: orderPlacedEvent?.franchise_id ?? null,
 		location_id: orderPlacedEvent?.location_id ?? null,
 	});
-	backendEvent.info(order.paid, { orderId, paymentMethod });
+	const franchiseId = Number(orderPlacedEvent?.franchise_id);
+	const locationId = Number(orderPlacedEvent?.location_id);
+	if (franchiseId && locationId) {
+		backendEvent.info(orderEvents.paid, { orderId, franchiseId, locationId, paymentMethod });
+	}
 }
 
 export async function updateOrderStatus(

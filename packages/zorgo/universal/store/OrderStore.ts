@@ -393,7 +393,14 @@ const useOrderStore = create<OrderState>()(
 								.from("orders")
 								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
-							log.info(order.completed, { orderId: order_id });
+							const loc = LocationStore.getState().selectedLocation;
+							if (loc) {
+								log.info(order.completed, {
+									orderId: order_id,
+									franchiseId: loc.franchise_id,
+									locationId: loc.location_id,
+								});
+							}
 
 						} catch (error) {
 							console.error(error, "error completing order");
@@ -464,11 +471,18 @@ const useOrderStore = create<OrderState>()(
 							...useCartStore.getState().workingOrder,
 							order_id: orderId,
 						});
-						log.info(order.placed, {
-							orderId,
-							total: cartOrder.total ?? 0,
-							itemCount: cartOrder.items?.length ?? 0,
-						}, requestId ? { request_id: requestId } : undefined);
+						const franchiseId =
+							LocationStore.getState().selectedLocation?.franchise_id ??
+							LocationStore.getState().franchiseId;
+						if (franchiseId) {
+							log.info(order.placed, {
+								orderId,
+								franchiseId,
+								locationId,
+								total: cartOrder.total ?? 0,
+								itemCount: cartOrder.items?.length ?? 0,
+							}, requestId ? { request_id: requestId } : undefined);
+						}
 
 							return orderId;
 						} catch (error) {

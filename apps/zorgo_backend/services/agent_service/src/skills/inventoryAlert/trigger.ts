@@ -26,7 +26,7 @@ export async function onTrigger(context: SkillTriggerContext): Promise<SkillTrig
 	const { supabase, franchiseId, invokedBy } = context;
 
 	const locationIds = invokedBy.type === "event"
-		? [Number((invokedBy.eventPayload as { location_id?: number }).location_id)].filter(Boolean)
+		? [Number((invokedBy.eventPayload as { locationId?: number }).locationId)].filter(Boolean)
 		: await listLocations(supabase, franchiseId);
 
 	if (locationIds.length === 0) return [];

@@ -51,7 +51,12 @@ app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })),
 	if (!franchise) return c.json({ error: "Franchise not found" }, 400);
 
 	const { paymentIntentId } = await chargeCateringOrder(order, franchise.franchise_id);
-	backendEvent.info(orderEvents.confirmed, { orderId: order.order_id, via: "email_link" });
+	backendEvent.info(orderEvents.catering.confirmed, {
+		orderId: order.order_id,
+		franchiseId: franchise.franchise_id,
+		locationId: order.location_id,
+		via: "email_link",
+	});
 
 	sendCateringConfirmedEmail(order, franchise.franchise_id, { supabase, resend })
 		.then((recipient) => {
