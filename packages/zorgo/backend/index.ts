@@ -56,4 +56,13 @@ export { CateringBriefEmail, type CateringBriefEmailProps } from "./emails/cater
 export { generateCateringOrderPdf } from "./cateringPdf";
 export { sendCateringOrderEmails, sendCateringConfirmedEmail } from "./backendCateringUtils";
 
+export {
+	subscribersForLocation,
+	sendNotificationEmail,
+	sendNotificationSms,
+	type Recipient,
+	type NotificationChannel,
+	type NotificationResult,
+} from "./notifications";
+
 export * from "./sales";

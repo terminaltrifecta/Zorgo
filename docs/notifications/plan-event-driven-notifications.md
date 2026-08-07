@@ -292,6 +292,11 @@ payload does neither.
 
 ## Phase 3 — Recipient resolution (pure addition, zero risk)
 
+> **DONE** — worklog and deviations in `docs/handoffs/handoff-staff-sms-notifications.md` Part 7. Two things
+> below were not built as written: the grant intersection reads the `permissions` row directly rather than
+> calling `authorize()` (which ORs franchise against location), and both transports return `{sent, errors}`
+> instead of throwing, so Phase 4's `buildAlert` has the failure text.
+
 > **Nothing writes the prefs yet.** `userSettingsSchema.ts:8` defines `catering_notify.{email,sms}`
 > and the migration adds the consent columns, but handoff 4e (the dashboard UI) is not started and
 > no code reads or writes `user_settings`. So `subscribersForLocation` returns **only the legacy

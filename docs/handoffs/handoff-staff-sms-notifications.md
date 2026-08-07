@@ -255,6 +255,67 @@ Nothing new sends yet, by design: `getSkillsByEvent("order.catering.requested")`
 
 ---
 
+## Part 7: Worklog — Event-driven notifications, Phase 3 (DONE — pure addition, nothing calls it yet)
+
+Plan: `docs/notifications/plan-event-driven-notifications.md`, Phase 3. **Phases 4–5 unstarted.** Phase 2's
+runtime gate (the `[log] invalid payload` grep) and the Phase 4 `DATABASE_URL`/`SUPABASE_URL` split above are
+both still open.
+
+Recipient resolution now lives in one place. **Nothing imports it yet** — Phase 4's `orderNotifications` and
+`cateringBrief` are what replace the two hand-rolled lookups at `backendCateringUtils.ts:30` and
+`cateringBrief/trigger.ts:47`. Those two are untouched and still live.
+
+| File | State |
+|---|---|
+| `packages/zorgo/backend/notifications/recipients.ts` | new — `subscribersForLocation(locationId, franchiseId, supabase)` + `Recipient` |
+| `packages/zorgo/backend/notifications/transports.ts` | new — `sendNotificationEmail`, `sendNotificationSms`, `NotificationResult` |
+| `packages/zorgo/backend/notifications/index.ts` | new — barrel |
+| `packages/zorgo/backend/notifications/recipients.test.ts` | new — 12 tests |
+| `packages/zorgo/backend/notifications/transports.test.ts` | new — 6 tests |
+| `packages/zorgo/backend/index.ts` | +1 export block |
+| `docs/notifications/CONTEXT.md` | `alerts/` vs `notifications/` boundary; the "email as a channel later" gap bullet rewritten; new gap bullet for the unwritten prefs |
+
+`npx tsc --noEmit` in `packages/zorgo` shows only the pre-existing `logDiagnostics.ts` TS2307. `pnpm test` from
+the repo root: **226 passed / 228**, the same 2 pre-existing `marketingConsent` / `targeting` failures.
+
+### Decisions worth not relitigating
+
+- **The grant comes from the `list_grants` RPC, not a fresh `permissions` query.** It already joins
+  `permissions` to `auth.users` for the roster page, is `service_role`-only, and hands back the email in the
+  same round trip — so recipient resolution is 2 queries (grants + `user_settings`), not 3. `UserGrant` in
+  `capabilities.ts` already types the row.
+- **Location coverage is read off the row, not through `authorize()`.** `authorize` ORs its tenant checks, so
+  `{franchiseId, locationId}` passes on the franchise alone and a manager scoped to location 2 would be
+  authorized for location 3. Correct for a page guard, wrong for a fan-out list. The predicate here is the
+  strict one: `location_ids` empty/absent = franchise-wide, otherwise it must contain the location — the same
+  reading `reducePermissions` gives it.
+- **`notifications.manage_self` is still enforced nowhere** (4f). Deliberately not wired in here: a capability
+  gate on the *send* path would silently drop alerts a user did opt into. It belongs on the write path, when
+  4e builds the preferences endpoint.
+- **The phone is fetched per SMS candidate via `auth.admin.getUserById`, and `phone_confirmed_at` is checked.**
+  No migration, no new RPC, no `public` mirror. N is staff-per-location, so the serial round trips are not
+  worth batching. An unconfirmed phone is treated as absent — belt and braces over the dashboard's
+  "Enable phone confirmations" invariant in Part 2.
+- **A legacy `franchise_feature_config` email that matches a subscriber merges into that one recipient rather
+  than being skipped** — including re-adding the `email` channel to a subscriber who turned their own email
+  pref *off*. The franchise's list is franchise config, not the user's pref, and dropping it would be a
+  regression against today's behavior. There is a test for exactly this.
+- **Transports take the `Resend` client as a parameter.** `packages/zorgo` does not depend on `resend`
+  (agent_service and main_service do), so `backendCateringUtils`'s existing dependency-injection shape is
+  followed rather than adding a dep to the shared package.
+- **Both transports return `{sent, errors}` and never throw.** Phase 4's `buildAlert` needs the failure text to
+  put in the `AlertPage`; a throw would only give it a stack. `sendNotificationSms` returns
+  `errors: ["TWILIO_ACCOUNT_SID or TWILIO_MESSAGING_SERVICE_SID is unset"]` — which is the live state until
+  A2P clears, and is why Phase 4 must ship the email half working and the SMS half visibly degraded.
+
+### Reminder, not a defect
+
+`subscribersForLocation` returns **only the legacy `franchise_feature_config` emails** on any real data today,
+because 4e has not shipped and nothing writes `catering_notify`. That is today's behavior routed through one
+function. It is not "staff can now subscribe."
+
+---
+
 ## Reference
 
 - Verification script for the OTP path (throwaway user, real OTP, asserts `phone_confirmed_at`, fails loudly if no OTP was required): `/tmp/claude-1000/-home-casey-Documents-GitHub-Zorgo/ef195d83-53e9-45ab-9ac5-2519da0f439a/scratchpad/verify-phone-otp.mjs`. Scratchpad — recreate it if gone rather than hunting for it.
