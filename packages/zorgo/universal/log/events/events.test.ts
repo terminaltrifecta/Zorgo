@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTIONABLE_EVENTS, inventory, order, website } from "./index";
-import type { Descriptor } from "../define";
+import { descriptorsIn, type Descriptor } from "../define";
 
 describe("descriptor tree", () => {
 	it("nests catering under order", () => {
@@ -22,19 +22,28 @@ describe("descriptor tree", () => {
 });
 
 describe("ACTIONABLE_EVENTS", () => {
-	const allNames = new Set<string>();
-	const walk = (node: unknown) => {
-		if (node && typeof node === "object" && "name" in node && "schema" in node) {
-			allNames.add((node as Descriptor).name);
-			return;
-		}
-		if (node && typeof node === "object") Object.values(node).forEach(walk);
-	};
-	walk(order);
-	walk(inventory);
+	const byName = new Map(descriptorsIn([order, inventory]).map((d) => [d.name, d]));
+
+	// Derived from `actionable()` at the declaration site, so this pins the exact membership
+	// rather than the shape of a hand-kept list. A new actionable descriptor fails here first,
+	// then again in agent_service's registry.test.ts if no skill subscribes to it.
+	it("is exactly the descriptors marked actionable", () => {
+		expect([...ACTIONABLE_EVENTS].sort()).toEqual(
+			[
+				"inventory.component_added",
+				"inventory.ingredient_added",
+				"inventory.stock_changed",
+				"order.catering.charge_failed",
+				"order.catering.confirmed",
+				"order.catering.requested",
+				"order.completed",
+				"order.placed",
+			].sort(),
+		);
+	});
 
 	it("contains no orphan strings", () => {
-		for (const name of ACTIONABLE_EVENTS) expect(allNames).toContain(name);
+		for (const name of ACTIONABLE_EVENTS) expect(byName.has(name)).toBe(true);
 	});
 
 	// Without the allowlist every page view would write a no-op pg-boss job.
@@ -44,19 +53,17 @@ describe("ACTIONABLE_EVENTS", () => {
 		expect(ACTIONABLE_EVENTS.has(order.paid.name)).toBe(false);
 	});
 
+	// Spreading orderShapes into both subtrees must not spread actionability with it —
+	// order.catering.placed and order.completed's catering twin are not acted on.
+	it("does not leak actionability across the catering spread", () => {
+		expect(order.catering.placed.actionable).toBe(false);
+		expect(order.catering.completed.actionable).toBe(false);
+		expect(order.requested.actionable).toBe(false);
+		expect(order.confirmed.actionable).toBe(false);
+	});
+
 	// franchiseId is what stops handleTriggerJob fanning out to every franchise on the platform.
 	it("requires franchiseId on every actionable descriptor", () => {
-		const byName = new Map<string, Descriptor>();
-		const collect = (node: unknown) => {
-			if (node && typeof node === "object" && "name" in node && "schema" in node) {
-				byName.set((node as Descriptor).name, node as Descriptor);
-				return;
-			}
-			if (node && typeof node === "object") Object.values(node).forEach(collect);
-		};
-		collect(order);
-		collect(inventory);
-
 		for (const name of ACTIONABLE_EVENTS) {
 			const d = byName.get(name)!;
 			const withoutFranchise = d.schema.safeParse({ orderId: 1, locationId: 2 });

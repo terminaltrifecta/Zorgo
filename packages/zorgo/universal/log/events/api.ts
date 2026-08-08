@@ -22,4 +22,15 @@ export const api = build("api", {
 		method: z.string(),
 		durationMs: z.number(),
 	}),
+	// The logger's own two failure modes. Both used to be a bare console.error, which is
+	// why nothing could answer "did we drop anything?" without a live log grep. Payloads
+	// are strings the logger builds itself, so these can never fail their own safeParse.
+	log_invalid_payload: z.object({
+		event: z.string(),
+		issues: z.string(),
+	}),
+	log_enqueue_failed: z.object({
+		event: z.string(),
+		message: z.string(),
+	}),
 });

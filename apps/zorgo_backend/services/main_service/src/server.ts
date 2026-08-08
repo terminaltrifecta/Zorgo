@@ -31,9 +31,10 @@ export { log };
 // All structured event-catalog logging goes through this.
 export const event = createBackendLog("main_service", log);
 
-startBoss()
-	.then(() => createIntegrationQueues())
-	.catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"));
+// Awaited before serve() below, not fire-and-forget: pg-boss's send() has no started-guard
+// — it calls straight into the manager, whose connection pool is opened by start() — so a
+// request landing in the boot window loses its AGENT_EVENTS job to the catch in emit().
+const booted = startBoss().then(() => createIntegrationQueues());
 
 // Import route handlers after env validation
 import connectionTokenRoute from "./routes/connection-token";
@@ -156,6 +157,12 @@ app.onError((err, c) => {
 	);
 });
 
-serve({ fetch: app.fetch, port: env.PORT, hostname: "::" }, () => {
-	log.info(`main-service running on port ${env.PORT}`);
-});
+// A failed boss still serves — health checks and every non-emitting route stay useful, and
+// the failure is loud in the log rather than silent per-request.
+booted
+	.catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"))
+	.then(() =>
+		serve({ fetch: app.fetch, port: env.PORT, hostname: "::" }, () => {
+			log.info(`main-service running on port ${env.PORT}`);
+		}),
+	);

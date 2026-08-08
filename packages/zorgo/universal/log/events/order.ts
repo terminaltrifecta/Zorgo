@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { build } from "../define";
+import { actionable, build } from "../define";
 
 // franchiseId is load-bearing, not decoration: agent_service's handleTriggerJob fans a job
 // out to *every* franchise on the platform when it is absent. Required here so emit()'s
@@ -27,8 +27,13 @@ const orderShapes = {
 	canceled: z.object({ orderId: z.number(), ...scope, reason: z.string().nullable() }),
 };
 
+// Actionability is not symmetric across the two subtrees — a walk-up order is acted on at
+// `placed`/`completed`, a catering order at `requested`/`confirmed`, because that is where
+// each one has something to tell a human. Marked after the spread, so the shapes stay shared.
 export const order = build("order", {
 	...orderShapes,
+	placed: actionable(orderShapes.placed),
+	completed: actionable(orderShapes.completed),
 	failed: z.object({
 		orderId: z.number().nullable(),
 		total: z.number(),
@@ -45,6 +50,10 @@ export const order = build("order", {
 	}),
 	catering: {
 		...orderShapes,
-		charge_failed: z.object({ orderId: z.number(), ...scope, chargeId: z.number() }),
+		requested: actionable(orderShapes.requested),
+		confirmed: actionable(orderShapes.confirmed),
+		charge_failed: actionable(
+			z.object({ orderId: z.number(), ...scope, chargeId: z.number() }),
+		),
 	},
 });
