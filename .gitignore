@@ -46,3 +46,7 @@ yarn-error.log*
 /apps/zorgo_backend/bruno_requests/environments
 /worktrees
 .claude/worktrees
+supabase/.temp/project-ref
+supabase/.temp/postgres-version
+supabase/.temp/pooler-url
+supabase/.temp/gotrue-version
