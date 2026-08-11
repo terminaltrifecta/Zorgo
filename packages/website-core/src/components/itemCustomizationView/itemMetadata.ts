@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
-import { MenuItem } from "@zorgo/universal/interfaces";
+import { BaseItemImage, MenuItem } from "@zorgo/universal/interfaces";
+import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
 import { Metadata } from "next";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -14,38 +15,34 @@ export async function generateItemMetadata(id: string | number, restaurantName: 
 
     const { data: item } = await supabase
         .from("base_items")
-        .select("name, description, image_path")
+        .select("name, description, base_item_images(*)")
         .eq("base_item_id", baseItemId)
         .single();
 
     if (!item) return { title: "Item Not Found" };
 
-    const imageUrl = item.image_path 
-        ? `${SUPABASE_URL}/storage/v1/object/public/${item.image_path}`
-        : null;
-
-    return {
-        title: `${item.name} | ${restaurantName}`,
-        description: `Customize and order ${item.name} online from ${restaurantName}.`,
-        openGraph: imageUrl ? {
-            images: [imageUrl],
-        } : undefined,
-    };
+    return buildMetadata(item.name, restaurantName, menuImageUrl(sortImages(item.base_item_images)[0], true));
 }
 
 /**
  * Synchronous formatting helper (if the item is already available).
  */
-export function itemMetadata(item: MenuItem | undefined, restaurantName: string, supabaseUrl: string = SUPABASE_URL): Metadata {
+export function itemMetadata(item: MenuItem | undefined, restaurantName: string): Metadata {
     if (!item) return { title: "Item Not Found" };
 
-    const imageUrl = item.image_path 
-        ? `${supabaseUrl}/storage/v1/object/public/${item.image_path}`
-        : null;
+    return buildMetadata(item.name, restaurantName, menuImageUrl(item.images?.[0], true));
+}
 
+function sortImages(images: BaseItemImage[] | null | undefined): BaseItemImage[] {
+    return [...(images ?? [])].sort(
+        (a, b) => (a.sort_index ?? 0) - (b.sort_index ?? 0) || a.image_id - b.image_id,
+    );
+}
+
+function buildMetadata(itemName: string, restaurantName: string, imageUrl: string | null): Metadata {
     return {
-        title: `${item.name} | ${restaurantName}`,
-        description: `Customize and order ${item.name} online from ${restaurantName}.`,
+        title: `${itemName} | ${restaurantName}`,
+        description: `Customize and order ${itemName} online from ${restaurantName}.`,
         openGraph: imageUrl ? {
             images: [imageUrl],
         } : undefined,

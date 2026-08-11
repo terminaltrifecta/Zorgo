@@ -10,8 +10,8 @@ import type {
 	RuleSelection,
 	Selection,
 } from "@zorgo/universal/interfaces";
-import { SUPABASE_URL } from "@zorgo/universal/constants";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
+import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
 import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useCart } from "../../hooks/useCart";
 import { useMenu } from "../../hooks/useMenu";
@@ -62,9 +62,7 @@ export function CartItemCard({ item, index, onEdit }: CartItemCardProps) {
 		m.variants.some((v) => v.item_id === item.item_id),
 	);
 
-	const imageUrl = menuItem?.image_path
-		? `${SUPABASE_URL}/storage/v1/object/public/${menuItem.image_path}`
-		: null;
+	const imageUrl = menuImageUrl(menuItem?.images?.[0]);
 
 	const cardRef = useRef<HTMLDivElement>(null);
 	const wrapperRef = useRef<HTMLDivElement>(null);

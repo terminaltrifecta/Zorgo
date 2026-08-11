@@ -1,6 +1,14 @@
 # Menu Item Images
 
-Status: **planned, not implemented.** Last updated 2026-08-08.
+Status: **work order steps 1–6 implemented; 7–9 outstanding.** Last updated
+2026-08-08.
+
+The hero image renders as a plain `<img>` in the `/menu/[slug]` Server
+Component. It stays that way until step 7 stamps `local_key` and step 8 adds
+`image-loader.ts` — `next/image` before then would either need the Supabase host
+in `images.remotePatterns` (config that step 8 deletes again) or run
+already-optimized bytes through a runtime optimizer, which is the thing decision
+1 exists to avoid.
 
 Goal: upload an image against a `base_item_id` without going through the ML
 processing pipeline, carry it through the prebuilt menu payload, and render it
@@ -34,9 +42,13 @@ menu items at all.
    return HTTP 400:
    - `packages/website-core/src/components/itemCustomizationView/itemMetadata.ts:24,43` (OG images)
    - `packages/website-core/src/components/cart/CartItemCard.tsx:66` (cart thumbnails)
-2. **`MenuStore.uploadMenuImage` (`MenuStore.ts:591`) is dead code.** Writes to
-   `menu-images` — a *private* bucket with **0 objects** that nothing reads.
-   `getItemImageUrl` reads `product-images`. It could never have worked. Delete.
+2. ~~**`MenuStore.uploadMenuImage` (`MenuStore.ts:591`) is dead code.**~~
+   **This was wrong — do not delete it.** It is live: onboarding calls it at
+   `apps/zorgo_site/app/onboarding/components/onbarding-sections/menu.tsx:28`.
+   Despite the name it has nothing to do with item images — it uploads the
+   restaurant's *menu document* (the photo/PDF an operator hands us during
+   onboarding) to the `menu-images` bucket. Different feature, unfortunate name.
+   `getItemImageUrl` is the only `MenuStore` method this work removes.
 3. **`getItemImageUrl` is store-bound** (`MenuStore.ts:581`), so it returns
    `null` during SSG. The items/categories fallback in `menu/page.tsx:16` has no
    image equivalent → no image in static HTML. The URL is a pure string concat
@@ -145,10 +157,29 @@ export function menuImageUrl(image: BaseItemImage): string
 Returns `{NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/{processed_path ?? raw_path}`.
 
 Callable at SSG, in the browser, and on the server — no store, no client, no
-auth. Then delete `MenuStore.getItemImageUrl` and `MenuStore.uploadMenuImage`,
-and repoint the six render sites plus `itemMetadata.ts` (which fixes defect 1).
+auth. Then delete `MenuStore.getItemImageUrl` (but **not** `uploadMenuImage` —
+see defect 2) and repoint the six render sites plus `itemMetadata.ts` (which
+fixes defect 1).
+
+It takes a second `absolute` flag: OG tags and any non-prebuilt surface need the
+bucket URL even when a `local_key` exists, because a relative path is meaningless
+to a crawler.
+
+Re-exported to scaffolded sites as `@zorgo/next/images` — its own tsup entry, for
+the same reason `slugs` and `seo` are: so it never picks up the `index` bundle's
+`"use client"` banner and can be called from a Server Component.
 
 ### Backend endpoint
+
+The stored key's extension is derived from the request's content type, never the
+uploaded filename — `EXT_BY_TYPE` in `item-image.ts` is also the source of
+`ALLOWED_TYPES`, so the two can't drift. Bytes are *not* transcoded (no `sharp`
+in `main_service`); this only guarantees the key agrees with the content.
+
+Both routes take an optional `imageId`. The processing job payload carries it
+through to the worker so a result lands on the row it belongs to. Without it the
+worker can only fall back to the item's *first* image, which silently clobbers
+the wrong row as soon as an item has more than one.
 
 `POST /item-image/:baseItemId/raw` — multipart `file` + `alias`.
 Service-role upload to the `raw/` key, insert the `base_item_images` row,
@@ -158,6 +189,15 @@ keeps working and is updated to write a `base_item_images` row instead of
 6. Defect 4 is being fixed on another branch; do not touch it here.
 
 ### Rendering
+
+The page body itself moved into the package as `@zorgo/next/item-page`
+(`ItemCustomizationView` + `menuItemMetadata` + `menuItemStaticParams`), so a
+package bump updates every scaffolded site instead of each site carrying a
+frozen scaffold copy. It is its own tsup entry with no `"use client"` banner;
+the interactive half is `ItemCustomizationClient` in the components bundle,
+imported through the published `@zorgo/next/components` subpath so the client
+boundary survives bundling. Sites scan it for Tailwind classes with a second
+`@source` line.
 
 `/menu/[slug]/page.tsx` is already a server component with
 `generateStaticParams` and `dynamicParams = false`, and `item` is available
@@ -310,7 +350,7 @@ it alone? It is the one in-scope reader that is not on an ordering site.
 7. Prebuild: download + `sharp` variant ladder into `public/images/items/`,
    stamp `local_key` into the generated menu.
 8. Scaffold: `image-loader.ts` template, `next.config.ts` custom loader,
-   `gitignore` entry; hero `next/image` on `/menu/[slug]/page.tsx`.
+   `gitignore` entry; hero `next/image` in `@zorgo/next/item-page`.
 9. Verify: prebuild a franchise-11 site, confirm `images[]` + `local_key` in
    `lib/generated/menu.ts`, variant files on disk, and a real `srcset` in the
    static HTML.

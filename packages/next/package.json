@@ -46,6 +46,16 @@
 				"require": "./dist/slugs.js",
 				"types": "./dist/slugs.d.ts"
 			},
+			"./images": {
+				"import": "./dist/images.mjs",
+				"require": "./dist/images.js",
+				"types": "./dist/images.d.ts"
+			},
+			"./item-page": {
+				"import": "./dist/item-page.mjs",
+				"require": "./dist/item-page.js",
+				"types": "./dist/item-page.d.ts"
+			},
 			"./seo": {
 				"import": "./dist/seo.mjs",
 				"require": "./dist/seo.js",
@@ -109,6 +119,16 @@
 			"types": "./dist/slugs.d.ts",
 			"import": "./dist/slugs.mjs",
 			"require": "./dist/slugs.js"
+		},
+		"./images": {
+			"types": "./dist/images.d.ts",
+			"import": "./dist/images.mjs",
+			"require": "./dist/images.js"
+		},
+		"./item-page": {
+			"types": "./dist/item-page.d.ts",
+			"import": "./dist/item-page.mjs",
+			"require": "./dist/item-page.js"
 		},
 		"./seo": {
 			"types": "./dist/seo.d.ts",

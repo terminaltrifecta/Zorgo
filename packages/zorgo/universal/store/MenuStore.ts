@@ -32,7 +32,6 @@ let __zorgoMenuRetryTimeout: any | null = null;
 let __zorgoPromotionsChannel: any | null = null;
 let __zorgoPromoScheduleTicker: ReturnType<typeof setInterval> | null = null;
 
-const PRODUCT_IMAGES_BUCKET = "product-images";
 
 function parseMenuStartInput(
 	input?: number | MenuStoreStartOptions,
@@ -105,7 +104,6 @@ export interface MenuState {
 	menuChangeListener: () => void;
 	promotionsChangeListener: () => void;
 	cleanup: () => void;
-	getItemImageUrl: (imagePath?: string | null) => string | null;
 
 	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
 
@@ -576,14 +574,6 @@ const MenuStore = create<MenuState>()(
 						clearInterval(__zorgoPromoScheduleTicker);
 						__zorgoPromoScheduleTicker = null;
 					}
-				},
-
-				getItemImageUrl: (imagePath?: string | null) => {
-					if (!imagePath) return null;
-					const { data } = supabase.storage
-						.from(PRODUCT_IMAGES_BUCKET)
-						.getPublicUrl(imagePath);
-					return data?.publicUrl ?? null;
 				},
 
 				setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),

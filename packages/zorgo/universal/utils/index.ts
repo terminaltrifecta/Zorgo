@@ -30,6 +30,8 @@ export {
 	getCateringBaseItemIds,
 	getMenuExclusions,
 	getBaseItemFromVariant,
+	menuImageUrl,
+	attachImages,
 	type Menu,
 	type MenuIds as MenuExclusionIds,
 } from "./menuUtils";

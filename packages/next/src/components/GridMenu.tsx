@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useMenu } from "@zorgo/universal/hooks/hooks";
 import type { Category, MenuItem } from "@zorgo/universal/interfaces";
 import { menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
+import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
 
 function cn(...parts: Array<string | undefined>) {
     return parts.filter(Boolean).join(" ");
@@ -81,7 +81,6 @@ export function GridMenu({
     categories: Category[];
     itemClasses?: GridMenuItemClasses;
 }) {
-    const { getItemImageUrl } = useMenu();
     const slots = mergeGridMenuItemClasses(itemClasses);
 
     return (
@@ -105,7 +104,7 @@ export function GridMenu({
                                 <ItemCard
                                     key={item.base_item_id}
                                     item={item}
-                                    imageUrl={getItemImageUrl(item.image_path)}
+                                    imageUrl={menuImageUrl(item.images?.[0])}
                                     slots={slots}
                                 />
                             ))}

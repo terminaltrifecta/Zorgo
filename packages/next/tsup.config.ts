@@ -47,10 +47,30 @@ const sharedAliasPlugin: Plugin = {
 const zorgoToSelfPlugin: Plugin = {
 	name: "zorgo-to-self",
 	setup(build) {
+		// The pure helpers live in their own server-safe subpaths, not the client
+		// index — route them there so the rewritten import resolves to something
+		// that actually exports them.
+		const subpaths: [RegExp, string][] = [
+			[/menuSlugs$/, "@zorgo/next/slugs"],
+			[/menuUtils$/, "@zorgo/next/images"],
+		];
 		build.onResolve({ filter: /^@zorgo(\/|$)/ }, (args) => ({
-			// The pure slug helpers live in the server-safe subpath, not the client
-			// index — route them there so the rewritten import resolves.
-			path: /menuSlugs$/.test(args.path) ? "@zorgo/next/slugs" : "@zorgo/next",
+			path: subpaths.find(([re]) => re.test(args.path))?.[1] ?? "@zorgo/next",
+			external: true,
+		}));
+	},
+};
+
+// Used only by the `item-page` bundle. Its source imports the client half by
+// relative path so TypeScript can type-check it, but bundling that file into a
+// server entry would strip the client boundary (the "use client" banner is
+// per-bundle). Rewriting the import to the published components subpath keeps it
+// external, so it resolves to the client bundle at runtime.
+const clientBoundaryPlugin: Plugin = {
+	name: "zorgo-client-boundary",
+	setup(build) {
+		build.onResolve({ filter: /^\.\/components\// }, () => ({
+			path: "@zorgo/next/components",
 			external: true,
 		}));
 	},
@@ -113,6 +133,30 @@ export default defineConfig([
 		noExternal: ["@zorgo"],
 		sourcemap: true,
 		esbuildPlugins: [sharedAliasPlugin],
+	},
+	{
+		// Item image URL resolution. Pure and server-safe, so the hero image can be
+		// rendered in the /menu/[slug] Server Component (and land in the static
+		// HTML) rather than in the client customization form.
+		entry: { images: "src/images.ts" },
+		format: ["cjs", "esm"],
+		dts,
+		noExternal: ["@zorgo"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin],
+	},
+	{
+		// The /menu/[slug] page body. A Server Component entry (no "use client"
+		// banner) so the hero image and JSON-LD land in the static HTML; its
+		// interactive half is imported from the components bundle, which
+		// clientBoundaryPlugin keeps external so the client boundary survives.
+		entry: { "item-page": "src/item-page.tsx" },
+		format: ["cjs", "esm"],
+		dts,
+		noExternal: ["@zorgo"],
+		external: ["react", "react-dom", "next"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin, clientBoundaryPlugin],
 	},
 	{
 		// SEO helpers (JSON-LD builders). Pure, server-safe — its own entry so it

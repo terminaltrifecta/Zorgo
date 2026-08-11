@@ -236,7 +236,6 @@ export function useMenu() {
 
 	const allItems = MenuStore((state) => state.items);
 	const categories: Category[] = MenuStore((state) => state.categories);
-	const getItemImageUrl = MenuStore((state) => state.getItemImageUrl);
 
 	const items = useMemo(
 		() =>
@@ -254,7 +253,6 @@ export function useMenu() {
 		items,
 		allItems,
 		categories,
-		getItemImageUrl,
 	};
 }
 

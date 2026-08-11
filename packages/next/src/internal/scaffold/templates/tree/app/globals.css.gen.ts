@@ -79,6 +79,7 @@ export default function generateGlobalsCss(_opts: ScaffoldOptions): string {
 /* Tailwind v4 skips node_modules; @zorgo/next ships un-obfuscated components so
    their class names are scannable here. */
 @source "../node_modules/@zorgo/next/dist/components.mjs";
+@source "../node_modules/@zorgo/next/dist/item-page.mjs";
 
 :root {
   --background: ${branding.backgroundBase};

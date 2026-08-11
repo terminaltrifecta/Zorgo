@@ -27,6 +27,7 @@ export {
 	ITEM_CUSTOMIZATION_FORM_DEFAULT_ITEM_CLASSES,
 	mergeItemCustomizationFormItemClasses,
 } from "./ItemCustomizationForm";
+export { ItemCustomizationClient } from "./ItemCustomizationClient";
 export {
 	FindLocation,
 	type FindLocationItemClasses,

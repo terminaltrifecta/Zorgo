@@ -12,7 +12,8 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, LocationStore, MenuStore, useModalStore, supabase } from "@zorgo";
+import { API_BASE_URL, LocationStore, MenuStore, menuImageUrl, useModalStore } from "@zorgo";
+import { getToken } from "@zorgo/universal/utils/api";
 import { ComponentPicker } from "@/app/(dashboard)/menu/components/ComponentPicker";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { VisibilityPolicyEditor } from "@/app/(dashboard)/menu/components/visibilityPolicyEditor";
@@ -572,61 +573,38 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
   );
 }
 
-type UploadStatus = "idle" | "uploading" | "processing" | "done" | "error";
+type UploadStatus = "idle" | "uploading" | "done" | "error";
 
 function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
-  const imagePath = MenuStore(
-    (state) =>
-      state.items.find((i) => i.base_item_id === baseItemId)?.image_path,
+  const imageUrl = MenuStore((state) =>
+    menuImageUrl(
+      state.items.find((i) => i.base_item_id === baseItemId)?.images?.[0],
+    ),
   );
 
   const [status, setStatus] = useState<UploadStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!imagePath) {
-      setSignedUrl(null);
-      return;
-    }
-
-    let cancelled = false;
-    supabase.storage
-      .from("product-images")
-      .createSignedUrl(imagePath, 3600)
-      .then(({ data, error: urlError }) => {
-        if (cancelled) return;
-        if (urlError || !data?.signedUrl) {
-          setSignedUrl(null);
-          return;
-        }
-        setSignedUrl(data.signedUrl);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [imagePath]);
-
-  const displayUrl = previewUrl || signedUrl;
+  const displayUrl = previewUrl || imageUrl;
 
   const handleFileSelect = useCallback(
     async (file: File) => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setPreviewUrl(URL.createObjectURL(file));
+      const objectUrl = URL.createObjectURL(file);
+      setPreviewUrl(objectUrl);
       setStatus("uploading");
       setError(null);
 
       try {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const token = sessionData.session?.access_token;
+        const token = await getToken();
         if (!token) throw new Error("Not authenticated");
 
         const formData = new FormData();
         formData.append("file", file);
 
-        const res = await fetch(`${API_BASE_URL}/item-image/${baseItemId}`, {
+        const res = await fetch(`${API_BASE_URL}/item-image/${baseItemId}/raw`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },
           body: formData,
@@ -637,7 +615,10 @@ function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
           throw new Error(body.error || `Upload failed (${res.status})`);
         }
 
-        setStatus("processing");
+        await MenuStore.getState().refreshLocalMenu();
+        setStatus("done");
+        URL.revokeObjectURL(objectUrl);
+        setPreviewUrl(null);
       } catch (err: any) {
         setStatus("error");
         setError(err.message || "Upload failed");
@@ -664,16 +645,6 @@ function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
   );
 
   useEffect(() => {
-    if (status === "processing" && imagePath) {
-      setStatus("done");
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-        setPreviewUrl(null);
-      }
-    }
-  }, [imagePath, previewUrl, status]);
-
-  useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
@@ -682,7 +653,6 @@ function ItemImageUpload({ baseItemId }: { baseItemId: number }) {
   const statusLabel: Record<UploadStatus, string> = {
     idle: "",
     uploading: "Uploading...",
-    processing: "Processing image — this may take a moment",
     done: "Image updated",
     error: error || "Something went wrong",
   };

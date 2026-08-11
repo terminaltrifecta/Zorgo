@@ -6,7 +6,7 @@ import type {
 	RecommendationResult,
 	MenuItem,
 } from "@zorgo/universal/interfaces";
-import { SUPABASE_URL } from "@zorgo/universal/constants";
+import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
 import { useMenu } from "../../hooks/useMenu";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 
@@ -21,7 +21,6 @@ export function RecommendationCard({
 }: RecommendationCardProps) {
 	const { items: menuItems } = useMenu();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
-	const { getItemImageUrl } = useMenu();
 
 	const menuItem = menuItems.find(
 		(m: MenuItem) => m.base_item_id === recommendation.base_item_id,
@@ -36,7 +35,7 @@ export function RecommendationCard({
 		navigateToCustomization(menuItem, recommendation.item);
 	};
 
-	const imageUrl = getItemImageUrl(menuItem.image_path);
+	const imageUrl = menuImageUrl(menuItem.images?.[0]);
 
 	return (
 		<button

@@ -252,12 +252,23 @@ export interface ItemVariant {
 	active_promo_id?: number; // The promo driving this variant discount
 }
 
+export interface BaseItemImage {
+	image_id: number;
+	base_item_id: number;
+	alias: string;
+	raw_path?: string | null;
+	processed_path?: string | null;
+	sort_index?: number;
+	// stamped by a site's prebuild when the image was downloaded into public/
+	local_key?: string | null;
+}
+
 export interface BaseItem {
 	base_item_id: number;
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	image_path?: string | null;
+	images?: BaseItemImage[];
 	description?: string | null;
 }
 
@@ -267,7 +278,7 @@ export interface MenuItem {
 	franchise_id: number;
 	name: string;
 	per_person?: boolean | null; // null signifies not a catering item
-	image_path?: string | null;
+	images?: BaseItemImage[];
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 	description?: string | null;

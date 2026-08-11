@@ -1,7 +1,9 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
+import { SUPABASE_URL } from "../constants";
 import {
 	BaseItem,
+	BaseItemImage,
 	Category,
 	Component,
 	ItemVariant,
@@ -491,7 +493,58 @@ async function getBaseItems(
 		throw baseItemsError;
 	}
 
-	return baseItems ?? [];
+	if (!baseItems || baseItems.length === 0) {
+		return [];
+	}
+
+	const { data: images, error: imagesError } = await supabase
+		.from("base_item_images")
+		.select("*")
+		.in(
+			"base_item_id",
+			baseItems.map((baseItem) => baseItem.base_item_id),
+		)
+		.order("sort_index", { ascending: true })
+		.order("image_id", { ascending: true });
+
+	if (imagesError) {
+		throw imagesError;
+	}
+
+	return attachImages(baseItems, images ?? []);
+}
+
+/**
+ * Group images onto their base items. `images` must already be in the order
+ * callers should see them (sort_index, then image_id) — grouping preserves it,
+ * so every render site can take `images[0]` as the primary image.
+ */
+export function attachImages<T extends { base_item_id: number }>(
+	baseItems: T[],
+	images: BaseItemImage[],
+): Array<T & { images: BaseItemImage[] }> {
+	const byBaseItemId = new Map<number, BaseItemImage[]>();
+	for (const image of images) {
+		const group = byBaseItemId.get(image.base_item_id);
+		if (group) group.push(image);
+		else byBaseItemId.set(image.base_item_id, [image]);
+	}
+
+	return baseItems.map((baseItem) => ({
+		...baseItem,
+		images: byBaseItemId.get(baseItem.base_item_id) ?? [],
+	}));
+}
+
+export function menuImageUrl(
+	image?: BaseItemImage | null,
+	absolute = false,
+): string | null {
+	if (!image) return null;
+	if (image.local_key && !absolute) return `/images/items/${image.local_key}`;
+	const path = image.processed_path ?? image.raw_path;
+	if (!path) return null;
+	return `${SUPABASE_URL}/storage/v1/object/public/product-images/${path}`;
 }
 
 async function getItems(
