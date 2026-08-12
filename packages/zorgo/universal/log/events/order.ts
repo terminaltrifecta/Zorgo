@@ -17,10 +17,23 @@ export const order = build("order", {
 		orderId: z.number(),
 		paymentMethod: z.string(),
 	}),
+	requested: z.object({
+		orderId: z.number(),
+	}),
+	confirmed: z.object({
+		orderId: z.number(),
+		via: z.enum(["pos", "email_link", "dashboard"]),
+		userId: z.string().optional(),
+		deviceId: z.number().optional(),
+	}),
+	confirmation_email_sent: z.object({
+		orderId: z.number(),
+		recipient: z.string(),
+	}),
 	completed: z.object({
 		orderId: z.number(),
 	}),
-	cancelled: z.object({
+	canceled: z.object({
 		orderId: z.number(),
 		reason: z.string().nullable(),
 	}),

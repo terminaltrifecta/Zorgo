@@ -1,0 +1,19 @@
+meta {
+  name: 06 orders.modify
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{base_url}}/dev/access/orders-modify
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+assert {
+  res.status: eq {{expect_orders_modify}}
+}

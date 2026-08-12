@@ -7,7 +7,8 @@ import { supabase, redis, resend } from "../../lib/clients";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { consumeToken } from "@zorgo/backend/tokenUtils";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
-import { log } from "../server";
+import { log, event as backendEvent } from "../server";
+import { order as orderEvents } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -42,7 +43,7 @@ app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })),
 		return c.json({ error: "Cannot confirm a cancelled or completed order" }, 400);
 	}
 
-	if (order.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING) {
+	if (order.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED) {
 		return c.json({ success: true });
 	}
 
@@ -50,8 +51,12 @@ app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })),
 	if (!franchise) return c.json({ error: "Franchise not found" }, 400);
 
 	const { paymentIntentId } = await chargeCateringOrder(order, franchise.franchise_id);
+	backendEvent.info(orderEvents.confirmed, { orderId: order.order_id, via: "email_link" });
 
 	sendCateringConfirmedEmail(order, franchise.franchise_id, { supabase, resend })
+		.then((recipient) => {
+			if (recipient) backendEvent.info(orderEvents.confirmation_email_sent, { orderId: order.order_id, recipient });
+		})
 		.catch((err) => log.error(err, "[sendCateringConfirmedEmail]"));
 
 	return c.json({ success: true, paymentIntentId });

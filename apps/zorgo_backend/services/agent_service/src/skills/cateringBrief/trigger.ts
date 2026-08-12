@@ -42,8 +42,15 @@ async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: numb
 				.maybeSingle()
 		: { data: null };
 
+	// The weekly brief spans every location, so it only goes to franchise-wide
+	// recipients (no per-location filter). Location-scoped recipients are handled
+	// per-order in sendCateringOrderEmails.
+	const recipientEmails = (cateringConfig?.notification_emails ?? [])
+		.filter((r) => r.location_id == null)
+		.map((r) => r.email);
+
 	return {
-		notificationEmail: cateringConfig?.notification_email ?? null,
+		recipientEmails,
 		franchise,
 		primaryColor: (branding?.primary as string | null) ?? "#000000",
 	};
@@ -60,11 +67,11 @@ async function handleCronDigest(
 ): Promise<SkillTriggerOutput[]> {
 	const { supabase, franchiseId, skillConfig } = context;
 
-	const { notificationEmail, franchise, primaryColor } = await fetchFranchiseContext(supabase, franchiseId);
+	const { recipientEmails, franchise, primaryColor } = await fetchFranchiseContext(supabase, franchiseId);
 
-	if (!notificationEmail) {
+	if (!recipientEmails.length) {
 		console.warn(
-			`[CATERING_BRIEF] No notification_email for franchise ${franchiseId} — skipping digest`,
+			`[CATERING_BRIEF] No franchise-wide notification recipients for franchise ${franchiseId} — skipping digest`,
 		);
 		return [];
 	}
@@ -141,7 +148,7 @@ async function handleCronDigest(
 
 	const { error } = await resend.emails.send({
 		from: `${franchise.name} via Zorgo <noreply@zorgotech.com>`,
-		to: notificationEmail,
+		to: recipientEmails,
 		subject: `Catering Brief — ${dateRange}`,
 		html,
 		attachments,
@@ -149,14 +156,14 @@ async function handleCronDigest(
 
 	if (error) {
 		console.error(
-			`[CATERING_BRIEF] Failed to send digest to ${notificationEmail}:`,
+			`[CATERING_BRIEF] Failed to send digest to ${recipientEmails.join(", ")}:`,
 			error,
 		);
 		return [];
 	}
 
 	console.log(
-		`[CATERING_BRIEF] Sent digest with ${orders.length} order(s) to ${notificationEmail}`,
+		`[CATERING_BRIEF] Sent digest with ${orders.length} order(s) to ${recipientEmails.join(", ")}`,
 	);
 	return [];
 }

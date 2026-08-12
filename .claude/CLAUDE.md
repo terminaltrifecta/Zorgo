@@ -6,14 +6,9 @@ Zorgo is an agentic restaurant tech ecosystem — a monorepo of POS, kiosk, orde
 
 ## Architectural discipline (read before writing code)
 
-You have a bias toward the locally convenient choice. In this codebase the locally
-convenient choice is almost always the globally corrosive one (it duplicates, it
-drifts, it can't be found later). When a decision feels like it has an easy
-shortcut, treat that feeling as the signal to stop and do the more integrated thing.
-Optimize for whoever maintains this six months from now, not for finishing this turn.
-
-These checks fire on the ACTION, not on the plan. Run them mid-implementation every
-time, not just while planning.
+The locally convenient choice (new file, new type, quick duplicate) is usually the
+globally corrosive one here — it duplicates, drifts, and can't be found later. Run
+these checks on every action, not just while planning.
 
 **Before creating ANY util, component, or type:**
 1. Search the live codebase first (grep/ls the relevant dirs). Paste what you found
@@ -27,7 +22,10 @@ time, not just while planning.
 
 **Types:** check `packages/zorgo/universal/interfaces.ts` before writing any new
 type or interface. Fewer types is better; a slightly-broad existing type beats a
-precise new one.
+precise new one. Design deep: one canonical type per concept (`Location`), not
+fragments (`LocationHours` + `LocationBasics`) a caller has to learn separately —
+extend the canonical type, don't split it. Real violations exist today; fix them
+when you're in the area rather than adding another fragment next to them.
 
 **Placement — route, don't guess:**
 - Shared utils used in 2+ apps → `packages/zorgo/universal/utils/` (or `/native`, `/backend`)
@@ -53,34 +51,20 @@ filtering/sorting, no thin wrappers.
 **Utils stay pure:** keep utils deterministic — same inputs, same output, no side
 effects. Do not export a util that is only used inside its own file.
 
+**Comments:** none unless clearing up genuinely non-obvious logic (a hidden
+constraint, an invariant, a workaround) — no comments narrating the task, a bug's
+history, or what the code already says via naming.
+
 If you spot existing code that violates any of the above while you're in the area,
 flag it rather than silently matching it. If the fix is small, suggest handling it
 on the spot.
 
 ---
 
-## What Zorgo Is
-
-**Mission Statement**: to make the operations of restaurant franchises of all sizes *much easier* and *much better* via an interconnected, agentic tech ecosystem.
-
-This involves keeping a *reliable* product suite that is brilliantly intuitive to use but packs a *massive punch* in terms of the benefits it brings.
-
-### Ongoing Initiatives
-
-- Improve POS + Kiosk UX so that we can sell more products
-- Constantly improve code reusability and organization so updating logic in one place improves it for another app; this increases development speeds.
-- Improve reliability: whenever completing a task in a certain sector, any opportunities to improve reusability, organization, or reliability should be taken advantage of. We want to reduce the amount of "garbage code."
-
 ## Branding
 
 - We are a **blank-slate platform** — every device-facing surface (POS, kiosk, ordering site) takes on the look and feel of the restaurant running it. `BrandingStore` (`packages/zorgo/universal/store/BrandingStore.ts`) pulls franchise-specific branding info that we embed into tailwind/nativewind to style apps.
 - Zorgo's own surfaces (the dashboard, marketing site, onboarding) use a dark, neutral aesthetic — not a product color.
-
-The design principles we value are:
-1. **Speed** — Every interaction should feel instant.
-2. **Clarity** — Visual hierarchy should always be considered so that the software is intuitive to use.
-3. **Consistency** — Across a product, consistent appearance is pivotal to customer satisfaction.
-4. **Delight in the details** — Micro-interactions, smooth transitions, and thoughtful empty states make the difference between software people tolerate and software they love.
 
 ## Monorepo Structure
 
@@ -93,7 +77,7 @@ Turborepo monorepo managed with pnpm. See root `package.json` for all dev/build/
 | `apps/zorgo_pos` | staff-facing POS system |
 | `apps/zorgo_kiosk` | customer-facing kiosk |
 | `apps/zorgo_site` | zorgo control center |
-| `apps/zorgo_kds` | KDS; currently being demoed |
+| `apps/zorgo_kds` | kitchen display system |
 | `apps/zorgo_dev_portal` | The develoepr dashboard where zorgo representatives can debug & work | 
 | `apps/zorgo_backend/api/gateway` | the home of our authentication / rate limiting and where all requests initially go |
 | `apps/zorgo_backend/api/main_service` | the central monolithic api suite |
@@ -116,8 +100,6 @@ Turborepo monorepo managed with pnpm. See root `package.json` for all dev/build/
 
 The `docs/` directory is the intended home for feature-level documentation (it is currently incomplete). Going forward, each significant feature should be documented there. When exploring an unfamiliar feature area, check `docs/` first — then fall back to reading the code.
 
-- Do not include any comments unless they are necessary to clear up confusion about non-obvious logic (i.e., no comments responding to the user about the task at hand)
-
 ## Database
 
 We use Supabase PostgreSQL. Migrations live in `supabase/migrations/` but we apply them manually via the Supabase website. Row-level security (RLS) is enforced across most tables.
@@ -133,3 +115,9 @@ Multi-context layout — `CONTEXT-MAP.md` at the root points to per-area `CONTEX
 ## Tool Usage Directives
 - ALWAYS use the dedicated Read tool to read files.
 - ALWAYS use the dedicated Glob tool to search for files.
+
+## Collaboration
+- Only write auto-memory when explicitly told to "remember" something — no autonomous saves.
+- Propose non-trivial edits and wait for explicit go-ahead, even mid-discussion in a grill session — a proposed fix isn't approval to apply it.
+- Grill non-trivial plans (architecture/reuse/scale) via AskUserQuestion before writing the plan file.
+- Batch multi-ticket work into review checkpoints by blast radius, not ticket count; verify docs/ADRs against actual code before trusting a stated invariant.

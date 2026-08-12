@@ -62,7 +62,6 @@
       "mcp__plan__create-visual-plan",
       "Bash(stripe --version)",
       "Bash(stripe config *)",
-      "mcp__claude_ai_Supabase__execute_sql",
       "Bash(awk '/^const useCartStore/,/^\\\\\\);/' /home/casey/Documents/GitHub/Zorgo/packages/zorgo/universal/store/CartStore.ts)",
       "mcp__linear-server__save_issue",
       "Bash(npx vitest *)",
@@ -76,9 +75,7 @@
       "Bash(GIT_EDITOR=true git cherry-pick --continue)",
       "Bash(unzip -l release/app-release.apk)",
       "Bash(sort -k1 -n -r)",
-      "mcp__claude_ai_Supabase__list_projects",
-      "Read(//home/casey/Documents/GitHub/ZorgoRestaurants/apps/sites/maverickpizza/lib/generated/**)",
-      "Bash(cd *)"
+      "mcp__claude_ai_Supabase__list_projects"
     ],
     "deny": []
   },

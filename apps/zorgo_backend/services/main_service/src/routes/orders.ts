@@ -11,12 +11,16 @@ import {
 	getSiblingLocations,
 	updateOrder,
 	getLocationsForFranchise,
+	getFranchiseForLocation,
+	requireCapability,
 } from "@zorgo/universal";
 import { fetchCustomer } from "../../lib/customers";
 import { fetchOrder } from "../../lib/orders";
 import { paginate } from "../../lib/pagination";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
+import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
+import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import {
 	calculateOrderTotal,
 	getAmountAlreadyPaid,
@@ -24,9 +28,10 @@ import {
 	getStripeAccountIdForLocation,
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
-import { processCardRefund } from "../../lib/refundOps";
+import { processCardRefund } from "../../lib/refunds";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
-import { log } from "../server";
+import { log, event as backendEvent } from "../server";
+import { order as orderEvents } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -92,12 +97,15 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 		}
 	}
 
+	// `not.in` alone would also drop guest orders, whose customer_id is null.
+	const excludeTestCustomers = `customer_id.is.null,customer_id.not.in.(${ORDER_STORE_CONSTANTS.TEST_CUSTOMER_IDS.join(",")})`;
+
 	const applyFilters = <T extends { in: any; eq: any }>(q: T): T => {
 		let query: any = q;
 		if (locationIds != null) query = query.in("location_id", locationIds);
 		if (customerId != null) query = query.eq("customer_id", customerId);
 		if (searchCustomerIds != null) query = query.in("customer_id", searchCustomerIds);
-		return query;
+		return query.or(excludeTestCustomers);
 	};
 
 	const result = await paginate<Order>(
@@ -408,14 +416,16 @@ app.post("/:orderId/void", async (c) => {
 	if (!auth.locationIds.includes(existingOrder.location_id)) {
 		return c.json({ error: "Unauthorized to void this order" }, 403);
 	}
-	if (existingOrder.order_status === 4) return c.json({ error: "Order is already cancelled" }, 400);
+	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED)
+		return c.json({ error: "Order is already cancelled" }, 400);
 
 	const settledCharges = getSettledCharges(existingOrder);
 	if (settledCharges.length > 0) {
 		return c.json({ error: "Cannot void an order with settled payments. Issue a refund first." }, 400);
 	}
 
-	await supabase.from("orders").update({ order_status: 4 }).eq("order_id", orderId).throwOnError();
+	await voidOrder(orderId);
+	retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
 
 	return c.json({ success: true });
 });
@@ -433,51 +443,53 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 
-	const { KITCHEN_DONE, COMPLETED, CANCELLED } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
-	const currentStatus = existingOrder.order_status;
-
-	if (currentStatus === KITCHEN_DONE || currentStatus === COMPLETED) {
-		return c.json({ ok: true, status: currentStatus });
+	const result = await markKitchenDone(orderId);
+	if (!result.ok) {
+		return c.json({ ok: false, status: result.status, error: "stale_device_state" }, 409);
 	}
-
-	if (currentStatus === CANCELLED) {
-		return c.json({ ok: false, status: currentStatus, error: "stale_device_state" }, 409);
-	}
-
-	await supabase
-		.from("orders")
-		.update({ order_status: KITCHEN_DONE })
-		.eq("order_id", orderId)
-		.throwOnError();
-
-	return c.json({ ok: true, previousStatus: currentStatus, status: KITCHEN_DONE });
+	return c.json(result);
 });
 
-app.post("/:orderId/confirm", async (c) => {
+app.post("/:orderId/confirm", requireCapability("catering.confirm"), async (c) => {
 	const auth = c.get("auth");
-	if (auth?.type !== "device") return c.json({ error: "POS authentication required" }, 403);
+	if (auth?.type !== "device" && auth?.type !== "dashboard") {
+		return c.json({ error: "Authentication required" }, 403);
+	}
 
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
 
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	if (!auth.locationIds.includes(existingOrder.location_id)) {
+	// Portal devs/reps have global access; everyone else is scoped to their locations.
+	const isGlobal = auth.type === "dashboard" && auth.portalRole != null;
+	if (!isGlobal && !auth.locationIds.includes(existingOrder.location_id)) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED) {
 		return c.json({ error: "Cannot confirm a cancelled order" }, 400);
 	}
-	if (existingOrder.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING) {
+	const promotableStatus = existingOrder.is_catering
+		? ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED
+		: ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING;
+	if (existingOrder.order_status !== promotableStatus) {
 		return c.json({ success: true }); // already promoted, no-op
 	}
 
 	if (existingOrder.is_catering) {
-		const franchiseId = auth.franchiseIds?.[0];
+		const franchiseId = auth.type === "device"
+			? auth.franchiseIds?.[0]
+			: (await getFranchiseForLocation(existingOrder.location_id, supabase))?.franchise_id;
 		if (!franchiseId) return c.json({ error: "Franchise context required to confirm catering order." }, 400);
 
 		const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
+		backendEvent.info(orderEvents.confirmed, auth.type === "device"
+			? { orderId, via: "pos", deviceId: auth.deviceId }
+			: { orderId, via: "dashboard", userId: auth.userId });
 		sendCateringConfirmedEmail(existingOrder, Number(franchiseId), { supabase, resend })
+			.then((recipient) => {
+				if (recipient) backendEvent.info(orderEvents.confirmation_email_sent, { orderId, recipient });
+			})
 			.catch((err) => log.error(err, "[sendCateringConfirmedEmail]"));
 		return c.json({ success: true, paymentIntentId });
 	}

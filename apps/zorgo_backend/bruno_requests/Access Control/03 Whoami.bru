@@ -1,0 +1,25 @@
+meta {
+  name: 03 Whoami
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{base_url}}/dev/access/whoami
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.type: eq dashboard
+}
+
+docs {
+  Unguarded. Shows what the JWT actually resolved to — check ztechRole matches
+  the environment you selected before trusting any 403 below.
+}

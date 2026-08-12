@@ -3,6 +3,13 @@ export const runtime = "experimental-edge";
 import { createServerClient } from "@supabase/ssr";
 import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+	can,
+	reducePermissions,
+	type PermissionRow,
+	type ResolvedAccess,
+} from "@zorgo/universal/capabilities";
+import { PAGE_ROUTES, firstAllowedPage, pageCapability } from "@/utils/access";
 
 const FranchiseStatusSchema = z
 	.enum([
@@ -16,18 +23,10 @@ const FranchiseStatusSchema = z
 
 type FranchiseStatus = z.infer<typeof FranchiseStatusSchema>;
 
-const DASHBOARD_PREFIXES = [
-	"/dashboard",
-	"/menu",
-	"/promotions",
-	"/components",
-	"/franchise",
-	"/receipts",
-	"/ingredients",
-	"/ingredient-inventory",
-	"/batch-prep",
-	"/catering",
-];
+const DASHBOARD_PREFIXES = PAGE_ROUTES;
+
+/** Where a healthy user lands when they have no page in mind. */
+const HOME = "/franchises";
 
 function isDevHost(request: NextRequest) {
 	const host = (request.headers.get("host") ?? "").split(":")[0] ?? "";
@@ -135,7 +134,7 @@ export default async function middleware(request: NextRequest) {
 
 	if (isLogin && user) {
 		const url = request.nextUrl.clone();
-		url.pathname = "/dashboard";
+		url.pathname = HOME;
 		return NextResponse.redirect(url);
 	}
 
@@ -153,7 +152,7 @@ export default async function middleware(request: NextRequest) {
 	}
 
 	if (user && (isProtected || isOnboarding)) {
-		const status = await resolveFranchiseStatus(supabase, user.id);
+		const { status, access } = await resolveFranchiseAccess(supabase, user.id);
 
 		if (isProtected && status !== "healthy") {
 			const url = request.nextUrl.clone();
@@ -161,9 +160,22 @@ export default async function middleware(request: NextRequest) {
 			return NextResponse.redirect(url);
 		}
 
-		if (isOnboarding && status === "healthy") {
+		const landing = firstAllowedPage(access);
+
+		if (isOnboarding && status === "healthy" && landing) {
 			const url = request.nextUrl.clone();
-			url.pathname = "/dashboard";
+			url.pathname = landing;
+			return NextResponse.redirect(url);
+		}
+
+		// The page gate. Server-side enforcement lives on the endpoints these
+		// pages call — this only keeps someone off a screen that would be empty
+		// or broken for them.
+		const capability = isProtected ? pageCapability(pathname) : null;
+		if (capability && !can(access, capability)) {
+			const url = request.nextUrl.clone();
+			url.pathname = landing ?? "/onboarding";
+			url.search = "";
 			return NextResponse.redirect(url);
 		}
 	}
@@ -171,19 +183,38 @@ export default async function middleware(request: NextRequest) {
 	return supabaseResponse;
 }
 
-async function resolveFranchiseStatus(
+/**
+ * Franchise status and effective capabilities from one query. `healthy` means
+ * the user holds a franchise role — a permissions row alone is no longer
+ * enough, since a portal-only row grants nothing in ztech.
+ */
+async function resolveFranchiseAccess(
 	supabase: any,
 	userId: string
-): Promise<FranchiseStatus> {
-	try {
-		const { data: perms, error: permErr } = await supabase
-			.from("permissions")
-			.select("id")
-			.eq("user_id", userId)
-			.limit(1);
+): Promise<{ status: FranchiseStatus; access: ResolvedAccess }> {
+	const empty: ResolvedAccess = {
+		franchiseIds: [],
+		locationIds: [],
+		fullAccessFranchiseIds: [],
+	};
 
-		if (!permErr && perms && perms.length > 0) {
-			return "healthy";
+	try {
+		const { data: rows, error: permErr } = await supabase
+			.from("permissions_scoped")
+			.select("id, user_id, scope, scope_info")
+			.eq("user_id", userId);
+
+		console.log("[ZORGO-DEBUG] permissions read", JSON.stringify({
+			userId,
+			permErr: permErr ? { message: permErr.message, code: permErr.code } : null,
+			rowCount: rows?.length ?? null,
+			rows,
+			ztechRole: rows ? reducePermissions(rows as PermissionRow[]).ztechRole ?? null : null,
+		}));
+
+		if (!permErr && rows && rows.length > 0) {
+			const access = reducePermissions(rows as PermissionRow[]);
+			if (access.ztechRole) return { status: "healthy", access };
 		}
 
 		const { data: req, error: reqErr } = await supabase
@@ -192,11 +223,11 @@ async function resolveFranchiseStatus(
 			.eq("user_id", userId)
 			.maybeSingle();
 
-		if (reqErr || !req) return "guest";
+		if (reqErr || !req) return { status: "guest", access: empty };
 
-		return FranchiseStatusSchema.parse(req.status);
+		return { status: FranchiseStatusSchema.parse(req.status), access: empty };
 	} catch {
-		return "guest";
+		return { status: "guest", access: empty };
 	}
 }
 

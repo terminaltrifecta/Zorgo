@@ -1,0 +1,19 @@
+meta {
+  name: 05 orders.refund
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{base_url}}/dev/access/orders-refund
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{dashboard_token}}
+}
+
+assert {
+  res.status: eq {{expect_orders_refund}}
+}

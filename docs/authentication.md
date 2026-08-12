@@ -86,12 +86,174 @@ All device apps share a single `DeviceStore` (`packages/zorgo/universal/store/De
 **Flow:**
 1. User signs in via Google OAuth through Supabase (`AuthStore.signInWithGoogle`)
 2. On success, the dashboard POSTs the Supabase access token to `/auth/dashboard-token`
-3. Gateway verifies it with `supabase.auth.getUser()`, then looks up the `permissions` table
-4. Permissions can be franchise-wide (`location_id = null`, expanded to all locations) or location-scoped
-5. Issues a `"dashboard"` JWT (8h) with the resolved `franchise_ids` and `location_ids`
+3. Gateway verifies it with `supabase.auth.getUser()`, then reads the `permissions_scoped` view
+4. Permissions can be franchise-wide (no `location_ids`, expanded to all locations) or location-scoped
+5. Issues a `"dashboard"` JWT (8h) with the resolved `franchise_ids`, `location_ids`, `ztech_role` and `overrides`
 6. From here the dashboard uses the Zorgo JWT, not the Supabase one
 
 **Re-authentication:** `AuthStore.getToken()` is called before every API request. It checks the JWT's `exp` claim — if valid (>60s remaining), returns it immediately. If expired, it fetches a fresh Supabase session via `supabase.auth.getSession()` and exchanges it for a new dashboard JWT automatically. Supabase silently refreshes its own session in the background, so users stay logged in indefinitely unless they explicitly sign out.
+
+---
+
+## Roles & capabilities
+
+A **capability** is a stable id for one ability (`orders.refund`, `menu.edit`). A **role** is a named bundle of them, defined in code at `packages/zorgo/universal/capabilities.ts` — not in the database. Permission rows store only a role plus optional per-user overrides; the effective set is computed at read time, so redefining a role updates everyone at once.
+
+Two independent scopes, unioned by `can()`:
+
+| Scope | Roles | Who |
+|---|---|---|
+| `franchise` | `owner`, `manager`, `staff` | restaurant staff using ZTech |
+| `portal` | `admin`, `rep` | Zorgo internal, dev portal |
+
+`owner` and `admin` are wildcards (`"*"`) — they hold every capability in `CAPABILITIES`, including ones added later. A wildcard is expanded before overrides are applied, so `revoke` still bites an owner.
+
+**Resolution order:** role defaults → apply `grant` → apply `revoke`. Revoke wins over grant. No role at all ⇒ empty set, so a freshly signed-up user with no permission rows can do nothing.
+
+Overrides live in `permissions.overrides` (jsonb) and apply to the **franchise scope only** — you cannot grant a portal capability to a franchise user.
+
+### The `permissions_scoped` view
+
+The capability code wants one row per scope with `scope` + `scope_info`; the live `permissions` table still has the old `franchise_id` / `location_id` / `role` / `portal_role` columns, which seven other call sites read. `permissions_scoped` (migration `20260723_permissions_scope_shim.sql`) projects the old shape into the new one so both can coexist — reads go through the view, writes still go to the table. It is `security_invoker`, so the table's RLS applies unchanged.
+
+This is a shim. ZOR-382 replaces it with real columns and a proper one-row-per-scope backfill; drop the view then.
+
+Two RLS notes that came out of building it:
+- `is_franchise_owner()` originally inferred ownership from `location_id IS NULL`. In the new model that marks *full-franchise access*, which managers also get — so a manager passed the owner check and could `UPDATE` their own row to `role = 'owner'`. It now checks `role in ('owner','admin')` too.
+- The franchise policy's `WITH CHECK` now requires `portal_role is null`, so a franchise owner cannot insert themselves a row granting Zorgo-internal portal access.
+
+### Capabilities by role
+
+| Capability | owner | manager | staff |
+|---|:--:|:--:|:--:|
+| `orders.view` | ✅ | ✅ | ✅ |
+| `orders.modify` | ✅ | ✅ | ❌ |
+| `orders.refund` | ✅ | ✅ | ❌ |
+| `catering.view` | ✅ | ✅ | ✅ |
+| `catering.confirm` | ✅ | ✅ | ❌ |
+| `menu.edit` | ✅ | ❌ | ❌ |
+| `promotions.edit` | ✅ | ❌ | ❌ |
+| `staff.manage` | ✅ | ❌ | ❌ |
+| `notifications.manage_self` | ✅ | ✅ | ✅ |
+
+### Page capabilities (`ztech.page.*`)
+
+There is exactly one page capability per navigable dashboard page, and its id is always `ztech.page.<first route segment>` (`/menu` → `ztech.page.menu`, `/catering/settings` → `ztech.page.catering`). So gating a route needs no lookup table — `pageCapability(pathname)` in `zorgo_site/utils/access.ts` derives the id from the path, and adding a page to `CAPABILITIES` is the whole wiring. `PAGE_ROUTES` is the ordered list of all of them; `firstAllowedPage(access)` returns the first one a user holds (their landing page, and the redirect target when they hit a page they lack).
+
+| Page | owner | manager | staff |
+|---|:--:|:--:|:--:|
+| `/franchises` `/locations` `/performance` | ✅ | ✅ | ✅ |
+| `/catering` `/receipts` | ✅ | ✅ | ✅ |
+| `/ingredient-inventory` `/batch-prep` `/devices` `/tables` | ✅ | ✅ | ❌ |
+| `/menu` `/components` `/configure-location` `/franchise-details` `/promotions` `/skills` | ✅ | ❌ | ❌ |
+
+The `staff` / `manager` line is the one that matters operationally: staff can see orders and catering but cannot move money (`refund`), change an order (`modify`), accept a catering booking (`confirm`), or reach the inventory/device pages.
+
+### Enforcement
+
+`requireCapability(cap)` guards backend routes; `can(ctx, cap)` gates UI. UI hiding is not security — every mutation needs the server-side guard. Page gating (`middleware.ts` redirect + hidden sidebar tabs) is UX only; it keeps a user off a screen that would be empty for them, but the endpoints the screen calls carry the real lock.
+
+The page-gating pieces in `zorgo_site`:
+- `middleware.ts` reads `permissions_scoped` once, reduces to `ResolvedAccess`, and redirects anyone off a page whose `pageCapability` they lack (to `firstAllowedPage`, so it can't loop). `DASHBOARD_PREFIXES` is derived from `PAGE_ROUTES` — the list can't drift from the capabilities.
+- `AuthStore` keeps that same `ResolvedAccess` on the client; `useCan()` reads it so components gate without passing role around.
+- `Sidebar` hides tabs whose capability the user lacks, dropping stranded separators.
+
+**Device tokens bypass capability checks.** They carry no role (they predate the system) and are already scoped by `locationIds`, so `requireCapability` lets `type: "device"` through. Without this, guarding any endpoint the POS or kiosk calls would 403 every device in the field.
+
+---
+
+## Testing access control
+
+Dev-only probe routes at `/dev/access/*` (`main_service/src/routes/access-check.ts`) expose one subroute per capability, each guarded exactly as a real endpoint would be. They touch no business logic, so they are safe to hammer.
+
+`/dev` is behind `devMiddleware` — **403 unless `NODE_ENV=development`**. Run the gateway and main_service locally against the real Supabase project; the JWTs are real either way.
+
+| Subroute | Guard |
+|---|---|
+| `GET /dev/access/whoami` | none — echoes the resolved auth context |
+| `GET /dev/access/matrix` | none — lists every capability this caller holds |
+| `GET /dev/access/orders-view` | `orders.view` |
+| `GET /dev/access/orders-refund` | `orders.refund` |
+| `GET /dev/access/orders-modify` | `orders.modify` |
+| `GET /dev/access/catering-view` | `catering.view` |
+| `GET /dev/access/catering-confirm` | `catering.confirm` |
+| `GET /dev/access/menu-edit` | `menu.edit` |
+| `GET /dev/access/staff-manage` | `staff.manage` |
+
+### Expected status by role
+
+| Subroute | owner | manager | staff | no rows | no token |
+|---|:--:|:--:|:--:|:--:|:--:|
+| `whoami` | 200 | 200 | 200 | 200 | 401 |
+| `matrix` | 200 | 200 | 200 | 200 | 401 |
+| `orders-view` | 200 | 200 | 200 | 403 | 401 |
+| `orders-refund` | 200 | 200 | 403 | 403 | 401 |
+| `orders-modify` | 200 | 200 | 403 | 403 | 401 |
+| `catering-view` | 200 | 200 | 200 | 403 | 401 |
+| `catering-confirm` | 200 | 200 | 403 | 403 | 401 |
+| `menu-edit` | 200 | 403 | 403 | 403 | 401 |
+| `staff-manage` | 200 | 403 | 403 | 403 | 401 |
+
+**401 vs 403 is the distinction to watch.** 401 means the gateway rejected the token — no token, expired, wrong issuer. 403 means the token was valid and the identity simply lacks the capability. A user with no permission rows authenticates fine and gets 403s, never 401s. If you see 401 where the table says 403, the problem is the token, not the role.
+
+### Bruno collection
+
+`bruno_requests/Access Control/` runs the whole matrix. The four environments (`access-owner`, `access-manager`, `access-staff`, `access-noperm`) differ only in `test_user_email` and the `expect_*` status codes, so switching environment and clicking **Run folder** re-runs every case as a different role — no duplicated requests.
+
+Two requests are environment-independent safety checks:
+- **12 No Auth Header** — expects 401 everywhere.
+- **13 Raw Supabase Token** — replays the Supabase user token at the gateway; expects 401. Both token types are signed with `SUPABASE_JWT_SECRET`, so the only thing rejecting it is the `issuer: "zorgo-gateway"` pin. If this returns 200, any logged-in user can mint their own claims.
+
+`bruno_requests/environments/` is gitignored, so you have to create the four env files yourself. Copy this per role, changing `test_user_email` and the `expect_*` codes to match the matrix above:
+
+```
+vars {
+  base_url: http://localhost:3000
+  franchise_id: 11
+  location_id: 15
+  test_user_email: access-owner@zorgotech.com
+  expect_orders_view: 200
+  expect_orders_refund: 200
+  expect_orders_modify: 200
+  expect_catering_view: 200
+  expect_catering_confirm: 200
+  expect_menu_edit: 200
+  expect_staff_manage: 200
+  dashboard_token:
+  supabase_access_token:
+}
+vars:secret [
+  test_user_password,
+  supabase_service_key
+]
+```
+
+`base_url` is the **gateway** (3000), not main_service (4000) — the probes need the gateway to mint the dashboard token and sign the auth context. Both services must be running with `NODE_ENV=development` or `/dev/*` 403s before the guard is ever reached.
+
+From the CLI, `bru run "Access Control" --env access-owner` with the two secrets passed as `--env-var`.
+
+### Test user setup
+
+Create four users in Supabase Auth (same password, stored as the `test_user_password` Bruno secret), then:
+
+```sql
+insert into permissions (user_id, franchise_id, location_id, role) values
+  ('<owner-uuid>',   11, null, 'owner'),
+  ('<manager-uuid>', 11, null, 'manager'),
+  ('<staff-uuid>',   11, null, 'staff');
+-- access-noperm@zorgotech.com deliberately gets no row
+```
+
+To test overrides, set them on the row and re-run from request 01:
+
+```sql
+update permissions set overrides = '{"grant":["menu.edit"]}' where user_id = '<manager-uuid>';
+update permissions set overrides = '{"revoke":["orders.refund"]}' where user_id = '<owner-uuid>';
+```
+
+The second is the important one — it proves `revoke` still applies to a wildcard role.
+
+**Dashboard tokens are cached for 8h.** After changing a role or override you must re-run `01 Sign In` and `02 Get Dashboard Token`. The browser session caches its own copy independently (`AuthStore.getToken()` refreshes only at `exp - 60s`), so zorgo_site and Bruno will disagree until you sign out and back in. Trust Bruno.
 
 ---
 

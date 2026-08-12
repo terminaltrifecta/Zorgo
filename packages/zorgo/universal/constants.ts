@@ -6,19 +6,19 @@ export const ZORGO_PURPLE = "rgb(153,67,233)";
 
 export const expoGoGoogleClientId =
 	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
-
-export const API_BASE_URL =
-	process.env.NODE_ENV === "production"
-		? "https://api.zorgotech.com"
-		: "https://staging.zorgo.ai";
-
-
+	
 // replace instances of API_BASE_URL with env enum
 export enum Environments {
 	Production = "https://api.zorgotech.com",
-	Staging = "http://api.zorgo.ai",
+	Staging = "https://api.zorgo.ai",
 	Development = "http://localhost:3000",
 }
+
+export const API_BASE_URL =
+	process.env.NODE_ENV === "production"
+		? Environments.Production
+		: Environments.Staging;
+
 /** Emails allowed to access developer-only metrics (e.g. /performance/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;
 
@@ -42,8 +42,26 @@ export const ORDER_STORE_CONSTANTS = {
 		KITCHEN_DONE: 9,
 		CONFIRMED: 11,
 		PREPARING: 12,
+		REQUESTED: 13,
 	},
 	POS_METHOD_ID: 3,
+	/**
+	 * Internal QA accounts — their orders are excluded from dashboard order queries.
+	 * Matched on dev/QA emails (kcjayd@, clawsorgo@, gmandwee@, aaiden798@, *@zorgo.*),
+	 * the "c d" throwaway persona, and known test names (casey donegan, aiden alazo, …).
+	 * ponytail: hardcoded snapshot — new test accounts need re-running the query.
+	 * Promote to an `is_test` column on `customers` if this list keeps growing.
+	 */
+	TEST_CUSTOMER_IDS: [
+		85, 90, 91, 93, 95, 96, 97, 203, 238, 240, 241, 244, 245, 246, 317, 318, 319, 322,
+		579, 580, 658, 1526, 2567, 2573, 2703, 2725, 2737, 2739, 2740, 2741, 2742, 2744,
+		2746, 2747, 2749, 2751, 2752, 2753, 2754, 2755, 2767, 2768, 2778, 2779, 2780, 2781,
+		2783, 2814, 2816, 2818, 2819, 2820, 2821, 2822, 2823, 2824, 2835, 2836, 2851, 2853,
+		2859, 2871, 2882, 2883, 2887, 2888, 2889, 2891, 2892, 2893, 2894, 2895, 2896, 2897,
+		2898, 2899, 2900, 2901, 2902, 2903, 2904, 2905, 2907, 2908, 2919, 2921, 2922, 2923,
+		2924, 2925, 2926, 2927, 2946, 3017, 3018, 3022, 3024, 3025, 3026, 3027, 3028, 3029,
+		3030, 3031, 3082, 3091, 3092, 3093,
+	],
 	ORDER_TYPE: {
 		DINE_IN: 1,
 		TAKEOUT: 2,

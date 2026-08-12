@@ -2,13 +2,33 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./utils";
 
-export const CateringConfig = z.object({
-  notification_email: z.email().nullish(),
+export const CateringNotificationRecipient = z.object({
+  email: z.email(),
+  location_id: z.number().int().nullish(), // null = forward orders from all locations
+});
+
+const CateringConfigShape = z.object({
+  notification_emails: z.array(CateringNotificationRecipient).nullish(),
   minimum_notice_hours: z.number().int().nullish(),
   minimum_people_required: z.number().int().positive().nullish(),
   minimum_price: z.number().nonnegative().nullish(),
   does_cater: z.boolean().nullish(),
 });
+
+// ponytail: folds the legacy single `notification_email` into the array on read so
+// catering notifications keep flowing before the manual backfill runs. Remove this
+// preprocess (use CateringConfigShape directly) once every row is migrated —
+// see supabase/migrations for the backfill.
+export const CateringConfig = z.preprocess((raw) => {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    const obj = raw as Record<string, unknown>;
+    if (obj.notification_email && obj.notification_emails == null) {
+      const { notification_email, ...rest } = obj;
+      return { ...rest, notification_emails: [{ email: notification_email, location_id: null }] };
+    }
+  }
+  return raw;
+}, CateringConfigShape);
 
 export const DeliveryConfig = z.object({
   does_deliver: z.boolean().nullish(),

@@ -11,7 +11,7 @@ export function buildAlert(triggerResult: TriggerResult): AlertPage | null {
 		return {
 			pageId: "config-missing",
 			title: "Catering Brief: Email Not Configured",
-			body: `A catering order (#${d.orderId}) came in but no notification email is set for this franchise. Configure notification_email in the skill settings.`,
+			body: `A catering order (#${d.orderId}) came in but no notification recipients are set for this franchise. Add recipients in catering settings.`,
 			options: [{ label: "Got it", value: "dismiss", inputType: "select" }],
 		};
 	}

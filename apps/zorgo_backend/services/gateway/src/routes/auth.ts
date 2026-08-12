@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { createClient } from "@supabase/supabase-js";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
+import { reducePermissions, type PermissionRow } from "@zorgo/universal";
 
 function getSupabase() {
 	return createClient(
@@ -277,40 +278,19 @@ authRoutes.post("/dashboard-token", async (c) => {
 	if (error || !user) return c.json({ error: "Invalid token" }, 401);
 
 	const { data: perms } = await supabase
-		.from("permissions")
-		.select("franchise_id, location_id, portal_role")
+		.from("permissions_scoped")
+		.select("id, user_id, scope, scope_info")
 		.eq("user_id", user.id);
 
-	// Non-null portal_role ⇒ Zorgo dev/rep with global access.
-	const portalRole =
-		(perms ?? [])
-			.map((p: { portal_role: string | null }) => p.portal_role)
-			.find((role): role is "admin" | "rep" => role != null) ?? null;
+	const access = reducePermissions((perms ?? []) as PermissionRow[]);
 
-	const franchiseIds = [
-		...new Set(
-			(perms ?? [])
-				.map((p: { franchise_id: number }) => p.franchise_id)
-				.filter(Boolean),
-		),
-	] as number[];
-
-	// Rows with location_id = null mean full-franchise access — expand to all locations.
-	const explicitLocationIds = (perms ?? [])
-		.map((p: { location_id: number | null }) => p.location_id)
-		.filter((id): id is number => id !== null);
-
-	const fullAccessFranchiseIds = (perms ?? [])
-		.filter((p: { location_id: number | null }) => p.location_id === null)
-		.map((p: { franchise_id: number }) => p.franchise_id);
-
-	let locationIds = [...explicitLocationIds];
-
-	if (fullAccessFranchiseIds.length > 0) {
+	// Rows without location_ids mean full-franchise access — expand to all locations.
+	let locationIds = [...access.locationIds];
+	if (access.fullAccessFranchiseIds.length > 0) {
 		const { data: allLocations } = await supabase
 			.from("locations")
 			.select("location_id")
-			.in("franchise_id", fullAccessFranchiseIds);
+			.in("franchise_id", access.fullAccessFranchiseIds);
 
 		const expanded = (allLocations ?? []).map(
 			(l: { location_id: number }) => l.location_id,
@@ -323,9 +303,11 @@ authRoutes.post("/dashboard-token", async (c) => {
 			sub: user.id,
 			type: "dashboard",
 			user_id: user.id,
-			franchise_ids: franchiseIds,
+			franchise_ids: access.franchiseIds,
 			location_ids: locationIds,
-			portal_role: portalRole,
+			portal_role: access.portalRole ?? null,
+			ztech_role: access.ztechRole ?? null,
+			overrides: access.overrides ?? null,
 			role: "authenticated",
 		},
 		"8h",

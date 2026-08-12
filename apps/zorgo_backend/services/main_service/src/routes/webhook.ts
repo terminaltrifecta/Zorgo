@@ -12,12 +12,14 @@ import {
 	getFranchiseForLocation,
 	ORDER_STORE_CONSTANTS,
 	getOrder,
+	updateOrder,
 } from "@zorgo/universal";
 import { fetchOrder } from "../../lib/orders";
 import {
 	sendCateringOrderEmails,
 } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { mirrorOrder } from "@zorgo/backend/integrations/outbound";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 import { log, event as backendEvent } from "../server";
 import { order as orderEvents } from "@zorgo/backend/log";
@@ -124,6 +126,11 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		deductInventoryForCompletedOrder(orderId).catch((err) =>
 			log.error(err, `[INVENTORY] Deduction failed for order ${orderId}`),
 		);
+		// Mirroring waits for full payment: the push is built from settled charges
+		// and there is no UPDATE path, so a partial total would stick on Square.
+		mirrorOrder(orderId).catch((err) =>
+			log.error(err, `[INTEGRATION] mirror enqueue failed for order ${orderId}`),
+		);
 	}
 }
 
@@ -154,6 +161,13 @@ export async function handleSetupIntentSucceeded(event: Stripe.Event) {
 			log.error({ orderId: order.order_id, locationId: order.location_id }, "[CATERING] No franchise found, cannot send emails");
 			return;
 		}
+
+		await updateOrder(
+			orderId,
+			{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED },
+			supabase,
+		);
+		backendEvent.info(orderEvents.requested, { orderId });
 
 		// fetchOrder omits item_components for selected items; getOrder populates them for the PDF/email breakdown
 		getOrder(orderId, supabase).then((fullOrder) =>
