@@ -37,8 +37,6 @@ export const StripeContext = ({ children }: { children: React.ReactNode }) => {
 		<StripeTerminalProvider
 			tokenProvider={getConnectionToken}
 			key={locationId}
-			// TEMPORARY (reader replug diagnosis) — remove once the USB recovery bug is fixed.
-			logLevel="verbose"
 		>
 			<StripeInitializer locationId={locationId}>
 				{children}

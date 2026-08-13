@@ -81,8 +81,9 @@ Two conditions suspend it:
 
 ## Other state
 
-`connectionStatus` mirrors `Reader.ConnectionStatus` verbatim (`connected | connecting |
-notConnected | discovering | reconnecting`) for display only — no logic branches on it.
+`connectionStatus` mirrors `Reader.ConnectionStatus` verbatim for display only — no logic branches
+on it. `reconnecting` is in the SDK's enum but cannot occur here, the SDK's auto-reconnect being
+off.
 
 `isDiscovering` is the only derived flag, read by the two reader settings pages.
 
@@ -196,7 +197,7 @@ flowchart TD
     MIRROR --> AUTO{"autoConnect:<br/>a target to connect to?"}
 
     DISCOVER -- "scan ended, nothing found" --> D_NONE(("warn: reader_connect_failed<br/>reason=no_readers_discovered"))
-    AUTO -- "last-used serial, or the only one" --> CONNECT["connectReader<br/>autoReconnectOnUnexpectedDisconnect"]
+    AUTO -- "last-used serial, or the only one" --> CONNECT["connectReader<br/>autoReconnect off"]
     AUTO -- "several, none last-used" --> AMBIG["waits for a human<br/>— settings page"]
 
     CONNECT -- "error / empty / throws" --> C_FAIL(("error: reader_connect_failed<br/>reason=connect_*"))
@@ -210,20 +211,16 @@ flowchart TD
     SDK_DISC -- "disconnectRequested / rebootRequested" --> QUIET["loop left alone<br/>— operator asked for this"]
     SDK_DISC -- "usbDisconnected / poweredOff / etc" --> LOGGED["warn: reader_disconnected<br/>reason=&lt;SDK DisconnectReason&gt;"]
     LOGGED --> SCHED
-
-    HEALTHY --> AUTO{{"SDK auto-reconnect"}}
-    AUTO -- "onDidSucceedReaderReconnect" --> HEALTHY
-    AUTO -- "onDidFailReaderReconnect" --> A_FAIL(("error: reader_connect_failed<br/>reason=sdk_auto_reconnect_failed"))
-    A_FAIL --> SCHED
 ```
 
 ## Operating philosophy
 
 - **A docked reader is a commitment, not a best-effort attempt.** If it isn't connected now, the
   loop keeps trying until it is. There is no attempt count and no give-up state.
-- **The SDK is the source of truth about the connection.** Our copy is a cache, and a cache that
-  disagrees gets overwritten — in both directions.
-- **Disconnection is confirmed, never assumed.** An error is not a disconnect. Ask the hardware.
+- **The SDK is the source of truth about the connection.** Our copy is a mirror, written in one
+  direction only, so there is no disagreement state to resolve.
+- **Never ask the hardware what the SDK already reports.** `getConnectedReader()` lags a USB
+  detach; a second source of truth is how this subsystem broke, twice.
 - **One event,** `reason` **differentiates.** Extend `device.reader_connect_failed` before forking
   a new event name.
 - **The events log is the durable record; in-memory state is not.** A private diagnostics buffer
@@ -235,22 +232,43 @@ flowchart TD
 
 ## Testing status
 
-`StripeStore.test.ts` — 11 tests against a stateful fake terminal (`connectReader` actually
-attaches, so a later `getConnectedReader` reports it, matching the real SDK contract). Covers:
-unbounded retry; backoff capped at 60s; idle-not-poll while connected; a connection the SDK was
-already holding at boot is taken without discovering; unplug → replug → automatic reconnect; a
-stale `getConnectedReader()` cannot resurrect a disconnected reader;
-payment-in-flight suspension; single-flight under repeated triggers; deliberate vs. unexpected
-disconnect.
+`StripeStore.test.ts` — 14 tests against a fake that models `StripeTerminalProvider`: the fake owns
+`connectedReader`/`discoveredReaders`, a `sync()` hook stands in for the mirror effect, and
+`discoverReaders` resolves with a **timeout** after pushing readers out, exactly as the real SDK
+does. Every hardware bug this subsystem had corresponded to the fake being kinder than the
+hardware, so it is deliberately hostile: it lies from `getConnectedReader()`, distinguishes cable
+removal from SDK notice, and reports uninitialized on early passes.
 
-**Not validated on real hardware.** Everything above was built and verified with the SDK stubbed
-at the module boundary. The checks only a docked tablet can settle:
+Covers: unbounded retry; backoff capped at 60s; idle-not-poll while connected; a connection the SDK
+was already holding at boot is taken without discovering; unplug → replug → automatic reconnect; a
+stale `getConnectedReader()` cannot resurrect a disconnected reader; a scan that ends in a timeout
+still connects; `autoReconnect` is not requested; payment-in-flight suspension; single-flight under
+repeated triggers; deliberate vs. unexpected disconnect.
 
-1. Boot with reader docked connects with no operator prompt.
-2. Unplug mid-shift produces `reader_disconnected` with a real `DisconnectReason`.
-3. Left unplugged 5+ minutes, recovery is still retrying at the 60s backoff cap.
-4. Replug reconnects within 60s with no operator action.
-5. Unplug *during* a payment fails cleanly via `payment.failed`, and the reader recovers after.
+**Hardware status.** Verified on the docked tablet: boot with the reader already connected, and
+unplug detection. Verified once but not reliably reproducible: replug → automatic reconnect, which
+failed on one run and succeeded on the next (see the open question below). Not yet exercised since
+`autoReconnect` was turned off — the decisive check is that an unplug now registers in ~1s rather
+than 60s. Never exercised on hardware: unplug *during* a payment.
+
+**Open: the replug wedge.** On one run, a replug never reconnected — discovery found nothing, and
+only a full app restart (not a JS reload) recovered it. Since Android's USB permission store is
+system-side and survives app restarts, and `dumpsys usb` confirmed the device enumerated with the
+grant intact, the stuck state must be in the native Terminal singleton, which a JS reload does not
+clear. Turning off `autoReconnect` removes the SDK machinery that most plausibly held it, but this
+is inference — the failure has not been reproduced under verbose logging.
+
+**Diagnosing this subsystem on hardware.** Pass `logLevel="verbose"` to `StripeTerminalProvider`
+and the SDK narrates every discovery, connection-status and disconnect transition to logcat:
+
+```
+adb logcat | grep -i "Stripe terminal\|UsbEventReceiver\|USB_DEVICE_ATTACHED"
+adb shell dumpsys usb     # is the reader enumerated? is the permission grant intact?
+```
+
+That pairing is what found the 60s auto-reconnect window, and what ruled out the cable, the
+reader, and Android's USB permission as causes of the wedge. It reads the layer our own events
+cannot see. Leave `logLevel` off in normal operation.
 
 The SDK is a native dependency — changing its version requires rebuilding the POS **and** kiosk
 Android apps, not a JS reload. Both share `@zorgo` and cannot run different versions.
@@ -259,6 +277,7 @@ Android apps, not a JS reload. Both share `@zorgo` and cannot run different vers
 
 | Date | Change |
 | --- | --- |
+| 8/13/26 | Hardware round 5: **`autoReconnectOnUnexpectedDisconnect` turned off.** A logcat capture showed the SDK's own reconnect taking a fixed 60s before it would report a disconnect, holding the reader throughout — the "unplug takes a full minute to catch" seen in rounds 2–4 was this, not a slow recovery loop. Ours now runs unopposed and retries ~5s after the drop. Deleted the three reconnect callbacks, the `sdk_auto_reconnect_failed` reason, and `reader_connected.via` (only one way to connect remains). Also fixed `no_readers_discovered` firing on *successful* connects: `connectToReader` cancels the scan, and `cancelDiscovering()` empties `discoveredReaders` as a side effect, so the enclosing check saw an empty list. Store 672 → 656 lines. |
 | 8/12/26 | Hardware round 4: connecting moved out of `discoverReaders` and into `autoConnect`, driven by the mirror. `discoverReaders()` resolves when the scan *ends*, not when a reader is found, so the old code read its `Usb discovery timed out` result as a failure and returned — leaving the reader listed on screen but never connected, retrying once per backoff cap. Discovery no longer writes `readers` (the mirror owns it) and no longer logs a timeout as `discover_failed`; `no_readers_discovered` now fires only when the scan genuinely found nothing. `initialize()` arms the loop instead of running a pass inline, so a connection held across a JS restart is mirrored before anything tries to discover. |
 | 8/12/26 | Hardware round 3: reader state is now **mirrored** from the SDK's own `connectedReader`/`discoveredReaders` by a single effect in `stripeContext`, instead of being reconciled against `getConnectedReader()`. `verifyReaderConnected`, the healthy poll, adoption and the `connectionStatus` tiebreak are all deleted — with one writer the copies cannot disagree. This also fixed a reader connected before an app restart never being picked up: the SDK holds the native connection across a JS reload and refuses discovery while it does (`You must disconnect from reader before discovering readers`). |
 | 8/12/26 | Hardware round 2: `verifyReaderConnected` no longer adopts a reader from `getConnectedReader()` — the SDK keeps returning a detached USB reader, which marked the store healthy and suppressed discovery so a replug never recovered; `connectionStatus` added as tiebreak; healthy poll 60s → 15s (it is also what makes the SDK notice a detach); discovery wedge guard removed (the SDK's own timeout is reliable); five recovery-timer helpers collapsed to three. |
