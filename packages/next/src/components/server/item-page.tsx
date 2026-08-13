@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import type { Menu } from "@zorgo/universal/utils/menuUtils";
 import { baseItemIdFromSlug, menuItemSlug } from "../../slugs";
 import { ITEM_IMAGE_PREFIX, menuImageUrl } from "../../images";
 import { buildMenuItemJsonLd } from "../../seo";
-import { ItemCustomizationClient } from "../client/ItemCustomizationClient";
+import { ClientItemForm } from "../client/ItemForm/ClientItemForm";
 
 // Single source of truth for resolving the item a slug points at — shared by
 // every export here so the lookup never drifts. Returns undefined for an
@@ -53,14 +54,21 @@ export function menuItemMetadata(menu: Menu, slug: string): Metadata {
  * The whole /menu/[slug] body, owned by the package so a package bump updates
  * every scaffolded site. Server Component: the hero image and JSON-LD are
  * resolved from the prebuilt menu at build time and land in the static HTML,
- * while the interactive half sits behind ItemCustomizationClient.
+ * while the interactive half sits behind ClientItemForm.
  */
 export function ItemCustomizationView({
 	menu,
 	slug,
+	children,
 }: {
 	menu: Menu;
 	slug: string;
+	/**
+	 * The interactive half. Defaults to the package's form; pass a site's own
+	 * client component to keep a custom customization UI and still get the
+	 * server-rendered hero image, JSON-LD, and metadata from here.
+	 */
+	children?: ReactNode;
 }) {
 	const item = itemFromSlug(menu, slug);
 	const heroImageUrl = menuImageUrl(item?.images?.[0]);
@@ -91,7 +99,9 @@ export function ItemCustomizationView({
 					className="w-full aspect-video object-cover rounded-2xl bg-background-recessed"
 				/>
 			)}
-			<ItemCustomizationClient baseItemId={baseItemIdFromSlug(slug)} />
+			{children ?? (
+				<ClientItemForm baseItemId={baseItemIdFromSlug(slug)} />
+			)}
 		</div>
 	);
 }

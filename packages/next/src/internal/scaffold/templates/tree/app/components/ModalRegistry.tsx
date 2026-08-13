@@ -1,7 +1,8 @@
 "use client";
 
 import { useLocation, useModal } from "@zorgo/next";
-import { FindLocation, ItemCustomizationForm } from "@zorgo/next/components";
+import { FindLocation } from "@zorgo/next/components";
+import { ClientItemForm } from "./ClientItemForm";
 import type { Location, OrderItem } from "@zorgo/next";
 
 // Every modal your app can open lives in this map, keyed by the string you pass
@@ -81,7 +82,7 @@ function EditItemModal({
 }) {
     const { close } = useModal();
     return (
-        <ItemCustomizationForm
+        <ClientItemForm
             baseItemId={baseItemId}
             seed={seed}
             editIndex={editIndex}

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { PortionSchema, PortionSchemeSchema } from "../schemas";
 import {
+	collapseWholeKeys,
 	divisionsFor,
+	parsePortionKey,
+	portionKey,
 	portionLabel,
 	portionWeight,
 	remapPortion,
 	splitUpcharge,
+	weightedUpcharges,
 } from "./portionUtils";
 
 const scheme = (over: Record<string, unknown> = {}) =>
@@ -122,6 +126,79 @@ describe("remapPortion", () => {
 				for (const p of expanded) {
 					expect(remapPortion(p, 2)).toEqual([`${index}/2`]);
 				}
+			}
+		}
+	});
+});
+
+describe("selection keys", () => {
+	it("round-trips, leaving pre-portion keys untouched", () => {
+		expect(portionKey("component:123", null)).toBe("component:123");
+		expect(portionKey("component:123", "1/2")).toBe("component:123@1/2");
+		expect(parsePortionKey("component:123")).toEqual({
+			baseKey: "component:123",
+			portion: null,
+		});
+		expect(parsePortionKey("component:123@1/2")).toEqual({
+			baseKey: "component:123",
+			portion: "1/2",
+		});
+	});
+});
+
+describe("collapseWholeKeys", () => {
+	it("collapses full coverage to one portion-less key, in place", () => {
+		expect(
+			collapseWholeKeys(["c:1@1/2", "c:2@1/2", "c:1@2/2"], 2),
+		).toEqual(["c:1", "c:2@1/2"]);
+	});
+
+	it("leaves partial coverage alone", () => {
+		const keys = ["c:1@1/4", "c:1@2/4", "c:1@3/4"];
+		expect(collapseWholeKeys(keys, 4)).toEqual(keys);
+	});
+
+	it("ignores sections cut differently from the current divisions", () => {
+		const keys = ["c:1@1/2", "c:1@2/2"];
+		expect(collapseWholeKeys(keys, 4)).toEqual(keys);
+	});
+});
+
+describe("weightedUpcharges", () => {
+	const price = () => 100;
+
+	it("matches the old positional rule when nothing is portioned", () => {
+		const got = weightedUpcharges(["c:1", "c:2", "c:3"], price, 2);
+		expect([...got.values()]).toEqual([0, 0, 100]);
+	});
+
+	it("counts two halves as one included topping, not two", () => {
+		const got = weightedUpcharges(["c:1@1/2", "c:1@2/2"], price, 1);
+		expect([...got.values()]).toEqual([0, 0]);
+	});
+
+	it("spends a whole included slot on a half topping", () => {
+		// included=1: the first topping takes the slot however little it covers,
+		// so the rest pay their own share and no price changes when it's placed
+		const got = weightedUpcharges(["c:1@1/2", "c:2@1/2", "c:3@1/2"], price, 1);
+		expect([...got.values()]).toEqual([0, 50, 50]);
+	});
+
+	it("splits a partially-covered boundary across one selection", () => {
+		const got = weightedUpcharges(["c:1", "c:2"], price, 0.5);
+		expect([...got.values()]).toEqual([50, 100]);
+	});
+
+	// The money invariant: covering every section must never cost less than the
+	// whole item, which is why collapse exists rather than remainder distribution.
+	it("never under-charges relative to the whole item", () => {
+		for (const d of [2, 3, 4, 6, 12]) {
+			for (const cents of [1, 25, 99, 175, 333]) {
+				const keys = Array.from({ length: d }, (_, i) => `c:1@${i + 1}/${d}`);
+				const total = [
+					...weightedUpcharges(keys, () => cents, 0).values(),
+				].reduce((a, b) => a + b, 0);
+				expect(total).toBeGreaterThanOrEqual(cents);
 			}
 		}
 	});

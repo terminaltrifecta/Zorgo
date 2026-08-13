@@ -377,6 +377,12 @@ export interface CustomizationOption {
 	selected: boolean;
 	disabled: boolean;
 	toggle: () => void;
+	/** Section this option currently targets; null when editing the whole item. */
+	portion?: string | null;
+	/** Section indices this option already covers, for shading the picker. */
+	coveredSections?: number[];
+	/** Already applied to the whole item, so individual sections are moot. */
+	coveredWhole?: boolean;
 }
 
 // UI-renderable rule group: a Rule plus computed selection state and its
@@ -384,10 +390,15 @@ export interface CustomizationOption {
 export interface CustomizationRule extends Rule {
 	rule_id: number;
 	max: number;
+	/** Weighted, not a row count: two halves of one topping count as 1. */
 	selectedCount: number;
 	satisfied: boolean;
+	/** "Choose 1. Select up to 5. 1 included" — the rule's limits in words. */
+	subtext: string;
 	message: () => string | null;
 	options: CustomizationOption[];
+	/** This rule can be applied per-section under the item's scheme. */
+	portionable?: boolean;
 }
 
 // Order Interfaces

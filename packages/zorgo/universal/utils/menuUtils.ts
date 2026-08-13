@@ -556,9 +556,11 @@ async function getItems(
 		return [];
 	}
 
+	// the scheme rides along so the prebuilt menu carries it — no runtime fetch
+	// on the item page just to know how a pizza can be cut
 	let itemsQuery = supabase
 		.from("items")
-		.select("*")
+		.select("*, portion_scheme:portion_schemes(*)")
 		.in(
 			"base_item_id",
 			baseItems.map((baseItem) => baseItem.base_item_id),
@@ -664,6 +666,7 @@ async function getRules(
         min_selection,
         max_selection,
         included_quantity,
+        is_portionable,
         rule_components (${ruleComponentsSelect}),
         rule_items (${ruleItemsSelect})
     `,
@@ -680,6 +683,7 @@ async function getRules(
 		min_selection: rule.min_selection,
 		max_selection: rule.max_selection,
 		included_quantity: rule.included_quantity,
+		is_portionable: rule.is_portionable,
 		category_id: rule.category_id,
 		item_id: rule.item_id,
 		base_item_id: rule.base_item_id,

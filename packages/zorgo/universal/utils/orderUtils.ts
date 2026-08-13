@@ -668,11 +668,16 @@ export function isOrderItemValid(
 
 export function getRuleSelectionMessage(rule: Rule): string {
 	const { max_selection: max, min_selection: min } = rule;
-	if (max != null && max !== Infinity) {
-		return min === max ? `Choose ${min}` : `Choose ${min} to ${max}`;
-	}
-	if (min > 0) return `Choose at least ${min}`;
-	return "Choose any";
+	const hasMax = max != null && max !== Infinity;
+	const included = rule.included_quantity ?? 0;
+
+	const parts = [
+		min > 0 ? `Choose ${min}` : null,
+		hasMax ? `Select up to ${max}` : null,
+		included > 0 ? `${included} included` : null,
+	].filter(Boolean);
+
+	return parts.length ? parts.join(". ") : "Choose any";
 }
 
 export function toggleRuleSelection(

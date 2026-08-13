@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import {
-    ItemCustomizationView,
+    ItemCustomizationView as ServerItemForm,
     menuItemMetadata,
     menuItemStaticParams,
 } from "@zorgo/next/item-page";
+import { baseItemIdFromSlug } from "@zorgo/next/slugs";
 import { menu } from "../../../lib/generated/menu";
+import { ClientItemForm } from "../../components/ClientItemForm";
 
-// The page body, its metadata, and its static params all live in
-// @zorgo/next/item-page so a package bump updates every site at once. Keep this
-// file a thin wrapper — the only thing it owns is the prebuilt menu import.
+// The server half (hero image, JSON-LD), its metadata, and its static params all
+// live in @zorgo/next/item-page so a package bump updates every site at once.
+// The interactive half is this site's app/components/ClientItemForm.tsx — edit
+// that file to customize the form, not this one.
 
 // menu items are known at build time from the prebuilt menu — pre-render
 // every item page instead of rendering on-demand.
@@ -35,5 +38,9 @@ export default async function ItemPage({
     params: Promise<{ slug: string }>;
 }) {
     const { slug } = await params;
-    return <ItemCustomizationView menu={menu} slug={slug} />;
+    return (
+        <ServerItemForm menu={menu} slug={slug}>
+            <ClientItemForm baseItemId={baseItemIdFromSlug(slug)} />
+        </ServerItemForm>
+    );
 }

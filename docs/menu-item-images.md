@@ -202,7 +202,7 @@ The page body itself moved into the package as `@zorgo/next/item-page`
 (`ItemCustomizationView` + `menuItemMetadata` + `menuItemStaticParams`), so a
 package bump updates every scaffolded site instead of each site carrying a
 frozen scaffold copy. It is its own tsup entry with no `"use client"` banner;
-the interactive half is `ItemCustomizationClient` in the components bundle,
+the interactive half is `ClientItemForm` in the components bundle,
 imported through the published `@zorgo/next/components` subpath so the client
 boundary survives bundling. Sites scan it for Tailwind classes with a second
 `@source` line.
@@ -210,7 +210,7 @@ boundary survives bundling. Sites scan it for Tailwind classes with a second
 `/menu/[slug]/page.tsx` is already a server component with
 `generateStaticParams` and `dynamicParams = false`, and `item` is available
 server-side from the prebuilt menu. The hero image renders there as a real
-`next/image` — outside the client `ItemCustomizationForm` — so it is in the
+`next/image` — outside the client `ClientItemForm` — so it is in the
 static HTML. `GridMenu`'s `<img>` is replaced the same way.
 
 Image optimization strategy: **see open question 1 — this is the one blocking

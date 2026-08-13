@@ -3,13 +3,6 @@
 // this bundle via @source. Add new components here.
 export { CookieConsent } from "./CookieConsent";
 export {
-	Breadcrumbs,
-	type BreadcrumbItem,
-	type BreadcrumbsItemClasses,
-	BREADCRUMBS_DEFAULT_ITEM_CLASSES,
-	mergeBreadcrumbsItemClasses,
-} from "./Breadcrumbs";
-export {
 	GridMenu,
 	type GridMenuItemClasses,
 	GRID_MENU_DEFAULT_ITEM_CLASSES,
@@ -21,13 +14,20 @@ export {
 	ACCORDION_MENU_DEFAULT_ITEM_CLASSES,
 	mergeAccordionMenuItemClasses,
 } from "./AccordionMenu";
+// ClientItemForm plus the sections it is built from — Breadcrumbs,
+// PortionPicker, VariantSection, RuleSection, … — so a custom form can reuse
+// the pieces it wants. See ./ItemForm/index.ts.
+export * from "./ItemForm";
+// Pre-1.2 names. ItemCustomizationClient was a wrapper that only supplied the
+// post-submit navigation ClientItemForm now defaults to. Drop these once every
+// site is on the new names.
 export {
-	ItemCustomizationForm,
-	type ItemCustomizationFormItemClasses,
-	ITEM_CUSTOMIZATION_FORM_DEFAULT_ITEM_CLASSES,
-	mergeItemCustomizationFormItemClasses,
-} from "./ItemCustomizationForm";
-export { ItemCustomizationClient } from "./ItemCustomizationClient";
+	ClientItemForm as ItemCustomizationForm,
+	ClientItemForm as ItemCustomizationClient,
+	type ClientItemFormItemClasses as ItemCustomizationFormItemClasses,
+	CLIENT_ITEM_FORM_DEFAULT_ITEM_CLASSES as ITEM_CUSTOMIZATION_FORM_DEFAULT_ITEM_CLASSES,
+	mergeClientItemFormItemClasses as mergeItemCustomizationFormItemClasses,
+} from "./ItemForm";
 export {
 	FindLocation,
 	type FindLocationItemClasses,
