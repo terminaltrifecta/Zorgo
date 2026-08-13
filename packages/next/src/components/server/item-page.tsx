@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import type { Menu } from "@zorgo/universal/utils/menuUtils";
-import { baseItemIdFromSlug, menuItemSlug } from "./slugs";
-import { menuImageUrl } from "./images";
-import { buildMenuItemJsonLd } from "./seo";
-import { ItemCustomizationClient } from "./components/ItemCustomizationClient";
+import { baseItemIdFromSlug, menuItemSlug } from "../../slugs";
+import { ITEM_IMAGE_PREFIX, menuImageUrl } from "../../images";
+import { buildMenuItemJsonLd } from "../../seo";
+import { ItemCustomizationClient } from "../client/ItemCustomizationClient";
 
 // Single source of truth for resolving the item a slug points at — shared by
 // every export here so the lookup never drifts. Returns undefined for an
@@ -75,11 +76,18 @@ export function ItemCustomizationView({
 				/>
 			)}
 			{heroImageUrl && (
-				<img
+				<Image
 					src={heroImageUrl}
 					alt={item!.name}
 					width={1080}
 					height={608}
+					priority
+					// An image prebuild could not localize is served straight from
+					// the bucket, where no width variants exist.
+					unoptimized={!heroImageUrl.startsWith(ITEM_IMAGE_PREFIX)}
+					// Full width up to the container's max-w-4xl (56rem/896px); the
+					// loader snaps that to the 1080 rung and narrower screens to 640/384.
+					sizes="(min-width: 896px) 896px, 100vw"
 					className="w-full aspect-video object-cover rounded-2xl bg-background-recessed"
 				/>
 			)}

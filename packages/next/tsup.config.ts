@@ -69,7 +69,7 @@ const zorgoToSelfPlugin: Plugin = {
 const clientBoundaryPlugin: Plugin = {
 	name: "zorgo-client-boundary",
 	setup(build) {
-		build.onResolve({ filter: /^\.\/components\// }, () => ({
+		build.onResolve({ filter: /^\.\.\/client\// }, () => ({
 			path: "@zorgo/next/components",
 			external: true,
 		}));
@@ -114,7 +114,7 @@ export default defineConfig([
 		// read the class names inside (Tailwind can't see obfuscated/base64 strings).
 		// scripts/obfuscate.ts deliberately skips this file; zorgoToSelfPlugin keeps
 		// stores/logic out of it.
-		entry: { components: "src/components/index.ts" },
+		entry: { components: "src/components/client/index.ts" },
 		format: ["cjs", "esm"],
 		dts,
 		banner: { js: '"use client";' },
@@ -150,7 +150,7 @@ export default defineConfig([
 		// banner) so the hero image and JSON-LD land in the static HTML; its
 		// interactive half is imported from the components bundle, which
 		// clientBoundaryPlugin keeps external so the client boundary survives.
-		entry: { "item-page": "src/item-page.tsx" },
+		entry: { "item-page": "src/components/server/item-page.tsx" },
 		format: ["cjs", "esm"],
 		dts,
 		noExternal: ["@zorgo"],
@@ -179,7 +179,10 @@ export default defineConfig([
 		format: ["cjs", "esm"],
 		dts,
 		noExternal: ["@zorgo"],
-		external: ["react", "react-dom", "next", "@next/env", "zod"],
+		// sharp is a dependency of the scaffolded site, not of this package, and is
+		// imported dynamically so only a site that actually has item images to
+		// encode ever loads it.
+		external: ["react", "react-dom", "next", "@next/env", "zod", "sharp"],
 		sourcemap: true,
 		esbuildPlugins: [sharedAliasPlugin],
 	},

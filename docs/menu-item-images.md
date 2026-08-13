@@ -1,14 +1,22 @@
 # Menu Item Images
 
-Status: **work order steps 1–6 implemented; 7–9 outstanding.** Last updated
-2026-08-08.
+Status: **work order steps 1–9 implemented.** Last updated 2026-08-12.
 
-The hero image renders as a plain `<img>` in the `/menu/[slug]` Server
-Component. It stays that way until step 7 stamps `local_key` and step 8 adds
-`image-loader.ts` — `next/image` before then would either need the Supabase host
-in `images.remotePatterns` (config that step 8 deletes again) or run
-already-optimized bytes through a runtime optimizer, which is the thing decision
-1 exists to avoid.
+The hero renders as a real `next/image` in `@zorgo/next/item-page`, served from
+the prebuilt AVIF ladder in `public/images/items/`.
+
+**Amendment to the round-2 rendering decision: the ladder is AVIF only, not
+AVIF + WebP.** Format negotiation normally happens in Next's optimizer off the
+`Accept` header; a custom loader returns a single URL during render and cannot
+branch on request headers, and `next/image` emits no `<picture>`/`<source
+type>`. Two formats were therefore unreachable — AVIF wins on size and is
+universally supported in current browsers. An image prebuild could not localize
+still falls back to the bucket URL, rendered `unoptimized`.
+
+`images.deviceSizes` must mirror `ITEM_IMAGE_WIDTHS`. Next's default ladder
+advertises widths up to 3840w; with a custom loader every one of those resolves
+to the 1080 file, so the browser is told it is getting a 3840-wide image and
+picks it over a smaller honest candidate.
 
 Goal: upload an image against a `base_item_id` without going through the ML
 processing pipeline, carry it through the prebuilt menu payload, and render it
@@ -347,13 +355,23 @@ it alone? It is the one in-scope reader that is not on an ordering site.
 6. Repoint readers: `GridMenu`, `ItemCustomizationView`, `CartItemCard`,
    `RecommendationCard`, `itemMetadata`, `useMenu`, `hooks.ts`, `itemModal`.
    This closes defect 1 (the live 400s).
-7. Prebuild: download + `sharp` variant ladder into `public/images/items/`,
-   stamp `local_key` into the generated menu.
-8. Scaffold: `image-loader.ts` template, `next.config.ts` custom loader,
-   `gitignore` entry; hero `next/image` in `@zorgo/next/item-page`.
-9. Verify: prebuild a franchise-11 site, confirm `images[]` + `local_key` in
-   `lib/generated/menu.ts`, variant files on disk, and a real `srcset` in the
-   static HTML.
+7. ✅ Prebuild: `internal/itemImages.ts` — download + `sharp` AVIF ladder into
+   `public/images/items/`, `local_key` stamped in `menu()` before
+   `writeMenuModule`. Variants already on disk are reused (keys are timestamped,
+   so an existing file is always the right file); any failure leaves `local_key`
+   null and the build continues.
+8. ✅ Scaffold: `image-loader.ts` (re-exports the package's loader so the ladder
+   can change on a bump), `next.config.ts` custom loader + `deviceSizes`,
+   `gitignore` entry; `next/image` in `@zorgo/next/item-page` and `GridMenu`.
+9. ✅ Verified on maverickpizza: `local_key` in `lib/generated/menu.ts`, three
+   AVIF variants on disk (18/41/84 KB), and
+   `srcset="…-384.avif 384w, …-640.avif 640w, …-1080.avif 1080w"` in the served
+   HTML.
+
+`sharp` is resolved with `createRequire` from the site root, not by bare
+specifier: it is pinned in the scaffold's `package.json`, not this package's, so
+under pnpm's isolated linker a bare `import("sharp")` resolves relative to
+`@zorgo/next` and fails.
 
 Step 1 must land before 2–6 compile. Steps 7–8 are independent of 5 and can run
 in parallel with the backend work.

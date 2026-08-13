@@ -95,11 +95,14 @@ function Logo() {
         >
             {/* bg-primary shows through until logo.png (written by scripts/prebuild.ts) paints */}
             <div className="bg-primary w-16 h-16 rounded-lg overflow-hidden">
+                {/* unoptimized: prebuild writes one logo.png, and the custom
+                    loader has no variants to snap to for it */}
                 <Image
                     src="/images/logo.png"
                     alt="Home"
                     width={64}
                     height={64}
+                    unoptimized
                     className="w-full h-full object-cover"
                 />
             </div>

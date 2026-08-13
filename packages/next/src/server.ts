@@ -10,6 +10,7 @@ import { loadEnvConfig } from "@next/env";
 import { z } from "zod";
 import type { Menu } from "@zorgo/universal/utils/menuUtils";
 import { buildRestaurantJsonLd } from "./seo";
+import { stampItemImages } from "./internal/itemImages";
 
 // localhost fallback keeps a stray dev run from silently hitting production.
 // Read at call time, never at module load: prebuild imports this file before it
@@ -364,6 +365,10 @@ async function menu({ franchiseId, token }: FetchArgs): Promise<Menu> {
 				"Add items in the dashboard and rebuild to populate the storefront.",
 		);
 	}
+
+	// Must precede writeMenuModule: it stamps local_key onto the image records
+	// that get serialized into menu.ts.
+	await stampItemImages(parsed, process.cwd());
 
 	writeMenuModule(parsed);
 	return parsed;

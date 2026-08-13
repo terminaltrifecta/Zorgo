@@ -42,3 +42,4 @@ next-env.d.ts
 # generated from .env by scripts/prebuild.ts
 /wrangler.toml
 /lib/generated/
+/public/images/items/
