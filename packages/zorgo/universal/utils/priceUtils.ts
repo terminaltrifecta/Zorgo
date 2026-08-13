@@ -1,5 +1,6 @@
 import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
 import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
+import { CHARGE_STATUSES } from "../constants";
 import { getOrderMethod } from "./orderUtils";
 
 /**
@@ -147,9 +148,21 @@ export function calculateApplicationFee(
 	}
 }
 
-/** Completed / captured charges only (matches POS order summary and payment math). */
+// PostgREST returns numeric columns as strings; strict `=== 1` drops every charge
+// and reports a fully-paid order as unpaid.
 export function getSuccessfulCharges(charges: Charge[]): Charge[] {
-	return (charges ?? []).filter((c) => c.charge_status === 1);
+	return (charges ?? []).filter(
+		(c) => Number(c.charge_status) === CHARGE_STATUSES.SUCCESS,
+	);
+}
+
+// Tips are excluded — a tip is money for the server, not payment toward the food,
+// so it never reduces what the customer still owes.
+export function getAmountAlreadyPaid(charges: Charge[]): number {
+	return getSuccessfulCharges(charges).reduce(
+		(sum, c) => sum + (Number(c.total ?? 0) - Number(c.tip ?? 0)),
+		0,
+	);
 }
 
 // Aggregates multiple charges into a single "main" charge by summing numeric fields.

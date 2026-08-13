@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Image, Pressable } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import StripeStore, {
-	useGetLastPaymentFailure,
 	useGetPaymentStatus,
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
@@ -13,7 +12,8 @@ interface PaymentCollectionProps {
 	totalAmount: number;
 	tipCents?: number;
 	clientSecret: string;
-	onComplete?: () => void;
+	onComplete: () => void;
+	onFailure: () => void;
 }
 
 export default function PaymentCollection({
@@ -22,10 +22,9 @@ export default function PaymentCollection({
 	tipCents = 0,
 	clientSecret,
 	onComplete,
+	onFailure,
 }: PaymentCollectionProps) {
-	const router = useRouter();
 	const terminal = useTerminal();
-	const lastPaymentFailure = useGetLastPaymentFailure();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
 	const [isFocused, setIsFocused] = useState(false);
@@ -37,40 +36,17 @@ export default function PaymentCollection({
 	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
 
-	console.log(`[PaymentCollection] render — orderId=${orderId} totalAmount=${totalAmount} paymentStatus=${paymentStatus} isCollecting=${isCollecting} isFocused=${isFocused} hasStarted=${hasStartedPaymentRef.current} hasOnComplete=${!!onComplete}`);
-
 	useEffect(() => {
-		console.log(`[PaymentCollection] navEffect fired — paymentStatus=${paymentStatus} isCollecting=${isCollecting} hasStarted=${hasStartedPaymentRef.current}`);
-
-		if (!hasStartedPaymentRef.current) {
-			console.log(`[PaymentCollection] navEffect — SKIPPED (hasStarted=false)`);
-			return;
-		}
-		if (isCollecting) {
-			console.log(`[PaymentCollection] navEffect — SKIPPED (isCollecting=true)`);
-			return;
-		}
-
-		if (paymentStatus === "succeeded") {
-			console.log(`[PaymentCollection] navEffect — status=succeeded`);
-			if (onComplete) {
-				onComplete();
-			} else {
-				router.replace("/payment/success");
-			}
-		} else if (paymentStatus === "failed" || paymentStatus === "requiresAction") {
-			console.log(`[PaymentCollection] navEffect — status=${paymentStatus}, navigating to failure`);
-			router.replace(
-				orderId ? `/payment/failure?orderId=${orderId}` : "/payment/failure",
-			);
-		}
-	}, [paymentStatus, isCollecting, onComplete, orderId, router, lastPaymentFailure]);
+		if (!hasStartedPaymentRef.current || isCollecting) return;
+		if (paymentStatus === "succeeded") onComplete();
+		// Anything that is not a success once collection has stopped is a failure the
+		// operator has to act on — an unhandled status would otherwise freeze here.
+		else if (paymentStatus != null) onFailure();
+	}, [paymentStatus, isCollecting, onComplete, onFailure]);
 
 	useFocusEffect(
 		useCallback(() => {
 			const storeState = StripeStore.getState();
-			console.log(`[PaymentCollection] useFocusEffect FOCUS — orderId=${orderId}`);
-
 			setIsFocused(true);
 			hasStartedPaymentRef.current = false;
 
@@ -87,18 +63,17 @@ export default function PaymentCollection({
 	);
 
 	useEffect(() => {
-		console.log(`[PaymentCollection] collectEffect fired — isFocused=${isFocused} terminal=${!!terminal} simulated=${simulated} simulatedCard=${simulatedCard} hasStarted=${hasStartedPaymentRef.current}`);
-
 		if (!isFocused || !terminal || !clientSecret) return;
 		if (simulated && !simulatedCard) return;
 		if (hasStartedPaymentRef.current) return;
 
-		console.log(`[PaymentCollection] collectEffect — STARTING collectPaymentForOrder orderId=${orderId}`);
 		hasStartedPaymentRef.current = true;
 		StripeStore.getState().collectPaymentForOrder(terminal, orderId, tipCents, clientSecret);
 
 		if (simulated) setSimulatedCard(undefined);
 	}, [isFocused, terminal, simulated, simulatedCard, orderId, tipCents, clientSecret]);
+
+	const isProcessing = paymentStatus === "processing" && hasStartedPaymentRef.current;
 
 	return (
 		<View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 64 }}>
@@ -111,7 +86,7 @@ export default function PaymentCollection({
 					${(totalAmount / 100).toFixed(2)}
 				</Text>
 				<Text className="text-3xl text-white text-center opacity-75">
-					Swipe, tap, or insert
+					{isProcessing ? "Processing — do not remove card" : "Swipe, tap, or insert"}
 				</Text>
 			</View>
 
@@ -120,7 +95,6 @@ export default function PaymentCollection({
 					<Pressable
 						className="p-4 bg-green-400 rounded-[15px]"
 						onPress={async () => {
-							console.log(`[PaymentCollection] Simulate Success pressed`);
 							await simulatePayment("success", terminal!);
 						}}
 					>
@@ -129,7 +103,6 @@ export default function PaymentCollection({
 					<Pressable
 						className="p-4 bg-red-400 rounded-[15px]"
 						onPress={async () => {
-							console.log(`[PaymentCollection] Simulate Fail pressed`);
 							await simulatePayment("fail", terminal!);
 						}}
 					>

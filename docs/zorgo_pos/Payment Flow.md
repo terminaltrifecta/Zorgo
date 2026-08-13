@@ -6,9 +6,6 @@
 flowchart TD
     START(["Paying for Order"])
 
-    UNPAID["Order Unpaid\nFull balance due"]
-    PARTIAL["Order Partially Paid\nRemaining balance due"]
-
     MAIN["Payment Options\nBalance · Pay with Card · Pay with Cash · Split Payment · Print Bill · Skip"]
 
     TIP["Tip Selection\nPick a tip for this card charge"]
@@ -19,50 +16,67 @@ flowchart TD
 
     PAY_TYPE["Pick Payment Type\nSame as Payment Options — Split button is hidden"]
 
-    CASH["Cash Tender\nEnter the bills the customer hands over"]
+    CASH["Cash Tender\nEnter the cash the customer hands over"]
 
-    CHANGE["Change Due\nShow change owed to customer"]
-
-    DONE{Fully paid?}
+    OUTCOME["Outcome\nPaid in full · Change due · Balance remaining · Declined"]
 
     HOME(["Home / Menu"])
 
-    START --> UNPAID & PARTIAL
-    UNPAID & PARTIAL --> MAIN
+    START --> MAIN
 
     MAIN -- "Pay with Card" --> TIP
     TIP -- "Continue" --> COLLECT
     COLLECT -- "Cancelled" --> MAIN
-    COLLECT -- "Success" --> DONE
+    COLLECT --> OUTCOME
 
     MAIN -- "Pay with Cash" --> CASH
-    CASH -- "Exact or underpaid" --> DONE
-    CASH -- "Overpaid" --> CHANGE
-    CHANGE -- "Done" --> DONE
+    CASH --> OUTCOME
 
     MAIN -- "Split Payment" --> SPLIT
     SPLIT -- "Confirm amount" --> PAY_TYPE
     PAY_TYPE -- "Pay with Card" --> TIP
     PAY_TYPE -- "Pay with Cash" --> CASH
 
-    DONE -- "Yes" --> HOME
-    DONE -- "No — balance remains" --> MAIN
+    OUTCOME -- "Paid in full" --> HOME
+    OUTCOME -- "Balance remaining / change taken" --> MAIN
+    OUTCOME -- "Declined: retry card" --> TIP
+    OUTCOME -- "Declined: take cash" --> CASH
+    OUTCOME -- "Declined: other options" --> MAIN
 ```
 
 ---
 
+## Who owns the balance
+
+The server does. Every payment mutation returns `{ orderTotal, amountAlreadyPaid, remainingBalance, isFullyPaid }`, and the client renders those numbers rather than deriving its own. `getAmountAlreadyPaid` in `packages/zorgo/universal/utils/priceUtils.ts` is the single definition of "paid" — used by the POS, both payment routes, and the webhook. **Tips are excluded**: a tip is money for the server, not payment toward the food.
+
+Before an order exists the client falls back to a local estimate from `CartStore` so the first render is instant; the server's number wins as soon as it arrives.
+
+## Partial payments
+
+A partial payment is not a special case. Anything that leaves `remainingBalance > 0` — a declined split leg, a short cash tender, a deliberate half payment — lands on the same outcome screen showing the balance, and returns to the main options to collect the rest.
+
+Cash applies only what was physically handed over (`tenderedCents` caps the applied amount), so a short tender leaves a real balance instead of silently marking the order paid and inflating the drawer count.
+
 ## Files
 
-The entire flow lives inside `apps/zorgo_pos/app/payment/`. The controller (`index.tsx`) owns all state and data — the components below are purely presentational.
+The flow lives in `apps/zorgo_pos/app/payment/`. `index.tsx` renders the current step; `hooks/usePaymentFlow.ts` owns the transitions and server calls.
 
-| File | Role | Props |
-|------|------|-------|
-| `index.tsx` | State machine + data fetching. Renders the right screen based on current state. | *(URL param)* `orderId` |
-| `_components/PaymentOptionButtons.tsx` | Payment options on the main screen. Omit `onSplit` to hide the Split Payment button. | `onCash` · `onCard` · `onSplit?` · `onPayLater` · `onPrintBill` |
-| `_components/SplitAmountPicker.tsx` | How much of the bill is this person paying? Extensible for future split options. | `remaining: number` · `onConfirm: (amount) => void` |
-| `_components/AmountPicker.tsx` | Cash tender. How much cash is the customer handing over? Shows bill denomination presets. | `total: number` · `onConfirm: (amount) => void` |
-| `_components/TipSelection.tsx` | Tip picker for card charges. Writes selected tip to CartStore. | `subtotal: number` |
-| `_components/CollectingPayment.tsx` | Stripe terminal UI. | `clientSecret` · `amount` · `onSuccess` · `onCancel` |
-| `_components/ChangeDue.tsx` | Shows change owed after a cash overpayment. | `cashGiven: number` · `total: number` · `onDone: () => void` |
+| File | Role |
+|------|------|
+| `index.tsx` | Renders the screen for the current step |
+| `hooks/usePaymentFlow.ts` | Transitions, server calls, balance reconciliation |
+| `store.ts` | Current step + server balance. Lives outside the screen so the customer display can read it |
+| `_components/PaymentOptionButtons.tsx` | Payment options. Omit `onSplit` to hide the Split Payment button |
+| `_components/AmountPicker.tsx` | Cash tender and split amount. `max` caps the entry (split only — cash must allow overpayment) |
+| `_components/TipSelection.tsx` | Tip picker for card charges. Percentages are of the leg being charged, not the whole balance |
+| `_components/CollectingPayment.tsx` | Stripe terminal UI |
+| `_components/PaymentOutcome.tsx` | All four results. Decline recovery is derived from the failure's `phase` |
 
-**Removed:** `Complete.tsx` — on full payment, `index.tsx` navigates directly to Home.
+## Customer display
+
+`components/CustomerDisplay/Viewport.tsx` mounts in the root layout and reads `payment/store.ts` for the current step and balance. It shows split progress, change due, and approval on both cash and card.
+
+## Idempotency
+
+Cash charges post a client-generated `idempotencyKey` as `charge_id`, backed by a partial unique index. The client retries on network failure; a retry of an applied tender returns the original charge instead of settling a second one.

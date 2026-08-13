@@ -13,6 +13,7 @@ import { OrderItem } from "@zorgo/universal/interfaces";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import { useCartTotals } from "@zorgo/universal/store/CartStore";
+import usePaymentViewStore, { type PaymentStep } from "../../payment/store";
 
 enum State {
     UNITIIALIZED,
@@ -22,6 +23,11 @@ enum State {
     PAYMENT_COLLECTING,
     PAYMENT_COMPLETE,
     PAYMENT_FAIL
+}
+
+function paymentState(flow: PaymentStep): State {
+    if (flow.step !== "outcome") return State.PAYMENT_START;
+    return flow.outcome.kind === "declined" ? State.PAYMENT_FAIL : State.PAYMENT_COMPLETE;
 }
 
 function useDisplayBranding() {
@@ -59,19 +65,15 @@ function useCustomerDisplay() {
 
     let activePage: State = State.UNITIIALIZED;
     const currentPage = usePathname();
+    const flow = usePaymentViewStore((s) => s.flow);
+    const balance = usePaymentViewStore((s) => s.balance);
 
     switch (currentPage) {
         case "/menu":
             activePage = State.MENU;
             break;
         case "/payment":
-            activePage = State.PAYMENT_START;
-            break;
-        case "/payment/success":
-            activePage = State.PAYMENT_COMPLETE;
-            break;
-        case "/payment/failure":
-            activePage = State.PAYMENT_FAIL;
+            activePage = paymentState(flow);
             break;
         default:
             activePage = State.IDLE;
@@ -80,6 +82,8 @@ function useCustomerDisplay() {
 
     return {
         state: activePage,
+        flow,
+        balance,
         order,
         franchiseId,
         locationName,
@@ -103,7 +107,7 @@ export function Viewport() {
                 {state === State.MENU && <MenuView />}
                 {state === State.PAYMENT_START && <PaymentView />}
                 {state === State.PAYMENT_COMPLETE && <ReceiptView />}
-                {state === State.PAYMENT_FAIL && <CreateCustomerView />}
+                {state === State.PAYMENT_FAIL && <PaymentFailedView />}
             </View>
         </View>
     )
@@ -374,8 +378,9 @@ const MenuView = React.memo(function MenuView() {
 });
 
 const PaymentView = React.memo(function PaymentView() {
-    const { total } = useCustomerDisplay();
-    const { primaryColor } = useDisplayBranding();
+    const { total, balance, flow } = useCustomerDisplay();
+    const amountDue = balance?.remaining ?? total;
+    const paid = balance?.paid ?? 0;
 
     return (
         <View className="flex-1 justify-center px-12">
@@ -386,13 +391,19 @@ const PaymentView = React.memo(function PaymentView() {
                 <Text
                     className="text-8xl font-bold text-center mt-4 text-white"
                 >
-                    {formatPrice(total)}
+                    {formatPrice(amountDue)}
                 </Text>
+                {paid > 0 && (
+                    <Text className="text-2xl text-neutral-400 text-center mt-3">
+                        {formatPrice(paid)} of {formatPrice(balance!.total)} paid
+                    </Text>
+                )}
                 <View className="mt-8 pt-8 border-t border-neutral-800">
                     <Text className="text-3xl text-white text-center">
-                        Tap, insert, or swipe
+                        {flow.step === "cash_tender"
+                            ? "Please pay your cashier"
+                            : "Tap, insert, or swipe"}
                     </Text>
-
                 </View>
             </View>
         </View>
@@ -400,31 +411,45 @@ const PaymentView = React.memo(function PaymentView() {
 });
 
 const ReceiptView = React.memo(function ReceiptView() {
-    const { total, order } = useCustomerDisplay();
+    const { total, order, balance, flow } = useCustomerDisplay();
     const firstName = order.customer?.first_name?.trim();
+    const outcome = flow.step === "outcome" ? flow.outcome : null;
+
+    const heading =
+        outcome?.kind === "change_due"
+            ? "Change Due"
+            : outcome?.kind === "balance_due"
+                ? "Balance Remaining"
+                : "Payment Approved";
+    const amount =
+        outcome?.kind === "change_due"
+            ? outcome.change
+            : outcome?.kind === "balance_due"
+                ? (balance?.remaining ?? 0)
+                : (balance?.paid ?? total);
 
     return (
         <View className="flex-1 justify-center px-12">
             <View className="w-full rounded-3xl border border-neutral-800 bg-neutral-950 px-12 py-10 items-center">
-                <View className="w-28 h-28 rounded-full bg-green-500/20 border border-green-500 items-center justify-center">
-                    <Text className="text-6xl font-bold text-green-400">✓</Text>
-                </View>
+                {outcome?.kind === "paid" && (
+                    <View className="w-28 h-28 rounded-full bg-green-500/20 border border-green-500 items-center justify-center">
+                        <Text className="text-6xl font-bold text-green-400">✓</Text>
+                    </View>
+                )}
                 <Text className="text-6xl font-bold text-white text-center mt-6">
-                    Payment Approved
+                    {heading}
                 </Text>
-                {firstName ? (
+                {outcome?.kind === "paid" && (
                     <Text className="text-3xl text-neutral-300 text-center mt-3">
-                        Thank you, {firstName}.
-                    </Text>
-                ) : (
-                    <Text className="text-3xl text-neutral-300 text-center mt-3">
-                        Thank you for your order.
+                        {firstName ? `Thank you, ${firstName}.` : "Thank you for your order."}
                     </Text>
                 )}
                 <View className="w-full mt-8 pt-8 border-t border-neutral-800">
-                    <Text className="text-2xl text-neutral-400 text-center">Total Paid</Text>
+                    <Text className="text-2xl text-neutral-400 text-center">
+                        {outcome?.kind === "paid" ? "Total Paid" : "Amount"}
+                    </Text>
                     <Text className="text-6xl font-bold text-white text-center mt-2">
-                        {formatPrice(total)}
+                        {formatPrice(amount)}
                     </Text>
                     <Text className="text-xl text-neutral-500 text-center mt-4">
                         Receipt available from your cashier
@@ -435,8 +460,8 @@ const ReceiptView = React.memo(function ReceiptView() {
     );
 });
 
-const CreateCustomerView = React.memo(function CreateCustomerView() {
-    const { total } = useCustomerDisplay();
+const PaymentFailedView = React.memo(function PaymentFailedView() {
+    const { total, balance } = useCustomerDisplay();
 
     return (
         <View className="flex-1 items-center justify-center gap-6 px-12">
@@ -449,7 +474,7 @@ const CreateCustomerView = React.memo(function CreateCustomerView() {
             <View className="flex-row items-center gap-4 mt-6">
                 <Text className="text-2xl text-neutral-400">Total due</Text>
                 <Text className="text-3xl font-semibold text-white">
-                    {formatPrice(total)}
+                    {formatPrice(balance?.remaining ?? total)}
                 </Text>
             </View>
         </View>

@@ -4,9 +4,11 @@ import { log } from "../server";
 import {
 	getStripeAccountIdForLocation,
 	updateOrderStatusRefund,
-	getSettledCharges,
-	getAmountAlreadyPaid,
 } from "../../lib/utils";
+import {
+	getAmountAlreadyPaid,
+	getSuccessfulCharges,
+} from "@zorgo/universal/utils/priceUtils";
 import { fetchOrder } from "../../lib/orders";
 import { refundChargeWithAmount, refundOrder } from "../../lib/refunds";
 import { retractOrder } from "@zorgo/backend/integrations/outbound";
@@ -28,9 +30,8 @@ app.post("/", async (c) => {
 			return c.json({ error: "Unauthorized to refund this order" }, 403);
 		}
 
-		const charges = order.charges ?? [];
-		const settledCharges = getSettledCharges({ charges } as any);
-		const amountPaid = getAmountAlreadyPaid(settledCharges);
+		const settledCharges = getSuccessfulCharges(order.charges ?? []);
+		const amountPaid = getAmountAlreadyPaid(order.charges ?? []);
 		const amountDue = Number(order.total ?? 0);
 
 		if (amountPaid <= amountDue) return c.json({ error: "Order is not overpaid." }, 400);

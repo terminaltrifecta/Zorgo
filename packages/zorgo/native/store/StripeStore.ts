@@ -7,7 +7,6 @@ import {
 	type StripeError,
 } from "@stripe/stripe-terminal-react-native";
 import { Platform } from "react-native";
-import { router } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { TerminalInstance } from "../utils";
 import LocationStore from "../../universal/store/LocationStore";
@@ -92,7 +91,7 @@ async function runRecovery() {
 	if (!useStripeStore.getState().connectedReader) scheduleRecovery();
 }
 
-type PaymentFailurePhase =
+export type PaymentFailurePhase =
 	| "create_payment_intent"
 	| "retrieve_payment_intent"
 	| "collect_payment_method"
@@ -505,9 +504,10 @@ const useStripeStore = create<StripeStore>()(
 
 					set({ paymentStatus: "processing" });
 
+					// Cancelling surfaces as a CANCELED error below, which returns the flow
+					// to its own outcome screen rather than navigating away mid-payment.
 					const timeout = setTimeout(() => {
 						void terminal.cancelCollectPaymentMethod();
-						router.push("/");
 					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({ paymentIntent });

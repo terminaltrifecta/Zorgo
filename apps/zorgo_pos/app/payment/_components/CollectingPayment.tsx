@@ -7,12 +7,14 @@ export default function CollectingPayment({
 	totalWithTip,
 	tipCents,
 	onSuccess,
+	onFailure,
 }: {
 	cardClientSecret: string | null;
 	orderId: number;
 	totalWithTip: number;
 	tipCents: number;
 	onSuccess: () => void;
+	onFailure: () => void;
 }) {
 	if (!cardClientSecret) {
 		return (
@@ -31,6 +33,7 @@ export default function CollectingPayment({
 			tipCents={tipCents}
 			clientSecret={cardClientSecret}
 			onComplete={onSuccess}
+			onFailure={onFailure}
 		/>
 	);
 }

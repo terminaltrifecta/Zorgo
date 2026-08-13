@@ -5,14 +5,16 @@ import {
 	createCharge,
 	createPaymentIntent,
 	createSetupIntentForCatering,
-	getAmountAlreadyPaid,
 	getChargeAmount,
-	getRemainingBalance,
 	allocateChargeLegs,
-	getSettledCharges,
+	getRemainingBalance,
 	getStripeAccountIdForLocation,
 	updateCharge,
 } from "../../lib/utils";
+import {
+	getAmountAlreadyPaid,
+	getSuccessfulCharges,
+} from "@zorgo/universal/utils/priceUtils";
 import { fetchOrder } from "../../lib/orders";
 import type { AppEnv } from "../middleware/auth";
 
@@ -25,9 +27,9 @@ app.post("/", async (c) => {
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
 
-	const settledCharges = getSettledCharges(order);
-	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
-	const remainingBalance = getRemainingBalance(order, amountAlreadyPaid);
+	const settledCharges = getSuccessfulCharges(order.charges ?? []);
+	const amountAlreadyPaid = getAmountAlreadyPaid(order.charges ?? []);
+	const remainingBalance = getRemainingBalance(order);
 	if (remainingBalance <= 0) return c.json({ error: "Order is already paid in full." }, 400);
 
 	const sanitizedTip = tipAmount ? Math.floor(tipAmount) : 0;
@@ -90,6 +92,8 @@ app.post("/", async (c) => {
 			service_fee: chargeFee,
 			discount: order.discount ?? 0,
 		},
+		orderTotal: Number(order.total ?? 0),
+		amountAlreadyPaid,
 		remainingBalance: remainingBalance - chargeAmount,
 		isFullyPaid: order.is_catering
 			? false

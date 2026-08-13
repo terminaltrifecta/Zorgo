@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Alert } from "react-native";
 import { useRouter } from "expo-router";
 import type { Order, Charge } from "@zorgo/universal";
@@ -10,24 +10,13 @@ import useCashStore from "@zorgo/native/store/CashStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
 import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
-import { openRegister, printCustomerBill } from "@zorgo/native/store/PrinterStore";
-import { calculateCharges } from "@zorgo/universal/utils/priceUtils";
+import { openRegister, printCustomerBill, printCustomerReceipt } from "@zorgo/native/store/PrinterStore";
+import { calculateCharges, getAmountAlreadyPaid } from "@zorgo/universal/utils/priceUtils";
 import { withRetry } from "@zorgo/universal/utils/misc";
 import { apiFetch } from "@zorgo/universal/utils/api";
+import usePaymentViewStore from "../payment/store";
 
-export type PaymentStep =
-	| { step: "main" }
-	| { step: "split_amount" }
-	| { step: "pick_payment_type"; splitAmount: number }
-	| { step: "tip"; splitAmount?: number }
-	| { step: "cash_tender"; splitAmount?: number }
-	| {
-		step: "collecting";
-		clientSecret: string;
-		displayAmount: number;
-		tipCents: number;
-	}
-	| { step: "change_due"; cashGiven: number; chargedAmount: number };
+export type { PaymentStep } from "../payment/store";
 
 export function usePaymentFlow(initialOrderId: number | null) {
 	const router = useRouter();
@@ -35,6 +24,11 @@ export function usePaymentFlow(initialOrderId: number | null) {
 	const selectedTip = useCartStore((state) => state.selectedTip) ?? 0;
 	const cartOrder = useCartStore((state) => state.workingOrder);
 	const selectedPromotion = useCartStore((state) => state.selectedPromotion);
+
+	const flow = usePaymentViewStore((s) => s.flow);
+	const balance = usePaymentViewStore((s) => s.balance);
+	const setFlow = usePaymentViewStore((s) => s.setFlow);
+	const setBalance = usePaymentViewStore((s) => s.setBalance);
 
 	const afterOrderDestination = useDeviceSettingsStore(
 		(s) => (s.settings as PosDeviceSettings | null)?.afterOrderDestination,
@@ -48,10 +42,7 @@ export function usePaymentFlow(initialOrderId: number | null) {
 	);
 	const [fetchedOrder, setFetchedOrder] = useState<Order | undefined>();
 	const [orderCreationError, setOrderCreationError] = useState(false);
-	const [flow, setFlow] = useState<PaymentStep>({ step: "main" });
-	const [stillOwed, setStillOwed] = useState(0);
 	const [tipLoading, setTipLoading] = useState(false);
-	const pendingCardRemainingBalanceRef = useRef<number>(0);
 
 	const canPay = orderId !== null;
 
@@ -76,8 +67,6 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		total:       order?.total       ?? localCharge.total,
 	};
 
-	// Create a staging order on mount — skipped if we already have an ID from a
-	// previous navigation (idempotent) or from an edit flow (initialOrderId).
 	useEffect(() => {
 		if (orderId !== null) return;
 		useOrderStore.getState().createPosOrder()
@@ -85,21 +74,11 @@ export function usePaymentFlow(initialOrderId: number | null) {
 			.catch(() => setOrderCreationError(true));
 	}, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-	// Hydrate order from store / background fetch once orderId is known
 	useEffect(() => {
 		if (!orderId) return;
 		let cancelled = false;
 		setFetchedOrder(undefined);
 
-		// Unblock immediately if the store already has server-calculated totals
-		const storeOrder = useOrderStore
-			.getState()
-			.orders.find((o) => o.order_id === orderId);
-		if (storeOrder?.total == null) {
-			// will be set by buildOrderObjects below
-		}
-
-		// Always reconcile in the background to get charges and full nested data
 		useOrderStore
 			.getState()
 			.buildOrderObjects([orderId])
@@ -115,18 +94,12 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		};
 	}, [orderId]);
 
-	const amountPaidTowardOrder = useMemo(
-		() =>
-			(order?.charges ?? [])
-				.filter((c) => c.charge_status === 1)
-				.reduce((sum, c) => sum + ((c.total ?? 0) - (c.tip ?? 0)), 0),
-		[order],
-	);
-
+	// Server balance wins once it exists; the local estimate keeps the first render
+	// instant while the order is still being created.
+	const amountPaidTowardOrder =
+		balance?.paid ?? getAmountAlreadyPaid(order?.charges ?? []);
 	const remaining =
-		stillOwed > 0
-			? stillOwed
-			: Math.max(0, charge.total - amountPaidTowardOrder);
+		balance?.remaining ?? Math.max(0, charge.total - amountPaidTowardOrder);
 
 	// ── Internal helpers ─────────────────────────────────────────────────────
 
@@ -141,8 +114,13 @@ export function usePaymentFlow(initialOrderId: number | null) {
 	};
 
 	const navigateHome = () => {
+		usePaymentViewStore.getState().reset();
 		useCartStore.getState().resetOrder();
 		router.replace(afterOrderDestination === "menu" ? "/menu" : "/");
+	};
+
+	const settle = (paid: number, remainingAfter: number) => {
+		setBalance({ total: charge.total, paid, remaining: remainingAfter });
 	};
 
 	// ── Transitions ──────────────────────────────────────────────────────────
@@ -188,9 +166,14 @@ export function usePaymentFlow(initialOrderId: number | null) {
 				);
 			if (!clientSecret)
 				throw new Error("No payment intent returned from server.");
-			pendingCardRemainingBalanceRef.current = remainingBalance ?? 0;
 			const displayAmount = chargeTotal ?? chargeAmount + tipCents;
-			setFlow({ step: "collecting", clientSecret, displayAmount, tipCents });
+			setFlow({
+				step: "collecting",
+				clientSecret,
+				displayAmount,
+				tipCents,
+				remainingAfter: remainingBalance ?? 0,
+			});
 		} catch (err) {
 			const message =
 				err instanceof Error ? err.message : "Could not start card payment.";
@@ -204,40 +187,43 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		if (!orderId) return;
 		const splitAmount =
 			flow.step === "cash_tender" ? flow.splitAmount : undefined;
-		const chargeAmount = Math.min(splitAmount ?? remaining, remaining);
-		const newRemaining = remaining - chargeAmount;
+		const requested = Math.min(splitAmount ?? remaining, remaining);
+		// A short tender applies only what was handed over; the rest stays owed.
+		const applied = Math.min(requested, cashGiven);
+		const change = Math.max(0, cashGiven - applied);
+		const remainingAfter = remaining - applied;
 
-		// Transition immediately — open register and move to next screen without
-		// waiting for the network. The API call runs in the background.
+		// Transition immediately — open register and move on without waiting for the
+		// network. The API call runs in the background.
 		openRegister();
-		if (cashGiven > chargeAmount) {
-			setFlow({ step: "change_due", cashGiven, chargedAmount: chargeAmount });
-		} else if (newRemaining > 0) {
-			setStillOwed(newRemaining);
-			setFlow({ step: "main" });
-		} else {
-			navigateHome();
-		}
+		settle(amountPaidTowardOrder + applied, remainingAfter);
+		setFlow({
+			step: "outcome",
+			outcome:
+				change > 0
+					? { kind: "change_due", change }
+					: remainingAfter > 0
+						? { kind: "balance_due" }
+						: { kind: "paid" },
+		});
 
-		// Capture orderId before potential unmount (navigateHome replaces the screen)
 		const capturedOrderId = orderId;
+		const idempotencyKey = `cash_${capturedOrderId}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 		void withRetry(async () => {
 			const res = await apiFetch(`/cash-charge`, {
 				method: "POST",
 				body: JSON.stringify({
 					orderId: capturedOrderId,
-					amount: chargeAmount,
+					amount: requested,
+					tenderedCents: cashGiven,
 					sessionId: useCashStore.getState().activeSessionId,
+					idempotencyKey,
 				}),
 			});
 			const data = await res.json();
 			if (!res.ok) throw new Error(data.error ?? `Failed to charge cash: ${res.statusText}`);
-			useCashStore.getState().appendCharge(data.charge as Charge);
-			if (newRemaining > 0) {
-				const serverRemaining: number = data.remainingBalance ?? 0;
-				if (serverRemaining !== newRemaining) setStillOwed(serverRemaining);
-				void refreshOrder();
-			}
+			if (data.charge) useCashStore.getState().appendCharge(data.charge as Charge);
+			settle(data.amountAlreadyPaid, data.remainingBalance);
 		}).catch((err) => {
 			console.error("Cash charge failed after retries:", err);
 			Alert.alert(
@@ -248,25 +234,53 @@ export function usePaymentFlow(initialOrderId: number | null) {
 	};
 
 	const onCardSuccess = () => {
-		const rem = pendingCardRemainingBalanceRef.current;
-		pendingCardRemainingBalanceRef.current = 0;
+		const remainingAfter =
+			flow.step === "collecting" ? flow.remainingAfter : 0;
 		useCartStore.getState().setTip(0);
-		if (rem > 0) {
-			setStillOwed(rem);
-			setFlow({ step: "main" });
-			void refreshOrder();
-		} else {
-			navigateHome();
-		}
+		settle(charge.total - remainingAfter, remainingAfter);
+		setFlow({
+			step: "outcome",
+			outcome: remainingAfter > 0 ? { kind: "balance_due" } : { kind: "paid" },
+		});
+		void refreshOrder();
 	};
 
-	const onChangeDueDone = () => {
-		if (stillOwed > 0) {
-			setFlow({ step: "main" });
-			void refreshOrder();
-		} else {
-			navigateHome();
-		}
+	const onCardFailure = () => {
+		useCartStore.getState().setTip(0);
+		setFlow({
+			step: "outcome",
+			outcome: {
+				kind: "declined",
+				failure: StripeStore.getState().lastPaymentFailure,
+			},
+		});
+	};
+
+	// ── Outcome actions ──────────────────────────────────────────────────────
+
+	const outcomeDone = () => {
+		if (remaining > 0) setFlow({ step: "main" });
+		else navigateHome();
+	};
+
+	const retryCard = () => {
+		StripeStore.getState().clearPaymentFailure();
+		setFlow({ step: "tip" });
+	};
+
+	const switchToCash = () => {
+		StripeStore.getState().clearPaymentFailure();
+		useCartStore.getState().setTip(0);
+		setFlow({ step: "cash_tender" });
+	};
+
+	const backToOptions = () => {
+		StripeStore.getState().clearPaymentFailure();
+		setFlow({ step: "main" });
+	};
+
+	const printReceipt = () => {
+		if (order) printCustomerReceipt(order);
 	};
 
 	const cancel = () => {
@@ -276,6 +290,7 @@ export function usePaymentFlow(initialOrderId: number | null) {
 				const { STAGING } = ORDER_STORE_CONSTANTS.ORDER_STATUS;
 				const currentStatus = order?.order_status;
 				if (currentStatus === undefined || currentStatus === STAGING) {
+					usePaymentViewStore.getState().reset();
 					router.back();
 				} else if (amountPaidTowardOrder === 0) {
 					openConfirmationModal({
@@ -305,16 +320,9 @@ export function usePaymentFlow(initialOrderId: number | null) {
 				break;
 			}
 			case "collecting":
-				pendingCardRemainingBalanceRef.current = 0;
 				setFlow({ step: "main" });
 				break;
 			case "tip":
-				setFlow(
-					flow.splitAmount !== undefined
-						? { step: "pick_payment_type", splitAmount: flow.splitAmount }
-						: { step: "main" },
-				);
-				break;
 			case "cash_tender":
 				setFlow(
 					flow.splitAmount !== undefined
@@ -332,6 +340,7 @@ export function usePaymentFlow(initialOrderId: number | null) {
 
 	const payLater = () => {
 		const capturedOrderId = orderId;
+		usePaymentViewStore.getState().reset();
 		useCartStore.getState().resetOrder();
 		router.replace("/");
 
@@ -376,7 +385,12 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		confirmCashTender,
 		confirmTip,
 		onCardSuccess,
-		onChangeDueDone,
+		onCardFailure,
+		outcomeDone,
+		retryCard,
+		switchToCash,
+		backToOptions,
+		printReceipt,
 		cancel,
 		payLater,
 		printBill,

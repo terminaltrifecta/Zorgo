@@ -11,7 +11,7 @@ import TipSelection from "./_components/TipSelection";
 import PaymentOptionButtons from "./_components/PaymentOptionButtons";
 import AmountPicker, { getCashPresets, getSplitPresets } from "./_components/AmountPicker";
 import CollectingPayment from "./_components/CollectingPayment";
-import ChangeDue from "./_components/ChangeDue";
+import PaymentOutcome from "./_components/PaymentOutcome";
 import PaymentMainLayout from "./_components/PaymentMainLayout";
 import PaymentFooter from "./_components/PaymentFooter";
 
@@ -117,7 +117,7 @@ export default function Payment() {
 							<Text className="text-white/60 text-xl text-center">
 								Choose a tip amount.
 							</Text>
-							<TipSelection subtotal={pf.remaining} />
+							<TipSelection subtotal={chargeBase} />
 						</View>
 						<PaymentFooter
 							onPress={() => void pf.confirmTip()}
@@ -169,16 +169,21 @@ export default function Payment() {
 						totalWithTip={pf.flow.displayAmount}
 						tipCents={pf.flow.tipCents}
 						onSuccess={pf.onCardSuccess}
+						onFailure={pf.onCardFailure}
 					/>
 				</PaymentMainLayout>
 			);
 
-		case "change_due":
+		case "outcome":
 			return (
-				<ChangeDue
-					cashGiven={pf.flow.cashGiven}
-					chargedAmount={pf.flow.chargedAmount}
-					onDone={pf.onChangeDueDone}
+				<PaymentOutcome
+					outcome={pf.flow.outcome}
+					remaining={pf.remaining}
+					onDone={pf.outcomeDone}
+					onRetryCard={pf.retryCard}
+					onSwitchToCash={pf.switchToCash}
+					onBackToOptions={pf.backToOptions}
+					onPrintReceipt={pf.printReceipt}
 				/>
 			);
 

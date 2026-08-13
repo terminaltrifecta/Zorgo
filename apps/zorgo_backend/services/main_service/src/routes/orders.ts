@@ -23,11 +23,13 @@ import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
 import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import {
 	calculateOrderTotal,
-	getAmountAlreadyPaid,
-	getSettledCharges,
 	getStripeAccountIdForLocation,
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
+import {
+	getAmountAlreadyPaid,
+	getSuccessfulCharges,
+} from "@zorgo/universal/utils/priceUtils";
 import { processCardRefund } from "../../lib/refunds";
 import { chargeCateringOrder } from "../../lib/cateringCharge";
 import { log, event as backendEvent } from "../server";
@@ -322,8 +324,8 @@ app.post("/:orderId/modify", async (c) => {
 	}
 
 	const customerId = await fetchCustomer(normalizedOrder.customer.phone);
-	const settledCharges = getSettledCharges(existingOrder);
-	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
+	const settledCharges = getSuccessfulCharges(existingOrder.charges ?? []);
+	const amountAlreadyPaid = getAmountAlreadyPaid(existingOrder.charges ?? []);
 	const nextOrderStatus =
 		computedTotals.total > amountAlreadyPaid && amountAlreadyPaid > 0
 			? 7
@@ -419,7 +421,7 @@ app.post("/:orderId/void", async (c) => {
 	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED)
 		return c.json({ error: "Order is already cancelled" }, 400);
 
-	const settledCharges = getSettledCharges(existingOrder);
+	const settledCharges = getSuccessfulCharges(existingOrder.charges ?? []);
 	if (settledCharges.length > 0) {
 		return c.json({ error: "Cannot void an order with settled payments. Issue a refund first." }, 400);
 	}

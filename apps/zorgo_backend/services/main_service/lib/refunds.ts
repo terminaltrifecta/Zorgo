@@ -1,7 +1,8 @@
 import Stripe from "stripe";
 import { supabase } from "./clients";
 import { fetchOrder } from "./orders";
-import { getStripeAccountIdForLocation, getSettledCharges, updateOrderStatusRefund } from "./utils";
+import { getStripeAccountIdForLocation, updateOrderStatusRefund } from "./utils";
+import { getSuccessfulCharges } from "@zorgo/universal/utils/priceUtils";
 import { Order, Charge } from "@zorgo/universal";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -99,7 +100,7 @@ export async function processCardRefund(
 ): Promise<void> {
 	let remaining = refundAmount;
 	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
-	const refundableCharges = getSettledCharges(order)
+	const refundableCharges = getSuccessfulCharges(order.charges ?? [])
 		.filter((charge) => charge.payment_method !== "cash" && !!charge.charge_id)
 		.sort(
 			(a, b) =>

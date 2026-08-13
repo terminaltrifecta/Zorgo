@@ -23,7 +23,11 @@ import {
 	getCateringBaseItemIds,
 	isCateringOrder,
 } from "@zorgo/universal";
-import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
+import {
+	resolveCartDiscount,
+	getSuccessfulCharges,
+	getAmountAlreadyPaid,
+} from "@zorgo/universal/utils/priceUtils";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -395,11 +399,16 @@ export async function updateChargeStatus(
 	stripeCharge?: Stripe.Charge,
 	status?: number,
 ): Promise<void> {
+	// ponytail: records what Stripe captured, not what we asked for, so a partial
+	// authorization can't mark the order paid. Legs aren't re-allocated on a short capture.
+	const capturedTotal = stripeCharge?.amount;
+
 	const { error: updateError } = await supabase
 		.from("charges")
 		.update({
 			charge_id: stripeCharge?.id,
 			charge_status: status,
+			...(capturedTotal != null ? { total: capturedTotal } : {}),
 		})
 		.eq("id", Number(chargeId));
 
@@ -446,12 +455,7 @@ export async function updateOrderPaymentStatus(
 		const order = await fetchOrder(orderId);
 		if (!order) throw new Error(`Order ${orderId} not found`);
 
-		// Coerce DB/JSON types: PostgREST may return bigint/numeric as strings; strict
-		// `=== 1` would drop every charge and leave amountPaid=0 → false "partially paid".
-		const charges = order.charges ?? [];
-		const amountPaid = charges
-			.filter((charge) => Number(charge.charge_status) === 1)
-			.reduce((sum, charge) => sum + Number(charge.total ?? 0), 0);
+		const amountPaid = getAmountAlreadyPaid(order.charges ?? []);
 		const orderTotal = Number(order.total ?? 0);
 		const isFullyPaid = amountPaid >= orderTotal;
 
@@ -974,19 +978,8 @@ export async function calculateCharges(
 
 // lib/paymentUtils.ts
 
-export function getSettledCharges(order: Order) {
-	return order.charges.filter((c) => Number(c.charge_status) === 1);
-}
-
-export function getAmountAlreadyPaid(settledCharges: Charge[]) {
-	return settledCharges.reduce(
-		(sum, c) => sum + (Number(c.total ?? 0) - Number(c.tip ?? 0)),
-		0,
-	);
-}
-
-export function getRemainingBalance(order: Order, amountAlreadyPaid: number) {
-	return order.total! - amountAlreadyPaid;
+export function getRemainingBalance(order: Order): number {
+	return Number(order.total ?? 0) - getAmountAlreadyPaid(order.charges ?? []);
 }
 
 export function getChargeAmount(
