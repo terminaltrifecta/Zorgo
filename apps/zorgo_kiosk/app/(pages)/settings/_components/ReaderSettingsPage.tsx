@@ -23,8 +23,8 @@ const ReaderSettingsPage = () => {
 	const discoverReaders = useStripeStore((state) => state.discoverReaders);
 	const getStripeConnectedReader = useStripeStore((state) => state.getStripeConnectedReader);
 	const simulated = useStripeStore((state) => state.simulated);
-	const storeState = useStripeStore((state) => state.state);
-	const isLoading = storeState === "initializing" || storeState === "discovering";
+	const isDiscovering = useStripeStore((state) => state.isDiscovering);
+	const isLoading = isDiscovering;
 
 	return (
 		<View className="flex flex-col w-full gap-4">
@@ -47,7 +47,7 @@ const ReaderSettingsPage = () => {
 					disabled={isLoading}
 				>
 					<Text className="text-white text-2xl font-bold">
-						{storeState === "discovering" ? "Discovering..." : "Discover Readers"}
+						{isDiscovering ? "Discovering..." : "Discover Readers"}
 					</Text>
 				</TouchableOpacity>
 
@@ -56,7 +56,7 @@ const ReaderSettingsPage = () => {
 						console.log("log info ============");
 						console.log("connectedReader", connectedReader);
 						console.log("simulated", simulated);
-						console.log("storeState", storeState);
+						console.log("isDiscovering", isDiscovering);
 						console.log("getStripeConnectedReader", await getStripeConnectedReader(terminal));
 						console.log("====================");
 					}}

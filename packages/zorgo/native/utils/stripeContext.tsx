@@ -63,8 +63,6 @@ function StripeInitializer({
 	// OBEDIENT stripe terminal object that follows the rules of hooks + sdk
 	const terminal = useStripeTerminal({
 		// Add callbacks as needed
-		onUpdateDiscoveredReaders:
-			useStripeStore.getState().onUpdateDiscoveredReaders,
 		onDidChangeConnectionStatus:
 			useStripeStore.getState().onChangeConnectionStatus,
 		onDidReportAvailableUpdate(update) {
@@ -82,104 +80,58 @@ function StripeInitializer({
 			useStripeStore.getState().onDidStartInstallingUpdate(update);
 		},
 
-		// disconnect/reconnect callbacks
+		// The SDK's auto-reconnect is off (see connectToReader), so a disconnect is a
+		// disconnect — there is no reconnect sequence to observe.
 		onDidDisconnect: useStripeStore.getState().onDidDisconnect,
-		onDidStartReaderReconnect:
-			useStripeStore.getState().onDidStartReaderReconnect,
-		onDidSucceedReaderReconnect:
-			useStripeStore.getState().onDidSucceedReaderReconnect,
-
-		onDidFailReaderReconnect:
-			useStripeStore.getState().onDidFailReaderReconnect
 	});
 
-	const state = useStripeStore((state) => state.state);
-	const lastEvent = useStripeStore((state) => state.lastEvent);
-
-	async function initializeTerminal(isLocationChange: boolean) {
+	async function initializeTerminal() {
 		if (!terminal) {
 			// try again after half a second
 			await new Promise((resolve) => setTimeout(resolve, 500));
-			initializeTerminal(isLocationChange);
+			initializeTerminal();
 			return;
-		}
-
-		const logLevel = useStripeStore.getState().logLevel;
-		if (logLevel <= 1) {
-			console.log(`[StripeContext] Initializing terminal, locationChange=${isLocationChange}`);
-		}
-
-		// If this is a location change, reset SDK to clear cached credentials/connections
-		if (isLocationChange) {
-			await useStripeStore.getState().resetSDK(terminal);
 		}
 
 		await terminal.initialize();
 		await useStripeStore.getState().initialize(terminal);
 	}
 
+	/*
+	The one place reader state crosses from the SDK into the store, in one direction.
+
+	StripeTerminalProvider already maintains connectedReader/discoveredReaders and updates them
+	on connect, disconnect, reconnect, and — importantly — on initialize(), which returns a
+	reader the native SDK was still holding across a JS restart. Mirroring that is strictly
+	better than asking getConnectedReader(), which lags a USB detach and will report a reader
+	that is physically gone.
+
+	Everything outside React (the recovery loop, posHealthChecks, payment) reads the store, so
+	the store must hold it — but it must never write it, or the two copies can disagree.
+	*/
 	useEffect(() => {
-		const isLocationChange = prevLocationIdRef.current !== null && prevLocationIdRef.current !== locationId;
+		useStripeStore.setState({
+			connectedReader: terminal?.connectedReader ?? null,
+			readers: terminal?.discoveredReaders ?? [],
+		});
+		// discoverReaders() only resolves once the scan is over; discovered readers arrive here.
+		// So this is also where "a reader showed up" becomes actionable.
+		useStripeStore.getState().autoConnect(terminal);
+	}, [terminal?.connectedReader, terminal?.discoveredReaders]);
+
+	useEffect(() => {
+		const isLocationChange =
+			prevLocationIdRef.current !== null && prevLocationIdRef.current !== locationId;
 		prevLocationIdRef.current = locationId;
 
-		// Only initialize once per mount, or on location change
+		// Only initialize once per mount, or on location change. A location change also
+		// remounts the whole provider (key={locationId}), so the SDK starts clean.
 		if (!isInitializedRef.current || isLocationChange) {
 			isInitializedRef.current = true;
-			initializeTerminal(isLocationChange);
+			initializeTerminal();
 		}
+		return () => useStripeStore.getState().cleanup();
 	}, [locationId]);
-
-	// Periodic safety net for any case the store-level recovery loop misses
-	// (for example, the SDK booted with stale state before callbacks were wired).
-	useEffect(() => {
-		const interval = setInterval(async () => {
-			if (!terminal || terminal.getIsInitialized?.() !== true) return;
-
-			await useStripeStore.getState().fixStaleConnections(terminal, "interval-15s");
-
-			const {
-				connectedReader,
-				isConnecting,
-				state: readerState,
-				nextAutomaticDiscoveryAt,
-			} =
-				useStripeStore.getState();
-			if (
-				nextAutomaticDiscoveryAt != null &&
-				Date.now() < nextAutomaticDiscoveryAt
-			) {
-				return;
-			}
-			if (!connectedReader && !isConnecting && readerState !== "discovering") {
-				void useStripeStore
-					.getState()
-					.discoverReaders(terminal, { source: "stripe_context_interval" });
-			}
-		}, 15000);
-
-		return () => clearInterval(interval);
-	}, [terminal]);
-
-	const logLevel = useStripeStore.getState().logLevel;
-
-	// error logging useEffect
-	useEffect(() => {
-		if (logLevel <= 1) {
-			console.log("-------------------------------");
-			console.log("EVENT CALLED: ", lastEvent);
-			console.log("STATE: ", state);
-			console.log("--------------------------------");
-		}
-	}, [state, lastEvent]);
-
-	const paymentStatus = useStripeStore((state) => state.paymentStatus);
-	useEffect(() => {
-		if (logLevel <= 1) {
-			console.log("-------------------------------");
-			console.log("PAYMENT STATUS: ", paymentStatus);
-			console.log("--------------------------------");
-		}
-	}, [paymentStatus]);
 
 	return (
 		<TerminalContext.Provider value={terminal}>

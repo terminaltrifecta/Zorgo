@@ -151,15 +151,46 @@ export default function Footer() {
 
             <hr className="border-t border-zestia-red-500 mx-5 py-[3vh]" />
 
-            <div className="w-full h-[15vh] mx-auto px-5  flex ">
-                <p className="text-[#D91418] text-s  md:text-left  w-fit">
+
+
+            <div className="w-full h-[15vh] mx-auto px-5 text-[#D91418] text-s">
+                <p className="  w-full md:text-center">
                     Copyright &copy; 2026 Zestia. All Rights Reserved.
-                    <br />
-                    Made with &lt;3 by{' '}
-                    <a href="https://zorgotech.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-zestia-red-600">
-                        Zorgo Inc.
-                    </a>{' '}
                 </p>
+
+                <br />
+
+                <div className="flex flex-col md:flex-row">
+
+                    <div className=" flex-1">
+                        Powered with &lt;3 by{' '}
+                        <a
+                            href="https://zorgotech.com"
+                            target="_blank" rel="noopener noreferrer"
+                            className="underline hover:text-zestia-red-600"
+                        >
+                            Zorgo Inc.
+                        </a>
+                    </div>
+
+                    <div className=" flex-1 md:text-end">
+                        Branded and styled by{' '}
+                        <a
+                            href="https://modishcreative.com"
+                            target="_blank" rel="noopener noreferrer"
+                            className="underline hover:text-zestia-red-600"
+                        >
+                            Modish Creative Co.
+                        </a>
+                    </div>
+
+
+
+
+
+                </div>
+
+
             </div>
         </footer>
     )

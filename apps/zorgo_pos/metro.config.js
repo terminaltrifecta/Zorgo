@@ -6,6 +6,7 @@ const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, "../..");
 
 const config = getDefaultConfig(projectRoot);
+config.watchFolders = [workspaceRoot];
 // Block other apps in the monorepo to prevent conflicts
 const otherApps = [
 	"zorgo_kiosk",

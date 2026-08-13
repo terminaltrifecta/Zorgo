@@ -53,6 +53,9 @@ export const device = build("device", {
 	}),
 
 	// Peripherals — Stripe reader (StripeStore)
+	reader_connected: z.object({
+		reader_serial: z.string().nullable(),
+	}),
 	reader_disconnected: z.object({
 		reader_serial: z.string().nullable(),
 		reason: z.string(),

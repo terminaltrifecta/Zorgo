@@ -43,7 +43,9 @@ export async function checkPrinterConnected(): Promise<boolean> {
 export async function collectPosHealth(): Promise<HealthSnapshot> {
 	const { status } = DeviceStore.getState();
 	const { items, categories } = MenuStore.getState();
-	const { connectedReader } = useStripeStore.getState();
+	// connectedReader is mirrored straight from the SDK's own state by stripeContext, so this
+	// is the SDK's answer — no separate hardware query to go stale against it.
+	const hasReader = useStripeStore.getState().connectedReader != null;
 	const hasPrinter = await checkPrinterConnected();
 	const { orderListenerSubscribeStatus, location_id } = OrderStore.getState();
 	const batteryLevel = await DeviceInfo.getBatteryLevel(); // 0–1, or -1 if unavailable
@@ -51,7 +53,7 @@ export async function collectPosHealth(): Promise<HealthSnapshot> {
 	const checks: PosChecks = {
 		authenticated: { healthy: status === "authenticated" },
 		menu_loaded: { healthy: items.length > 0 && categories.length > 0 },
-		reader_connected: { healthy: connectedReader != null },
+		reader_connected: { healthy: hasReader },
 		printer_connected: { healthy: hasPrinter },
 		// ponytail: null location_id means start() hasn't been called yet — not a listener failure
 		order_listener: { healthy: location_id == null || orderListenerSubscribeStatus === "SUBSCRIBED" },

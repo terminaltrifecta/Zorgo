@@ -15,6 +15,8 @@ import {
 } from "@zorgo/native/store/StripeStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import CartStore from "@zorgo/universal/store/CartStore";
+import OrderStore from "@zorgo/universal/store/OrderStore";
+import { ORDER_STORE_CONSTANTS } from "@zorgo/universal/constants";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import { NavArrowLeft } from "iconoir-react-native";
@@ -24,16 +26,12 @@ export default function Payment() {
 	const terminal = useTerminal();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
-	const logLevel = StripeStore((state) => state.logLevel);
 	const [isFocused, setIsFocused] = useState(false);
 	const hasStartedPaymentRef = useRef(false);
 
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
 	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
-	const collectPayment = StripeStore(
-		(state) => state.collectPayment,
-	);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
 
 	const cartItems = CartStore((state) => state.workingOrder.items);
@@ -86,30 +84,35 @@ export default function Payment() {
 			return;
 		}
 
-		if (!terminal) {
-			logLevel <= 3 && console.log("Terminal not found");
-			return;
-		}
-
-		if (simulated && !simulatedCard) {
-			logLevel <= 3 && console.log("Simulated card not found");
-			return;
-		}
+		if (!terminal) return;
+		if (simulated && !simulatedCard) return;
 
 		// Only start once per focus session.
-		if (hasStartedPaymentRef.current) {
-			return;
-		}
+		if (hasStartedPaymentRef.current) return;
 
 		hasStartedPaymentRef.current = true;
 
-		logLevel <= 1 && console.log("Collecting payment");
-		collectPayment(terminal);
+		// Same two steps the POS takes, just performed here because the kiosk arrives at
+		// this screen with an unsaved cart rather than an existing order. createPosOrder
+		// writes the id back to CartStore, so a retry reuses the row instead of duplicating it.
+		void (async () => {
+			try {
+				const orderId = await OrderStore.getState().createPosOrder(
+					undefined,
+					ORDER_STORE_CONSTANTS.KIOSK_METHOD_ID,
+				);
+				await StripeStore.getState().collectPaymentForOrder(
+					terminal,
+					orderId,
+					CartStore.getState().selectedTip || 0,
+				);
+			} catch (error) {
+				console.error("[KioskPayment] could not start payment", error);
+				setPaymentStatus("failed");
+			}
+		})();
 
-		if (simulated) {
-			logLevel <= 1 && console.log("Resetting simulated card");
-			setSimulatedCard(undefined);
-		}
+		if (simulated) setSimulatedCard(undefined);
 	}, [isFocused, terminal, simulated, simulatedCard]);
 
 	if (!terminal) {

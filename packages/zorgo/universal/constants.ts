@@ -10,8 +10,8 @@ export const expoGoGoogleClientId =
 // replace instances of API_BASE_URL with env enum
 export enum Environments {
 	Production = "https://api.zorgotech.com",
-	Staging = "https://api.zorgo.ai",
-	Development = "http://localhost:3000",
+	Staging = "https://staging.zorgo.ai",
+	Development = "http://localhost:4000",
 }
 
 export const API_BASE_URL =

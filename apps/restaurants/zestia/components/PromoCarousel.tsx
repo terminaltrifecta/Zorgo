@@ -14,7 +14,7 @@ export type PromoItem = {
 };
 
 const items: PromoItem[] = [
-    {
+	{
 		title: "Cater a Crowd",
 		description:
 			"Order catering online in minutes. From office lunches to big gatherings — we've got the spread.",
@@ -23,13 +23,6 @@ const items: PromoItem[] = [
 			text: "Let's cater!",
 			url: "/catering"
 		},
-	},
-	{
-		title: "Feeling Zesty?",
-		description: `
-        Garlicy, Lemony and a perfect complement to our Greek Char-Broiled Chicken. Try some before your time is up. 
-        `,
-		image: "/images/chimi.png",
 	},
 	{
 		title: "Signature Bowls",

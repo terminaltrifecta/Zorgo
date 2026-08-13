@@ -69,7 +69,8 @@ interface OrderState {
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	markKitchenComplete: (order_id: number) => Promise<void>;
-	createPosOrder: (orderOverride?: Order) => Promise<number>;
+	/** `methodId` defaults to POS; the kiosk passes its own so orders attribute correctly. */
+	createPosOrder: (orderOverride?: Order, methodId?: number) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
 	voidOrder: (orderId: number) => Promise<void>;
@@ -416,7 +417,10 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					createPosOrder: async (orderOverride?: Order) => {
+					createPosOrder: async (
+						orderOverride?: Order,
+						methodId: number = ORDER_STORE_CONSTANTS.POS_METHOD_ID,
+					) => {
 						const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
 						let requestId: string | null = null;
 						try {
@@ -438,7 +442,7 @@ const useOrderStore = create<OrderState>()(
 							body: JSON.stringify({
 								order: {
 									...cartOrder,
-									method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID, // POS = 3
+									method_id: methodId, // POS = 3, kiosk = 1
 									location_id: locationId,
 								},
 							}),
