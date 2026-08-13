@@ -368,6 +368,7 @@ export function usePaymentFlow(initialOrderId: number | null) {
 
 	return {
 		order,
+		orderId,
 		charge,
 		canPay,
 		orderCreationError,

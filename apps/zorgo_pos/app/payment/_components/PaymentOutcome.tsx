@@ -1,7 +1,12 @@
+import { useEffect, useState } from "react";
 import { View, Text, Pressable } from "react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
 import type { PaymentFailureDetails } from "@zorgo/native/store/StripeStore";
 import type { PaymentOutcome as Outcome } from "../store";
 import PaymentFooter from "./PaymentFooter";
+
+const PAID_AUTO_ADVANCE_MS = 5000;
 
 const DECLINE_MESSAGES: Record<string, string> = {
 	card_declined: "Card declined — ask for another payment method.",
@@ -69,6 +74,8 @@ function Action({
 export default function PaymentOutcome({
 	outcome,
 	remaining,
+	amountPaid,
+	orderId,
 	onDone,
 	onRetryCard,
 	onSwitchToCash,
@@ -77,12 +84,34 @@ export default function PaymentOutcome({
 }: {
 	outcome: Outcome;
 	remaining: number;
+	amountPaid: number;
+	orderId: number | null;
 	onDone: () => void;
 	onRetryCard: () => void;
 	onSwitchToCash: () => void;
 	onBackToOptions: () => void;
 	onPrintReceipt: () => void;
 }) {
+	const isPaid = outcome.kind === "paid";
+	const [printed, setPrinted] = useState(false);
+
+	useEffect(() => {
+		void Haptics.notificationAsync(
+			outcome.kind === "declined"
+				? Haptics.NotificationFeedbackType.Error
+				: Haptics.NotificationFeedbackType.Success,
+		).catch(() => {});
+	}, [outcome.kind]);
+
+	// Only a fully-settled order clears itself. Change due, a remaining balance and
+	// a decline all need the operator to read them, so they hold until dismissed.
+	// Printing also pins the screen — nobody should be rushed off a receipt.
+	useEffect(() => {
+		if (!isPaid || printed) return;
+		const timer = setTimeout(onDone, PAID_AUTO_ADVANCE_MS);
+		return () => clearTimeout(timer);
+	}, [isPaid, printed, onDone]);
+
 	if (outcome.kind === "declined") {
 		const { headline, detail, primary } = recoveryFor(outcome.failure);
 		return (
@@ -102,7 +131,12 @@ export default function PaymentOutcome({
 		);
 	}
 
-	const amount = outcome.kind === "change_due" ? outcome.change : remaining;
+	const amount =
+		outcome.kind === "change_due"
+			? outcome.change
+			: outcome.kind === "paid"
+				? amountPaid
+				: remaining;
 	const label =
 		outcome.kind === "change_due"
 			? "Change Due"
@@ -112,32 +146,43 @@ export default function PaymentOutcome({
 
 	return (
 		<View className="flex-1 bg-primaryBg">
-			<View className="flex-1 items-center justify-center gap-2">
+			<Pressable className="flex-1 items-center justify-center gap-2" onPress={onDone}>
+				{isPaid && (
+					<Animated.View
+						entering={ZoomIn.springify().damping(12)}
+						className="w-28 h-28 rounded-full bg-green-500/20 border border-green-500 items-center justify-center mb-4"
+					>
+						<Text className="text-6xl font-bold text-green-400">✓</Text>
+					</Animated.View>
+				)}
 				<Text className="text-white/35 text-sm uppercase tracking-widest">
 					{label}
 				</Text>
-				{outcome.kind === "paid" ? (
-					<Text className="text-white font-semibold text-8xl text-center">
-						Payment Complete
-					</Text>
-				) : (
-					<Text
-						className="text-white font-semibold text-center leading-none"
-						style={{ fontSize: 128 }}
-					>
-						${(amount / 100).toFixed(2)}
-					</Text>
+				<Text
+					className="text-white font-semibold text-center leading-none"
+					style={{ fontSize: 128 }}
+				>
+					${(amount / 100).toFixed(2)}
+				</Text>
+				{isPaid && orderId !== null && (
+					<Text className="text-white/35 text-2xl mt-4">Order #{orderId}</Text>
 				)}
 				{outcome.kind === "balance_due" && (
 					<Text className="text-white/60 text-xl mt-4">
 						Collect the rest to close this order.
 					</Text>
 				)}
-			</View>
+			</Pressable>
 
-			{outcome.kind === "paid" && (
+			{isPaid && (
 				<View className="px-8 pb-2">
-					<Action label="Print receipt" onPress={onPrintReceipt} />
+					<Action
+						label="Print receipt"
+						onPress={() => {
+							setPrinted(true);
+							onPrintReceipt();
+						}}
+					/>
 				</View>
 			)}
 			<PaymentFooter

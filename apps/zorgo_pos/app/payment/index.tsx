@@ -179,6 +179,8 @@ export default function Payment() {
 				<PaymentOutcome
 					outcome={pf.flow.outcome}
 					remaining={pf.remaining}
+					amountPaid={pf.amountPaidTowardOrder}
+					orderId={pf.orderId}
 					onDone={pf.outcomeDone}
 					onRetryCard={pf.retryCard}
 					onSwitchToCash={pf.switchToCash}

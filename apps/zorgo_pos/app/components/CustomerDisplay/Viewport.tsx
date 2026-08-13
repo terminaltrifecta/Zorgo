@@ -13,6 +13,7 @@ import { OrderItem } from "@zorgo/universal/interfaces";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import { useCartTotals } from "@zorgo/universal/store/CartStore";
+import { useGetPaymentStatus } from "@zorgo/native/store/StripeStore";
 import usePaymentViewStore, { type PaymentStep } from "../../payment/store";
 
 enum State {
@@ -20,7 +21,6 @@ enum State {
     IDLE,
     MENU,
     PAYMENT_START,
-    PAYMENT_COLLECTING,
     PAYMENT_COMPLETE,
     PAYMENT_FAIL
 }
@@ -286,10 +286,6 @@ function ItemRow({ item }: { item: OrderItem }) {
 
 // ==================== subviews ====================
 
-function UninitializedView() {
-    return <View className="flex-1 bg-black" />;
-}
-
 const IdleView = React.memo(function IdleView() {
     const { locationName, logoSource } = useCustomerDisplay();
 
@@ -379,8 +375,13 @@ const MenuView = React.memo(function MenuView() {
 
 const PaymentView = React.memo(function PaymentView() {
     const { total, balance, flow } = useCustomerDisplay();
+    const paymentStatus = useGetPaymentStatus();
     const amountDue = balance?.remaining ?? total;
     const paid = balance?.paid ?? 0;
+
+    // The customer is the one holding the card, so they get the do-not-remove
+    // instruction — a stale status from an earlier attempt must not leak in.
+    const isProcessing = flow.step === "collecting" && paymentStatus === "processing";
 
     return (
         <View className="flex-1 justify-center px-12">
@@ -400,9 +401,11 @@ const PaymentView = React.memo(function PaymentView() {
                 )}
                 <View className="mt-8 pt-8 border-t border-neutral-800">
                     <Text className="text-3xl text-white text-center">
-                        {flow.step === "cash_tender"
-                            ? "Please pay your cashier"
-                            : "Tap, insert, or swipe"}
+                        {isProcessing
+                            ? "Processing — do not remove card"
+                            : flow.step === "cash_tender"
+                                ? "Please pay your cashier"
+                                : "Tap, insert, or swipe"}
                     </Text>
                 </View>
             </View>
