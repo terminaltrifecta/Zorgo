@@ -78,7 +78,8 @@
       "Bash(sort -k1 -n -r)",
       "mcp__claude_ai_Supabase__list_projects",
       "Read(//home/casey/Documents/GitHub/ZorgoRestaurants/apps/sites/maverickpizza/lib/generated/**)",
-      "Bash(cd *)"
+      "Bash(cd *)",
+      "mcp__supabase__execute_sql"
     ],
     "deny": []
   },

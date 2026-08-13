@@ -81,6 +81,66 @@ export type ReceiptConfig = z.infer<typeof ReceiptConfigSchema>;
 export type Receipt = z.infer<typeof ReceiptSchema>;
 
 // =================================================================
+// Portions — dividing one item so modifications apply to part of it
+// =================================================================
+
+/**
+ * A portion coordinate: `"<index>/<divisions>"`, 1-indexed and positional.
+ * `"1/2"` is the first of two sections — never "one half of coverage". Coverage
+ * of more than one section is expressed as more than one row, and each row's
+ * money and mass is that section's share.
+ */
+export const PortionSchema = z
+	.string()
+	.regex(/^[1-9][0-9]?\/[1-9][0-9]?$/, 'portion must look like "1/2"')
+	.refine((p) => {
+		const [index, divisions] = p.split("/").map(Number) as [number, number];
+		return index <= divisions;
+	}, "portion index cannot exceed its divisions");
+
+/**
+ * How the section picker draws itself. Closed set — each value needs a renderer,
+ * so adding one is a code change (and an `alter type portion_geometry add value`).
+ *
+ * Section order is fixed per geometry, and consecutive indices must be spatially
+ * adjacent so any divisor of the division count partitions cleanly (sections 1–3
+ * of 6 are exactly section 1 of 2). Without that, switching a customer from
+ * sixths to halves has no defined answer.
+ *
+ * - `radial` — contiguous arcs from 12 o'clock, counter-clockwise
+ * - `grid`   — column-major: down the left column, then the next column
+ * - `linear` — one end to the other
+ * - `count`  — equal shares of a countable quantity, no geometry
+ */
+export const PortionGeometrySchema = z.enum(["radial", "grid", "linear", "count"]);
+
+export type PortionGeometry = z.infer<typeof PortionGeometrySchema>;
+
+/** A row of `portion_schemes` — a franchise-owned, franchise-named menu entity. */
+export const PortionSchemeSchema = z
+	.object({
+		id: z.number(),
+		franchise_id: z.number(),
+		geometry: PortionGeometrySchema,
+		name: z.string().min(1),
+		min_divisions: z.number().int().min(1).default(1),
+		max_divisions: z.number().int().min(1).max(12),
+	})
+	.check((ctx) => {
+		const s = ctx.value;
+		if (s.max_divisions < s.min_divisions) {
+			ctx.issues.push({
+				code: "custom",
+				input: s,
+				path: ["max_divisions"],
+				message: "max_divisions must be >= min_divisions",
+			});
+		}
+	});
+
+export type PortionScheme = z.infer<typeof PortionSchemeSchema>;
+
+// =================================================================
 // Order Schema
 // =================================================================
 
@@ -91,6 +151,8 @@ export const SelectionSchema = z.object({
 	upcharge: z.number(),
 	serving_price: z.number().optional(),
 	name: z.string(),
+	/** Which section of the item this applies to. Absent = the whole item. */
+	portion: PortionSchema.nullish(),
 });
 
 export const RuleSelectionSchema = z.object({
@@ -112,6 +174,8 @@ export const OrderComponentSchema = z.object({
 	quantity_servings: z.number(),
 	upcharge: z.number().nullish(),
 	rule_id: z.number().nullish(),
+	/** Which section this component covers. Absent = the whole item. */
+	portion: PortionSchema.nullish(),
 });
 
 export const OrderItemSchema = z.object({

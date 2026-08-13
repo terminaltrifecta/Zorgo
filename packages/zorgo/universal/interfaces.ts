@@ -1,5 +1,5 @@
 import { OutboundMessage } from "./messagingSchemas";
-import type { MonthlyReportData, PrintTimings, ReceiptConfig } from "./schemas";
+import type { MonthlyReportData, PortionScheme, PrintTimings, ReceiptConfig } from "./schemas";
 import type { EventRow } from "./log";
 
 // Conditionally import InterfaceType if star-io10 is available
@@ -248,6 +248,11 @@ export interface ItemVariant {
 	base_item_id?: number;
 	rules?: Rule[];
 
+	// How this size may be cut. Per-variant on purpose: a 6" personal pizza isn't
+	// splittable while the 14" is. null/absent = not portionable.
+	portion_scheme_id?: number | null;
+	portion_scheme?: PortionScheme | null; // joined by the menu payload
+
 	display_price?: number; // The calculated promotional price
 	active_promo_id?: number; // The promo driving this variant discount
 }
@@ -336,6 +341,7 @@ export interface Rule {
 	min_selection: number;
 	max_selection?: number;
 	included_quantity: number; // How many are free with base price
+	is_portionable?: boolean; // Toppings can be split across sections; crust/size can't
 	items?: RuleItem[]; // For item-based rules (sides, add-ons)
 	components?: RuleComponent[]; // For component-based rules (flavors, toppings)
 }
@@ -412,6 +418,7 @@ export interface OrderComponent extends Component {
 	quantity_servings: number;
 	upcharge?: number;
 	rule_id?: number;
+	portion?: string | null; // "<index>/<divisions>"; absent = the whole item
 }
 
 export interface RuleSelection {
@@ -428,6 +435,7 @@ export interface Selection {
 	serving_price?: number;
 	name: string;
 	status?: "removed" | "modified" | "added";
+	portion?: string | null; // "<index>/<divisions>"; absent = the whole item
 	// Component metadata — only populated when type === "component"
 	component_type_id?: number;
 	serving_weight?: number;

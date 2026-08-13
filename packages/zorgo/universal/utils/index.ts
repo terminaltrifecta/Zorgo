@@ -49,6 +49,7 @@ export {
 } from "./menuSlugs";
 
 export * from "./inventoryUtils";
+export * from "./portionUtils";
 
 export { default as testOrder } from "./testOrder.json";
 export { default as mockSalesResponses } from "./mockSalesResponses.json";
