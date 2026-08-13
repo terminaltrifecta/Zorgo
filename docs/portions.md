@@ -17,26 +17,24 @@ how one food can be cut, and any item variant can point at one.
 | `supabase/migrations/portioned_modifications.sql` | enum `portion_geometry`, table `portion_schemes`, `items.portion_scheme_id`, `item_rules.is_portionable`, `portion text` + format check on the three order junctions. Idempotent; restates what was applied by hand. |
 | `packages/zorgo/universal/schemas.ts` | `PortionSchema`, `PortionGeometrySchema`, `PortionSchemeSchema` (row shape), `portion` on `SelectionSchema` and `OrderComponentSchema` |
 | `packages/zorgo/universal/interfaces.ts` | `ItemVariant.portion_scheme_id` + joined `portion_scheme`, `Rule.is_portionable`, `portion` on `Selection` and `OrderComponent` |
-| `packages/zorgo/universal/utils/portionUtils.ts` | `parsePortion`, `portionWeight`, `splitUpcharge`, `divisionsFor`, `portionLabel`, `remapPortion`. Exported from `utils/index.ts`. |
-| `portionUtils.test.ts` | 26 tests — coordinate validation, proration, the never-under-charge money invariant, label derivation, and the divisor round-trip that guards section ordering |
+| `packages/zorgo/universal/utils/portionUtils.ts` | `parsePortion`, `portionWeight`, `splitUpcharge`, `divisionsFor`, `portionLabel`, `remapPortion`, `portionKey` / `parsePortionKey`, `portionRows`, `selectionWeight`, `weightedUpcharges`. Exported from `utils/index.ts`. |
+| `portionUtils.test.ts` | 36 tests — coordinate validation, proration, the never-under-charge money invariant, label derivation, the divisor round-trip that guards section ordering, and per-section component rows |
+| `useItemCustomization` | `placeOption` / `clearOption` / `recutSelections`, weighted `max_selection` and `included_quantity` accounting, and per-section component servings (§4) |
+| `menuUtils.ts` | joins the scheme row onto the item, so the prebuilt `menu.ts` carries it |
+| `orderUtils.ts` + `ORDER_STORE_CONSTANTS` | `portion` on all three junction inserts, read back in `mapOrderItem` / `groupRuleSelections`, and `processOrderComponents` preserves per-section rows |
 
 The feature is dark: every `items.portion_scheme_id` is null and every
 `item_rules.is_portionable` is false, so nothing behaves differently until menu data
 opts in.
 
-**Not started — everything customer-facing.**
+**Not started.**
 
-1. `useItemCustomization` — `divisions` / `activeSection` state, the `@index/divisions`
-   key suffix, weighted `included_quantity` / `max_selection` accounting, and the
-   collapse-to-whole rule (§3, §4). The weighted accounting is the only genuinely
-   fiddly logic in the feature.
-2. Four geometry renderers in `packages/next` (§4) — and de-forking
-   maverickpizza's copy of `ItemCustomizationForm` first, or the UI gets built twice.
-3. `portion` through the order write/read path: `insertOrderItems`, `getOrder`,
-   `selectionKey` / `dbSelectionKey` (§6). The POS key functions are the one place a
-   miss is silent rather than loud.
-4. Server-side `upcharge` recomputation at insert (§6, trust boundary).
-5. Joining the scheme row into the menu payload so the prebuilt `menu.ts` carries it.
+1. Three of the four geometry renderers — `PortionPicker` in `packages/next` covers
+   `radial`; `grid`, `linear` and `count` still fall back to it.
+2. `selectionKey` / `dbSelectionKey` in the POS route (§6) **must** include `portion`.
+   The one place a miss is silent rather than loud.
+3. Server-side `upcharge` recomputation at insert (§6, trust boundary).
+4. maverickpizza still forks `ItemCustomizationForm` (§4).
 
 No cart/checkout decisions are locked in yet, by design — none of them can contradict
 the coordinate model, because a portion is just a string on a row that already exists.
@@ -187,10 +185,10 @@ rows. Two halves of pepperoni = 1 topping, not 2. Today the logic is positional:
 upcharge: position < included ? 0 : basePrice
 ```
 
-That becomes: accumulate `portionWeight` across selections in order; a selection is
-free while the running weight is below `included_quantity`, and partially charged for
-the fraction that crosses the boundary. Same for `max_selection` — the cap is on summed
-weight.
+That becomes `weightedUpcharges`: a topping is a topping, so it takes one included
+slot however little of the item it covers, and pays `ceil(basePrice × weight)` once the
+slots run out. `max_selection` is the cap on summed weight (`selectionWeight`), so two
+halves of pepperoni fill one slot rather than two.
 
 This is the only genuinely fiddly part of the whole feature. It gets a test.
 
@@ -210,30 +208,44 @@ structural change** to that state: the key gains a suffix.
 "component:123@1/2"    → first section only
 ```
 
-New hook state:
+**An option sits in exactly one place.** One section, or the whole item — never a
+set of sections. Covering two halves of a pizza with pepperoni *is* pepperoni on the
+whole pizza, so it is written as the whole-item key. That is the §3 collapse rule
+turned into a state invariant rather than a cleanup pass, and it is why there is one
+mutator instead of a toggle plus a placement path.
 
-- `divisions: number` — how the customer has currently cut the item, clamped to
-  `[min_divisions, max_divisions]`, default `min_divisions`
-- `activeSection: number | null` — which section the picker is currently editing;
-  `null` = whole
+Hook API:
+
+- `placeOption(ruleId, baseKey, portion, max?)` — put an option on a section
+  (`portion` null = whole item). New, moving, or tapped where it already sits
+  (= removed). Moving keeps the option's position, so it keeps its included slot,
+  and skips the `max` check — narrowing to a section only lowers the weighted count.
+- `clearOption(ruleId, baseKey)` — drop it wherever it was.
+- `recutSelections(divisions)` — remap every key onto a new cut via `remapPortion`;
+  selections neither count divides (halves → thirds) are dropped.
+- `setComponentServings(componentId, servings, portion?)` — same model for the
+  variant's *default* components, so "no cheese on the left half" is 0 servings on
+  one section. `portionRows` expands those overrides into one row per section at
+  draft time, collapsing back to a single whole row when every section agrees.
+- `portionScheme` — null means this variant isn't splittable; render no portion UI.
+
+`divisions` and the active section are **not** hook state. They are the form's
+cursor — a portion only ever exists as a string on a row — so `ClientItemForm` owns
+them and passes the resulting portion down to `RuleSection` / `ComponentsSection`.
+Non-portionable rules ignore the cursor and stay whole-item.
 
 Flow:
 
-1. Item page loads. `item.portion_scheme_id` is present → resolve the scheme (it rides
-   along in the prebuilt menu payload, §6) and render the section picker above the
-   rule groups.
-2. Customer picks a division count. Existing selections are remapped by
-   `remapPortion` — expanding when the new count is a multiple (`1/2` → `1/4, 2/4`),
-   collapsing when it's a divisor, returning `null` (drop the selection, warn) when
-   neither divides the other. This is exactly what the ordering invariant in §1 buys.
-3. Customer taps a section. Rule groups where `is_portionable` is true now write keys
-   with `@index/divisions`; non-portionable rules ignore `activeSection` entirely and
-   stay whole-item.
-4. Selecting the same option on every section auto-collapses to the whole-item key.
+1. Item page loads. `variant.portion_scheme` is present → render the section picker
+   above the rule groups (it rides along in the prebuilt menu payload, §6).
+2. Customer picks a division count → `recutSelections`. This is exactly what the
+   ordering invariant in §1 buys.
+3. Customer taps a section, then an option → `placeOption` with `<index>/<divisions>`.
 
 ### Renderers
 
-One per geometry value, in `packages/next/src/components/`, all with the same props:
+One per geometry value, in `packages/next/src/components/client/ItemForm/`, all with
+the same props (`PortionPicker` is the `radial` one and today's fallback for the rest):
 
 ```ts
 { divisions: number; active: number | null; onSelect: (index: number | null) => void }
@@ -249,8 +261,9 @@ Keep them dumb: they draw `divisions` sections, highlight `active`, and call
 
 **Build these once, in `packages/next`.** Note that
 `ZorgoRestaurants/apps/sites/maverickpizza/app/components/ItemCustomizationForm.tsx`
-is a 331-line fork of the SDK's own `ItemCustomizationForm`. Left alone, portion UI
-gets built twice and drifts. De-fork it before adding portions to it.
+is a fork of the SDK's own form (now `ClientItemFormMaverickCustom`, driving the same
+`placeOption` / `clearOption`). It still owns its own per-option left/whole/right
+control, hardcoded to halves. De-fork it before adding more portion UI.
 
 ---
 
@@ -282,12 +295,12 @@ column.
 
 ## 6. Order write / read path
 
-- `packages/zorgo/universal/utils/orderUtils.ts:210` `insertOrderItems` — three
-  junction inserts each gain `portion`.
-- `orderUtils.ts:331` `getOrder` — the three corresponding mappings read it back.
-- `orderUtils.ts:164` `processOrderComponents` — removals still key off
-  `quantity_servings === 0`; a removal is now per-section, so a removed row carries a
-  portion like any other.
+- `orderUtils.ts` `insertOrderItems` — done; three junction inserts each write
+  `portion`, and `ORDER_STORE_CONSTANTS.ORDER_SELECT` reads the column back.
+- `orderUtils.ts` `mapOrderItem` / `groupRuleSelections` — done.
+- `orderUtils.ts` `processOrderComponents` — done; removals still key off
+  `quantity_servings === 0`, but rows are grouped per component and a portioned row
+  keeps its section, with mass prorated by `portionWeight`.
 - `apps/zorgo_backend/services/main_service/src/routes/orders.ts:194` and `:208` —
   `selectionKey` / `dbSelectionKey` **must** include `portion`. Miss this and POS
   change-detection treats left-pepperoni and right-pepperoni as the same selection,

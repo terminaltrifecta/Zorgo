@@ -21,13 +21,13 @@ import {
 import type { Menu } from "../utils/menuUtils";
 import { getRuleSelectionMessage } from "../utils/orderUtils";
 import {
-	collapseWholeKeys,
-	divisionsFor,
 	parsePortion,
 	parsePortionKey,
 	portionKey,
-	portionWeight,
+	portionRows,
 	remapPortion,
+	portionWeight,
+	selectionWeight,
 	weightedUpcharges,
 } from "../utils/portionUtils";
 import {
@@ -373,10 +373,12 @@ export function useItemCustomization(
 		return initial;
 	});
 
-	// picked servings for components
-	const [servings, setServings] = useState<Record<number, number>>(() => {
-		const initial: Record<number, number> = {};
-		for (const c of seed?.components ?? []) initial[c.id] = c.quantity_servings;
+	// picked servings for components, keyed like selections: `12` is the whole
+	// item, `12@1/2` is one section. 0 servings = removed. See docs/portions.md.
+	const [servings, setServings] = useState<Record<string, number>>(() => {
+		const initial: Record<string, number> = {};
+		for (const c of seed?.components ?? [])
+			initial[portionKey(String(c.id), c.portion)] = c.quantity_servings;
 		return initial;
 	});
 
@@ -399,56 +401,16 @@ export function useItemCustomization(
 		item?.variants.find((v) => v.item_id === variantId) ??
 		item?.variants[0]!;
 
-	// how the customer has cut the item, and which section the picker is editing.
-	// `activeSection` null = editing the whole item. See docs/portions.md §4.
+	// null = this variant isn't splittable and no portion UI should render.
+	// Portionability is a property of the size, so it rides on the variant.
+	// See docs/portions.md.
 	const scheme = variant?.portion_scheme ?? null;
-	const [divisions, setDivisionsState] = useState(
-		() => scheme?.min_divisions ?? 1,
-	);
-	const [activeSection, setActiveSection] = useState<number | null>(null);
 
 	// set variant
 	const setVariant = useCallback((next: ItemVariant) => {
 		setVariantId(next.item_id);
 		setPicked({}); // rules differ per variant
 		setServings({});
-		// portionability is a property of the size, so the cut resets with it
-		setDivisionsState(next.portion_scheme?.min_divisions ?? 1);
-		setActiveSection(null);
-	}, []);
-
-	/**
-	 * Re-cut the item, carrying existing selections over. Returns the selections
-	 * that had to be dropped because neither count divides the other (halves →
-	 * thirds), so the UI can warn rather than silently losing them.
-	 */
-	const setDivisions = useCallback((next: number) => {
-		const dropped: string[] = [];
-		setPicked((prev) => {
-			const remapped: Record<number, string[]> = {};
-			for (const [ruleId, keys] of Object.entries(prev)) {
-				const out = new Set<string>();
-				for (const key of keys) {
-					const { baseKey, portion } = parsePortionKey(key);
-					if (!portion) {
-						out.add(baseKey); // whole-item selections survive any cut
-						continue;
-					}
-					const mapped = remapPortion(portion, next);
-					if (!mapped) {
-						dropped.push(baseKey);
-						continue;
-					}
-					for (const p of mapped) out.add(portionKey(baseKey, p));
-				}
-				remapped[Number(ruleId)] = collapseWholeKeys([...out], next);
-			}
-			return remapped;
-		});
-		setDivisionsState(next);
-		// an uncut item has no sections to edit — 1/1 is the whole item
-		setActiveSection((s) => (s != null && (next === 1 || s > next) ? null : s));
-		return dropped;
 	}, []);
 
 	// rules for the variant + base item (variant rules win when both exist)
@@ -457,62 +419,68 @@ export function useItemCustomization(
 		[variant, item],
 	);
 
-	const handleRuleOptionPick = useCallback(
-		(ruleId: number, key: string, max: number) => {
-			setPicked((prev) => {
-				const current = prev[ruleId] ?? [];
-				if (current.includes(key))
-					return { ...prev, [ruleId]: current.filter((k) => k !== key) };
-
-				// selecting a section of something already whole-item is a no-op;
-				// selecting one while the other sections exist collapses to whole
-				const { baseKey, portion } = parsePortionKey(key);
-				if (portion && current.includes(baseKey)) return prev;
-
-				if (max === 1) return { ...prev, [ruleId]: [key] }; // single-select swaps rather than blocks
-
-				// the cap counts weighted units, so two halves fill one slot
-				const weight = current.reduce(
-					(sum, k) => sum + portionWeight(parsePortionKey(k).portion),
-					0,
-				);
-				if (weight + portionWeight(portion) > max) return prev;
-
-				return {
-					...prev,
-					[ruleId]: collapseWholeKeys([...current, key], divisions),
-				};
-			});
-		},
-		[divisions],
-	);
-
 	/**
-	 * Move an option onto one section, or onto the whole item with a null
-	 * portion, replacing wherever it currently sits. This is the per-option
-	 * placement model — a form whose options each carry their own left/right control
-	 * drives this, where `toggle` follows the shared `activeSection` instead.
-	 * Placement never blocks on `max`: the option is already selected, and
-	 * narrowing it to a section only ever lowers the weighted count.
+	 * The one way selections change. An option sits in exactly one place — one
+	 * section, or the whole item with a null portion — so this puts it there,
+	 * whether it's new, moving, or (tapped where it already is) leaving.
+	 *
+	 * Moving keeps the option's spot in the list, so it keeps whatever included
+	 * slot it held, and skips the `max` check: narrowing something already
+	 * selected down to a section only ever lowers the weighted count.
 	 */
 	const placeOption = useCallback(
-		(ruleId: number, baseKey: string, portion: string | null) => {
-			setPicked((prev) => ({
-				...prev,
-				[ruleId]: [
-					...(prev[ruleId] ?? []).filter(
-						(k) => parsePortionKey(k).baseKey !== baseKey,
-					),
-					portionKey(baseKey, portion),
-				],
-			}));
-			// the cut has to be at least as fine as the section just used, or the
-			// item is claiming a half it isn't cut into
-			if (portion)
-				setDivisionsState((d) => Math.max(d, parsePortion(portion).divisions));
+		(
+			ruleId: number,
+			baseKey: string,
+			portion: string | null,
+			max: number = Infinity,
+		) => {
+			setPicked((prev) => {
+				const current = prev[ruleId] ?? [];
+				const key = portionKey(baseKey, portion);
+				const at = current.findIndex(
+					(k) => parsePortionKey(k).baseKey === baseKey,
+				);
+
+				if (at !== -1)
+					return {
+						...prev,
+						[ruleId]:
+							current[at] === key
+								? current.filter((k) => k !== key) // tapped where it already is
+								: current.map((k, i) => (i === at ? key : k)),
+					};
+
+				if (max === 1) return { ...prev, [ruleId]: [key] }; // single-select swaps rather than blocks
+				// the cap counts weighted units, so two halves fill one slot
+				if (selectionWeight(current) + portionWeight(portion) > max)
+					return prev;
+				return { ...prev, [ruleId]: [...current, key] };
+			});
 		},
 		[],
 	);
+
+	/**
+	 * Re-cut the item, carrying selections over: `1/2` becomes `1/4, 2/4` going
+	 * finer, `3/4` becomes `2/2` going coarser. Selections neither count divides
+	 * (halves → thirds) are dropped — see docs/portions.md §4.
+	 */
+	const recutSelections = useCallback((next: number) => {
+		setPicked((prev) => {
+			const remapped: Record<number, string[]> = {};
+			for (const [ruleId, keys] of Object.entries(prev))
+				remapped[Number(ruleId)] = keys.flatMap((key) => {
+					const { baseKey, portion } = parsePortionKey(key);
+					if (!portion) return [key]; // whole-item selections survive any cut
+					// an option covers one section, so a widening remap keeps the
+					// first of the sections it becomes
+					const mapped = remapPortion(portion, next);
+					return mapped ? [portionKey(baseKey, mapped[0]!)] : [];
+				});
+			return remapped;
+		});
+	}, []);
 
 	/** Drop an option from a rule, whichever sections it was covering. */
 	const clearOption = useCallback((ruleId: number, baseKey: string) => {
@@ -525,39 +493,49 @@ export function useItemCustomization(
 	}, []);
 
 
-	// ui renderable rule groups (spreads rule objects + convenience functions)
-	const ruleGroups: CustomizationRule[] = useMemo(
+	// keys + option defs + pricing for every rule, resolved once. ruleGroups and
+	// selections are two views of this, so neither recomputes the other's work.
+	const perRule = useMemo(
 		() =>
 			ruleDefs.map((rule) => {
 				const ruleId = rule.rule_id!;
-				const current = picked[ruleId] ?? [];
-				const max = rule.max_selection ?? Infinity;
-				const included = rule.included_quantity ?? 0;
+				const keys = picked[ruleId] ?? [];
+				const defs = ruleOptionDefs(rule);
+				const byKey = new Map(defs.map((d) => [d.key, d]));
+				return {
+					rule,
+					ruleId,
+					keys,
+					defs,
+					byKey,
+					charged: weightedUpcharges(
+						keys,
+						(baseKey) => byKey.get(baseKey)?.basePrice ?? 0,
+						rule.included_quantity ?? 0,
+					),
+				};
+			}),
+		[ruleDefs, picked],
+	);
 
-				// a rule only splits if it says so — you can't have thin crust on
-				// one half — so non-portionable rules ignore activeSection entirely
-				const portionable = !!scheme && !!rule.is_portionable;
-				const section = portionable ? activeSection : null;
-				const portion = section != null ? `${section}/${divisions}` : null;
+	// ui renderable rule groups (spreads rule objects + convenience functions)
+	const ruleGroups: CustomizationRule[] = useMemo(
+		() =>
+			perRule.map(({ rule, ruleId, keys, defs, charged }) => {
+				const max = rule.max_selection ?? Infinity;
 
 				// counts are weighted: two halves of pepperoni is one topping, not two
-				const selectedCount = current.reduce(
-					(sum, k) => sum + portionWeight(parsePortionKey(k).portion),
-					0,
-				);
+				const selectedCount = selectionWeight(keys);
 				const isFull = selectedCount >= max;
-
-				const defs = ruleOptionDefs(rule);
-				const priceOf = (baseKey: string) =>
-					defs.find((d) => d.key === baseKey)?.basePrice ?? 0;
-				const charged = weightedUpcharges(current, priceOf, included);
 
 				return {
 					...rule,
 					rule_id: ruleId,
 					max,
 					selectedCount,
-					portionable,
+					// a rule only splits if it says so — you can't have thin crust
+					// on one half
+					portionable: !!scheme && !!rule.is_portionable,
 					subtext: getRuleSelectionMessage(rule),
 					satisfied: selectedCount >= rule.min_selection && selectedCount <= max,
 					message: () => {
@@ -572,96 +550,64 @@ export function useItemCustomization(
 
 					options: defs.map(
 						({ basePrice, ...def }): CustomizationOption => {
-							// when a section is active, this option means *that section* of it
-							const key = portionKey(def.key, portion);
-							const selected = current.includes(key);
-							const whole = !!portion && current.includes(def.key);
-
-							// sections this option currently covers, for the picker to shade
-							const coveredSections = current.flatMap((k) => {
-								const p = parsePortionKey(k);
-								return p.baseKey === def.key && p.portion
-									? [parsePortion(p.portion).index]
-									: [];
-							});
-
-							// selected: what it actually costs. unselected: its list
-							// price, always — quoting an unpicked option at zero because
-							// a free slot is still open hides every price on the menu
-							// until something is picked, and then appears to raise them.
-							// Only the selection actually holding the slot reads as free.
-							const weight = portionWeight(portion);
-							const projected = Math.ceil(basePrice * weight);
-
-							// with per-option placement nothing is "active", so an option
-							// sitting on a section would otherwise price as a whole one
-							const placed = portion
-								? null
-								: current.find(
-										(k) =>
-											k !== def.key &&
-											parsePortionKey(k).baseKey === def.key,
-									);
+							// an option sits in exactly one place: one section, or the
+							// whole item. Its live key says which.
+							const key = keys.find(
+								(k) => parsePortionKey(k).baseKey === def.key,
+							);
+							const portion = key ? parsePortionKey(key).portion : null;
 
 							return {
 								...def,
-								key,
+								key: key ?? def.key,
 								portion,
-								coveredSections,
-								coveredWhole: current.includes(def.key),
-								upcharge:
-									charged.get(key) ??
-									(placed ? charged.get(placed)! : projected),
-								selected: selected || whole,
-								disabled: (isFull && !selected && max !== 1) || whole,
-								toggle: () => handleRuleOptionPick(ruleId, key, max),
+								coveredSections: portion
+									? [parsePortion(portion).index]
+									: [],
+								coveredWhole: !!key && !portion,
+								// unselected options quote list price, never 0 just
+								// because an included slot is open — otherwise every
+								// price hides until something is picked, then appears
+								// to rise. Only the option holding the slot reads free.
+								upcharge: key ? charged.get(key)! : basePrice,
+								selected: !!key,
+								disabled: isFull && !key && max !== 1,
+								toggle: () => placeOption(ruleId, def.key, null, max),
 							};
 						},
 					),
 				};
 			}),
-		[ruleDefs, picked, handleRuleOptionPick, scheme, activeSection, divisions],
+		[perRule, scheme, placeOption],
 	);
 
 
-	// ui renderable rule selections (spreads rule objects + convenience functions)
-	// built from `picked`, not from ruleGroups — ruleGroups only surfaces the
-	// section being edited, and every section belongs in the order
+	// what actually goes in the order: every key in `picked`, section and all
 	const selections: RuleSelection[] = useMemo(
 		() =>
-			ruleDefs
-				.map((rule) => {
-					const ruleId = rule.rule_id!;
-					const keys = picked[ruleId] ?? [];
-					const defs = ruleOptionDefs(rule);
-					const charged = weightedUpcharges(
-						keys,
-						(baseKey) => defs.find((d) => d.key === baseKey)?.basePrice ?? 0,
-						rule.included_quantity ?? 0,
-					);
-
-					return {
-						rule_id: ruleId,
-						group_name: rule.group_name,
-						selections: keys.flatMap((key) => {
-							const { baseKey, portion } = parsePortionKey(key);
-							const def = defs.find((d) => d.key === baseKey);
-							if (!def) return [];
-							return [
-								{
-									id: def.id,
-									type: def.type,
-									quantity: 1,
-									upcharge: charged.get(key) ?? 0,
-									name: def.name,
-									...(portion ? { portion } : {}),
-								},
-							];
-						}),
-					};
-				})
+			perRule
+				.map(({ rule, ruleId, keys, byKey, charged }) => ({
+					rule_id: ruleId,
+					group_name: rule.group_name,
+					selections: keys.flatMap((key) => {
+						const { baseKey, portion } = parsePortionKey(key);
+						const def = byKey.get(baseKey);
+						return def
+							? [
+									{
+										id: def.id,
+										type: def.type,
+										quantity: 1,
+										upcharge: charged.get(key) ?? 0,
+										name: def.name,
+										portion,
+									},
+								]
+							: [];
+					}),
+				}))
 				.filter((rs) => rs.selections.length > 0),
-		[ruleDefs, picked],
+		[perRule],
 	);
 
 	// draft of item ONLY kept in hook that gets added to cart upon submission.
@@ -674,10 +620,18 @@ export function useItemCustomization(
 			name: variant.name,
 			quantity,
 			price: variant.price,
-			components: (variant.components ?? []).map((c) => ({
-				...c,
-				quantity_servings: servings[c.id] ?? c.servings_per_item ?? 1,
-			})) as OrderComponent[],
+			// one row per covered section (docs/portions.md §1), so "no cheese on
+			// the left" is a 0-serving row for that section and a normal row for
+			// the rest. Untouched components stay one whole-item row.
+			components: (variant.components ?? []).flatMap((c) =>
+				portionRows(String(c.id), servings, c.servings_per_item ?? 1).map(
+					({ portion, value }) => ({
+						...c,
+						portion,
+						quantity_servings: value,
+					}),
+				),
+			) as OrderComponent[],
 			selections,
 			comments,
 		};
@@ -708,23 +662,37 @@ export function useItemCustomization(
 		canSubmit, // can we submit?
 		submit, // adds to cart
 
-		// portions — null scheme means this variant isn't splittable and the
-		// picker shouldn't render at all. See docs/portions.md.
+		// portions — null scheme means this variant isn't splittable and no
+		// portion control should render at all. See docs/portions.md.
 		portionScheme: scheme,
-		divisions, // how the item is currently cut
-		setDivisions, // re-cut, remapping selections; returns any it had to drop
-		divisionOptions: scheme ? divisionsFor(scheme) : [],
-		activeSection, // section being edited; null = whole item
-		setActiveSection,
 		placeOption, // put one option on a section (or null = whole item)
 		clearOption, // remove one option from a rule entirely
+		recutSelections, // remap selections onto a new division count
 
 		quantity, // current item quantity
 		setQuantity, // set item quantity
 		comments,
 		setComments,
-		setComponentServings: (componentId: number, qty: number) =>
-			setServings((prev) => ({ ...prev, [componentId]: Math.max(0, qty) })),
+		/**
+		 * Set a component's servings for the whole item, or for one section when
+		 * `portion` is given. 0 removes it — "no cheese", or "no cheese on the
+		 * left half".
+		 */
+		setComponentServings: (
+			componentId: number,
+			qty: number,
+			portion: string | null = null,
+		) =>
+			setServings((prev) => {
+				const next = { ...prev };
+				// a whole-item value overrides whatever the sections said
+				if (!portion)
+					for (const key of Object.keys(next))
+						if (parsePortionKey(key).baseKey === String(componentId))
+							delete next[key];
+				next[portionKey(String(componentId), portion)] = Math.max(0, qty);
+				return next;
+			}),
 
 		price,
 

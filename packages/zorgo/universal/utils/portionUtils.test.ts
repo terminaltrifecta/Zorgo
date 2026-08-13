@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PortionSchema, PortionSchemeSchema } from "../schemas";
 import {
-	collapseWholeKeys,
 	divisionsFor,
 	parsePortionKey,
 	portionKey,
@@ -9,6 +8,8 @@ import {
 	portionWeight,
 	remapPortion,
 	splitUpcharge,
+	portionRows,
+	selectionWeight,
 	weightedUpcharges,
 } from "./portionUtils";
 
@@ -146,24 +147,6 @@ describe("selection keys", () => {
 	});
 });
 
-describe("collapseWholeKeys", () => {
-	it("collapses full coverage to one portion-less key, in place", () => {
-		expect(
-			collapseWholeKeys(["c:1@1/2", "c:2@1/2", "c:1@2/2"], 2),
-		).toEqual(["c:1", "c:2@1/2"]);
-	});
-
-	it("leaves partial coverage alone", () => {
-		const keys = ["c:1@1/4", "c:1@2/4", "c:1@3/4"];
-		expect(collapseWholeKeys(keys, 4)).toEqual(keys);
-	});
-
-	it("ignores sections cut differently from the current divisions", () => {
-		const keys = ["c:1@1/2", "c:1@2/2"];
-		expect(collapseWholeKeys(keys, 4)).toEqual(keys);
-	});
-});
-
 describe("weightedUpcharges", () => {
 	const price = () => 100;
 
@@ -184,11 +167,6 @@ describe("weightedUpcharges", () => {
 		expect([...got.values()]).toEqual([0, 50, 50]);
 	});
 
-	it("splits a partially-covered boundary across one selection", () => {
-		const got = weightedUpcharges(["c:1", "c:2"], price, 0.5);
-		expect([...got.values()]).toEqual([50, 100]);
-	});
-
 	// The money invariant: covering every section must never cost less than the
 	// whole item, which is why collapse exists rather than remainder distribution.
 	it("never under-charges relative to the whole item", () => {
@@ -201,5 +179,39 @@ describe("weightedUpcharges", () => {
 				expect(total).toBeGreaterThanOrEqual(cents);
 			}
 		}
+	});
+});
+
+describe("portionRows", () => {
+	it("is one whole row when nothing is portioned", () => {
+		expect(portionRows("12", {}, 2)).toEqual([{ portion: null, value: 2 }]);
+		expect(portionRows("12", { "12": 0 }, 2)).toEqual([
+			{ portion: null, value: 0 },
+		]);
+	});
+
+	it("removes a component from one section and leaves the rest alone", () => {
+		expect(portionRows("12", { "12@1/2": 0 }, 2)).toEqual([
+			{ portion: "1/2", value: 0 },
+			{ portion: "2/2", value: 2 },
+		]);
+	});
+
+	it("collapses to one whole row when every section agrees", () => {
+		expect(portionRows("12", { "12@1/2": 0, "12@2/2": 0 }, 2)).toEqual([
+			{ portion: null, value: 0 },
+		]);
+	});
+
+	it("ignores other components' keys", () => {
+		expect(portionRows("12", { "3@1/2": 0 }, 1)).toEqual([
+			{ portion: null, value: 1 },
+		]);
+	});
+});
+
+describe("selectionWeight", () => {
+	it("counts two halves of one topping as one", () => {
+		expect(selectionWeight(["c:1@1/2", "c:1@2/2", "c:2"])).toBe(2);
 	});
 });

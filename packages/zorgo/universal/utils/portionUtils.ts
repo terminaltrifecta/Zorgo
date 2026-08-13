@@ -33,35 +33,6 @@ export function parsePortionKey(key: string): { baseKey: string; portion: string
 }
 
 /**
- * Coverage is row count, so a selection present on every section is the whole
- * item — rewrite it as one portion-less key. This keeps the whole-item price
- * exact (no `splitUpcharge` rounding drift) and kitchen tickets readable.
- */
-export function collapseWholeKeys(keys: string[], divisions: number): string[] {
-	const covered = new Map<string, Set<string>>();
-	for (const key of keys) {
-		const { baseKey, portion } = parsePortionKey(key);
-		if (!portion || parsePortion(portion).divisions !== divisions) continue;
-		if (!covered.has(baseKey)) covered.set(baseKey, new Set());
-		covered.get(baseKey)!.add(portion);
-	}
-
-	const whole = new Set(
-		[...covered].filter(([, p]) => p.size === divisions).map(([baseKey]) => baseKey),
-	);
-	if (!whole.size) return keys;
-
-	const seen = new Set<string>();
-	return keys.flatMap((key) => {
-		const { baseKey } = parsePortionKey(key);
-		if (!whole.has(baseKey)) return [key];
-		if (seen.has(baseKey)) return [];
-		seen.add(baseKey);
-		return [baseKey];
-	});
-}
-
-/**
  * A section's share of a whole-item upcharge, in cents. Rounds up, so covering
  * every section can cost a cent or two more than the whole — which is why a
  * selection covering everything collapses to a single portion-less row instead.
@@ -110,12 +81,50 @@ export function portionLabel(
 }
 
 /**
- * Spread `included_quantity` across selection keys in pick order. A topping is a
+ * Expand per-section overrides on one keyed entity into one row per section —
+ * how "no cheese on the left half" becomes a 0-serving row for that section and
+ * a normal row for the rest. No overrides, or the same value on every section,
+ * is a single whole-item row (§3 collapse).
+ */
+export function portionRows(
+	baseKey: string,
+	values: Record<string, number>,
+	fallback: number,
+): { portion: string | null; value: number }[] {
+	const whole = values[baseKey] ?? fallback;
+	const parts = Object.entries(values).flatMap(([key, value]) => {
+		const parsed = parsePortionKey(key);
+		return parsed.baseKey === baseKey && parsed.portion
+			? [{ portion: parsed.portion, value }]
+			: [];
+	});
+	if (!parts.length) return [{ portion: null, value: whole }];
+
+	const { divisions } = parsePortion(parts[0]!.portion);
+	const rows = Array.from({ length: divisions }, (_, i) => {
+		const portion = `${i + 1}/${divisions}`;
+		return {
+			portion,
+			value: parts.find((p) => p.portion === portion)?.value ?? whole,
+		};
+	});
+	return rows.every((r) => r.value === rows[0]!.value)
+		? [{ portion: null, value: rows[0]!.value }]
+		: rows;
+}
+
+/** Weighted count of a rule's selections: two halves of one topping count as 1. */
+export function selectionWeight(keys: string[]): number {
+	return keys.reduce((sum, k) => sum + portionWeight(parsePortionKey(k).portion), 0);
+}
+
+/**
+ * Spend `included_quantity` on selection keys in pick order. A topping is a
  * topping: it takes one included slot no matter how little of the pizza it covers,
  * so putting pepperoni on one half never leaves half a free slot behind to
- * discount everything else. Its rows still split the slot between them, so two
- * halves of pepperoni consume one included topping, not two. With no portions
- * this is exactly the old positional rule (`position < included ? 0 : basePrice`).
+ * discount everything else — and its rows share that one slot, so two halves of
+ * pepperoni consume one included topping, not two. With no portions this is
+ * exactly the old positional rule (`position < included ? 0 : basePrice`).
  */
 export function weightedUpcharges(
 	keys: string[],
@@ -123,18 +132,16 @@ export function weightedUpcharges(
 	included: number,
 ): Map<string, number> {
 	const out = new Map<string, number>();
-	const freeLeft = new Map<string, number>();
-	let slots = 0;
+	const slotOf = new Map<string, number>();
 	for (const key of keys) {
 		const { baseKey, portion } = parsePortionKey(key);
-		const weight = portionWeight(portion);
-		if (!freeLeft.has(baseKey)) {
-			freeLeft.set(baseKey, Math.min(Math.max(included - slots, 0), 1));
-			slots += 1;
-		}
-		const free = Math.min(freeLeft.get(baseKey)!, weight);
-		freeLeft.set(baseKey, freeLeft.get(baseKey)! - free);
-		out.set(key, Math.ceil(basePriceOf(baseKey) * (weight - free)));
+		if (!slotOf.has(baseKey)) slotOf.set(baseKey, slotOf.size);
+		out.set(
+			key,
+			slotOf.get(baseKey)! < included
+				? 0
+				: Math.ceil(basePriceOf(baseKey) * portionWeight(portion)),
+		);
 	}
 	return out;
 }

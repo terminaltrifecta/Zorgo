@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useItemCustomization, useMenu } from "@zorgo/universal/hooks/hooks";
 import type { OrderItem } from "@zorgo/universal/interfaces";
@@ -56,13 +57,19 @@ export function ClientItemForm({
         isEditMode,
         draft,
         portionScheme,
-        divisions,
-        setDivisions,
-        activeSection,
-        setActiveSection,
+        placeOption,
+        recutSelections,
     } = useItemCustomization(baseItemId, seed, editIndex);
 
     const { categories } = useMenu();
+
+    // how the item is cut and which section is being edited are this form's
+    // cursor, not order data — a portion only exists as a string on a row
+    const [cut, setCut] = useState(1);
+    const [activeSection, setActiveSection] = useState<number | null>(null);
+    const divisions = portionScheme
+        ? Math.min(Math.max(cut, portionScheme.min_divisions), portionScheme.max_divisions)
+        : 1;
 
     if (!item) {
         return <div className={slots.notFound}>Item not found.</div>;
@@ -95,6 +102,9 @@ export function ClientItemForm({
                 variant={variant}
                 draft={draft}
                 setComponentServings={setComponentServings}
+                activeSection={activeSection}
+                divisions={divisions}
+                scheme={portionScheme}
                 slots={slots}
             />
 
@@ -104,7 +114,14 @@ export function ClientItemForm({
                     divisions={divisions}
                     activeSection={activeSection}
                     setActiveSection={setActiveSection}
-                    setDivisions={setDivisions}
+                    setDivisions={(next) => {
+                        recutSelections(next);
+                        setCut(next);
+                        // an uncut item has no section to edit
+                        setActiveSection((s) =>
+                            s != null && (next === 1 || s > next) ? null : s,
+                        );
+                    }}
                     slots={slots}
                 />
             )}
@@ -114,6 +131,9 @@ export function ClientItemForm({
                     key={rule.rule_id}
                     rule={rule}
                     activeSection={activeSection}
+                    divisions={divisions}
+                    scheme={portionScheme}
+                    placeOption={placeOption}
                     slots={slots}
                 />
             ))}

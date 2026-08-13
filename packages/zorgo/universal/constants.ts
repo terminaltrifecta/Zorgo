@@ -74,7 +74,7 @@ export const ORDER_STORE_CONSTANTS = {
 			)
 		),
 		order_item_selected_items (
-			order_item_id, rule_id, item_id, quantity, upcharge_price,
+			order_item_id, rule_id, item_id, quantity, upcharge_price, portion,
 			items (
 				item_id, name, price,
 				base_items (
@@ -85,11 +85,11 @@ export const ORDER_STORE_CONSTANTS = {
 			item_rules (rule_id, group_name)
 		),
 		order_item_selected_components (
-			order_item_id, rule_id, component_id, quantity, upcharge_price,
+			order_item_id, rule_id, component_id, quantity, upcharge_price, portion,
 			components (id, name, component_type_id), item_rules (rule_id, group_name)
 		),
 		order_item_components (
-			order_item_id, component_id, quantity_servings, is_base,
+			order_item_id, component_id, quantity_servings, is_base, portion,
 			components (id, name, component_type_id)
 		)
 	)
