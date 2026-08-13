@@ -67,7 +67,7 @@
 		"vitest": "^3.2.4"
 	},
 	"resolutions": {
-		"@stripe/stripe-terminal-react-native": "0.0.1-beta.28"
+		"@stripe/stripe-terminal-react-native": "0.0.1-beta.32"
 	},
 	"packageManager": "pnpm@9.0.0",
 	"engines": {

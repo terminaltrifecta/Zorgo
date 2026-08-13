@@ -23,7 +23,7 @@
 		"@react-native-async-storage/async-storage": "^2.2.0",
 		"@react-native-community/cli": "^20.0.2",
 		"@redux-devtools/extension": "^3.3.0",
-		"@stripe/stripe-terminal-react-native": "0.0.1-beta.28",
+		"@stripe/stripe-terminal-react-native": "0.0.1-beta.32",
 		"@supabase/supabase-js": "^2.57.4",
 		"@zorgo": "workspace:*",
 		"color": "^5.0.3",

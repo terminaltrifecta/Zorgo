@@ -17,8 +17,7 @@ const ReaderSettingsPage = () => {
 	const discoverReaders = useStripeStore((state) => state.discoverReaders);
 	const isConnecting = useStripeStore((state) => state.isConnecting);
 
-	const isDiscovering =
-		useStripeStore((state) => state.state) === "discovering";
+	const isDiscovering = useStripeStore((state) => state.isDiscovering);
 
 	if (!terminal) {
 		return (
@@ -39,12 +38,7 @@ const ReaderSettingsPage = () => {
 					</Text>
 				</View>
 				<TouchableOpacity
-					onPress={() =>
-						discoverReaders(terminal, {
-							initiatedByUser: true,
-							source: "reader_settings_page",
-						})
-					}
+					onPress={() => discoverReaders(terminal)}
 					className={`rounded-xl px-4 py-3 items-center justify-center mt-1 bg-white/8 border-2 border-white/20 ${isDiscovering ? "opacity-50" : ""}`}
 					activeOpacity={0.75}
 					disabled={isDiscovering}>
