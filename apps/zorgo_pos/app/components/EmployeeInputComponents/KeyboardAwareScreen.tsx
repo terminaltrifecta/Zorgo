@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, RefObject, useEffect, useState } from "react";
 import { Keyboard, ScrollView, useWindowDimensions, View } from "react-native";
 
 export function KeyboardAwareScreen({
@@ -8,6 +8,7 @@ export function KeyboardAwareScreen({
 	keyboardPaddingBottom = 96,
 	restingPaddingBottom = 160,
 	applyKeyboardInset = true,
+	scrollRef,
 }: {
 	children: ReactNode;
 	spaceHeight: number;
@@ -15,6 +16,8 @@ export function KeyboardAwareScreen({
 	keyboardPaddingBottom?: number;
 	restingPaddingBottom?: number;
 	applyKeyboardInset?: boolean;
+	/** Lets a caller drive the scroll position, e.g. to reveal a validation error. */
+	scrollRef?: RefObject<ScrollView | null>;
 }) {
 	const { height } = useWindowDimensions();
 	const screenHeight = (height - spaceHeight)
@@ -43,6 +46,7 @@ export function KeyboardAwareScreen({
 			style={{ paddingBottom: applyKeyboardInset ? keyboardHeight : 0 }}
 		>
 			<ScrollView
+				ref={scrollRef}
 				className="w-full"
 				contentContainerStyle={{
 					flexGrow: 1,

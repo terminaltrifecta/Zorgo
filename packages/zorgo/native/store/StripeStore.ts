@@ -4,6 +4,7 @@ import {
 	ErrorCode,
 	type Reader,
 	type PaymentIntent,
+	type PaymentStatus,
 	type StripeError,
 } from "@stripe/stripe-terminal-react-native";
 import { Platform } from "react-native";
@@ -180,6 +181,8 @@ interface StripeStore {
 
 	// --- payment state ---
 	paymentStatus: PaymentIntent.Status | "failed" | null;
+	/** The reader's own state, not the intent's: "processing" means a card was presented. */
+	readerPaymentStatus: PaymentStatus | null;
 	isCollecting: boolean;
 	lastPaymentFailure: PaymentFailureDetails | null;
 
@@ -227,6 +230,7 @@ interface StripeStore {
 
 	// --- SDK callbacks ---
 	onChangeConnectionStatus: (status: Reader.ConnectionStatus) => void;
+	onChangePaymentStatus: (status: PaymentStatus) => void;
 	onAvailableUpdate: (update: Reader.SoftwareUpdate) => void;
 	onUpdateProgress: (progress: string) => void;
 	onDidStartInstallingUpdate: (update: Reader.SoftwareUpdate) => void;
@@ -247,6 +251,7 @@ const useStripeStore = create<StripeStore>()(
 			lastConnectedReaderSerial: null,
 
 			paymentStatus: null,
+			readerPaymentStatus: null,
 			isCollecting: false,
 			lastPaymentFailure: null,
 
@@ -606,6 +611,8 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			onChangeConnectionStatus: (status) => set({ connectionStatus: status }),
+
+			onChangePaymentStatus: (status) => set({ readerPaymentStatus: status }),
 
 			onAvailableUpdate: (update) => {
 				const isRequired =

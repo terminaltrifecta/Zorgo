@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import { twMerge } from "tailwind-merge";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import type { PaymentFailureDetails } from "@zorgo/native/store/StripeStore";
 import type { PaymentOutcome as Outcome } from "../store";
 import PaymentFooter from "./PaymentFooter";
@@ -48,26 +50,32 @@ function recoveryFor(failure: PaymentFailureDetails | null) {
 	}
 }
 
+// Flex belongs in `style`, not the className — NativeWind's flex classes do not
+// drive layout on AnimatedButton's animated inner view (see AnimatedButton).
 function Action({
 	label,
 	onPress,
 	variant = "secondary",
+	fill = false,
 }: {
 	label: string;
 	onPress: () => void;
 	variant?: "primary" | "secondary";
+	fill?: boolean;
 }) {
 	return (
-		<Pressable
-			className={`flex-1 rounded-xl p-5 border-2 active:opacity-70 ${
+		<AnimatedButton
+			className={twMerge(
+				"rounded-xl p-5 border-2 items-center justify-center",
 				variant === "primary"
 					? "bg-primary border-primary"
-					: "bg-lighterBg border-faintWhite"
-			}`}
+					: "bg-lighterBg border-faintWhite",
+			)}
+			style={fill ? { flex: 1, flexBasis: 0, minWidth: 0 } : undefined}
 			onPress={onPress}
 		>
 			<Text className="text-white text-lg font-semibold text-center">{label}</Text>
-		</Pressable>
+		</AnimatedButton>
 	);
 }
 
@@ -75,7 +83,7 @@ export default function PaymentOutcome({
 	outcome,
 	remaining,
 	amountPaid,
-	orderId,
+	orderCode,
 	onDone,
 	onRetryCard,
 	onSwitchToCash,
@@ -85,7 +93,7 @@ export default function PaymentOutcome({
 	outcome: Outcome;
 	remaining: number;
 	amountPaid: number;
-	orderId: number | null;
+	orderCode: string | number | null;
 	onDone: () => void;
 	onRetryCard: () => void;
 	onSwitchToCash: () => void;
@@ -123,9 +131,9 @@ export default function PaymentOutcome({
 					<Text className="text-white/60 text-xl text-center">{detail}</Text>
 				</View>
 				<View className="flex-row gap-3">
-					<Action label={primary} onPress={onRetryCard} variant="primary" />
-					<Action label="Take cash" onPress={onSwitchToCash} />
-					<Action label="Other options" onPress={onBackToOptions} />
+					<Action label={primary} onPress={onRetryCard} variant="primary" fill />
+					<Action label="Take cash" onPress={onSwitchToCash} fill />
+					<Action label="Other options" onPress={onBackToOptions} fill />
 				</View>
 			</View>
 		);
@@ -164,8 +172,8 @@ export default function PaymentOutcome({
 				>
 					${(amount / 100).toFixed(2)}
 				</Text>
-				{isPaid && orderId !== null && (
-					<Text className="text-white/35 text-2xl mt-4">Order #{orderId}</Text>
+				{isPaid && orderCode !== null && (
+					<Text className="text-white/35 text-2xl mt-4">Order #{orderCode}</Text>
 				)}
 				{outcome.kind === "balance_due" && (
 					<Text className="text-white/60 text-xl mt-4">

@@ -7,10 +7,11 @@ import {
     type ScrollViewProps,
 } from "react-native";
 import { createElement, useCallback, useEffect, useRef } from "react";
-import { Search } from "iconoir-react-native";
+import { Search, Xmark } from "iconoir-react-native";
 import { twMerge } from "tailwind-merge";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
 import NativeWindScrollView from "@zorgo/native/components/NativeWindScrollView";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 type CategoryTab = { label: string; key: string };
 
@@ -31,6 +32,9 @@ export default function SearchBar({
 }: SearchBarProps) {
     const primaryColor = BrandingStore(
         (state) => state.branding?.primary,
+    );
+    const primaryTextColor = BrandingStore(
+        (state) => state.branding?.primaryForeground,
     );
 
     const listRef = useRef<FlatList<CategoryTab>>(null);
@@ -89,15 +93,25 @@ export default function SearchBar({
 
     return (
         <>
-            <View className="px-4 border-3 border-faintWhite rounded-2xl bg-lighterBg flex-row items-center gap-2 mt-8 mb-2">
-                <Search width={24} height={24} color="rgba(255,255,255,0.5)" />
-                <TextInput
-                    className="text-white text-xl p-3 pl-0"
-                    onChangeText={setSearchText}
-                    value={searchText}
-                    placeholder="Search items..."
-                    placeholderTextColor={"rgba(255,255,255,0.5)"}
-                />
+            <View className="flex-row items-center gap-2 mt-8 mb-2">
+                <View className="flex-1 px-4 border-3 border-faintWhite rounded-2xl bg-lighterBg flex-row items-center gap-2">
+                    <Search width={24} height={24} color="rgba(255,255,255,0.5)" />
+                    <TextInput
+                        className="flex-1 text-white text-xl p-3 pl-0"
+                        onChangeText={setSearchText}
+                        value={searchText}
+                        placeholder="Search items..."
+                        placeholderTextColor={"rgba(255,255,255,0.5)"}
+                    />
+                </View>
+                {searchText.length > 0 && (
+                    <AnimatedButton
+                        className="w-12 h-12 items-center justify-center rounded-2xl border-3 border-faintWhite bg-primary"
+                        onPress={() => setSearchText("")}
+                    >
+                        <Xmark width={20} height={20} color={primaryTextColor} strokeWidth={2} />
+                    </AnimatedButton>
+                )}
             </View>
             {createElement(FlatList<CategoryTab>, {
                 ref: listRef,

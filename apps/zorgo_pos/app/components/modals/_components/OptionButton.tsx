@@ -1,28 +1,33 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import { View, Text } from "react-native";
+import * as Haptics from "expo-haptics";
 import {
     OrderComponent,
     RuleItem,
     RuleComponent,
+    ItemVariant,
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { VariantPriceLabel } from "../../VariantPriceLabel";
 
 interface OptionButtonProps {
-    type: "ruleComponent" | "ruleItem" | "component";
+    type: "ruleComponent" | "ruleItem" | "component" | "variant";
     onPress: () => void;
     toggled: boolean;
     ruleComponent?: RuleComponent;
     ruleItem?: RuleItem;
     orderComponent?: OrderComponent;
+    variant?: ItemVariant;
     upcharge?: number;
     showRemoved?: boolean;
     disabled?: boolean;
 }
 
 /**
- * Unified button component for rule options and default components.
- * Renders a uniform button that can be toggled (purple when active).
+ * Unified button for every choosable tile in the customization modal — rule options,
+ * default components, and variants. Selection reads as an accent border rather than a
+ * background shift so it survives glare and viewing angle on a counter tablet.
  */
 function OptionButton({
     type,
@@ -31,6 +36,7 @@ function OptionButton({
     ruleComponent,
     ruleItem,
     orderComponent,
+    variant,
     upcharge,
     showRemoved = false,
     disabled = false,
@@ -45,6 +51,7 @@ function OptionButton({
 
     const handlePressIn = useCallback(() => {
         if (disabled) return;
+        Haptics.selectionAsync();
 
         if (type === "component") {
             setOptimisticRemoved((removed) => !removed);
@@ -60,30 +67,35 @@ function OptionButton({
         onPress();
     }, [disabled, onPress]);
 
-    // Determine the name based on type
     const name =
-        ruleComponent?.name || ruleItem?.name || orderComponent?.name || "";
+        ruleComponent?.name ||
+        ruleItem?.name ||
+        orderComponent?.name ||
+        variant?.name ||
+        "";
     const displayUpcharge =
         upcharge ??
         ruleComponent?.upcharge_price ??
         ruleItem?.upcharge_price ??
         0;
 
+    const isSelected = optimisticToggled && !optimisticRemoved;
+
     return (
-        <View className="w-[25%] p-2">
+        <View className="w-1/4 p-2">
             <AnimatedButton
                 className={twMerge(
-                    "rounded-xl p-8 border-2 border-faintWhite min-h-[120px] justify-center",
-                    optimisticRemoved
-                        ? "bg-primaryBg opacity-70 border-dashed"
-                        : "bg-primaryBg",
-                    optimisticToggled && !optimisticRemoved ? "bg-lighterBg" : "",
-                    disabled ? "opacity-40" : "",
+                    "rounded-xl p-4 border-2 min-h-[120px] justify-center",
+                    isSelected
+                        ? "bg-lighterBg border-primary"
+                        : "bg-primaryBg border-faintWhite",
+                    optimisticRemoved ? "opacity-70 border-dashed" : "",
                 )}
                 style={{ elevation: 10 }}
                 onPress={handlePress}
                 onPressIn={handlePressIn}
-                toggled={optimisticToggled && !optimisticRemoved}
+                toggled={isSelected}
+                disabled={disabled}
             >
                 <Text
                     className={twMerge(
@@ -93,11 +105,17 @@ function OptionButton({
                 >
                     {name}
                 </Text>
-                {displayUpcharge > 0 && (
-                    <Text className="text-white text-xl opacity-50">
+                {variant ? (
+                    <VariantPriceLabel
+                        priceCents={variant.price}
+                        displayPriceCents={variant.display_price}
+                        tone="darkBg"
+                    />
+                ) : displayUpcharge > 0 ? (
+                    <Text className="text-white text-base opacity-60">
                         +${(displayUpcharge / 100).toFixed(2)}
                     </Text>
-                )}
+                ) : null}
             </AnimatedButton>
         </View>
     );

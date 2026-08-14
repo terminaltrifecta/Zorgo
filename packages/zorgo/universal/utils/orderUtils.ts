@@ -656,14 +656,7 @@ export function isOrderItemValid(
 	item: OrderItem,
 	variant: ItemVariant,
 ): boolean {
-	return (variant.rules ?? []).every((rule) => {
-		if (rule.min_selection === 0) return true;
-		const count =
-			item.selections
-				?.find((s) => s.rule_id === rule.rule_id)
-				?.selections.reduce((acc, s) => acc + s.quantity, 0) ?? 0;
-		return count >= rule.min_selection;
-	});
+	return (variant.rules ?? []).every((rule) => getRuleProgress(item, rule).satisfied);
 }
 
 export function getRuleSelectionMessage(rule: Rule): string {
@@ -673,6 +666,29 @@ export function getRuleSelectionMessage(rule: Rule): string {
 	}
 	if (min > 0) return `Choose at least ${min}`;
 	return "Choose any";
+}
+
+/** How far one rule is toward being satisfied — the count, the verdict, and the label all agree. */
+export function getRuleProgress(item: OrderItem, rule: Rule) {
+	const selected =
+		item.selections
+			?.find((s) => s.rule_id === rule.rule_id)
+			?.selections.reduce((acc, s) => acc + s.quantity, 0) ?? 0;
+
+	const max = rule.max_selection;
+	const satisfied = selected >= rule.min_selection;
+	const requirement = getRuleSelectionMessage(rule);
+
+	return {
+		selected,
+		satisfied,
+		// max_selection 1 swaps rather than rejects, so it never blocks a press.
+		locked: max != null && max !== 1 && selected >= max,
+		message:
+			satisfied || selected === 0
+				? requirement
+				: `${requirement} · ${selected} selected`,
+	};
 }
 
 export function toggleRuleSelection(
@@ -714,7 +730,10 @@ export function toggleRuleSelection(
 
 	const currentCount =
 		existingRuleSelection?.selections.reduce((t, s) => t + s.quantity, 0) ?? 0;
-	if (rule.max_selection != null && currentCount >= rule.max_selection) {
+	const atMax = rule.max_selection != null && currentCount >= rule.max_selection;
+	// "Choose 1" rules swap to the new option; anything else genuinely has no room left.
+	const swaps = rule.max_selection === 1;
+	if (atMax && !swaps) {
 		return item;
 	}
 
@@ -731,7 +750,12 @@ export function toggleRuleSelection(
 			...item,
 			selections: currentSelections.map((rs) =>
 				rs.rule_id === rule.rule_id
-					? { ...rs, selections: [...rs.selections, newSelection] }
+					? {
+						...rs,
+						selections: swaps
+							? [newSelection]
+							: [...rs.selections, newSelection],
+					}
 					: rs,
 			),
 		};

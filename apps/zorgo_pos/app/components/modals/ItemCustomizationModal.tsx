@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo } from "react";
-import { View, Text, StyleSheet, TextInput, Pressable } from "react-native";
+import React, { useEffect, useMemo, useRef } from "react";
+import { View, Text, StyleSheet, TextInput, ScrollView } from "react-native";
+import * as Haptics from "expo-haptics";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { CartStore, PromotionStore } from "@zorgo/universal";
@@ -21,14 +22,12 @@ import {
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
 import { KeyboardAwareScreen } from "../EmployeeInputComponents/KeyboardAwareScreen";
-import { VariantPriceLabel } from "../VariantPriceLabel";
 import { openPromoCatalogModal } from "../ModalMounter";
 import {
 	calculateItemPrice,
 	calculatePromoDiscount,
 	createOrderItemFromVariant,
-	isOrderItemValid,
-	getRuleSelectionMessage,
+	getRuleProgress,
 	toggleRuleSelection,
 	toggleOrderItemComponent,
 } from "@zorgo/universal/utils";
@@ -43,6 +42,38 @@ interface WorkingData {
 }
 
 const CUSTOMIZATION_FOOTER_HEIGHT = 112;
+const CUSTOMIZATION_HEADER_HEIGHT = 72;
+
+/** Matches KeyboardAwareScreen's contentContainer paddingTop, so scrolled-to sections clear the top edge. */
+const SCROLL_TOP_INSET = 32;
+
+/**
+ * Sections split into two tiers: `required` ones block checkout and carry full weight,
+ * optional ones step down so the eye can skip them.
+ */
+function Section({
+	title,
+	required = true,
+	children,
+}: {
+	title: string;
+	required?: boolean;
+	children: React.ReactNode;
+}) {
+	return (
+		<View style={styles.section}>
+			<Text
+				className={twMerge(
+					"text-white font-semibold",
+					required ? "text-2xl" : "text-xl opacity-70",
+				)}
+			>
+				{title}
+			</Text>
+			{children}
+		</View>
+	);
+}
 
 export default function ItemCustomizationModal({
 	item,
@@ -62,6 +93,9 @@ export default function ItemCustomizationModal({
 	);
 
 	const allPromotions = PromotionStore((s) => s.allPromotions);
+
+	const scrollRef = useRef<ScrollView>(null);
+	const ruleOffsets = useRef<Record<number, number>>({});
 
 	const variants = item.variants;
 
@@ -102,8 +136,12 @@ export default function ItemCustomizationModal({
 	const itemPrice = workingItem ? calculateItemPrice(workingItem) : 0;
 	const discountAmount = displayedPromo?.discount ?? 0;
 
-	const isValid =
-		!!variant && !!workingItem && isOrderItemValid(workingItem, variant);
+	const rules = variant?.rules ?? [];
+	const unsatisfiedIndex = workingItem
+		? rules.findIndex((rule) => !getRuleProgress(workingItem, rule).satisfied)
+		: -1;
+	const unsatisfiedRule = unsatisfiedIndex < 0 ? null : rules[unsatisfiedIndex];
+	const isValid = !!variant && !!workingItem && !unsatisfiedRule;
 
 	const handleRuleSelection = (
 		rule: Rule,
@@ -138,10 +176,25 @@ export default function ItemCustomizationModal({
 	}
 
 	const handleAddToCart = () => {
-		if (!workingItem || !isValid) return;
+		if (!workingItem) return;
+
+		// Never a dead press: an incomplete item reveals what is missing instead.
+		if (unsatisfiedRule) {
+			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+			const y = ruleOffsets.current[unsatisfiedIndex];
+			if (y != null) {
+				scrollRef.current?.scrollTo({
+					y: Math.max(y - SCROLL_TOP_INSET, 0),
+					animated: true,
+				});
+			}
+			return;
+		}
+
 		const promoOverride = workingItem.applied_promo_id
 			? allPromotions.find((p) => p.id === workingItem.applied_promo_id)
 			: undefined;
+		Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 		close();
 		if (edit) {
 			updateItem(workingItem, edit.index, promoOverride);
@@ -160,129 +213,101 @@ export default function ItemCustomizationModal({
 
 	return (
 		<View style={styles.container}>
-			{/* Content */}
+			{/* Item identity stays pinned — it is context, not content. */}
+			<View style={styles.header}>
+				<Text className="text-white text-3xl font-bold">{item.name}</Text>
+			</View>
+
 			<View style={styles.scroll}>
 				<KeyboardAwareScreen
-					spaceHeight={CUSTOMIZATION_FOOTER_HEIGHT}
+					scrollRef={scrollRef}
+					spaceHeight={CUSTOMIZATION_FOOTER_HEIGHT + CUSTOMIZATION_HEADER_HEIGHT}
 					centerWhenKeyboardHidden={false}>
-					{/* Item name header */}
-					<View style={{ marginBottom: 28 }}>
-						<Text className="text-white text-4xl font-bold">{item.name}</Text>
-					</View>
-
-					{/* Variant selector */}
 					{variants.length > 1 && (
-						<View style={styles.section}>
-							<Text className="text-white text-2xl font-semibold">
-								Select a variant
-							</Text>
-							<View style={styles.variantGrid}>
+						<Section title="Select a variant">
+							<View style={styles.grid}>
 								{variants.map((v) => (
-									<View className="w-[25%] p-2" key={v.item_id}>
-										<Pressable
-											className={twMerge(
-												"bg-primaryBg rounded-xl p-8 border-2 border-faintWhite",
-												v.item_id === variant?.item_id ? "bg-lighterBg" : "",
-											)}
-											style={{ elevation: 10 }}
-											onPress={() => handleVariantChange(v)}>
-											<Text className="text-white text-xl">{v.name}</Text>
-											<VariantPriceLabel
-												priceCents={v.price}
-												displayPriceCents={v.display_price}
-												tone="darkBg"
-												size="lg"
-											/>
-										</Pressable>
-									</View>
+									<OptionButton
+										key={v.item_id}
+										type="variant"
+										variant={v}
+										toggled={v.item_id === variant?.item_id}
+										onPress={() => handleVariantChange(v)}
+									/>
 								))}
 							</View>
-						</View>
+						</Section>
 					)}
 
-					{/* Rules */}
-					{(variant?.rules ?? []).map((rule: Rule) => {
+					{rules.map((rule: Rule, ruleIndex: number) => {
 						const ruleSelection = workingItem.selections?.find(
 							(s) => s.rule_id === rule.rule_id,
 						);
-						const totalSelected =
-							ruleSelection?.selections.reduce((a, s) => a + s.quantity, 0) ??
-							0;
-						const isSatisfied = totalSelected >= rule.min_selection;
-						const message = getRuleSelectionMessage(rule);
+						const { satisfied, locked, message } = getRuleProgress(
+							workingItem,
+							rule,
+						);
 
 						return (
-							<View key={rule.rule_id} style={styles.section}>
-								<View style={styles.sectionHeader}>
-									<Text className="text-white text-2xl font-semibold">
-										{rule.group_name}
-									</Text>
-								</View>
-
-								<View className="flex-row items-center gap-2">
-									<Text className="text-white text-xl italic opacity-75">
-										{message}
-									</Text>
+							<View
+								key={rule.rule_id ?? ruleIndex}
+								onLayout={(e) => {
+									ruleOffsets.current[ruleIndex] = e.nativeEvent.layout.y;
+								}}
+							>
+								<Section title={rule.group_name}>
 									<Text
 										className={twMerge(
-											"text-xl",
-											isSatisfied ? "text-green-500" : "text-red-500",
+											"text-base",
+											satisfied ? "text-green-500" : "text-red-400",
 										)}>
-										*
+										{message}
 									</Text>
-								</View>
 
-								<View style={styles.grid}>
-									{(rule.components ?? []).map((comp) => {
-										const sel = ruleSelection?.selections.find(
-											(s) =>
-												s.id === comp.component_id && s.type === "component",
-										);
-										return (
-											<OptionButton
-												key={`comp-${comp.component_id}`}
-												toggled={!!sel}
-												type="ruleComponent"
-												disabled={
-													!sel &&
-													totalSelected >= (rule.max_selection ?? Infinity)
-												}
-												onPress={() =>
-													handleRuleSelection(rule, comp, "component")
-												}
-												ruleComponent={comp}
-											/>
-										);
-									})}
-									{(rule.items ?? []).map((item) => {
-										const sel = ruleSelection?.selections.find(
-											(s) => s.id === item.item_id && s.type === "item",
-										);
-										return (
-											<OptionButton
-												key={`item-${item.item_id}`}
-												toggled={!!sel}
-												type="ruleItem"
-												disabled={
-													!sel &&
-													totalSelected >= (rule.max_selection ?? Infinity)
-												}
-												onPress={() => handleRuleSelection(rule, item, "item")}
-												ruleItem={item}
-											/>
-										);
-									})}
-								</View>
+									<View style={styles.grid}>
+										{(rule.components ?? []).map((comp) => {
+											const sel = ruleSelection?.selections.find(
+												(s) =>
+													s.id === comp.component_id && s.type === "component",
+											);
+											return (
+												<OptionButton
+													key={`comp-${comp.component_id}`}
+													toggled={!!sel}
+													type="ruleComponent"
+													disabled={!sel && locked}
+													onPress={() =>
+														handleRuleSelection(rule, comp, "component")
+													}
+													ruleComponent={comp}
+												/>
+											);
+										})}
+										{(rule.items ?? []).map((ruleItem) => {
+											const sel = ruleSelection?.selections.find(
+												(s) => s.id === ruleItem.item_id && s.type === "item",
+											);
+											return (
+												<OptionButton
+													key={`item-${ruleItem.item_id}`}
+													toggled={!!sel}
+													type="ruleItem"
+													disabled={!sel && locked}
+													onPress={() =>
+														handleRuleSelection(rule, ruleItem, "item")
+													}
+													ruleItem={ruleItem}
+												/>
+											);
+										})}
+									</View>
+								</Section>
 							</View>
 						);
 					})}
 
-					{/* Default Ingredients */}
 					{(variant?.components ?? []).length > 0 && (
-						<View style={styles.section}>
-							<Text className="text-white text-2xl font-semibold">
-								Default Ingredients
-							</Text>
+						<Section title="Default Ingredients" required={false}>
 							<View style={styles.grid}>
 								{(workingItem.components ?? []).map((comp) => {
 									const original = variant?.components?.find(
@@ -309,16 +334,12 @@ export default function ItemCustomizationModal({
 									);
 								})}
 							</View>
-						</View>
+						</Section>
 					)}
 
-					{/* Special Instructions */}
-					<View style={styles.section}>
-						<Text className="text-white text-2xl font-semibold">
-							Special Instructions
-						</Text>
+					<Section title="Special Instructions" required={false}>
 						<TextInput
-							className="rounded-xl p-4 text-xl bg-primaryBg text-white border-2 border-faintWhite mt-4"
+							className="rounded-xl p-4 text-xl bg-primaryBg text-white border-2 border-faintWhite mt-4 min-h-24"
 							placeholder="Any comments for the kitchen?"
 							placeholderTextColor="rgba(255,255,255,0.5)"
 							value={workingItem.comments || ""}
@@ -326,20 +347,18 @@ export default function ItemCustomizationModal({
 								setWorkingData({ workingItem: { ...workingItem, comments: t } })
 							}
 							multiline
+							textAlignVertical="top"
 						/>
-					</View>
+					</Section>
 
-					{/* Promotion */}
-					<View style={styles.section}>
-						<Text className="text-white text-2xl font-semibold mb-3">
-							Promotion
-						</Text>
+					<Section title="Promotion" required={false}>
 						<AnimatedButton
-							className={`flex-row items-center gap-3 px-4 py-3 rounded-xl border-2 ${
+							className={twMerge(
+								"flex-row items-center gap-3 p-4 rounded-xl border-2 mt-4",
 								displayedPromo
 									? "bg-primary border-primary"
-									: "border-faintWhite"
-							}`}
+									: "bg-primaryBg border-faintWhite",
+							)}
 							onPress={() =>
 								openPromoCatalogModal({
 									currentPromoId: displayedPromo?.promotion.id,
@@ -353,21 +372,26 @@ export default function ItemCustomizationModal({
 								})
 							}>
 							<Text
-								className={`text-base font-bold flex-1 ${displayedPromo ? "text-primaryText" : "text-white/70"}`}>
+								className={twMerge(
+									"text-xl flex-1",
+									displayedPromo
+										? "text-primaryText font-semibold"
+										: "text-white opacity-60",
+								)}>
 								{displayedPromo
 									? displayedPromo.promotion.name
 									: "No promotion"}
 							</Text>
 							<NavArrowRight
-								width={14}
-								height={14}
+								width={20}
+								height={20}
 								color={
 									displayedPromo ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.3)"
 								}
 								strokeWidth={2}
 							/>
 						</AnimatedButton>
-					</View>
+					</Section>
 				</KeyboardAwareScreen>
 			</View>
 
@@ -375,34 +399,41 @@ export default function ItemCustomizationModal({
 			<View
 				className="bg-darkerBg px-4 border-t border-faintWhite"
 				style={{ height: CUSTOMIZATION_FOOTER_HEIGHT }}>
-				<View className="flex-row gap-4 items-center flex-1">
-					<Text className="text-white text-3xl font-semibold flex-1 ml-4">
-						{workingItem.name}
-					</Text>
-
+				<View className="flex-row gap-4 items-center flex-1 justify-end">
 					<Incrementer
 						workingItem={workingItem}
-						setWorkingItem={(item) => setWorkingData({ workingItem: item })}
+						setWorkingItem={(next) => setWorkingData({ workingItem: next })}
 						onDelete={edit != null ? handleDeleteFromCart : undefined}
 					/>
 
 					<AnimatedButton
-						className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50"}`}
+						className={twMerge(
+							"rounded-xl px-6 py-3 border-2 border-faintWhite flex-row items-center gap-3",
+							isValid ? "bg-primary" : "bg-primaryBg",
+						)}
 						onPress={handleAddToCart}
 						style={{ elevation: 10 }}>
-						<View className="flex-row items-center gap-2">
-							<Text className="text-white text-xl font-semibold">
-								{edit ? "Update" : "Add to Cart"} $
-								{((itemPrice - discountAmount) / 100).toFixed(2)}
-							</Text>
-							{discountAmount > 0 ? (
-								<Text
-									className="text-white text-base font-semibold opacity-60"
-									style={{ textDecorationLine: "line-through" }}>
-									${(itemPrice / 100).toFixed(2)}
+						{isValid ? (
+							<>
+								<Text className="text-white text-xl font-semibold">
+									{edit ? "Update" : "Add to Cart"}
 								</Text>
-							) : null}
-						</View>
+								<Text className="text-white text-3xl font-semibold">
+									${((itemPrice - discountAmount) / 100).toFixed(2)}
+								</Text>
+								{discountAmount > 0 ? (
+									<Text
+										className="text-white text-base font-semibold opacity-60"
+										style={{ textDecorationLine: "line-through" }}>
+										${(itemPrice / 100).toFixed(2)}
+									</Text>
+								) : null}
+							</>
+						) : (
+							<Text className="text-white text-xl font-semibold opacity-70">
+								Missing: {unsatisfiedRule?.group_name}
+							</Text>
+						)}
 					</AnimatedButton>
 				</View>
 			</View>
@@ -419,51 +450,48 @@ const Incrementer = ({
 	setWorkingItem: (item: OrderItem) => void;
 	onDelete?: () => void;
 }) => {
+	const canDecrement = workingItem.quantity > 1 || onDelete != null;
+
 	return (
 		<View
 			className="flex-row items-center gap-4 border-2 border-faintWhite rounded-xl p-4 py-2 bg-darkerBg"
 			style={{ elevation: 10 }}>
 			<AnimatedButton
 				className="px-2"
+				disabled={!canDecrement}
 				onPress={() => {
 					const next = workingItem.quantity - 1;
 					if (next <= 0) {
-						if (onDelete) {
-							onDelete();
-							return;
-						}
-						setWorkingItem({ ...workingItem, quantity: 1 });
+						onDelete?.();
 						return;
 					}
+					Haptics.selectionAsync();
 					setWorkingItem({ ...workingItem, quantity: next });
 				}}>
 				{workingItem.quantity <= 1 && onDelete ? (
-					<TrashSolid color="rgba(255,255,255,0.75)" width={20} height={20} />
+					<TrashSolid color="rgba(255,255,255,0.75)" width={30} height={30} />
 				) : (
 					<NavArrowDownSolid
-						color={
-							workingItem.quantity === 1
-								? "rgba(255,255,255,0)"
-								: "rgba(255,255,255,0.75)"
-						}
+						color="rgba(255,255,255,0.75)"
 						width={30}
 						height={30}
 					/>
 				)}
 			</AnimatedButton>
 
-			<Text className="text-white text-xl font-semibold">
+			<Text className="text-white text-2xl font-semibold">
 				{workingItem.quantity}
 			</Text>
 
 			<AnimatedButton
 				className="px-2"
-				onPress={() =>
+				onPress={() => {
+					Haptics.selectionAsync();
 					setWorkingItem({
 						...workingItem,
 						quantity: workingItem.quantity + 1,
-					})
-				}>
+					});
+				}}>
 				<NavArrowUpSolid
 					color="rgba(255,255,255,0.75)"
 					width={30}
@@ -477,20 +505,17 @@ const Incrementer = ({
 const styles = StyleSheet.create({
 	container: { flex: 1 },
 
+	header: {
+		height: CUSTOMIZATION_HEADER_HEIGHT,
+		justifyContent: "flex-end",
+		paddingBottom: 8,
+		paddingLeft: 32,
+		paddingRight: 64, // clears the absolutely-positioned close button
+	},
+
 	scroll: { flex: 1 },
 
-	section: { marginBottom: 24 },
-	sectionHeader: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 12,
-		marginBottom: 4,
-	},
-	grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 8 },
+	section: { marginBottom: 40 },
 
-	variantGrid: {
-		flexDirection: "row",
-		flexWrap: "wrap",
-		marginTop: 12,
-	},
+	grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 12, marginHorizontal: -8 },
 });

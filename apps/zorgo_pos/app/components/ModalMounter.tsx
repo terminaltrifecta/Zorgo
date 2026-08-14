@@ -92,7 +92,6 @@ function AnimatedDialogCard({
 }
 
 interface ModalConfig {
-	title?: string;
 	Component: React.ComponentType<any>;
 	/** Controls dialog card sizing. "compact" auto-sizes to content (max 480px). "calendar" uses 50% width. Default fills 80%×80%. */
 	dialogSize?: "compact" | "calendar";
@@ -100,12 +99,10 @@ interface ModalConfig {
 
 const MODAL_CONFIG: Record<string, ModalConfig> = {
 	ITEM_CUSTOMIZATION_MODAL: {
-		title: "Any modifications?",
 		Component: ItemCustomizationModal,
 	},
 
 	CUSTOM_AMOUNT_MODAL: {
-		title: "Enter Amount",
 		Component: CustomAmountInputModal,
 	},
 	ORDER_INFO: {
@@ -130,7 +127,6 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 		dialogSize: "calendar",
 	},
 	PROMO_CATALOG_MODAL: {
-		title: "Select Promotion",
 		Component: PromoCatalogModal,
 	},
 	TABLE_SELECTOR_MODAL: {

@@ -230,14 +230,18 @@ export function OrderInfoContent({ order }: { order: Order }) {
                     height={contentHeight}
                 />
 
-                {!cancelled && (
+                { 
+                // ponytail: make the modify order button hidden.  
+                }
+
+                {/* {!cancelled && (
                     <OrderDetailHeaderButton
                         onPress={handleModifyOrder}
                         icon={<EditPencil width={24} height={24} strokeWidth={2.5} color="white" />}
                         label="Modify Order"
                         height={contentHeight}
                     />
-                )}
+                )} */}
 
                 {paid && (
                     <OrderDetailHeaderButton

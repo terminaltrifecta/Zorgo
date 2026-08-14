@@ -180,7 +180,7 @@ export default function Payment() {
 					outcome={pf.flow.outcome}
 					remaining={pf.remaining}
 					amountPaid={pf.amountPaidTowardOrder}
-					orderId={pf.orderId}
+					orderCode={pf.order?.order_code ?? pf.orderId}
 					onDone={pf.outcomeDone}
 					onRetryCard={pf.retryCard}
 					onSwitchToCash={pf.switchToCash}

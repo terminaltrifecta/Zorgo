@@ -7,16 +7,17 @@ import { openItemCustomizationModal } from "./ModalMounter";
 import { InventoryStore, MenuStore } from "@zorgo/universal";
 import { VariantPriceLabel } from "./VariantPriceLabel";
 
-/** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */
-const TILE_SHELL = {
+/**
+ * Fill parent `menuCell`; row flex is owned by Items.tsx wrappers.
+ * ponytail: no `elevation` — each elevated tile costs a shadow pass and overdraw,
+ * and 20-30 are on screen at once. The border carries the separation instead.
+ */
+const TILE_STYLE = {
 	flex: 1,
 	width: "100%" as const,
 	minWidth: 0,
 	alignSelf: "stretch" as const,
 };
-
-const TILE_STYLE = { ...TILE_SHELL, elevation: 10 };
-const PLACEHOLDER_TILE_STYLE = { ...TILE_SHELL, elevation: 10 };
 
 export interface MenuItemProps {
 	menuItem?: MenuItemType;
@@ -71,7 +72,7 @@ function MenuItem({ menuItem, onPress, placeholder }: MenuItemProps) {
 				onPress={onPress}
 				disabled
 				className="bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
-				style={PLACEHOLDER_TILE_STYLE}
+				style={TILE_STYLE}
 			/>
 		);
 	}

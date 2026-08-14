@@ -5,7 +5,7 @@ import Animated, {
     runOnJS,
     useAnimatedStyle,
     useSharedValue,
-    withSpring,
+    withTiming,
 } from "react-native-reanimated";
 import { View } from "react-native";
 export interface AnimatedButtonProps {
@@ -27,8 +27,10 @@ const PRESSED_BG = "rgb(147, 51, 234)";
 const TOGGLED_SCALE = 0.97;
 const PRESS_SCALE = 0.94;
 
-const SPRING_PRESS = { damping: 18, stiffness: 520, mass: 0.45 };
-const SPRING_RETURN = { damping: 16, stiffness: 380, mass: 0.55 };
+// ponytail: a fast tap still cuts the press short; if it needs to always bottom
+// out, latch the press until PRESS_MS elapses before allowing the release.
+const PRESS_MS = 80;
+const RELEASE_MS = 120;
 
 export default function AnimatedButton({
     children,
@@ -42,20 +44,21 @@ export default function AnimatedButton({
     disabled = false,
 }: AnimatedButtonProps) {
     const scale = useSharedValue(toggled ? TOGGLED_SCALE : 1);
-    const opacity = useSharedValue(1);
     const isToggled = useSharedValue(toggled);
     const isDisabled = useSharedValue(disabled);
 
     useEffect(() => {
         isToggled.value = toggled;
-        scale.value = withSpring(toggled ? TOGGLED_SCALE : 1, SPRING_RETURN);
+        scale.value = withTiming(toggled ? TOGGLED_SCALE : 1, {
+            duration: RELEASE_MS,
+        });
     }, [toggled]);
 
     useEffect(() => {
         isDisabled.value = disabled;
     }, [disabled]);
 
-    // Visual feedback (scale/opacity worklets) runs on the UI thread for an
+    // Visual feedback (the scale worklet) runs on the UI thread for an
     // instant press response; we only hop to the JS thread for the user's
     // onPress / onPressIn callbacks via runOnJS. Do NOT set .runOnJS(true) on
     // the whole gesture — that forces the animation worklets onto the JS thread
@@ -64,14 +67,14 @@ export default function AnimatedButton({
         .enabled(!disabled)
         .onBegin(() => {
             "worklet";
-            scale.value = withSpring(PRESS_SCALE, SPRING_PRESS);
-            opacity.value = withSpring(0.88, SPRING_PRESS);
+            scale.value = withTiming(PRESS_SCALE, { duration: PRESS_MS });
             if (onPressIn) runOnJS(onPressIn)();
         })
         .onFinalize(() => {
             "worklet";
-            scale.value = withSpring(isToggled.value ? TOGGLED_SCALE : 1, SPRING_RETURN);
-            opacity.value = withSpring(1, SPRING_RETURN);
+            scale.value = withTiming(isToggled.value ? TOGGLED_SCALE : 1, {
+                duration: RELEASE_MS,
+            });
         })
         .onEnd(() => {
             "worklet";
@@ -80,7 +83,7 @@ export default function AnimatedButton({
 
     const animatedStyle = useAnimatedStyle(() => ({
         transform: [{ scale: scale.value }],
-        opacity: isDisabled.value ? 0.4 : opacity.value,
+        opacity: isDisabled.value ? 0.4 : 1,
     }));
 
     // NativeWind className on Reanimated's Animated.View often does not drive layout

@@ -65,6 +65,7 @@ function StripeInitializer({
 		// Add callbacks as needed
 		onDidChangeConnectionStatus:
 			useStripeStore.getState().onChangeConnectionStatus,
+		onDidChangePaymentStatus: useStripeStore.getState().onChangePaymentStatus,
 		onDidReportAvailableUpdate(update) {
 			useStripeStore.getState().onAvailableUpdate(update);
 		},

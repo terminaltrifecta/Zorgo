@@ -31,6 +31,7 @@ export default function PaymentCollection({
 	const hasStartedPaymentRef = useRef(false);
 
 	const isCollecting = StripeStore((state) => state.isCollecting);
+	const readerPaymentStatus = StripeStore((state) => state.readerPaymentStatus);
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
 	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
@@ -73,7 +74,9 @@ export default function PaymentCollection({
 		if (simulated) setSimulatedCard(undefined);
 	}, [isFocused, terminal, simulated, simulatedCard, orderId, tipCents, clientSecret]);
 
-	const isProcessing = paymentStatus === "processing" && hasStartedPaymentRef.current;
+	// The reader reports "processing" once a card has actually been presented — the
+	// intent-level paymentStatus above says nothing about the hardware.
+	const isProcessing = readerPaymentStatus === "processing";
 
 	return (
 		<View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 64 }}>
