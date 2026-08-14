@@ -10,6 +10,7 @@ import { ORDER_STORE_CONSTANTS } from "../constants";
 
 const { DINE_IN, TAKEOUT, DELIVERY } = ORDER_STORE_CONSTANTS.ORDER_TYPE;
 
+// Ann Arbor -> Detroit, ~35mi apart by air.
 const ANN_ARBOR = { lat: 42.2808, lng: -83.743 };
 const DETROIT = { lat: 42.3314, lng: -83.0458 };
 
