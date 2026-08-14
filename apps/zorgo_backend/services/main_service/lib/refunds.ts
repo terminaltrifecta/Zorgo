@@ -10,12 +10,18 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 function applyRefundToChargeRecord(charge: any, refundAmount: number) {
 	let remaining = refundAmount;
 	let serviceFee = Number(charge.service_fee ?? 0);
+	let deliveryFee = Number(charge.delivery_fee ?? 0);
 	let tax = Number(charge.tax ?? 0);
 	let subtotal = Number(charge.subtotal ?? 0);
 
 	const feeRefund = Math.min(serviceFee, remaining);
 	serviceFee -= feeRefund;
 	remaining -= feeRefund;
+
+	// Drains with the fees, ahead of tax/subtotal, matching the existing order.
+	const deliveryRefund = Math.min(deliveryFee, remaining);
+	deliveryFee -= deliveryRefund;
+	remaining -= deliveryRefund;
 
 	const taxRefund = Math.min(tax, remaining);
 	tax -= taxRefund;
@@ -26,6 +32,7 @@ function applyRefundToChargeRecord(charge: any, refundAmount: number) {
 
 	return {
 		service_fee: serviceFee,
+		delivery_fee: deliveryFee,
 		tax,
 		subtotal,
 		total: Math.max(0, Number(charge.total ?? 0) - refundAmount),
@@ -41,7 +48,7 @@ function applyRefundToChargeRecord(charge: any, refundAmount: number) {
 }
 
 export async function refundChargeWithAmount(
-	charge: Pick<Charge, "id" | "charge_id" | "order_id" | "total" | "tip" | "subtotal" | "tax" | "service_fee" | "refund_amount" | "payment_method">,
+	charge: Pick<Charge, "id" | "charge_id" | "order_id" | "total" | "tip" | "subtotal" | "tax" | "service_fee" | "delivery_fee" | "refund_amount" | "payment_method">,
 	accountId: string,
 	amount?: number,
 ): Promise<{

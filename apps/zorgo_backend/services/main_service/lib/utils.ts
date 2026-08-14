@@ -27,7 +27,9 @@ import {
 	resolveCartDiscount,
 	getSuccessfulCharges,
 	getAmountAlreadyPaid,
+	calculateDeliveryFee,
 } from "@zorgo/universal/utils/priceUtils";
+import { getFranchiseFeatureConfig } from "@zorgo/universal/franchiseFeatureConfigs";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -201,7 +203,7 @@ export async function processNewOrder(
 	options?: { staging?: boolean },
 ): Promise<Order> {
 	try {
-		const { total, subtotal, discount, serviceFee, tax } =
+		const { total, subtotal, discount, serviceFee, deliveryFee, tax } =
 			await calculateOrderTotal(order, 0.06, supabase);
 
 		const customerId = await getOrCreateCustomerID(order, supabase);
@@ -287,6 +289,7 @@ export async function processNewOrder(
 					service_fee: serviceFee,
 					discount,
 					delivery_address: order.delivery_address?.trim() || null,
+					delivery_fee: deliveryFee || null,
 				},
 			])
 			.select("*")
@@ -821,6 +824,7 @@ export async function calculateOrderTotal(
 	discount: number;
 	discountedSubtotal: number;
 	serviceFee: number;
+	deliveryFee: number;
 	tax: number;
 }> {
 	const db = supabaseClient ?? supabase;
@@ -848,7 +852,23 @@ export async function calculateOrderTotal(
 		order.is_catering ?? false,
 	);
 
-	const total = discountedSubtotal + tax + serviceFee;
+	// Recomputed from the franchise's config rather than trusted from the client payload.
+	// Only delivery orders pay for the config lookup.
+	let deliveryFee = 0;
+	if (order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
+		const franchiseId =
+			order.franchise_id ??
+			(await getFranchiseIdForLocation({
+				locationId: order.location_id,
+				supabaseClient: db,
+			}));
+		const deliveryConfig = franchiseId
+			? await getFranchiseFeatureConfig(franchiseId, "delivery")
+			: null;
+		deliveryFee = calculateDeliveryFee(order, deliveryConfig);
+	}
+
+	const total = discountedSubtotal + tax + serviceFee + deliveryFee;
 
 	return {
 		total,
@@ -856,6 +876,7 @@ export async function calculateOrderTotal(
 		discount: discount,
 		discountedSubtotal,
 		serviceFee,
+		deliveryFee,
 		tax,
 	};
 }
@@ -872,19 +893,14 @@ export function allocateChargeLegs(
 	chargeAmount: number,
 	order: Order,
 	settledCharges: Charge[],
-): { chargeSubtotal: number; chargeTax: number; chargeFee: number } {
-	const subtotalAlreadyCharged = settledCharges.reduce(
-		(sum, c) => sum + (c.subtotal ?? 0),
-		0,
-	);
-	const taxAlreadyCharged = settledCharges.reduce(
-		(sum, c) => sum + (c.tax ?? 0),
-		0,
-	);
-	const feeAlreadyCharged = settledCharges.reduce(
-		(sum, c) => sum + (c.service_fee ?? 0),
-		0,
-	);
+): {
+	chargeSubtotal: number;
+	chargeTax: number;
+	chargeFee: number;
+	chargeDeliveryFee: number;
+} {
+	const alreadyCharged = (key: keyof Charge) =>
+		settledCharges.reduce((sum, c) => sum + ((c[key] as number) ?? 0), 0);
 
 	const effectiveSubtotal = (order.subtotal ?? 0) - (order.discount ?? 0);
 
@@ -892,19 +908,25 @@ export function allocateChargeLegs(
 
 	const chargeSubtotal = Math.min(
 		remaining,
-		effectiveSubtotal - subtotalAlreadyCharged,
+		effectiveSubtotal - alreadyCharged("subtotal"),
 	);
 	remaining -= chargeSubtotal;
 
-	const chargeTax = Math.min(remaining, (order.tax ?? 0) - taxAlreadyCharged);
+	const chargeTax = Math.min(remaining, (order.tax ?? 0) - alreadyCharged("tax"));
 	remaining -= chargeTax;
 
 	const chargeFee = Math.min(
 		remaining,
-		(order.service_fee ?? 0) - feeAlreadyCharged,
+		(order.service_fee ?? 0) - alreadyCharged("service_fee"),
+	);
+	remaining -= chargeFee;
+
+	const chargeDeliveryFee = Math.min(
+		remaining,
+		(order.delivery_fee ?? 0) - alreadyCharged("delivery_fee"),
 	);
 
-	return { chargeSubtotal, chargeTax, chargeFee };
+	return { chargeSubtotal, chargeTax, chargeFee, chargeDeliveryFee };
 }
 
 /**

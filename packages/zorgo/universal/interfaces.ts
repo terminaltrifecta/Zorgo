@@ -510,6 +510,8 @@ export interface Order {
 	meta?: OrderMeta;
 	/** Single-line mailing-style address when order is delivery (e.g. "123 Main St, City, MI 48103"). */
 	delivery_address?: string;
+	/** Cents. Stored at order time so config changes don't rewrite history. Included in `total`. */
+	delivery_fee?: number;
 	revision?: number;
 	updated_at?: Date | string;
 	table_number?: number;
@@ -526,6 +528,8 @@ export interface Charge {
 	tip?: number;
 	discount?: number;
 	service_fee?: number;
+	/** Cents. Portion of this charge allocated to the order's delivery fee. */
+	delivery_fee?: number;
 	charge_id?: string;
 	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded, 4 = voided, 5 = payment_queued (catering: card saved, awaiting confirmation), 6 = failed (catering)
 	created_at?: Date;

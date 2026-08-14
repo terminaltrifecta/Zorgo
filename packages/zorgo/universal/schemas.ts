@@ -161,6 +161,7 @@ export const ChargeSchema = z.object({
 	tip: z.number().nullish(),
 	discount: z.number().nullish(),
 	service_fee: z.number().nullish(),
+	delivery_fee: z.number().nullish(),
 	charge_id: z.string().nullish(),
 	charge_status: z.number().nullish(),
 	created_at: z.coerce.date().nullish(),
@@ -184,6 +185,7 @@ export const OrderSchema = z.object({
 	charges: z.array(ChargeSchema),
 	subtotal: z.number().nullish(),
 	delivery_address: z.string().optional(),
+	delivery_fee: z.number().nullish(),
 });
 
 export type OrderConfig = z.infer<typeof OrderSchema>;

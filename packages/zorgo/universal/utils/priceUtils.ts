@@ -1,6 +1,6 @@
 import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
 import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
-import { CHARGE_STATUSES } from "../constants";
+import { CHARGE_STATUSES, ORDER_STORE_CONSTANTS } from "../constants";
 import { getOrderMethod } from "./orderUtils";
 
 /**
@@ -58,6 +58,22 @@ export function calculateCustomerServiceFee(
 		: Math.floor(WEBSITE_CUSTOMER_FEE_RATE * amount);
 }
 
+/**
+ * Delivery fee in cents for an order, or 0 when it isn't a delivery order.
+ * Reads the flat fee from the franchise's delivery config.
+ */
+// ponytail: flat fee only. `cents_per_mile` exists in DeliveryConfig but stays unwired
+// because per-mile pricing needs the customer's coordinates persisted on the order, and
+// today we only store `delivery_address` as free text. Wire it up when the order carries
+// lat/lng — the haversine helper in orderUtils already computes the miles.
+export function calculateDeliveryFee(
+	order: Pick<Order, "type_id">,
+	config: { delivery_fee_cents?: number | null } | null | undefined,
+): number {
+	if (order.type_id !== ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) return 0;
+	return config?.delivery_fee_cents ?? 0;
+}
+
 export function calculateItemPrice(
 	item: OrderItem,
 	useDisplay: boolean = false,
@@ -102,7 +118,7 @@ export function calculateOrderTotal(
 	const tax = calculateTax(subtotal);
 	const serviceFee = calculateCustomerServiceFee(subtotal, order.method_id, order.is_catering ?? false);
 	const tip = selectedTip ?? calculateTip(order);
-	return subtotal + tax + serviceFee + tip;
+	return subtotal + tax + serviceFee + (order.delivery_fee ?? 0) + tip;
 }
 
 /**
@@ -119,8 +135,9 @@ export function calculateCharges(order: Order, promotion?: Promotion): Charge {
 		order.method_id,
 		order.is_catering ?? false,
 	);
-	const total = discountedSubtotal + tax + service_fee;
-	return { subtotal, tax, service_fee, discount, total };
+	const delivery_fee = order.delivery_fee ?? 0;
+	const total = discountedSubtotal + tax + service_fee + delivery_fee;
+	return { subtotal, tax, service_fee, delivery_fee, discount, total };
 }
 
 export function calculateTip(order: Order): number {
@@ -177,6 +194,7 @@ export function aggergateCharges(charges: Charge[]): Charge {
 				tip: (acc.tip || 0) + (charge.tip || 0),
 				discount: (acc.discount || 0) + (charge.discount || 0),
 				service_fee: (acc.service_fee || 0) + (charge.service_fee || 0),
+				delivery_fee: (acc.delivery_fee || 0) + (charge.delivery_fee || 0),
 				total: acc.total + charge.total,
 			};
 		},
@@ -186,6 +204,7 @@ export function aggergateCharges(charges: Charge[]): Charge {
 			tip: 0,
 			discount: 0,
 			service_fee: 0,
+			delivery_fee: 0,
 			total: 0,
 		},
 	);
