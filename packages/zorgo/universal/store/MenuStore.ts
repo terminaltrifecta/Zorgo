@@ -129,6 +129,7 @@ const MenuStore = create<MenuState>()(
 				},
 				franchiseDeliveryConfig: {
 					does_deliver: null,
+					catering_only: null,
 					delivery_fee_cents: null,
 					max_delivery_radius_miles: null,
 					cents_per_mile: null,

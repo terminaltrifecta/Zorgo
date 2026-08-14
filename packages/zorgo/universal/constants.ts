@@ -67,6 +67,10 @@ export const ORDER_STORE_CONSTANTS = {
 		TAKEOUT: 2,
 		DELIVERY: 3
 	},
+	/** Fallback minutes from placement to due time when no time_requested is set. */
+	DEFAULT_PREP_MINUTES: 20,
+	/** Delivery orders quote longer to cover drive time. */
+	DELIVERY_PREP_MINUTES: 45,
 	/** KDS edit highlight duration after a POS modification. */
 	MODIFICATION_HIGHLIGHT_MS: 8_000,
 	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */

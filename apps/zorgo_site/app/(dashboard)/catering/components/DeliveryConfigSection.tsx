@@ -3,6 +3,10 @@
 import { Button, Input } from "@headlessui/react";
 import { twMerge } from "tailwind-merge";
 
+// ponytail: delivery is no longer catering-only — DeliveryConfig now carries a
+// `catering_only` flag, so this belongs in its own settings page rather than under
+// catering. Needs a UI control for catering_only too; until then it can only be set
+// directly in franchise_feature_config. Move out of (dashboard)/catering when touched.
 export type DeliveryConfigSectionProps = {
     doesDeliver: boolean;
     onDoesDeliverChange: (value: boolean) => void;

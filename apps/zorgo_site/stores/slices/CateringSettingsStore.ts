@@ -112,6 +112,9 @@ const CateringSettingsStore = create<CateringSettingsState>()(
             }
         },
 
+        // ponytail: delivery config is independent of catering now — this action and
+        // the deliveryConfig slice state should move out of CateringSettingsStore into
+        // their own store when the settings UI is split out.
         patchDeliveryDoesDeliver: async (franchiseId, doesDeliver) => {
             const current = get().deliveryConfig;
             if (!doesDeliver && !current) return { ok: true, mode: "noop" };

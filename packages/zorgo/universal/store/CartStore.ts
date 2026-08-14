@@ -20,8 +20,20 @@ import PromotionStore from "./PromotionStore";
 import deepEqual from "fast-deep-equal";
 import { useMemo } from "react";
 
+const KNOWN_ORDER_TYPES: number[] = Object.values(
+	ORDER_STORE_CONSTANTS.ORDER_TYPE,
+);
+
 function normalizeOrderType(typeId: number | null | undefined) {
-	return typeId === 2 ? 2 : 1;
+	return typeId != null && KNOWN_ORDER_TYPES.includes(typeId)
+		? typeId
+		: ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN;
+}
+
+/** Blank/whitespace-only addresses are stored as undefined, never "". */
+function normalizeAddress(address: string | undefined) {
+	const trimmed = address?.trim();
+	return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
 // only for web so stripe doesnt tweak about
@@ -55,6 +67,8 @@ interface CartState {
 	setOrderType: (type_id: number) => void;
 	setTableNumber: (n: number | undefined) => void;
 	setTimeRequested: (t: string) => void;
+	/** Blank/whitespace clears the address. */
+	setDeliveryAddress: (address: string | undefined) => void;
 
 	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (ISO string), and optional delivery line. */
 	applyCateringPreflight: (input: {
@@ -278,7 +292,13 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 				// used to set the order type
 				setOrderType: (type_id: number) =>
 					set((state) => {
-						state.workingOrder.type_id = normalizeOrderType(type_id);
+						const normalized = normalizeOrderType(type_id);
+						state.workingOrder.type_id = normalized;
+						// Switching away from delivery must drop the address, or a stale one
+						// rides along onto a dine-in/takeout order and gets persisted.
+						if (normalized !== ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
+							state.workingOrder.delivery_address = undefined;
+						}
 					}),
 				setTableNumber: (n: number | undefined) =>
 					set((state) => {
@@ -290,18 +310,20 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 						state.workingOrder.time_requested = t;
 					}),
 
+				setDeliveryAddress: (address) =>
+					set((state) => {
+						state.workingOrder.delivery_address = normalizeAddress(address);
+					}),
+
 				applyCateringPreflight: (input) =>
 					set((state) => {
 						state.workingOrder.type_id = input.type_id;
 						state.workingOrder.location_id = input.location_id;
 						state.workingOrder.time_requested = input.time_requested;
-						if (input.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
-							const trimmed = input.delivery_address?.trim();
-							state.workingOrder.delivery_address =
-								trimmed && trimmed.length > 0 ? trimmed : undefined;
-						} else {
-							state.workingOrder.delivery_address = undefined;
-						}
+						state.workingOrder.delivery_address =
+							input.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
+								? normalizeAddress(input.delivery_address)
+								: undefined;
 					}),
 
 				clearCateringSchedule: () =>

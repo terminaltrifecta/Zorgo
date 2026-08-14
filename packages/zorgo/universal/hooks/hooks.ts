@@ -43,6 +43,12 @@ import {
 } from "../interfaces";
 export { Platforms };
 
+import {
+	distanceInMiles,
+	isWithinDeliveryRadius,
+	type Coordinates,
+} from "../utils/orderUtils";
+import { isDeliveryAvailable } from "../franchiseFeatureConfigs";
 import { parseUtmParams, getOrCreateSessionId } from "../utils/trackingUtils";
 import { createLog, type EventRow } from "../log";
 import { website } from "../log/events";
@@ -813,6 +819,53 @@ export function useCateringConfig() {
 		delivery_fee_cents: delivery.delivery_fee_cents,
 		max_delivery_radius_miles: delivery.max_delivery_radius_miles,
 		cents_per_mile: delivery.cents_per_mile,
+	};
+}
+
+/**
+ * Delivery seam for consumer UIs. Returns a decision, not raw config — callers
+ * should never need to read does_deliver/catering_only or know where the radius
+ * lives. Pair with CartStore.setDeliveryAddress to record the address.
+ */
+export function useDelivery(options?: { isCatering?: boolean }) {
+	useZorgoBoot();
+
+	const config = MenuStore((state) => state.franchiseDeliveryConfig);
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	const setDeliveryAddress = CartStore((state) => state.setDeliveryAddress);
+	const isCatering = options?.isCatering ?? false;
+
+	const origin = useMemo(
+		() =>
+			selectedLocation?.lat != null && selectedLocation?.lng != null
+				? { lat: selectedLocation.lat, lng: selectedLocation.lng }
+				: null,
+		[selectedLocation?.lat, selectedLocation?.lng],
+	);
+
+	const checkAddress = useCallback(
+		(coordinates: Coordinates) => {
+			const miles = origin ? distanceInMiles(origin, coordinates) : null;
+			return {
+				inRange: isWithinDeliveryRadius(
+					origin,
+					coordinates,
+					config.max_delivery_radius_miles,
+				),
+				miles,
+			};
+		},
+		[origin, config.max_delivery_radius_miles],
+	);
+
+	return {
+		available: isDeliveryAvailable(config, { isCatering }),
+		feeCents: config.delivery_fee_cents,
+		centsPerMile: config.cents_per_mile,
+		maxRadiusMiles: config.max_delivery_radius_miles,
+		/** Null origin (location missing coordinates) is treated as out of range. */
+		checkAddress,
+		setDeliveryAddress,
 	};
 }
 

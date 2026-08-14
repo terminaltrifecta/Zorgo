@@ -18,7 +18,7 @@ import {
 } from "../interfaces";
 import type { Table } from "../schemas";
 import { supabase as defaultSupabase } from "./supabase";
-import { isValid, parseISO } from 'date-fns';
+import { addMinutes, isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
 import { apiFetch } from './api';
 
@@ -326,6 +326,73 @@ export function getOrderMethod(methodId: number): string {
 		default:
 			return "";
 	}
+}
+
+export function getOrderType(typeId: number): string {
+	switch (typeId) {
+		case ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN:
+			return "Dine In";
+		case ORDER_STORE_CONSTANTS.ORDER_TYPE.TAKEOUT:
+			return "To Go";
+		case ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY:
+			return "Delivery";
+		default:
+			return "";
+	}
+}
+
+export function isDeliveryOrder(order: Pick<Order, "type_id">): boolean {
+	return order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY;
+}
+
+/** Explicit requested time wins; otherwise quote from placement, longer for delivery. */
+export function getOrderDueTime(
+	order: Pick<Order, "type_id" | "time_placed" | "time_requested">,
+): Date {
+	if (order.time_requested) {
+		const requested = new Date(order.time_requested);
+		if (isValid(requested)) return requested;
+	}
+	return addMinutes(
+		new Date(order.time_placed),
+		isDeliveryOrder(order)
+			? ORDER_STORE_CONSTANTS.DELIVERY_PREP_MINUTES
+			: ORDER_STORE_CONSTANTS.DEFAULT_PREP_MINUTES,
+	);
+}
+
+const EARTH_RADIUS_MILES = 3958.8;
+const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
+
+export interface Coordinates {
+	lat: number;
+	lng: number;
+}
+
+/** Great-circle distance in miles. */
+export function distanceInMiles(from: Coordinates, to: Coordinates): number {
+	const dLat = toRadians(to.lat - from.lat);
+	const dLng = toRadians(to.lng - from.lng);
+	const a =
+		Math.sin(dLat / 2) ** 2 +
+		Math.cos(toRadians(from.lat)) *
+			Math.cos(toRadians(to.lat)) *
+			Math.sin(dLng / 2) ** 2;
+	return EARTH_RADIUS_MILES * 2 * Math.asin(Math.sqrt(a));
+}
+
+// ponytail: straight-line distance, not driving distance. Always <= road distance, so
+// this only ever over-accepts near the boundary — never wrongly rejects a valid address.
+// Upgrade path if that slack matters: routes/distance-matrix.ts already proxies Google
+// Distance Matrix and accepts "lat,lng" strings.
+export function isWithinDeliveryRadius(
+	from: Coordinates | null | undefined,
+	to: Coordinates | null | undefined,
+	maxMiles: number | null | undefined,
+): boolean {
+	if (!from || !to) return false;
+	if (maxMiles == null) return true; // no radius configured = no restriction
+	return distanceInMiles(from, to) <= maxMiles;
 }
 
 export async function getOrder(
