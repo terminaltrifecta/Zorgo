@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { InteractionManager, Text, View } from "react-native";
 import ViewShot from "react-native-view-shot";
-import { addMinutes, format, isValid } from "date-fns";
+import { format, isValid } from "date-fns";
 
 import { ChargeSchema, type ReceiptConfig } from "../../universal/schemas";
 import type { OrderConfig } from "../../universal/schemas";
 import {
+	getOrderDueTime,
 	getOrderMethod,
 	getTableDisplay,
 } from "../../universal/utils/orderUtils";
@@ -52,10 +53,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const alignment =
 		global.text_alignment === "center" ? "text-center" : "text-left";
 
-	// Due time: explicit requested time, else 20 minutes after placement.
-	const dueAt = order.time_requested
-		? new Date(order.time_requested)
-		: addMinutes(order.time_placed, 20);
+	const dueAt = getOrderDueTime(order);
 
 	const receiptItems = order.items;
 
@@ -78,10 +76,14 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const amountBeforeGratuity =
 		charge.subtotal +
 		charge.tax +
-		(charge.service_fee ?? 0) -
+		(charge.service_fee ?? 0) +
+		(charge.delivery_fee ?? 0) -
 		(charge.discount ?? 0);
 
 	const serviceFeeCents = charge.service_fee ?? 0;
+	const deliveryFeeCents = charge.delivery_fee ?? 0;
+	// Always itemised when charged — it's money the customer paid, not a display preference.
+	const showDeliveryFeeRow = footer.show_tax_breakdown && deliveryFeeCents > 0;
 	const showServiceFeeRow =
 		footer.show_tax_breakdown &&
 		footer.show_service_fee &&
@@ -176,6 +178,24 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 									Table {tableDisplay}
 								</Text>
 							)}
+						</View>
+					)}
+
+					{/* Delivery address — ungated: the driver needs it regardless of receipt config. */}
+					{!!order.delivery_address && (
+						<View>
+							<Text
+								className={[
+									sizes.headerText,
+									alignment,
+									"text-black font-bold",
+								].join(" ")}>
+								Deliver to
+							</Text>
+							<Text
+								className={[sizes.headerText, alignment, "text-black"].join(" ")}>
+								{order.delivery_address}
+							</Text>
 						</View>
 					)}
 
@@ -382,6 +402,17 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 							</Text>
 							<Text className={[sizes.price, "text-gray-600"].join(" ")}>
 								{formatPrice(serviceFeeCents)}
+							</Text>
+						</View>
+					)}
+
+					{showDeliveryFeeRow && (
+						<View className="flex flex-row justify-between">
+							<Text className={[sizes.price, "text-gray-600"].join(" ")}>
+								Delivery fee
+							</Text>
+							<Text className={[sizes.price, "text-gray-600"].join(" ")}>
+								{formatPrice(deliveryFeeCents)}
 							</Text>
 						</View>
 					)}

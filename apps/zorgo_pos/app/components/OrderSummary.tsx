@@ -14,7 +14,7 @@ import {
 	OrderStore,
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
-import { format, addMinutes, isToday } from "date-fns";
+import { format, isToday } from "date-fns";
 import {
 	isOrderCancelled,
 	isOrderCompleted,
@@ -27,7 +27,7 @@ import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
 import { CreditCard, Check, MoreVert } from "iconoir-react-native";
 import { memo } from "react";
-import { getRemovedComponents, getTableDisplay } from "@zorgo/universal/utils/orderUtils";
+import { getOrderDueTime, getOrderType, getRemovedComponents, getTableDisplay } from "@zorgo/universal/utils/orderUtils";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import useTableStore from "@zorgo/universal/store/TableStore";
 
@@ -192,13 +192,13 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 
 					<Text className="text-white text-base md:text-xl opacity-75" numberOfLines={1}>
 						#{order.order_code ?? order.order_id}{" "}
-						{order.type_id === 1 ? "Dine In" : "To Go"}
+						{getOrderType(order.type_id)}
 						{tableDisplay ? ` · Table ${tableDisplay}` : ""}
 					</Text>
 
 					{isUnpaid && !isHistorical && (
 						<Text className="text-white text-base md:text-xl opacity-75">
-							Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
+							Due at {format(getOrderDueTime(order), "h:mm a")}
 						</Text>
 					)}
 

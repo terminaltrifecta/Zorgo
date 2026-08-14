@@ -8,7 +8,7 @@ import {
 } from "react-native";
 
 import { printKitchenTicket, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
-import { getOrderMethod, getTableDisplay, Order, CartStore, aggergateCharges } from "@zorgo";
+import { getOrderDueTime, getOrderMethod, getOrderType, getTableDisplay, Order, CartStore, aggergateCharges } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
@@ -17,7 +17,7 @@ import useModalStore from "@zorgo/universal/store/ModalStore";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
 import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
-import { format, addMinutes } from "date-fns";
+import { format } from "date-fns";
 import {
     Printer,
     User,
@@ -274,7 +274,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                         icon={<Clock width={24} height={24} strokeWidth={2.5} color="white" />}
                         value={
                             (isActiveOrder
-                                ? format(addMinutes(order.time_placed, 20), "h:mm a")
+                                ? format(getOrderDueTime(order), "h:mm a")
                                 : format(order.time_placed, "MM/d/yy h:mm a")) +
                             " (" +
                             (isActiveOrder ? "Active" : "Past") +
@@ -305,7 +305,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                     <OrderDetail
                         label="Dining Destination"
                         icon={<Cutlery width={24} height={24} strokeWidth={2} color="white" />}
-                        value={order.type_id === 1 ? "Dine In" : "To Go"}
+                        value={getOrderType(order.type_id)}
                         noBorder={!tableDisplay}
                     />
                     {tableDisplay && (

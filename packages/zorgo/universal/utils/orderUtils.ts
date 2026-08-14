@@ -341,14 +341,19 @@ export function getOrderType(typeId: number): string {
 	}
 }
 
-export function isDeliveryOrder(order: Pick<Order, "type_id">): boolean {
+/** Loose on purpose: callers pass either `Order` or the zod `OrderConfig`, which differ. */
+interface OrderTimingFields {
+	type_id?: number | null;
+	time_placed: Date | string;
+	time_requested?: Date | string | null;
+}
+
+export function isDeliveryOrder(order: { type_id?: number | null }): boolean {
 	return order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY;
 }
 
 /** Explicit requested time wins; otherwise quote from placement, longer for delivery. */
-export function getOrderDueTime(
-	order: Pick<Order, "type_id" | "time_placed" | "time_requested">,
-): Date {
+export function getOrderDueTime(order: OrderTimingFields): Date {
 	if (order.time_requested) {
 		const requested = new Date(order.time_requested);
 		if (isValid(requested)) return requested;

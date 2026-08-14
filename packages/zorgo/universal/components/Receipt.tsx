@@ -7,7 +7,7 @@ import {
 	ChargeSchema,
 } from "../schemas";
 import { z } from "zod";
-import { addMinutes, format } from "date-fns";
+import { format } from "date-fns";
 import type {
 	Charge as ChargeInterface,
 	OrderItem as OrderItemInterface,
@@ -17,7 +17,7 @@ import {
 	calculateItemPrice,
 	getSuccessfulCharges,
 } from "../utils/priceUtils";
-import { getOrderMethod } from "../utils/orderUtils";
+import { getOrderDueTime, getOrderMethod } from "../utils/orderUtils";
 import {
 	fontFamilyMap,
 	formatPhone,
@@ -41,9 +41,7 @@ export default function Receipt({ order, config, logo, tableDisplay }: ReceiptPr
 	const alignment =
 		global.text_alignment === "center" ? "text-center" : "text-left";
 
-	const dueAt = order.time_requested // time that its due
-		? new Date(order.time_requested)
-		: addMinutes(order.time_placed, 20);
+	const dueAt = getOrderDueTime(order);
 	const receiptItems = order.items;
 
 	// Successful charges only — must match POS OrderSummary (pending rows were inflating totals).
@@ -65,10 +63,14 @@ export default function Receipt({ order, config, logo, tableDisplay }: ReceiptPr
 	const amountBeforeGratuity =
 		charge.subtotal +
 		charge.tax +
-		(charge.service_fee ?? 0) -
+		(charge.service_fee ?? 0) +
+		(charge.delivery_fee ?? 0) -
 		(charge.discount ?? 0);
 
 	const serviceFeeCents = charge.service_fee ?? 0;
+	const deliveryFeeCents = charge.delivery_fee ?? 0;
+	// Always itemised when charged — it's money the customer paid, not a display preference.
+	const showDeliveryFeeRow = footer.show_tax_breakdown && deliveryFeeCents > 0;
 	const showServiceFeeRow =
 		footer.show_tax_breakdown && footer.show_service_fee && serviceFeeCents > 0;
 	const mergeTaxAndServiceFeeIntoTaxRow =
@@ -141,6 +143,14 @@ export default function Receipt({ order, config, logo, tableDisplay }: ReceiptPr
 					</div>
 				)}
 
+				{/* Delivery address — ungated: the driver needs it regardless of receipt config. */}
+				{!!order.delivery_address && (
+					<div className={sizes.headerText}>
+						<div className="font-bold">Deliver to</div>
+						<div>{order.delivery_address}</div>
+					</div>
+				)}
+
 				{/* Customer Name */}
 				{header.show_time_info && (
 					<div className={sizes.headerText}>
@@ -201,6 +211,17 @@ export default function Receipt({ order, config, logo, tableDisplay }: ReceiptPr
 						)}>
 						<span>Service fee</span>
 						<span>{formatPrice(serviceFeeCents)}</span>
+					</div>
+				)}
+				{showDeliveryFeeRow && (
+					<div
+						className={twMerge(
+							"flex justify-between",
+							sizes.price,
+							"text-gray-600",
+						)}>
+						<span>Delivery fee</span>
+						<span>{formatPrice(deliveryFeeCents)}</span>
 					</div>
 				)}
 				{footer.show_tax_breakdown &&

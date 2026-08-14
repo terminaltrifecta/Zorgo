@@ -1,6 +1,7 @@
 import { View, Text } from "react-native";
 import { format } from "date-fns";
 import type { Order } from "@zorgo/universal";
+import { getOrderType } from "@zorgo/universal/utils/orderUtils";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
@@ -20,7 +21,7 @@ export default function PastOrderCard({ order, onReorder }: PastOrderCardProps) 
 	const dateStr = order.time_placed
 		? format(new Date(order.time_placed), "MMM d, yyyy \u00b7 h:mm a")
 		: "";
-	const typeLabel = order.type_id === 2 ? "To Go" : "Dine In";
+	const typeLabel = getOrderType(order.type_id);
 	const topItems = order.items
 		.slice(0, 2)
 		.map((i) => i.name)
