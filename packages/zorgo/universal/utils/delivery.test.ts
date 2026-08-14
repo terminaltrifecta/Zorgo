@@ -94,6 +94,21 @@ describe("getOrderDueTime", () => {
 		expect(due.toISOString()).toBe("2026-08-13T18:30:00.000Z");
 	});
 
+	it("uses the franchise's delivery_minutes when configured", () => {
+		const due = getOrderDueTime({ type_id: DELIVERY, time_placed: placed }, 90);
+		expect(due.toISOString()).toBe("2026-08-13T13:30:00.000Z");
+	});
+
+	it("ignores delivery_minutes for non-delivery orders", () => {
+		const due = getOrderDueTime({ type_id: TAKEOUT, time_placed: placed }, 90);
+		expect(due.toISOString()).toBe("2026-08-13T12:20:00.000Z");
+	});
+
+	it("falls back to the default when delivery_minutes is null", () => {
+		const due = getOrderDueTime({ type_id: DELIVERY, time_placed: placed }, null);
+		expect(due.toISOString()).toBe("2026-08-13T12:45:00.000Z");
+	});
+
 	it("falls back to the estimate when time_requested is unparseable", () => {
 		const due = getOrderDueTime({
 			type_id: DELIVERY,

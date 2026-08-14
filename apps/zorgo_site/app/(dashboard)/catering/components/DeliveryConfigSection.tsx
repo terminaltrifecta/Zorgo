@@ -13,12 +13,15 @@ export type DeliveryConfigSectionProps = {
     doesDeliverToggleDisabled?: boolean;
     deliveryFeeDollars: string;
     maxRadiusMiles: string;
+    deliveryMinutes: string;
     dollarsPerMileDollars: string;
     deliveryFeeDollarsError?: string;
     maxRadiusMilesError?: string;
+    deliveryMinutesError?: string;
     dollarsPerMileDollarsError?: string;
     onDeliveryFeeDollarsChange: (value: string) => void;
     onMaxRadiusMilesChange: (value: string) => void;
+    onDeliveryMinutesChange: (value: string) => void;
     onDollarsPerMileDollarsChange: (value: string) => void;
     onSave: () => void;
     saving: boolean;
@@ -31,12 +34,15 @@ export function DeliveryConfigSection({
     doesDeliverToggleDisabled,
     deliveryFeeDollars,
     maxRadiusMiles,
+    deliveryMinutes,
     dollarsPerMileDollars,
     deliveryFeeDollarsError,
     maxRadiusMilesError,
+    deliveryMinutesError,
     dollarsPerMileDollarsError,
     onDeliveryFeeDollarsChange,
     onMaxRadiusMilesChange,
+    onDeliveryMinutesChange,
     onDollarsPerMileDollarsChange,
     onSave,
     saving,
@@ -139,6 +145,26 @@ export function DeliveryConfigSection({
                     {maxRadiusMilesError && (
                         <p className="text-red-200/90 text-sm">
                             {maxRadiusMilesError}
+                        </p>
+                    )}
+                </div>
+
+                <div className="flex flex-col gap-2">
+                    <label className="text-sm font-medium text-white/60">
+                        Quoted delivery time (minutes)
+                    </label>
+                    <Input
+                        type="text"
+                        inputMode="numeric"
+                        disabled={gated}
+                        value={deliveryMinutes}
+                        onChange={(e) => onDeliveryMinutesChange(e.target.value)}
+                        className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:cursor-not-allowed"
+                        placeholder="Defaults to 45"
+                    />
+                    {deliveryMinutesError && (
+                        <p className="text-red-200/90 text-sm">
+                            {deliveryMinutesError}
                         </p>
                     )}
                 </div>

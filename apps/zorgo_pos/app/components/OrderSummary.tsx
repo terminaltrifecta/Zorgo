@@ -30,6 +30,7 @@ import { memo } from "react";
 import { getOrderDueTime, getOrderType, getRemovedComponents, getTableDisplay } from "@zorgo/universal/utils/orderUtils";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import useTableStore from "@zorgo/universal/store/TableStore";
+import { MenuStore } from "@zorgo/universal";
 
 function OrderSummaryItem({
 	orderId,
@@ -167,6 +168,9 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 
 function OrderSummaryHeader({ order }: { order: Order }) {
 	const tables = useTableStore((s) => s.tables);
+	const deliveryMinutes = MenuStore(
+		(s) => s.franchiseDeliveryConfig.delivery_minutes,
+	);
 	const tableDisplay = getTableDisplay(order.table_number, tables);
 	const isHistorical = !isToday(new Date(order.time_placed));
 	const isPaid = isOrderPaid(order);
@@ -198,7 +202,7 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 
 					{isUnpaid && !isHistorical && (
 						<Text className="text-white text-base md:text-xl opacity-75">
-							Due at {format(getOrderDueTime(order), "h:mm a")}
+							Due at {format(getOrderDueTime(order, deliveryMinutes), "h:mm a")}
 						</Text>
 					)}
 

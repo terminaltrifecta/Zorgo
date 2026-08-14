@@ -38,6 +38,7 @@ import {
 	getOrCreateCustomerID,
 	insertOrderItems,
 	isGuestCustomer,
+	isWithinDeliveryRadius,
 	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
 import { fetchOrder } from "./orders";
@@ -197,12 +198,56 @@ function generateOrderCode(): string {
 	).join("");
 }
 
+/**
+ * Rejects delivery orders outside the franchise's configured radius. Runs at order
+ * creation because the client-side check in `useDelivery` is advisory — a crafted
+ * payload would otherwise bypass it.
+ */
+// ponytail: only enforced when the order carries coordinates. Addresses typed
+// freehand (Places had no match, or staff overrode) are let through, because a real
+// address Google doesn't know still has to be deliverable. Tighten by requiring a
+// Places selection if abuse ever shows up.
+export async function assertDeliverable(
+	order: Order,
+	db: SupabaseClient,
+): Promise<void> {
+	if (order.type_id !== ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) return;
+	if (order.delivery_lat == null || order.delivery_lng == null) return;
+
+	const franchiseId =
+		order.franchise_id ??
+		(await getFranchiseIdForLocation({
+			locationId: order.location_id,
+			supabaseClient: db,
+		}));
+	if (!franchiseId) return;
+
+	const config = await getFranchiseFeatureConfig(franchiseId, "delivery");
+	if (config?.max_delivery_radius_miles == null) return;
+
+	const location = await fetchLocation(order.location_id);
+	if (location.lat == null || location.lng == null) return;
+
+	const inRange = isWithinDeliveryRadius(
+		{ lat: location.lat, lng: location.lng },
+		{ lat: order.delivery_lat, lng: order.delivery_lng },
+		config.max_delivery_radius_miles,
+	);
+	if (!inRange) {
+		throw new Error(
+			`Delivery address is outside the ${config.max_delivery_radius_miles} mile delivery radius.`,
+		);
+	}
+}
+
 export async function processNewOrder(
 	order: Order,
 	supabase: any,
 	options?: { staging?: boolean },
 ): Promise<Order> {
 	try {
+		await assertDeliverable(order, supabase);
+
 		const { total, subtotal, discount, serviceFee, deliveryFee, tax } =
 			await calculateOrderTotal(order, 0.06, supabase);
 
@@ -290,6 +335,8 @@ export async function processNewOrder(
 					discount,
 					delivery_address: order.delivery_address?.trim() || null,
 					delivery_fee: deliveryFee || null,
+					delivery_lat: order.delivery_lat ?? null,
+					delivery_lng: order.delivery_lng ?? null,
 				},
 			])
 			.select("*")

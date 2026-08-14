@@ -512,6 +512,9 @@ export interface Order {
 	delivery_address?: string;
 	/** Cents. Stored at order time so config changes don't rewrite history. Included in `total`. */
 	delivery_fee?: number;
+	/** Coordinates of `delivery_address`, captured from the Places selection. Null when typed freehand. */
+	delivery_lat?: number | null;
+	delivery_lng?: number | null;
 	revision?: number;
 	updated_at?: Date | string;
 	table_number?: number;

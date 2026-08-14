@@ -186,6 +186,8 @@ export const OrderSchema = z.object({
 	subtotal: z.number().nullish(),
 	delivery_address: z.string().optional(),
 	delivery_fee: z.number().nullish(),
+	delivery_lat: z.number().nullish(),
+	delivery_lng: z.number().nullish(),
 });
 
 export type OrderConfig = z.infer<typeof OrderSchema>;

@@ -67,8 +67,11 @@ interface CartState {
 	setOrderType: (type_id: number) => void;
 	setTableNumber: (n: number | undefined) => void;
 	setTimeRequested: (t: string) => void;
-	/** Blank/whitespace clears the address. */
-	setDeliveryAddress: (address: string | undefined) => void;
+	/** Blank/whitespace clears the address. Coords travel with it — never set separately. */
+	setDeliveryAddress: (
+		address: string | undefined,
+		coords?: { lat: number; lng: number } | null,
+	) => void;
 
 	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (ISO string), and optional delivery line. */
 	applyCateringPreflight: (input: {
@@ -76,6 +79,8 @@ interface CartState {
 		location_id: number;
 		time_requested: string;
 		delivery_address?: string;
+		delivery_lat?: number | null;
+		delivery_lng?: number | null;
 	}) => void;
 
 	/** Clears catering schedule so checkout requires a valid future time again (non-scheduled sentinel). */
@@ -298,6 +303,8 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 						// rides along onto a dine-in/takeout order and gets persisted.
 						if (normalized !== ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
 							state.workingOrder.delivery_address = undefined;
+							state.workingOrder.delivery_lat = null;
+							state.workingOrder.delivery_lng = null;
 						}
 					}),
 				setTableNumber: (n: number | undefined) =>
@@ -310,9 +317,13 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 						state.workingOrder.time_requested = t;
 					}),
 
-				setDeliveryAddress: (address) =>
+				setDeliveryAddress: (address, coords) =>
 					set((state) => {
-						state.workingOrder.delivery_address = normalizeAddress(address);
+						const normalized = normalizeAddress(address);
+						state.workingOrder.delivery_address = normalized;
+						// Coords only mean anything alongside the address they resolved from.
+						state.workingOrder.delivery_lat = normalized ? (coords?.lat ?? null) : null;
+						state.workingOrder.delivery_lng = normalized ? (coords?.lng ?? null) : null;
 					}),
 
 				applyCateringPreflight: (input) =>
@@ -324,6 +335,8 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 							input.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
 								? normalizeAddress(input.delivery_address)
 								: undefined;
+						state.workingOrder.delivery_lat = input.delivery_lat ?? null;
+						state.workingOrder.delivery_lng = input.delivery_lng ?? null;
 					}),
 
 				clearCateringSchedule: () =>

@@ -8,7 +8,7 @@ import {
 } from "react-native";
 
 import { printKitchenTicket, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
-import { getOrderDueTime, getOrderMethod, getOrderType, getTableDisplay, Order, CartStore, aggergateCharges } from "@zorgo";
+import { getOrderDueTime, getOrderMethod, getOrderType, getTableDisplay, Order, CartStore, MenuStore, aggergateCharges } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
@@ -162,6 +162,9 @@ export function OrderInfoContent({ order }: { order: Order }) {
     const voidOrder = useOrderStore((state) => state.voidOrder);
     const tables = useTableStore((s) => s.tables);
     const tableDisplay = getTableDisplay(order.table_number, tables);
+    const deliveryMinutes = MenuStore(
+        (s) => s.franchiseDeliveryConfig.delivery_minutes,
+    );
 
     const completed = isOrderCompleted(order);
     const cancelled = isOrderCancelled(order);
@@ -274,7 +277,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                         icon={<Clock width={24} height={24} strokeWidth={2.5} color="white" />}
                         value={
                             (isActiveOrder
-                                ? format(getOrderDueTime(order), "h:mm a")
+                                ? format(getOrderDueTime(order, deliveryMinutes), "h:mm a")
                                 : format(order.time_placed, "MM/d/yy h:mm a")) +
                             " (" +
                             (isActiveOrder ? "Active" : "Past") +

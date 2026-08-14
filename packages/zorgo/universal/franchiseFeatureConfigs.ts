@@ -37,6 +37,8 @@ export const DeliveryConfig = z.object({
   delivery_fee_cents: z.number().int().nullish(),
   max_delivery_radius_miles: z.number().nullish(),
   cents_per_mile: z.number().int().nullish(),
+  /** Quoted prep+drive minutes for delivery orders. Falls back to DELIVERY_PREP_MINUTES. */
+  delivery_minutes: z.number().int().positive().nullish(),
 });
 
 /**

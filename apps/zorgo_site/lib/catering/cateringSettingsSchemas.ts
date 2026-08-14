@@ -274,6 +274,9 @@ export const deliveryFormSchema = z
         centsPerMileDollars: optionalMoneyField(
             "Enter a valid dollar amount or leave blank.",
         ),
+        deliveryMinutes: optionalIntegerField(
+            "Enter a whole number of minutes or leave blank.",
+        ),
     })
     .transform(
         (values): FranchiseFeatureConfig<"delivery"> => ({
@@ -281,6 +284,7 @@ export const deliveryFormSchema = z
             delivery_fee_cents: values.deliveryFeeDollars,
             max_delivery_radius_miles: values.maxRadiusMiles,
             cents_per_mile: values.centsPerMileDollars,
+            delivery_minutes: values.deliveryMinutes,
         }),
     );
 

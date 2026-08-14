@@ -133,6 +133,7 @@ const MenuStore = create<MenuState>()(
 					delivery_fee_cents: null,
 					max_delivery_radius_miles: null,
 					cents_per_mile: null,
+					delivery_minutes: null,
 				},
 				platform: Platforms.Website,
 				visibilityMode: "editor",

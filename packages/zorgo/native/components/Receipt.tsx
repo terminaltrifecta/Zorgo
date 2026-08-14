@@ -11,6 +11,7 @@ import {
 	getTableDisplay,
 } from "../../universal/utils/orderUtils";
 import useTableStore from "../../universal/store/TableStore";
+import { MenuStore } from "../../universal/store";
 import {
 	aggergateCharges,
 	calculateItemPrice,
@@ -53,7 +54,10 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const alignment =
 		global.text_alignment === "center" ? "text-center" : "text-left";
 
-	const dueAt = getOrderDueTime(order);
+	const deliveryMinutes = MenuStore(
+		(s) => s.franchiseDeliveryConfig.delivery_minutes,
+	);
+	const dueAt = getOrderDueTime(order, deliveryMinutes);
 
 	const receiptItems = order.items;
 

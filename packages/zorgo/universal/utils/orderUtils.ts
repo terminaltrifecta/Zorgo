@@ -352,8 +352,16 @@ export function isDeliveryOrder(order: { type_id?: number | null }): boolean {
 	return order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY;
 }
 
-/** Explicit requested time wins; otherwise quote from placement, longer for delivery. */
-export function getOrderDueTime(order: OrderTimingFields): Date {
+/**
+ * Explicit requested time wins; otherwise quote from placement, longer for delivery.
+ *
+ * `deliveryMinutes` comes from the franchise's delivery config. Passed in rather than
+ * read here so this stays pure — callers with store access should supply it.
+ */
+export function getOrderDueTime(
+	order: OrderTimingFields,
+	deliveryMinutes?: number | null,
+): Date {
 	if (order.time_requested) {
 		const requested = new Date(order.time_requested);
 		if (isValid(requested)) return requested;
@@ -361,7 +369,7 @@ export function getOrderDueTime(order: OrderTimingFields): Date {
 	return addMinutes(
 		new Date(order.time_placed),
 		isDeliveryOrder(order)
-			? ORDER_STORE_CONSTANTS.DELIVERY_PREP_MINUTES
+			? (deliveryMinutes ?? ORDER_STORE_CONSTANTS.DELIVERY_PREP_MINUTES)
 			: ORDER_STORE_CONSTANTS.DEFAULT_PREP_MINUTES,
 	);
 }
@@ -668,6 +676,8 @@ export async function getOrder(
 			service_fee: orderData.service_fee,
 			delivery_fee: orderData.delivery_fee ?? undefined,
 			delivery_address: orderData.delivery_address ?? undefined,
+			delivery_lat: orderData.delivery_lat ?? null,
+			delivery_lng: orderData.delivery_lng ?? null,
 			discount: orderData.discount,
 			promo_code: orderData.promo_code,
 			revision: orderData.revision ?? 1,
@@ -1036,6 +1046,8 @@ export function mapOrderRow(orderRow: any): Order {
 		service_fee: orderRow.service_fee ?? undefined,
 		delivery_fee: orderRow.delivery_fee ?? undefined,
 		delivery_address: orderRow.delivery_address ?? undefined,
+		delivery_lat: orderRow.delivery_lat ?? null,
+		delivery_lng: orderRow.delivery_lng ?? null,
 		discount: orderRow.discount ?? undefined,
 		items,
 		promo_code: orderRow.promo_code,
