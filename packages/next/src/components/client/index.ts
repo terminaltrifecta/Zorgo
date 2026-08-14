@@ -34,10 +34,8 @@ export {
 	FIND_LOCATION_DEFAULT_ITEM_CLASSES,
 	mergeFindLocationItemClasses,
 } from "./FindLocation";
-export {
-	CheckoutForm,
-	type CheckoutFormItemClasses,
-	CHECKOUT_FORM_DEFAULT_ITEM_CLASSES,
-	mergeCheckoutFormItemClasses,
-} from "./CheckoutForm";
+// CheckoutForm plus the pieces it is built from — OrderLine, OrderTotals,
+// PromoCode, ContactFields, … — so a custom checkout can reuse the pieces it
+// wants. See ./CheckoutForm/index.ts.
+export * from "./CheckoutForm";
 
