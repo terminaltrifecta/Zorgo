@@ -14,7 +14,7 @@ export enum Environments {
 	Development = "http://localhost:4000",
 }
 
-export const API_BASE_URL = Environments.Development
+export const API_BASE_URL =
 	process.env.NODE_ENV === "production"
 		? Environments.Production
 		: Environments.Staging;

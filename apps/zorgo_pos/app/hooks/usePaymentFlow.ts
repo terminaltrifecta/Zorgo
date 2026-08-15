@@ -64,6 +64,7 @@ export function usePaymentFlow(initialOrderId: number | null) {
 		discount:    order?.discount    ?? localCharge.discount,
 		tax:         order?.tax         ?? localCharge.tax,
 		service_fee: order?.service_fee ?? localCharge.service_fee,
+		delivery_fee: order?.delivery_fee ?? localCharge.delivery_fee,
 		total:       order?.total       ?? localCharge.total,
 	};
 

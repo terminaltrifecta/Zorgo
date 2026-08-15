@@ -13,7 +13,11 @@ import {
 	getBestPromoDiscount,
 	resolveCartDiscount,
 } from "../utils/priceUtils";
-import { applyPromoToCartItems, type Coordinates } from "../utils/orderUtils";
+import {
+	applyPromoToCartItems,
+	distanceInMiles,
+	type Coordinates,
+} from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
 import MenuStore from "./MenuStore";
 import { getStorage, isWebBrowser } from "../utils/misc";
@@ -293,6 +297,7 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 				setOrderType: (type_id: number) =>
 					set((state) => {
 						const normalized = normalizeOrderType(type_id);
+						if (normalized === state.workingOrder.type_id) return;
 						state.workingOrder.type_id = normalized;
 
 						if (normalized === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
@@ -325,8 +330,22 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 						const normalized = normalizeAddress(address);
 						state.workingOrder.delivery_address = normalized;
 						// Coords only mean anything alongside the address they resolved from.
-						state.workingOrder.delivery_lat = normalized ? (coords?.lat ?? null) : null;
-						state.workingOrder.delivery_lng = normalized ? (coords?.lng ?? null) : null;
+						const resolved = normalized ? coords : undefined;
+						state.workingOrder.delivery_lat = resolved?.lat ?? null;
+						state.workingOrder.delivery_lng = resolved?.lng ?? null;
+
+						if (
+							state.workingOrder.type_id ===
+							ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
+						) {
+							const origin = LocationStore.getState().selectedLocation;
+							state.workingOrder.delivery_fee = calculateDeliveryFee(
+								MenuStore.getState().franchiseDeliveryConfig,
+								resolved && origin?.lat != null && origin?.lng != null
+									? distanceInMiles({ lat: origin.lat, lng: origin.lng }, resolved)
+									: null,
+							);
+						}
 					}),
 
 				applyCateringPreflight: (input) =>

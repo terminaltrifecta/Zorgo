@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import CartStore from "./CartStore";
+import LocationStore from "./LocationStore";
 import MenuStore from "./MenuStore";
 import { ORDER_STORE_CONSTANTS } from "../constants";
+import { distanceInMiles } from "../utils/orderUtils";
+import type { Location } from "../interfaces";
 
 const { DINE_IN, TAKEOUT, DELIVERY } = ORDER_STORE_CONSTANTS.ORDER_TYPE;
 const COORDS = { lat: 42.2808, lng: -83.743 };
+const ANN_ARBOR = { lat: 42.2808, lng: -83.743 };
+const DETROIT = { lat: 42.3314, lng: -83.0458 };
 
 const order = () => CartStore.getState().workingOrder;
 
@@ -76,6 +81,43 @@ describe("tentative delivery fee", () => {
 		MenuStore.setState({ franchiseDeliveryConfig: { does_deliver: true } });
 		CartStore.getState().setOrderType(DELIVERY);
 		expect(order().delivery_fee).toBe(0);
+	});
+});
+
+describe("per-mile delivery fee", () => {
+	beforeEach(() => {
+		MenuStore.setState({
+			franchiseDeliveryConfig: {
+				does_deliver: true,
+				delivery_fee_cents: 500,
+				cents_per_mile: 10,
+			},
+		});
+		LocationStore.setState({
+			selectedLocation: { location_id: 1, ...ANN_ARBOR } as Location,
+		});
+		CartStore.getState().setOrderType(TAKEOUT);
+		CartStore.getState().setOrderType(DELIVERY);
+	});
+
+	it("adds the per-mile surcharge once the address resolves", () => {
+		expect(order().delivery_fee).toBe(500);
+		CartStore.getState().setDeliveryAddress("Detroit", DETROIT);
+		expect(order().delivery_fee).toBe(
+			500 + Math.round(10 * distanceInMiles(ANN_ARBOR, DETROIT)),
+		);
+	});
+
+	it("charges only the flat fee for a freehand address", () => {
+		CartStore.getState().setDeliveryAddress("Behind the red barn");
+		expect(order().delivery_fee).toBe(500);
+	});
+
+	it("keeps the resolved fee when the delivery tab is re-selected", () => {
+		CartStore.getState().setDeliveryAddress("Detroit", DETROIT);
+		const resolved = order().delivery_fee;
+		CartStore.getState().setOrderType(DELIVERY);
+		expect(order().delivery_fee).toBe(resolved);
 	});
 });
 
