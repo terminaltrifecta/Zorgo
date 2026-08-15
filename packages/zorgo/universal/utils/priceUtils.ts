@@ -1,6 +1,17 @@
 import { getDay, isAfter, isBefore, parse, startOfDay } from "date-fns";
-import { Charge, Order, OrderItem, Promotion, Platforms } from "../interfaces";
+import {
+	Charge,
+	ItemVariant,
+	Order,
+	OrderItem,
+	Promotion,
+	Platforms,
+	Rule,
+} from "../interfaces";
+import { PortionSchema } from "../schemas";
+import { ruleOptionDefs } from "./menuUtils";
 import { getOrderMethod } from "./orderUtils";
+import { parsePortion, portionKey, weightedUpcharges } from "./portionUtils";
 
 /**
  * Sigmoid bulk discount — returns the discounted price for a given quantity.
@@ -57,6 +68,12 @@ export function calculateCustomerServiceFee(
 		: Math.floor(WEBSITE_CUSTOMER_FEE_RATE * amount);
 }
 
+/**
+ * A line costs its base price plus what its rule selections upcharge, times
+ * quantity. Components carry no price of their own — a component is priced by
+ * the rule that offers it, so "extra cheese" costs whatever the Toppings rule
+ * says on this item, and the recipe rows are free.
+ */
 export function calculateItemPrice(
 	item: OrderItem,
 	useDisplay: boolean = false,
@@ -78,6 +95,147 @@ export function calculateItemPrice(
 	return itemTotal;
 }
 
+export class PriceError extends Error {}
+
+export interface PriceOptions {
+	/**
+	 * What to do with a line the menu can't price. `"throw"` at a trust boundary —
+	 * the server takes no order it cannot price. `"drop"` when re-pricing a stored
+	 * cart against a live menu, where an item pulled from the menu since yesterday
+	 * should leave the cart, not break it.
+	 */
+	onUnpriceable?: "throw" | "drop";
+}
+
+/**
+ * Rewrites every price on an order from the menu: the item's base price and each
+ * selection's upcharge. Both arrive from the client and both are a suggestion —
+ * `price` most of all, being the larger half of the line.
+ *
+ * Components hold no price. They are still checked against the menu and stripped
+ * of any upcharge the client sent, so a recipe tweak can neither charge nor
+ * discount.
+ *
+ * The menu decides what an item has: `variant.rules` are its rules and
+ * `variant.components` its recipe, so anything citing what isn't there is
+ * rejected rather than priced.
+ *
+ * Throws `PriceError` on anything unpriceable — an item not on the menu, a rule
+ * or component not on that item, an option not on that rule, a portion on a rule
+ * that can't be split, or a cut finer than the variant's scheme allows. Callers
+ * at a trust boundary turn that into a 400.
+ */
+export function priceOrderItems(
+	items: OrderItem[],
+	menu: ItemVariant[],
+	options: PriceOptions = {},
+): OrderItem[] {
+	const variantById = new Map(menu.map((v) => [v.item_id, v]));
+
+	return items.flatMap((item) => {
+		try {
+			return [priceOrderItem(item, variantById.get(item.item_id))];
+		} catch (error) {
+			if (options.onUnpriceable === "drop" && error instanceof PriceError) return [];
+			throw error;
+		}
+	});
+}
+
+function priceOrderItem(item: OrderItem, variant: ItemVariant | undefined): OrderItem {
+	if (!variant) throw new PriceError(`Item ${item.item_id} is not on the menu`);
+
+	const ruleById = new Map(
+		(variant.rules ?? []).flatMap((r) => (r.rule_id != null ? [[r.rule_id, r] as const] : [])),
+	);
+
+	const menuComponents = new Map((variant.components ?? []).map((c) => [c.id, c]));
+
+	return {
+		...item,
+		price: variant.price,
+		components: (item.components ?? []).map((component) => {
+			if (!menuComponents.has(component.id)) {
+				throw new PriceError(
+					`Component ${component.id} is not on item ${item.item_id}`,
+				);
+			}
+			if (component.portion) assertPortionScheme(component.portion, variant);
+			return { ...component, upcharge: 0 };
+		}),
+		selections: (item.selections ?? []).map((ruleSelection) => {
+			const rule = ruleById.get(ruleSelection.rule_id);
+			if (!rule) {
+				throw new PriceError(
+					`Rule ${ruleSelection.rule_id} does not apply to item ${item.item_id}`,
+				);
+			}
+
+			const basePrices = new Map(
+				ruleOptionDefs(rule).map((def) => [def.key, def.basePrice] as const),
+			);
+
+			const selections = ruleSelection.selections ?? [];
+			for (const selection of selections) {
+				const baseKey = `${selection.type}:${selection.id}`;
+				if (!basePrices.has(baseKey)) {
+					throw new PriceError(
+						`Selection ${baseKey} is not an option on rule ${rule.rule_id}`,
+					);
+				}
+				if (selection.portion) {
+					assertPortionAllowed(selection.portion, rule, variant);
+				}
+			}
+
+			// Order matters: included slots go to the options in the order the
+			// customer picked them, same as the picker's own accounting.
+			const keys = selections.map((s) => portionKey(`${s.type}:${s.id}`, s.portion));
+			const charged = weightedUpcharges(
+				keys,
+				(baseKey) => basePrices.get(baseKey) ?? 0,
+				rule.included_quantity ?? 0,
+			);
+
+			return {
+				...ruleSelection,
+				selections: selections.map((selection, i) => ({
+					...selection,
+					upcharge: charged.get(keys[i]!) ?? 0,
+				})),
+			};
+		}),
+	};
+}
+
+function assertPortionAllowed(portion: string, rule: Rule, variant: ItemVariant) {
+	// A rule only splits if it says so — you can't have thin crust on one half.
+	if (!rule.is_portionable) {
+		throw new PriceError(`Rule ${rule.rule_id} cannot be portioned`);
+	}
+	assertPortionScheme(portion, variant);
+}
+
+/** The cut itself is legal for this variant — well-formed, and one the scheme allows. */
+function assertPortionScheme(portion: string, variant: ItemVariant) {
+	// parsePortion assumes a well-formed string; at a trust boundary it isn't one yet.
+	if (!PortionSchema.safeParse(portion).success) {
+		throw new PriceError(`Malformed portion ${portion}`);
+	}
+	const scheme = variant.portion_scheme;
+	if (!scheme) {
+		throw new PriceError(
+			`Item ${variant.item_id} has no portion scheme, got portion ${portion}`,
+		);
+	}
+	const { divisions } = parsePortion(portion);
+	if (divisions < scheme.min_divisions || divisions > scheme.max_divisions) {
+		throw new PriceError(
+			`Portion ${portion} is outside the scheme's ${scheme.min_divisions}-${scheme.max_divisions} divisions`,
+		);
+	}
+}
+
 /**
  * Calculates the subtotal of an order, excluding *tax, service fee, tip, and discounts*.
  * @param order - The order to calculate the subtotal for
@@ -91,17 +249,6 @@ export function calculateOrderSubtotal({
 	return order.items
 		.filter((item) => item.status !== "removed")
 		.reduce((total, item) => total + calculateItemPrice(item), 0);
-}
-
-export function calculateOrderTotal(
-	order: Order,
-	selectedTip?: number,
-): number {
-	const subtotal = calculateOrderSubtotal({ order });
-	const tax = calculateTax(subtotal);
-	const serviceFee = calculateCustomerServiceFee(subtotal, order.method_id, order.is_catering ?? false);
-	const tip = selectedTip ?? calculateTip(order);
-	return subtotal + tax + serviceFee + tip;
 }
 
 /**

@@ -53,6 +53,13 @@ export function ensureZorgoStarted(): Promise<void> {
 			),
 		);
 
+		// After rehydrate, so a cart persisted before this line still lands on the
+		// website method. The store defaults to kiosk (method_id 1), which zeroes
+		// the customer service fee and bills Zorgo the kiosk flat fee.
+		CartStore.setState((state) => ({
+			workingOrder: { ...state.workingOrder, method_id: 2, type_id: 2 },
+		}));
+
 		const token = await fetchRouteToken();
 		resolveBootToken(token ?? null);
 		if (!token) {

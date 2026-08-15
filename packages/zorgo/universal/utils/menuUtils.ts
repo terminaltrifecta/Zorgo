@@ -605,7 +605,6 @@ export async function getComponents(
 	return components.map((component: any) => ({
 		servings_per_item: component.servings_per_item,
 		is_base: component.components?.is_base,
-		price_per_serving: component.components?.price_per_serving,
 		serving_weight: component.components?.serving_weight,
 		component_type_id: component.components?.component_type_id,
 		id: component.components?.id,
@@ -615,12 +614,44 @@ export async function getComponents(
 	}));
 }
 
-async function getRules(
+/**
+ * A rule's options — components and items — as one keyed list. The key is what
+ * `portionKey` builds on and what `weightedUpcharges` prices, so the picker and
+ * the server's repricing read option prices through this same function.
+ */
+export function ruleOptionDefs(rule: Rule) {
+	return [
+		...(rule.components ?? []).map((c) => ({
+			key: `component:${c.component_id}`,
+			id: c.component_id,
+			type: "component" as const,
+			name: c.name,
+			basePrice: c.upcharge_price || 0,
+			description: c.description,
+		})),
+		...(rule.items ?? []).map((i) => ({
+			key: `item:${i.item_id}`,
+			id: i.item_id,
+			type: "item" as const,
+			name: i.name,
+			basePrice: i.upcharge_price || 0,
+			description: i.description,
+		})),
+	];
+}
+
+/**
+ * Rules attach at item, base-item, or category level; `ruleIds` fetches them by
+ * primary key instead, for when you already hold the ids (repricing an order's
+ * selections server-side).
+ */
+export async function getRules(
 	supabase: SupabaseClient,
 	baseItems?: BaseItem[],
 	categories?: Category[],
 	items?: ItemVariant[],
 	useBehaviors = false,
+	ruleIds?: number[],
 ): Promise<Rule[]> {
 	const itemIds = items?.map((item) => item.item_id) ?? [];
 	const baseItemIds = baseItems?.map((baseItem) => baseItem.base_item_id) ?? [];
@@ -629,7 +660,8 @@ async function getRules(
 	if (
 		itemIds.length === 0 &&
 		baseItemIds.length === 0 &&
-		categoryIds.length === 0
+		categoryIds.length === 0 &&
+		!ruleIds?.length
 	) {
 		return [];
 	}
@@ -638,6 +670,7 @@ async function getRules(
 		`item_id.in.(${itemIds.length > 0 ? itemIds.join(",") : -1})`,
 		`base_item_id.in.(${baseItemIds.length > 0 ? baseItemIds.join(",") : -1})`,
 		`category_id.in.(${categoryIds.length > 0 ? categoryIds.join(",") : -1})`,
+		...(ruleIds?.length ? [`rule_id.in.(${ruleIds.join(",")})`] : []),
 	].join(",");
 
 	const behaviorSelect = useBehaviors

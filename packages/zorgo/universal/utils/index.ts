@@ -26,6 +26,7 @@ export {
 export {
 	fitPromosToMenu,
 	getMenu,
+	getRules,
 	getComponents,
 	getCateringBaseItemIds,
 	getMenuExclusions,

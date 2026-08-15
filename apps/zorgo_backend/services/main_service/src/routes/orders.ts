@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import {
+	Charge,
 	Order,
 	OrderItem,
 	DetailedOrder,
+	calculateCharges,
 	ORDER_STORE_CONSTANTS,
 	mapOrderRow,
 	insertOrderItems,
@@ -12,13 +14,14 @@ import {
 	updateOrder,
 	getLocationsForFranchise,
 } from "@zorgo/universal";
+import { dbSelectionKey, selectionIdentity, selectionKey } from "../../lib/selectionKey";
 import { fetchCustomer } from "../../lib/customers";
-import { fetchOrder } from "../../lib/orders";
+import { fetchOrder, repriceOrder } from "../../lib/orders";
 import { paginate } from "../../lib/pagination";
 import { supabase, resend } from "../../lib/clients";
 import { sendCateringConfirmedEmail } from "@zorgo/backend";
 import {
-	calculateOrderTotal,
+	resolvePromotion,
 	getAmountAlreadyPaid,
 	getSettledCharges,
 	getStripeAccountIdForLocation,
@@ -133,7 +136,7 @@ function normalizeEditedOrder(
 	orderId: number,
 	existingOrder: Order,
 	incomingOrder: Order,
-	computedTotals: Awaited<ReturnType<typeof calculateOrderTotal>>,
+	computedTotals: Charge,
 ): Order {
 	return {
 		...existingOrder,
@@ -147,7 +150,7 @@ function normalizeEditedOrder(
 		subtotal: computedTotals.subtotal,
 		total: computedTotals.total,
 		tax: computedTotals.tax,
-		service_fee: computedTotals.serviceFee,
+		service_fee: computedTotals.service_fee,
 		discount: computedTotals.discount,
 	};
 }
@@ -163,11 +166,11 @@ async function fetchExistingSelections(orderItemIds: number[]): Promise<{
 	const [selectedItemsResult, selectedComponentsResult] = await Promise.all([
 		supabase
 			.from("order_item_selected_items")
-			.select("order_item_id, rule_id, item_id, quantity, upcharge_price")
+			.select("order_item_id, rule_id, item_id, quantity, upcharge_price, portion")
 			.in("order_item_id", orderItemIds),
 		supabase
 			.from("order_item_selected_components")
-			.select("order_item_id, rule_id, component_id, quantity, upcharge_price")
+			.select("order_item_id, rule_id, component_id, quantity, upcharge_price, portion")
 			.in("order_item_id", orderItemIds),
 	]);
 
@@ -189,31 +192,6 @@ async function fetchExistingSelections(orderItemIds: number[]): Promise<{
 	}
 
 	return { selectedItems, selectedComponents };
-}
-
-function selectionKey(rules: OrderItem["selections"]): string {
-	return JSON.stringify(
-		(rules ?? [])
-			.map((r) => ({
-				rule_id: r.rule_id,
-				selections: [...(r.selections ?? [])]
-					.sort((a, b) => `${a.type}:${a.id}`.localeCompare(`${b.type}:${b.id}`))
-					.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge })),
-			}))
-			.sort((a, b) => a.rule_id - b.rule_id),
-	);
-}
-
-function dbSelectionKey(selectedItems: any[], selectedComponents: any[]): string {
-	const combined = [
-		...selectedItems.map((r) => ({ type: "item", id: r.item_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
-		...selectedComponents.map((r) => ({ type: "component", id: r.component_id, quantity: r.quantity, upcharge: r.upcharge_price, rule_id: r.rule_id })),
-	];
-	return JSON.stringify(
-		combined
-			.map((s) => ({ type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge, rule_id: s.rule_id }))
-			.sort((a, b) => `${a.rule_id}:${a.type}:${a.id}`.localeCompare(`${b.rule_id}:${b.type}:${b.id}`)),
-	);
 }
 
 app.post("/:orderId/modify", async (c) => {
@@ -238,7 +216,13 @@ app.post("/:orderId/modify", async (c) => {
 		return c.json({ error: "Unauthorized to modify this order" }, 403);
 	}
 
-	const computedTotals = await calculateOrderTotal(incomingOrder, 0.06, supabase);
+	// A PriceError here is a bad payload; the app's onError turns it into a 400.
+	incomingOrder.items = await repriceOrder(incomingOrder.items);
+
+	const computedTotals = calculateCharges(
+		incomingOrder,
+		await resolvePromotion(incomingOrder, supabase),
+	);
 	const normalizedOrder = normalizeEditedOrder(orderId, existingOrder, incomingOrder, computedTotals);
 
 	const incomingWithId = incomingOrder.items.filter((i) => i.order_item_id);
@@ -269,44 +253,35 @@ app.post("/:orderId/modify", async (c) => {
 		if (incomingKey === dbKey) {
 			keptItems.push(incomingItem);
 		} else {
-			const existingByKey = new Map<string, any>();
-			for (const s of dbSItems) existingByKey.set(`item:${s.rule_id}:${s.item_id}`, s);
-			for (const s of dbSComps) existingByKey.set(`component:${s.rule_id}:${s.component_id}`, s);
+			const existingKeys = new Set([
+				...dbSItems.map((s) => selectionIdentity("item", s.item_id, s.rule_id, s.portion)),
+				...dbSComps.map((s) => selectionIdentity("component", s.component_id, s.rule_id, s.portion)),
+			]);
 
 			const annotatedSelections = (incomingItem.selections ?? []).map((rule) => ({
 				...rule,
 				selections: rule.selections.map((sel) => {
-					const key = `${sel.type}:${rule.rule_id}:${sel.id}`;
-					return existingByKey.has(key) ? sel : { ...sel, status: "added" as const };
+					const key = selectionIdentity(sel.type, sel.id, rule.rule_id ?? 0, sel.portion);
+					return existingKeys.has(key) ? sel : { ...sel, status: "added" as const };
 				}),
 			}));
 
 			const incomingKeys = new Set(
 				(incomingItem.selections ?? []).flatMap((r) =>
-					r.selections.map((s) => `${s.type}:${r.rule_id}:${s.id}`),
+					r.selections.map((s) => selectionIdentity(s.type, s.id, r.rule_id ?? 0, s.portion)),
 				),
 			);
-			for (const s of dbSItems) {
-				const key = `item:${s.rule_id}:${s.item_id}`;
-				if (!incomingKeys.has(key)) {
-					const existingRule = annotatedSelections.find((r) => r.rule_id === s.rule_id);
-					if (existingRule) {
-						existingRule.selections.push({ type: "item", id: s.item_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" });
-					} else {
-						annotatedSelections.push({ rule_id: s.rule_id, selections: [{ type: "item", id: s.item_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" }] });
-					}
-				}
-			}
-			for (const s of dbSComps) {
-				const key = `component:${s.rule_id}:${s.component_id}`;
-				if (!incomingKeys.has(key)) {
-					const existingRule = annotatedSelections.find((r) => r.rule_id === s.rule_id);
-					if (existingRule) {
-						existingRule.selections.push({ type: "component", id: s.component_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" });
-					} else {
-						annotatedSelections.push({ rule_id: s.rule_id, selections: [{ type: "component", id: s.component_id, quantity: s.quantity, upcharge: s.upcharge_price, name: "", status: "removed" }] });
-					}
-				}
+
+			const dropped = [
+				...dbSItems.map((s) => ({ type: "item" as const, id: s.item_id, rule_id: s.rule_id, quantity: s.quantity, upcharge: s.upcharge_price, portion: s.portion })),
+				...dbSComps.map((s) => ({ type: "component" as const, id: s.component_id, rule_id: s.rule_id, quantity: s.quantity, upcharge: s.upcharge_price, portion: s.portion })),
+			].filter((s) => !incomingKeys.has(selectionIdentity(s.type, s.id, s.rule_id, s.portion)));
+
+			for (const s of dropped) {
+				const removed = { type: s.type, id: s.id, quantity: s.quantity, upcharge: s.upcharge, portion: s.portion ?? null, name: "", status: "removed" as const };
+				const existingRule = annotatedSelections.find((r) => r.rule_id === s.rule_id);
+				if (existingRule) existingRule.selections.push(removed);
+				else annotatedSelections.push({ rule_id: s.rule_id, selections: [removed] });
 			}
 
 			modifiedItems.push({ ...incomingItem, status: "modified", selections: annotatedSelections });
@@ -333,7 +308,7 @@ app.post("/:orderId/modify", async (c) => {
 			subtotal: computedTotals.subtotal,
 			total: computedTotals.total,
 			tax: computedTotals.tax,
-			service_fee: computedTotals.serviceFee,
+			service_fee: computedTotals.service_fee,
 			discount: computedTotals.discount,
 			promo_code: normalizedOrder.promo_code ?? null,
 			order_status: nextOrderStatus,
@@ -365,9 +340,9 @@ app.post("/:orderId/modify", async (c) => {
 		for (const rule of cleanSelections) {
 			for (const sel of rule.selections) {
 				if (sel.type === "item") {
-					selectedItems.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, item_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge });
+					selectedItems.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, item_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge, portion: sel.portion ?? null });
 				} else {
-					selectedComponents.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, component_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge });
+					selectedComponents.push({ order_item_id: oid, rule_id: rule.rule_id ?? 0, component_id: sel.id, quantity: sel.quantity, upcharge_price: sel.upcharge, portion: sel.portion ?? null });
 				}
 			}
 		}

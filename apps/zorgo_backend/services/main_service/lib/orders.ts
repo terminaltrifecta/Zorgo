@@ -1,56 +1,82 @@
-import { ORDER_STORE_CONSTANTS } from "@zorgo/universal";
+import { ORDER_STORE_CONSTANTS, getComponents, getRules, priceOrderItems } from "@zorgo/universal";
 import { mapOrderRow } from "@zorgo/universal/utils/orderUtils";
-import type { Order } from "@zorgo/universal";
+import type { BaseItem, Category, ItemVariant, Order, OrderItem } from "@zorgo/universal";
 import { supabase } from "./clients";
 
 export async function fetchOrder(orderId: number): Promise<Order | null> {
 	const { data, error } = await supabase
 		.from("orders")
-		.select(
-			`*,
-
-			charges (
-				*
-			),
-
-			locations (name),
-
-			customers
-			(customer_id, first_name, last_name, phone_number, email),
-
-			order_items
-			(
-				order_item_id, item_id, quantity, price_at_order, order_id, comments, status, applied_promo_id, discount_amount,
-				items (
-					item_id, name, price,
-					base_items (
-						base_item_id, category_id, name,
-						categories (category_id, name, is_catering)
-					)
-				),
-				order_item_selected_items (
-					order_item_id, rule_id, item_id, quantity, upcharge_price,
-					items (
-						item_id, name, price,
-						base_items (
-							base_item_id, category_id, name,
-							categories (category_id, name, is_catering)
-						)
-					),
-					item_rules (rule_id, group_name)
-				),
-				order_item_selected_components (
-					order_item_id, rule_id, component_id, quantity, upcharge_price,
-					components (id, name, component_type_id, serving_weight, measurement_type, display_unit), item_rules (rule_id, group_name)
-				),
-				order_item_components (
-					order_item_id, component_id, quantity_servings, is_base,
-					components (id, name, component_type_id, serving_weight, measurement_type, display_unit)
-				)
-			)`,
-		)
+		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.eq("order_id", orderId)
 		.single();
 	if (error || !data) return null;
 	return mapOrderRow(data);
+}
+
+/** Supabase returns an embedded to-one join as an object or a one-element array. */
+const one = <T>(joined: T | T[] | null): T | null =>
+	(Array.isArray(joined) ? joined[0] : joined) ?? null;
+
+/**
+ * The priced menu for a set of item ids: each variant's own price, portion
+ * scheme, and the rules that attach to it — at item, base-item, or category
+ * level. This is the same shape `MenuStore` holds on the client, so both sides
+ * feed `priceOrderItems` the same thing.
+ */
+export async function getPricingMenu(itemIds: number[]): Promise<ItemVariant[]> {
+	if (itemIds.length === 0) return [];
+
+	const { data } = await supabase
+		.from("items")
+		.select(
+			"item_id, name, price, base_item_id, base_items (category_id), portion_schemes (*)",
+		)
+		.in("item_id", itemIds)
+		.throwOnError();
+
+	const variants = (data ?? []).map((row: any) => ({
+		item_id: row.item_id,
+		name: row.name,
+		price: row.price,
+		base_item_id: row.base_item_id,
+		category_id: one<any>(row.base_items)?.category_id,
+		portion_scheme: one(row.portion_schemes),
+	}));
+
+	// Rules are fetched by what they attach to, never by the ids in the payload —
+	// otherwise the order still chooses which rule prices it. A null id would go
+	// into the filter as the literal "null", so only real ones go in.
+	const ids = <T,>(values: (T | null | undefined)[]) =>
+		[...new Set(values)].filter((v): v is T => v != null);
+
+	const [rules, components] = await Promise.all([
+		getRules(
+			supabase,
+			ids(variants.map((v) => v.base_item_id)).map((base_item_id) => ({ base_item_id }) as BaseItem),
+			ids(variants.map((v) => v.category_id)).map((category_id) => ({ category_id }) as Category),
+			variants as ItemVariant[],
+		),
+		getComponents(supabase, itemIds),
+	]);
+
+	return variants.map(({ category_id, ...variant }) => ({
+		...variant,
+		components: components.filter((c) => c.item_id === variant.item_id),
+		rules: rules.filter(
+			(rule) =>
+				rule.item_id === variant.item_id ||
+				(rule.base_item_id != null && rule.base_item_id === variant.base_item_id) ||
+				(rule.category_id != null && rule.category_id === category_id),
+		),
+	}));
+}
+
+/**
+ * Rewrites an order's prices from the menu. Run this before anything reads the
+ * order's money — every number the client sent is a suggestion, the base price
+ * most of all.
+ */
+export async function repriceOrder(items: OrderItem[]): Promise<OrderItem[]> {
+	const menu = await getPricingMenu([...new Set(items.map((i) => i.item_id))]);
+	return priceOrderItems(items, menu);
 }

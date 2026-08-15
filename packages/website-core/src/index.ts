@@ -68,7 +68,6 @@ export {
 
 export {
 	calculateItemPrice,
-	calculateOrderTotal,
 	calculateCharges,
 } from "@zorgo/universal/utils/priceUtils";
 export {

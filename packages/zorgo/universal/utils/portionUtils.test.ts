@@ -11,6 +11,10 @@ import {
 	portionRows,
 	selectionWeight,
 	weightedUpcharges,
+	sectionLabel,
+	portionGlyph,
+	groupItemPortions,
+	radialSectionPath,
 } from "./portionUtils";
 
 const scheme = (over: Record<string, unknown> = {}) =>
@@ -213,5 +217,184 @@ describe("portionRows", () => {
 describe("selectionWeight", () => {
 	it("counts two halves of one topping as one", () => {
 		expect(selectionWeight(["c:1@1/2", "c:1@2/2", "c:2"])).toBe(2);
+	});
+});
+
+describe("sectionLabel", () => {
+	it("is positional on every geometry, and needs no scheme", () => {
+		expect(sectionLabel("1/2")).toBe("Section 1 of 2");
+		expect(sectionLabel("3/6")).toBe("Section 3 of 6");
+	});
+
+	it("calls no portion the whole item", () => {
+		expect(sectionLabel(null)).toBe("Whole");
+	});
+});
+
+describe("portionGlyph", () => {
+	it("draws halves and the whole item", () => {
+		expect(portionGlyph(null, "radial")).toBe("●");
+		expect(portionGlyph("1/2", "radial")).toBe("◐");
+		expect(portionGlyph("2/2", "radial")).toBe("◑");
+		expect(portionGlyph("1/2", "grid")).toBe("◧");
+	});
+
+	it("returns null where unicode has no character, so the label stands alone", () => {
+		expect(portionGlyph("1/3", "radial")).toBeNull();
+		expect(portionGlyph("2/4", "radial")).toBeNull();
+		expect(portionGlyph("1/2", "count")).toBeNull();
+		expect(portionGlyph("1/2", null)).toBeNull();
+	});
+});
+
+describe("groupItemPortions", () => {
+	const selection = (name: string, portion: string | null) => ({
+		type: "component" as const,
+		id: name.length,
+		quantity: 1,
+		upcharge: 0,
+		name,
+		portion,
+	});
+	const item = (over: Record<string, unknown> = {}) =>
+		({
+			selections: [],
+			components: [],
+			portion_scheme: scheme(),
+			...over,
+		}) as any;
+
+	it("yields one whole group when nothing is portioned", () => {
+		const groups = groupItemPortions(
+			item({
+				selections: [
+					{ rule_id: 1, group_name: "Toppings", selections: [selection("Cheese", null)] },
+				],
+			}),
+		);
+		expect(groups).toHaveLength(1);
+		expect(groups[0]!.portion).toBeNull();
+		expect(groups[0]!.label).toBe("Whole");
+	});
+
+	it("puts the whole item first, then sections in index order", () => {
+		const groups = groupItemPortions(
+			item({
+				selections: [
+					{
+						rule_id: 1,
+						group_name: "Toppings",
+						selections: [
+							selection("Mushroom", "2/2"),
+							selection("Pepperoni", "1/2"),
+							selection("Cheese", null),
+						],
+					},
+				],
+			}),
+		);
+		expect(groups.map((g) => g.label)).toEqual([
+			"Whole",
+			"Section 1 of 2",
+			"Section 2 of 2",
+		]);
+		expect(groups[1]!.selections[0]!.selections.map((s) => s.name)).toEqual([
+			"Pepperoni",
+		]);
+		expect(groups[1]!.glyph).toBe("◐");
+	});
+
+	it("keeps a rule's identity inside each section it appears in", () => {
+		const groups = groupItemPortions(
+			item({
+				selections: [
+					{
+						rule_id: 7,
+						group_name: "Toppings",
+						selections: [selection("Onion", "1/2"), selection("Olive", "2/2")],
+					},
+				],
+			}),
+		);
+		expect(groups.every((g) => g.selections[0]!.group_name === "Toppings")).toBe(true);
+		expect(groups.every((g) => g.selections[0]!.rule_id === 7)).toBe(true);
+	});
+
+	// whole-item components are the base recipe, implied by the item's name;
+	// a portioned one is the whole point of the line ("pepperoni on the left")
+	it("files removals by section and keeps only portioned components as additions", () => {
+		const groups = groupItemPortions(
+			item({
+				components: [
+					{ id: 1, name: "Cheese", quantity_servings: 0, portion: "1/2" },
+					{ id: 2, name: "Sauce", quantity_servings: 2, portion: null },
+					{ id: 3, name: "Pepperoni", quantity_servings: 1, portion: "2/2" },
+				],
+			}),
+		);
+		expect(groups).toHaveLength(2);
+		expect(groups[0]!.portion).toBe("1/2");
+		expect(groups[0]!.removals.map((c) => c.name)).toEqual(["Cheese"]);
+		expect(groups[0]!.additions).toEqual([]);
+		expect(groups[1]!.additions.map((c) => c.name)).toEqual(["Pepperoni"]);
+	});
+
+	// a component down to nothing is "no cheese", which every surface must print
+	it("never loses a component at or below zero servings", () => {
+		const groups = groupItemPortions(
+			item({
+				components: [
+					{ id: 1, name: "No Cheese", quantity_servings: 0, portion: null },
+					{ id: 2, name: "No Onion", quantity_servings: -1, portion: null },
+				],
+			}),
+		);
+		expect(groups[0]!.removals.map((c) => c.name)).toEqual([
+			"No Cheese",
+			"No Onion",
+		]);
+	});
+
+	it("keeps zero-quantity selections — what is worth printing is the surface's call", () => {
+		const groups = groupItemPortions(
+			item({
+				selections: [
+					{
+						rule_id: 1,
+						group_name: "Toppings",
+						selections: [{ ...selection("Ghost", "1/2"), quantity: 0 }],
+					},
+				],
+			}),
+		);
+		expect(groups[0]!.selections[0]!.selections).toHaveLength(1);
+	});
+
+	it("has no glyph without a scheme, so unschemed items render as before", () => {
+		const groups = groupItemPortions(
+			item({
+				portion_scheme: null,
+				selections: [
+					{ rule_id: 1, group_name: "Toppings", selections: [selection("Cheese", null)] },
+				],
+			}),
+		);
+		expect(groups[0]!.glyph).toBeNull();
+	});
+});
+
+describe("radialSectionPath", () => {
+	it("starts section 1 at 12 o'clock", () => {
+		expect(radialSectionPath(1, 2)).toContain("L 50 2");
+	});
+
+	// counter-clockwise: section 1 of 2 ends at 6 o'clock having covered the left
+	it("sweeps counter-clockwise", () => {
+		expect(radialSectionPath(1, 2)).toContain("0 50 98");
+		expect(radialSectionPath(2, 2)).toContain("L 50 98");
+	});
+
+	it("draws a full circle when the item is uncut", () => {
+		expect(radialSectionPath(1, 1)).toBe("M 50 2 A 48 48 0 1 0 49.9 2 Z");
 	});
 });

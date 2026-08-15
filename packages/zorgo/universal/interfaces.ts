@@ -418,6 +418,9 @@ export interface OrderItem {
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
+	// Joined by ORDER_SELECT. Present = this line was portionable, so receipts,
+	// the POS and the email group its selections by section. See docs/portions.md §8.
+	portion_scheme?: PortionScheme | null;
 
 	status?: "removed" | "modified"; // default case --> added
 

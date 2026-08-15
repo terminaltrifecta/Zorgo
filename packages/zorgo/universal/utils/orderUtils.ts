@@ -470,12 +470,14 @@ export async function getOrder(
 				id: comp.component_id,
 				name: comp.components?.name || "",
 				component_type_id: comp.components?.component_type_id || 0,
-				price_per_serving: comp.components?.price_per_serving,
 				serving_weight: comp.components?.serving_weight,
 				measurement_type: comp.components?.measurement_type,
 				display_unit: comp.components?.display_unit,
 				quantity_servings: comp.quantity_servings,
 				is_base: comp.is_base,
+				// Selected by ORDER_SELECT and dropped here, so a refetched order
+				// lost its sections.
+				portion: comp.portion ?? null,
 			}));
 
 			// Build selections from selected items and components
@@ -673,7 +675,7 @@ export function createOrderItemFromVariant(
 
 export function getRemovedComponents(orderItem: OrderItem): OrderComponent[] {
 	const removedComponents = (orderItem.components || []).filter(
-		(component: any) => component.quantity_servings === 0,
+		(component: any) => component.quantity_servings <= 0,
 	);
 
 	return removedComponents;
@@ -898,18 +900,19 @@ export function mapOrderItem(orderItemRow: any): OrderItem {
 		? baseItems?.categories[0]
 		: baseItems?.categories;
 
-	const removedComponents = (orderItemRow.order_item_components || [])
-		.filter((component: any) => component.quantity_servings === 0)
-		.map(
-			(component: any) =>
-				({
-					id: component.component_id,
-					quantity_servings: 0,
-					is_base: component.is_base,
-					portion: component.portion ?? null,
-					name: 'No ' + (component.components?.name ?? component.name ?? ''),
-				}) as OrderComponent,
-		);
+	// Every row, positive and zero alike: a zero is a removal, a positive one is
+	// what is actually on the item (or on one of its sections). Surfaces decide
+	// which they print — the name here is always the plain component name.
+	const components = (orderItemRow.order_item_components || []).map(
+		(component: any) =>
+			({
+				id: component.component_id,
+				quantity_servings: Number(component.quantity_servings ?? 0),
+				is_base: component.is_base,
+				portion: component.portion ?? null,
+				name: component.components?.name ?? component.name ?? '',
+			}) as OrderComponent,
+	);
 
 	return {
 		order_item_id: orderItemRow.order_item_id,
@@ -925,7 +928,11 @@ export function mapOrderItem(orderItemRow: any): OrderItem {
 		is_catering: categories?.is_catering ?? false,
 		applied_promo_id: orderItemRow.applied_promo_id ?? undefined,
 		discount_amount: orderItemRow.discount_amount ?? 0,
-		components: removedComponents,
+		portion_scheme:
+			(Array.isArray(itemData?.portion_schemes)
+				? itemData?.portion_schemes[0]
+				: itemData?.portion_schemes) ?? null,
+		components,
 		selections: [
 			...groupRuleSelections(orderItemRow.order_item_selected_components, 'component'),
 			...groupRuleSelections(orderItemRow.order_item_selected_items, 'item'),

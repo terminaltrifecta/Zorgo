@@ -13,6 +13,8 @@ export { default as Receipt } from "./Receipt";
 
 export { Image } from "./Image";
 
+export { PortionGlyph } from "./PortionGlyph";
+
 // Modal Components
 export { default as ModalBase } from "./Modal/ModalBase";
 

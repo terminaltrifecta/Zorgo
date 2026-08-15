@@ -4,6 +4,7 @@ import type { PortionScheme } from "@zorgo/universal/schemas";
 import {
     divisionsFor,
     portionLabel,
+    radialSectionPath,
 } from "@zorgo/universal/utils/portionUtils";
 
 function cn(...parts: Array<string | undefined | false>) {
@@ -39,28 +40,14 @@ function sectionClass(isActive: boolean, isCovered: boolean) {
 
 /** Contiguous arcs from 12 o'clock, counter-clockwise. */
 function RadialPicker({ divisions, active, covered = [], onSelect }: PortionShapeProps) {
-    const r = 48;
-    const step = (2 * Math.PI) / divisions;
-
     return (
         <svg viewBox="0 0 100 100" className="w-32 h-32" role="group">
             {Array.from({ length: divisions }, (_, i) => {
                 const index = i + 1;
-                // -90deg puts section 1 at 12 o'clock; negative sweep = counter-clockwise
-                const from = -Math.PI / 2 - i * step;
-                const to = from - step;
-                const [x1, y1] = [50 + r * Math.cos(from), 50 + r * Math.sin(from)];
-                const [x2, y2] = [50 + r * Math.cos(to), 50 + r * Math.sin(to)];
-
-                const d =
-                    divisions === 1
-                        ? `M 50 2 A ${r} ${r} 0 1 0 49.9 2 Z`
-                        : `M 50 50 L ${x1} ${y1} A ${r} ${r} 0 ${step > Math.PI ? 1 : 0} 0 ${x2} ${y2} Z`;
-
                 return (
                     <path
                         key={index}
-                        d={d}
+                        d={radialSectionPath(index, divisions)}
                         strokeWidth={2}
                         style={{ fill: SECTION_FILL }}
                         className={sectionClass(active === index, covered.includes(index))}

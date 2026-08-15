@@ -18,7 +18,7 @@ import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
 } from "../utils/priceUtils";
-import type { Menu } from "../utils/menuUtils";
+import { ruleOptionDefs, type Menu } from "../utils/menuUtils";
 import { getRuleSelectionMessage } from "../utils/orderUtils";
 import {
 	parsePortion,
@@ -45,8 +45,6 @@ import {
 	type RecommendationStrategy,
 	type Promotion,
 	type Rule,
-	type RuleComponent,
-	type RuleItem,
 	type RuleSelection,
 	type Selection,
 	type CustomizationOption,
@@ -63,7 +61,6 @@ TODO LIST:
 
 - condense useCanvasGestures and useKDSOrders into this file
 - give react native apps a more graceful boot mechanism like next
-- move ruleOptionDefs to menu utils
 - eliminate useCateringConfig and delete references to catering bullshit in the cart store
 (next pass at zorgo/next will include catering mechanisms)
 - bring useCustomer to a point where it can
@@ -296,31 +293,6 @@ export function useHydrateStore<S, D>(
 export function useHydrateMenu(menu: Menu) {
 	useHydrateStore(MenuStore, menu, (s) => s.hydrate, (s) => !s.items?.length);
 }
-
-// flattens component and item selections into a single list 
-// see todo list
-function ruleOptionDefs(rule: Rule) {
-	return [
-		...(rule.components ?? []).map((c: RuleComponent) => ({
-			key: `component:${c.component_id}`,
-			id: c.component_id,
-			type: "component" as const,
-			name: c.name,
-			basePrice: c.upcharge_price || 0,
-			description: c.description,
-		})),
-		...(rule.items ?? []).map((i: RuleItem) => ({
-			key: `item:${i.item_id}`,
-			id: i.item_id,
-			type: "item" as const,
-			name: i.name,
-			basePrice: i.upcharge_price || 0,
-			description: i.description,
-		})),
-	];
-}
-
-
 
 /**
  * Drives the item customization flow for a single menu item: variant choice,
@@ -625,11 +597,7 @@ export function useItemCustomization(
 			// the rest. Untouched components stay one whole-item row.
 			components: (variant.components ?? []).flatMap((c) =>
 				portionRows(String(c.id), servings, c.servings_per_item ?? 1).map(
-					({ portion, value }) => ({
-						...c,
-						portion,
-						quantity_servings: value,
-					}),
+					({ portion, value }) => ({ ...c, portion, quantity_servings: value }),
 				),
 			) as OrderComponent[],
 			selections,
