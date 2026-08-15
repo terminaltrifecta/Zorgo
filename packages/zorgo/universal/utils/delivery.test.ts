@@ -44,13 +44,9 @@ describe("isWithinDeliveryRadius", () => {
 		expect(isWithinDeliveryRadius(ANN_ARBOR, DETROIT, 5)).toBe(false);
 	});
 
-	it("treats missing coordinates as out of range, not unrestricted", () => {
-		expect(isWithinDeliveryRadius(null, DETROIT, 50)).toBe(false);
-		expect(isWithinDeliveryRadius(ANN_ARBOR, null, 50)).toBe(false);
-	});
-
-	it("treats an unset radius as unrestricted", () => {
-		expect(isWithinDeliveryRadius(ANN_ARBOR, DETROIT, null)).toBe(true);
+	it("is inclusive at the boundary", () => {
+		const exact = distanceInMiles(ANN_ARBOR, DETROIT);
+		expect(isWithinDeliveryRadius(ANN_ARBOR, DETROIT, exact)).toBe(true);
 	});
 });
 

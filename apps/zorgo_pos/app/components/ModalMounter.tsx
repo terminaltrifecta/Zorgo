@@ -32,6 +32,7 @@ import FilterResetPromptModal from "./modals/FilterResetPromptModal";
 import { Order } from "@zorgo";
 import TableSelectorModal from "./modals/TableSelectorModal";
 import DeliveryAddressModal from "./modals/DeliveryAddressModal";
+import type { Coordinates } from "@zorgo/universal/utils/orderUtils";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -318,11 +319,8 @@ export function openTableSelectorModal(onComplete: () => void) {
 
 export function openDeliveryAddressModal(props: {
 	initialAddress?: string;
-	bias?: { lat: number; lng: number; radiusMeters: number } | null;
-	onConfirm: (
-		address: string,
-		coords: { lat: number; lng: number } | null,
-	) => void;
+	bias?: (Coordinates & { radiusMiles: number }) | null;
+	onConfirm: (address: string, coords: Coordinates | null) => void;
 }) {
 	useModalStore.getState().openModal({
 		type: "DELIVERY_ADDRESS_MODAL",

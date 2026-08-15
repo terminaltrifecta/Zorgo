@@ -29,7 +29,10 @@ import {
 	getAmountAlreadyPaid,
 	calculateDeliveryFee,
 } from "@zorgo/universal/utils/priceUtils";
-import { getFranchiseFeatureConfig } from "@zorgo/universal/franchiseFeatureConfigs";
+import {
+	getFranchiseFeatureConfig,
+	type FranchiseFeatureConfig,
+} from "@zorgo/universal/franchiseFeatureConfigs";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -37,6 +40,7 @@ import { Charge } from "@zorgo/universal/interfaces";
 import {
 	getOrCreateCustomerID,
 	insertOrderItems,
+	distanceInMiles,
 	isGuestCustomer,
 	isWithinDeliveryRadius,
 	processOrderComponents,
@@ -209,24 +213,20 @@ function generateOrderCode(): string {
 // Places selection if abuse ever shows up.
 export async function assertDeliverable(
 	order: Order,
-	db: SupabaseClient,
+	config: FranchiseFeatureConfig<"delivery"> | null,
 ): Promise<void> {
-	if (order.type_id !== ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) return;
 	if (order.delivery_lat == null || order.delivery_lng == null) return;
-
-	const franchiseId =
-		order.franchise_id ??
-		(await getFranchiseIdForLocation({
-			locationId: order.location_id,
-			supabaseClient: db,
-		}));
-	if (!franchiseId) return;
-
-	const config = await getFranchiseFeatureConfig(franchiseId, "delivery");
 	if (config?.max_delivery_radius_miles == null) return;
 
 	const location = await fetchLocation(order.location_id);
-	if (location.lat == null || location.lng == null) return;
+	if (location.lat == null || location.lng == null) {
+		// Misconfiguration, not an intentional skip — without it the radius silently
+		// stops being enforced, which is exactly how this went unnoticed before.
+		console.warn(
+			`[DELIVERY] Location ${order.location_id} has no coordinates; skipping radius check.`,
+		);
+		return;
+	}
 
 	const inRange = isWithinDeliveryRadius(
 		{ lat: location.lat, lng: location.lng },
@@ -240,16 +240,59 @@ export async function assertDeliverable(
 	}
 }
 
+/** Delivery config plus the straight-line miles from the location, for a delivery order. */
+async function resolveDeliveryContext(
+	order: Order,
+	db: SupabaseClient,
+): Promise<{
+	config: FranchiseFeatureConfig<"delivery"> | null;
+	miles: number | null;
+}> {
+	const franchiseId =
+		order.franchise_id ??
+		(await getFranchiseIdForLocation({
+			locationId: order.location_id,
+			supabaseClient: db,
+		}));
+	if (!franchiseId) {
+		console.warn(
+			`[DELIVERY] No franchise for location ${order.location_id}; delivery config unavailable.`,
+		);
+		return { config: null, miles: null };
+	}
+
+	const config = await getFranchiseFeatureConfig(franchiseId, "delivery");
+	if (order.delivery_lat == null || order.delivery_lng == null) {
+		return { config, miles: null };
+	}
+
+	const location = await fetchLocation(order.location_id);
+	const miles =
+		location.lat == null || location.lng == null
+			? null
+			: distanceInMiles(
+					{ lat: location.lat, lng: location.lng },
+					{ lat: order.delivery_lat, lng: order.delivery_lng },
+				);
+
+	return { config, miles };
+}
+
 export async function processNewOrder(
 	order: Order,
 	supabase: any,
 	options?: { staging?: boolean },
 ): Promise<Order> {
 	try {
-		await assertDeliverable(order, supabase);
+		const isDelivery =
+			order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY;
+		const delivery = isDelivery
+			? await resolveDeliveryContext(order, supabase)
+			: undefined;
+		if (delivery) await assertDeliverable(order, delivery.config);
 
 		const { total, subtotal, discount, serviceFee, deliveryFee, tax } =
-			await calculateOrderTotal(order, 0.06, supabase);
+			await calculateOrderTotal(order, 0.06, supabase, delivery);
 
 		const customerId = await getOrCreateCustomerID(order, supabase);
 
@@ -865,6 +908,8 @@ export async function calculateOrderTotal(
 	order: Order,
 	taxRate: number,
 	supabaseClient?: SupabaseClient,
+	/** Pass when already resolved, so the order path fetches the config only once. */
+	delivery?: { config: FranchiseFeatureConfig<"delivery"> | null; miles: number | null },
 ): Promise<{
 	total: number;
 	subtotal: number;
@@ -900,20 +945,13 @@ export async function calculateOrderTotal(
 	);
 
 	// Recomputed from the franchise's config rather than trusted from the client payload.
-	// Only delivery orders pay for the config lookup.
-	let deliveryFee = 0;
-	if (order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
-		const franchiseId =
-			order.franchise_id ??
-			(await getFranchiseIdForLocation({
-				locationId: order.location_id,
-				supabaseClient: db,
-			}));
-		const deliveryConfig = franchiseId
-			? await getFranchiseFeatureConfig(franchiseId, "delivery")
-			: null;
-		deliveryFee = calculateDeliveryFee(order, deliveryConfig);
-	}
+	const deliveryFee =
+		order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
+			? calculateDeliveryFee(
+					delivery?.config ?? (await resolveDeliveryContext(order, db)).config,
+					delivery?.miles,
+				)
+			: 0;
 
 	const total = discountedSubtotal + tax + serviceFee + deliveryFee;
 

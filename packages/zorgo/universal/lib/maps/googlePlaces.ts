@@ -1,25 +1,12 @@
 import { apiFetch } from "../../utils/api";
-import { uuid } from "../../utils/misc";
+import type { Coordinates } from "../../utils/orderUtils";
 
 export interface PlaceSuggestion {
 	placeId: string;
 	description: string;
 }
 
-export interface ResolvedPlace {
-	address: string;
-	lat: number;
-	lng: number;
-}
-
-/**
- * One token per address-entry session, shared by every autocomplete call and the
- * final details lookup — that pairing is what makes the session billable as one
- * unit instead of per keystroke. Start a new one after each completed selection.
- */
-export function newPlacesSessionToken(): string {
-	return uuid();
-}
+export type ResolvedPlace = Coordinates & { address: string };
 
 /**
  * Backend-proxied Places autocomplete. Works anywhere `apiFetch` works, including
@@ -28,7 +15,7 @@ export function newPlacesSessionToken(): string {
 export async function fetchPlaceSuggestions(
 	input: string,
 	sessionToken: string,
-	bias?: { lat: number; lng: number; radiusMeters: number } | null,
+	bias?: (Coordinates & { radiusMiles: number }) | null,
 ): Promise<PlaceSuggestion[]> {
 	const res = await apiFetch("/places/autocomplete", {
 		method: "POST",

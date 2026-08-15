@@ -26,7 +26,6 @@ export interface PaymentState {
 	createPaymentIntentForOrder: (
 		orderId: number,
 		tipAmount: number | undefined,
-		deliveryFeeCents?: number,
 	) => Promise<{ clientSecret: string; amount: number; intentType: "payment_intent" | "setup_intent" }>;
 	confirmPayment: (
 		stripe: unknown,
@@ -119,11 +118,10 @@ const PaymentStore = create<PaymentState>()(
 		createPaymentIntentForOrder: async (
 			orderId: number,
 			tipAmount: number | undefined,
-			deliveryFeeCents?: number,
 		) => {
 			const response = await apiFetch(`/create-payment-intent`, {
 				method: "POST",
-				body: JSON.stringify({ orderId, tipAmount, deliveryFeeCents: deliveryFeeCents || 0 }),
+				body: JSON.stringify({ orderId, tipAmount }),
 			});
 
 				if (!response.ok) {
@@ -243,7 +241,6 @@ const PaymentStore = create<PaymentState>()(
 				const order = CartStore.getState().workingOrder;
 				const location = LocationStore.getState().selectedLocation;
 				const tipAmount = CartStore.getState().selectedTip ?? 0;
-				const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
 
 				if (!location) {
 					throw new Error("Cannot start checkout without a selected location");
@@ -268,7 +265,7 @@ const PaymentStore = create<PaymentState>()(
 					}
 
 					const { clientSecret, amount, intentType } =
-						await get().createPaymentIntentForOrder(orderId, tipAmount, deliveryFeeCents);
+						await get().createPaymentIntentForOrder(orderId, tipAmount);
 
 					set({
 						clientSecret,

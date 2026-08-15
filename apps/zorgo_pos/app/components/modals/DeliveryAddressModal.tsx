@@ -4,9 +4,10 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import {
     fetchPlaceDetails,
     fetchPlaceSuggestions,
-    newPlacesSessionToken,
     type PlaceSuggestion,
 } from "@zorgo/universal/lib/maps/googlePlaces";
+import { uuid } from "@zorgo/universal/utils/misc";
+import type { Coordinates } from "@zorgo/universal/utils/orderUtils";
 
 const DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 3;
@@ -14,11 +15,8 @@ const MIN_QUERY_LENGTH = 3;
 interface DeliveryAddressModalProps {
     initialAddress?: string;
     /** Biases suggestions toward the ordering location. */
-    bias?: { lat: number; lng: number; radiusMeters: number } | null;
-    onConfirm: (
-        address: string,
-        coords: { lat: number; lng: number } | null,
-    ) => void;
+    bias?: (Coordinates & { radiusMiles: number }) | null;
+    onConfirm: (address: string, coords: Coordinates | null) => void;
 }
 
 export default function DeliveryAddressModal({
@@ -33,7 +31,10 @@ export default function DeliveryAddressModal({
     const [showWarning, setShowWarning] = useState(false);
     const close = useModalStore((state) => state.close);
 
-    const sessionToken = useRef(newPlacesSessionToken());
+    // One token per address-entry session: shared by every autocomplete call and the
+    // final details lookup, which is what makes Google bill the pair as one session
+    // instead of per keystroke. Rotated after each completed selection.
+    const sessionToken = useRef(uuid());
     // A selection fills the input, which would otherwise retrigger the search.
     const suppressSearch = useRef(false);
 
@@ -75,7 +76,7 @@ export default function DeliveryAddressModal({
         setIsResolving(false);
 
         // Selection ends the billing session either way.
-        sessionToken.current = newPlacesSessionToken();
+        sessionToken.current = uuid();
         suppressSearch.current = true;
         setSuggestions([]);
 

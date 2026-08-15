@@ -59,19 +59,23 @@ export function calculateCustomerServiceFee(
 }
 
 /**
- * Delivery fee in cents for an order, or 0 when it isn't a delivery order.
- * Reads the flat fee from the franchise's delivery config.
+ * Delivery fee in cents: flat fee plus per-mile surcharge.
+ *
+ * Call only for delivery orders — deciding whether a fee applies is the caller's job.
+ * `miles` is omitted when the address has no coordinates, in which case only the flat
+ * fee applies (we can't measure a distance we don't have).
  */
-// ponytail: flat fee only. `cents_per_mile` exists in DeliveryConfig but stays unwired
-// because per-mile pricing needs the customer's coordinates persisted on the order, and
-// today we only store `delivery_address` as free text. Wire it up when the order carries
-// lat/lng — the haversine helper in orderUtils already computes the miles.
 export function calculateDeliveryFee(
-	order: Pick<Order, "type_id">,
-	config: { delivery_fee_cents?: number | null } | null | undefined,
+	config:
+		| { delivery_fee_cents?: number | null; cents_per_mile?: number | null }
+		| null
+		| undefined,
+	miles?: number | null,
 ): number {
-	if (order.type_id !== ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) return 0;
-	return config?.delivery_fee_cents ?? 0;
+	const flat = config?.delivery_fee_cents ?? 0;
+	const perMile = config?.cents_per_mile ?? 0;
+	if (!perMile || miles == null) return flat;
+	return flat + Math.round(perMile * miles);
 }
 
 export function calculateItemPrice(

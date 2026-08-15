@@ -216,20 +216,15 @@ const MenuPageButtons = () => {
 		isCatering: workingOrder.is_catering ?? false,
 	});
 
+	// No coordinates or no configured radius means nothing to bias toward — send none
+	// rather than inventing a default the rest of the system doesn't share.
 	const selectedLocation = useLocationStore((state) => state.selectedLocation);
+	const radiusMiles = deliveryConfig.max_delivery_radius_miles;
 	const placesBias = useMemo(() => {
 		if (selectedLocation?.lat == null || selectedLocation?.lng == null) return null;
-		const miles = deliveryConfig.max_delivery_radius_miles ?? 10;
-		return {
-			lat: selectedLocation.lat,
-			lng: selectedLocation.lng,
-			radiusMeters: miles * 1609.34,
-		};
-	}, [
-		selectedLocation?.lat,
-		selectedLocation?.lng,
-		deliveryConfig.max_delivery_radius_miles,
-	]);
+		if (radiusMiles == null) return null;
+		return { lat: selectedLocation.lat, lng: selectedLocation.lng, radiusMiles };
+	}, [selectedLocation?.lat, selectedLocation?.lng, radiusMiles]);
 
 	const orderTypeOptions = useMemo(
 		() => [

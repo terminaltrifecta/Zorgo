@@ -348,10 +348,6 @@ interface OrderTimingFields {
 	time_requested?: Date | string | null;
 }
 
-export function isDeliveryOrder(order: { type_id?: number | null }): boolean {
-	return order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY;
-}
-
 /**
  * Explicit requested time wins; otherwise quote from placement, longer for delivery.
  *
@@ -368,7 +364,7 @@ export function getOrderDueTime(
 	}
 	return addMinutes(
 		new Date(order.time_placed),
-		isDeliveryOrder(order)
+		order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
 			? (deliveryMinutes ?? ORDER_STORE_CONSTANTS.DELIVERY_PREP_MINUTES)
 			: ORDER_STORE_CONSTANTS.DEFAULT_PREP_MINUTES,
 	);
@@ -399,12 +395,10 @@ export function distanceInMiles(from: Coordinates, to: Coordinates): number {
 // Upgrade path if that slack matters: routes/distance-matrix.ts already proxies Google
 // Distance Matrix and accepts "lat,lng" strings.
 export function isWithinDeliveryRadius(
-	from: Coordinates | null | undefined,
-	to: Coordinates | null | undefined,
-	maxMiles: number | null | undefined,
+	from: Coordinates,
+	to: Coordinates,
+	maxMiles: number,
 ): boolean {
-	if (!from || !to) return false;
-	if (maxMiles == null) return true; // no radius configured = no restriction
 	return distanceInMiles(from, to) <= maxMiles;
 }
 

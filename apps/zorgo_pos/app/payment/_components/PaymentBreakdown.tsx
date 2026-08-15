@@ -42,7 +42,8 @@ export default function PaymentBreakdown({
 }) {
 	const subtotal = charge.subtotal;
 	const discount = charge.discount ?? 0;
-	const taxAndFees = charge.tax + (charge.service_fee ?? 0);
+	const taxAndFees =
+		charge.tax + (charge.service_fee ?? 0) + (charge.delivery_fee ?? 0);
 	const isPartial = amountPaid > 0;
 
 	return (

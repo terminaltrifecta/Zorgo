@@ -18,13 +18,15 @@ import type { AppEnv } from "../middleware/auth";
 const app = new Hono<AppEnv>();
 
 const PLACES_API = "https://places.googleapis.com/v1";
+// Google wants meters; the rest of the delivery domain speaks miles.
+const METERS_PER_MILE = 1609.34;
 
 const AutocompleteSchema = z.object({
 	input: z.string().min(1).max(200),
 	sessionToken: z.string().min(1).max(100),
 	/** Biases results toward the ordering location so nearby addresses rank first. */
 	bias: z
-		.object({ lat: z.number(), lng: z.number(), radiusMeters: z.number().positive() })
+		.object({ lat: z.number(), lng: z.number(), radiusMiles: z.number().positive() })
 		.nullish(),
 });
 
@@ -49,7 +51,7 @@ app.post("/autocomplete", zValidator("json", AutocompleteSchema), async (c) => {
 				locationBias: {
 					circle: {
 						center: { latitude: bias.lat, longitude: bias.lng },
-						radius: bias.radiusMeters,
+						radius: bias.radiusMiles * METERS_PER_MILE,
 					},
 				},
 			}),

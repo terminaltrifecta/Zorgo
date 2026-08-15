@@ -29,6 +29,7 @@ import {
     NavArrowLeft,
     Trash,
     Table,
+    MapPin,
 } from "iconoir-react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openConfirmationModal } from "../ModalMounter";
@@ -91,6 +92,7 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
     const discount = order.discount || 0;
     const tax = order.tax || 0;
     const serviceFee = order.service_fee || 0;
+    const deliveryFee = order.delivery_fee || 0;
     const aggregated = aggergateCharges(order.charges ?? []);
     const tips = aggregated.tip || 0;
     const total = order.total || 0;
@@ -117,6 +119,13 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
                 <View className="flex-row justify-between opacity-75">
                     <Text className="text-base md:text-xl font-bold text-white">Service Fee</Text>
                     <Text className="text-base md:text-xl font-bold text-white">{formatPrice(serviceFee)}</Text>
+                </View>
+            )}
+
+            {deliveryFee > 0 && (
+                <View className="flex-row justify-between opacity-75">
+                    <Text className="text-base md:text-xl font-bold text-white">Delivery Fee</Text>
+                    <Text className="text-base md:text-xl font-bold text-white">{formatPrice(deliveryFee)}</Text>
                 </View>
             )}
 
@@ -309,8 +318,16 @@ export function OrderInfoContent({ order }: { order: Order }) {
                         label="Dining Destination"
                         icon={<Cutlery width={24} height={24} strokeWidth={2} color="white" />}
                         value={getOrderType(order.type_id)}
-                        noBorder={!tableDisplay}
+                        noBorder={!tableDisplay && !order.delivery_address}
                     />
+                    {!!order.delivery_address && (
+                        <OrderDetail
+                            label="Deliver To"
+                            icon={<MapPin width={24} height={24} strokeWidth={2} color="white" />}
+                            value={order.delivery_address}
+                            noBorder
+                        />
+                    )}
                     {tableDisplay && (
                         <OrderDetail
                             label="Table"

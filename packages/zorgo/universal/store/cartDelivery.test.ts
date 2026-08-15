@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import CartStore from "./CartStore";
+import MenuStore from "./MenuStore";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 
 const { DINE_IN, TAKEOUT, DELIVERY } = ORDER_STORE_CONSTANTS.ORDER_TYPE;
@@ -47,6 +48,34 @@ describe("CartStore delivery address", () => {
 		expect(order().delivery_address).toBeUndefined();
 		expect(order().delivery_lat).toBeNull();
 		expect(order().delivery_lng).toBeNull();
+	});
+});
+
+describe("tentative delivery fee", () => {
+	beforeEach(() => {
+		MenuStore.setState({
+			franchiseDeliveryConfig: {
+				does_deliver: true,
+				delivery_fee_cents: 500,
+			},
+		});
+	});
+
+	it("applies the configured fee as soon as delivery is selected", () => {
+		CartStore.getState().setOrderType(DELIVERY);
+		expect(order().delivery_fee).toBe(500);
+	});
+
+	it("clears the fee when switching away from delivery", () => {
+		CartStore.getState().setOrderType(DELIVERY);
+		CartStore.getState().setOrderType(TAKEOUT);
+		expect(order().delivery_fee).toBe(0);
+	});
+
+	it("is zero when the franchise has no fee configured", () => {
+		MenuStore.setState({ franchiseDeliveryConfig: { does_deliver: true } });
+		CartStore.getState().setOrderType(DELIVERY);
+		expect(order().delivery_fee).toBe(0);
 	});
 });
 

@@ -43,11 +43,7 @@ import {
 } from "../interfaces";
 export { Platforms };
 
-import {
-	distanceInMiles,
-	isWithinDeliveryRadius,
-	type Coordinates,
-} from "../utils/orderUtils";
+import { distanceInMiles, type Coordinates } from "../utils/orderUtils";
 import { isDeliveryAvailable } from "../franchiseFeatureConfigs";
 import { parseUtmParams, getOrCreateSessionId } from "../utils/trackingUtils";
 import { createLog, type EventRow } from "../log";
@@ -843,26 +839,29 @@ export function useDelivery(options?: { isCatering?: boolean }) {
 		[selectedLocation?.lat, selectedLocation?.lng],
 	);
 
+	/**
+	 * `inRange: null` means undeterminable — the location has no coordinates, or the
+	 * franchise has no radius configured. Distinct from `false`, so a UI can say
+	 * "couldn't verify" rather than wrongly rejecting a deliverable address.
+	 */
+	const maxRadiusMiles = config.max_delivery_radius_miles;
 	const checkAddress = useCallback(
 		(coordinates: Coordinates) => {
-			const miles = origin ? distanceInMiles(origin, coordinates) : null;
+			if (!origin) return { inRange: null, miles: null };
+			const miles = distanceInMiles(origin, coordinates);
 			return {
-				inRange: isWithinDeliveryRadius(
-					origin,
-					coordinates,
-					config.max_delivery_radius_miles,
-				),
+				inRange: maxRadiusMiles == null ? null : miles <= maxRadiusMiles,
 				miles,
 			};
 		},
-		[origin, config.max_delivery_radius_miles],
+		[origin, maxRadiusMiles],
 	);
 
 	return {
 		available: isDeliveryAvailable(config, { isCatering }),
 		feeCents: config.delivery_fee_cents,
 		centsPerMile: config.cents_per_mile,
-		maxRadiusMiles: config.max_delivery_radius_miles,
+		maxRadiusMiles,
 		/** Null origin (location missing coordinates) is treated as out of range. */
 		checkAddress,
 		setDeliveryAddress,

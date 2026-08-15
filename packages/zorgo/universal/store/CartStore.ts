@@ -7,13 +7,15 @@ import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
 	calculateCustomerServiceFee,
+	calculateDeliveryFee,
 	calculateTax,
 	classifyPromotion,
 	getBestPromoDiscount,
 	resolveCartDiscount,
 } from "../utils/priceUtils";
-import { applyPromoToCartItems } from "../utils/orderUtils";
+import { applyPromoToCartItems, type Coordinates } from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
+import MenuStore from "./MenuStore";
 import { getStorage, isWebBrowser } from "../utils/misc";
 import { API_BASE_URL, ORDER_STORE_CONSTANTS } from "../constants";
 import PromotionStore from "./PromotionStore";
@@ -47,8 +49,6 @@ interface CartState {
 	workingOrder: Order;
 	selectedTip?: number;
 	selectedPromotion?: Promotion;
-	/** Computed delivery fee in cents (base + surcharge). Updated client-side when delivery address is resolved. */
-	deliveryFeeCents: number;
 	status: "idle" | "editing";
 	editingSourceOrder: Order | null;
 
@@ -70,7 +70,7 @@ interface CartState {
 	/** Blank/whitespace clears the address. Coords travel with it — never set separately. */
 	setDeliveryAddress: (
 		address: string | undefined,
-		coords?: { lat: number; lng: number } | null,
+		coords?: Coordinates | null,
 	) => void;
 
 	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (ISO string), and optional delivery line. */
@@ -106,9 +106,6 @@ interface CartState {
 	/** Replaces the entire workingOrder. Consumer is responsible for merging any fields to preserve. */
 	setCart: (order: Order) => void;
 
-	/** Update the computed delivery fee (call from the UI when distance is resolved). */
-	setDeliveryFee: (feeCents: number) => void;
-
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
 
@@ -134,8 +131,6 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 	persist(
 		devtools(
 			immer((set, get) => ({
-				deliveryFeeCents: 0,
-
 				workingOrder: {
 					time_placed: new Date(),
 					time_requested: undefined,
@@ -299,9 +294,17 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 					set((state) => {
 						const normalized = normalizeOrderType(type_id);
 						state.workingOrder.type_id = normalized;
-						// Switching away from delivery must drop the address, or a stale one
-						// rides along onto a dine-in/takeout order and gets persisted.
-						if (normalized !== ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
+
+						if (normalized === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
+							// Tentative, so the client total matches what the server will
+							// compute instead of jumping when the created order returns.
+							// No miles yet — the address hasn't been entered at this point.
+							state.workingOrder.delivery_fee = calculateDeliveryFee(
+								MenuStore.getState().franchiseDeliveryConfig,
+							);
+						} else {
+							// A stale address riding onto a dine-in/takeout order would be persisted.
+							state.workingOrder.delivery_fee = 0;
 							state.workingOrder.delivery_address = undefined;
 							state.workingOrder.delivery_lat = null;
 							state.workingOrder.delivery_lng = null;
@@ -344,11 +347,6 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 						state.workingOrder.time_requested = undefined;
 					}),
 
-				setDeliveryFee: (feeCents: number) =>
-					set((state) => {
-						state.deliveryFeeCents = feeCents;
-					}),
-
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
 						state.workingOrder.promo_code = code;
@@ -378,7 +376,6 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 							table_number: undefined,
 						},
 						selectedTip: undefined,
-						deliveryFeeCents: 0,
 					})),
 				// upon order completion, resets the order
 
@@ -706,7 +703,6 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 				...(persistWorkingOrder && {
 					workingOrder: state.workingOrder,
 					selectedTip: state.selectedTip,
-					deliveryFeeCents: state.deliveryFeeCents,
 				}),
 			}),
 		},

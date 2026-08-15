@@ -25,18 +25,31 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
 }
 
 describe("calculateDeliveryFee", () => {
-	it("charges the flat fee only on delivery orders", () => {
-		expect(calculateDeliveryFee({ type_id: DELIVERY }, config)).toBe(399);
-		expect(calculateDeliveryFee({ type_id: TAKEOUT }, config)).toBe(0);
-		expect(calculateDeliveryFee({ type_id: DINE_IN }, config)).toBe(0);
+	it("returns the flat fee when no per-mile rate is set", () => {
+		expect(calculateDeliveryFee(config)).toBe(399);
+		expect(calculateDeliveryFee(config, 12)).toBe(399);
+	});
+
+	it("adds the per-mile surcharge when miles are known", () => {
+		const perMile = { delivery_fee_cents: 399, cents_per_mile: 50 };
+		expect(calculateDeliveryFee(perMile, 4)).toBe(599);
+		expect(calculateDeliveryFee(perMile, 0)).toBe(399);
+	});
+
+	it("falls back to the flat fee when miles are unknown", () => {
+		const perMile = { delivery_fee_cents: 399, cents_per_mile: 50 };
+		expect(calculateDeliveryFee(perMile)).toBe(399);
+		expect(calculateDeliveryFee(perMile, null)).toBe(399);
+	});
+
+	it("rounds to whole cents", () => {
+		expect(calculateDeliveryFee({ cents_per_mile: 33 }, 2.5)).toBe(83);
 	});
 
 	it("is zero when the franchise has no fee configured", () => {
-		expect(calculateDeliveryFee({ type_id: DELIVERY }, null)).toBe(0);
-		expect(calculateDeliveryFee({ type_id: DELIVERY }, {})).toBe(0);
-		expect(
-			calculateDeliveryFee({ type_id: DELIVERY }, { delivery_fee_cents: null }),
-		).toBe(0);
+		expect(calculateDeliveryFee(null)).toBe(0);
+		expect(calculateDeliveryFee({})).toBe(0);
+		expect(calculateDeliveryFee({ delivery_fee_cents: null })).toBe(0);
 	});
 });
 
