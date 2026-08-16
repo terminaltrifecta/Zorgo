@@ -1,5 +1,5 @@
 import { OutboundMessage } from "./messagingSchemas";
-import type { MonthlyReportData, PrintTimings, ReceiptConfig } from "./schemas";
+import type { MonthlyReportData, PortionScheme, PrintTimings, ReceiptConfig } from "./schemas";
 import type { EventRow } from "./log";
 
 // Conditionally import InterfaceType if star-io10 is available
@@ -248,8 +248,24 @@ export interface ItemVariant {
 	base_item_id?: number;
 	rules?: Rule[];
 
+	// How this size may be cut. Per-variant on purpose: a 6" personal pizza isn't
+	// splittable while the 14" is. null/absent = not portionable.
+	portion_scheme_id?: number | null;
+	portion_scheme?: PortionScheme | null; // joined by the menu payload
+
 	display_price?: number; // The calculated promotional price
 	active_promo_id?: number; // The promo driving this variant discount
+}
+
+export interface BaseItemImage {
+	image_id: number;
+	base_item_id: number;
+	alias: string;
+	raw_path?: string | null;
+	processed_path?: string | null;
+	sort_index?: number;
+	// stamped by a site's prebuild when the image was downloaded into public/
+	local_key?: string | null;
 }
 
 export interface BaseItem {
@@ -257,7 +273,7 @@ export interface BaseItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	image_path?: string | null;
+	images?: BaseItemImage[];
 	description?: string | null;
 }
 
@@ -267,7 +283,7 @@ export interface MenuItem {
 	franchise_id: number;
 	name: string;
 	per_person?: boolean | null; // null signifies not a catering item
-	image_path?: string | null;
+	images?: BaseItemImage[];
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 	description?: string | null;
@@ -325,6 +341,7 @@ export interface Rule {
 	min_selection: number;
 	max_selection?: number;
 	included_quantity: number; // How many are free with base price
+	is_portionable?: boolean; // Toppings can be split across sections; crust/size can't
 	items?: RuleItem[]; // For item-based rules (sides, add-ons)
 	components?: RuleComponent[]; // For component-based rules (flavors, toppings)
 }
@@ -360,6 +377,12 @@ export interface CustomizationOption {
 	selected: boolean;
 	disabled: boolean;
 	toggle: () => void;
+	/** Section this option currently targets; null when editing the whole item. */
+	portion?: string | null;
+	/** Section indices this option already covers, for shading the picker. */
+	coveredSections?: number[];
+	/** Already applied to the whole item, so individual sections are moot. */
+	coveredWhole?: boolean;
 }
 
 // UI-renderable rule group: a Rule plus computed selection state and its
@@ -367,10 +390,15 @@ export interface CustomizationOption {
 export interface CustomizationRule extends Rule {
 	rule_id: number;
 	max: number;
+	/** Weighted, not a row count: two halves of one topping count as 1. */
 	selectedCount: number;
 	satisfied: boolean;
+	/** "Choose 1. Select up to 5. 1 included" — the rule's limits in words. */
+	subtext: string;
 	message: () => string | null;
 	options: CustomizationOption[];
+	/** This rule can be applied per-section under the item's scheme. */
+	portionable?: boolean;
 }
 
 // Order Interfaces
@@ -390,6 +418,9 @@ export interface OrderItem {
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
+	// Joined by ORDER_SELECT. Present = this line was portionable, so receipts,
+	// the POS and the email group its selections by section. See docs/portions.md §8.
+	portion_scheme?: PortionScheme | null;
 
 	status?: "removed" | "modified"; // default case --> added
 
@@ -401,6 +432,7 @@ export interface OrderComponent extends Component {
 	quantity_servings: number;
 	upcharge?: number;
 	rule_id?: number;
+	portion?: string | null; // "<index>/<divisions>"; absent = the whole item
 }
 
 export interface RuleSelection {
@@ -417,6 +449,7 @@ export interface Selection {
 	serving_price?: number;
 	name: string;
 	status?: "removed" | "modified" | "added";
+	portion?: string | null; // "<index>/<divisions>"; absent = the whole item
 	// Component metadata — only populated when type === "component"
 	component_type_id?: number;
 	serving_weight?: number;

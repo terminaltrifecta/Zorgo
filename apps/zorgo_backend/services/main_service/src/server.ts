@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { z, ZodError } from "zod";
+import { PriceError } from "@zorgo/universal";
 import { startBoss } from "@zorgo/backend/messaging";
 import { createIntegrationQueues } from "@zorgo/backend/integrations/outbound";
 import { createBackendLog, api } from "@zorgo/backend/log";
@@ -135,6 +136,10 @@ app.route("/dev/access", accessCheckRoute);
 app.onError((err, c) => {
 	if (err instanceof ZodError) {
 		return c.json({ error: err.flatten() }, 400);
+	}
+	// An order the menu can't price is a bad payload, same as a schema failure.
+	if (err instanceof PriceError) {
+		return c.json({ error: err.message }, 400);
 	}
 	// ponytail: heuristic detection of supabase/postgrest errors via shape. swap to a wrapper if false positives appear.
 	const pg = err as unknown as { code?: string; table?: string; details?: string };

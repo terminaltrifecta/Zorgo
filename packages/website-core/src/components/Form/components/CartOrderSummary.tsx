@@ -30,15 +30,12 @@ function ItemRow({ item }: { item: OrderItem }) {
 
     if (isCateringAddon && totalCents === 0) return null
 
-    // Sum selection upcharges to compute the true per-person rate
-    const selectionsTotal =
-        item.selections?.reduce(
-            (ruleSum, rs) => ruleSum + rs.selections.reduce((s, sel) => s + sel.upcharge, 0),
-            0,
-        ) ?? 0
+    // The true per-person rate — one unit priced the same way the line is, so
+    // selections and component upcharges are both in it
+    const perUnit = calculateItemPrice({ ...item, quantity: 1 })
 
     const sublabel = isCateringPerPerson
-        ? `${item.quantity} guests × $${((item.price + selectionsTotal) / 100).toFixed(2)}/person`
+        ? `${item.quantity} guests × $${(perUnit / 100).toFixed(2)}/person`
         : isCateringAddon
             ? "Add-on"
             : item.quantity > 1

@@ -21,6 +21,7 @@ import { supabase as defaultSupabase } from "./supabase";
 import { isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
 import { apiFetch } from './api';
+import { portionWeight } from './portionUtils';
 
 export function getTableDisplay(tableNumber: number | undefined, tables: Table[]): string | null {
 	if (tableNumber == null) return null;
@@ -174,14 +175,19 @@ export function processOrderComponents(
 	}
 
 	return items.map((item) => {
-		const removedIds = new Set(
-			(item.components ?? [])
-				.filter((c) => c.quantity_servings === 0)
-				.map((c) => c.id),
-		);
+		// a removal is per-section now, so group the client's rows by component
+		// rather than collapsing them to a set of removed ids
+		const requested = new Map<number, OrderComponent[]>();
+		for (const c of item.components ?? []) {
+			const list = requested.get(c.id) ?? [];
+			list.push(c);
+			requested.set(c.id, list);
+		}
 
-		const components: OrderComponent[] = (byItemId.get(item.item_id) ?? []).map(
-			(ic) => ({
+		const components: OrderComponent[] = (
+			byItemId.get(item.item_id) ?? []
+		).flatMap((ic) => {
+			const base = {
 				id: ic.id,
 				name: ic.name,
 				component_type_id: ic.component_type_id,
@@ -190,15 +196,33 @@ export function processOrderComponents(
 				measurement_type: ic.measurement_type,
 				display_unit: ic.display_unit,
 				is_base: ic.is_base ?? false,
-				quantity_servings: removedIds.has(ic.id)
-					? 0
-					: computeQuantityServings(
-						item.quantity,
-						ic.servings_per_item ?? 1,
-						ic.behavior ?? null,
-					),
-			}),
-		);
+			};
+			const full = computeQuantityServings(
+				item.quantity,
+				ic.servings_per_item ?? 1,
+				ic.behavior ?? null,
+			);
+			const rows = requested.get(ic.id) ?? [];
+			const portioned = rows.filter((r) => r.portion);
+
+			if (!portioned.length)
+				return [
+					{
+						...base,
+						quantity_servings: rows.some((r) => r.quantity_servings === 0)
+							? 0
+							: full,
+					},
+				];
+
+			// mass follows the section's share, same as money does
+			return portioned.map((r) => ({
+				...base,
+				portion: r.portion,
+				quantity_servings:
+					r.quantity_servings === 0 ? 0 : full * portionWeight(r.portion),
+			}));
+		});
 		return { ...item, components };
 	});
 }
@@ -246,6 +270,7 @@ export async function insertOrderItems(
 				component_id: component.id,
 				quantity_servings: component.quantity_servings,
 				is_base: component.is_base,
+				portion: component.portion ?? null,
 			});
 		}
 
@@ -258,6 +283,7 @@ export async function insertOrderItems(
 						item_id: selection.id,
 						quantity: selection.quantity,
 						upcharge_price: selection.upcharge,
+						portion: selection.portion ?? null,
 					});
 				} else if (selection.type === "component") {
 					selectedComponents.push({
@@ -266,6 +292,7 @@ export async function insertOrderItems(
 						component_id: selection.id,
 						quantity: selection.quantity,
 						upcharge_price: selection.upcharge,
+						portion: selection.portion ?? null,
 					});
 				}
 			}
@@ -448,12 +475,14 @@ export async function getOrder(
 				id: comp.component_id,
 				name: comp.components?.name || "",
 				component_type_id: comp.components?.component_type_id || 0,
-				price_per_serving: comp.components?.price_per_serving,
 				serving_weight: comp.components?.serving_weight,
 				measurement_type: comp.components?.measurement_type,
 				display_unit: comp.components?.display_unit,
 				quantity_servings: comp.quantity_servings,
 				is_base: comp.is_base,
+				// Selected by ORDER_SELECT and dropped here, so a refetched order
+				// lost its sections.
+				portion: comp.portion ?? null,
 			}));
 
 			// Build selections from selected items and components
@@ -651,7 +680,7 @@ export function createOrderItemFromVariant(
 
 export function getRemovedComponents(orderItem: OrderItem): OrderComponent[] {
 	const removedComponents = (orderItem.components || []).filter(
-		(component: any) => component.quantity_servings === 0,
+		(component: any) => component.quantity_servings <= 0,
 	);
 
 	return removedComponents;
@@ -673,11 +702,18 @@ export function isOrderItemValid(
 
 export function getRuleSelectionMessage(rule: Rule): string {
 	const { max_selection: max, min_selection: min } = rule;
-	if (max != null && max !== Infinity) {
-		return min === max ? `Choose ${min}` : `Choose ${min} to ${max}`;
-	}
-	if (min > 0) return `Choose at least ${min}`;
-	return "Choose any";
+	const hasMax = max != null && max !== Infinity;
+	const included = rule.included_quantity ?? 0;
+
+	const choose = !hasMax
+		? min > 0 ? `Choose at least ${min}` : "Choose any"
+		: min === max
+			? `Choose ${min}`
+			: min > 0
+				? `Choose ${min} to ${max}`
+				: `Choose up to ${max}`;
+
+	return included > 0 ? `${choose}. ${included} included` : choose;
 }
 
 export function toggleRuleSelection(
@@ -839,6 +875,7 @@ function groupRuleSelections(
 				quantity: selectionRow.quantity ?? 1,
 				name: selectionData.name ?? '',
 				upcharge: selectionRow.upcharge_price ?? 0,
+				portion: selectionRow.portion ?? null,
 			};
 			grouped[key].selections.push(
 				type === 'component'
@@ -868,17 +905,19 @@ export function mapOrderItem(orderItemRow: any): OrderItem {
 		? baseItems?.categories[0]
 		: baseItems?.categories;
 
-	const removedComponents = (orderItemRow.order_item_components || [])
-		.filter((component: any) => component.quantity_servings === 0)
-		.map(
-			(component: any) =>
-				({
-					id: component.component_id,
-					quantity_servings: 0,
-					is_base: component.is_base,
-					name: 'No ' + (component.components?.name ?? component.name ?? ''),
-				}) as OrderComponent,
-		);
+	// Every row, positive and zero alike: a zero is a removal, a positive one is
+	// what is actually on the item (or on one of its sections). Surfaces decide
+	// which they print — the name here is always the plain component name.
+	const components = (orderItemRow.order_item_components || []).map(
+		(component: any) =>
+			({
+				id: component.component_id,
+				quantity_servings: Number(component.quantity_servings ?? 0),
+				is_base: component.is_base,
+				portion: component.portion ?? null,
+				name: component.components?.name ?? component.name ?? '',
+			}) as OrderComponent,
+	);
 
 	return {
 		order_item_id: orderItemRow.order_item_id,
@@ -894,7 +933,11 @@ export function mapOrderItem(orderItemRow: any): OrderItem {
 		is_catering: categories?.is_catering ?? false,
 		applied_promo_id: orderItemRow.applied_promo_id ?? undefined,
 		discount_amount: orderItemRow.discount_amount ?? 0,
-		components: removedComponents,
+		portion_scheme:
+			(Array.isArray(itemData?.portion_schemes)
+				? itemData?.portion_schemes[0]
+				: itemData?.portion_schemes) ?? null,
+		components,
 		selections: [
 			...groupRuleSelections(orderItemRow.order_item_selected_components, 'component'),
 			...groupRuleSelections(orderItemRow.order_item_selected_items, 'item'),

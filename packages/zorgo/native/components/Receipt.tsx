@@ -22,7 +22,9 @@ import {
 	formatPrice,
 	sizeStyles,
 } from "../../universal/utils/receiptUtils";
+import { groupItemPortions } from "../../universal/utils/portionUtils";
 import { Image } from "./Image";
+import { PortionGlyph } from "./PortionGlyph";
 
 import usePrinterStore from "../store/PrinterStore";
 import type {
@@ -204,14 +206,9 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 				{/* Body Section - Items */}
 				<View className="flex flex-col gap-3">
 					{receiptItems.map((item, idx) => {
-						const removals =
-							item.components
-								?.filter(
-									(comp: any) =>
-										comp.quantity_servings === 0,
-								)
-								.map((comp: any) => comp.name) || [];
-
+						const portionGroups = groupItemPortions(item);
+						// portioned items nest their rules under a section heading
+						const modifierIndent = item.portion_scheme ? "ml-10" : "ml-6";
 						const price = calculateItemPrice(item as any);
 						const isRemoved = item.status === "removed";
 
@@ -274,64 +271,112 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 
 									{/* Selections/Modifiers grouped by rule */}
 									{body.show_modifiers &&
-										item.selections?.map(
-											(ruleSelection: any, rsIdx: number) => {
-												const activeSelections = (
-													ruleSelection.selections || []
-												).filter((s: any) => (s.quantity ?? 0) > 0);
-												if (activeSelections.length === 0) return null;
+										portionGroups.map((group) => (
+											<React.Fragment
+												key={group.portion ?? "whole"}>
+												{/* A section heading only where sections exist —
+													items with no scheme print exactly as before */}
+												{!!item.portion_scheme && (
+													<View className="ml-6 flex-row items-center gap-1">
+														<PortionGlyph
+															portion={group.portion}
+															scheme={item.portion_scheme}
+															color="#4b5563"
+														/>
+														<Text
+															className={[
+																sizes.modifier,
+																"font-semibold text-gray-700",
+															].join(" ")}>
+															{group.label}
+														</Text>
+													</View>
+												)}
 
-												return (
-													<View key={rsIdx} className="ml-6">
+												{group.selections.map(
+													(ruleSelection: any, rsIdx: number) => {
+														const activeSelections = (
+															ruleSelection.selections || []
+														).filter((s: any) => (s.quantity ?? 0) > 0);
+														if (activeSelections.length === 0)
+															return null;
+
+														return (
+															<View
+																key={rsIdx}
+																className={modifierIndent}>
+																<Text
+																	className={[
+																		sizes.modifier,
+																		"text-gray-600",
+																	].join(" ")}>
+																	<Text className="font-medium">
+																		{ruleSelection.group_name}:
+																	</Text>{" "}
+																	{body.compact_view
+																		? activeSelections
+																				.map((s: any) =>
+																					s.quantity > 1
+																						? `${s.quantity}x ${s.name}`
+																						: s.name,
+																				)
+																				.join(", ")
+																		: ""}
+																</Text>
+
+																{!body.compact_view &&
+																	activeSelections.map(
+																		(s: any) => (
+																			<Text
+																				key={s.id}
+																				className={[
+																					sizes.modifier,
+																					"text-gray-600 ml-2",
+																				].join(" ")}>
+																				{s.quantity > 1
+																					? `• ${s.quantity}x ${s.name}`
+																					: `• ${s.name}`}
+																			</Text>
+																		),
+																	)}
+															</View>
+														);
+													},
+												)}
+
+												{group.additions.length > 0 && (
+													<View className={modifierIndent}>
+														<Text
+															className={[
+																sizes.modifier,
+																"text-gray-600",
+															].join(" ")}>
+															{group.additions
+																.map((c) => c.name)
+																.join(", ")}
+														</Text>
+													</View>
+												)}
+
+												{/* Removals */}
+												{group.removals.length > 0 && (
+													<View className={modifierIndent}>
 														<Text
 															className={[
 																sizes.modifier,
 																"text-gray-600",
 															].join(" ")}>
 															<Text className="font-medium">
-																{ruleSelection.group_name}:
+																Remove:
 															</Text>{" "}
-															{body.compact_view
-																? activeSelections
-																		.map((s: any) =>
-																			s.quantity > 1
-																				? `${s.quantity}x ${s.name}`
-																				: s.name,
-																		)
-																		.join(", ")
-																: ""}
+															{group.removals
+																.map((c) => c.name)
+																.join(", ")}
 														</Text>
-
-														{!body.compact_view &&
-															activeSelections.map((s: any) => (
-																<Text
-																	key={s.id}
-																	className={[
-																		sizes.modifier,
-																		"text-gray-600 ml-2",
-																	].join(" ")}>
-																	{s.quantity > 1
-																		? `• ${s.quantity}x ${s.name}`
-																		: `• ${s.name}`}
-																</Text>
-															))}
 													</View>
-												);
-											},
-										)}
-
-									{/* Removals */}
-									{body.show_modifiers && removals.length > 0 && (
-										<View className="ml-6">
-											<Text
-												className={[sizes.modifier, "text-gray-600"].join(
-													" ",
-												)}>
-												<Text className="font-medium">Remove:</Text>{" "}
-												{removals.join(", ")}
-											</Text>
-										</View>
-									)}
+												)}
+											</React.Fragment>
+										))}
 
 									{/* Item Notes/Comments */}
 									{body.show_item_notes && !!item.comments && (

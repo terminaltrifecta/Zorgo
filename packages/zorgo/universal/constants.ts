@@ -17,7 +17,7 @@ export const ZORGO_PURPLE = "rgb(153,67,233)";
 
 export const expoGoGoogleClientId =
 	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
-	
+
 // replace instances of API_BASE_URL with env enum
 export enum Environments {
 	Production = "https://api.zorgotech.com",
@@ -89,6 +89,8 @@ export const ORDER_STORE_CONSTANTS = {
 		*
 	),
 
+	locations (name),
+
 	customers
 	 (customer_id, first_name, last_name, phone_number, email),
 
@@ -97,13 +99,14 @@ export const ORDER_STORE_CONSTANTS = {
 		order_item_id, item_id, quantity, price_at_order, order_id, comments, status, applied_promo_id, discount_amount,
 		items (
 			item_id, name, price,
+			portion_schemes (id, franchise_id, geometry, name, min_divisions, max_divisions),
 			base_items (
 				base_item_id, category_id, name,
 				categories (category_id, name, is_catering)
 			)
 		),
 		order_item_selected_items (
-			order_item_id, rule_id, item_id, quantity, upcharge_price,
+			order_item_id, rule_id, item_id, quantity, upcharge_price, portion,
 			items (
 				item_id, name, price,
 				base_items (
@@ -114,12 +117,12 @@ export const ORDER_STORE_CONSTANTS = {
 			item_rules (rule_id, group_name)
 		),
 		order_item_selected_components (
-			order_item_id, rule_id, component_id, quantity, upcharge_price,
-			components (id, name, component_type_id), item_rules (rule_id, group_name)
+			order_item_id, rule_id, component_id, quantity, upcharge_price, portion,
+			components (id, name, component_type_id, serving_weight, measurement_type, display_unit), item_rules (rule_id, group_name)
 		),
 		order_item_components (
-			order_item_id, component_id, quantity_servings, is_base,
-			components (id, name, component_type_id)
+			order_item_id, component_id, quantity_servings, is_base, portion,
+			components (id, name, component_type_id, serving_weight, measurement_type, display_unit)
 		)
 	)
 `,

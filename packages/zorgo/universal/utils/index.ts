@@ -26,10 +26,13 @@ export {
 export {
 	fitPromosToMenu,
 	getMenu,
+	getRules,
 	getComponents,
 	getCateringBaseItemIds,
 	getMenuExclusions,
 	getBaseItemFromVariant,
+	menuImageUrl,
+	attachImages,
 	type Menu,
 	type MenuIds as MenuExclusionIds,
 } from "./menuUtils";
@@ -47,6 +50,7 @@ export {
 } from "./menuSlugs";
 
 export * from "./inventoryUtils";
+export * from "./portionUtils";
 
 export { default as testOrder } from "./testOrder.json";
 export { default as mockSalesResponses } from "./mockSalesResponses.json";

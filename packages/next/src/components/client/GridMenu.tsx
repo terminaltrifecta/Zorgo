@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useMenu } from "@zorgo/universal/hooks/hooks";
 import type { Category, MenuItem } from "@zorgo/universal/interfaces";
 import { menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
+import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
+import { ITEM_IMAGE_PREFIX } from "../../images";
 
 function cn(...parts: Array<string | undefined>) {
     return parts.filter(Boolean).join(" ");
@@ -81,7 +83,6 @@ export function GridMenu({
     categories: Category[];
     itemClasses?: GridMenuItemClasses;
 }) {
-    const { getItemImageUrl } = useMenu();
     const slots = mergeGridMenuItemClasses(itemClasses);
 
     return (
@@ -105,7 +106,7 @@ export function GridMenu({
                                 <ItemCard
                                     key={item.base_item_id}
                                     item={item}
-                                    imageUrl={getItemImageUrl(item.image_path)}
+                                    imageUrl={menuImageUrl(item.images?.[0])}
                                     slots={slots}
                                 />
                             ))}
@@ -138,10 +139,16 @@ function ItemCard({
         >
             <div className={slots.itemCardImage}>
                 {imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
+                    <Image
                         src={imageUrl}
                         alt={item.name}
+                        width={640}
+                        height={640}
+                        // Bucket fallbacks have no width variants to snap to.
+                        unoptimized={!imageUrl.startsWith(ITEM_IMAGE_PREFIX)}
+                        // Card width tracks the grid, so state the widest realistic
+                        // slot per breakpoint rather than letting Next assume 100vw.
+                        sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
                         className="w-full h-full object-cover"
                     />
                 )}

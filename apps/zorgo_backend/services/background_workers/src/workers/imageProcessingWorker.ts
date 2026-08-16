@@ -9,9 +9,13 @@ interface ImageProcessingJob {
 	baseItemId: number;
 	stagingPath: string;
 	originalFilename: string;
+	// the base_item_images row this result belongs to. Absent for callers with no
+	// row yet; without it the worker can only guess at the item's first image,
+	// which is wrong once an item has several.
+	imageId?: number;
 }
 
-const STAGING_BUCKET = "product-images";
+const PRODUCT_IMAGES_BUCKET = "product-images";
 
 export async function registerImageProcessingWorker() {
 	const boss = await getBoss();
@@ -27,12 +31,12 @@ export async function registerImageProcessingWorker() {
 }
 
 async function handleImageProcessing(payload: ImageProcessingJob) {
-	const { baseItemId, stagingPath, originalFilename } = payload;
+	const { baseItemId, stagingPath, originalFilename, imageId } = payload;
 
 	console.log(`[IMAGE_WORKER] Processing base_item ${baseItemId} from ${stagingPath}`);
 
 	const { data: fileData, error: downloadError } = await supabase.storage
-		.from(STAGING_BUCKET)
+		.from(PRODUCT_IMAGES_BUCKET)
 		.download(stagingPath);
 
 	if (downloadError || !fileData) {
@@ -65,11 +69,9 @@ async function handleImageProcessing(payload: ImageProcessingJob) {
 		);
 	}
 
-	await setBaseItemImagePath(baseItemId, path);
-
 	const unprocessedPath = `base_items/${baseItemId}/unprocessed.png`;
 	const { error: copyError } = await supabase.storage
-		.from(STAGING_BUCKET)
+		.from(PRODUCT_IMAGES_BUCKET)
 		.upload(unprocessedPath, buffer, {
 			contentType: "image/png",
 			upsert: true,
@@ -79,8 +81,15 @@ async function handleImageProcessing(payload: ImageProcessingJob) {
 		console.warn("[IMAGE_WORKER] Failed to preserve raw image:", copyError.message);
 	}
 
+	await setBaseItemImagePath({
+		baseItemId,
+		imageId,
+		processedPath: path,
+		rawPath: copyError ? undefined : unprocessedPath,
+	});
+
 	const { error: deleteError } = await supabase.storage
-		.from(STAGING_BUCKET)
+		.from(PRODUCT_IMAGES_BUCKET)
 		.remove([stagingPath]);
 
 	if (deleteError) {

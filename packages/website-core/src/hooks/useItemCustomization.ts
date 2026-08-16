@@ -317,9 +317,7 @@ export function useItemCustomization(
 
 	const discountedCurrentPrice = useMemo(() => {
 		if (!workingItem || !variant?.display_price || variant.display_price >= variant.price) return undefined;
-		const selectionsTotal = workingItem.selections?.reduce((ruleSum, ruleSelection) =>
-			ruleSum + ruleSelection.selections.reduce((selSum, sel) => selSum + sel.upcharge, 0), 0) ?? 0;
-		return (variant.display_price + selectionsTotal) * workingItem.quantity;
+		return calculateItemPrice({ ...workingItem, display_price: variant.display_price }, true);
 	}, [workingItem, variant]);
 
 	const navigateToCustomization = useCallback(

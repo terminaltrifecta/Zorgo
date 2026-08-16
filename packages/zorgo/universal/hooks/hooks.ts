@@ -18,7 +18,18 @@ import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
 } from "../utils/priceUtils";
-import type { Menu } from "../utils/menuUtils";
+import { ruleOptionDefs, type Menu } from "../utils/menuUtils";
+import { getRuleSelectionMessage } from "../utils/orderUtils";
+import {
+	parsePortion,
+	parsePortionKey,
+	portionKey,
+	portionRows,
+	remapPortion,
+	portionWeight,
+	selectionWeight,
+	weightedUpcharges,
+} from "../utils/portionUtils";
 import {
 	Platforms,
 	type Category,
@@ -34,8 +45,6 @@ import {
 	type RecommendationStrategy,
 	type Promotion,
 	type Rule,
-	type RuleComponent,
-	type RuleItem,
 	type RuleSelection,
 	type Selection,
 	type CustomizationOption,
@@ -52,7 +61,6 @@ TODO LIST:
 
 - condense useCanvasGestures and useKDSOrders into this file
 - give react native apps a more graceful boot mechanism like next
-- move ruleOptionDefs to menu utils
 - eliminate useCateringConfig and delete references to catering bullshit in the cart store
 (next pass at zorgo/next will include catering mechanisms)
 - bring useCustomer to a point where it can
@@ -236,7 +244,6 @@ export function useMenu() {
 
 	const allItems = MenuStore((state) => state.items);
 	const categories: Category[] = MenuStore((state) => state.categories);
-	const getItemImageUrl = MenuStore((state) => state.getItemImageUrl);
 
 	const items = useMemo(
 		() =>
@@ -254,7 +261,6 @@ export function useMenu() {
 		items,
 		allItems,
 		categories,
-		getItemImageUrl,
 	};
 }
 
@@ -287,31 +293,6 @@ export function useHydrateStore<S, D>(
 export function useHydrateMenu(menu: Menu) {
 	useHydrateStore(MenuStore, menu, (s) => s.hydrate, (s) => !s.items?.length);
 }
-
-// flattens component and item selections into a single list 
-// see todo list
-function ruleOptionDefs(rule: Rule) {
-	return [
-		...(rule.components ?? []).map((c: RuleComponent) => ({
-			key: `component:${c.component_id}`,
-			id: c.component_id,
-			type: "component" as const,
-			name: c.name,
-			basePrice: c.upcharge_price || 0,
-			description: c.description,
-		})),
-		...(rule.items ?? []).map((i: RuleItem) => ({
-			key: `item:${i.item_id}`,
-			id: i.item_id,
-			type: "item" as const,
-			name: i.name,
-			basePrice: i.upcharge_price || 0,
-			description: i.description,
-		})),
-	];
-}
-
-
 
 /**
  * Drives the item customization flow for a single menu item: variant choice,
@@ -358,19 +339,31 @@ export function useItemCustomization(
 	const [picked, setPicked] = useState<Record<number, string[]>>(() => {
 		const initial: Record<number, string[]> = {};
 		for (const rs of seed?.selections ?? [])
-			initial[rs.rule_id] = rs.selections.map((s) => `${s.type}:${s.id}`);
+			initial[rs.rule_id] = rs.selections.map((s) =>
+				portionKey(`${s.type}:${s.id}`, s.portion),
+			);
 		return initial;
 	});
 
-	// picked servings for components
-	const [servings, setServings] = useState<Record<number, number>>(() => {
-		const initial: Record<number, number> = {};
-		for (const c of seed?.components ?? []) initial[c.id] = c.quantity_servings;
+	// picked servings for components, keyed like selections: `12` is the whole
+	// item, `12@1/2` is one section. 0 servings = removed. See docs/portions.md.
+	const [servings, setServings] = useState<Record<string, number>>(() => {
+		const initial: Record<string, number> = {};
+		for (const c of seed?.components ?? [])
+			initial[portionKey(String(c.id), c.portion)] = c.quantity_servings;
 		return initial;
 	});
 
-	// quantity of item itself
-	const [quantity, setQuantity] = useState(seed?.quantity ?? 1);
+	// quantity of item itself. never below 1 — a cart line of zero pizzas is not
+	// a thing, so every form gets the floor for free instead of re-clamping
+	const [quantity, setQuantityRaw] = useState(seed?.quantity ?? 1);
+	const setQuantity = useCallback(
+		(next: number | ((current: number) => number)) =>
+			setQuantityRaw((q) =>
+				Math.max(1, typeof next === "function" ? next(q) : next),
+			),
+		[],
+	);
 
 	// comments
 	const [comments, setComments] = useState(seed?.comments ?? "");
@@ -379,6 +372,11 @@ export function useItemCustomization(
 	const variant: ItemVariant =
 		item?.variants.find((v) => v.item_id === variantId) ??
 		item?.variants[0]!;
+
+	// null = this variant isn't splittable and no portion UI should render.
+	// Portionability is a property of the size, so it rides on the variant.
+	// See docs/portions.md.
+	const scheme = variant?.portion_scheme ?? null;
 
 	// set variant
 	const setVariant = useCallback((next: ItemVariant) => {
@@ -393,27 +391,113 @@ export function useItemCustomization(
 		[variant, item],
 	);
 
-	const handleRuleOptionPick = useCallback((ruleId: number, key: string, max: number) => {
+	/**
+	 * The one way selections change. An option sits in exactly one place — one
+	 * section, or the whole item with a null portion — so this puts it there,
+	 * whether it's new, moving, or (tapped where it already is) leaving.
+	 *
+	 * Moving keeps the option's spot in the list, so it keeps whatever included
+	 * slot it held, and skips the `max` check: narrowing something already
+	 * selected down to a section only ever lowers the weighted count.
+	 */
+	const placeOption = useCallback(
+		(
+			ruleId: number,
+			baseKey: string,
+			portion: string | null,
+			max: number = Infinity,
+		) => {
+			setPicked((prev) => {
+				const current = prev[ruleId] ?? [];
+				const key = portionKey(baseKey, portion);
+				const at = current.findIndex(
+					(k) => parsePortionKey(k).baseKey === baseKey,
+				);
+
+				if (at !== -1)
+					return {
+						...prev,
+						[ruleId]:
+							current[at] === key
+								? current.filter((k) => k !== key) // tapped where it already is
+								: current.map((k, i) => (i === at ? key : k)),
+					};
+
+				if (max === 1) return { ...prev, [ruleId]: [key] }; // single-select swaps rather than blocks
+				// the cap counts weighted units, so two halves fill one slot
+				if (selectionWeight(current) + portionWeight(portion) > max)
+					return prev;
+				return { ...prev, [ruleId]: [...current, key] };
+			});
+		},
+		[],
+	);
+
+	/**
+	 * Re-cut the item, carrying selections over: `1/2` becomes `1/4, 2/4` going
+	 * finer, `3/4` becomes `2/2` going coarser. Selections neither count divides
+	 * (halves → thirds) are dropped — see docs/portions.md §4.
+	 */
+	const recutSelections = useCallback((next: number) => {
 		setPicked((prev) => {
-			const current = prev[ruleId] ?? [];
-			if (current.includes(key))
-				return { ...prev, [ruleId]: current.filter((k) => k !== key) };
-			if (max === 1) return { ...prev, [ruleId]: [key] }; // single-select swaps rather than blocks
-			if (current.length >= max) return prev;
-			return { ...prev, [ruleId]: [...current, key] };
+			const remapped: Record<number, string[]> = {};
+			for (const [ruleId, keys] of Object.entries(prev))
+				remapped[Number(ruleId)] = keys.flatMap((key) => {
+					const { baseKey, portion } = parsePortionKey(key);
+					if (!portion) return [key]; // whole-item selections survive any cut
+					// an option covers one section, so a widening remap keeps the
+					// first of the sections it becomes
+					const mapped = remapPortion(portion, next);
+					return mapped ? [portionKey(baseKey, mapped[0]!)] : [];
+				});
+			return remapped;
 		});
 	}, []);
 
+	/** Drop an option from a rule, whichever sections it was covering. */
+	const clearOption = useCallback((ruleId: number, baseKey: string) => {
+		setPicked((prev) => ({
+			...prev,
+			[ruleId]: (prev[ruleId] ?? []).filter(
+				(k) => parsePortionKey(k).baseKey !== baseKey,
+			),
+		}));
+	}, []);
+
+
+	// keys + option defs + pricing for every rule, resolved once. ruleGroups and
+	// selections are two views of this, so neither recomputes the other's work.
+	const perRule = useMemo(
+		() =>
+			ruleDefs.map((rule) => {
+				const ruleId = rule.rule_id!;
+				const keys = picked[ruleId] ?? [];
+				const defs = ruleOptionDefs(rule);
+				const byKey = new Map(defs.map((d) => [d.key, d]));
+				return {
+					rule,
+					ruleId,
+					keys,
+					defs,
+					byKey,
+					charged: weightedUpcharges(
+						keys,
+						(baseKey) => byKey.get(baseKey)?.basePrice ?? 0,
+						rule.included_quantity ?? 0,
+					),
+				};
+			}),
+		[ruleDefs, picked],
+	);
 
 	// ui renderable rule groups (spreads rule objects + convenience functions)
 	const ruleGroups: CustomizationRule[] = useMemo(
 		() =>
-			ruleDefs.map((rule) => {
-				const ruleId = rule.rule_id!;
-				const current = picked[ruleId] ?? [];
+			perRule.map(({ rule, ruleId, keys, defs, charged }) => {
 				const max = rule.max_selection ?? Infinity;
-				const included = rule.included_quantity ?? 0;
-				const selectedCount = current.length;
+
+				// counts are weighted: two halves of pepperoni is one topping, not two
+				const selectedCount = selectionWeight(keys);
 				const isFull = selectedCount >= max;
 
 				return {
@@ -421,6 +505,10 @@ export function useItemCustomization(
 					rule_id: ruleId,
 					max,
 					selectedCount,
+					// a rule only splits if it says so — you can't have thin crust
+					// on one half
+					portionable: !!scheme && !!rule.is_portionable,
+					subtext: getRuleSelectionMessage(rule),
 					satisfied: selectedCount >= rule.min_selection && selectedCount <= max,
 					message: () => {
 						if (selectedCount < rule.min_selection) {
@@ -432,45 +520,66 @@ export function useItemCustomization(
 						return null;
 					},
 
-					options: ruleOptionDefs(rule).map(
+					options: defs.map(
 						({ basePrice, ...def }): CustomizationOption => {
-							const at = current.indexOf(def.key);
-							const selected = at !== -1;
-							const position = selected ? at : selectedCount;
+							// an option sits in exactly one place: one section, or the
+							// whole item. Its live key says which.
+							const key = keys.find(
+								(k) => parsePortionKey(k).baseKey === def.key,
+							);
+							const portion = key ? parsePortionKey(key).portion : null;
+
 							return {
 								...def,
-								upcharge: position < included ? 0 : basePrice,
-								selected,
-								disabled: isFull && !selected && max !== 1,
-								toggle: () => handleRuleOptionPick(ruleId, def.key, max),
+								key: key ?? def.key,
+								portion,
+								coveredSections: portion
+									? [parsePortion(portion).index]
+									: [],
+								coveredWhole: !!key && !portion,
+								// unselected options quote list price, never 0 just
+								// because an included slot is open — otherwise every
+								// price hides until something is picked, then appears
+								// to rise. Only the option holding the slot reads free.
+								upcharge: key ? charged.get(key)! : basePrice,
+								selected: !!key,
+								disabled: isFull && !key && max !== 1,
+								toggle: () => placeOption(ruleId, def.key, null, max),
 							};
 						},
 					),
 				};
 			}),
-		[ruleDefs, picked, handleRuleOptionPick],
+		[perRule, scheme, placeOption],
 	);
 
 
-	// ui renderable rule selections (spreads rule objects + convenience functions)
+	// what actually goes in the order: every key in `picked`, section and all
 	const selections: RuleSelection[] = useMemo(
 		() =>
-			ruleGroups
-				.map((rule) => ({
-					rule_id: rule.rule_id,
+			perRule
+				.map(({ rule, ruleId, keys, byKey, charged }) => ({
+					rule_id: ruleId,
 					group_name: rule.group_name,
-					selections: rule.options
-						.filter((o) => o.selected)
-						.map((o) => ({
-							id: o.id,
-							type: o.type,
-							quantity: 1,
-							upcharge: o.upcharge,
-							name: o.name,
-						})),
+					selections: keys.flatMap((key) => {
+						const { baseKey, portion } = parsePortionKey(key);
+						const def = byKey.get(baseKey);
+						return def
+							? [
+									{
+										id: def.id,
+										type: def.type,
+										quantity: 1,
+										upcharge: charged.get(key) ?? 0,
+										name: def.name,
+										portion,
+									},
+								]
+							: [];
+					}),
 				}))
 				.filter((rs) => rs.selections.length > 0),
-		[ruleGroups],
+		[perRule],
 	);
 
 	// draft of item ONLY kept in hook that gets added to cart upon submission.
@@ -483,10 +592,14 @@ export function useItemCustomization(
 			name: variant.name,
 			quantity,
 			price: variant.price,
-			components: (variant.components ?? []).map((c) => ({
-				...c,
-				quantity_servings: servings[c.id] ?? c.servings_per_item ?? 1,
-			})) as OrderComponent[],
+			// one row per covered section (docs/portions.md §1), so "no cheese on
+			// the left" is a 0-serving row for that section and a normal row for
+			// the rest. Untouched components stay one whole-item row.
+			components: (variant.components ?? []).flatMap((c) =>
+				portionRows(String(c.id), servings, c.servings_per_item ?? 1).map(
+					({ portion, value }) => ({ ...c, portion, quantity_servings: value }),
+				),
+			) as OrderComponent[],
 			selections,
 			comments,
 		};
@@ -517,12 +630,37 @@ export function useItemCustomization(
 		canSubmit, // can we submit?
 		submit, // adds to cart
 
+		// portions — null scheme means this variant isn't splittable and no
+		// portion control should render at all. See docs/portions.md.
+		portionScheme: scheme,
+		placeOption, // put one option on a section (or null = whole item)
+		clearOption, // remove one option from a rule entirely
+		recutSelections, // remap selections onto a new division count
+
 		quantity, // current item quantity
 		setQuantity, // set item quantity
 		comments,
 		setComments,
-		setComponentServings: (componentId: number, qty: number) =>
-			setServings((prev) => ({ ...prev, [componentId]: Math.max(0, qty) })),
+		/**
+		 * Set a component's servings for the whole item, or for one section when
+		 * `portion` is given. 0 removes it — "no cheese", or "no cheese on the
+		 * left half".
+		 */
+		setComponentServings: (
+			componentId: number,
+			qty: number,
+			portion: string | null = null,
+		) =>
+			setServings((prev) => {
+				const next = { ...prev };
+				// a whole-item value overrides whatever the sections said
+				if (!portion)
+					for (const key of Object.keys(next))
+						if (parsePortionKey(key).baseKey === String(componentId))
+							delete next[key];
+				next[portionKey(String(componentId), portion)] = Math.max(0, qty);
+				return next;
+			}),
 
 		price,
 

@@ -47,10 +47,30 @@ const sharedAliasPlugin: Plugin = {
 const zorgoToSelfPlugin: Plugin = {
 	name: "zorgo-to-self",
 	setup(build) {
+		// The pure helpers live in their own server-safe subpaths, not the client
+		// index — route them there so the rewritten import resolves to something
+		// that actually exports them.
+		const subpaths: [RegExp, string][] = [
+			[/menuSlugs$/, "@zorgo/next/slugs"],
+			[/menuUtils$/, "@zorgo/next/images"],
+		];
 		build.onResolve({ filter: /^@zorgo(\/|$)/ }, (args) => ({
-			// The pure slug helpers live in the server-safe subpath, not the client
-			// index — route them there so the rewritten import resolves.
-			path: /menuSlugs$/.test(args.path) ? "@zorgo/next/slugs" : "@zorgo/next",
+			path: subpaths.find(([re]) => re.test(args.path))?.[1] ?? "@zorgo/next",
+			external: true,
+		}));
+	},
+};
+
+// Used only by the `item-page` bundle. Its source imports the client half by
+// relative path so TypeScript can type-check it, but bundling that file into a
+// server entry would strip the client boundary (the "use client" banner is
+// per-bundle). Rewriting the import to the published components subpath keeps it
+// external, so it resolves to the client bundle at runtime.
+const clientBoundaryPlugin: Plugin = {
+	name: "zorgo-client-boundary",
+	setup(build) {
+		build.onResolve({ filter: /^\.\.\/client\// }, () => ({
+			path: "@zorgo/next/components",
 			external: true,
 		}));
 	},
@@ -94,7 +114,7 @@ export default defineConfig([
 		// read the class names inside (Tailwind can't see obfuscated/base64 strings).
 		// scripts/obfuscate.ts deliberately skips this file; zorgoToSelfPlugin keeps
 		// stores/logic out of it.
-		entry: { components: "src/components/index.ts" },
+		entry: { components: "src/components/client/index.ts" },
 		format: ["cjs", "esm"],
 		dts,
 		banner: { js: '"use client";' },
@@ -113,6 +133,30 @@ export default defineConfig([
 		noExternal: ["@zorgo"],
 		sourcemap: true,
 		esbuildPlugins: [sharedAliasPlugin],
+	},
+	{
+		// Item image URL resolution. Pure and server-safe, so the hero image can be
+		// rendered in the /menu/[slug] Server Component (and land in the static
+		// HTML) rather than in the client customization form.
+		entry: { images: "src/images.ts" },
+		format: ["cjs", "esm"],
+		dts,
+		noExternal: ["@zorgo"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin],
+	},
+	{
+		// The /menu/[slug] page body. A Server Component entry (no "use client"
+		// banner) so the hero image and JSON-LD land in the static HTML; its
+		// interactive half is imported from the components bundle, which
+		// clientBoundaryPlugin keeps external so the client boundary survives.
+		entry: { "item-page": "src/components/server/item-page.tsx" },
+		format: ["cjs", "esm"],
+		dts,
+		noExternal: ["@zorgo"],
+		external: ["react", "react-dom", "next"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin, clientBoundaryPlugin],
 	},
 	{
 		// SEO helpers (JSON-LD builders). Pure, server-safe — its own entry so it
@@ -135,7 +179,10 @@ export default defineConfig([
 		format: ["cjs", "esm"],
 		dts,
 		noExternal: ["@zorgo"],
-		external: ["react", "react-dom", "next", "@next/env", "zod"],
+		// sharp is a dependency of the scaffolded site, not of this package, and is
+		// imported dynamically so only a site that actually has item images to
+		// encode ever loads it.
+		external: ["react", "react-dom", "next", "@next/env", "zod", "sharp"],
 		sourcemap: true,
 		esbuildPlugins: [sharedAliasPlugin],
 	},

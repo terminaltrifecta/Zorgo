@@ -13,6 +13,8 @@ const DIST = join(__dirname, "..", "dist");
 // consumer's Tailwind can scan its class names (see tsup.config.ts).
 // slugs.* is intentionally absent too: it's two pure one-line re-exports with
 // no sensitive logic, so obfuscating it would only add noise and bundle size.
+// item-page.* is absent for the same Tailwind reason as components.*: it holds
+// the /menu/[slug] markup, and the consumer scans it with @source.
 // server.* holds the site-token exchange and prebuild logic — sensitive, and
 // server-only, so obfuscate it too (unlike components/slugs, it never needs to
 // stay readable for Tailwind and isn't a trivial re-export).

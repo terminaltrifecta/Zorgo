@@ -16,6 +16,7 @@ import * as React from "react";
 import { addMinutes, isValid } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import type { Order, RuleSelection } from "../../universal";
+import { groupItemPortions } from "../../universal/utils/portionUtils";
 
 const READY_MINUTES = 20;
 
@@ -51,10 +52,10 @@ export const OrderConfirmationEmail = ({
 	const placed = new Date(order.time_placed);
 	const readyTime = isValid(placed)
 		? formatInTimeZone(
-				addMinutes(placed, READY_MINUTES),
-				"America/New_York",
-				"hh:mm a",
-			)
+			addMinutes(placed, READY_MINUTES),
+			"America/New_York",
+			"hh:mm a",
+		)
 		: "shortly";
 
 	const previewText = `Order at ${restaurant.name} was successful!`;
@@ -114,22 +115,56 @@ export const OrderConfirmationEmail = ({
 											</Text>
 										)}
 										<Section>
-											{item.selections?.map((ruleSelection: RuleSelection) => (
-												<Section key={ruleSelection.rule_id}>
-													<Text className="m-0 font-semibold">
-														{ruleSelection.group_name || `Group ${ruleSelection.rule_id}`}
-													</Text>
-													{ruleSelection.selections.map(
-														(selection, selIndex) => (
-															<Row key={selIndex}>
-																<Text className="m-0 ml-2">
-																	{selection.quantity} x {selection.name}
-																	{selection.upcharge > 0 &&
-																		" - $" +
-																			(selection.upcharge / 100).toFixed(2)}
-																</Text>
-															</Row>
-														),
+											{groupItemPortions(item).map((group) => (
+												<Section key={group.portion ?? "whole"}>
+													{/* a section heading only where sections exist —
+														items with no scheme read exactly as before */}
+													{!!item.portion_scheme && (
+														<Text className="m-0 font-bold">
+															{group.glyph ? `${group.glyph} ` : ""}
+															{group.label}
+														</Text>
+													)}
+													{group.selections.map((ruleSelection: RuleSelection) => (
+														<Section
+															key={ruleSelection.rule_id}
+															className={item.portion_scheme ? "ml-2" : ""}>
+															<Text className="m-0 font-semibold">
+																{ruleSelection.group_name ||
+																	`Group ${ruleSelection.rule_id}`}
+															</Text>
+															{ruleSelection.selections.map(
+																(selection, selIndex) => (
+																	<Row key={selIndex}>
+																		<Text className="m-0 ml-2">
+																			{selection.quantity} x {selection.name}
+																			{selection.upcharge > 0 &&
+																				" - $" +
+																				(selection.upcharge / 100).toFixed(2)}
+																		</Text>
+																	</Row>
+																),
+															)}
+														</Section>
+													))}
+													{group.additions.length > 0 && (
+														<Text
+															className={
+																item.portion_scheme ? "m-0 ml-2" : "m-0"
+															}>
+															{group.additions
+																.map((c) => c.name)
+																.join(", ")}
+														</Text>
+													)}
+													{group.removals.length > 0 && (
+														<Text
+															className={
+																item.portion_scheme ? "m-0 ml-2" : "m-0"
+															}>
+															<strong>Remove:</strong>{" "}
+															{group.removals.map((c) => c.name).join(", ")}
+														</Text>
 													)}
 												</Section>
 											))}

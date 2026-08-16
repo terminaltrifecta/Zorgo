@@ -8,7 +8,6 @@ import { getDefaultVariant } from "../utils/menuUtils";
 export function useMenu() {
 	const items = MenuStore(state => state.items)
 	const categories = MenuStore(state => state.categories)
-	const getItemImageUrl = MenuStore(state => state.getItemImageUrl)
 
 	const nonCateringItems: MenuItem[] = useMemo(() =>
 		items.filter((item: MenuItem) => {
@@ -42,6 +41,5 @@ export function useMenu() {
 		categories,
 		cateringPrimaryItem,
 		cateringAddOns,
-		getItemImageUrl,
 	}
 }

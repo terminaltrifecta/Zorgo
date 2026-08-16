@@ -9,7 +9,7 @@ function formatPrice(cents: number): string {
     return `$${(cents / 100).toFixed(2)}`
 }
 
-export type CateringGridItem = Pick<MenuItem, "name" | "image_path" | "per_person"> & {
+export type CateringGridItem = Pick<MenuItem, "name" | "per_person"> & {
     displayImage: string;
     displayPrice: number;
 }

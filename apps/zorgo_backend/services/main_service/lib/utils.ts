@@ -23,7 +23,7 @@ import {
 	getCateringBaseItemIds,
 	isCateringOrder,
 } from "@zorgo/universal";
-import { resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
+import { calculateCharges, resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
 import { Charge } from "@zorgo/universal/interfaces";
 import {
 	getOrCreateCustomerID,
@@ -31,7 +31,7 @@ import {
 	isGuestCustomer,
 	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
-import { fetchOrder } from "@zorgo/backend/orders/fetch";
+import { fetchOrder, repriceOrder } from "@zorgo/backend/orders/fetch";
 import { getComponents } from "@zorgo/universal/utils/menuUtils";
 import { createBackendLog, order as orderEvents } from "@zorgo/backend/log";
 import {
@@ -192,19 +192,21 @@ export async function processNewOrder(
 	supabase: any,
 	options?: { staging?: boolean },
 ): Promise<Order> {
+	order.items = await repriceOrder(order.items);
+
 	try {
-		const { total, subtotal, discount, serviceFee, tax } =
-			await calculateOrderTotal(order, 0.06, supabase);
+		const { total, subtotal, discount, service_fee: serviceFee, tax } =
+			calculateCharges(order, await resolvePromotion(order, supabase));
 
 		const customerId = await getOrCreateCustomerID(order, supabase);
 
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
-		
+
 		const franchise_id = await getFranchiseIdForLocation({
 			locationId: order.location_id,
 			supabaseClient: supabase,
 		});
-		
+
 		if (!franchise_id)
 			throw new Error("Failed to get franchise ID for location");
 
@@ -257,7 +259,7 @@ export async function processNewOrder(
 					order_status:
 						(options?.staging || isCatering) // TODO: make this cleaner
 							? ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING
-							: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING, 
+							: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING,
 					is_catering: isCatering ?? false,
 					total,
 					tax,
@@ -525,22 +527,6 @@ export async function updateOrderStatusRefund(
 	}
 }
 
-export async function getItemPrices(
-	itemIds: number[],
-): Promise<Map<number, number>> {
-	const { data, error } = await supabase
-		.from("items")
-		.select("item_id, price")
-		.in("item_id", itemIds);
-
-	if (error) throw error;
-
-	const itemPriceMap = new Map<number, number>();
-	data.forEach((item: any) => {
-		itemPriceMap.set(item.item_id, item.price);
-	});
-	return itemPriceMap;
-}
 
 export async function getItemNames(
 	itemIds: number[],
@@ -582,17 +568,17 @@ async function getPromotionsFromOrder(
 	const [promosByIdResult, promosByCodeResult] = await Promise.all([
 		promotionIds.length > 0
 			? supabaseClient
-					.from("promotions")
-					.select("*")
-					.in("id", promotionIds)
-					.eq("is_active", true)
+				.from("promotions")
+				.select("*")
+				.in("id", promotionIds)
+				.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 		promoCode
 			? supabaseClient
-					.from("promotions")
-					.select("*")
-					.eq("promo_code", promoCode)
-					.eq("is_active", true)
+				.from("promotions")
+				.select("*")
+				.eq("promo_code", promoCode)
+				.eq("is_active", true)
 			: Promise.resolve({ data: [], error: null }),
 	]);
 
@@ -619,59 +605,20 @@ async function getPromotionsFromOrder(
 }
 
 /**
- * Calculate the total price which needs to be paid for an order.
- * @deprecated Use the version in priceUtils.ts instead
- * @param order the order whose total is being calculated
- * @param taxRate a rate greater than 1; 1.06 for a 6% tax rate
- * @returns the total price which needs to be paid
+ * The order-level promotion the order claims, loaded from the database. The only
+ * thing the server needs that `calculateCharges` can't do itself — it is pure,
+ * and promo rows live in Postgres.
+ *
+ * Item-level promos need no lookup: they are already priced onto the items as
+ * `discount_amount`, which `resolveCartDiscount` reads directly.
  */
-export async function calculateOrderTotal(
+export async function resolvePromotion(
 	order: Order,
-	taxRate: number,
 	supabaseClient?: SupabaseClient,
-): Promise<{
-	total: number;
-	subtotal: number;
-	discount: number;
-	discountedSubtotal: number;
-	serviceFee: number;
-	tax: number;
-}> {
-	const db = supabaseClient ?? supabase;
-	const subtotal = calculateOrderSubtotal({ order });
-
-	const currentDate = new Date();
-	let discountedSubtotal = subtotal;
-
-	// if they have attached promos, resolve them
-	if (order.promo_code || order.items.some((item) => item.applied_promo_id)) {
-		const promotions = await getPromotionsFromOrder(order, db);
-		const orderPromo = promotions.find(
-			(p) => String(p.id) === order.promo_code,
-		);
-		const { discount } = resolveCartDiscount(order, orderPromo, currentDate);
-		discountedSubtotal = subtotal - discount;
-	}
-
-	const discount = subtotal - discountedSubtotal;
-	const tax = Math.round(discountedSubtotal * taxRate);
-
-	const serviceFee = calculateCustomerServiceFee(
-		discountedSubtotal,
-		order.method_id,
-		order.is_catering ?? false,
-	);
-
-	const total = discountedSubtotal + tax + serviceFee;
-
-	return {
-		total,
-		subtotal,
-		discount: discount,
-		discountedSubtotal,
-		serviceFee,
-		tax,
-	};
+): Promise<Promotion | undefined> {
+	if (!order.promo_code) return undefined;
+	const promotions = await getPromotionsFromOrder(order, supabaseClient ?? supabase);
+	return promotions.find((p) => String(p.id) === order.promo_code);
 }
 
 
@@ -721,74 +668,6 @@ export function allocateChargeLegs(
 	return { chargeSubtotal, chargeTax, chargeFee };
 }
 
-/**
- * Calculate charges for an order or partial payment.
- *
- * @param order - The order to calculate charges for (includes promo_code for discounts)
- * @param tipAmount - Tip amount in cents (default 0)
- * @param paymentAmount - Optional partial payment amount in cents (for split payments).
- *                        If not provided, calculates for the full order subtotal.
- * @returns A single Charge object with all financial breakdown
- */
-export async function calculateCharges(
-	order: Order,
-	tip: number = 0,
-	paymentAmount?: number,
-	supabaseClient?: SupabaseClient,
-): Promise<Charge> {
-	// get the order's subtotal
-	const orderSubtotal = order.subtotal || calculateOrderSubtotal({ order });
-
-	let subtotal = paymentAmount || orderSubtotal;
-
-	// calculate any discounts
-	let discount = 0;
-	if (order.method_id !== 3) {
-		// only apply promotion for online orders
-		const { discount: promoDiscount } = await calculateOrderTotal(
-			order,
-			0.06,
-			supabaseClient,
-		);
-		discount = promoDiscount;
-	}
-
-	console.log(
-		`[PAYMENT] Discount: $${discount / 100}, Subtotal: $${subtotal / 100}`,
-	);
-
-	if (subtotal <= 0) {
-		throw new Error("Order total must be greater than zero");
-	}
-
-	// Stripe application_fee_amount (what Zorgo takes from the restaurant's payout)
-	let serviceFee = calculateApplicationFee(subtotal, order.method_id, order.is_catering ?? false);
-
-	// customer markup: 2% for non-catering website orders, 1.5% for catering
-	if (order.method_id == 2 && !order.is_catering) {
-		subtotal = Math.floor(subtotal * 1.02);
-	} else if (order.method_id == 2 && order.is_catering) {
-		subtotal = Math.floor(subtotal * 1.015);
-	}
-
-	// calculate the tax on the order
-	const tax = Math.round(subtotal * 0.06);
-
-	const total = Math.round(subtotal + tax + tip - discount);
-
-	console.log(
-		`[PAYMENT] Final breakdown: subtotal=$${subtotal / 100}, tax=$${tax / 100}, tip=$${tip / 100}, serviceFee=$${serviceFee / 100}, total=$${total / 100}`,
-	);
-
-	return {
-		subtotal,
-		tax,
-		service_fee: serviceFee,
-		total,
-		discount: discount || undefined,
-		tip,
-	};
-}
 
 // lib/paymentUtils.ts
 
@@ -951,107 +830,6 @@ export async function createPaymentIntent(
 		console.error("Stripe PaymentIntent error:", err.message);
 		throw new Error(`Failed to create payment intent - ${err.message}`);
 	}
-}
-
-// === MENU ITEM IMAGE INSERTION AND FETCHING ===
-// We store processed image locations in Supabase Storage and hang the path off the
-// "base_items" table so all apps can resolve URLs consistently.
-
-/**
- * Build the canonical storage path for a base item's processed image.
- * Example: base_items/123/processed.png
- */
-export function buildBaseItemImagePath(baseItemId: number): string {
-	return `base_items/${baseItemId}/processed.png`;
-}
-
-/**
- * Insert the given storage path for a menu item image into the items table.
- *
- * This assumes the "items" table has a column, e.g. image_path (text), that
- * stores the relative path inside the product-images bucket.
- */
-export async function setMenuItemImagePath(
-	itemId: number,
-	imagePath: string,
-): Promise<void> {
-	const { error } = await supabase
-		.from("items")
-		.update({ image_path: imagePath })
-		.eq("item_id", itemId);
-
-	if (error) {
-		console.error("[ITEM_IMAGE] Failed to set image path", {
-			itemId,
-			imagePath,
-			error,
-		});
-		throw error;
-	}
-
-	console.log("[ITEM_IMAGE] Stored image path for item", { itemId, imagePath });
-}
-
-export async function setBaseItemImagePath(
-	baseItemId: number,
-	imagePath: string,
-): Promise<void> {
-	const { error } = await supabase
-		.from("base_items")
-		.update({ image_path: imagePath })
-		.eq("base_item_id", baseItemId);
-
-	if (error) {
-		console.error("[ITEM_IMAGE] Failed to set base item image path", {
-			baseItemId,
-			imagePath,
-			error,
-		});
-		throw error;
-	}
-
-	console.log("[ITEM_IMAGE] Stored image path for base item", {
-		baseItemId,
-		imagePath,
-	});
-}
-
-/**
- * Fetch the stored image path for a menu item from the items table.
- * Returns null if no image_path is set.
- */
-export async function getMenuItemImagePath(
-	itemId: number,
-): Promise<string | null> {
-	const { data, error } = await supabase
-		.from("items")
-		.select("image_path")
-		.eq("item_id", itemId)
-		.single();
-
-	if (error) {
-		console.error("[ITEM_IMAGE] Failed to fetch image path", {
-			itemId,
-			error,
-		});
-		throw error;
-	}
-
-	return (data as any)?.image_path ?? null;
-}
-
-/**
- * Given a Supabase client and item id, return a public URL
- * for the item's image if one is set.
- */
-export function getMenuItemImagePublicUrl(
-	client: SupabaseClient,
-	bucket: string,
-	imagePath: string | null,
-): string | null {
-	if (!imagePath) return null;
-	const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
-	return data?.publicUrl ?? null;
 }
 
 export async function linkAnonToCustomer({

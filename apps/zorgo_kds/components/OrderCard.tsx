@@ -328,7 +328,7 @@ export default function OrderCard({
                 the row height (viewport minus the board's py-2) and only then scrolls. */}
             <div className="relative z-[2] px-5 py-4 space-y-4 overflow-y-auto min-h-0 flex-1">
                {allItems.map((item, idx) => {
-                const noComponents = (item.components || []).filter((c) => c.name?.startsWith('No '));
+                const noComponents = (item.components || []).filter((c) => c.quantity_servings <= 0);
                 const isLast = idx === allItems.length - 1;
                 const isRemoved = item.status === 'removed';
                 const done = item.order_item_id != null && itemsCompleted[item.order_item_id];
@@ -381,7 +381,7 @@ export default function OrderCard({
 
                     {noComponents.map((c) => (
                       <p key={`rm-${c.id}`} className="text-sm text-red-300/90 ml-2">
-                        {c.name}
+                        No {c.name}
                       </p>
                     ))}
 

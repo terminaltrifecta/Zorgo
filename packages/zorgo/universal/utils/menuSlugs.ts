@@ -9,7 +9,6 @@ export interface BaseMenuSlugRecord {
 	name: string;
 	slug: string;
 	description: string | null;
-	imagePath: string | null;
 }
 
 function requireApiKey(apiKey?: string): string {
@@ -94,7 +93,7 @@ export async function getBaseMenuSlugRecordsByApiKey(
 	const franchiseId = await getFranchiseIdFromApiKey(apiKey);
 	const { data, error } = await supabase
 		.from("base_items")
-		.select("base_item_id, name, description, image_path")
+		.select("base_item_id, name, description")
 		.eq("franchise_id", franchiseId)
 		.order("base_item_id", { ascending: true });
 
@@ -109,7 +108,6 @@ export async function getBaseMenuSlugRecordsByApiKey(
 			name: item.name,
 			slug: menuItemNameToSlug(item.name),
 			description: item.description ?? null,
-			imagePath: item.image_path ?? null,
 		}));
 
 	if (shouldAssertUniqueSlugs) {

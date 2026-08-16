@@ -27,7 +27,9 @@ import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
 import { CreditCard, Check, MoreVert } from "iconoir-react-native";
 import { memo } from "react";
-import { getRemovedComponents, getTableDisplay, orderRef } from "@zorgo/universal/utils/orderUtils";
+import { getTableDisplay, orderRef } from "@zorgo/universal/utils/orderUtils";
+import { groupItemPortions } from "@zorgo/universal/utils/portionUtils";
+import { PortionGlyph } from "@zorgo/native/components";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import useTableStore from "@zorgo/universal/store/TableStore";
 
@@ -38,7 +40,7 @@ function OrderSummaryItem({
 	orderId: number;
 	item: OrderItem;
 }) {
-	const removedComponents = getRemovedComponents(item);
+	const portionGroups = groupItemPortions(item);
 
 	return (
 		<View className="flex-row mb-1 md:mb-2 ">
@@ -52,36 +54,63 @@ function OrderSummaryItem({
 				<Text className="text-base md:text-xl font-semibold text-white">{item.name}</Text>
 
 				<View className="gap-2 ml-2 mt-2">
-					{/* selections */}
-					{item.selections?.map((ruleSelection, ruleSelectionIndex) => {
-						const ruleString = ruleSelection.selections
-							.map((s) => s.name)
-							.join(", ");
-						return (
-							<View key={ruleSelectionIndex}>
-								<View className="flex-row justify-between">
+					{portionGroups.map((group) => (
+						<View key={group.portion ?? "whole"} className="gap-2">
+							{/* a section heading only where sections exist —
+								items with no scheme render exactly as before */}
+							{!!item.portion_scheme && (
+								<View className="flex-row items-center gap-2">
+									<PortionGlyph
+										portion={group.portion}
+										scheme={item.portion_scheme}
+										size={18}
+										color="white"
+									/>
 									<Text className="md:text-xl font-semibold text-white">
-										{ruleSelection.group_name}:{" "}
-										<Text className="md:text-xl text-white font-normal opacity-50">
-											{ruleString}
-										</Text>
+										{group.label}
 									</Text>
 								</View>
-							</View>
-						);
-					})}
+							)}
 
-					{/* removed components */}
-					{removedComponents.length > 0 && (
-						<View>
-							<Text className="md:text-xl font-semibold text-white">
-								Removed Ingredients:{" "}
-								<Text className="md:text-xl text-white font-normal opacity-50">
-									{removedComponents.map((c) => c.name).join(", ")}
-								</Text>
-							</Text>
+							<View className={item.portion_scheme ? "gap-2 ml-4" : "gap-2"}>
+								{/* selections */}
+								{group.selections.map((ruleSelection, ruleSelectionIndex) => (
+									<View key={ruleSelectionIndex}>
+										<View className="flex-row justify-between">
+											<Text className="md:text-xl font-semibold text-white">
+												{ruleSelection.group_name}:{" "}
+												<Text className="md:text-xl text-white font-normal opacity-50">
+													{ruleSelection.selections
+														.map((s) => s.name)
+														.join(", ")}
+												</Text>
+											</Text>
+										</View>
+									</View>
+								))}
+
+								{group.additions.length > 0 && (
+									<View>
+										<Text className="md:text-xl text-white opacity-75">
+											{group.additions.map((c) => c.name).join(", ")}
+										</Text>
+									</View>
+								)}
+
+								{/* removed components */}
+								{group.removals.length > 0 && (
+									<View>
+										<Text className="md:text-xl font-semibold text-white">
+											Removed Ingredients:{" "}
+											<Text className="md:text-xl text-white font-normal opacity-50">
+												{group.removals.map((c) => c.name).join(", ")}
+											</Text>
+										</Text>
+									</View>
+								)}
+							</View>
 						</View>
-					)}
+					))}
 
 					{item.comments ? (
 						<Text className="text-base md:text-xl italic font-semibold text-white opacity-50">

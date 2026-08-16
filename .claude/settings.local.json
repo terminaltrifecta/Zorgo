@@ -87,7 +87,11 @@
       "WebFetch(domain:cheatsheetseries.owasp.org)",
       "Bash(bash \"/home/casey/.claude/plugins/cache/ponytail/ponytail/4.7.0/hooks/ponytail-statusline.sh\")",
       "Bash(echo \"[exit $?]\")",
-      "mcp__claude_ai_Supabase__list_branches"
+      "mcp__claude_ai_Supabase__list_branches",
+      "Read(//home/casey/Documents/GitHub/ZorgoRestaurants/apps/sites/maverickpizza/lib/generated/**)",
+      "Bash(cd *)",
+      "mcp__supabase__execute_sql",
+      "mcp__supabase__list_projects"
     ],
     "deny": []
   },

@@ -17,6 +17,7 @@ import {
 	SESSION_DATA_KEYS,
 	useModalStore,
 } from "@zorgo/universal/store";
+import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
 import { getItemPageStyles } from "./itemPageStyles";
 import { twMerge } from "tailwind-merge";
 
@@ -103,7 +104,7 @@ export function ItemCustomizationView({
 	tone = "light",
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
-	const { items, getItemImageUrl } = useMenu();
+	const { items } = useMenu();
 	const [popups, setPopups] = useState<Popup[]>([]);
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
 		null,
@@ -228,7 +229,7 @@ export function ItemCustomizationView({
 		);
 	}
 
-	const imageUrl = getItemImageUrl(resolvedItem.image_path);
+	const imageUrl = menuImageUrl(resolvedItem.images?.[0]);
 
 	return (
 		<div className={s.page}>
