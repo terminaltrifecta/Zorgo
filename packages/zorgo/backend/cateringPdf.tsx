@@ -1,7 +1,7 @@
 import React from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import type { Franchise, Order, OrderComponent } from "../universal";
-import { formatPhone, formatPrice, getComponentDisplayQuantity } from "../universal";
+import { formatPhone, formatPrice, getComponentDisplayQuantity, orderRef } from "../universal";
 import { LOCATION_ORDERING_TIMEZONE } from "../universal/utils/locationOrderingAvailability";
 
 async function getPdf() {
@@ -147,7 +147,7 @@ export async function generateCateringOrderPdf(
 		},
 	});
 
-	const { customer, order_id, order_code, time_requested, subtotal, service_fee, tax, total } = order;
+	const { customer, time_requested, subtotal, service_fee, tax, total } = order;
 	const activeItems = order.items.filter((i) => i.status !== "removed");
 
 	const selectionTotals = new Map<string, Map<string, number>>();
@@ -167,7 +167,7 @@ export async function generateCateringOrderPdf(
 		<Document>
 			<Page size="A4" style={styles.page}>
 				<Text style={styles.title}>Catering Order Brief</Text>
-				<Text style={styles.subtitle}>{franchise.name} · {order_code ?? `#${order_id}`}</Text>
+				<Text style={styles.subtitle}>{franchise.name} · #{orderRef(order)}</Text>
 
 				<View style={styles.section}>
 					<Text style={styles.sectionTitle}>Event Details</Text>

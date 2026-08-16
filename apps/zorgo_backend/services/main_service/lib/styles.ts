@@ -1,16 +1,11 @@
-import { FranchiseBranding, parseBranding } from "@zorgo/universal";
+import { FranchiseBranding } from "@zorgo/universal";
+import { fetchFranchiseBranding } from "@zorgo/backend";
 import { supabase } from "./clients";
 
 export async function fetchStyles(franchiseId: number): Promise<FranchiseBranding | null> {
 
-    const { data, error } = await supabase
-        .from("franchise_branding")
-        .select("*")
-        .eq("franchise_id", franchiseId)
-        .single();
+    const { franchise, branding } = await fetchFranchiseBranding(franchiseId, supabase);
 
-    if (error || !data) return null;
-
-    return parseBranding(data);
+    return franchise ? branding : null;
 
 }

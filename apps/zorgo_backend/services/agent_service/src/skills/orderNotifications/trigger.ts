@@ -1,5 +1,4 @@
 import { render } from "@react-email/render";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
 	CustomerCateringConfirmedEmail,
 	CustomerCateringRequestEmail,
@@ -7,21 +6,21 @@ import {
 	OPT_OUT_FOOTER,
 	OrderConfirmationEmail,
 	escapeHtml,
+	fetchFranchiseBranding,
 	generateCateringOrderPdf,
 	sendNotificationEmail,
 	sendNotificationSms,
 	subscribersForLocation,
 	type NotificationResult,
-	type Recipient,
 } from "@zorgo/backend";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { generateToken } from "@zorgo/backend/tokenUtils";
 import {
 	order as orderEvents,
 	buildCateringConfirmUrl,
-	getOrder,
 	getOrderComponentBreakdown,
+	orderRef,
 	CHARGE_STATUSES,
-	type Franchise,
 	type Order,
 } from "@zorgo/universal";
 import { event, redis, resend } from "../../../lib/clients";
@@ -53,27 +52,6 @@ const merge = (results: NotificationResult[]): NotificationResult => ({
 	errors: results.flatMap((r) => r.errors),
 });
 
-const orderCode = (order: Order) => order.order_code ?? String(order.order_id);
-
-const asRecipient = (email: string): Recipient => ({ email, channels: ["email"] });
-
-async function franchiseContext(supabase: SupabaseClient, franchiseId: number) {
-	const [{ data: franchise }, { data: branding }] = await Promise.all([
-		supabase.from("franchises").select("*").eq("franchise_id", franchiseId).maybeSingle(),
-		supabase
-			.from("franchise_branding")
-			.select("primary")
-			.eq("franchise_id", franchiseId)
-			.maybeSingle(),
-	]);
-
-	return {
-		franchise: (franchise as Franchise | null) ?? null,
-		franchiseName: (franchise?.name as string | undefined) ?? "Restaurant",
-		primaryColor: (branding?.primary as string | null) ?? "#1c1917",
-	};
-}
-
 export async function onTrigger(
 	context: SkillTriggerContext,
 ): Promise<SkillTriggerOutput[]> {
@@ -86,7 +64,7 @@ export async function onTrigger(
 		return [];
 	}
 
-	const order = await getOrder(orderId, context.supabase);
+	const order = await fetchOrder(orderId);
 	if (!order) {
 		return [result(orderId, eventName, { ...EMPTY, errors: [`Order ${orderId} not found`] })];
 	}
@@ -130,8 +108,8 @@ async function cateringRequested(
 ): Promise<Outcome> {
 	const { supabase, franchiseId } = context;
 
-	const [{ franchise, franchiseName, primaryColor }, recipients] = await Promise.all([
-		franchiseContext(supabase, franchiseId),
+	const [{ franchise, franchiseName, branding }, recipients] = await Promise.all([
+		fetchFranchiseBranding(franchiseId, supabase),
 		subscribersForLocation(order.location_id, franchiseId, supabase),
 	]);
 
@@ -146,13 +124,13 @@ async function cateringRequested(
 		THIRTY_DAYS_SECONDS,
 	);
 	const confirmUrl = buildCateringConfirmUrl(process.env.ZORGO_SITE_URL ?? "", token);
-	const code = orderCode(order);
+	const code = orderRef(order);
 
 	const [staffHtml, pdf, customerHtml] = await Promise.all([
-		render(FranchiseCateringRequestEmail({ franchiseName, primaryColor, confirmUrl, order })),
+		render(FranchiseCateringRequestEmail({ franchiseName, primaryColor: branding.primary, confirmUrl, order })),
 		generateCateringOrderPdf(order, franchise, getOrderComponentBreakdown(order)),
 		order.customer.email
-			? render(CustomerCateringRequestEmail({ franchiseName, primaryColor, order }))
+			? render(CustomerCateringRequestEmail({ franchiseName, primaryColor: branding.primary, order }))
 			: null,
 	]);
 
@@ -170,7 +148,7 @@ async function cateringRequested(
 		}),
 		customerHtml
 			? sendNotificationEmail({
-					recipients: [asRecipient(order.customer.email!)],
+					recipients: [{ email: order.customer.email!, channels: ["email"] }],
 					subject: `Your ${franchiseName} Catering Request — #${code}`,
 					html: customerHtml,
 					resend,
@@ -187,15 +165,15 @@ async function cateringConfirmed(
 ): Promise<Outcome> {
 	const { supabase, franchiseId } = context;
 
-	const [{ franchiseName, primaryColor }, recipients] = await Promise.all([
-		franchiseContext(supabase, franchiseId),
+	const [{ franchiseName, branding }, recipients] = await Promise.all([
+		fetchFranchiseBranding(franchiseId, supabase),
 		subscribersForLocation(order.location_id, franchiseId, supabase),
 	]);
 
-	const code = orderCode(order);
+	const code = orderRef(order);
 	const where = order.location_name ?? `location ${order.location_id}`;
 	const customerHtml = order.customer.email
-		? await render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor, order }))
+		? await render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order }))
 		: null;
 
 	const sends = await Promise.all([
@@ -212,7 +190,7 @@ async function cateringConfirmed(
 		}),
 		customerHtml
 			? sendNotificationEmail({
-					recipients: [asRecipient(order.customer.email!)],
+					recipients: [{ email: order.customer.email!, channels: ["email"] }],
 					subject: `Your ${franchiseName} Catering Order is Confirmed — #${code}`,
 					html: customerHtml,
 					resend,
@@ -234,7 +212,7 @@ async function orderCompleted(
 	context: SkillTriggerContext,
 	order: Order,
 ): Promise<Outcome> {
-	const { supabase } = context;
+	const { supabase, franchiseId } = context;
 
 	if (!order.customer?.email) return EMPTY;
 
@@ -244,22 +222,20 @@ async function orderCompleted(
 		return { ...EMPTY, errors: [`Order ${order.order_id} has no charge to receipt`] };
 	}
 
-	const { data: locationData } = await supabase
-		.from("locations")
-		.select("name, address, franchises(name)")
-		.eq("location_id", order.location_id)
-		.maybeSingle();
+	const [{ franchiseName }, { data: location }] = await Promise.all([
+		fetchFranchiseBranding(franchiseId, supabase),
+		supabase
+			.from("locations")
+			.select("address")
+			.eq("location_id", order.location_id)
+			.maybeSingle(),
+	]);
 
 	const restaurant = {
-		name: ((locationData?.franchises as any)?.name as string) || "Restaurant",
-		locationName: (locationData?.name as string) || `Location ${order.location_id}`,
-		address: locationData?.address as string | undefined,
+		name: franchiseName,
+		locationName: order.location_name || `Location ${order.location_id}`,
+		address: location?.address as string | undefined,
 	};
-
-	const itemNames = await itemDisplayNames(
-		Array.from(new Set(order.items.map((it) => it.item_id))),
-		supabase,
-	);
 
 	const html = await render(
 		OrderConfirmationEmail({
@@ -270,13 +246,12 @@ async function orderCompleted(
 			tip: charge.tip,
 			total: charge.total,
 			discount: charge.discount,
-			orderNumber: orderCode(order),
-			itemNames,
+			orderNumber: orderRef(order),
 		}),
 	);
 
 	const sent = await sendNotificationEmail({
-		recipients: [asRecipient(order.customer.email)],
+		recipients: [{ email: order.customer.email, channels: ["email"] }],
 		subject: `Order Confirmation - ${restaurant.name}`,
 		html,
 		resend,
@@ -290,53 +265,4 @@ async function orderCompleted(
 	}
 
 	return sent;
-}
-
-/**
- * Display name per item with base-item context: "<item> <base>" when a base item has
- * several items under it, otherwise just the base name.
- */
-async function itemDisplayNames(
-	itemIds: number[],
-	supabase: SupabaseClient,
-): Promise<Record<number, string>> {
-	if (itemIds.length === 0) return {};
-
-	const { data: itemsData, error: itemsError } = await supabase
-		.from("items")
-		.select("item_id, base_item_id, name")
-		.in("item_id", itemIds);
-	if (itemsError) throw itemsError;
-
-	const baseIds = Array.from(new Set((itemsData ?? []).map((row: any) => row.base_item_id)));
-
-	const [{ data: siblings, error: siblingsError }, { data: baseData, error: baseError }] =
-		await Promise.all([
-			supabase.from("items").select("base_item_id, item_id").in("base_item_id", baseIds),
-			supabase.from("base_items").select("base_item_id, name").in("base_item_id", baseIds),
-		]);
-	if (siblingsError) throw siblingsError;
-	if (baseError) throw baseError;
-
-	const countByBase = new Map<number, number>();
-	for (const row of siblings ?? []) {
-		const baseId = row.base_item_id as number;
-		countByBase.set(baseId, (countByBase.get(baseId) ?? 0) + 1);
-	}
-
-	const nameByBase = new Map<number, string>(
-		(baseData ?? []).map((row: any) => [row.base_item_id as number, row.name as string]),
-	);
-
-	const result: Record<number, string> = {};
-	for (const row of itemsData ?? []) {
-		const baseName = nameByBase.get(row.base_item_id as number) ?? "";
-		const displayName =
-			(countByBase.get(row.base_item_id as number) ?? 0) > 1
-				? `${row.name} ${baseName}`
-				: baseName || (row.name as string);
-		result[row.item_id as number] = displayName.trim();
-	}
-
-	return result;
 }

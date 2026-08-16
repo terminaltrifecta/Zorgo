@@ -66,4 +66,6 @@ export {
 	type NotificationResult,
 } from "./notifications";
 
+export { fetchFranchiseBranding, type FranchiseWithBranding } from "./branding";
+
 export * from "./sales";

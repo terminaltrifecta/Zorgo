@@ -28,20 +28,16 @@ export function createBackendLog(service: Service, pino?: PinoLogger) {
 		const parsed = d.schema.safeParse(payload);
 		if (!parsed.success) {
 			console.error(`[log] invalid payload for ${d.name}:`, parsed.error.issues);
-			// A dropped row is the failure mode of the whole event vocabulary and it does not
-			// announce itself. Record it as an event so it is countable without a log grep.
-			// The name guard is what stops a self-referential loop if this descriptor's own
-			// payload were ever rejected.
 			if (d.name !== api.log_invalid_payload.name)
+				// emit event for error
 				emit("error", api.log_invalid_payload, {
 					event: d.name,
 					issues: JSON.stringify(parsed.error.issues),
 				});
 			return;
 		}
-		// Enqueue before the log row: a failed `events` insert must never swallow the job.
-		// ponytail: not atomic with the insert (nor with the DB write above it) — boss.send runs on
-		// its own connection. A true transactional outbox needs pg access the supabase client lacks.
+
+		// if actionable property is attached, insert to pg boss agent queue
 		if (d.actionable) {
 			const scoped = parsed.data as { franchiseId: number; locationId?: number };
 			void emitAgentEvent({
@@ -51,8 +47,6 @@ export function createBackendLog(service: Service, pino?: PinoLogger) {
 				payload: parsed.data as Record<string, unknown>,
 			}).catch((err: Error) => {
 				console.error(`[log] enqueue failed for ${d.name}:`, err.message);
-				// The event is gone — pg-boss never got it, so no retry covers this. Same
-				// reasoning as above: countable, not just greppable.
 				emit("error", api.log_enqueue_failed, { event: d.name, message: err.message });
 			});
 		}
@@ -70,21 +64,20 @@ export function createBackendLog(service: Service, pino?: PinoLogger) {
 			.from("events")
 			.insert({
 				severity,
-				event_name:   d.name,
-				source:       "backend",
+				event_name: d.name,
+				source: "backend",
 				service,
-				device_id:    ctx.device_id    ?? null,
-				session_id:   ctx.session_id   ?? null,
-				request_id:   ctx.request_id   ?? null,
+				device_id: ctx.device_id ?? null,
+				session_id: ctx.session_id ?? null,
+				request_id: ctx.request_id ?? null,
 				franchise_id: ctx.franchise_id ?? null,
-				location_id:  ctx.location_id  ?? null,
-				user_id:      ctx.user_id      ?? null,
+				location_id: ctx.location_id ?? null,
+				user_id: ctx.user_id ?? null,
 				anonymous_id: ctx.anonymous_id ?? null,
-				customer_id:  ctx.customer_id  ?? null,
-				// Lift the order correlation key from payload — the one per-event column.
-				order_id:     (parsed.data as { orderId?: number }).orderId ?? null,
-				payload:      parsed.data,
-				stack_trace:  stack,
+				customer_id: ctx.customer_id ?? null,
+				order_id: (parsed.data as { orderId?: number }).orderId ?? null,
+				payload: parsed.data,
+				stack_trace: stack,
 			})
 			.then(({ error: insertError }) => {
 				if (insertError) console.error(`[log] insert failed for ${d.name}:`, insertError.message);

@@ -3,13 +3,14 @@ import type { Order } from "@zorgo/universal";
 import type { SkillTriggerContext } from "../../engine/types";
 
 const h = vi.hoisted(() => ({
-	emails: [] as Array<{ recipients: any[]; subject: string; attachments?: unknown[] }>,
+	emails: [] as Array<{ recipients: any[]; subject: string; html?: string; attachments?: unknown[] }>,
 	texts: [] as Array<{ recipients: any[]; body: string }>,
 	emailResult: { sent: ["ok"], errors: [] as string[] },
 	smsResult: { sent: ["ok"], errors: [] as string[] },
 	subscribers: [] as any[],
 	subscribersCalls: [] as Array<[number, number]>,
 	order: null as Order | null,
+	franchise: { franchise_id: 7, name: "Amigos" } as { franchise_id: number; name: string } | null,
 	logged: [] as Array<{ name: string; payload: any }>,
 }));
 
@@ -21,6 +22,11 @@ vi.mock("@zorgo/backend", () => ({
 	OrderConfirmationEmail: () => null,
 	generateCateringOrderPdf: async () => Buffer.from("pdf"),
 	escapeHtml: (s: string) => s.replace(/[&<>"']/g, (c: string) => `&#${c.charCodeAt(0)};`),
+	fetchFranchiseBranding: async (franchiseId: number) => ({
+		franchise: h.franchise ? { ...h.franchise, franchise_id: franchiseId } : null,
+		franchiseName: h.franchise?.name ?? "Restaurant",
+		branding: { primary: "#ff0000" },
+	}),
 	subscribersForLocation: async (locationId: number, franchiseId: number) => {
 		h.subscribersCalls.push([locationId, franchiseId]);
 		return h.subscribers;
@@ -35,6 +41,10 @@ vi.mock("@zorgo/backend", () => ({
 	},
 }));
 
+vi.mock("@zorgo/backend/orders/fetch", () => ({
+	fetchOrder: async () => h.order,
+}));
+
 vi.mock("@zorgo/backend/tokenUtils", () => ({
 	generateToken: async () => "tok",
 }));
@@ -45,11 +55,7 @@ vi.mock("@react-email/render", () => ({
 
 vi.mock("@zorgo/universal", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@zorgo/universal")>();
-	return {
-		...actual,
-		getOrder: async () => h.order,
-		getOrderComponentBreakdown: () => [],
-	};
+	return { ...actual, getOrderComponentBreakdown: () => [] };
 });
 
 vi.mock("../../../lib/clients", () => ({
@@ -66,11 +72,7 @@ import { onTrigger, triggerConfig } from "./trigger";
 const supabase = {
 	from: (table: string) => {
 		const rows: Record<string, unknown> = {
-			franchises: { franchise_id: 7, name: "Amigos" },
-			franchise_branding: { primary: "#ff0000" },
-			locations: { name: "Downtown", address: "1 Main St", franchises: { name: "Amigos" } },
-			items: [],
-			base_items: [],
+			locations: { address: "1 Main St" },
 		};
 		const chain: any = {
 			select: () => chain,
@@ -127,6 +129,7 @@ beforeEach(() => {
 	h.smsResult = { sent: ["ok"], errors: [] };
 	h.subscribers = staff;
 	h.order = makeOrder();
+	h.franchise = { franchise_id: 7, name: "Amigos" };
 });
 
 describe("orderNotifications trigger config", () => {

@@ -1,6 +1,6 @@
 import { render } from "@react-email/render";
 import { formatInTimeZone } from "date-fns-tz";
-import { CateringBriefEmail, generateCateringOrderPdf } from "@zorgo/backend";
+import { CateringBriefEmail, fetchFranchiseBranding, generateCateringOrderPdf } from "@zorgo/backend";
 import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
 import {
 	type Order,
@@ -22,22 +22,10 @@ export const triggerConfig: SkillTriggerConfig = {
 };
 
 async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: number) {
-	const [cateringConfig, { data: franchise }] = await Promise.all([
+	const [cateringConfig, { franchise, branding }] = await Promise.all([
 		getFranchiseFeatureConfig(franchiseId, "catering"),
-		supabase
-			.from("franchises")
-			.select("franchise_id, name, design_id")
-			.eq("franchise_id", franchiseId)
-			.single(),
+		fetchFranchiseBranding(franchiseId, supabase),
 	]);
-
-	const { data: branding } = franchise?.design_id
-		? await supabase
-				.from("franchise_branding")
-				.select("primary")
-				.eq("design_id", franchise.design_id)
-				.maybeSingle()
-		: { data: null };
 
 	// The weekly brief spans every location, so it only goes to franchise-wide
 	// recipients (no per-location filter). Location-scoped recipients are handled
@@ -46,11 +34,7 @@ async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: numb
 		.filter((r) => r.location_id == null)
 		.map((r) => r.email);
 
-	return {
-		recipientEmails,
-		franchise,
-		primaryColor: (branding?.primary as string | null) ?? "#000000",
-	};
+	return { recipientEmails, franchise, primaryColor: branding.primary };
 }
 
 export async function onTrigger(

@@ -25,7 +25,7 @@ const STUB_ORDER: Order = {
     { item_id: "2", name: "Chips & Salsa", quantity: 5, per_person: false, status: "active" },
   ],
 } as unknown as Order
-import { formatPrice } from "../../universal"
+import { formatPrice, orderRef } from "../../universal"
 import {
   CateringEmailLayout,
   EmailHighlightRow,
@@ -47,8 +47,8 @@ export function CustomerCateringRequestEmail({
   primaryColor,
   order,
 }: CustomerCateringRequestProps) {
-  const { customer, order_id, order_code, time_requested, delivery_address, total, items } = order
-  const orderRef = order_code ?? order_id
+  const { customer, time_requested, delivery_address, total, items } = order
+  const ref = orderRef(order)
 
   const guestCount = items
     .filter((i) => i.per_person && i.status !== "removed")
@@ -58,8 +58,8 @@ export function CustomerCateringRequestEmail({
 
   return (
     <CateringEmailLayout
-      title={`Catering Request Received — #${orderRef}`}
-      preview={`We've received your catering request — #${orderRef}`}
+      title={`Catering Request Received — #${ref}`}
+      preview={`We've received your catering request — #${ref}`}
       label="Catering Request Received"
       franchiseName={franchiseName}
       primaryColor={primaryColor}
@@ -73,7 +73,7 @@ export function CustomerCateringRequestEmail({
       />
 
       <EmailSection label="Your Request">
-        <EmailRow label="Order #" value={`#${orderRef}`} />
+        <EmailRow label="Order #" value={`#${ref}`} />
         {order.location_name ? (
           <EmailRow label="Location" value={order.location_name} />
         ) : null}

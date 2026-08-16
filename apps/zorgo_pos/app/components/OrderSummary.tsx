@@ -27,7 +27,7 @@ import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
 import { CreditCard, Check, MoreVert } from "iconoir-react-native";
 import { memo } from "react";
-import { getRemovedComponents, getTableDisplay } from "@zorgo/universal/utils/orderUtils";
+import { getRemovedComponents, getTableDisplay, orderRef } from "@zorgo/universal/utils/orderUtils";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import useTableStore from "@zorgo/universal/store/TableStore";
 
@@ -191,7 +191,7 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 					</View>
 
 					<Text className="text-white text-base md:text-xl opacity-75" numberOfLines={1}>
-						#{order.order_code ?? order.order_id}{" "}
+						#{orderRef(order)}{" "}
 						{order.type_id === 1 ? "Dine In" : "To Go"}
 						{tableDisplay ? ` · Table ${tableDisplay}` : ""}
 					</Text>

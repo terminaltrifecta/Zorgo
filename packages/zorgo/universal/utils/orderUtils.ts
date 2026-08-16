@@ -315,6 +315,11 @@ export function applyPromoToCartItems(
 	});
 }
 
+/** How an order is referred to anywhere a human reads it: the code if it has one, else the id. */
+export function orderRef(order: Pick<Order, "order_code" | "order_id">): string {
+	return order.order_code ?? String(order.order_id);
+}
+
 export function getOrderMethod(methodId: number): string {
 	switch (methodId) {
 		case 1:

@@ -32,7 +32,6 @@ export interface OrderConfirmationEmailProps {
 	discount?: number;
 	total: number;
 	orderNumber: string;
-	itemNames?: Record<number, string>;
 }
 
 export const OrderConfirmationEmail = ({
@@ -44,7 +43,6 @@ export const OrderConfirmationEmail = ({
 	total,
 	discount,
 	orderNumber,
-	itemNames,
 }: OrderConfirmationEmailProps) => {
 	const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
 	const itemDiscountTotal = order.items
@@ -102,10 +100,7 @@ export const OrderConfirmationEmail = ({
 										);
 									}, 0) || 0;
 
-								const displayName =
-									itemNames?.[item.item_id] ||
-									item.name ||
-									`Item ${item.item_id}`;
+								const displayName = item.name || `Item ${item.item_id}`;
 
 								return (
 									<Section key={index} className="m-2 border-2 border-black">

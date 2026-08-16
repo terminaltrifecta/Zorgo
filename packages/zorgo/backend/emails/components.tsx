@@ -14,6 +14,7 @@ import {
 } from "@react-email/components";
 import type { Order, OrderComponent } from "../../universal";
 import { getComponentDisplayQuantity } from "../../universal/utils/cateringUtils";
+import { orderRef } from "../../universal/utils/orderUtils";
 
 // ---------------------------------------------------------------------------
 // Layout
@@ -45,7 +46,7 @@ export function CateringEmailLayout({
 				.filter(Boolean)
 				.join(" ")
 		: null;
-	const orderRef = order ? (order.order_code ?? order.order_id) : null;
+	const ref = order ? orderRef(order) : null;
 
 	return (
 		<Html lang="en">
@@ -66,7 +67,7 @@ export function CateringEmailLayout({
 							<Text className="m-0 mt-2 text-2xl font-bold text-white">
 								{franchiseName}
 							</Text>
-							{customerName && orderRef != null && (
+							{customerName && ref != null && (
 								<table
 									width="100%"
 									cellPadding={0}
@@ -81,7 +82,7 @@ export function CateringEmailLayout({
 											</td>
 											<td align="right">
 												<span className="inline-block text-xs font-semibold tracking-wide text-white bg-white/20 px-3 py-1 rounded-full">
-													#{orderRef}
+													#{ref}
 												</span>
 											</td>
 										</tr>

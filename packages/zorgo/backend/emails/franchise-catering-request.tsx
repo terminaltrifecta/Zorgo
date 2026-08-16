@@ -26,7 +26,7 @@ const STUB_ORDER: Order = {
   ],
 } as unknown as Order
 
-import { getOrderComponentBreakdown, formatPrice, formatPhone } from "../../universal"
+import { getOrderComponentBreakdown, formatPrice, formatPhone, orderRef } from "../../universal"
 import {
   CateringEmailLayout,
   EmailComponentBreakdown,
@@ -53,7 +53,7 @@ export function FranchiseCateringRequestEmail({
   confirmUrl,
   order,
 }: FranchiseCateringRequestProps) {
-  const { customer, order_id, time_requested, delivery_address, subtotal, tax, total, tip, discount } = order
+  const { customer, time_requested, delivery_address, subtotal, tax, total, tip, discount } = order
   const components = getOrderComponentBreakdown(order)
 
   const guestCount = order.items
@@ -76,7 +76,7 @@ export function FranchiseCateringRequestEmail({
 
   return (
     <CateringEmailLayout
-      title={`New Catering Request — #${order.order_code ?? order_id}`}
+      title={`New Catering Request — #${orderRef(order)}`}
       preview={`New catering request from ${customer.first_name}${customer.last_name ? ` ${customer.last_name}` : ""}`}
       label="New Catering Request"
       franchiseName={order.location_name ?? franchiseName}

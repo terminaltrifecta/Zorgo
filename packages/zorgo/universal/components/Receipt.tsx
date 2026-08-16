@@ -17,7 +17,7 @@ import {
 	calculateItemPrice,
 	getSuccessfulCharges,
 } from "../utils/priceUtils";
-import { getOrderMethod } from "../utils/orderUtils";
+import { getOrderMethod, orderRef } from "../utils/orderUtils";
 import {
 	fontFamilyMap,
 	formatPhone,
@@ -107,7 +107,7 @@ export default function Receipt({ order, config, logo, tableDisplay }: ReceiptPr
 									? "font-black"
 									: "font-normal",
 							)}>
-							{order.order_code ?? order.order_id}
+							{orderRef(order)}
 						</span>
 					)}
 					{order.items.some((i) => i.status === "removed") && (

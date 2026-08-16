@@ -8,6 +8,7 @@ import type { OrderConfig } from "../../universal/schemas";
 import {
 	getOrderMethod,
 	getTableDisplay,
+	orderRef,
 } from "../../universal/utils/orderUtils";
 import useTableStore from "../../universal/store/TableStore";
 import {
@@ -124,7 +125,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 										: "font-normal",
 									"text-black",
 								].join(" ")}>
-								{order.order_code ?? order.order_id}
+								{orderRef(order)}
 							</Text>
 						)}
 						{order.items.some((i) => i.status === "removed") && (
