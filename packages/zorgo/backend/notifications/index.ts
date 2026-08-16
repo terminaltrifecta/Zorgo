@@ -6,5 +6,6 @@ export {
 export {
 	sendNotificationEmail,
 	sendNotificationSms,
+	escapeHtml,
 	type NotificationResult,
 } from "./transports";

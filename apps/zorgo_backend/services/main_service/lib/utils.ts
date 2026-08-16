@@ -222,16 +222,6 @@ export async function processNewOrder(
 		let isCatering = false;
 		const cateringBaseItemIds = await getCateringBaseItemIds(supabase, Number(franchise_id));
 		isCatering = isCateringOrder(order, cateringBaseItemIds);
-		console.log("is catering [from the process new order]", isCatering);
-
-
-		if (isCatering) {
-			createBackendLog("main_service").info(orderEvents.catering.requested, {
-				orderId: order.order_id,
-				franchiseId: Number(franchise_id),
-				locationId: Number(order.location_id),
-			});
-		}
 
 		const timePlaced = new Date();
 

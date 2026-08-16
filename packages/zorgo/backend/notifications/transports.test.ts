@@ -5,7 +5,23 @@ import type { Recipient } from "./recipients";
 const sendSms = vi.hoisted(() => vi.fn());
 vi.mock("../messaging/sms", () => ({ sendSms }));
 
-const { sendNotificationEmail, sendNotificationSms } = await import("./transports");
+const { sendNotificationEmail, sendNotificationSms, escapeHtml } = await import("./transports");
+
+describe("escapeHtml", () => {
+	it("neutralizes a tenant-name link injection", () => {
+		expect(escapeHtml(`</strong><a href="https://evil.com">Accept</a><strong>`)).toBe(
+			"&#60;/strong&#62;&#60;a href=&#34;https://evil.com&#34;&#62;Accept&#60;/a&#62;&#60;strong&#62;",
+		);
+	});
+
+	it("escapes the ampersand so an entity cannot be smuggled through", () => {
+		expect(escapeHtml("Ben &amp;lt; Jerry's")).toBe("Ben &#38;amp;lt; Jerry&#39;s");
+	});
+
+	it("leaves ordinary names untouched", () => {
+		expect(escapeHtml("Amigos Street Tacos — Downtown")).toBe("Amigos Street Tacos — Downtown");
+	});
+});
 
 const recipients: Recipient[] = [
 	{ userId: "u1", email: "a@shop.com", phone: "+15550000001", channels: ["email", "sms"] },

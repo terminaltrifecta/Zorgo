@@ -6,6 +6,7 @@ import {
 	FranchiseCateringRequestEmail,
 	OPT_OUT_FOOTER,
 	OrderConfirmationEmail,
+	escapeHtml,
 	generateCateringOrderPdf,
 	sendNotificationEmail,
 	sendNotificationSms,
@@ -202,7 +203,7 @@ async function cateringConfirmed(
 			recipients,
 			subject: `[${order.location_name}] — ${franchiseName} Catering Order Confirmed — #${code}`,
 			// ponytail: one sentence, no react-email template. Build one when it needs more.
-			html: `<p>Catering order <strong>#${code}</strong> at ${where} is confirmed and the card on file has been charged.</p>`,
+			html: `<p>Catering order <strong>#${escapeHtml(code)}</strong> at ${escapeHtml(where)} is confirmed and the card on file has been charged.</p>`,
 			resend,
 		}),
 		sendNotificationSms({

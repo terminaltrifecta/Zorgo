@@ -11,6 +11,7 @@ import {
 	type InviteGrant,
 	type PortalRole,
 } from "@zorgo/universal";
+import { escapeHtml } from "@zorgo/backend";
 import { supabase, resend } from "../../lib/clients";
 import type { AppEnv } from "../middleware/auth";
 
@@ -289,7 +290,7 @@ function emailShell(body: string): string {
 function inviteEmailHtml(actionLink: string, label: string): string {
 	return emailShell(`
     <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#ffffff;">You've been invited</h1>
-    <p style="margin:0 0 28px;font-size:14px;color:rgba(255,255,255,0.5);line-height:1.5;">You've been granted <strong style="color:rgba(255,255,255,0.8);">${label}</strong>. Accept below to set up your account.</p>
+    <p style="margin:0 0 28px;font-size:14px;color:rgba(255,255,255,0.5);line-height:1.5;">You've been granted <strong style="color:rgba(255,255,255,0.8);">${escapeHtml(label)}</strong>. Accept below to set up your account.</p>
     <a href="${actionLink}" style="display:inline-block;padding:12px 28px;background:#ffffff;color:#000000;font-size:14px;font-weight:700;border-radius:8px;text-decoration:none;">Accept invite</a>
   `);
 }
@@ -297,7 +298,7 @@ function inviteEmailHtml(actionLink: string, label: string): string {
 function accessGrantedEmailHtml(appUrl: string, label: string): string {
 	return emailShell(`
     <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#ffffff;">Access granted</h1>
-    <p style="margin:0 0 28px;font-size:14px;color:rgba(255,255,255,0.5);line-height:1.5;">You've been granted <strong style="color:rgba(255,255,255,0.8);">${label}</strong>. Sign in to get started.</p>
+    <p style="margin:0 0 28px;font-size:14px;color:rgba(255,255,255,0.5);line-height:1.5;">You've been granted <strong style="color:rgba(255,255,255,0.8);">${escapeHtml(label)}</strong>. Sign in to get started.</p>
     <a href="${appUrl}" style="display:inline-block;padding:12px 28px;background:#ffffff;color:#000000;font-size:14px;font-weight:700;border-radius:8px;text-decoration:none;">Open Zorgo</a>
   `);
 }

@@ -4,6 +4,14 @@ import type { Recipient } from "./recipients";
 
 const DEFAULT_FROM = "confirmation@zorgotech.com";
 
+/**
+ * For interpolating tenant-controlled text (franchise/location names) into a hand-rolled
+ * html string. react-email templates escape their own props — this is for the ones that
+ * are still template literals.
+ */
+export const escapeHtml = (s: string): string =>
+	s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 /** `sent` is the destinations delivered to; `errors` is what the caller raises an alert on. */
 export interface NotificationResult {
 	sent: string[];

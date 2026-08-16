@@ -20,12 +20,13 @@ vi.mock("@zorgo/backend", () => ({
 	FranchiseCateringRequestEmail: () => null,
 	OrderConfirmationEmail: () => null,
 	generateCateringOrderPdf: async () => Buffer.from("pdf"),
+	escapeHtml: (s: string) => s.replace(/[&<>"']/g, (c: string) => `&#${c.charCodeAt(0)};`),
 	subscribersForLocation: async (locationId: number, franchiseId: number) => {
 		h.subscribersCalls.push([locationId, franchiseId]);
 		return h.subscribers;
 	},
 	sendNotificationEmail: async (p: any) => {
-		h.emails.push({ recipients: p.recipients, subject: p.subject, attachments: p.attachments });
+		h.emails.push({ recipients: p.recipients, subject: p.subject, attachments: p.attachments, html: p.html });
 		return h.emailResult;
 	},
 	sendNotificationSms: async (p: any) => {
@@ -191,6 +192,15 @@ describe("order.catering.confirmed", () => {
 				payload: { orderId: 42, recipient: "sam@example.com" },
 			},
 		]);
+	});
+
+	// The staff half is a template literal, not react-email, so location_name is the one
+	// tenant-controlled string that reaches raw html.
+	it("escapes a location name that carries markup", async () => {
+		h.order = makeOrder({ location_name: `Downtown</strong><a href="https://evil.com">x</a>` });
+		await onTrigger(context("order.catering.confirmed"));
+		expect(h.emails[0].html).not.toContain("<a href");
+		expect(h.emails[0].html).toContain("&#60;a href=");
 	});
 
 	it("does not log a confirmation email that failed to send", async () => {

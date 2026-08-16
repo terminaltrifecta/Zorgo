@@ -60,6 +60,7 @@ export {
 	subscribersForLocation,
 	sendNotificationEmail,
 	sendNotificationSms,
+	escapeHtml,
 	type Recipient,
 	type NotificationChannel,
 	type NotificationResult,
