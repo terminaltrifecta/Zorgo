@@ -14,14 +14,14 @@ create index if not exists base_item_images_item_sort_idx
 
 alter table public.base_item_images enable row level security;
 
+-- Read is public: menu images are served on the ordering sites, which fetch as
+-- anon. Writes carry no policy at all — every writer is service role
+-- (background_workers/lib/baseItemImage.ts, main_service/routes/item-image.ts),
+-- which bypasses RLS. Granting them to `authenticated` would reach further than
+-- any writer needs: device, site and dashboard tokens all carry that role, so
+-- `using (true)` would let any POS rewrite any franchise's images.
 create policy "select base item images for auth users" on public.base_item_images
   for select to anon, authenticated using (true);
-create policy "insert base item images for auth users" on public.base_item_images
-  for insert to authenticated with check (true);
-create policy "update base item images for auth users" on public.base_item_images
-  for update to authenticated using (true) with check (true);
-create policy "delete base item images for auth users" on public.base_item_images
-  for delete to authenticated using (true);
 
 insert into public.base_item_images (base_item_id, alias, raw_path, processed_path, sort_index)
 select
