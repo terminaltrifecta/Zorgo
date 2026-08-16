@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { RecommendationRequest } from "@zorgo/universal/interfaces";
 import { supabase } from "../../lib/clients";
+import { authorizeLocation } from "../../lib/locations";
 import {
 	getRecommendations,
 	processRecommendations,
@@ -35,24 +36,7 @@ app.post("/", async (c) => {
 
 	if (!auth) return c.json({ error: "Authentication context missing" }, 401);
 
-	const hasDirectLocationAccess = auth.locationIds?.includes(locationId) ?? false;
-	let hasFranchiseAccess = false;
-
-	if (!hasDirectLocationAccess && auth.franchiseIds?.length) {
-		const { data: locationRow, error: locationError } = await supabase
-			.from("locations")
-			.select("franchise_id")
-			.eq("location_id", locationId)
-			.maybeSingle();
-
-		if (locationError) throw new Error(`Failed to resolve franchise access: ${locationError.message}`);
-
-		hasFranchiseAccess =
-			typeof locationRow?.franchise_id === "number" &&
-			auth.franchiseIds.includes(locationRow.franchise_id);
-	}
-
-	if (!hasDirectLocationAccess && !hasFranchiseAccess) {
+	if (!(await authorizeLocation(auth, locationId))) {
 		return c.json({ error: "Requested location is not accessible for this credential" }, 403);
 	}
 

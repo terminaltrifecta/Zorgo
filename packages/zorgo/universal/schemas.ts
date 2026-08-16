@@ -221,8 +221,8 @@ export type OnboardingRequest = z.infer<typeof OnboardingRequestSchema>;
 // Metrics and backend
 // =================================================================
 export * from "./metricSchemas";
-export * from "./diagnosticSchemas";
 export * from "./schemas/deviceSettingsSchemas";
+export * from "./schemas/userSettingsSchema";
 
 // ===== TABLE LAYOUT =====
 

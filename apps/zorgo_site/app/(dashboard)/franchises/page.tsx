@@ -18,9 +18,17 @@ export default function FranchisesPage() {
 
     const [searchQuery, setSearchQuery] = useState("");
 
+    // One franchise is not a choice to make — enter it and move on. This screen
+    // only earns its place when there are several to pick between.
     useEffect(() => {
+        const [only, ...rest] = franchises;
+        if (only && rest.length === 0) {
+            enterFranchise(only.franchise_id);
+            router.replace("/locations");
+            return;
+        }
         exitToAccount();
-    }, [exitToAccount]);
+    }, [franchises, enterFranchise, exitToAccount, router]);
 
     const filteredFranchises = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();

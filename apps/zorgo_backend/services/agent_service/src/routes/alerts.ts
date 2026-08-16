@@ -1,11 +1,21 @@
-import { Router } from "express";
-import { AlertResponsePathSchema } from "@zorgo/universal";
+import { Router, type Request } from "express";
+import { AlertResponsePathSchema, authorize } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
+import { requireAccessExpress } from "@zorgo/backend/gatewayAuth";
 import { skills } from "../engine/registry";
 import { executeAction } from "../engine/actionExecutor";
 
 const router = Router();
+
+// Alerts carry a franchise; reading or acting on one requires belonging to it.
+// respond/dismiss call authorize directly rather than mounting the guard: their
+// franchise comes from the alert row they already fetch, so the middleware form
+// would fetch it a second time.
+const franchiseFromQuery = (req: Request) => {
+	const franchiseId = Number(req.query.franchiseId);
+	return Number.isInteger(franchiseId) ? franchiseId : null;
+};
 
 router.get("/registry", (req, res) => {
 	const registry = Array.from(skills.values()).map((skill) => ({
@@ -17,13 +27,8 @@ router.get("/registry", (req, res) => {
 	res.json(registry);
 });
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", requireAccessExpress({ franchiseOf: franchiseFromQuery }), async (req, res) => {
 	const franchiseId = Number(req.query.franchiseId);
-
-	if (!franchiseId || isNaN(franchiseId)) {
-		res.status(400).json({ error: "franchiseId query param is required" });
-		return;
-	}
 
 	const locationId = req.query.locationId
 		? Number(req.query.locationId)
@@ -77,6 +82,11 @@ router.post("/:id/respond", async (req, res) => {
 
 	if (fetchError || !alert) {
 		res.status(404).json({ error: "Alert not found" });
+		return;
+	}
+
+	if (!authorize(req.auth, { franchiseId: alert.franchise_id })) {
+		res.status(403).json({ error: "Forbidden" });
 		return;
 	}
 
@@ -160,6 +170,11 @@ router.post("/:id/dismiss", async (req, res) => {
 
 	if (fetchError || !alert) {
 		res.status(404).json({ error: "Alert not found" });
+		return;
+	}
+
+	if (!authorize(req.auth, { franchiseId: alert.franchise_id })) {
+		res.status(403).json({ error: "Forbidden" });
 		return;
 	}
 

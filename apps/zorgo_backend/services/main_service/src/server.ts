@@ -3,11 +3,11 @@ import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-import pino from "pino";
 import { z, ZodError } from "zod";
 import { startBoss } from "@zorgo/backend/messaging";
 import { createIntegrationQueues } from "@zorgo/backend/integrations/outbound";
 import { createBackendLog, api } from "@zorgo/backend/log";
+import { log } from "../lib/logger";
 import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
 import { devMiddleware } from "./middleware/dev";
 import { healthApp } from "./health";
@@ -24,19 +24,17 @@ const env = z.object({
 	NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
 }).parse(process.env);
 
-// Pattern 2: pino logger — exported for use in route files
-export const log = pino({
-	level: process.env.LOG_LEVEL ?? "info",
-	...(env.NODE_ENV === "development" && { transport: { target: "pino-pretty" } }),
-});
+// Pattern 2: pino logger — re-exported here for use in route files
+export { log };
 
 // Named `event` (not `log`) because `log` is taken by the pino instance above.
 // All structured event-catalog logging goes through this.
 export const event = createBackendLog("main_service", log);
 
-startBoss()
-	.then(() => createIntegrationQueues())
-	.catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"));
+// Awaited before serve() below, not fire-and-forget: pg-boss's send() has no started-guard
+// — it calls straight into the manager, whose connection pool is opened by start() — so a
+// request landing in the boot window loses its AGENT_EVENTS job to the catch in emit().
+const booted = startBoss().then(() => createIntegrationQueues());
 
 // Import route handlers after env validation
 import connectionTokenRoute from "./routes/connection-token";
@@ -67,7 +65,6 @@ import { deviceRoutes, managementRoutes } from "./routes/device-auth";
 import eventsRoute from "./routes/events";
 import devicesRoute from "./routes/devices";
 import deviceHealthRoute from "./routes/device-health";
-import diagnosticsRoute from "./routes/diagnostics";
 import ordersRoute from "./routes/orders";
 import posPaymentFailuresRoute from "./routes/pos-payment-failures";
 import customersRoute from "./routes/customers";
@@ -75,9 +72,8 @@ import distanceMatrixRoute from "./routes/distance-matrix";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
 import cateringRoute from "./routes/catering";
 import franchiseInfoRoute from "./routes/franchise-info";
-import menuRoute from "./routes/menu";
 import salesRoute from "./routes/sales";
-import portalRoute from "./routes/portal";
+import invitesRoute from "./routes/invites";
 
 const app = new Hono<AppEnv>();
 
@@ -89,7 +85,6 @@ app.use(logger());
 app.route("/", healthApp);
 app.route("/webhook", webhookRoute);
 app.route("/stripe-config", stripeConfigRoute);
-app.route("/metrics", metricsRoute);
 app.route("/s", resolveSlugRoute);
 app.route("/catering", cateringRoute);
 app.route("/contact", contactRoute);
@@ -102,6 +97,7 @@ app.route("/integrations", integrationsPublic);
 app.use(createAuthMiddleware(env.GATEWAY_SECRET));
 
 // Protected routes
+app.route("/metrics", metricsRoute);
 app.route("/events", eventsRoute);
 app.route("/devices", devicesRoute);
 app.route("/device-health", deviceHealthRoute);
@@ -122,13 +118,11 @@ app.route("/simultaneous-suggestions-and-component-edits", simultaneousRecommend
 app.route("/item-image", itemImageRoute);
 app.route("/pos-payment-failures", posPaymentFailuresRoute);
 app.route("/customers", customersRoute);
-app.route("/diagnostics", diagnosticsRoute);
 app.route("/distance-matrix", distanceMatrixRoute);
 app.route("/get-monthly-report", getMonthlyReportRoute);
 app.route("/franchise-info", franchiseInfoRoute);
-app.route("/menu", menuRoute);
 app.route("/sales", salesRoute);
-app.route("/portal", portalRoute);
+app.route("/invites", invitesRoute);
 app.route("/integrations", integrations);
 
 // Dev-only routes
@@ -163,6 +157,12 @@ app.onError((err, c) => {
 	);
 });
 
-serve({ fetch: app.fetch, port: env.PORT, hostname: "::" }, () => {
-	log.info(`main-service running on port ${env.PORT}`);
-});
+// A failed boss still serves — health checks and every non-emitting route stay useful, and
+// the failure is loud in the log rather than silent per-request.
+booted
+	.catch((err) => log.error(err, "[BOOT] Failed to start pg-boss"))
+	.then(() =>
+		serve({ fetch: app.fetch, port: env.PORT, hostname: "::" }, () => {
+			log.info(`main-service running on port ${env.PORT}`);
+		}),
+	);

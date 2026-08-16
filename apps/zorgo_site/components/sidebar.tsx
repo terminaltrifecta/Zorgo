@@ -20,6 +20,7 @@ import {
     Box,
     ClipboardList,
     Plug,
+    User,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -32,19 +33,13 @@ import {
     navigateWithLoading,
     useRouteLoadingStore,
 } from "@/stores/RouteLoadingStore";
-import { useCan } from "@/hooks/use-can";
+import { authorize } from "@zorgo/universal/capabilities";
 import { pageCapability } from "@/utils/access";
+import { openManageUserModal } from "@/components/ModalMounter";
 
 interface SidebarProps {
     children: React.ReactNode;
 }
-
-export const DASHBOARD_ROUTES = [
-    "/locations",
-    "/franchises",
-    "/sales",
-    "/configure-location",
-];
 
 export const menuItems = [
     {
@@ -117,6 +112,11 @@ export const menuItems = [
         icon: Receipt,
         route: "/receipts",
     },
+    {
+        title: "Users",
+        icon: User,
+        route: "/users",
+    }
 ];
 
 export default function Sidebar({ children }: SidebarProps) {
@@ -130,12 +130,14 @@ export default function Sidebar({ children }: SidebarProps) {
     const setRouteLoading = useRouteLoadingStore((s) => s.setRouteLoading);
     const router = useRouter();
     const pathname = usePathname();
-    const userEmail = AuthStore((s) => s.user?.email);
+    const user = AuthStore((s) => s.user);
+    const userEmail = user?.email;
     const franchises = LocationStore((state) => state.franchises);
+    const locations = LocationStore((state) => state.locations);
     const franchiseId = LocationStore((state) => state.franchiseId);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const navScope = LocationStore((state) => state.navScope);
-    const canAccess = useCan();
+    const access = AuthStore((state) => state.access);
     const exitToFranchise = LocationStore((state) => state.exitToFranchise);
     const exitToAccount = LocationStore((state) => state.exitToAccount);
     const visibleMenuItems = menuItems.filter(
@@ -206,8 +208,8 @@ export default function Sidebar({ children }: SidebarProps) {
         navScope === "account"
             ? "Account"
             : navScope === "location"
-              ? "Location"
-              : "Franchise";
+                ? "Location"
+                : "Franchise";
     const sidebarOrganization: Record<SidebarLevel, string[]> = {
         Account: ["Franchises", "Sales"],
         Franchise: [
@@ -225,10 +227,12 @@ export default function Sidebar({ children }: SidebarProps) {
             "Skills",
             "|",
             "Receipts",
+            "Users",
         ],
         Location: [
             "Configure Location",
             "Performance",
+            "Orders",
             "|",
             "Ingredient Inventory",
             "Batch Prep",
@@ -241,14 +245,26 @@ export default function Sidebar({ children }: SidebarProps) {
         return menuItems.find((item) => item.title === menuItem);
     };
 
+    // A selector screen with one option to select isn't a choice — those pages
+    // forward straight through, so a tab pointing at them leads nowhere.
+    const hiddenSelectors = new Set([
+        ...(franchises.length > 1 ? [] : ["Franchises"]),
+        ...(locations.filter(
+            (l) => l.franchise_id === franchiseId && l.location_id !== 0,
+        ).length > 1
+            ? []
+            : ["Locations"]),
+    ]);
+
     // Only show tabs the user can actually open — middleware would bounce them
     // off the rest anyway. Separators left stranded by the filter are dropped
     // so a hidden section doesn't leave a double divider behind.
     const visibleEntries = sidebarOrganization[sidebarLevel]
         .filter((title) => {
             if (title === "|") return true;
+            if (hiddenSelectors.has(title)) return false;
             const capability = pageCapability(getMenuItem(title)?.route ?? "");
-            return !capability || canAccess(capability);
+            return !capability || authorize(access, { capability });
         })
         .reduce<string[]>((kept, title) => {
             if (title !== "|" || (kept.length > 0 && kept.at(-1) !== "|"))
@@ -265,7 +281,7 @@ export default function Sidebar({ children }: SidebarProps) {
         goBackText =
             franchiseId != null
                 ? (franchises?.find((f) => f.franchise_id === franchiseId)
-                      ?.name ?? "Franchise")
+                    ?.name ?? "Franchise")
                 : "Franchise";
     } else {
         goBackText = "Zorgo";
@@ -276,22 +292,51 @@ export default function Sidebar({ children }: SidebarProps) {
         goBackText = goBackText.slice(0, 22) + "...";
     }
 
+    // Skip past any level whose selector is hidden — that screen would forward
+    // straight back here. Null when every level above is skipped, i.e. there is
+    // nowhere left to go up to.
+    const backTo =
+        sidebarLevel === "Account"
+            ? "/"
+            : sidebarLevel === "Location" && !hiddenSelectors.has("Locations")
+                ? "/locations"
+                : hiddenSelectors.has("Franchises")
+                    ? null
+                    : "/franchises";
+
     const goBack = () => {
-        if (sidebarLevel === "Location") {
-            exitToFranchise();
-            navigateWithLoading(router, "/locations");
-        } else if (sidebarLevel === "Franchise") {
-            exitToAccount();
-            navigateWithLoading(router, "/franchises");
-        } else {
-            navigateWithLoading(router, "/");
-        }
+        if (!backTo) return;
+        if (backTo === "/locations") exitToFranchise();
+        else if (backTo === "/franchises") exitToAccount();
+        navigateWithLoading(router, backTo);
+    };
+
+    const grant = franchiseId == null ? undefined : access.franchises?.[franchiseId];
+
+    // The same modal a user row opens. It reads the session itself and shows the profile
+    // face for the caller, so this only has to say who is being opened.
+    const openProfile = () => {
+        if (!user) return;
+        openManageUserModal({
+            user: {
+                user_id: user.id,
+                email: user.email ?? null,
+                name: user.user_metadata?.full_name ?? null,
+                avatar_url: user.user_metadata?.avatar_url ?? null,
+                invited_at: null,
+                email_confirmed_at: user.email_confirmed_at ?? null,
+                role: grant?.role ?? null,
+                portal_role: access.portalRole ?? null,
+                location_ids: grant?.locationIds ?? null,
+                overrides: grant?.overrides ?? null,
+            },
+        });
     };
 
     // content of the menu, same for desktop and mobile
     const menuContent = (
         <>
-            {sidebarLevel === "Account" ? (
+            {sidebarLevel === "Account" || !backTo ? (
                 <Button
                     onClick={() => router.push("/")}
                     className="flex justify-center items-center gap-3 my-5 mb-8 opacity-75"
@@ -366,6 +411,37 @@ export default function Sidebar({ children }: SidebarProps) {
                     );
                 })}
             </div>
+
+            {user && (
+                <button
+                    onClick={() => {
+                        setMobileExpanded(false);
+                        openProfile();
+                    }}
+                    className="mt-2 flex items-center gap-3 rounded-sm p-2 px-3 text-left opacity-50 transition-all duration-200 hover:bg-white/5 hover:opacity-100"
+                >
+                    {user.user_metadata?.avatar_url ? (
+                        <img
+                            src={user.user_metadata.avatar_url}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="size-6 shrink-0 rounded-full"
+                        />
+                    ) : (
+                        <User size={24} aria-hidden="true" />
+                    )}
+                    <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm">
+                            {user.user_metadata?.full_name ?? userEmail}
+                        </span>
+                        {grant?.role && (
+                            <span className="truncate text-xs capitalize opacity-60">
+                                {grant.role}
+                            </span>
+                        )}
+                    </span>
+                </button>
+            )}
         </>
     );
 

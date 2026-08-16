@@ -3,19 +3,13 @@
 import { useEffect, useState } from "react";
 import { Settings } from "iconoir-react";
 import { apiFetch } from "@zorgo/universal/utils/api";
+import { PORTAL_ROLES, type UserGrant } from "@zorgo/universal/capabilities";
+import { UserList } from "@zorgo/universal/components";
 import { Page } from "@/components/Page";
 import { PageHeader } from "@/components/PageHeader";
 
-type PortalUser = {
-    user_id: string;
-    portal_role: string;
-    email: string | null;
-    name: string | null;
-    avatar_url: string | null;
-};
-
 export default function SettingsPage() {
-    const [users, setUsers] = useState<PortalUser[]>([]);
+    const [users, setUsers] = useState<UserGrant[]>([]);
     const [loadingUsers, setLoadingUsers] = useState(true);
     const [email, setEmail] = useState("");
     const [role, setRole] = useState<"admin" | "rep">("rep");
@@ -25,8 +19,8 @@ export default function SettingsPage() {
     async function loadUsers() {
         setLoadingUsers(true);
         try {
-            const res = await apiFetch("/portal/users");
-            const data = await res.json() as PortalUser[];
+            const res = await apiFetch("/invites");
+            const data = await res.json() as UserGrant[];
             setUsers(data ?? []);
         } finally {
             setLoadingUsers(false);
@@ -40,9 +34,13 @@ export default function SettingsPage() {
         setSubmitting(true);
         setFeedback(null);
         try {
-            const res = await apiFetch("/portal/invite", {
+            const res = await apiFetch("/invites", {
                 method: "POST",
-                body: JSON.stringify({ email, role, portalUrl: window.location.origin }),
+                body: JSON.stringify({
+                    email,
+                    appUrl: window.location.origin,
+                    grant: { portal_role: role },
+                }),
             });
             const json = await res.json() as { ok?: boolean; error?: string };
             if (!res.ok) {
@@ -117,45 +115,13 @@ export default function SettingsPage() {
             {/* Users table */}
             <section className="flex flex-col gap-4">
                 <h2 className="text-base font-semibold text-white">Portal users</h2>
-                <div className="rounded-2xl border border-white/10 bg-lighterBg overflow-hidden">
-                    {loadingUsers && <p className="p-6 text-sm text-white/40">Loading…</p>}
-                    {!loadingUsers && users.length === 0 && (
-                        <p className="p-6 text-sm text-white/40">No portal users yet.</p>
-                    )}
-                    {!loadingUsers && users.length > 0 && (
-                        <ul className="divide-y divide-white/5">
-                            {users.map((u) => (
-                                <li key={u.user_id} className="flex items-center justify-between gap-4 px-5 py-3">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        {u.avatar_url ? (
-                                            <img src={u.avatar_url} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full flex-shrink-0" />
-                                        ) : (
-                                            <div className="h-7 w-7 rounded-full bg-white/10 flex-shrink-0" />
-                                        )}
-                                        <div className="flex flex-col min-w-0">
-                                            {u.name && <span className="text-sm text-white truncate">{u.name}</span>}
-                                            <span className="text-xs text-white/50 truncate">{u.email ?? u.user_id}</span>
-                                        </div>
-                                    </div>
-                                    <RoleBadge role={u.portal_role} />
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
+                <UserList
+                    users={users}
+                    loading={loadingUsers}
+                    empty="No portal users yet."
+                    roles={PORTAL_ROLES}
+                />
             </section>
         </Page>
-    );
-}
-
-function RoleBadge({ role }: { role: string }) {
-    const styles =
-        role === "admin"
-            ? "bg-purple-500/15 text-purple-300"
-            : "bg-white/10 text-white/60";
-    return (
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${styles}`}>
-            {role}
-        </span>
     );
 }

@@ -7,8 +7,8 @@ import { walkForward } from "../inventory/math/vector";
 import { getComfortableLevelsForLocation, getStockStatus, type ComfortableLevel } from "../inventory/comfortableLevel";
 import { computeConfidenceForLocation } from "../inventory/confidence";
 import { maybeCorrectGPU } from "../inventory/gpuCorrection";
-import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
-import { log } from "../server";
+import { inventory } from "@zorgo/backend/log";
+import { log, event as backendEvent } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -162,7 +162,7 @@ app.post("/transaction", async (c) => {
 			maybeCorrectGPU({ correctionId: insertedTx.id, locationId, referenceType, referenceId, correctionStock: finalStock, correctionDisplayUnit: displayUnit || null, correctionCreatedAt: insertedTx.created_at });
 		}
 
-		notifyZorgoEvent("inventory.stock_changed", Number(franchiseId), { location_id: Number(locationId) }, Number(locationId));
+		backendEvent.info(inventory.stock_changed, { franchiseId: Number(franchiseId), locationId: Number(locationId) });
 		return c.json({ currentStock: finalStock });
 	}
 
@@ -403,7 +403,7 @@ app.post("/components/notify-added", async (c) => {
 	}
 	const { count } = await supabase.from("component_ingredients").select("component_id", { count: "exact", head: true }).eq("component_id", Number(componentId));
 	if ((count ?? 0) > 0) return c.json({ success: true, skipped: "prepped" });
-	notifyZorgoEvent("inventory.component_added", Number(franchiseId), { location_component_id: Number(locationComponentId), component_name: String(componentName), location_id: Number(locationId) }, Number(locationId));
+	backendEvent.info(inventory.component_added, { franchiseId: Number(franchiseId), locationId: Number(locationId), locationComponentId: Number(locationComponentId), componentName: String(componentName) });
 	return c.json({ success: true });
 });
 
@@ -412,7 +412,7 @@ app.post("/ingredients/notify-added", async (c) => {
 	if (!locationIngredientId || !ingredientName || !locationId || !franchiseId) {
 		return c.json({ error: "locationIngredientId, ingredientName, locationId, franchiseId required" }, 400);
 	}
-	notifyZorgoEvent("inventory.ingredient_added", Number(franchiseId), { location_ingredient_id: Number(locationIngredientId), ingredient_name: String(ingredientName), location_id: Number(locationId) }, Number(locationId));
+	backendEvent.info(inventory.ingredient_added, { franchiseId: Number(franchiseId), locationId: Number(locationId), locationIngredientId: Number(locationIngredientId), ingredientName: String(ingredientName) });
 	return c.json({ success: true });
 });
 

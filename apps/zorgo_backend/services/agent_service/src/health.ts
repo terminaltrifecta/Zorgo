@@ -31,6 +31,16 @@ const healthChecks: HealthCheckDef[] = [
 		critical: false,
 		check: checkEnvVars("ZORGO_INTERNAL_SERVICE_SECRET"),
 	},
+	{
+		name: "notification_keys",
+		critical: false,
+		check: checkEnvVars("RESEND_API_KEY", "ZORGO_SITE_URL"),
+	},
+	{
+		name: "twilio_keys",
+		critical: false,
+		check: checkEnvVars("TWILIO_ACCOUNT_SID", "TWILIO_MESSAGING_SERVICE_SID"),
+	},
 ];
 
 export const healthRouter = express.Router();

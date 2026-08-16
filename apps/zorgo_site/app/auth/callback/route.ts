@@ -5,14 +5,10 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
 export async function GET(request: NextRequest) {
 	const { searchParams, origin } = new URL(request.url);
 	const code = searchParams.get("code");
+	const tokenHash = searchParams.get("token_hash");
 
-	const host = (request.headers.get("host") ?? "").split(":")[0] ?? "";
-	const isDevHost = host.startsWith("dev.");
-	const landingPath = isDevHost ? "/" : "/dashboard";
-	const loginPath = isDevHost ? "/login" : "/auth/login";
-
-	if (code) {
-		const response = NextResponse.redirect(`${origin}${landingPath}`);
+	if (code || tokenHash) {
+		const response = NextResponse.redirect(`${origin}/franchises`);
 
 		const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 			cookies: {
@@ -25,9 +21,14 @@ export async function GET(request: NextRequest) {
 			},
 		});
 
-		const { error } = await supabase.auth.exchangeCodeForSession(code);
+		// Invites arrive as token_hash, not code: an admin-generated link has no PKCE
+		// verifier to exchange, and Supabase's own action_link returns the session in a
+		// URL fragment this handler can never read.
+		const { error } = tokenHash
+			? await supabase.auth.verifyOtp({ type: "invite", token_hash: tokenHash })
+			: await supabase.auth.exchangeCodeForSession(code!);
 		if (!error) return response;
 	}
 
-	return NextResponse.redirect(`${origin}${loginPath}`);
+	return NextResponse.redirect(`${origin}/auth/login`);
 }

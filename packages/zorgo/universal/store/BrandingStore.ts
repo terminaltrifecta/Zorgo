@@ -6,7 +6,6 @@ import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import useLocationStore from "./LocationStore";
 import { getStorage, isWebBrowser } from "../utils/misc";
 
-const logLevel = 2; // 1 for information, 2 for warnings, 3 for errors
 
 const BRANDING_ASSETS_BUCKET = "branding-assets";
 const LOGO_SIGNED_URL_TTL_SEC = 60 * 60;
@@ -60,25 +59,14 @@ const useBrandingStore = create<BrandingState>()(
 					.single();
 
 				if (error) {
-					logLevel <= 3 &&
-						console.error(
-							"[BRANDING STORE] Error fetching franchise branding:",
-							error
-						);
+
 					return;
 				}
 
 				if (!data) {
-					logLevel <= 3 &&
-						console.error(
-							"[BRANDING STORE] No franchise branding found for franchise:",
-							franchiseId
-						);
-					return;
+					return
 				}
 
-				logLevel <= 1 &&
-					console.log("[BRANDING STORE] Fetched franchise branding:", data);
 
 				set({ branding: parseBranding(data) });
 			},

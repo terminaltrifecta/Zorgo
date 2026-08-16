@@ -3,6 +3,23 @@ export const runtime = "experimental-edge";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
+import {
+	authorize,
+	resolveAccess,
+	type PageCapability,
+} from "@zorgo/universal/capabilities";
+
+// Portal routes don't mirror their capability names — /portal is the analytics overview
+// and /portal/devices is one of its sub-pages — so the mapping is stated, not derived.
+// Longest prefix first: the bare /portal entry would otherwise swallow every route under it.
+const PORTAL_PAGES: [string, PageCapability][] = [
+	["/portal/settings", "portal.page.settings"],
+	["/portal/sales", "portal.page.sales"],
+	["/portal/devices", "portal.page.analytics.devices"],
+	["/portal/backend", "portal.page.analytics.backend"],
+	["/portal/website", "portal.page.analytics.website"],
+	["/portal", "portal.page.analytics.overview"],
+];
 
 export default async function middleware(request: NextRequest) {
 	const { pathname } = request.nextUrl;
@@ -51,20 +68,20 @@ export default async function middleware(request: NextRequest) {
 
 	// Role-gate: check portal_role for authenticated users on portal routes
 	if (user && pathname.startsWith("/portal")) {
-		const { data: perm } = await supabase
-			.from("permissions")
-			.select("portal_role")
-			.eq("user_id", user.id)
-			.not("portal_role", "is", null)
-			.maybeSingle();
+		const access = await resolveAccess(supabase, user.id);
 
 		// No portal_role — show no-access page instead of looping back to login
-		if (!perm?.portal_role) {
+		if (!access.portalRole) {
 			return NextResponse.redirect(new URL("/no-access", request.url));
 		}
 
-		// Reps cannot access settings
-		if (perm.portal_role === "rep" && pathname.startsWith("/portal/settings")) {
+		// The page gate, asked with the same predicate the nav uses to decide what to
+		// render. Sales is the fallback because it is the one page every portal role
+		// holds, so the redirect always lands somewhere the caller can open.
+		const page = PORTAL_PAGES.find(
+			([route]) => pathname === route || pathname.startsWith(route + "/"),
+		);
+		if (page && !authorize(access, { capability: page[1] })) {
 			return NextResponse.redirect(new URL("/portal/sales", request.url));
 		}
 	}

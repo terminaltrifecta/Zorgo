@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import { createClient } from "@supabase/supabase-js";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
-import { reducePermissions, type PermissionRow } from "@zorgo/universal";
+import { resolveAccess } from "@zorgo/universal";
 
 function getSupabase() {
 	return createClient(
@@ -277,20 +277,20 @@ authRoutes.post("/dashboard-token", async (c) => {
 	} = await supabase.auth.getUser(bearerToken);
 	if (error || !user) return c.json({ error: "Invalid token" }, 401);
 
-	const { data: perms } = await supabase
-		.from("permissions_scoped")
-		.select("id, user_id, scope, scope_info")
-		.eq("user_id", user.id);
+	const access = await resolveAccess(supabase, user.id);
 
-	const access = reducePermissions((perms ?? []) as PermissionRow[]);
+	// A franchise entry without locationIds means full-franchise access — the
+	// token carries explicit ids, so expand it to every location under them.
+	const fullAccessFranchiseIds = Object.entries(access.franchises ?? {})
+		.filter(([, f]) => !f.locationIds?.length)
+		.map(([franchiseId]) => Number(franchiseId));
 
-	// Rows without location_ids mean full-franchise access — expand to all locations.
 	let locationIds = [...access.locationIds];
-	if (access.fullAccessFranchiseIds.length > 0) {
+	if (fullAccessFranchiseIds.length > 0) {
 		const { data: allLocations } = await supabase
 			.from("locations")
 			.select("location_id")
-			.in("franchise_id", access.fullAccessFranchiseIds);
+			.in("franchise_id", fullAccessFranchiseIds);
 
 		const expanded = (allLocations ?? []).map(
 			(l: { location_id: number }) => l.location_id,
@@ -306,11 +306,15 @@ authRoutes.post("/dashboard-token", async (c) => {
 			franchise_ids: access.franchiseIds,
 			location_ids: locationIds,
 			portal_role: access.portalRole ?? null,
-			ztech_role: access.ztechRole ?? null,
-			overrides: access.overrides ?? null,
+			// Every franchise role the user holds, each answered on its own. A token
+			// minted before this claim existed carries no roles and so resolves to no
+			// access — the holder re-mints on their next request.
+			franchises: access.franchises,
 			role: "authenticated",
 		},
-		"8h",
+		// Short-lived: bounds the window between revoking a permission and the
+		// token carrying it expiring. AuthStore.getToken() re-mints at exp − 60s.
+		"15m",
 	);
 
 	return c.json({ token });

@@ -1,9 +1,9 @@
-import { getBoss } from "@zorgo/backend/messaging";
-import { skills } from "./registry";
+import { getBoss, MessagingQueues, type AgentEventJob } from "@zorgo/backend/messaging";
+import { skills, getSkillsByEvent } from "./registry";
 import { dispatchAlert } from "./alertManager";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
-import type { SkillTriggerContext } from "./types";
+import type { SkillDefinition, SkillTriggerContext } from "./types";
 
 export type AgentTriggerJobPayload = {
 	franchiseId?: number;
@@ -58,6 +58,18 @@ async function getFranchiseConfigsForEvent(
 	return [{ franchise_id: franchiseId, config: {} }];
 }
 
+async function resolveFranchiseConfigs(
+	skill: SkillDefinition,
+	franchiseId: number | undefined,
+	invokedByType: SkillTriggerContext["invokedBy"]["type"],
+): Promise<Array<{ franchise_id: number; config: Record<string, unknown> }>> {
+	if (!franchiseId) return getEnabledFranchises(skill.skillId);
+	if (skill.alwaysOn) return [{ franchise_id: franchiseId, config: {} }];
+	return invokedByType === "event"
+		? getFranchiseConfigsForEvent(skill.skillId, franchiseId)
+		: getFranchiseConfigs(skill.skillId, franchiseId);
+}
+
 async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload): Promise<void> {
 	const skill = skills.get(skillId);
 	if (!skill) {
@@ -66,11 +78,11 @@ async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload
 	}
 
 	const invokedBy = jobData.invokedBy ?? { type: "cron" };
-	const franchiseConfigs = jobData.franchiseId
-		? invokedBy.type === "event"
-			? await getFranchiseConfigsForEvent(skillId, jobData.franchiseId)
-			: await getFranchiseConfigs(skillId, jobData.franchiseId)
-		: await getEnabledFranchises(skillId);
+	const franchiseConfigs = await resolveFranchiseConfigs(
+		skill,
+		jobData.franchiseId,
+		invokedBy.type,
+	);
 
 	if (franchiseConfigs.length === 0) {
 		console.log(
@@ -147,6 +159,34 @@ export async function registerTriggerWorkers(): Promise<void> {
 
 		console.log(`[TRIGGER_WORKER] Worker registered for queue "${queueName}"`);
 	}
+
+	// Fan-out consumer: main_service enqueues one job per event, routing happens here so the
+	// registry stays next to the skills. handleTriggerJob swallows per-skill errors, so a retry
+	// of this job only ever fires on process death.
+	await boss.work(MessagingQueues.AGENT_EVENTS, async (jobs) => {
+		for (const job of jobs) {
+			const { eventName, franchiseId, locationId, payload } = (job.data ??
+				{}) as AgentEventJob;
+			const subscribed = getSkillsByEvent(eventName);
+			if (subscribed.length === 0) continue;
+
+			console.log(
+				`[TRIGGER_WORKER] Routing "${eventName}" to ${subscribed.length} skill(s)`,
+			);
+
+			for (const skill of subscribed) {
+				await handleTriggerJob(skill.skillId, {
+					franchiseId,
+					locationId,
+					invokedBy: { type: "event", eventName, eventPayload: payload },
+				});
+			}
+		}
+	});
+
+	console.log(
+		`[TRIGGER_WORKER] Worker registered for queue "${MessagingQueues.AGENT_EVENTS}"`,
+	);
 }
 
 /** Same work as the pg-boss worker, for demos and one-off checks (no queue). */

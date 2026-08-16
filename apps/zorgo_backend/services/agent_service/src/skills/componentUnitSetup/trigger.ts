@@ -16,9 +16,9 @@ export async function onTrigger(
 
 	if (invokedBy.type === "event") {
 		const payload = invokedBy.eventPayload as {
-			location_component_id: number;
-			component_name: string;
-			location_id: number;
+			locationComponentId: number;
+			componentName: string;
+			locationId: number;
 		};
 
 		return [{
@@ -26,9 +26,9 @@ export async function onTrigger(
 			skillData: {
 				mode: "single",
 				items: [{
-					locationComponentId: payload.location_component_id,
-					componentName: payload.component_name,
-					locationId: payload.location_id,
+					locationComponentId: payload.locationComponentId,
+					componentName: payload.componentName,
+					locationId: payload.locationId,
 				}],
 			},
 		}];

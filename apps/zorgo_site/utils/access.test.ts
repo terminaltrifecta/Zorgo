@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import type { CapabilityOverrides } from "@zorgo/universal/capabilities";
 import { PAGE_ROUTES, firstAllowedPage, pageCapability } from "./access";
 
 const dashboard = path.resolve(__dirname, "../app/(dashboard)");
@@ -23,26 +24,44 @@ describe("pageCapability", () => {
 });
 
 describe("firstAllowedPage", () => {
+	const at = (role: "owner" | "staff", overrides?: CapabilityOverrides) => ({
+		franchises: { 1: { role, ...(overrides && { overrides }) } },
+		franchiseIds: [1],
+		locationIds: [],
+	});
+
 	it("sends a role to the first page it holds", () => {
-		expect(firstAllowedPage({ ztechRole: "owner" })).toBe("/franchises");
-		expect(firstAllowedPage({ ztechRole: "staff" })).toBe("/franchises");
+		expect(firstAllowedPage(at("owner"))).toBe("/franchises");
+		expect(firstAllowedPage(at("staff"))).toBe("/franchises");
 	});
 
 	it("skips pages the role lacks", () => {
 		expect(
-			firstAllowedPage({
-				ztechRole: "staff",
-				overrides: { revoke: ["ztech.page.franchises", "ztech.page.locations"] },
-			}),
+			firstAllowedPage(at("staff", { revoke: ["ztech.page.franchises", "ztech.page.locations"] })),
 		).toBe("/performance");
 	});
 
-	it("is null when the user holds no pages, so callers do not loop", () => {
-		expect(firstAllowedPage({})).toBeNull();
+	// The landing page is a union too, so a user who lacks a page at one franchise
+	// still lands on it if another franchise grants it — matching what the gate
+	// that sent them here will allow.
+	it("takes the page from whichever franchise grants it", () => {
 		expect(
 			firstAllowedPage({
-				ztechRole: "staff",
-				overrides: {
+				franchises: {
+					1: { role: "staff", overrides: { revoke: ["ztech.page.franchises"] } },
+					2: { role: "staff" },
+				},
+				franchiseIds: [1, 2],
+				locationIds: [],
+			}),
+		).toBe("/franchises");
+	});
+
+	it("is null when the user holds no pages, so callers do not loop", () => {
+		expect(firstAllowedPage({ franchises: {}, franchiseIds: [], locationIds: [] })).toBeNull();
+		expect(
+			firstAllowedPage(
+				at("staff", {
 					revoke: [
 						"ztech.page.franchises",
 						"ztech.page.locations",
@@ -51,8 +70,8 @@ describe("firstAllowedPage", () => {
 						"ztech.page.catering",
 						"ztech.page.receipts",
 					],
-				},
-			}),
+				}),
+			),
 		).toBeNull();
 	});
 });

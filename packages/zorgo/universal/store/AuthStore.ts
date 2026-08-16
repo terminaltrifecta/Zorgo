@@ -5,13 +5,7 @@ import { supabase } from "../utils/supabase";
 import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
 import { API_BASE_URL } from "../constants";
 import { decodeJwtPayload } from "../utils/authUtils";
-import { reducePermissions, type PermissionRow, type ResolvedAccess } from "../capabilities";
-
-const NO_ACCESS: ResolvedAccess = {
-	franchiseIds: [],
-	locationIds: [],
-	fullAccessFranchiseIds: [],
-};
+import { NO_ACCESS, resolveAccess, type Access } from "../capabilities";
 
 interface AuthState {
 	session: Session | null;
@@ -21,7 +15,7 @@ interface AuthState {
 	isInitialized: boolean;
 	franchiseStatus: FranchiseStatus;
 	/** Roles + capability overrides, resolved from the same query as franchiseStatus. */
-	access: ResolvedAccess;
+	access: Access;
 	dashboardToken: string | null;
 	setSession: (session: Session | null) => Promise<void>;
 	setLoading: (loading: boolean) => void;
@@ -51,42 +45,35 @@ const AuthStore = create<AuthState>()(
 			setFranchiseStatus: (status: FranchiseStatus) => set({ franchiseStatus: status }),
 
 			getFranchiseStatus: async (): Promise<FranchiseStatus> => {
-				const userId = get().user?.id;
-				if (!userId) {
+				const session = get().session;
+				if (!session) {
 					set({ franchiseStatus: "guest", access: NO_ACCESS });
 					return "guest";
 				}
 
 				try {
-					// 1. Check permissions — a franchise role makes the user healthy
-					const { data: rows, error: permErr } = await supabase
-						.from("permissions_scoped")
-						.select("id, user_id, scope, scope_info")
-						.eq("user_id", userId);
+					const access = await resolveAccess(supabase, session.user.id);
+					set({ access });
 
-					const access = permErr
-						? NO_ACCESS
-						: reducePermissions((rows ?? []) as PermissionRow[]);
-
-					if (access.ztechRole) {
-						set({ franchiseStatus: "healthy", access });
+					// Holding a franchise role *is* what healthy means. The requests
+					// table only describes users who don't have one yet — and portal
+					// admins never appear in it, so they are healthy by role instead.
+					if (access.franchiseIds.length > 0 || access.portalRole === "admin") {
+						set({ franchiseStatus: "healthy" });
 						return "healthy";
 					}
 
-					// 2. Check requests table
 					const { data: request, error: reqErr } = await supabase
 						.from("requests")
 						.select("status")
-						.eq("user_id", userId)
+						.eq("user_id", session.user.id)
 						.maybeSingle();
 
-					if (reqErr || !request) {
-						set({ franchiseStatus: "guest", access });
-						return "guest";
-					}
-
-					const status = FranchiseStatusSchema.parse(request.status);
-					set({ franchiseStatus: status, access });
+					const status =
+						reqErr || !request
+							? "guest"
+							: FranchiseStatusSchema.parse(request.status);
+					set({ franchiseStatus: status });
 					return status;
 				} catch (err) {
 					console.error("[AuthStore] Error determining franchise status:", err);

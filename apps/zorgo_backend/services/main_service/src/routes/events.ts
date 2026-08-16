@@ -2,9 +2,9 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { Queue } from "bullmq";
-import { SourceSchema } from "@zorgo";
+import { authorize, SourceSchema } from "@zorgo";
 import type { EventRow } from "@zorgo";
-import type { AppEnv, AuthContext } from "../middleware/auth";
+import type { AppEnv, Access } from "../middleware/auth";
 import { getPool } from "../../lib/db";
 import type { PagedResult } from "../../lib/pagination";
 import { cached } from "../../lib/cache";
@@ -20,7 +20,7 @@ export const eventsQueue = new Queue("events", {
 	},
 });
 
-function validateSource(auth: AuthContext, source: z.infer<typeof SourceSchema>): boolean {
+function validateSource(auth: Access, source: z.infer<typeof SourceSchema>): boolean {
 	// ponytail: expand when zorgo_site/developer_dashboard become distinct auth types
 	if (auth.type === "device")    return auth.platform === source;
 	if (auth.type === "site")      return source === "restaurant_site";
@@ -52,10 +52,10 @@ app.post("/", zValidator("json", IngestSchema), async (c) => {
 	if (!auth) return c.json({ error: "Unauthorized" }, 401);
 	if (!validateSource(auth, body.source)) return c.json({ error: "Source does not match auth context" }, 403);
 
-	if (body.location_id != null && !auth.locationIds.includes(body.location_id)) {
+	if (body.location_id != null && !authorize(auth, { locationId: body.location_id })) {
 		return c.json({ error: "Not authorized to write to this location" }, 403);
 	}
-	if (body.franchise_id != null && !auth.franchiseIds.includes(body.franchise_id)) {
+	if (body.franchise_id != null && !authorize(auth, { franchiseId: body.franchise_id })) {
 		return c.json({ error: "Not authorized to write to this franchise" }, 403);
 	}
 

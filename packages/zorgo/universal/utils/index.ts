@@ -84,5 +84,6 @@ export * from "./haptics";
 export * from "./customerUtils";
 export * from "./locationUtils";
 export * from "./deviceSettingsUtils";
+export * from "./userSettingsUtils";
 export { getRandomColor, titleCase } from "./misc";
 export { usePagedData } from "./usePagedData";

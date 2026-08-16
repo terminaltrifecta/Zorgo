@@ -8,7 +8,7 @@ import { Order, Charge, Platforms, ORDER_STORE_CONSTANTS } from "@zorgo/universa
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
-import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { franchiseOfLocation } from "../../lib/locations";
 import { linkAnonToCustomer } from "../../lib/utils";
 import { log, event } from "../server";
 import { order } from "@zorgo/backend/log";
@@ -85,23 +85,25 @@ app.post("/", async (c) => {
 		},
 	);
 
+	const franchiseId = franchise_id
+		? Number(franchise_id)
+		: await franchiseOfLocation(Number(orderPayload.location_id));
+
 	event.context({
-		franchise_id: franchise_id ? Number(franchise_id) : null,
+		franchise_id: franchiseId ?? null,
 		location_id: orderPayload.location_id ?? null,
 	});
-	event.info(order.placed, {
-		orderId,
-		total: processedOrder.total ?? 0,
-		itemCount: orderPayload.items.length,
-	});
 
-	if (franchise_id) {
-		notifyZorgoEvent("order.placed", Number(franchise_id), {
-			order_id: orderId,
-			location_id: orderPayload.location_id,
-			customer_id: customerId,
-			anonymous_id: anonymous_id || undefined,
+	if (franchiseId) {
+		event.info(order.placed, {
+			orderId,
+			franchiseId,
+			locationId: Number(orderPayload.location_id),
+			total: processedOrder.total ?? 0,
+			itemCount: orderPayload.items.length,
 		});
+	} else {
+		log.warn({ orderId }, "[create-order] No franchise for location; order.placed not logged");
 	}
 
 	const orderCharge: Charge = {

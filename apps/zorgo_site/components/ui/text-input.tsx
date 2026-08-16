@@ -4,6 +4,7 @@ interface TextInputProps {
     name?: string;
     placeholder?: string;
     multi?: boolean;
+    type?: "text" | "tel" | "email";
 }
 
 export default function TextInput(props: TextInputProps) {
@@ -33,7 +34,7 @@ export default function TextInput(props: TextInputProps) {
             ) : (
                 <input
                     className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
-                    type="text"
+                    type={props.type ?? "text"}
                     value={props.value}
                     onChange={handleInputChange}
                     placeholder={placeholder}

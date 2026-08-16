@@ -1,20 +1,19 @@
 import { jwtVerify } from "jose";
 import type { MiddlewareHandler } from "hono";
-import type { AuthContext, CapabilityOverrides, FranchiseRole } from "@zorgo/universal";
+import type { Access } from "@zorgo/universal";
 import { log, event } from "../logger";
 
 function getJwtSecret() {
 	return new TextEncoder().encode(process.env.SUPABASE_JWT_SECRET!);
 }
 
-async function verifyJWT(token: string): Promise<AuthContext | null> {
+async function verifyJWT(token: string): Promise<Access | null> {
 	try {
 		const { payload } = await jwtVerify(token, getJwtSecret(), {
 			issuer: "zorgo-gateway",
 		});
-		let ctx: AuthContext | null = null;
+		let ctx: Access | null = null;
 
-		console.log("[PAYLOAD]", payload);
 		if (payload.type === "site") {
 			ctx = {
 				type: "site",
@@ -36,21 +35,15 @@ async function verifyJWT(token: string): Promise<AuthContext | null> {
 				locationIds: payload.location_ids as number[],
 				userId: payload.user_id as string,
 				portalRole: (payload.portal_role as "admin" | "rep" | null) ?? null,
-				ztechRole: (payload.ztech_role as FranchiseRole | null) ?? undefined,
-				overrides: (payload.overrides as CapabilityOverrides | null) ?? undefined
+				franchises: (payload.franchises as Access["franchises"]) ?? undefined
 			};
 		}
-		logAuth(ctx, payload as Record<string, unknown>);
+		log.info({ exp: payload.exp, sub: payload.sub, ...ctx }, "[gateway:auth] decoded JWT");
 		return ctx;
 	} catch (error) {
-
-		console.error("[ERROR]", error);
+		log.warn({ err: error }, "[gateway:auth] JWT verification failed");
 		return null;
 	}
-}
-
-function logAuth(ctx: AuthContext | null, payload: Record<string, unknown>) {
-	log.info({ exp: payload.exp, sub: payload.sub, ...ctx }, "[gateway:auth] decoded JWT");
 }
 
 export const auth: MiddlewareHandler = async (c, next) => {

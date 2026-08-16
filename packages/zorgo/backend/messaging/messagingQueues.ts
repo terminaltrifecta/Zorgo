@@ -17,6 +17,7 @@ export const MessagingQueues = {
 	VECTOR_EMBEDDING_FOOD_UPDATE: "vector-embedding-food-update",
 	SCHEDULED_ORDER_TRANSITION: "scheduled-order-transition",
 	ELIGIBILITY_RESEARCH: "eligibility-research",
+	AGENT_EVENTS: "agent-events",
 } as const;
 
 export type MessagingQueueName = (typeof MessagingQueues)[keyof typeof MessagingQueues];

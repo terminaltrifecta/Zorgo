@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { authorize } from "@zorgo/universal";
+import { franchiseOfLocation } from "../../lib/locations";
 import { supabase } from "../../lib/clients";
 import { log } from "../server";
 import {
@@ -7,7 +9,7 @@ import {
 	getSettledCharges,
 	getAmountAlreadyPaid,
 } from "../../lib/utils";
-import { fetchOrder } from "../../lib/orders";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { refundChargeWithAmount, refundOrder } from "../../lib/refunds";
 import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import type { AppEnv } from "../middleware/auth";
@@ -17,17 +19,27 @@ const app = new Hono<AppEnv>();
 app.post("/", async (c) => {
 	let { orderId, chargeId, charge, amount, type } = await c.req.json();
 	const auth = c.get("auth");
-	const { locationIds, franchiseIds } = auth!;
 
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
 
+	// Run here rather than as a requireAccess guard: the franchise is only knowable
+	// from the order, and fetchOrder is the deepest select in the service — a guard
+	// that re-fetched it would double the cost of every refund. One check covers
+	// every branch below; the single-charge branch previously had none, so any
+	// authenticated caller could refund any order.
+	if (
+		!authorize(auth, {
+			capability: "orders.refund",
+			franchiseId: await franchiseOfLocation(order.location_id),
+			locationId: order.location_id,
+		})
+	) {
+		return c.json({ error: "Forbidden" }, 403);
+	}
+
 	// Overcharge refund: refund (amount_paid - amount_due) across settled card charges
 	if (type === "overcharge") {
-		if (!locationIds.includes(order.location_id)) {
-			return c.json({ error: "Unauthorized to refund this order" }, 403);
-		}
-
 		const charges = order.charges ?? [];
 		const settledCharges = getSettledCharges({ charges } as any);
 		const amountPaid = getAmountAlreadyPaid(settledCharges);
@@ -65,10 +77,6 @@ app.post("/", async (c) => {
 
 	// Full order refund
 	if (orderId && !chargeId) {
-		if (!locationIds.includes(order.location_id)) {
-			return c.json({ error: "Unauthorized to refund this order" }, 403);
-		}
-
 		try {
 			await refundOrder(orderId);
 		} catch (error: any) {

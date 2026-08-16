@@ -17,6 +17,7 @@ export {
 } from "./messagingQueues";
 
 export { getBoss, startBoss, stopBoss } from "./boss";
+export { emitAgentEvent, type AgentEventJob } from "./emitAgentEvent";
 export { cancelQueuedMessages } from "./cancelQueuedMessages";
 
 export {
@@ -44,9 +45,11 @@ export {
 export { generateSlug, createShortUrl, buildSmsText } from "./shortUrl";
 
 export {
+	sendSms,
 	sendFranchiseSms,
 	validateMessageCost,
 	type SendSmsOptions,
+	type SendFranchiseSmsOptions,
 	type SendSmsResult,
 } from "./sms";
 

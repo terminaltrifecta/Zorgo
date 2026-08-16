@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { supabase } from "../../lib/clients";
-import { fetchOrder } from "../../lib/orders";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { allocateChargeLegs, trackOrderCompleted, getChargeAmount, getRemainingBalance, getAmountAlreadyPaid, getSettledCharges, updateOrderStatus } from "../../lib/utils";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 import { log } from "../server";

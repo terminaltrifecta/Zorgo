@@ -25,6 +25,8 @@ import { OrderPreviewModal } from "@zorgo/universal/components";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
 import { ScalingBehaviorModal, type ScalingBehaviorModalProps } from "@/components/ScalingBehaviorModal";
+import { InviteUsersModal, type InviteUsersModalProps } from "@/app/(dashboard)/users/components/InviteUsersModal";
+import { ManageUserModal, type ManageUserModalProps } from "@/app/(dashboard)/users/components/ManageUserModal";
 import { ConfirmationModalProps } from "@zorgo/universal";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +61,8 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     ORDER_PREVIEW_MODAL: OrderPreviewModal,
     SKILL_CONFIG_MODAL: SkillConfigModal,
     SCALING_BEHAVIOR_MODAL: ScalingBehaviorModal,
+    INVITE_USERS_MODAL: InviteUsersModal,
+    MANAGE_USER_MODAL: ManageUserModal,
 };
 
 export function openItemModal(
@@ -189,13 +193,48 @@ export function openScalingBehaviorModal(props: ScalingBehaviorModalProps) {
     });
 }
 
+export function openInviteUsersModal(props: InviteUsersModalProps) {
+    useModalStore.getState().openModal({
+        type: "INVITE_USERS_MODAL",
+        props,
+    });
+}
+
+export function openManageUserModal(props: ManageUserModalProps) {
+    useModalStore.getState().openModal({
+        type: "MANAGE_USER_MODAL",
+        props,
+    });
+}
+
 export function ModalMounter() {
     const stack = useModalStore((state) => state.stack);
     const close = useModalStore((state) => state.close);
+    const goBack = useModalStore((state) => state.goBack);
+
+    // Backdrop clicks and Escape land here, which is the only place a modal holding
+    // unsaved edits can be asked about first — it flags itself via useUnsavedGuard.
+    const requestClose = () => {
+        const open = useModalStore.getState().stack;
+        if (open[open.length - 1]?.type === "CONFIRMATION_MODAL") return goBack();
+        if (!open.some((modal) => modal.workingData?.dirty)) return close();
+
+        useModalStore.getState().openModal({
+            type: "CONFIRMATION_MODAL",
+            // "dialog" is what tells goBack to leave the parent's workingData alone —
+            // otherwise Keep editing clears the dirty flag it just asked about.
+            displayStyle: "dialog",
+            props: {
+                header: "Discard your changes?",
+                description: "Nothing here has been saved yet.",
+                confirm: { text: "Discard", variant: "destructive", handle: close },
+                reject: { text: "Keep editing" },
+            } satisfies ConfirmationModalProps,
+        });
+    };
 
     const isOpen = stack.length > 0;
     const currentModal = stack[stack.length - 1];
-    const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
     const isSheet = currentModal?.displayStyle === "sheet";
     const isLightModal =
         currentModal?.type != null && LIGHT_MODAL_TYPES.has(currentModal.type);
@@ -207,7 +246,7 @@ export function ModalMounter() {
             <Dialog
                 as="div"
                 className="flex flex-col relative z-50"
-                onClose={close}
+                onClose={requestClose}
             >
                 <TransitionChild
                     as={Fragment}
@@ -240,9 +279,25 @@ export function ModalMounter() {
                                     : "bg-primaryBg text-white border-2 border-faintWhite",
                             )}
                         >
-                            {Component && currentModal && (
-                                <Component {...currentModal.props} />
-                            )}
+                            {/* Everything under the top modal stays mounted, just hidden:
+                                a nested modal must not throw away the in-progress edits
+                                it was opened to ask about. */}
+                            {stack.map((modal, index) => {
+                                const Component = MODAL_COMPONENTS[modal.type];
+                                if (!Component) return null;
+                                return (
+                                    <div
+                                        key={index}
+                                        className={
+                                            index === stack.length - 1
+                                                ? "contents"
+                                                : "hidden"
+                                        }
+                                    >
+                                        <Component {...modal.props} />
+                                    </div>
+                                );
+                            })}
                         </DialogPanel>
                     </TransitionChild>
                 </div>

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import {
+	authorize,
 	MetricRequestSchema,
 	MetricResponseSchema
 } from "@zorgo/universal";
@@ -24,6 +25,15 @@ app.post("/", async (c) => {
 
 	if (!FRANCHISE_OPTIONAL_METRICS.has(params.metricId) && params.franchiseId == null) {
 		return c.json({ error: "franchiseId is required for this metric" }, 400);
+	}
+
+	// Portal staff read across franchises by design, so a fleet-wide metric — one
+	// with no franchiseId to check — is portal-only. Everyone else is held to
+	// their own franchises.
+	const auth = c.get("auth");
+	const franchiseId = params.franchiseId != null ? Number(params.franchiseId) : null;
+	if (!authorize(auth, { franchiseId, portal: true })) {
+		return c.json({ error: "Forbidden" }, 403);
 	}
 
 	const handler = metricsDispatcher[params.metricId];

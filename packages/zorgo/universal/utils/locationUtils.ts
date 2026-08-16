@@ -87,20 +87,30 @@ export async function getLocationDataByUserId(userId: string, supabaseOverride?:
 
 	const { data: permissionData, error: permissionError } = await supabase
 		.from("permissions")
-		.select("franchise_id, location_id")
+		.select("franchise_id, location_ids, portal_role")
 		.eq("user_id", userId);
 
 	if (permissionError) throw permissionError;
+
+	// Portal admins hold no franchise row, so the id sets below would come back
+	// empty and hand them an empty dashboard. They reach every franchise instead.
+	if (permissionData?.some((p) => p.portal_role === "admin")) {
+		const [franchises, locations] = await Promise.all([
+			supabase.from("franchises").select("*").throwOnError(),
+			supabase.from("locations").select("*").throwOnError(),
+		]);
+		return { franchises: franchises.data, locations: locations.data };
+	}
 
 	// step 2. return all franchises and locations in set
 
 	const allFranchiseIds = new Set(permissionData?.map((p) => p.franchise_id).filter((id): id is number => id != null) ?? []);
 
 	const franchiseIdsWithFullAccess = new Set(permissionData
-		?.filter((p) => p.location_id === null && p.franchise_id !== null)
+		?.filter((p) => !p.location_ids?.length && p.franchise_id !== null)
 		.map((p) => p.franchise_id));
 
-	const locationIds = permissionData?.map((p) => p.location_id).filter((id): id is number => id != null) ?? [];
+	const locationIds = permissionData?.flatMap((p) => p.location_ids ?? []) ?? [];
 
 	const { data: franchiseData, error: franchiseError } = await supabase
 		.from("franchises")
@@ -216,49 +226,6 @@ export async function deleteLocation(
 
 	if (error) throw error;
 	return data;
-}
-
-// stuff like this should really be in the backend
-export async function grantUserPermissionToLocation({
-	targetUserId,
-	currentUserId,
-	locationId,
-	role,
-	supabaseOverride,
-}: {
-	targetUserId: string;
-	currentUserId: string;
-	locationId: number;
-	role: string;
-	supabaseOverride?: SupabaseClient;
-}) {
-	const supabase = supabaseOverride || defaultSupabase;
-
-	const { data: isOwner, error: checkError } = await supabase
-		.from("permissions")
-		.select("id")
-		.eq("user_id", currentUserId)
-		.is("location_id", null)
-		.maybeSingle();
-
-	if (checkError || !isOwner) {
-		throw new Error(
-			"Unauthorized: Only Franchise Owners can grant permissions.",
-		);
-	}
-
-
-	const { error: insertError } = await supabase
-		.from("permissions").insert({
-			user_id: targetUserId,
-			location_id: locationId,
-			role: role,
-		});
-
-	if (insertError) {
-		console.error("Error granting permission:", insertError.message);
-		throw new Error("Failed to grant permission.");
-	}
 }
 
 export async function updateFranchise(

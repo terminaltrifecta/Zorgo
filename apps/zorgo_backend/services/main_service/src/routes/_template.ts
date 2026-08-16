@@ -5,13 +5,14 @@
  * Patterns enforced here:
  *   1. Zod schemas at the top of the file — visible at a glance
  *   2. zValidator as a handler arg — bad input never reaches your code
- *   3. c.get('auth') — typed AuthContext | undefined from gateway
+ *   3. c.get('auth') — typed Access | undefined from gateway
  *   4. { data } on success, { error } on failure — consistent shape for clients
  */
 
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
+import { authorize } from "@zorgo/universal";
 import { log } from "../server";
 import type { AppEnv } from "../middleware/auth";
 
@@ -37,7 +38,7 @@ app.get("/", zValidator("query", QuerySchema), async (c) => {
 	const auth = c.get("auth");
 
 	// Auth guard: verify the caller has access to this location
-	if (!auth?.locationIds.includes(locationId)) {
+	if (!authorize(auth, { locationId })) {
 		return c.json({ error: "Not authorized for this location" }, 403);
 	}
 
@@ -53,7 +54,7 @@ app.post("/", zValidator("json", BodySchema), async (c) => {
 	const { name, locationId } = c.req.valid("json");
 	const auth = c.get("auth");
 
-	if (!auth?.locationIds.includes(locationId)) {
+	if (!authorize(auth, { locationId })) {
 		return c.json({ error: "Not authorized for this location" }, 403);
 	}
 

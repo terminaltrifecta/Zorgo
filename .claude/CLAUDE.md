@@ -104,6 +104,30 @@ The `docs/` directory is the intended home for feature-level documentation (it i
 
 We use Supabase PostgreSQL. Migrations live in `supabase/migrations/` but we apply them manually via the Supabase website. Row-level security (RLS) is enforced across most tables.
 
+## Testing (non-negotiable)
+
+**Every pipeline you build ships with a vitest file, and you run it before you say you are done.**
+Not "tests would go here", not "add tests later" — written, run, passing, with the output shown.
+Work reported as complete without a passing test run is not complete.
+
+- **Runner:** `pnpm test` (= `vitest run`) **from the repo root**. The only root `vitest.config.ts`
+  is at the root and it loads `./test/vitest.setup.ts`; running vitest from inside `packages/zorgo`
+  fails on the missing setup file. `apps/zorgo_backend/services/agent_service` has its own config
+  (`include: ["src/**/*.test.ts"]`) and runs via `pnpm test` in that dir.
+- **Placement:** colocated `*.test.ts` next to the source — `userSettingsUtils.ts` →
+  `userSettingsUtils.test.ts`. Never a separate `__tests__/` tree.
+- **`globals: false`** in both configs — import `describe`/`it`/`expect`/`vi` from `"vitest"`
+  explicitly.
+- **No live services.** Hand-roll the thin fake (see `userSettingsUtils.test.ts`'s `captureUpsert`,
+  which captures the Supabase upsert payload). No test DB, no network, no Twilio/Resend/Stripe calls.
+- **Test the decision, not the plumbing.** A branch, a filter, a permission intersection, a consent
+  gate, a money path, a parser, a retry/dedupe key — those get a case each, including the boundary
+  that would break them. Skip tests for a pass-through wrapper.
+- **Every bug fix starts with the failing case.** Reproduce it in a test first, then fix.
+
+Before finishing, state which test files you added and paste the `vitest run` summary. If a test
+cannot be written for something, say so explicitly and why — do not go quiet about it.
+
 ## Agent skills
 
 ### Issue tracker

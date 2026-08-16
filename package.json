@@ -24,6 +24,8 @@
 		"backend:start": "cd apps/zorgo_backend/services/main_service && pnpm run dev",
 		"backend:gateway:start": "cd apps/zorgo_backend/services/gateway && pnpm run dev",
 		"backend:local:start": "turbo run dev --filter=gateway --filter=main-service",
+		"dev:backend": "./scripts/dev-backend.sh",
+		"local:start": "turbo run dev --filter=gateway --filter=main-service --filter=zorgo_site",
 		"backend:machine-learning": "cd apps/zorgo_backend/services/ml_api && .venv/bin/python -m uvicorn app.simple_main:app --reload",
 		"restaurant:amigos:start": "cd apps/restaurants/amigosstreettacos && pnpm dev",
 		"restaurant:zestia:start": "cd apps/restaurants/zestia && pnpm dev",

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AuthStore, LocationStore, getLocationDisplayName } from "@zorgo";
+import { authorize } from "@zorgo/universal/capabilities";
 import { openNewLocationModal } from "@/components/ModalMounter";
 import { navigateWithLoading } from "@/stores/RouteLoadingStore";
 
@@ -12,6 +13,7 @@ import { MapPin, Plus } from "lucide-react";
 export default function LocationsPage() {
     const router = useRouter();
     const user = AuthStore((state) => state.user);
+    const access = AuthStore((state) => state.access);
     const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
     const franchiseId = LocationStore((state) => state.franchiseId);
     const locations = LocationStore((state) => state.locations);
@@ -23,22 +25,44 @@ export default function LocationsPage() {
 
     const franchise = franchises.find((f) => f.franchise_id === franchiseId);
 
-    useEffect(() => {
-        exitToFranchise();
-    }, [exitToFranchise]);
-
-    useEffect(() => {
-        if (!franchiseId && franchises.length > 0) {
-            router.replace("/franchises");
-        }
-    }, [franchiseId, franchises.length, router]);
-
     const franchiseLocations = useMemo(() => {
         return locations.filter(
             (loc) =>
                 loc.franchise_id === franchiseId && loc.location_id !== 0,
         );
     }, [locations, franchiseId]);
+
+    // Zorgo staff land on the location's config screen; a franchise role can't
+    // open it, so they go straight to the location's numbers instead.
+    const locationHome = authorize(access, {
+        capability: "ztech.page.configure-location",
+    })
+        ? "/configure-location"
+        : "/performance";
+
+    // One location is not a choice to make — enter it and move on. This screen
+    // only earns its place when there are several to pick between.
+    useEffect(() => {
+        const [only, ...rest] = franchiseLocations;
+        if (only && rest.length === 0) {
+            enterLocation(only);
+            router.replace(locationHome);
+            return;
+        }
+        exitToFranchise();
+    }, [
+        franchiseLocations,
+        enterLocation,
+        exitToFranchise,
+        locationHome,
+        router,
+    ]);
+
+    useEffect(() => {
+        if (!franchiseId && franchises.length > 0) {
+            router.replace("/franchises");
+        }
+    }, [franchiseId, franchises.length, router]);
 
     const filteredLocations = useMemo(() => {
         const query = searchQuery.trim().toLowerCase();
@@ -56,7 +80,7 @@ export default function LocationsPage() {
         );
         if (!location) return;
         enterLocation(location);
-        navigateWithLoading(router, "/configure-location");
+        navigateWithLoading(router, locationHome);
     };
 
     if (!user) {

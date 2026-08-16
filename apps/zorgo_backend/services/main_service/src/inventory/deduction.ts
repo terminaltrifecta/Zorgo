@@ -1,5 +1,7 @@
 import { supabase } from "../../lib/clients";
-import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { createBackendLog, inventory } from "@zorgo/backend/log";
+
+const backendEvent = createBackendLog("main_service");
 
 interface OrderItemRow {
 	quantity: number;
@@ -61,12 +63,10 @@ export async function deductInventoryForCompletedOrder(orderId: number): Promise
 
 	await applyDeductions(orderId, order.location_id, locationRow.franchise_id, componentServings);
 
-	notifyZorgoEvent(
-		"inventory.stock_changed",
-		locationRow.franchise_id,
-		{ location_id: order.location_id },
-		order.location_id,
-	);
+	backendEvent.info(inventory.stock_changed, {
+		franchiseId: locationRow.franchise_id,
+		locationId: order.location_id,
+	});
 }
 
 function aggregateServings(items: OrderItemRow[]): Map<number, ComponentTotal> {

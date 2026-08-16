@@ -40,7 +40,6 @@ export * from "./franchiseFeatureConfigs";
 export * from "./capabilities";
 // ponytail: deviceHealth + posHealthChecks removed from index; direct-path imports
 // in native/* still work until ZOR-280 deletes the files entirely.
-export * from "./diagnosticSchemas";
 
 // =================================================================
 // Messaging schemas (Personal Marketer / SMS blasts)
@@ -56,7 +55,6 @@ export * from "./agentRegistry";
 // =================================================================
 // Zorgo domain events (cross-service registry for routing to agent skills)
 // =================================================================
-export * from "./zorgoEvents";
 
 // =================================================================
 // Logging v2 (createLog + event catalog)

@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { requestId } from "hono/request-id";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-import type { AuthContext } from "@zorgo/universal";
+import type { Access } from "@zorgo/universal";
 
 export { log } from "./logger";
 import { log, event } from "./logger";
@@ -14,7 +14,7 @@ import { rateLimit } from "./middleware/rateLimit";
 import { forward } from "./middleware/forward";
 import { authRoutes } from "./routes/auth";
 
-type Variables = { auth: AuthContext | null };
+type Variables = { auth: Access | null };
 const app = new Hono<{ Variables: Variables }>();
 
 app.use(requestId());
@@ -35,7 +35,6 @@ app.onError((err, c) => {
 app.route("/auth", authRoutes);
 app.all("/webhook/*", forward("main"));
 app.all("/stripe-config", forward("main"));
-app.all("/metrics", forward("main"));
 app.all("/s/*", forward("main"));
 app.all("/catering", forward("main"));
 app.all("/catering/*", forward("main"));

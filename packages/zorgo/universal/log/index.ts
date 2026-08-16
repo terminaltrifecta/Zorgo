@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiFetch } from "../utils/api";
 import type { Descriptor } from "./define";
+import { api } from "./events";
 import { SourceSchema } from "../types/sources";
 import type { Source } from "../types/sources";
 
@@ -80,6 +81,14 @@ export function createLog(opts: CreateLogOptions): Logger {
 				`[log] invalid payload for ${d.name}:`,
 				parsed.error.issues,
 			);
+			// Same reasoning as the backend logger: a dropped row is invisible otherwise, and
+			// the client emitters are the ones that newly have to source franchiseId. The name
+			// guard stops a self-referential loop.
+			if (d.name !== api.log_invalid_payload.name)
+				emit("error", api.log_invalid_payload, {
+					event: d.name,
+					issues: JSON.stringify(parsed.error.issues),
+				});
 			return;
 		}
 		const ctx = getContext();

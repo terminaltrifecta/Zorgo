@@ -1,15 +1,14 @@
 /**
- * Dev-only probe routes for the capability system (ZOR-377). One subroute per
- * capability, each guarded exactly the way a real endpoint would be, so access
- * can be tested end-to-end with real JWTs without touching business logic.
+ * Dev-only probe routes for the capability system (ZOR-377), so access can be
+ * tested end-to-end with real JWTs without touching business logic.
  *
  * Mounted under /dev, so devMiddleware already restricts it to development.
- * Expected status per role: docs/authentication.md.
+ * Expected results per role: docs/authentication.md.
  */
 
 import { Hono } from "hono";
-import { CAPABILITIES, can, type Capability } from "@zorgo";
-import { requireCapability, type AppEnv } from "../middleware/auth";
+import { CAPABILITIES, authorize, isPageCapability, type ActionCapability } from "@zorgo";
+import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
@@ -20,36 +19,40 @@ app.get("/whoami", (c) => {
 		data: {
 			type: auth?.type ?? null,
 			userId: auth?.userId ?? null,
-			ztechRole: auth?.ztechRole ?? null,
 			portalRole: auth?.portalRole ?? null,
-			overrides: auth?.overrides ?? null,
+			franchises: auth?.franchises ?? null,
 			franchiseIds: auth?.franchiseIds ?? [],
 			locationIds: auth?.locationIds ?? [],
 		},
 	});
 });
 
-const PROBES: Record<string, Capability> = {
-	"orders-view": "orders.view",
-	"orders-refund": "orders.refund",
-	"orders-modify": "orders.modify",
-	"catering-view": "catering.view",
-	"catering-confirm": "catering.confirm",
-	"menu-edit": "menu.edit",
-	"staff-manage": "staff.manage",
-};
-
-for (const [path, capability] of Object.entries(PROBES)) {
-	app.get(`/${path}`, requireCapability(capability), (c) =>
-		c.json({ data: { capability, allowed: true } }),
-	);
-}
-
-/** Every capability id and whether this caller has it — one request, full picture. */
+/**
+ * Every capability id and whether this caller has it — one request, full picture.
+ * Actions are asked at `?franchiseId=`, the way a route that knows its franchise
+ * asks them, so the same caller answers differently per franchise. A probe has no
+ * resource to derive that franchise from, which is acceptable here and nowhere
+ * else: a real route taking the franchise from the client is the BOLA the guard
+ * exists to prevent. Pages carry no franchise, matching how middleware gates them.
+ */
 app.get("/matrix", (c) => {
 	const auth = c.get("auth");
-	const held = CAPABILITIES.filter((cap) => can(auth, cap));
-	return c.json({ data: { ztechRole: auth?.ztechRole ?? null, held } });
+	const raw = Number(c.req.query("franchiseId"));
+	const franchiseId = Number.isInteger(raw) ? raw : null;
+	return c.json({
+		data: {
+			franchiseId,
+			roleAtFranchise: (franchiseId != null && auth?.franchises?.[franchiseId]?.role) || null,
+			franchises: auth?.franchises ?? null,
+			heldActions: CAPABILITIES.filter(
+				(cap): cap is ActionCapability =>
+					!isPageCapability(cap) && authorize(auth, { capability: cap, franchiseId }),
+			),
+			heldPages: CAPABILITIES.filter(
+				(cap) => isPageCapability(cap) && authorize(auth, { capability: cap }),
+			),
+		},
+	});
 });
 
 export default app;

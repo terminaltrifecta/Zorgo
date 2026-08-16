@@ -17,13 +17,11 @@ function isGsmEncoding(text: string): boolean {
 	return true;
 }
 
-function getTwilioClientForSubaccount(subaccountSid: string) {
+function getTwilioClient(accountSid: string) {
 	if (!twilioApiKeySid || !twilioApiKeySecret) {
 		throw new Error("Missing TWILIO_API_KEY_SID or TWILIO_API_KEY_SECRET");
 	}
-	return twilio(twilioApiKeySid, twilioApiKeySecret, {
-		accountSid: subaccountSid,
-	});
+	return twilio(twilioApiKeySid, twilioApiKeySecret, { accountSid });
 }
 
 export function validateMessageCost(body: string): {
@@ -77,6 +75,17 @@ async function getFranchiseTwilioConfig(
 }
 
 export interface SendSmsOptions {
+	/** Franchise subaccount SID, or the master account SID for Zorgo-owned sends. */
+	accountSid: string;
+	to: string;
+	body: string;
+	/** Exactly one of these. A Messaging Service is required for A2P 10DLC traffic. */
+	messagingServiceSid?: string;
+	from?: string;
+	force?: boolean;
+}
+
+export interface SendFranchiseSmsOptions {
 	franchiseId: number;
 	to: string;
 	body: string;
@@ -95,10 +104,12 @@ export interface SendSmsResult {
 	};
 }
 
-export async function sendFranchiseSms({
-	franchiseId,
+export async function sendSms({
+	accountSid,
 	to,
 	body,
+	messagingServiceSid,
+	from,
 	force = false,
 }: SendSmsOptions): Promise<SendSmsResult> {
 	const costCheck = validateMessageCost(body);
@@ -117,24 +128,13 @@ export async function sendFranchiseSms({
 		};
 	}
 
-	const config = await getFranchiseTwilioConfig(franchiseId);
-	if (!config) {
-		console.log("no config found for franchise: ", franchiseId);
-		return {
-			success: false,
-			error: `No Twilio config found for franchise: ${franchiseId}`,
-		};
-	}
-
 	try {
-		console.log(
-			"about to send message using master keys scoped to franchise subaccount",
-		);
-		const client = getTwilioClientForSubaccount(config.subaccountSid);
+		console.log(`about to send message using master keys as ${accountSid}`);
+		const client = getTwilioClient(accountSid);
 		const message = await client.messages.create({
 			body,
-			from: config.phoneNumber,
 			to,
+			...(messagingServiceSid ? { messagingServiceSid } : { from }),
 		});
 
 		console.log(`[SMS] Sent to ${to} (SID: ${message.sid})`);
@@ -156,4 +156,24 @@ export async function sendFranchiseSms({
 			error: error.message,
 		};
 	}
+}
+
+export async function sendFranchiseSms({
+	franchiseId,
+	...rest
+}: SendFranchiseSmsOptions): Promise<SendSmsResult> {
+	const config = await getFranchiseTwilioConfig(franchiseId);
+	if (!config) {
+		console.log("no config found for franchise: ", franchiseId);
+		return {
+			success: false,
+			error: `No Twilio config found for franchise: ${franchiseId}`,
+		};
+	}
+
+	return sendSms({
+		accountSid: config.subaccountSid,
+		from: config.phoneNumber,
+		...rest,
+	});
 }

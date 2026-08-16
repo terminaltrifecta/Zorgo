@@ -8,6 +8,8 @@ import type { Service } from "../../universal/types/sources";
 import { z } from "zod";
 
 export * from "../../universal/log/events";
+import { api } from "../../universal/log/events";
+import { emitAgentEvent } from "../messaging/emitAgentEvent";
 import { createBackendSupabase } from "../supabase";
 
 const als = new AsyncLocalStorage<Partial<EventRow>>();
@@ -26,8 +28,35 @@ export function createBackendLog(service: Service, pino?: PinoLogger) {
 		const parsed = d.schema.safeParse(payload);
 		if (!parsed.success) {
 			console.error(`[log] invalid payload for ${d.name}:`, parsed.error.issues);
+			// A dropped row is the failure mode of the whole event vocabulary and it does not
+			// announce itself. Record it as an event so it is countable without a log grep.
+			// The name guard is what stops a self-referential loop if this descriptor's own
+			// payload were ever rejected.
+			if (d.name !== api.log_invalid_payload.name)
+				emit("error", api.log_invalid_payload, {
+					event: d.name,
+					issues: JSON.stringify(parsed.error.issues),
+				});
 			return;
 		}
+		// Enqueue before the log row: a failed `events` insert must never swallow the job.
+		// ponytail: not atomic with the insert (nor with the DB write above it) — boss.send runs on
+		// its own connection. A true transactional outbox needs pg access the supabase client lacks.
+		if (d.actionable) {
+			const scoped = parsed.data as { franchiseId: number; locationId?: number };
+			void emitAgentEvent({
+				eventName: d.name,
+				franchiseId: scoped.franchiseId,
+				locationId: scoped.locationId,
+				payload: parsed.data as Record<string, unknown>,
+			}).catch((err: Error) => {
+				console.error(`[log] enqueue failed for ${d.name}:`, err.message);
+				// The event is gone — pg-boss never got it, so no retry covers this. Same
+				// reasoning as above: countable, not just greppable.
+				emit("error", api.log_enqueue_failed, { event: d.name, message: err.message });
+			});
+		}
+
 		const ctx = als.getStore() ?? {};
 		const stack =
 			severity === "error"

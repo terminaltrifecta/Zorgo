@@ -1,234 +1,79 @@
-export const runtime = "experimental-edge";
-
 import { createServerClient } from "@supabase/ssr";
-import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
-import {
-	can,
-	reducePermissions,
-	type PermissionRow,
-	type ResolvedAccess,
-} from "@zorgo/universal/capabilities";
-import { PAGE_ROUTES, firstAllowedPage, pageCapability } from "@/utils/access";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
+import { authorize, resolveAccess } from "@zorgo/universal/capabilities";
+import { firstAllowedPage, pageCapability } from "@/utils/access";
 
-const FranchiseStatusSchema = z
-	.enum([
-		"guest",
-		"requested_access",
-		"action_required",
-		"pending_approval",
-		"healthy",
-	])
-	.default("guest");
+const LOGIN = "/auth/login";
+const ONBOARDING = "/onboarding";
 
-type FranchiseStatus = z.infer<typeof FranchiseStatusSchema>;
-
-const DASHBOARD_PREFIXES = PAGE_ROUTES;
-
-/** Where a healthy user lands when they have no page in mind. */
-const HOME = "/franchises";
-
-function isDevHost(request: NextRequest) {
-	const host = (request.headers.get("host") ?? "").split(":")[0] ?? "";
-	return host.startsWith("dev.");
-}
-
-/**
- * Routing for the dev.* subdomain: the whole app is rewritten under /dev,
- * URLs stay clean (dev.zorgo.ai/sales -> renders app/dev/(portal)/...), and
- * every page except /login requires an authenticated Supabase session.
- */
-function handleDevHost(
-	request: NextRequest,
-	user: unknown,
-	supabaseResponse: NextResponse,
-) {
-	const { pathname } = request.nextUrl;
-
-	// Let the OAuth callback run untouched so it can set the session cookies.
-	if (pathname.startsWith("/auth/callback")) {
-		return supabaseResponse;
-	}
-
-	const isLogin = pathname === "/login";
-
-	if (!user && !isLogin) {
-		const url = request.nextUrl.clone();
-		url.pathname = "/login";
-		return NextResponse.redirect(url);
-	}
-
-	if (user && isLogin) {
-		const url = request.nextUrl.clone();
-		url.pathname = "/";
-		return NextResponse.redirect(url);
-	}
-
-	const url = request.nextUrl.clone();
-	url.pathname = pathname === "/" ? "/dev" : `/dev${pathname}`;
-	const rewrite = NextResponse.rewrite(url, { request });
-	for (const cookie of supabaseResponse.cookies.getAll()) {
-		rewrite.cookies.set(cookie);
-	}
-	return rewrite;
-}
-
-const PUBLIC_EXCEPTIONS = ["/catering/confirm"];
-
-function isPublicException(pathname: string) {
-	return PUBLIC_EXCEPTIONS.some(
-		(p) => pathname === p || pathname.startsWith(p + "/")
-	);
-}
-
-function isDashboardRoute(pathname: string) {
-	return DASHBOARD_PREFIXES.some(
-		(p) => pathname === p || pathname.startsWith(p + "/")
-	);
-}
+/** Pages under a gated prefix that anyone may open — customers confirm catering orders here. */
+const PUBLIC = ["/catering/confirm"];
 
 export default async function middleware(request: NextRequest) {
 	const { pathname } = request.nextUrl;
 
-	let supabaseResponse = NextResponse.next({ request });
+	if (PUBLIC.some((p) => pathname === p || pathname.startsWith(p + "/")))
+		return NextResponse.next();
 
-	const supabase = createServerClient(
-		process.env.NEXT_PUBLIC_SUPABASE_URL!,
-		process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-		{
-			cookies: {
-				getAll: () => request.cookies.getAll(),
-				setAll: (cookiesToSet) => {
-					cookiesToSet.forEach(({ name, value }) =>
-						request.cookies.set(name, value)
-					);
-					supabaseResponse = NextResponse.next({ request });
-					cookiesToSet.forEach(({ name, value, options }) =>
-						supabaseResponse.cookies.set(name, value, options)
-					);
-				},
+	// A route is protected iff a capability is named after its first segment. The
+	// matcher can't be derived from PAGE_ROUTES (Next needs it static), so
+	// marketing pages do reach this function — they just leave before it costs a
+	// Supabase client and a session read.
+	const capability = pageCapability(pathname);
+	const isOnboarding = pathname.startsWith(ONBOARDING);
+	const isLogin = pathname === LOGIN;
+	if (!capability && !isOnboarding && !isLogin) return NextResponse.next();
+
+	let res = NextResponse.next({ request });
+
+	const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+		cookies: {
+			getAll: () => request.cookies.getAll(),
+			setAll: (cookiesToSet) => {
+				cookiesToSet.forEach(({ name, value }) =>
+					request.cookies.set(name, value),
+				);
+				res = NextResponse.next({ request });
+				cookiesToSet.forEach(({ name, value, options }) =>
+					res.cookies.set(name, value, options),
+				);
 			},
-		}
-	);
+		},
+	});
 
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
-
-	if (isDevHost(request)) {
-		return handleDevHost(request, user, supabaseResponse);
-	}
-
-	// The /dev tree is only served on the dev.* host. On any other host the
-	// internal portal must not be reachable, so send visitors to the home page.
-	if (pathname === "/dev" || pathname.startsWith("/dev/")) {
+	/** Carries any refreshed session cookies onto the redirect, so the refresh isn't lost. */
+	const to = (path: string) => {
 		const url = request.nextUrl.clone();
-		url.pathname = "/";
-		return NextResponse.redirect(url);
-	}
-
-	const isProtected = isDashboardRoute(pathname);
-	const isOnboarding =
-		pathname === "/onboarding" || pathname.startsWith("/onboarding/");
-	const isLogin = pathname === "/auth/login";
-
-	if (isLogin && user) {
-		const url = request.nextUrl.clone();
-		url.pathname = HOME;
-		return NextResponse.redirect(url);
-	}
-
-	if (pathname === "/ingredients") {
-		const url = request.nextUrl.clone();
-		url.pathname = "/ingredient-inventory";
-		url.search = request.nextUrl.search;
-		return NextResponse.redirect(url);
-	}
-
-	if ((isProtected || isOnboarding) && !isPublicException(pathname) && !user) {
-		const url = request.nextUrl.clone();
-		url.pathname = "/auth/login";
-		return NextResponse.redirect(url);
-	}
-
-	if (user && (isProtected || isOnboarding)) {
-		const { status, access } = await resolveFranchiseAccess(supabase, user.id);
-
-		if (isProtected && status !== "healthy") {
-			const url = request.nextUrl.clone();
-			url.pathname = "/onboarding";
-			return NextResponse.redirect(url);
-		}
-
-		const landing = firstAllowedPage(access);
-
-		if (isOnboarding && status === "healthy" && landing) {
-			const url = request.nextUrl.clone();
-			url.pathname = landing;
-			return NextResponse.redirect(url);
-		}
-
-		// The page gate. Server-side enforcement lives on the endpoints these
-		// pages call — this only keeps someone off a screen that would be empty
-		// or broken for them.
-		const capability = isProtected ? pageCapability(pathname) : null;
-		if (capability && !can(access, capability)) {
-			const url = request.nextUrl.clone();
-			url.pathname = landing ?? "/onboarding";
-			url.search = "";
-			return NextResponse.redirect(url);
-		}
-	}
-
-	return supabaseResponse;
-}
-
-/**
- * Franchise status and effective capabilities from one query. `healthy` means
- * the user holds a franchise role — a permissions row alone is no longer
- * enough, since a portal-only row grants nothing in ztech.
- */
-async function resolveFranchiseAccess(
-	supabase: any,
-	userId: string
-): Promise<{ status: FranchiseStatus; access: ResolvedAccess }> {
-	const empty: ResolvedAccess = {
-		franchiseIds: [],
-		locationIds: [],
-		fullAccessFranchiseIds: [],
+		url.pathname = path;
+		url.search = "";
+		const redirect = NextResponse.redirect(url);
+		for (const c of res.cookies.getAll()) redirect.cookies.set(c);
+		return redirect;
 	};
 
-	try {
-		const { data: rows, error: permErr } = await supabase
-			.from("permissions_scoped")
-			.select("id, user_id, scope, scope_info")
-			.eq("user_id", userId);
+	// getSession reads the cookie and only reaches the network when the token has
+	// expired, unlike getUser which always round-trips. It does not verify the
+	// token — but the permissions read below goes through PostgREST, which does,
+	// so a forged cookie resolves to no access rather than to a role.
+	const {
+		data: { session },
+	} = await supabase.auth.getSession();
+	if (!session) return isLogin ? res : to(LOGIN);
+	if (isLogin) return to("/franchises");
 
-		console.log("[ZORGO-DEBUG] permissions read", JSON.stringify({
-			userId,
-			permErr: permErr ? { message: permErr.message, code: permErr.code } : null,
-			rowCount: rows?.length ?? null,
-			rows,
-			ztechRole: rows ? reducePermissions(rows as PermissionRow[]).ztechRole ?? null : null,
-		}));
+	const access = await resolveAccess(supabase, session.user.id);
+	const landing = firstAllowedPage(access);
 
-		if (!permErr && rows && rows.length > 0) {
-			const access = reducePermissions(rows as PermissionRow[]);
-			if (access.ztechRole) return { status: "healthy", access };
-		}
+	// Holding no page means holding no franchise role, which is the only thing
+	// onboarding gates on — the finer request status is read by the page itself.
+	if (isOnboarding) return landing ? to(landing) : res;
+	if (!landing) return to(ONBOARDING);
 
-		const { data: req, error: reqErr } = await supabase
-			.from("requests")
-			.select("status")
-			.eq("user_id", userId)
-			.maybeSingle();
-
-		if (reqErr || !req) return { status: "guest", access: empty };
-
-		return { status: FranchiseStatusSchema.parse(req.status), access: empty };
-	} catch {
-		return { status: "guest", access: empty };
-	}
+	// The page gate. Server-side enforcement lives on the endpoints these pages
+	// call — this only keeps someone off a screen that would be empty for them,
+	// which is why holding the page at any one franchise is enough to pass.
+	return authorize(access, { capability: capability! }) ? res : to(landing);
 }
 
 export const config = {

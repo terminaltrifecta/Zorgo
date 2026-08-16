@@ -1,9 +1,8 @@
 import { Hono } from "hono";
 import Stripe from "stripe";
-import { supabase, redis, resend } from "../../lib/clients";
+import { supabase } from "../../lib/clients";
 import {
 	updateChargeStatus,
-	sendOrderConfirmation,
 	updateOrderPaymentStatus,
 	updateCharge,
 } from "../../lib/utils";
@@ -11,14 +10,10 @@ import {
 	CHARGE_STATUSES,
 	getFranchiseForLocation,
 	ORDER_STORE_CONSTANTS,
-	getOrder,
 	updateOrder,
 } from "@zorgo/universal";
-import { fetchOrder } from "../../lib/orders";
-import {
-	sendCateringOrderEmails,
-} from "@zorgo/backend";
-import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
+import { fetchOrder } from "@zorgo/backend/orders/fetch";
+import { franchiseOfLocation } from "../../lib/locations";
 import { mirrorOrder } from "@zorgo/backend/integrations/outbound";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 import { log, event as backendEvent } from "../server";
@@ -92,9 +87,6 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 	const orderStatus = await updateOrderPaymentStatus(orderId);
 
 	const order = await fetchOrder(orderId);
-	if (order && !order.is_catering) {
-		await sendOrderConfirmation({ order, charge, orderId });
-	}
 
 	const { data: orderPlacedEvent } = await supabase
 		.from("events")
@@ -111,15 +103,14 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		franchise_id: orderPlacedEvent?.franchise_id ?? null,
 		location_id: orderPlacedEvent?.location_id ?? null,
 	});
-	backendEvent.info(orderEvents.paid, { orderId, paymentMethod: "card" });
+	const locationId = Number(orderPlacedEvent?.location_id ?? order?.location_id);
+	const franchiseId = Number(orderPlacedEvent?.franchise_id) || (await franchiseOfLocation(locationId));
 
-	if (orderPlacedEvent?.franchise_id) {
-		notifyZorgoEvent("order.completed", Number(orderPlacedEvent.franchise_id), {
-			order_id: orderId,
-			payment_method: "card",
-			customer_id: orderPlacedEvent.customer_id || undefined,
-			anonymous_id: orderPlacedEvent.anonymous_id || undefined,
-		});
+	if (franchiseId && locationId) {
+		backendEvent.info(orderEvents.paid, { orderId, franchiseId, locationId, paymentMethod: "card" });
+		backendEvent.info(orderEvents.completed, { orderId, franchiseId, locationId });
+	} else {
+		log.warn({ orderId }, "[WEBHOOK] No franchise/location for order; paid+completed not logged");
 	}
 
 	if (orderStatus === ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID) {
@@ -167,17 +158,12 @@ export async function handleSetupIntentSucceeded(event: Stripe.Event) {
 			{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED },
 			supabase,
 		);
-		backendEvent.info(orderEvents.requested, { orderId });
-
-		// fetchOrder omits item_components for selected items; getOrder populates them for the PDF/email breakdown
-		getOrder(orderId, supabase).then((fullOrder) =>
-			sendCateringOrderEmails(fullOrder ?? order, franchise, {
-				redis,
-				supabase,
-				resend,
-				siteUrl: process.env.ZORGO_SITE_URL!,
-			})
-		).catch((err) => log.error(err, "[sendCateringOrderEmails]"));
+		// The emails and texts hang off this event in agent_service's orderNotifications skill.
+		backendEvent.info(orderEvents.catering.requested, {
+			orderId,
+			franchiseId: franchise.franchise_id,
+			locationId: order.location_id,
+		});
 	}
 }
 

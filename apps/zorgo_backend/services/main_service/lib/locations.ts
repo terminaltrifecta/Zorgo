@@ -1,10 +1,45 @@
 import { latLngToCell } from "h3-js";
-import { H3_RESOLUTION } from "@zorgo/universal";
-import type { Franchise } from "@zorgo/universal";
+import { H3_RESOLUTION, authorize } from "@zorgo/universal";
+import type { Access, Franchise } from "@zorgo/universal";
 import { supabase } from "./clients";
 import { cached } from "./cache";
 
 const LOCATION_TTL = 60 * 60 * 24; // 24 hours
+
+/**
+ * The franchise a location belongs to — the lookup that turns a location-scoped
+ * request into something the per-franchise role map can answer. Cached: a
+ * location does not change hands. Null means the location does not exist, which
+ * every caller must read as "no access" rather than "unknown".
+ */
+export function franchiseOfLocation(locationId: number): Promise<number | null> {
+	return cached(`location:franchise:${locationId}`, LOCATION_TTL, async () => {
+		const { data, error } = await supabase
+			.from("locations")
+			.select("franchise_id")
+			.eq("location_id", locationId)
+			.maybeSingle();
+		if (error) throw error;
+		return data?.franchise_id ?? null;
+	});
+}
+
+/**
+ * `authorize` for a caller who named a location and nothing else — the one place
+ * the franchise lookup is worth doing on the way. A franchise-scoped token
+ * reaches every location under it without listing them, so a miss on
+ * `locationIds` falls back to the location's franchise; a caller holding neither
+ * cannot be helped by the lookup, so it is skipped.
+ */
+export async function authorizeLocation(
+	auth: Access | undefined,
+	locationId: number,
+): Promise<boolean> {
+	if (authorize(auth, { locationId })) return true;
+	if (!auth?.franchiseIds?.length) return false;
+
+	return authorize(auth, { franchiseId: await franchiseOfLocation(locationId) });
+}
 
 export function fetchFranchise(franchiseId: number): Promise<Franchise> {
 	return cached(`franchise:${franchiseId}`, LOCATION_TTL, async () => {

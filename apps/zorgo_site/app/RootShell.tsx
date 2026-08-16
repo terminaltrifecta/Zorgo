@@ -1,29 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Navbar from "../components/navbar/navbar";
 import Footer from "./footer";
-import { menuItems, DASHBOARD_ROUTES } from "@/components/sidebar";
+import { pageCapability } from "@/utils/access";
 
 export default function RootShell({ children }: { children: React.ReactNode }) {
 	const path = usePathname();
-	const [isDevHost, setIsDevHost] = useState(false);
 
-	useEffect(() => {
-		setIsDevHost(window.location.hostname.startsWith("dev."));
-	}, []);
-
-	const isDashboardPage =
-		menuItems.some((item) => path?.startsWith(item.route)) ||
-		DASHBOARD_ROUTES.some((route) => path?.startsWith(route));
-	const hideChrome = isDevHost || isDashboardPage;
+	// Dashboard pages bring their own chrome (Sidebar and its footer). A page is
+	// a dashboard page iff it is capability-gated, so this can't drift from the
+	// route list the way a second hardcoded array did.
+	const isDashboardPage = pageCapability(path ?? "") !== null;
 
 	return (
 		<>
-			{!hideChrome && <Navbar />}
+			{/* `contents` keeps the wrapper out of layout so the navbar's sticky
+			    positioning still resolves against body; `print:hidden` overrides it
+			    so site chrome stays out of printed/PDF'd legal pages. */}
+			{!isDashboardPage && (
+				<div className="contents print:hidden">
+					<Navbar />
+				</div>
+			)}
 			{children}
-			{!hideChrome && <Footer />}
+			{!isDashboardPage && (
+				<div className="contents print:hidden">
+					<Footer />
+				</div>
+			)}
 		</>
 	);
 }

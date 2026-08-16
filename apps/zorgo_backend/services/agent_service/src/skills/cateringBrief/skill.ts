@@ -5,7 +5,7 @@ import { buildAlert } from "./alert";
 const cateringBrief: SkillDefinition = {
 	skillId: "catering-brief",
 	skillName: "Catering Brief",
-	description: "Sends a catering order brief (with PDF) to the franchise when a new catering order is placed, and periodically summarises upcoming orders.",
+	description: "Periodically summarises upcoming catering orders for the franchise, with a PDF per order. Per-order alerts belong to Order Notifications.",
 	version: 1,
 	channel: "tech",
 	trigger: triggerConfig,
