@@ -11,9 +11,10 @@ export interface FranchiseWithBranding {
 }
 
 /**
- * A franchise can hold several `franchise_branding` rows; `franchises.design_id` names the
- * live one. Reading the table by `franchise_id` picks an arbitrary row — or none at all,
- * since `maybeSingle` fails on multiple — so the lookup has to run through `design_id`.
+ * Resolved through `franchise_branding.franchise_id`, which carries a UNIQUE constraint —
+ * one branding row per franchise. The reverse link (`franchises.design_id`) is redundant
+ * and goes unwritten whenever the back-fill update is denied by RLS, which silently
+ * served default colors to every franchise created without a `manager_id`.
  */
 export async function fetchFranchiseBranding(
 	franchiseId: number,
@@ -21,7 +22,7 @@ export async function fetchFranchiseBranding(
 ): Promise<FranchiseWithBranding> {
 	const { data } = await supabase
 		.from("franchises")
-		.select("*, franchise_branding!franchises_design_id_fkey(*)")
+		.select("*, franchise_branding!franchise_designs_franchise_id_fkey(*)")
 		.eq("franchise_id", franchiseId)
 		.maybeSingle();
 

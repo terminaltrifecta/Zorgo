@@ -18,7 +18,7 @@ function fakeSupabase(row: unknown) {
 }
 
 describe("fetchFranchiseBranding", () => {
-	it("resolves branding through franchises.design_id, not franchise_branding.franchise_id", async () => {
+	it("resolves branding through franchise_branding.franchise_id, not franchises.design_id", async () => {
 		const { supabase, calls } = fakeSupabase({
 			franchise_id: 7,
 			name: "Amigos",
@@ -27,8 +27,25 @@ describe("fetchFranchiseBranding", () => {
 
 		const { branding } = await fetchFranchiseBranding(7, supabase);
 
-		expect(calls[0]).toContain("franchise_branding!franchises_design_id_fkey");
+		expect(calls[0]).toContain("franchise_branding!franchise_designs_franchise_id_fkey");
+		expect(calls[0]).not.toContain("franchises_design_id_fkey");
 		expect(branding.primary).toBe("#ff0000");
+	});
+
+	// A franchise created without a manager_id never gets design_id back-filled (the
+	// update is RLS-denied and returns no error), so the join must not depend on it.
+	it("serves real branding when design_id was never back-filled", async () => {
+		const { supabase } = fakeSupabase({
+			franchise_id: 16,
+			name: "Maverick's Pizza Hangar",
+			design_id: null,
+			franchise_branding: { primary: "#FF4B4B", backgroundBase: "#1E1E24", fontFamily: "Oswald" },
+		});
+
+		const { branding } = await fetchFranchiseBranding(16, supabase);
+
+		expect(branding.primary).toBe("#FF4B4B");
+		expect(branding.fontFamily).toBe("Oswald");
 	});
 
 	it("unwraps the embed when postgrest returns it as an array", async () => {
