@@ -22,13 +22,13 @@ export const expoGoGoogleClientId =
 export enum Environments {
 	Production = "https://api.zorgotech.com",
 	Staging = "https://staging.zorgo.ai",
-	Development = "http://localhost:4000",
+	Development = "http://localhost:3000",
 }
 
 export const API_BASE_URL =
 	process.env.NODE_ENV === "production"
 		? Environments.Production
-		: Environments.Staging;
+		: Environments.Development;
 
 /** Emails allowed to access developer-only metrics (e.g. /performance/developer). */
 export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com", "gmandwee@gmail.com"] as const;

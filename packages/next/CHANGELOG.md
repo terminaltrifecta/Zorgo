@@ -1,5 +1,17 @@
 # @zorgo/next
 
+## 1.3.0
+
+### Minor Changes
+
+- images
+
+## 1.2.0
+
+### Minor Changes
+
+- image support
+
 ## 1.1.6
 
 ### Patch Changes
