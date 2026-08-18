@@ -3,10 +3,7 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import type { Location } from "@zorgo/universal/interfaces";
-
-function cn(...parts: Array<string | undefined>) {
-    return parts.filter(Boolean).join(" ");
-}
+import { cn } from "./ItemForm/classes";
 
 function searchableText(location: Location) {
     return `${location.name} ${location.address ?? ""}`.toLowerCase();

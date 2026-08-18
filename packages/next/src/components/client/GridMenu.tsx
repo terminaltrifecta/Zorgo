@@ -1,19 +1,8 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
 import type { Category, MenuItem } from "@zorgo/universal/interfaces";
-import { menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
-import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
-import { ITEM_IMAGE_PREFIX } from "../../images";
-
-function cn(...parts: Array<string | undefined>) {
-    return parts.filter(Boolean).join(" ");
-}
-
-function money(cents: number) {
-    return `$${(cents / 100).toFixed(2)}`;
-}
+import { cn } from "./ItemForm/classes";
+import { ItemCard, type ItemCardItemClasses } from "./ItemCard";
 
 /** Per-slot Tailwind classes for the grid menu layout. */
 export type GridMenuItemClasses = Partial<{
@@ -39,14 +28,13 @@ export const GRID_MENU_DEFAULT_ITEM_CLASSES: Required<GridMenuItemClasses> = {
     categoryTitle: "text-4xl text-center font-extrabold text-primary",
     itemCardContainer:
         "flex flex-row flex-wrap gap-8 content-center justify-center py-4 max-w-7xl mx-auto",
-    itemCard:
-        "flex flex-col gap-4 no-underline w-60 hover:translate-y-[-2px] hover:opacity-75 transition-all duration-300",
-    itemCardImage:
-        "w-full aspect-square bg-background-recessed rounded-2xl overflow-hidden",
-    itemCardTextContainer: "flex flex-col opacity-75 px-4 w-full",
-    itemCardName: "text-xl font-semibold",
-    itemCardPrice: "text-lg",
-    itemCardOldPrice: "text-lg line-through opacity-60",
+    itemCard: "w-60",
+    // The grid menu has always shown square tiles; ItemCard defaults to 4:5.
+    itemCardImage: "aspect-square",
+    itemCardTextContainer: "",
+    itemCardName: "",
+    itemCardPrice: "",
+    itemCardOldPrice: "",
 };
 
 export function mergeGridMenuItemClasses(overrides?: GridMenuItemClasses) {
@@ -74,6 +62,20 @@ export function mergeGridMenuItemClasses(overrides?: GridMenuItemClasses) {
     };
 }
 
+/** Grid-menu slots that map onto an ItemCard's own slots. */
+function cardClasses(
+    slots: ReturnType<typeof mergeGridMenuItemClasses>,
+): ItemCardItemClasses {
+    return {
+        card: slots.itemCard,
+        imageBox: slots.itemCardImage,
+        textContainer: slots.itemCardTextContainer,
+        name: slots.itemCardName,
+        price: slots.itemCardPrice,
+        oldPrice: slots.itemCardOldPrice,
+    };
+}
+
 export function GridMenu({
     items,
     categories,
@@ -84,6 +86,7 @@ export function GridMenu({
     itemClasses?: GridMenuItemClasses;
 }) {
     const slots = mergeGridMenuItemClasses(itemClasses);
+    const card = cardClasses(slots);
 
     return (
         <div className={slots.baseContainer}>
@@ -106,8 +109,7 @@ export function GridMenu({
                                 <ItemCard
                                     key={item.base_item_id}
                                     item={item}
-                                    imageUrl={menuImageUrl(item.images?.[0])}
-                                    slots={slots}
+                                    itemClasses={card}
                                 />
                             ))}
                         </div>
@@ -115,66 +117,5 @@ export function GridMenu({
                 );
             })}
         </div>
-    );
-}
-
-function ItemCard({
-    item,
-    imageUrl,
-    slots,
-}: {
-    item: MenuItem;
-    imageUrl?: string | null;
-    slots: ReturnType<typeof mergeGridMenuItemClasses>;
-}) {
-    // display_price is baked onto the variant by the SDK when a promo is live
-    const variant = item.variants[0];
-    const onSale =
-        variant?.display_price != null && variant.display_price < variant.price;
-
-    return (
-        <Link
-            href={`/menu/${menuItemSlug(item.name, item.base_item_id)}`}
-            className={slots.itemCard}
-        >
-            <div className={slots.itemCardImage}>
-                {imageUrl && (
-                    <Image
-                        src={imageUrl}
-                        alt={item.name}
-                        width={640}
-                        height={640}
-                        // Bucket fallbacks have no width variants to snap to.
-                        unoptimized={!imageUrl.startsWith(ITEM_IMAGE_PREFIX)}
-                        // Card width tracks the grid, so state the widest realistic
-                        // slot per breakpoint rather than letting Next assume 100vw.
-                        sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
-                        className="w-full h-full object-cover"
-                    />
-                )}
-            </div>
-
-            <div className={slots.itemCardTextContainer}>
-                <p className={slots.itemCardName}>{item.name}</p>
-                {variant && (
-                    <>
-                        {onSale ? (
-                            <>
-                                <p className={slots.itemCardPrice}>
-                                    {money(variant.display_price!)}
-                                </p>
-                                <p className={slots.itemCardOldPrice}>
-                                    {money(variant.price)}
-                                </p>
-                            </>
-                        ) : (
-                            <p className={slots.itemCardPrice}>
-                                {money(variant.price)}
-                            </p>
-                        )}
-                    </>
-                )}
-            </div>
-        </Link>
     );
 }

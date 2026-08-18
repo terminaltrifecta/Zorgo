@@ -3,6 +3,13 @@
 // this bundle via @source. Add new components here.
 export { CookieConsent } from "./CookieConsent";
 export {
+	ItemCard,
+	type ItemCardItemClasses,
+	type ItemCardProps,
+	ITEM_CARD_DEFAULT_ITEM_CLASSES,
+	mergeItemCardItemClasses,
+} from "./ItemCard";
+export {
 	GridMenu,
 	type GridMenuItemClasses,
 	GRID_MENU_DEFAULT_ITEM_CLASSES,

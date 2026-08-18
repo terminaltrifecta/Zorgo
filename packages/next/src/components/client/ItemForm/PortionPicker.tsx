@@ -6,10 +6,7 @@ import {
     portionLabel,
     radialSectionPath,
 } from "@zorgo/universal/utils/portionUtils";
-
-function cn(...parts: Array<string | undefined | false>) {
-    return parts.filter(Boolean).join(" ");
-}
+import { cn } from "./classes";
 
 /**
  * Section pickers. One per geometry, all with the same props and all dumb: they
