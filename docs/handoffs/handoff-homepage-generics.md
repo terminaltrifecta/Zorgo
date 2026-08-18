@@ -10,6 +10,36 @@ Both sites live in the sibling repo `ZorgoRestaurants` (`apps/sites/maverickpizz
 
 ---
 
+## Status
+
+**1. `OpenStatus` — done (18 Aug 2026), dogfooded into maverickpizza's hero.**
+The backend half of step 2 landed with it, because the component could not be fed
+without it. Details in "What landed" below.
+
+**2. `seo.ts` expansion — done (18 Aug 2026).** `buildRestaurantJsonLd` now carries
+`address`, `geo`, `telephone`, and the full weekly `openingHoursSpecification`, plus
+branch linking. Details in "What landed" under step 2.
+
+**3. `LocationCard` — done (18 Aug 2026), dogfooded into maverickpizza's homepage.**
+Details in "What landed" under step 3.
+
+**4. Sticky order bar — done (18 Aug 2026), dogfooded into maverickpizza's layout.**
+Details in "What landed" under step 4.
+
+**5. `FaqAccordion` — done (18 Aug 2026), dogfooded into maverickpizza's homepage.**
+Details in "What landed" under step 5.
+
+**6. `Gallery` — done (18 Aug 2026), dogfooded into maverickpizza's homepage.**
+Details in "What landed" under step 6.
+
+**7. `ReviewPanel` — next.**
+
+**Additions — `CategoryTiles` + homepage `MenuItemJsonLd` done (18 Aug 2026),
+both dogfooded into maverickpizza.** Details under "Two additions worth folding
+in".
+
+---
+
 ## Ground rules
 
 **One component at a time.** Land it in the package, dogfood it into maverickpizza,
@@ -156,7 +186,7 @@ map embed reintroduces the same third-party consent problem as reviews.
 The first three compound: each makes the next cheaper, and together they cover all four
 facts people actually search for.
 
-### 1. `OpenStatus`
+### 1. `OpenStatus` — DONE
 
 "Open until 11pm" / "Closed · opens 11am Tuesday". Pure function over a `Location`'s
 fourteen day-fields plus a supplied "now". **Take the current time as a prop or argument
@@ -168,14 +198,94 @@ by `LocationCard` and by the site header. Note the fourteen flat fields are exac
 kind of fragmented shape `CLAUDE.md` warns about; keep the helper working over the
 canonical `Location` type rather than inventing a `LocationHours` fragment beside it.
 
-### 2. `seo.ts` expansion + the backend route
+#### What landed
 
-Per the findings above: new `franchise-info` locations route → `lib/generated/locations.ts`
-→ `buildRestaurantJsonLd` gains `address`, `geo`, `telephone`, `openingHoursSpecification`,
-and branch entities. `buildRestaurantJsonLd` is pure and already has that contract in its
-docblock — keep it pure, it runs at prebuild time.
+**Package** — `packages/next/src/components/client/OpenStatus.tsx`, exported from
+`components/client/index.ts` with the class-slot trio. Two pieces:
 
-No UI. Worth more than any component below it.
+- `openStatus(location, now)` — pure, exported, and where every decision lives:
+  open / opens-today / opens-tomorrow / opens-weekday / `force_close` / no-hours.
+  Tested in `OpenStatus.test.tsx` (11 cases, all passing).
+- `<OpenStatus location={...} />` — reads the visitor's clock after mount and
+  re-checks every 60s. **It renders nothing on the server and on the first client
+  render.** A statically built page has no instant that is still true when it is
+  served, so baking one in made the hero claim "Open until 9pm" hours after close.
+  Passing `now` pins it and makes it render synchronously.
+
+  The cost is that this pill is invisible to crawlers — accepted deliberately, on the
+  condition that **step 2 carries the full weekly hours to crawlers via
+  `openingHoursSpecification`**. That is now load-bearing, not optional.
+
+**Shared hours math** — `packages/zorgo/universal/utils/locationOrderingAvailability.ts`
+gained `locationWindowOn(at, location, dayOffset)` returning `{ day, open, close }`, and
+`isLocationClosedByWeeklySchedule` was rebuilt on top of it rather than forked. Two
+behaviour changes there, both fixes, and **POS/checkout consume this function**:
+
+- the weekday was read in the *server's* timezone while the times were read in
+  `America/New_York`;
+- a close at or before the open (an 11pm–2am night) counted as closed all day. It is
+  now one continuous window, and "currently open" checks yesterday's window too.
+
+**Backend** — `fetchPublicLocations()` in `main_service/lib/locations.ts` (explicit
+column list; the row also carries Stripe ids and `user_id`) behind
+`GET /franchise-info/locations/:franchiseId`. This is the one route the handoff asked
+for — it feeds hours, locations, and the JSON-LD.
+
+**Prebuild** — `runPrebuild()`'s dead `hours()` function is gone. `locations()` replaces
+it and writes `lib/generated/locations.ts`, typed `Location[]`, the same way `menu.ts`
+is written. Verified end to end against the live franchise: the real Pizza Hangar row,
+address, coordinates and all fourteen hour fields.
+
+**`locations.phone`** — `supabase/migrations/20260818160000_locations_phone.sql` adds the
+column the table never had (free text, staff-entered, display only), plus `phone?: string`
+on `Location` and in the public select. **Apply the migration before the backend
+redeploys** — against a DB without the column PostgREST errors, prebuild swallows it, and
+sites build with zero locations. No click-to-call: it competes with online ordering.
+
+**Site** — maverickpizza's hero line was hardcoded "Open daily till 11pm". It is now
+`<OpenStatus location={locations[0]} />`.
+
+### 2. `seo.ts` expansion + the backend route — DONE
+
+#### What landed
+
+**`RestaurantInfo.locations`** — `buildRestaurantJsonLd` takes the prebuilt
+`Location[]` and branches on how many there are:
+
+- **one** location: its `address`, `telephone`, `geo`, and `openingHoursSpecification`
+  go straight onto the `Restaurant` node, because a single-location franchise *is*
+  its storefront.
+- **several**: the parent gains `@id` (`<url>#restaurant`) and a `subOrganization`
+  array of `@id` references only. The full branch nodes belong on the location pages —
+  duplicating them on every page is the thing the research explicitly warns against.
+
+**`buildLocationJsonLd(location, info)`** — the branch node for a location page:
+`@id` = `<url>#location-<id>`, `parentOrganization` pointing back at the parent, and
+the same facts. Step 3's `LocationCard` emits this; nothing consumes it yet.
+
+**`openingHoursSpecification(location)`** — exported and pure. Days sharing a window
+are grouped into one entry's `dayOfWeek`; a day missing either half is absent, which
+is how schema.org spells "closed". This is the crawler-facing hours the `OpenStatus`
+pill deliberately does not provide, so the step 1 debt is paid.
+
+**`wallTime`** — the `"11:00:00+00"` → `"11:00"` rule was private inside
+`locationOrderingAvailability.ts`. Exported rather than reimplemented in `seo.ts`;
+`locationWindowOn` now calls it too.
+
+**Prebuild** — `locations()` returns its rows as well as writing them, and
+`runPrebuild()` passes them into `jsonLd()`. A locations fetch failure degrades to
+`[]`, so the JSON-LD loses the location facts rather than failing the build.
+
+**Site** — nothing to change. `layout.tsx` already embeds `restaurantJsonLd`; the
+next prebuild regenerates `jsonld.ts` with the new fields.
+
+**Known limit** — `location.address` is one staff-typed string, so it ships as
+schema.org's `Text` form rather than a `PostalAddress`. Marked with a `ponytail:`
+comment; splitting it needs a structured column, not a parser.
+
+**Tests** — `packages/next/src/seo.test.ts`, 8 cases: day grouping, the overnight
+window, a half-set day, no hours at all, the one-vs-many location branch, empty
+locations, a half-backfilled coordinate, and the branch/parent link.
 
 ### 3. `LocationCard` (+ a section wrapper)
 
@@ -186,18 +296,114 @@ already have an `app/locations/page.tsx`. Emits the per-location branch JSON-LD 
 `FindLocation.tsx` already exists in the package (search/filter over `Location[]`) — check
 whether the locations page should compose the two rather than growing a third thing.
 
-### 4. Sticky order bar
+#### What landed
+
+`packages/next/src/components/client/LocationCard.tsx`, exported from
+`components/client/index.ts` with one class-slot trio covering both exports:
+
+- `<LocationCard location href? now? info? />` — a header (name + `OpenStatus`) over a
+  divided stack of tappable rows: address opens directions, phone dials, and the last
+  row leads to the location's page. Every field is optional in the data and each row
+  drops out on its own, so a location with only a name still renders a whole card.
+  Directions prefer `lat`/`lng` and fall back to the address string.
+- `<LocationsSection locations title? href? />` — the grid. `href` is a builder
+  `(location) => string`, omitted when the site has no per-location pages; nothing
+  renders for an empty list.
+
+**JSON-LD is opt-in.** Passing `info` makes the card emit `buildLocationJsonLd`.
+Left unset it emits nothing — a lone location's facts are already on the parent
+`Restaurant` node from step 2, and duplicating branch nodes on every page is what
+the research warns against. Turn it on when per-location pages exist.
+
+**Whole rows are the links** (revised 18 Aug 2026) — the first pass mixed underlined
+sentence-case links with plain text and used weights Oswald does not ship, so the card
+read as a different site from the rest of maverickpizza. It is now one register: bold
+name, everything else a `MapPin`/`Phone`/`Store` row at the same size, the whole row
+hit-target. **Phone dials** — the earlier display-only decision (calling competes with
+online ordering) was reversed on request; a locator card is where people expect to call.
+The `address`/`phone`/`actions`/`action` slots are gone, replaced by
+`header`/`status`/`rows`/`row`/`rowIcon`/`rowText`.
+
+**`/locations` was left alone.** Both sites' page is the *ordering* location picker
+built on `FindLocation`, which is a different job from a public info card. Composing
+the two is a real question but it is a locations-page task, not this one.
+
+**Tests** — `LocationCard.test.tsx`, 9 cases: coordinate vs address directions, the
+encoding, the empty row stack, the `tel:` row and its absence, the pinned-clock status,
+JSON-LD on and off, empty section, and the per-card href builder.
+
+**Site** — maverickpizza's homepage gained a `Locations` section under the hero. The
+hero's `OpenStatus` pill and the taped interior photo were removed (18 Aug 2026): the
+status now lives only on the location cards, where it belongs to a specific store.
+
+### 4. Sticky order bar — DONE
 
 Persistent mobile CTA. Roughly twenty lines. Must not cover the checkout form's submit
 button on small screens — check both sites.
 
-### 5. `FaqAccordion`
+#### What landed
+
+`packages/next/src/components/client/StickyOrderBar.tsx`, exported from
+`components/client/index.ts` with the class-slot trio.
+
+- `<StickyOrderBar href? label? hideOn? />` — `md:hidden`, fixed to the bottom, one
+  link. Defaults `/menu` + "Start your order".
+- **It hides itself on `/checkout` and anything under it**, rather than each site
+  remembering to leave it out — that is the "must not cover the submit button"
+  requirement, and both sites' checkout lives at the same path. `hideOn` overrides
+  the list; `stickyOrderBarHidden(pathname, hideOn)` is the pure predicate and is
+  exported for the same reason `openStatus` is.
+- It renders an `h-20 md:hidden` spacer beside the fixed bar so the page's last
+  content is not left underneath it. Sites need no body padding.
+
+**Known overlap** — `CookieConsent` is also `bottom-0`, at `z-[9999]`, so it covers
+the bar until dismissed. Left as is: consent is transient and outranks the CTA.
+
+**Tests** — `StickyOrderBar.test.tsx`, 7 cases: the route-and-descendants hide, a
+route that merely shares a prefix, an unknown pathname, the checkout render, the
+default and custom CTA, and a site-supplied `hideOn`.
+
+**Site** — maverickpizza renders it from `app/page.tsx` (18 Aug 2026): it is a
+homepage-only CTA there, so the layout-level render — and with it the `hideOn`
+checkout guard — is unused on that site. The hero's own "Start your order" button
+is `hidden md:inline-flex`, since the sticky bar already covers mobile. Its homepage
+was also reordered (hero → favorites → locations) and the two lorem-ipsum placeholder
+cards were removed.
+
+### 5. `FaqAccordion` — DONE
 
 Site-authored Q&A as props. `AccordionMenu.tsx` already has the chevron + `useState`
 open/close mechanics; extract the shared accordion rather than writing a second one.
 Visible content only — skip the `FAQPage` markup per the findings.
 
-### 6. `Gallery`
+#### What landed
+
+**`Accordion.tsx`** — `AccordionSection`, the extracted mechanics: `useState`, the
+chevron, and the collapsed body. `AccordionMenu`'s `MenuCategory` was rebuilt on it
+rather than forked, so there is one accordion in the package, not two. Its `title` is
+a `ReactNode`, not a string, so each consumer supplies its own heading level (`h2`
+for a menu category, `h3` for a question) — that is the only reason a slot for the
+title is absent. Exported from `components/client/index.ts` alongside the rest.
+
+**The collapsed body is `hidden`, not unmounted.** That is load-bearing for this
+component, not an implementation detail: the whole reason to build an FAQ in 2026 is
+that AI answer engines quote the answers, and they only quote what is in the HTML.
+
+**`FaqAccordion.tsx`** — `<FaqAccordion faqs title? defaultOpen? />` with the
+class-slot trio. `faqs` is `{ question, answer }[]`, authored by the site — there is
+no franchise-level FAQ in the data model and inventing one is a backend feature, not
+this component's job. `defaultOpen` takes an index; nothing is open by default.
+Nothing renders for an empty list. **No `FAQPage` JSON-LD**, per the findings —
+Google removed FAQ rich results from Search in May 2026.
+
+**Tests** — `FaqAccordion.test.tsx`, 6 cases: the empty list, answers present in the
+markup while collapsed, everything closed by default, `defaultOpen` opening exactly
+one and the right one, the absence of JSON-LD, and the optional heading.
+
+**Site** — maverickpizza's homepage gained a "Before you fly" section under the
+locations with four questions.
+
+### 6. `Gallery` — DONE
 
 Interior/food photos. **Note this is the only component here whose content is not in the
 data pipeline** — decide up front whether images are site-authored under `public/` (simple,
@@ -208,6 +414,32 @@ third image path.
 Graceful degradation matters: a gallery with two photos must not look broken next to one
 with twelve.
 
+#### What landed
+
+**Site-authored under `public/`**, the recommended branch. `<Gallery images title?
+sizes? />` takes `{ src, alt }[]` and hands each straight to `next/image`. No prebuild
+involvement: these photos have no franchise row to hang off, so there is nothing for
+`runPrebuild()` to fetch and nothing for `itemImages.ts` to localize. If a franchise
+ever uploads gallery photos through the dashboard, that is a data-model change and
+the component takes the same props on the other side of it.
+
+**Degradation is `flex-wrap` + `grow`, not a column count.** A three-photo gallery
+fills its row instead of leaving a fourth-column hole; twelve photos wrap into full
+rows. `basis-64` sets the smallest a photo shrinks to before wrapping. This is the
+whole reason the list is not a `grid` like `LocationsSection` — the location grid
+has a title and rows to fill dead space, a photo grid does not.
+
+`alt` is required rather than optional. A decorative-photo escape hatch is one
+`alt=""` away and does not need a prop.
+
+**Tests** — `Gallery.test.tsx`, 4 cases: the empty list, one figure per photo with
+its alt text, the growing row, and the optional heading.
+
+**Site** — maverickpizza's homepage gained an "Inside the hangar" section between
+the favorites and the locations, using the three photos already in its `public/images`
+(one of which, the taped interior shot, was pulled out of the hero in step 3 and had
+been unused since).
+
 ### 7. `ReviewPanel`
 
 Last. Consent-gated behind the existing `CookieConsent`. Brand trust only — no
@@ -215,13 +447,43 @@ Last. Consent-gated behind the existing `CookieConsent`. Brand trust only — no
 
 ### Two additions worth folding in
 
-- **`CategoryTiles`** — one tile per menu category linking to `/menu#pizzas`. The
-  menu-first layout is the highest-converting pattern in the research, and this is the
-  cheap version of it. It is `ItemCard` with a different link target and label; extend
-  rather than fork.
-- **`MenuItemJsonLd` on the homepage** — `buildMenuItemJsonLd` already exists and the
-  featured `ItemCard`s on the front page do not emit it. Google surfaces individual dishes
-  with prices from `MenuItem` schema. Free, the data is already rendered.
+- **`CategoryTiles` — DONE.** One tile per menu category linking to `/menu#pizzas`.
+
+  `ItemCard` was extended, not forked: it gained `href` (overrides the
+  `/menu/[slug]` target) and `label` (overrides the displayed name and the
+  no-image tile's text). `CategoryTiles.tsx` composes it the way `GridMenu`
+  does, with its own class-slot trio. The price is not switched off with a prop
+  — the tile maps `price`/`oldPrice` to `hidden`, which is what the slot
+  convention is for.
+
+  A tile borrows the photo of the first item in the category that has one and
+  falls back to the first item, so a category of photo-less items still renders
+  as a typographic tile. Empty categories are skipped; nothing renders when none
+  are left. `menuHref` moves the anchors off `/menu`.
+
+  **The anchors needed targets.** `AccordionSection` gained an optional `id`,
+  and both `AccordionMenu` and `GridMenu` now stamp
+  `menuItemNameToSlug(category.name)` on each category — the same slug
+  `categoryAnchor` builds. (That util is named for items but is a plain
+  name→slug; reused rather than duplicated.)
+
+  **Known limit** — the accordion menu is collapsed by default, so an anchor
+  lands on the category header rather than an open list. Opening the section
+  from `location.hash` is client-side work nobody has asked for yet.
+
+  **Tests** — `CategoryTiles.test.tsx`, 6 cases: no category with items, the
+  per-category anchor, the skipped empty category, the borrowed photo, the
+  photo-less fallback plus the category label, and a custom `menuHref`. Two
+  cases added to `ItemCard.test.tsx` for `href`/`label` and the JSON-LD toggle.
+
+- **`MenuItemJsonLd` on the homepage — DONE, but it is near-redundant.**
+  `ItemCard` gained an opt-in `jsonLd` prop that emits `buildMenuItemJsonLd`
+  beside the card, and maverickpizza's featured cards pass it. **Note the
+  layout-level `restaurantJsonLd` already carries every menu item as a
+  `MenuItem` node under `hasMenu`, on every page including the homepage** — so
+  this adds duplicate nodes for the four featured dishes rather than new facts.
+  It is off by default for that reason. If it turns out to buy nothing, deleting
+  the prop is a one-line revert.
 
 ---
 
@@ -231,7 +493,9 @@ Last. Consent-gated behind the existing `CookieConsent`. Brand trust only — no
   fallback (fixed-ratio box so the card never shrinks), and the `{ item }` vs
   `{ menu, bid }` prop union for picking an entity out of prebuilt data.
 - `GridMenu.tsx` — composes `ItemCard`, maps its own slots onto the card's.
-- `AccordionMenu.tsx` — accordion mechanics for the FAQ.
+- `Accordion.tsx` — `AccordionSection`, the shared open/close mechanics.
+- `CategoryTiles.tsx` — composes `ItemCard` via its `href`/`label` overrides.
+- `AccordionMenu.tsx` — composes `AccordionSection`; maps its own slots onto it.
 - `FindLocation.tsx` — existing search over `Location[]`.
 - `CookieConsent.tsx` — the gate any third-party embed sits behind.
 - `ItemForm/classes.ts` — shared `cn` and `money`.

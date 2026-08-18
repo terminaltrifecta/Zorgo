@@ -1,6 +1,7 @@
 "use client";
 
 import type { Category, MenuItem } from "@zorgo/universal/interfaces";
+import { menuItemNameToSlug } from "@zorgo/universal/utils/menuSlugs";
 import { cn } from "./ItemForm/classes";
 import { ItemCard, type ItemCardItemClasses } from "./ItemCard";
 
@@ -24,7 +25,7 @@ export type GridMenuItemClasses = Partial<{
  */
 export const GRID_MENU_DEFAULT_ITEM_CLASSES: Required<GridMenuItemClasses> = {
     baseContainer: "flex flex-col gap-16",
-    categoryContainer: "flex flex-col gap-8",
+    categoryContainer: "flex flex-col gap-8 scroll-mt-24",
     categoryTitle: "text-4xl text-center font-extrabold text-primary",
     itemCardContainer:
         "flex flex-row flex-wrap gap-8 content-center justify-center py-4 max-w-7xl mx-auto",
@@ -100,6 +101,7 @@ export function GridMenu({
                 return (
                     <div
                         key={category.category_id}
+                        id={menuItemNameToSlug(category.name)}
                         className={slots.categoryContainer}
                     >
                         <h1 className={slots.categoryTitle}>{category.name}</h1>

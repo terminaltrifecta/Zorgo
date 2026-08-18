@@ -1,5 +1,6 @@
 import type { Menu } from "@zorgo/universal/utils/menuUtils";
-import type { ItemVariant, MenuItem } from "@zorgo/universal/interfaces";
+import type { ItemVariant, Location, MenuItem } from "@zorgo/universal/interfaces";
+import { wallTime } from "@zorgo/universal/utils/locationOrderingAvailability";
 
 /** Franchise-level facts for the Restaurant node. Everything but `name` is
  *  optional so the schema degrades gracefully when a field is missing. */
@@ -9,6 +10,87 @@ export interface RestaurantInfo {
 	image?: string;
 	description?: string;
 	servesCuisine?: string[];
+	/** Public locations from `lib/generated/locations.ts`. One location's facts
+	 *  land on the Restaurant node itself; several become linked branches. */
+	locations?: Location[];
+}
+
+const DAYS = [
+	"Monday",
+	"Tuesday",
+	"Wednesday",
+	"Thursday",
+	"Friday",
+	"Saturday",
+	"Sunday",
+] as const;
+
+/** Stable node ids so the parent and its branches can reference each other. */
+function restaurantId(info: RestaurantInfo) {
+	return `${info.url ?? ""}#restaurant`;
+}
+function branchId(info: RestaurantInfo, location: Location) {
+	return `${info.url ?? ""}#location-${location.location_id}`;
+}
+
+/**
+ * One OpeningHoursSpecification per distinct weekly window, with the days that
+ * share it grouped into `dayOfWeek`. Days with no hours set are simply absent,
+ * which is how schema.org expresses "closed".
+ */
+export function openingHoursSpecification(location: Location) {
+	const byWindow = new Map<string, string[]>();
+	for (const day of DAYS) {
+		const key = day.toLowerCase();
+		const open = location[`${key}_open` as keyof Location] as string | undefined;
+		const close = location[`${key}_close` as keyof Location] as string | undefined;
+		if (!open || !close) continue;
+		const window = `${wallTime(open)}|${wallTime(close)}`;
+		byWindow.set(window, [...(byWindow.get(window) ?? []), `https://schema.org/${day}`]);
+	}
+
+	return [...byWindow].map(([window, dayOfWeek]) => {
+		const [opens, closes] = window.split("|");
+		return { "@type": "OpeningHoursSpecification", dayOfWeek, opens, closes };
+	});
+}
+
+/** address / geo / telephone / hours — the facts shared by the single-location
+ *  Restaurant node and every branch node. */
+function locationFacts(location: Location) {
+	const facts: Record<string, unknown> = {};
+	// ponytail: `address` is one staff-typed string, so it ships as schema.org's
+	// Text form. Split into PostalAddress fields once the column is structured.
+	if (location.address) facts.address = location.address;
+	if (location.phone) facts.telephone = location.phone;
+	if (location.lat != null && location.lng != null) {
+		facts.geo = {
+			"@type": "GeoCoordinates",
+			latitude: location.lat,
+			longitude: location.lng,
+		};
+	}
+	const hours = openingHoursSpecification(location);
+	if (hours.length) facts.openingHoursSpecification = hours;
+	return facts;
+}
+
+/**
+ * The branch node for one location, for that location's page. Carries the same
+ * address/geo/hours facts as the parent and links back to it via
+ * `parentOrganization`. Pure — safe to run at build time.
+ */
+export function buildLocationJsonLd(location: Location, info: RestaurantInfo) {
+	const node: Record<string, unknown> = {
+		"@context": "https://schema.org",
+		"@type": "Restaurant",
+		"@id": branchId(info, location),
+		name: `${info.name} — ${location.name}`,
+		parentOrganization: { "@id": restaurantId(info) },
+		...locationFacts(location),
+	};
+	if (info.image) node.image = info.image;
+	return node;
 }
 
 // cents -> "5.49" (schema.org Offer.price is a string in major currency units)
@@ -75,6 +157,22 @@ export function buildRestaurantJsonLd(menu: Menu, info: RestaurantInfo) {
 	if (info.image) restaurant.image = info.image;
 	if (info.description) restaurant.description = info.description;
 	if (info.servesCuisine?.length) restaurant.servesCuisine = info.servesCuisine;
+
+	// A single-location franchise *is* its storefront, so its facts belong on
+	// the Restaurant node. Several locations get referenced as branches instead
+	// — the full branch nodes live on the location pages, not duplicated here.
+	const locations = info.locations ?? [];
+	if (locations.length === 1) {
+		Object.assign(restaurant, locationFacts(locations[0]!));
+	} else if (locations.length > 1) {
+		restaurant["@id"] = restaurantId(info);
+		restaurant.subOrganization = locations.map((location) => ({
+			"@type": "Restaurant",
+			"@id": branchId(info, location),
+			name: location.name,
+		}));
+	}
+
 	restaurant.hasMenu = {
 		"@type": "Menu",
 		name: "Menu",

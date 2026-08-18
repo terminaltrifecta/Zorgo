@@ -17,7 +17,7 @@
 		"dist"
 	],
 	"scripts": {
-		"build": "tsup && tsx scripts/obfuscate.ts",
+		"build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup && tsx scripts/obfuscate.ts",
 		"release": "node scripts/publish.mjs",
 		"ship": "changeset && changeset version && node scripts/publish.mjs",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
@@ -50,6 +50,11 @@
 				"import": "./dist/images.mjs",
 				"require": "./dist/images.js",
 				"types": "./dist/images.d.ts"
+			},
+			"./legal": {
+				"import": "./dist/legal.mjs",
+				"require": "./dist/legal.js",
+				"types": "./dist/legal.d.ts"
 			},
 			"./item-page": {
 				"import": "./dist/item-page.mjs",

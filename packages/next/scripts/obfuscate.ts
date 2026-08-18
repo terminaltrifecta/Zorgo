@@ -15,6 +15,8 @@ const DIST = join(__dirname, "..", "dist");
 // no sensitive logic, so obfuscating it would only add noise and bundle size.
 // item-page.* is absent for the same Tailwind reason as components.*: it holds
 // the /menu/[slug] markup, and the consumer scans it with @source.
+// legal.* is absent for the Tailwind reason as well — LegalPage ships its own
+// class names and the consumer scans it with @source.
 // server.* holds the site-token exchange and prebuild logic — sensitive, and
 // server-only, so obfuscate it too (unlike components/slugs, it never needs to
 // stay readable for Tailwind and isn't a trivial re-export).

@@ -1,10 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import type { Category, MenuItem } from "@zorgo/universal/interfaces";
-import { menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
+import { menuItemNameToSlug, menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
+import { AccordionSection } from "./Accordion";
 import { cn, money } from "./ItemForm/classes";
 
 /** Per-slot Tailwind classes for the accordion menu layout. */
@@ -32,7 +31,7 @@ export const ACCORDION_MENU_DEFAULT_ITEM_CLASSES: Required<AccordionMenuItemClas
     {
         baseContainer: "flex flex-col gap-4",
         categoryContainer:
-            "flex flex-col gap-4 p-4 bg-background-elevated border-3 border-foreground/[15%] rounded-xl shadow-sm",
+            "flex flex-col gap-4 p-4 scroll-mt-24 bg-background-elevated border-3 border-foreground/[15%] rounded-xl shadow-sm",
         categoryTrigger: "flex flex-row items-center justify-between p-4",
         categoryTitle: "text-2xl font-bold",
         categoryIndicator: "h-8 w-8",
@@ -125,37 +124,21 @@ function MenuCategory({
     itemsInCategory: MenuItem[];
     slots: ReturnType<typeof mergeAccordionMenuItemClasses>;
 }) {
-    const [isExpanded, setIsExpanded] = useState(false);
-
     return (
-        <div className={slots.categoryContainer}>
-            <button
-                type="button"
-                onClick={() => setIsExpanded(!isExpanded)}
-                className={slots.categoryTrigger}
-            >
-                <h2 className={slots.categoryTitle}>{category.name}</h2>
-                {isExpanded ? (
-                    <ChevronUp className={slots.categoryIndicator} />
-                ) : (
-                    <ChevronDown className={slots.categoryIndicator} />
-                )}
-            </button>
-            <div
-                className={cn(
-                    isExpanded ? "flex" : "hidden",
-                    slots.itemsContainer,
-                )}
-            >
-                {itemsInCategory.map((item) => (
-                    <ItemCard
-                        key={item.base_item_id}
-                        item={item}
-                        slots={slots}
-                    />
-                ))}
-            </div>
-        </div>
+        <AccordionSection
+            id={menuItemNameToSlug(category.name)}
+            title={<h2 className={slots.categoryTitle}>{category.name}</h2>}
+            slots={{
+                container: slots.categoryContainer,
+                trigger: slots.categoryTrigger,
+                indicator: slots.categoryIndicator,
+                body: slots.itemsContainer,
+            }}
+        >
+            {itemsInCategory.map((item) => (
+                <ItemCard key={item.base_item_id} item={item} slots={slots} />
+            ))}
+        </AccordionSection>
     );
 }
 

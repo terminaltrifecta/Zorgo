@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { fetchFranchise } from "../../lib/locations";
+import { fetchFranchise, fetchPublicLocations } from "../../lib/locations";
 import { fetchLogo } from "../../lib/logo";
 import { fetchMenu } from "../../lib/menu";
 import { fetchStyles } from "../../lib/styles";
@@ -38,6 +38,13 @@ app.get("/styles/:franchiseId", async (c) => {
 app.get("/franchise/:franchiseId", async (c) => {
     const franchise = await fetchFranchise(Number(c.req.param("franchiseId")));
     return c.json({ data: franchise });
+});
+
+// locations route (address, coordinates, weekly hours — feeds OpenStatus,
+// the locations pages, and the site's JSON-LD)
+app.get("/locations/:franchiseId", async (c) => {
+    const locations = await fetchPublicLocations(Number(c.req.param("franchiseId")));
+    return c.json({ data: locations });
 });
 
 // add more routes for fetching info about a franchise

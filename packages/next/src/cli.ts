@@ -31,6 +31,7 @@ const {
 	options: {
 		"project-url": { type: "string" },
 		"project-name": { type: "string" },
+		"franchise-name": { type: "string" },
 		"terms": { type: "boolean" },
 		"privacy": { type: "boolean" },
 		"environment": { type: "string" },
@@ -70,6 +71,11 @@ const questions = [
 		type: "text",
 		name: "projectName",
 		message: "What would you like to name this project?",
+	},
+	{
+		type: "text",
+		name: "franchiseName",
+		message: "What is the restaurant called on the site? (used on the legal pages)",
 	},
 	{
 		type: "confirm",
@@ -127,6 +133,7 @@ const questions = [
 const flagAnswers: Partial<ScaffoldOptions> & { environment?: string } = {
 	...(flags["project-url"] && { projectUrl: flags["project-url"] }),
 	...(flags["project-name"] && { projectName: flags["project-name"] }),
+	...(flags["franchise-name"] && { franchiseName: flags["franchise-name"] }),
 	...(flags["terms"] && { includeTermsPage: true }),
 	...(flags["privacy"] && { includePrivacyPage: true }),
 	...(flags["environment"] && { environment: flags["environment"] }),
@@ -137,6 +144,7 @@ const flagAnswers: Partial<ScaffoldOptions> & { environment?: string } = {
 async function main() {
 	// --non-interactive has sensible defaults for the boolean/environment toggles
 	if (flags["non-interactive"]) {
+		flagAnswers.franchiseName ??= flagAnswers.projectName;
 		flagAnswers.includeTermsPage ??= false;
 		flagAnswers.includePrivacyPage ??= false;
 		flagAnswers.environment ??= "local";
@@ -179,6 +187,7 @@ async function main() {
 	const opts: ScaffoldOptions = {
 		projectUrl: answers.projectUrl!,
 		projectName: answers.projectName!,
+		franchiseName: answers.franchiseName || answers.projectName!,
 		apiBaseUrl: ZORGO_API_BASE_URL,
 		includeTermsPage: answers.includeTermsPage!,
 		includePrivacyPage: answers.includePrivacyPage!,

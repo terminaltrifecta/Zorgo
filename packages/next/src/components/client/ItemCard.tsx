@@ -7,6 +7,7 @@ import type { Menu } from "@zorgo/universal/utils/menuUtils";
 import { menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
 import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
 import { ITEM_IMAGE_PREFIX } from "../../images";
+import { buildMenuItemJsonLd } from "../../seo";
 import { cn, money } from "./ItemForm/classes";
 
 /** Per-slot Tailwind classes for a single item card. */
@@ -60,6 +61,13 @@ export type ItemCardProps = {
 	/** Widest slot the card occupies, per breakpoint. */
 	sizes?: string;
 	priority?: boolean;
+	/** Overrides the `/menu/[slug]` target — see {@link CategoryTiles}. */
+	href?: string;
+	/** Overrides the displayed name and the no-image tile's text. */
+	label?: string;
+	/** Emit this dish's MenuItem JSON-LD beside the card. Off by default: the
+	 *  site-wide Restaurant node already carries every item under `hasMenu`. */
+	jsonLd?: boolean;
 } & ({ item: MenuItem } | { menu: Menu; bid: number });
 
 /**
@@ -73,6 +81,9 @@ export function ItemCard({
 	itemClasses,
 	sizes = "(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw",
 	priority,
+	href,
+	label,
+	jsonLd,
 	...source
 }: ItemCardProps) {
 	const item =
@@ -90,9 +101,17 @@ export function ItemCard({
 
 	return (
 		<Link
-			href={`/menu/${menuItemSlug(item.name, item.base_item_id)}`}
+			href={href ?? `/menu/${menuItemSlug(item.name, item.base_item_id)}`}
 			className={slots.card}
 		>
+			{jsonLd && (
+				<script
+					type="application/ld+json"
+					dangerouslySetInnerHTML={{
+						__html: JSON.stringify(buildMenuItemJsonLd(item)),
+					}}
+				/>
+			)}
 			<div className={slots.imageBox}>
 				{imageUrl ? (
 					<Image
@@ -107,12 +126,12 @@ export function ItemCard({
 						className={slots.image}
 					/>
 				) : (
-					<span className={slots.placeholder}>{item.name}</span>
+					<span className={slots.placeholder}>{label ?? item.name}</span>
 				)}
 			</div>
 
 			<div className={slots.textContainer}>
-				<p className={slots.name}>{item.name}</p>
+				<p className={slots.name}>{label ?? item.name}</p>
 				{variant &&
 					(onSale ? (
 						<>

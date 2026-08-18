@@ -36,6 +36,23 @@ export {
 	mergeClientItemFormItemClasses as mergeItemCustomizationFormItemClasses,
 } from "./ItemForm";
 export {
+	OpenStatus,
+	openStatus,
+	type OpenStatusItemClasses,
+	type OpenStatusProps,
+	OPEN_STATUS_DEFAULT_ITEM_CLASSES,
+	mergeOpenStatusItemClasses,
+} from "./OpenStatus";
+export {
+	LocationCard,
+	LocationsSection,
+	type LocationCardItemClasses,
+	type LocationCardProps,
+	type LocationsSectionProps,
+	LOCATION_CARD_DEFAULT_ITEM_CLASSES,
+	mergeLocationCardItemClasses,
+} from "./LocationCard";
+export {
 	FindLocation,
 	type FindLocationItemClasses,
 	FIND_LOCATION_DEFAULT_ITEM_CLASSES,
@@ -45,4 +62,42 @@ export {
 // PromoCode, ContactFields, … — so a custom checkout can reuse the pieces it
 // wants. See ./CheckoutForm/index.ts.
 export * from "./CheckoutForm";
+
+export {
+	StickyOrderBar,
+	stickyOrderBarHidden,
+	type StickyOrderBarItemClasses,
+	type StickyOrderBarProps,
+	STICKY_ORDER_BAR_DEFAULT_ITEM_CLASSES,
+	mergeStickyOrderBarItemClasses,
+} from "./StickyOrderBar";
+
+export {
+	AccordionSection,
+	type AccordionSectionSlots,
+} from "./Accordion";
+export {
+	FaqAccordion,
+	type Faq,
+	type FaqAccordionItemClasses,
+	type FaqAccordionProps,
+	FAQ_ACCORDION_DEFAULT_ITEM_CLASSES,
+	mergeFaqAccordionItemClasses,
+} from "./FaqAccordion";
+export {
+	Gallery,
+	type GalleryImage,
+	type GalleryItemClasses,
+	type GalleryProps,
+	GALLERY_DEFAULT_ITEM_CLASSES,
+	mergeGalleryItemClasses,
+} from "./Gallery";
+export {
+	CategoryTiles,
+	categoryAnchor,
+	type CategoryTilesItemClasses,
+	type CategoryTilesProps,
+	CATEGORY_TILES_DEFAULT_ITEM_CLASSES,
+	mergeCategoryTilesItemClasses,
+} from "./CategoryTiles";
 

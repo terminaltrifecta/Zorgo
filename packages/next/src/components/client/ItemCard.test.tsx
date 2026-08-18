@@ -84,6 +84,26 @@ describe("ItemCard", () => {
 		expect(image.props).toMatchObject({ unoptimized: true });
 	});
 
+	it("overrides the link target and the name", () => {
+		const nodes = render(
+			ItemCard({ item: item(), href: "/menu#pizzas", label: "Pizzas" }),
+		);
+		expect(nodes[0].props).toMatchObject({ href: "/menu#pizzas" });
+		expect(text(nodes)).toContain("Pizzas");
+		expect(text(nodes)).not.toContain("Cheese Pizza");
+	});
+
+	it("emits MenuItem JSON-LD only when asked", () => {
+		const html = (props: object) =>
+			JSON.stringify(
+				render(ItemCard({ item: item(), ...props } as never)).map(
+					(n) => n.props,
+				),
+			);
+		expect(html({})).not.toContain("application/ld+json");
+		expect(html({ jsonLd: true })).toContain("application/ld+json");
+	});
+
 	it("shows the promo price above the struck-through original", () => {
 		const nodes = render(
 			ItemCard({

@@ -184,7 +184,11 @@ export function useCart() {
 
 // location setting and stuff
 // completely tested + working
-export function useLocation(options?: { promptLocationSelection?: boolean }) {
+export function useLocation(options?: {
+	promptLocationSelection?: boolean;
+	/** Location id to select for the user when nothing is selected yet. */
+	autoSelectLocationId?: number;
+}) {
 	useZorgoBoot();
 
 	const locations: Location[] = LocationStore((state) => state.locations);
@@ -207,6 +211,18 @@ export function useLocation(options?: { promptLocationSelection?: boolean }) {
 			),
 		[locations, franchises],
 	);
+
+	// single-location sites have nothing to choose, so they pass
+	// autoSelectLocationId and the picker never has to be shown. Only fires while
+	// nothing is selected, so it never fights a user's own choice.
+	const autoSelectId = options?.autoSelectLocationId;
+	useEffect(() => {
+		if (autoSelectId == null || currentLocation) return;
+		const match = availableLocations.find(
+			(l) => l.location_id === autoSelectId,
+		);
+		if (match) setLocation(match);
+	}, [autoSelectId, currentLocation, availableLocations, setLocation]);
 
 	// no location is auto-selected on the website (see LocationStore.initialize's
 	// token branch), so pages that can't work without one — e.g. payment — pass

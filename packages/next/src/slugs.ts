@@ -1,1 +1,5 @@
-export { menuItemSlug, baseItemIdFromSlug } from "@zorgo/universal/utils/menuSlugs";
+export {
+	menuItemSlug,
+	menuItemNameToSlug,
+	baseItemIdFromSlug,
+} from "@zorgo/universal/utils/menuSlugs";

@@ -80,6 +80,7 @@ export default function generateGlobalsCss(_opts: ScaffoldOptions): string {
    their class names are scannable here. */
 @source "../node_modules/@zorgo/next/dist/components.mjs";
 @source "../node_modules/@zorgo/next/dist/item-page.mjs";
+@source "../node_modules/@zorgo/next/dist/legal.mjs";
 
 :root {
   --background: ${branding.backgroundBase};

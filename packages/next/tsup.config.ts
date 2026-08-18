@@ -58,6 +58,13 @@ const zorgoToSelfPlugin: Plugin = {
 			path: subpaths.find(([re]) => re.test(args.path))?.[1] ?? "@zorgo/next",
 			external: true,
 		}));
+		// seo.ts is its own published entry. Inlining it here would drag its
+		// @zorgo imports through the rewrite above and land them on "@zorgo/next",
+		// which does not export them.
+		build.onResolve({ filter: /^\.\.\/\.\.\/seo$/ }, () => ({
+			path: "@zorgo/next/seo",
+			external: true,
+		}));
 	},
 };
 
@@ -104,7 +111,10 @@ export default defineConfig([
 		// React/Next/zustand come from the consumer's app — leave them out so their
 		// bundler resolves them. (Bundling zustand also breaks Turbopack.)
 		external: ["react", "react-dom", "next", "zustand", "lucide-react"],
-		clean: true,
+		// no `clean` here: the configs in this array build in parallel, so a clean
+		// tied to one of them races the others and deletes whichever .d.ts landed
+		// first (it ate legal.d.ts / slugs.d.ts / cli.d.ts at random). The build
+		// script wipes dist once up front instead.
 		sourcemap: true,
 		minify: true,
 		esbuildPlugins: [sharedAliasPlugin],
@@ -157,6 +167,18 @@ export default defineConfig([
 		external: ["react", "react-dom", "next"],
 		sourcemap: true,
 		esbuildPlugins: [sharedAliasPlugin, clientBoundaryPlugin],
+	},
+	{
+		// Privacy policy / terms of use: the shared copy plus the page shell that
+		// renders it. Server-safe entry (no "use client" banner) so the text lands
+		// in the static HTML; shipped un-obfuscated because the consumer's Tailwind
+		// has to read the class names in LegalPage (see the site's globals.css
+		// @source line).
+		entry: { legal: "src/components/server/legal-entry.ts" },
+		format: ["cjs", "esm"],
+		dts,
+		external: ["react", "react-dom", "next"],
+		sourcemap: true,
 	},
 	{
 		// SEO helpers (JSON-LD builders). Pure, server-safe — its own entry so it

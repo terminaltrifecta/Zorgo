@@ -18,33 +18,73 @@ const DAYS = [
 	"saturday",
 ] as const;
 
+/** The open/close instants of one calendar day's window, in LOCATION_ORDERING_TIMEZONE. */
+export interface LocationWindow {
+	/** Lowercase weekday the window's hours were read from. */
+	day: (typeof DAYS)[number];
+	open: Date;
+	close: Date;
+}
+
+/**
+ * "11:00:00+00" -> "11:00". The stored offset is an artifact of the
+ * `time with time zone` column; the digits are the location's wall clock.
+ */
+export function wallTime(value: string): string {
+	return value.replace(/[+-].*$/, "").trim().slice(0, 5);
+}
+
+/**
+ * The open/close instants for the day `dayOffset` days from `at`, read in
+ * LOCATION_ORDERING_TIMEZONE. Null when that weekday has no hours set.
+ *
+ * A close at or before the open is read as closing after midnight, so an
+ * 11pm–2am window is one continuous night rather than a closed day.
+ */
+export function locationWindowOn(
+	at: Date,
+	location: Location,
+	dayOffset = 0,
+): LocationWindow | null {
+	// Anchored at noon UTC so stepping whole days can never cross a date
+	// boundary the way adding 24h to a midnight-adjacent instant can.
+	const anchor = new Date(
+		`${formatInTimeZone(at, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd")}T12:00:00Z`,
+	);
+	anchor.setUTCDate(anchor.getUTCDate() + dayOffset);
+	const dateStr = anchor.toISOString().slice(0, 10);
+	const day = DAYS[anchor.getUTCDay()]!;
+
+	const open = location[`${day}_open` as keyof Location] as string | undefined;
+	const close = location[`${day}_close` as keyof Location] as string | undefined;
+	if (!open || !close) return null;
+
+	const openAt = toDate(`${dateStr}T${wallTime(open)}`, {
+		timeZone: LOCATION_ORDERING_TIMEZONE,
+	});
+	let closeAt = toDate(`${dateStr}T${wallTime(close)}`, {
+		timeZone: LOCATION_ORDERING_TIMEZONE,
+	});
+	if (closeAt <= openAt) closeAt = new Date(closeAt.getTime() + 24 * 60 * 60 * 1000);
+
+	return { day, open: openAt, close: closeAt };
+}
+
 /**
  * True when the location is outside its weekly open window at `at`
- * (includes `force_close`). Uses LOCATION_ORDERING_TIMEZONE for day boundaries.
+ * (includes `force_close`). Yesterday's window is checked too, so the small
+ * hours of an overnight window still count as open.
  */
 export function isLocationClosedByWeeklySchedule(at: Date, location: Location): boolean {
 	if (location.force_close) return true;
 
-	const dayName = DAYS[at.getDay()];
-	const open = location[`${dayName}_open` as keyof Location] as string | undefined;
-	const close = location[`${dayName}_close` as keyof Location] as string | undefined;
-	if (!open || !close) return true;
-
-	const todayDateStr = formatInTimeZone(at, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd");
-
-	const openTimePart = open.replace(/[+-].*$/, "").trim();
-	const closeTimePart = close.replace(/[+-].*$/, "").trim();
-
-	const openISO = `${todayDateStr}T${openTimePart}`;
-	const closeISO = `${todayDateStr}T${closeTimePart}`;
-
-	const openTime = toDate(openISO, { timeZone: LOCATION_ORDERING_TIMEZONE });
-	const closeTime = toDate(closeISO, { timeZone: LOCATION_ORDERING_TIMEZONE });
-
-	const openOk = !isBefore(at, openTime);
-	const closeOk = isBefore(at, closeTime);
-
-	return !(openOk && closeOk);
+	for (const offset of [-1, 0]) {
+		const window = locationWindowOn(at, location, offset);
+		if (window && !isBefore(at, window.open) && isBefore(at, window.close)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /**

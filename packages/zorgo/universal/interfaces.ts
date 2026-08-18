@@ -42,6 +42,8 @@ export interface Location {
 	franchise_id: number;
 	name: string; // Location name (public schema uses 'name')
 	address?: string;
+	/** Public storefront number, as staff typed it. Display only. */
+	phone?: string;
 	force_close?: boolean;
 	status?: LocationStatus | null; // null treated as active
 

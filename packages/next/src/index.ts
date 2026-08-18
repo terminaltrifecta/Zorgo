@@ -16,6 +16,15 @@ export * from "@zorgo/universal/components/Form"
 // @zorgo imports rewritten to "@zorgo/next", and anything rendering a cart line
 // or receipt needs portionLabel to name a section the same way the picker does.
 export * from "@zorgo/universal/utils/portionUtils"
+// Weekly-hours math. Exported here because the components bundle rewrites every
+// "@zorgo/..." import to this entry (see tsup.config's zorgoToSelfPlugin), so
+// OpenStatus resolves locationWindowOn through it at runtime.
+export {
+	LOCATION_ORDERING_TIMEZONE,
+	isLocationClosedByWeeklySchedule,
+	locationWindowOn,
+	type LocationWindow,
+} from "@zorgo/universal/utils/locationOrderingAvailability"
 
 // types to be exported
 export type {
