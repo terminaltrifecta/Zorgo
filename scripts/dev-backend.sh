@@ -22,12 +22,19 @@ export AGENT_SERVICE_URL="http://localhost:4001"
 export BG_WORKERS_INTERNAL_URL="http://localhost:4002"
 
 pids=()
+alive() { for p in "${pids[@]}"; do kill -0 -- "-$p" 2>/dev/null && return 0; done; return 1; }
+# HUP is the one that matters for a closed terminal: untrapped, bash dies without running
+# EXIT and every service orphans into a group with no tty, which no later Ctrl-C can reach.
 cleanup() {
-	trap - INT TERM EXIT
+	trap - INT TERM HUP EXIT
 	for p in "${pids[@]}"; do kill -- "-$p" 2>/dev/null; done
+	# agent_service's shutdown waits on server.close(), which never fires while a keep-alive
+	# socket is open. Escalate rather than leave a half-dead process holding its port.
+	for _ in $(seq 20); do alive || break; sleep 0.25; done
+	alive && for p in "${pids[@]}"; do kill -KILL -- "-$p" 2>/dev/null; done
 	wait 2>/dev/null
 }
-trap cleanup INT TERM EXIT
+trap cleanup INT TERM HUP EXIT
 
 run() { # name port dir
 	(cd "$3" && PORT="$2" pnpm dev 2>&1 | sed -u "s/^/[$1] /") &

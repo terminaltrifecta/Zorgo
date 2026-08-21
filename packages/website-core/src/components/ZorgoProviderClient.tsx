@@ -34,6 +34,13 @@ export default function ZorgoProviderClient({
   configProp?: ZorgoConfig;
   children: React.ReactNode;
 }) {
+  // Registered during render, not in an effect: React flushes effects child-first,
+  // so a child's mount fetch would call apiFetch before a provider effect ran and
+  // hit "apiFetch called before registerTokenProvider". Falling back to the server
+  // -rendered token prop keeps early calls authorized before the store initializes,
+  // which returning null did not. Mirrors ensureZorgoStarted in @zorgo/next.
+  registerTokenProvider(async () => WebsiteCoreStore.getState().token ?? token);
+
   const franchiseId = LocationStore((state) => state.franchiseId);
   const [trackingReady, setTrackingReady] = useState(false);
   const [pendingPromo, setPendingPromo] = useState<Promotion | null>(null);
@@ -41,15 +48,28 @@ export default function ZorgoProviderClient({
   useEffect(() => {
     enableCartPersistence(); // persist cart for only web orders so page change doesnt clear
     CartStore.getState().setOnBestPromoChange((promo) => setPendingPromo(promo));
-    CartStore.setState((state) => ({
-      workingOrder: { ...state.workingOrder, method_id: 2, type_id: 2 },
-    }));
+
+    // These stores set skipHydration on web to avoid SSR mismatches, so nothing reaches
+    // them from storage until rehydrate() is called. Mirrors ensureZorgoStarted in
+    // @zorgo/next; without it a reload loses the cart and checkout reports it expired.
+    // CartStore.ts annotates its export as UseBoundStore<StoreApi<CartState>>, which erases
+    // the persist middleware from the type even though it is there at runtime.
+    const persisted = [LocationStore, MenuStore, CartStore, BrandingStore] as unknown as Array<{
+      persist: { rehydrate: () => Promise<void> };
+    }>;
+    void Promise.all(persisted.map((s) => s.persist.rehydrate())).then(() => {
+      // After rehydrate, so a cart persisted before this line still lands on the website
+      // method. The store defaults to kiosk (method_id 1), which zeroes the customer
+      // service fee and bills Zorgo the kiosk flat fee.
+      CartStore.setState((state) => ({
+        workingOrder: { ...state.workingOrder, method_id: 2, type_id: 2 },
+      }));
+    });
   }, []);
 
   useEffect(() => {
     LocationStore.getState().initialize({ token });
     WebsiteCoreStore.getState().initialize({ token, config: configProp });
-    registerTokenProvider(() => Promise.resolve(WebsiteCoreStore.getState().token ?? null));
   }, [token]);
 
   useEffect(() => {

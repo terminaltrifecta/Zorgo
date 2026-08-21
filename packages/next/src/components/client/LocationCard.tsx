@@ -30,7 +30,10 @@ export const LOCATION_CARD_DEFAULT_ITEM_CLASSES: Required<LocationCardItemClasse
 	{
 		section: "flex flex-col gap-8",
 		title: "text-4xl font-bold uppercase tracking-tight",
-		grid: "grid gap-6 sm:grid-cols-2 lg:grid-cols-3",
+		// ponytail: auto-fit + capped track width so one or two cards stay
+		// centered and readable on desktop instead of stretching or hugging a
+		// corner. Named columns if a site ever needs a fixed layout.
+		grid: "grid justify-center gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),22rem))]",
 		card: "flex flex-col overflow-hidden rounded-lg border border-foreground/15 bg-background-elevated",
 		header: "flex flex-col gap-2 p-6",
 		name: "text-2xl font-bold leading-tight",

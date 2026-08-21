@@ -9,7 +9,7 @@ import React from "react";
 import { twMerge } from "tailwind-merge";
 import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useLocation } from "../../hooks/useLocation";
-import { usePayment } from "../../hooks/usePayment";
+import { usePayment } from "@zorgo/universal/hooks/hooks";
 import { CartStore } from "@zorgo/universal/store";
 import { logPaymentServerEvent } from "../../utils/paymentServerLog";
 

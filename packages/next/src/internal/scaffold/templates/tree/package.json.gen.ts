@@ -12,8 +12,10 @@ export default function generatePackageJson(opts: ScaffoldOptions): string {
 				"dev:no-prebuild": "next dev",
 				"prebuild": "tsx scripts/prebuild.ts",
 				"build": "tsx scripts/prebuild.ts && next build",
-				"cloudflare:deploy": "tsx scripts/prebuild.ts && wrangler deploy",
-				"preview": "tsx scripts/prebuild.ts && wrangler dev",
+				"cloudflare:deploy":
+					"tsx scripts/prebuild.ts && opennextjs-cloudflare build && wrangler deploy",
+				"preview":
+					"tsx scripts/prebuild.ts && opennextjs-cloudflare build && wrangler dev",
 			},
 			dependencies: PINNED_VERSIONS,
 			devDependencies: DEV_DEPENDENCIES,

@@ -69,11 +69,16 @@ const PaymentStore = create<PaymentState>()(
 				const selectedLocation = LocationStore.getState().selectedLocation;
 				const key = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
 
-				if (!key || !selectedLocation?.stripe_account_id) return null;
+				// Stripe.js must be scoped to the same account the intent was minted on. Locations
+				// carry live-mode account ids, which have no test-mode connection, so a local run
+				// needs both halves pinned to a test-connected account — this is the client half
+				// of the dev override in create-payment-intent.ts. Unset outside local dev.
+				const account =
+					process.env.NEXT_PUBLIC_STRIPE_ACCOUNT_OVERRIDE || selectedLocation?.stripe_account_id;
 
-				const stripe = await loadStripe(key, {
-					stripeAccount: selectedLocation.stripe_account_id,
-				});
+				if (!key || !account) return null;
+
+				const stripe = await loadStripe(key, { stripeAccount: account });
 
 				if (!stripe) {
 					if (get().logLevel <= 3) console.error("Failed to load Stripe");
@@ -240,24 +245,20 @@ const PaymentStore = create<PaymentState>()(
 					error: null,
 				});
 
-				const order = CartStore.getState().workingOrder;
-				const location = LocationStore.getState().selectedLocation;
-				const tipAmount = CartStore.getState().selectedTip ?? 0;
-				const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
-
-				if (!location) {
-					throw new Error("Cannot start checkout without a selected location");
-				}
-
-				if (!order) {
-					throw new Error("Cannot start checkout without a working order");
-				}
-
-				if (tipAmount === undefined || tipAmount === null) {
-					throw new Error("Cannot start checkout without a selected tip");
-				}
-
 				try {
+					const order = CartStore.getState().workingOrder;
+					const location = LocationStore.getState().selectedLocation;
+					const tipAmount = CartStore.getState().selectedTip ?? 0;
+					const deliveryFeeCents = CartStore.getState().deliveryFeeCents ?? 0;
+
+					if (!location) {
+						throw new Error("Cannot start checkout without a selected location");
+					}
+
+					if (!order) {
+						throw new Error("Cannot start checkout without a working order");
+					}
+
 					// Reuse an existing order if the payment intent step previously failed.
 					// This prevents a new DB order row from being created on every retry.
 					let orderId = get().orderId;

@@ -7,6 +7,7 @@ import { Plus } from "iconoir-react";
 import { useCart } from "../../hooks/useCart";
 import { useMenu } from "../../hooks/useMenu";
 import { useLocation } from "../../hooks/useLocation";
+import { usePayment } from "@zorgo/universal/hooks/hooks";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 import {
 	CheckoutToneProvider,
@@ -49,6 +50,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	const { items: menuItems } = useMenu();
 	const { selectedLocation, locations } = useLocation();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
+	const { startCheckout } = usePayment();
 
 	const customer = getOrder().customer;
 
@@ -68,9 +70,14 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 				phone: (values.phone as string).replace(/\D/g, ""),
 				allow_marketing: (values.smsConsent as boolean) ?? false,
 			});
+
+			// The order and payment intent are created here, on submit, not when /payment
+			// mounts — the customer and any applied promo are baked into the charge, and
+			// there is no mount effect racing beginCheckout's in-flight latch.
+			await startCheckout();
 			router.push("/payment");
 		},
-		[selectedLocation, setLocationId, setCustomer, router],
+		[selectedLocation, setLocationId, setCustomer, startCheckout, router],
 	);
 
 	const handleEditItem = useCallback(

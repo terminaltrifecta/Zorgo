@@ -1,6 +1,7 @@
 import type { PgBoss } from "pg-boss";
 import { PGBOSS_SCHEMA } from "./config";
 import { ALL_MESSAGING_QUEUES } from "./messagingQueues";
+import { poolMax } from "../poolMax";
 
 let boss: PgBoss | null = null;
 let PgBossClass: typeof import("pg-boss").PgBoss;
@@ -23,6 +24,7 @@ export async function getBoss(): Promise<PgBoss> {
 		boss = new Boss({
 			connectionString: process.env.DATABASE_URL,
 			schema: PGBOSS_SCHEMA,
+			max: poolMax(process.env.PGBOSS_POOL_MAX),
 		});
 		boss.on("error", (err: Error) => {
 			console.error("[PGBOSS] Error:", err);

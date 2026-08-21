@@ -8,8 +8,8 @@ via OpenNext.
 ```bash
 pnpm dev                # prebuild + next dev
 pnpm build              # prebuild + next build
-pnpm preview            # prebuild + wrangler dev (runs the OpenNext build hook)
-pnpm cloudflare:deploy  # prebuild + wrangler deploy (build + upload from your machine)
+pnpm preview            # prebuild + OpenNext build + wrangler dev
+pnpm cloudflare:deploy  # prebuild + OpenNext build + wrangler deploy (from your machine)
 ```
 
 ## Generated files (do NOT commit)

@@ -881,7 +881,7 @@ export function usePromotions() {
 }
 
 // completely tested + working
-export function usePayment() {
+export function usePayment(options: { appearance?: StripeElementsOptions["appearance"] } = {}) {
 	useZorgoBoot();
 
 	const clientSecret = PaymentStore((s) => s.clientSecret);
@@ -895,6 +895,7 @@ export function usePayment() {
 	const elementOptions: StripeElementsOptions | null = clientSecret
 		? ({
 			clientSecret,
+			...(options.appearance && { appearance: options.appearance }),
 			defaultValues: {
 				billingDetails: {
 					name:

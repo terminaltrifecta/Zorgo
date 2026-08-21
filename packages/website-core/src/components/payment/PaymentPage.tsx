@@ -8,9 +8,8 @@ import {
 	useCheckoutToneStyles,
 } from "../checkout/CheckoutToneContext";
 import type { CheckoutTone } from "../checkout/checkoutToneStyles";
-import { usePayment } from "../../hooks/usePayment";
+import { usePayment } from "@zorgo/universal/hooks/hooks";
 import { PaymentForm } from "./PaymentForm";
-import { CartStore, LocationStore, PaymentStore } from "@zorgo/universal/store";
 import { logPaymentServerEvent } from "../../utils/paymentServerLog";
 
 export interface PaymentPageProps {
@@ -32,30 +31,10 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 		isLoading,
 		error,
 		isReady,
-		startCheckout,
-	} = usePayment();
-
-	// Reactive so the effect re-fires if location/items arrive after mount (async initialize race)
-	const selectedLocation = LocationStore((s) => s.selectedLocation);
-	const hasItems = CartStore((s) => s.workingOrder.items.length > 0);
-
-	useEffect(() => {
-		PaymentStore.setState({ clientSecret: null, intentType: null, error: null, isLoading: false, finalAmount: null });
-	}, []);
-
-	useEffect(() => {
-		if (hasItems && selectedLocation && !clientSecret && !isLoading && !error) {
-			logPaymentServerEvent("checkout_start_triggered", { locationId: selectedLocation.location_id });
-			startCheckout();
-		}
-	}, [hasItems, selectedLocation, clientSecret, isLoading, error, startCheckout]);
+	} = usePayment({ appearance: { theme: "flat" } });
 
 	// One log per branch below, mirroring the render outcome so Cloudflare logs match what the user saw.
 	useEffect(() => {
-		if (!hasItems && !isLoading && !clientSecret) {
-			logPaymentServerEvent("session_expired", { hasItems, hasLocation: !!selectedLocation });
-			return;
-		}
 		if (isLoading) {
 			logPaymentServerEvent("loading");
 			return;
@@ -64,27 +43,20 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 			logPaymentServerEvent("checkout_error", { error });
 			return;
 		}
-		if (!isReady || !clientSecret || !elementOptions || !stripe) {
+		if (!clientSecret) {
+			logPaymentServerEvent("session_expired", {});
+			return;
+		}
+		if (!isReady || !elementOptions || !stripe) {
 			logPaymentServerEvent("setup_incomplete", {
 				isReady,
-				hasClientSecret: !!clientSecret,
 				hasElementOptions: !!elementOptions,
 				hasStripe: !!stripe,
 			});
 			return;
 		}
 		logPaymentServerEvent("ready", { intentType });
-	}, [hasItems, selectedLocation, isLoading, error, isReady, clientSecret, elementOptions, stripe, intentType]);
-
-	if (!hasItems && !isLoading && !clientSecret) {
-		return (
-			<div className={t.paymentShell}>
-				<div className={t.paymentMessageError}>
-					Payment session expired. Please restart your order.
-				</div>
-			</div>
-		);
-	}
+	}, [isLoading, error, isReady, clientSecret, elementOptions, stripe, intentType]);
 
 	if (isLoading) {
 		return (
@@ -102,7 +74,19 @@ function PaymentPageContent({ children, reverseOrder }: { children?: ReactNode; 
 		);
 	}
 
-	if (!isReady || !clientSecret || !elementOptions || !stripe) {
+	// Checkout is started by the cart's submit, so arriving here without an intent means the
+	// session is gone (direct link, or a reload — PaymentStore is memory-only by design).
+	if (!clientSecret) {
+		return (
+			<div className={t.paymentShell}>
+				<div className={t.paymentMessageError}>
+					Payment session expired. Please restart your order.
+				</div>
+			</div>
+		);
+	}
+
+	if (!isReady || !elementOptions || !stripe) {
 		return (
 			<div className={t.paymentShell}>
 				<div className={t.paymentMessage}>Setting up payment...</div>

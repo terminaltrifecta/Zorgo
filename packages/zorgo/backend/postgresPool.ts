@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { poolMax } from "./poolMax";
 
 let pool: Pool | null = null;
 
@@ -13,7 +14,7 @@ export function getBackendPostgresPool(): Pool {
 		throw new Error("DATABASE_URL environment variable is not set");
 	}
 
-	pool = new Pool({ connectionString });
+	pool = new Pool({ connectionString, max: poolMax(process.env.PG_POOL_MAX) });
 	pool.on("error", (err) => {
 		console.error("[PGBOSS][PG] Unexpected error on idle client", err);
 	});

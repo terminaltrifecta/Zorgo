@@ -51,7 +51,7 @@ export { useCart } from "./hooks/useCart";
 export { useMenu } from "./hooks/useMenu";
 export { useCateringConfig } from "./hooks/useCateringConfig";
 export { useLocation } from "./hooks/useLocation";
-export { usePayment } from "./hooks/usePayment";
+export { usePayment } from "@zorgo/universal/hooks/hooks";
 export { usePromotions } from "./hooks/usePromotions";
 export { useTracking } from "./hooks/useTracking";
 export { useRecommendations } from "./hooks/useRecommendations";
