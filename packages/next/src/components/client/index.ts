@@ -101,3 +101,41 @@ export {
 	mergeCategoryTilesItemClasses,
 } from "./CategoryTiles";
 
+// Design primitives from the Modish checklist (ZOR-402) — every site inherits
+// these; none of them are meant to be re-forked per franchise.
+export {
+	Section,
+	type SectionItemClasses,
+	type SectionProps,
+	SECTION_DEFAULT_ITEM_CLASSES,
+	mergeSectionItemClasses,
+} from "./Section";
+export {
+	PageHero,
+	type PageHeroSize,
+	type PageHeroItemClasses,
+	type PageHeroProps,
+	PAGE_HERO_DEFAULT_ITEM_CLASSES,
+	mergePageHeroItemClasses,
+	heroHeightClass,
+	heroTitleTypeClass,
+} from "./PageHero";
+export {
+	Button,
+	type ButtonVariant,
+	type ButtonWidth,
+	type ButtonItemClasses,
+	type ButtonProps,
+	BUTTON_DEFAULT_ITEM_CLASSES,
+	mergeButtonItemClasses,
+	buttonWidthClass,
+} from "./Button";
+export {
+	NavLink,
+	type NavLinkItemClasses,
+	type NavLinkProps,
+	NAV_LINK_DEFAULT_ITEM_CLASSES,
+	mergeNavLinkItemClasses,
+	isNavLinkActive,
+} from "./NavLink";
+

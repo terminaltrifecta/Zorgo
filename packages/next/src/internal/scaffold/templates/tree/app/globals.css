@@ -1,0 +1,41 @@
+/* Hand-owned from the moment this site is scaffolded — prebuild never
+   overwrites this file (see ZOR-391). Add custom vars, @font-face, and brand
+   classes here; they survive every `pnpm dev` / `pnpm build`.
+
+   ./generated/branding.css is written by prebuild from franchise_branding and
+   carries the Google Fonts @import (or nothing, if this site ships its own
+   fonts in public/fonts/) plus the derived color tokens. It must stay the
+   first @import below so its font @import — if present — is still the first
+   statement in the bundled stylesheet; Tailwind resolves @import itself, so a
+   later position would land it after non-import content and browsers would
+   silently drop it. */
+@import "./generated/branding.css";
+@import "tailwindcss";
+/* Tailwind v4 skips node_modules; @zorgo/next ships un-obfuscated components so
+   their class names are scannable here. */
+@source "../node_modules/@zorgo/next/dist/components.mjs";
+@source "../node_modules/@zorgo/next/dist/item-page.mjs";
+@source "../node_modules/@zorgo/next/dist/legal.mjs";
+
+@layer base {
+  button,
+  [type="button"],
+  [type="submit"],
+  [type="reset"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [type="button"]:disabled,
+  [type="submit"]:disabled,
+  [type="reset"]:disabled {
+    cursor: not-allowed;
+  }
+
+  /* TY-02: justified body copy produces visible rivers and wild word spacing.
+     Left-aligned is the default with no opt-in — this makes the utility a
+     no-op rather than just avoiding it by convention. */
+  .text-justify {
+    text-align: left;
+  }
+}

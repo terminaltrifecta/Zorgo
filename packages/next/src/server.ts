@@ -4,7 +4,7 @@
 // from the package instead of scaffolding their own copies. Shipping these here
 // means a package update fixes every site, rather than each site freezing a
 // forked copy at scaffold time.
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, existsSync, readdirSync } from "fs";
 import path from "path";
 import { loadEnvConfig } from "@next/env";
 import { z } from "zod";
@@ -150,13 +150,10 @@ async function fetchData<T>(
 // style stuff
 const FONT_ON_LIGHT = "#0a0a0a";
 const FONT_ON_DARK = "#f5f5f5";
-/** Neutral channel delta toward white (elevated) / black (recessed). */
-const BACKGROUND_SURFACE_DELTA = 15;
-/**
- * Max warm/cool bias via R↔B trade (full strength on light bases).
- * Scaled down by luminance so darker colors shift less.
- */
-const BACKGROUND_TEMPERATURE_BIAS = 8;
+const NEUTRAL_GRAY = { r: 128, g: 128, b: 128 };
+/** How far a surface shifts toward neutral gray. Larger reads as more separated from the base. */
+const SURFACE_SHIFT_SUBTLE = 0.1;
+const SURFACE_SHIFT_STRONG = 0.18;
 
 function parseHexRgb(background: string): { r: number; g: number; b: number } | null {
 	const hex = background.trim().replace(/^#/, "");
@@ -185,11 +182,6 @@ function relativeLuminance({ r, g, b }: { r: number; g: number; b: number }): nu
 	return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 }
 
-/** Temperature bias scaled by luminance; max on light bases, near-zero on dark. */
-function temperatureBiasFor({ r, g, b }: { r: number; g: number; b: number }): number {
-	return Math.round(BACKGROUND_TEMPERATURE_BIAS * relativeLuminance({ r, g, b }));
-}
-
 /** Off-black on light backgrounds, off-white on dark. */
 function deriveFontColor(background: string): string {
 	const rgb = parseHexRgb(background);
@@ -197,38 +189,64 @@ function deriveFontColor(background: string): string {
 	return relativeLuminance(rgb) > 0.5 ? FONT_ON_LIGHT : FONT_ON_DARK;
 }
 
-/** Lighter, slightly warmer surface (cards, raised panels) from backgroundBase. */
+function lerpToward(
+	rgb: { r: number; g: number; b: number },
+	target: { r: number; g: number; b: number },
+	t: number,
+): string {
+	return toHex({
+		r: Math.round(rgb.r + (target.r - rgb.r) * t),
+		g: Math.round(rgb.g + (target.g - rgb.g) * t),
+		b: Math.round(rgb.b + (target.b - rgb.b) * t),
+	});
+}
+
+/**
+ * A raised surface (cards, panels) reads as lighter on a dark base and grayer
+ * on a light base — nudging toward neutral gray gets both for free. Unlike the
+ * old flat +delta-per-channel formula, a lerp can never clip: a white base
+ * can't get any lighter, so `min(255, 255 + delta)` produced an invisible card
+ * on a white background (e.g. Zestia's #FFFFFF, whose Modish spec wants a
+ * visibly grayer #F1F1F2 card).
+ */
 function deriveElevatedBackground(background: string): string {
 	const rgb = parseHexRgb(background);
 	if (!rgb) return background;
-	const bias = temperatureBiasFor(rgb);
-	const warm = Math.round(bias / 4);
-	return toHex({
-		r: Math.min(255, rgb.r + BACKGROUND_SURFACE_DELTA + warm),
-		g: Math.min(255, rgb.g + BACKGROUND_SURFACE_DELTA),
-		b: Math.min(255, rgb.b + BACKGROUND_SURFACE_DELTA - bias),
-	});
+	const t = relativeLuminance(rgb) > 0.5 ? SURFACE_SHIFT_SUBTLE : SURFACE_SHIFT_STRONG;
+	return lerpToward(rgb, NEUTRAL_GRAY, t);
 }
 
-/** Darker, slightly cooler surface (wells, inset areas) from backgroundBase. */
+/** Inset surface (wells, sunken fields) — shifts toward gray less than elevated on a dark base, more on a light one, so it always reads as the deeper of the two. */
 function deriveRecessedBackground(background: string): string {
 	const rgb = parseHexRgb(background);
 	if (!rgb) return background;
-	const bias = temperatureBiasFor(rgb);
-	const cool = Math.round(bias / 4);
-	return toHex({
-		r: Math.max(0, rgb.r - BACKGROUND_SURFACE_DELTA - cool),
-		g: Math.max(0, rgb.g - BACKGROUND_SURFACE_DELTA),
-		b: Math.max(0, rgb.b - BACKGROUND_SURFACE_DELTA + bias),
-	});
+	const t = relativeLuminance(rgb) > 0.5 ? SURFACE_SHIFT_STRONG : SURFACE_SHIFT_SUBTLE;
+	return lerpToward(rgb, NEUTRAL_GRAY, t);
 }
 
-function writeWranglerToml() {
-	const name = process.env.ZORGO_PROJECT_NAME ?? "zorgo-site";
-	const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-	const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
-	const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? siteUrl;
-	const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+// Omit empty values: opennextjs-cloudflare injects [vars] into the build env, so
+// an empty NEXT_PUBLIC_SITE_URL (a site piloted before its URL is set) would land
+// as "" — a defined-but-empty value that slips past the `?? localhost` fallbacks in
+// layout/robots/sitemap and makes new URL("") throw, failing the build/deploy.
+// Leaving the var out keeps it `undefined` so those fallbacks fire.
+function varsBlock(vars: Record<string, string>): string {
+	return Object.entries(vars)
+		.filter(([, value]) => value !== "")
+		.map(([key, value]) => `${key} = "${value}"`)
+		.join("\n");
+}
+
+/**
+ * Pure builder, kept separate from the file write so it's testable without
+ * touching the filesystem or real process.env. `env` is the site's .env — the
+ * single source of truth wrangler.toml is regenerated from on every prebuild.
+ */
+export function buildWranglerToml(env: NodeJS.ProcessEnv): string {
+	const name = env.ZORGO_PROJECT_NAME ?? "zorgo-site";
+	const siteUrl = env.NEXT_PUBLIC_SITE_URL ?? "";
+	const apiUrl = env.NEXT_PUBLIC_API_BASE_URL ?? "";
+	const baseUrl = env.NEXT_PUBLIC_BASE_URL ?? siteUrl;
+	const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 
 	// custom_domain routes need a bare hostname; skip them if the site URL isn't
 	// a parseable absolute URL (e.g. a local/placeholder value).
@@ -250,34 +268,25 @@ custom_domain = true
 `
 		: "";
 
-	// Omit empty values: opennextjs-cloudflare injects [vars] into the build env, so
-	// an empty NEXT_PUBLIC_SITE_URL (a site piloted before its URL is set) would land
-	// as "" — a defined-but-empty value that slips past the `?? localhost` fallbacks in
-	// layout/robots/sitemap and makes new URL("") throw, failing the build/deploy.
-	// Leaving the var out keeps it `undefined` so those fallbacks fire.
-	const vars: Record<string, string> = {
-		NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
-		NEXT_PUBLIC_API_BASE_URL: apiUrl,
-		NEXT_PUBLIC_SITE_URL: siteUrl,
-		NEXT_PUBLIC_BASE_URL: baseUrl,
-	};
-	const varsBlock = Object.entries(vars)
-		.filter(([, value]) => value !== "")
-		.map(([key, value]) => `${key} = "${value}"`)
-		.join("\n");
-
+	// Zestia's hand-written toml (the target shape for the port) runs
+	// nodejs_compat_v2, not the nodejs_compat this used to emit unconditionally.
 	const toml = `# AUTO-GENERATED by scripts/prebuild.ts from .env — do not edit.
 name = "${name}"
 main = ".open-next/worker.js"
 compatibility_date = "2024-09-23"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat_v2"]
 
 [assets]
 directory = ".open-next/assets"
 binding = "ASSETS"
 
 [vars]
-${varsBlock}
+${varsBlock({
+	NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
+	NEXT_PUBLIC_API_BASE_URL: apiUrl,
+	NEXT_PUBLIC_SITE_URL: siteUrl,
+	NEXT_PUBLIC_BASE_URL: baseUrl,
+})}
 
 [observability]
 enabled = true
@@ -285,9 +294,41 @@ enabled = true
 [observability.logs]
 enabled = true
 invocation_logs = true
-${routes}`;
+${routes}${buildStagingBlock(env, name, supabaseUrl, apiUrl)}`;
 
-	writeFileSync(path.join(process.cwd(), "wrangler.toml"), toml);
+	return toml;
+}
+
+/**
+ * A staging worker is what lets a ported site ship gradually without touching
+ * the production custom domain — so `routes = []` here is load-bearing, not
+ * optional. Driven by one env var (NEXT_PUBLIC_STAGING_BASE_URL) rather than a
+ * general multi-env list: today's ports only ever need the one staging env.
+ */
+function buildStagingBlock(
+	env: NodeJS.ProcessEnv,
+	name: string,
+	supabaseUrl: string,
+	apiUrl: string,
+): string {
+	const stagingUrl = env.NEXT_PUBLIC_STAGING_BASE_URL ?? "";
+	return `
+[env.staging]
+name = "${name}-staging"
+routes = []
+
+[env.staging.vars]
+${varsBlock({
+	NEXT_PUBLIC_SUPABASE_URL: supabaseUrl,
+	NEXT_PUBLIC_API_BASE_URL: apiUrl,
+	NEXT_PUBLIC_SITE_URL: stagingUrl,
+	NEXT_PUBLIC_BASE_URL: stagingUrl,
+})}
+`;
+}
+
+function writeWranglerToml() {
+	writeFileSync(path.join(process.cwd(), "wrangler.toml"), buildWranglerToml(process.env));
 }
 
 async function logo({ franchiseId, token }: FetchArgs) {
@@ -422,6 +463,20 @@ async function locations({ franchiseId, token }: FetchArgs): Promise<Location[]>
 	return rows as Location[];
 }
 
+const FONT_FILE_RE = /\.(woff2?|ttf|otf)$/i;
+
+/**
+ * A site that ships its own licensed font files in public/fonts/ (e.g.
+ * Zestia's Gotham SSm .woff set) supplies its own @font-face rules in its
+ * hand-owned globals.css — the generated branding.css must not also try to
+ * @import the family from Google Fonts, or it silently replaces the site's
+ * entire type system on the next prebuild.
+ */
+function hasSelfHostedFonts(cwd: string): boolean {
+	const fontsDir = path.join(cwd, "public/fonts");
+	return existsSync(fontsDir) && readdirSync(fontsDir).some((f) => FONT_FILE_RE.test(f));
+}
+
 async function styles({ franchiseId, token }: FetchArgs) {
 	const brand = await fetchData(
 		`/franchise-info/styles/${franchiseId}`,
@@ -429,7 +484,7 @@ async function styles({ franchiseId, token }: FetchArgs) {
 		BrandingSchema,
 	);
 
-	// Same derived palette globals.css uses, persisted as JSON so the build-time
+	// Same derived palette branding.css uses, persisted as JSON so the build-time
 	// icon/OG/manifest routes stay on brand (they readFileSync this).
 	const branding = {
 		...brand,
@@ -447,28 +502,43 @@ async function styles({ franchiseId, token }: FetchArgs) {
 		JSON.stringify(branding, null, 2),
 	);
 
+	// app/globals.css is hand-owned (see ZOR-391) and imports this file — never
+	// write globals.css itself here, or a site loses any custom vars/@font-face
+	// it added on the next `pnpm dev`.
+	const generatedDir = path.join(process.cwd(), "app", "generated");
+	mkdirSync(generatedDir, { recursive: true });
 	writeFileSync(
-		path.join(process.cwd(), "app", "globals.css"),
-		buildGlobalsCss(brand),
+		path.join(generatedDir, "branding.css"),
+		buildBrandingCss(brand, { selfHostedFont: hasSelfHostedFonts(process.cwd()) }),
 	);
 }
 
-function buildGlobalsCss(branding: Branding): string {
-	const fontFamilyParam = branding.fontFamily.replace(/ /g, "+");
+/**
+ * Pure builder for the generated branding stylesheet — separated from styles()
+ * so it's testable without a network fetch or filesystem. The Google Fonts
+ * @import must be the first statement in this file: app/globals.css imports it
+ * before `@import "tailwindcss"`, and Tailwind's own @import resolution would
+ * otherwise land the font import after non-import content, which browsers
+ * silently ignore.
+ */
+export function buildBrandingCss(
+	branding: Branding,
+	opts: { selfHostedFont: boolean },
+): string {
 	const foreground = deriveFontColor(branding.backgroundBase);
 	const primaryForeground = deriveFontColor(branding.primary);
 	const accentForeground = deriveFontColor(branding.accent);
 	const backgroundElevated = deriveElevatedBackground(branding.backgroundBase);
 	const backgroundRecessed = deriveRecessedBackground(branding.backgroundBase);
+	// Escaped for the quoted --font-sans declaration below, not the Google Fonts
+	// URL param (which only ever needs the space -> + substitution).
+	const fontFamilyEscaped = branding.fontFamily.replace(/"/g, '\\"');
 
-	return `
-@import url("https://fonts.googleapis.com/css2?family=${fontFamilyParam}:wght@400;700&display=swap");
-@import "tailwindcss";
-/* Tailwind v4 skips node_modules; @zorgo/next ships un-obfuscated components so
-   their class names are scannable here. */
-@source "../node_modules/@zorgo/next/dist/components.mjs";
+	const fontImport = opts.selfHostedFont
+		? ""
+		: `@import url("https://fonts.googleapis.com/css2?family=${branding.fontFamily.replace(/ /g, "+")}:wght@400;700&display=swap");\n`;
 
-:root {
+	return `${fontImport}:root {
   --background: ${branding.backgroundBase};
   --background-elevated: ${backgroundElevated};
   --background-recessed: ${backgroundRecessed};
@@ -477,7 +547,7 @@ function buildGlobalsCss(branding: Branding): string {
   --primary-foreground: ${primaryForeground};
   --accent: ${branding.accent};
   --accent-foreground: ${accentForeground};
-  --font-sans: "${branding.fontFamily}", sans-serif;
+  --font-sans: "${fontFamilyEscaped}", sans-serif;
 }
 
 @theme inline {
@@ -490,22 +560,6 @@ function buildGlobalsCss(branding: Branding): string {
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --font-sans: var(--font-sans);
-}
-
-@layer base {
-  button,
-  [type="button"],
-  [type="submit"],
-  [type="reset"] {
-    cursor: pointer;
-  }
-
-  button:disabled,
-  [type="button"]:disabled,
-  [type="submit"]:disabled,
-  [type="reset"]:disabled {
-    cursor: not-allowed;
-  }
 }
 `;
 }

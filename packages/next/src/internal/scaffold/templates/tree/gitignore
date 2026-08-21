@@ -39,7 +39,8 @@ next-env.d.ts
 
 /.wrangler/
 
-# generated from .env by scripts/prebuild.ts
+# generated from .env / franchise_branding by scripts/prebuild.ts
 /wrangler.toml
 /lib/generated/
+/app/generated/
 /public/images/items/
