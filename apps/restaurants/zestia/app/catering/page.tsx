@@ -3,16 +3,12 @@ import { Fragment, useMemo } from "react"
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import { useRouter } from "next/navigation"
-import { useLocation, useMenu, useCateringConfig } from "@zorgo-website-core";
+import { useLocation, useMenu, useCateringConfig, useCart, usePayment } from "@zorgo-website-core";
 import type { Rule, RuleSelection, Selection, MenuItem } from "@zorgo/universal/interfaces";
 
 import { getNearestPreferredTime, getLocationHoursForDate } from "@zorgo/universal/utils/locationUtils";
 import { formatInTimeZone, toDate } from "date-fns-tz";
 import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
-
-// trigger rebuild
-
-import { useCart } from "@zorgo-website-core";
 
 import {
     DynamicFormShell,
@@ -139,6 +135,7 @@ function CateringForm() {
     const { locations, setSelectedLocation } = useLocation()
     const { addItem, resetCart, setCustomer, setTimeRequested, setLocationId, setOrderType } = useCart()
     const { minimum_notice_hours, minimum_people_required } = useCateringConfig()
+    const { startCheckout } = usePayment()
 
     const noticeHours = minimum_notice_hours ?? 48
     const minPeople = minimum_people_required ?? 10
@@ -237,6 +234,12 @@ function CateringForm() {
         const pickedLocation = locations.find(l => l.location_id === pickedLocationId)
         if (pickedLocation) setSelectedLocation(pickedLocation)
         setOrderType(2)
+
+        // The order and payment intent are created here, on submit, not when /payment
+        // mounts — PaymentPage renders the intent it is given and no longer starts one.
+        // Awaited so a failure surfaces on this form instead of navigating to a dead
+        // payment page; beginCheckout rethrows after recording the error.
+        await startCheckout()
 
         router.push("/payment");
     }
