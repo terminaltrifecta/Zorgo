@@ -916,6 +916,12 @@ export function mapOrderItem(orderItemRow: any): OrderItem {
 				is_base: component.is_base,
 				portion: component.portion ?? null,
 				name: component.components?.name ?? component.name ?? '',
+				component_type_id:
+					component.components?.component_type_id ?? component.component_type_id,
+				serving_weight: component.components?.serving_weight ?? component.serving_weight,
+				measurement_type:
+					component.components?.measurement_type ?? component.measurement_type,
+				display_unit: component.components?.display_unit ?? component.display_unit,
 			}) as OrderComponent,
 	);
 

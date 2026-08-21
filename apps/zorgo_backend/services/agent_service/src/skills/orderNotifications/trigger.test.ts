@@ -293,3 +293,41 @@ describe("guards", () => {
 		expect(buildAlert({ franchiseId: 7, ...out[0] } as any)?.body).toContain("not found");
 	});
 });
+
+// The replay path re-runs a whole flow to fix a lost staff notification, so the customer's
+// half must stay put — they already have their copy, and a second one is worse than the gap.
+describe("staffOnly", () => {
+	const customerMail = () =>
+		h.emails.filter((e) => e.recipients.some((r: any) => r.email === "sam@example.com"));
+
+	it.each(["order.catering.requested", "order.catering.confirmed"])(
+		"%s still mails staff but not the customer",
+		async (eventName) => {
+			await onTrigger(context(eventName, { orderId: 42, staffOnly: true }));
+
+			expect(h.emails).toHaveLength(1);
+			expect(h.emails[0].recipients).toBe(staff);
+			expect(customerMail()).toEqual([]);
+			expect(h.texts).toHaveLength(1);
+		},
+	);
+
+	it("logs no confirmation_email_sent when the customer half is held back", async () => {
+		await onTrigger(context("order.catering.confirmed", { orderId: 42, staffOnly: true }));
+		expect(h.logged).toEqual([]);
+	});
+
+	// order.completed is a customer receipt and nothing else, so there is no staff half to
+	// salvage — it must send nothing rather than fall through to the receipt.
+	it("order.completed sends nothing at all", async () => {
+		h.order = makeOrder({ is_catering: false } as any);
+		expect(await onTrigger(context("order.completed", { orderId: 42, staffOnly: true }))).toEqual([]);
+		expect(h.emails).toHaveLength(0);
+	});
+
+	// Absent on every real event, so a normal fan-out must be untouched by all of the above.
+	it("a normal run is unaffected", async () => {
+		await onTrigger(context("order.catering.requested"));
+		expect(customerMail()).toHaveLength(1);
+	});
+});

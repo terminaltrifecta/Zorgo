@@ -11,6 +11,7 @@
     "smoke": "node scripts/smoke-dist.mjs",
     "demo:alerts": "tsx src/scripts/alertDemo.ts",
     "fanout:check": "tsx --import dotenv/config scripts/fanout-check.ts",
+    "replay:notifications": "tsx --import dotenv/config scripts/replay-notifications.ts",
     "test": "vitest run"
   },
   "dependencies": {

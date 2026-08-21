@@ -69,14 +69,21 @@ export async function onTrigger(
 		return [result(orderId, eventName, { ...EMPTY, errors: [`Order ${orderId} not found`] })];
 	}
 
+	// Replaying a lost fan-out re-runs the whole flow, but the customer's mail may already
+	// have gone out — re-sending it is worse than the staff gap it is fixing. Set by
+	// scripts/replay-notifications.ts --staff-only; absent on every real event.
+	const staffOnly = eventPayload.staffOnly === true;
+
 	switch (eventName) {
 		case orderEvents.catering.requested.name:
-			return [result(orderId, eventName, await cateringRequested(context, order))];
+			return [result(orderId, eventName, await cateringRequested(context, order, staffOnly))];
 		case orderEvents.catering.confirmed.name:
-			return [result(orderId, eventName, await cateringConfirmed(context, order))];
+			return [result(orderId, eventName, await cateringConfirmed(context, order, staffOnly))];
 		case orderEvents.completed.name:
 			// Catering has its own confirmed-email flow; this is the walk-up/online receipt.
 			if (order.is_catering) return [];
+			// The receipt is the whole flow here, so staff-only leaves nothing to send.
+			if (staffOnly) return [];
 			return [result(orderId, eventName, await orderCompleted(context, order))];
 		default:
 			return [];
@@ -105,6 +112,7 @@ function result(orderId: number, eventName: string, outcome: Outcome): SkillTrig
 async function cateringRequested(
 	context: SkillTriggerContext,
 	order: Order,
+	staffOnly: boolean,
 ): Promise<Outcome> {
 	const { supabase, franchiseId } = context;
 
@@ -129,7 +137,7 @@ async function cateringRequested(
 	const [staffHtml, pdf, customerHtml] = await Promise.all([
 		render(FranchiseCateringRequestEmail({ franchiseName, primaryColor: branding.primary, confirmUrl, order })),
 		generateCateringOrderPdf(order, franchise, getOrderComponentBreakdown(order)),
-		order.customer.email
+		order.customer.email && !staffOnly
 			? render(CustomerCateringRequestEmail({ franchiseName, primaryColor: branding.primary, order }))
 			: null,
 	]);
@@ -162,6 +170,7 @@ async function cateringRequested(
 async function cateringConfirmed(
 	context: SkillTriggerContext,
 	order: Order,
+	staffOnly: boolean,
 ): Promise<Outcome> {
 	const { supabase, franchiseId } = context;
 
@@ -172,9 +181,10 @@ async function cateringConfirmed(
 
 	const code = orderRef(order);
 	const where = order.location_name ?? `location ${order.location_id}`;
-	const customerHtml = order.customer.email
-		? await render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order }))
-		: null;
+	const customerHtml =
+		order.customer.email && !staffOnly
+			? await render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order }))
+			: null;
 
 	const sends = await Promise.all([
 		sendNotificationEmail({

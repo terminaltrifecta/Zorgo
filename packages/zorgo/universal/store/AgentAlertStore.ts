@@ -9,7 +9,7 @@ import type {
 	AgentAlertChannel,
 	AgentAlertSeverity,
 } from "../agentSchemas";
-import { API_BASE_URL } from "../constants";
+import { apiFetch } from "../utils/api";
 
 export interface AgentAlert {
 	id: string;
@@ -182,14 +182,10 @@ const useAgentAlertStore = create<AgentAlertState>()(
 			},
 
 			respond: async (alertId, responsePath) => {
-				const res = await fetch(
-					`${API_BASE_URL}/alerts/${alertId}/respond`,
-					{
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({ responsePath }),
-					},
-				);
+				const res = await apiFetch(`/agent/alerts/${alertId}/respond`, {
+					method: "POST",
+					body: JSON.stringify({ responsePath }),
+				});
 
 				if (!res.ok) {
 					const body = await res.json().catch(() => ({}));
@@ -206,14 +202,10 @@ const useAgentAlertStore = create<AgentAlertState>()(
 			},
 
 			dismiss: async (alertId, reason) => {
-				const res = await fetch(
-					`${API_BASE_URL}/alerts/${alertId}/dismiss`,
-					{
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({ reason }),
-					},
-				);
+				const res = await apiFetch(`/agent/alerts/${alertId}/dismiss`, {
+					method: "POST",
+					body: JSON.stringify({ reason }),
+				});
 
 				if (!res.ok) {
 					const body = await res.json().catch(() => ({}));
