@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL, FOOD_TRUCK_EMAIL } from "./constants";
+import type { ContactCategory } from "@zorgo/universal/schemas/userSettingsSchema";
 
 export function normalizeFormField(value: unknown): string {
   if (Array.isArray(value)) return normalizeFormField(value[0]);
@@ -6,10 +6,14 @@ export function normalizeFormField(value: unknown): string {
   return String(value).trim();
 }
 
-export function recipientForCategory(category: unknown): string {
+/** The general contact form's free-text `category` field, mapped to the two built-in
+ * capability-gated inboxes. Anything unrecognized lands with general questions rather
+ * than being dropped. */
+export function normalizeContactCategory(category: unknown): ContactCategory {
   const c = normalizeFormField(category).toLowerCase();
-  if (c === "food truck" || c.startsWith("food truck")) return FOOD_TRUCK_EMAIL;
-  return CONTACT_EMAIL;
+  if (c.includes("job") || c.includes("career") || c.includes("resume") || c.includes("application"))
+    return "careers";
+  return "questions";
 }
 
 export function fmtDate(raw: string): string {

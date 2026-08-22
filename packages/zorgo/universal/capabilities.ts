@@ -58,6 +58,7 @@ export const CAPABILITIES = [
 	"promotions.edit",
 	"staff.manage",
 	"notifications.manage_self",
+	"notifications.receive",
 ] as const;
 
 
@@ -112,6 +113,7 @@ export const ROLE_CAPABILITIES: Record<
 		"orders.modify",
 		"catering.confirm",
 		"staff.manage",
+		"notifications.receive",
 	],
 	staff: STAFF_CAPABILITIES,
 };

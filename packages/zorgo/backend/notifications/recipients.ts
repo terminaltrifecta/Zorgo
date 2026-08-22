@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { UserGrant } from "../../universal/capabilities";
+import { resolveCapabilities, type UserGrant } from "../../universal/capabilities";
 import { getFranchiseFeatureConfig } from "../../universal/franchiseFeatureConfigs";
-import type { UserSettingsRow } from "../../universal/schemas/userSettingsSchema";
+import { type ContactCategory, type UserSettingsRow } from "../../universal/schemas/userSettingsSchema";
 import { resolveUserSettings } from "../../universal/utils/userSettingsUtils";
 
 export type NotificationChannel = "email" | "sms";
@@ -48,7 +48,9 @@ export async function subscribersForLocation(
 		getFranchiseFeatureConfig(franchiseId, "catering"),
 	]);
 
-	const grants = ((grantRows ?? []) as UserGrant[]).filter(coversLocation(locationId));
+	const grants = ((grantRows ?? []) as UserGrant[])
+		.filter(coversLocation(locationId))
+		.filter((g) => resolveCapabilities(g.role ?? g.portal_role, g.overrides).has("notifications.receive"));
 
 	const { data: settingsRows } = grants.length
 		? await supabase
@@ -102,6 +104,68 @@ export async function subscribersForLocation(
 			continue;
 		}
 		if (!existing.channels.includes("email")) existing.channels.push("email");
+	}
+
+	return recipients;
+}
+
+/**
+ * Who should hear about a contact-form submission in `category`, and on which channels.
+ *
+ * Franchise-wide, not location-scoped: eligibility is holding `notifications.receive`
+ * (granted to owner/manager by default, or to anyone via a per-user override) — the same
+ * single gate `subscribersForLocation` checks. Which category/channel someone actually
+ * gets is entirely `contact_notify`'s job, not the capability's: a grant without the
+ * capability is never eligible regardless of preference, and holding the capability
+ * without the opt-in stays silent.
+ */
+export async function subscribersForCategory(
+	category: ContactCategory,
+	franchiseId: number,
+	supabase: SupabaseClient,
+): Promise<Recipient[]> {
+	const { data: grantRows } = await supabase.rpc("list_grants", { p_franchise_id: franchiseId });
+
+	const grants = ((grantRows ?? []) as UserGrant[]).filter((g) =>
+		resolveCapabilities(g.role ?? g.portal_role, g.overrides).has("notifications.receive"),
+	);
+
+	const { data: settingsRows } = grants.length
+		? await supabase
+				.from("user_settings")
+				.select("*")
+				.in(
+					"user_id",
+					grants.map((g) => g.user_id),
+				)
+		: { data: [] };
+
+	const settings = new Map(
+		((settingsRows ?? []) as UserSettingsRow[]).map((r) => [r.user_id, r]),
+	);
+
+	const recipients: Recipient[] = [];
+
+	for (const grant of grants) {
+		const row = settings.get(grant.user_id) ?? null;
+		const prefs = resolveUserSettings(row).contact_notify;
+		const channels: NotificationChannel[] = [];
+
+		if (grant.email && prefs.email.includes(category)) channels.push("email");
+
+		const phone =
+			prefs.sms.includes(category) && row?.sms_consent_status === "subscribed"
+				? await verifiedPhone(grant.user_id, supabase)
+				: undefined;
+		if (phone) channels.push("sms");
+
+		if (channels.length)
+			recipients.push({
+				userId: grant.user_id,
+				email: grant.email ?? undefined,
+				phone,
+				channels,
+			});
 	}
 
 	return recipients;

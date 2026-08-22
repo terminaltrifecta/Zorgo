@@ -1,24 +1,14 @@
-import {
-	Body,
-	Container,
-	Head,
-	Heading,
-	Hr,
-	Html,
-	Img,
-	Preview,
-	Row,
-	Section,
-	Tailwind,
-	Text,
-} from "@react-email/components";
+import { Hr, Row, Section, Text } from "@react-email/components";
 import * as React from "react";
 import { addMinutes, isValid } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import type { Order, RuleSelection } from "../../universal";
 import { groupItemPortions } from "../../universal/utils/portionUtils";
+import { EmailHighlightRow, EmailInvoiceRow, EmailLayout, EmailProse, EmailSection } from "./components";
 
 const READY_MINUTES = 20;
+
+export const EMAIL_NAME = "Order Confirmation";
 
 export interface OrderConfirmationEmailProps {
 	order: Order;
@@ -27,6 +17,8 @@ export interface OrderConfirmationEmailProps {
 		locationName: string;
 		address?: string;
 	};
+	franchiseName: string;
+	primaryColor: string;
 	subtotal: number;
 	tax: number;
 	tip?: number;
@@ -38,6 +30,8 @@ export interface OrderConfirmationEmailProps {
 export const OrderConfirmationEmail = ({
 	order,
 	restaurant,
+	franchiseName,
+	primaryColor,
 	subtotal,
 	tax,
 	tip,
@@ -61,179 +55,123 @@ export const OrderConfirmationEmail = ({
 	const previewText = `Order at ${restaurant.name} was successful!`;
 
 	return (
-		<Html>
-			<Head />
-			<Preview>{previewText}</Preview>
-			<Tailwind>
-				<Body className="bg-white my-auto mx-auto font-sans px-2 text-center">
-					<Container className="border border-solid border-[#eaeaea] rounded my-[40px] mx-auto p-[20px] max-w-[465px]">
-						<Section className="mt-[32px]">
-							{/* <Img
-                src={`${baseUrl}/static/assets/amigoslogo.png`}
-                width="100"
-                height="80"
-                alt="Amigos Street Tacos"
-                className="my-0 mx-auto"
-              /> */}
-						</Section>
+		<EmailLayout
+			title={previewText}
+			preview={previewText}
+			label={EMAIL_NAME}
+			franchiseName={franchiseName}
+			primaryColor={primaryColor}
+			order={order}
+		>
+			<EmailProse
+				paragraphs={[
+					`Hello ${customerName.charAt(0).toUpperCase() + customerName.slice(1)}, we've received your order for ${restaurant.name} at ${restaurant.locationName}.`,
+					`Order #${orderNumber} — your order will be ready at ${readyTime}!`,
+				]}
+			/>
 
-						<Heading className="text-black text-[24px] font-normal text-center p-0 my-[30px] mx-0">
-							We have received your order for <strong>{restaurant.name}</strong>{" "}
-							at <strong>{restaurant.locationName}</strong>
-						</Heading>
+			<Section>
+				{order.items.map((item, index) => {
+					const itemTotal = item.price * item.quantity;
+					const selectionsTotal =
+						item.selections?.reduce((sum, ruleSelection) => {
+							return (
+								sum +
+								ruleSelection.selections.reduce((selSum, selection) => {
+									return selSum + selection.upcharge * selection.quantity;
+								}, 0)
+							);
+						}, 0) || 0;
 
-						<Text className="text-black text-[14px] leading-[24px]">
-							Hello,{" "}
-							{customerName.charAt(0).toUpperCase() + customerName.slice(1)},
-							Order #{orderNumber}
-						</Text>
+					const displayName = item.name || `Item ${item.item_id}`;
 
-						<Section>
-							{order.items.map((item, index) => {
-								const itemTotal = item.price * item.quantity;
-								const selectionsTotal =
-									item.selections?.reduce((sum, ruleSelection) => {
-										return (
-											sum +
-											ruleSelection.selections.reduce((selSum, selection) => {
-												return selSum + selection.upcharge * selection.quantity;
-											}, 0)
-										);
-									}, 0) || 0;
-
-								const displayName = item.name || `Item ${item.item_id}`;
-
-								return (
-									<Section key={index} className="m-2 border-2 border-black">
-										<Text className="m-0">
-											{item.quantity} x <strong>{displayName}</strong> - $
-											{((itemTotal + selectionsTotal) / 100).toFixed(2)}
-										</Text>
-										{item.comments && (
-											<Text className="m-0">
-												<em>{item.comments}</em>
+					return (
+						<Section key={index} className="m-2 border-2 border-black">
+							<Text className="m-0">
+								{item.quantity} x <strong>{displayName}</strong> - $
+								{((itemTotal + selectionsTotal) / 100).toFixed(2)}
+							</Text>
+							{item.comments && (
+								<Text className="m-0">
+									<em>{item.comments}</em>
+								</Text>
+							)}
+							<Section>
+								{groupItemPortions(item).map((group) => (
+									<Section key={group.portion ?? "whole"}>
+										{/* a section heading only where sections exist —
+											items with no scheme read exactly as before */}
+										{!!item.portion_scheme && (
+											<Text className="m-0 font-bold">
+												{group.glyph ? `${group.glyph} ` : ""}
+												{group.label}
 											</Text>
 										)}
-										<Section>
-											{groupItemPortions(item).map((group) => (
-												<Section key={group.portion ?? "whole"}>
-													{/* a section heading only where sections exist —
-														items with no scheme read exactly as before */}
-													{!!item.portion_scheme && (
-														<Text className="m-0 font-bold">
-															{group.glyph ? `${group.glyph} ` : ""}
-															{group.label}
-														</Text>
-													)}
-													{group.selections.map((ruleSelection: RuleSelection) => (
-														<Section
-															key={ruleSelection.rule_id}
-															className={item.portion_scheme ? "ml-2" : ""}>
-															<Text className="m-0 font-semibold">
-																{ruleSelection.group_name ||
-																	`Group ${ruleSelection.rule_id}`}
+										{group.selections.map((ruleSelection: RuleSelection) => (
+											<Section
+												key={ruleSelection.rule_id}
+												className={item.portion_scheme ? "ml-2" : ""}>
+												<Text className="m-0 font-semibold">
+													{ruleSelection.group_name ||
+														`Group ${ruleSelection.rule_id}`}
+												</Text>
+												{ruleSelection.selections.map(
+													(selection, selIndex) => (
+														<Row key={selIndex}>
+															<Text className="m-0 ml-2">
+																{selection.quantity} x {selection.name}
+																{selection.upcharge > 0 &&
+																	" - $" +
+																	(selection.upcharge / 100).toFixed(2)}
 															</Text>
-															{ruleSelection.selections.map(
-																(selection, selIndex) => (
-																	<Row key={selIndex}>
-																		<Text className="m-0 ml-2">
-																			{selection.quantity} x {selection.name}
-																			{selection.upcharge > 0 &&
-																				" - $" +
-																				(selection.upcharge / 100).toFixed(2)}
-																		</Text>
-																	</Row>
-																),
-															)}
-														</Section>
-													))}
-													{group.additions.length > 0 && (
-														<Text
-															className={
-																item.portion_scheme ? "m-0 ml-2" : "m-0"
-															}>
-															{group.additions
-																.map((c) => c.name)
-																.join(", ")}
-														</Text>
-													)}
-													{group.removals.length > 0 && (
-														<Text
-															className={
-																item.portion_scheme ? "m-0 ml-2" : "m-0"
-															}>
-															<strong>Remove:</strong>{" "}
-															{group.removals.map((c) => c.name).join(", ")}
-														</Text>
-													)}
-												</Section>
-											))}
-										</Section>
-										<Hr className="border border-solid border-[#eaeaea]  mx-0 w-full" />
+														</Row>
+													),
+												)}
+											</Section>
+										))}
+										{group.additions.length > 0 && (
+											<Text
+												className={
+													item.portion_scheme ? "m-0 ml-2" : "m-0"
+												}>
+												{group.additions
+													.map((c) => c.name)
+													.join(", ")}
+											</Text>
+										)}
+										{group.removals.length > 0 && (
+											<Text
+												className={
+													item.portion_scheme ? "m-0 ml-2" : "m-0"
+												}>
+												<strong>Remove:</strong>{" "}
+												{group.removals.map((c) => c.name).join(", ")}
+											</Text>
+										)}
 									</Section>
-								);
-							})}
+								))}
+							</Section>
+							<Hr className="border border-solid border-[#eaeaea] mx-0 w-full" />
 						</Section>
+					);
+				})}
+			</Section>
 
-						<Section className="">
-							<Text className="text-lg m-0">
-								Subtotal: ${(subtotal / 100).toFixed(2)}
-							</Text>
-							{itemDiscountTotal > 0 && (
-								<Text className="text-lg m-0">
-									Item discounts: -${(itemDiscountTotal / 100).toFixed(2)}
-								</Text>
-							)}
-							{discount !== undefined && discount > 0 && (
-								<Text className="text-lg m-0">
-									Promo discount: -${(discount / 100).toFixed(2)}
-								</Text>
-							)}
-							{tip !== undefined && tip > 0 && (
-								<Text className="text-lg m-0">
-									Tip: ${(tip / 100).toFixed(2)}
-								</Text>
-							)}
-							<Text className="text-lg m-0">
-								Tax: ${(tax / 100).toFixed(2)}
-							</Text>
-							<Text className="text-lg m-0">
-								<strong>Total:</strong> ${(total / 100).toFixed(2)}
-							</Text>
-						</Section>
-
-						<Hr className="border border-solid border-[#eaeaea] my-[26px] mx-0 w-full" />
-
-						<Section className="text-center">
-							<table className="w-full">
-								<tr className="w-full">
-									<td align="center">
-										{/* <Img
-                      alt="Amigos Street Tacos Logo"
-                      height="42"
-                      src={`${baseUrl}/static/assets/amigoslogo.png`}
-                    /> */}
-									</td>
-								</tr>
-								<tr>
-									<td align="center">
-										<Text className="m-0 font-bold">
-											Online ordering system locally developed by Zorgo.
-										</Text>
-										<Text className="m-0 text-gray-500">
-											Continue ordering online to support local businesses!
-										</Text>
-										<Text className="m-0 font-bold">
-											Your order will be ready at {readyTime}!
-										</Text>
-									</td>
-								</tr>
-							</table>
-						</Section>
-					</Container>
-				</Body>
-			</Tailwind>
-		</Html>
+			<EmailSection label="Payment">
+				<EmailInvoiceRow label="Subtotal" amount={`$${(subtotal / 100).toFixed(2)}`} />
+				{itemDiscountTotal > 0 ? (
+					<EmailInvoiceRow label="Item discounts" amount={`-$${(itemDiscountTotal / 100).toFixed(2)}`} accent />
+				) : null}
+				{discount !== undefined && discount > 0 ? (
+					<EmailInvoiceRow label="Promo discount" amount={`-$${(discount / 100).toFixed(2)}`} accent />
+				) : null}
+				{tip !== undefined && tip > 0 ? (
+					<EmailInvoiceRow label="Tip" amount={`$${(tip / 100).toFixed(2)}`} />
+				) : null}
+				<EmailInvoiceRow label="Tax" amount={`$${(tax / 100).toFixed(2)}`} />
+				<EmailHighlightRow label="Total" value={`$${(total / 100).toFixed(2)}`} />
+			</EmailSection>
+		</EmailLayout>
 	);
 };
 

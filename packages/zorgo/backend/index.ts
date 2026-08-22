@@ -49,18 +49,53 @@ export {
 	type ServingsEstimate,
 } from "./inventory/unitEstimator";
 
-export { FranchiseCateringRequestEmail, type FranchiseCateringRequestProps } from "./emails/franchise-catering-request";
-export { CustomerCateringRequestEmail, type CustomerCateringRequestProps } from "./emails/customer-catering-request";
-export { CustomerCateringConfirmedEmail, type CustomerCateringConfirmedProps } from "./emails/customer-catering-confirmed";
+export {
+	EmailLayout,
+	EmailProse,
+	EmailSection,
+	EmailRow,
+	EmailHighlightRow,
+	EmailInvoiceRow,
+	EmailComponentBreakdown,
+	EmailSectionHeader,
+	EmailCta,
+} from "./emails/components";
+export {
+	FranchiseCateringRequestEmail,
+	EMAIL_NAME as FRANCHISE_CATERING_REQUEST_EMAIL_NAME,
+	type FranchiseCateringRequestProps,
+} from "./emails/franchise-catering-request";
+export {
+	CustomerCateringRequestEmail,
+	EMAIL_NAME as CUSTOMER_CATERING_REQUEST_EMAIL_NAME,
+	type CustomerCateringRequestProps,
+} from "./emails/customer-catering-request";
+export {
+	CustomerCateringConfirmedEmail,
+	EMAIL_NAME as CUSTOMER_CATERING_CONFIRMED_EMAIL_NAME,
+	type CustomerCateringConfirmedProps,
+} from "./emails/customer-catering-confirmed";
+export {
+	StaffCateringConfirmedEmail,
+	EMAIL_NAME as STAFF_CATERING_CONFIRMED_EMAIL_NAME,
+	type StaffCateringConfirmedProps,
+} from "./emails/staff-catering-confirmed";
 export { CateringBriefEmail, type CateringBriefEmailProps } from "./emails/catering-brief";
-export { OrderConfirmationEmail, type OrderConfirmationEmailProps } from "./emails/order-confirmation";
+export {
+	OrderConfirmationEmail,
+	EMAIL_NAME as ORDER_CONFIRMATION_EMAIL_NAME,
+	type OrderConfirmationEmailProps,
+} from "./emails/order-confirmation";
+export { emailSubject, customerDisplayName } from "./emails/subjects";
 export { generateCateringOrderPdf } from "./cateringPdf";
 
 export {
 	subscribersForLocation,
+	subscribersForCategory,
 	sendNotificationEmail,
 	sendNotificationSms,
 	escapeHtml,
+	emailFrom,
 	type Recipient,
 	type NotificationChannel,
 	type NotificationResult,

@@ -53,7 +53,7 @@ const STUB_ORDERS: Order[] = [
   },
 ] as unknown as Order[]
 import { ORDER_STORE_CONSTANTS, getOrderComponentBreakdown, getComponentDisplayQuantity } from "../../universal"
-import { CateringEmailLayout, EmailProse, EmailRow, EmailSectionHeader } from "./components"
+import { EmailLayout, EmailProse, EmailRow, EmailSectionHeader } from "./components"
 
 export interface CateringBriefEmailProps {
   franchiseName: string
@@ -125,7 +125,7 @@ export function CateringBriefEmail({
   const dayCount = Math.round((windowEnd.getTime() - windowStart.getTime()) / (1000 * 60 * 60 * 24))
 
   return (
-    <CateringEmailLayout
+    <EmailLayout
       title={`Catering Brief — ${dateRange}`}
       preview={`${count} upcoming catering ${count === 1 ? "order" : "orders"} — ${dateRange}`}
       label={`Catering Brief · ${dateRange}`}
@@ -161,7 +161,7 @@ export function CateringBriefEmail({
           </React.Fragment>
         ))
       })()}
-    </CateringEmailLayout>
+    </EmailLayout>
   )
 }
 

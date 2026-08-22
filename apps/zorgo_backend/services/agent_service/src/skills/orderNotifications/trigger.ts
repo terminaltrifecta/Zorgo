@@ -1,11 +1,19 @@
 import { render } from "@react-email/render";
 import {
+	CUSTOMER_CATERING_CONFIRMED_EMAIL_NAME,
+	CUSTOMER_CATERING_REQUEST_EMAIL_NAME,
 	CustomerCateringConfirmedEmail,
 	CustomerCateringRequestEmail,
+	FRANCHISE_CATERING_REQUEST_EMAIL_NAME,
 	FranchiseCateringRequestEmail,
 	OPT_OUT_FOOTER,
+	ORDER_CONFIRMATION_EMAIL_NAME,
 	OrderConfirmationEmail,
-	escapeHtml,
+	STAFF_CATERING_CONFIRMED_EMAIL_NAME,
+	StaffCateringConfirmedEmail,
+	customerDisplayName,
+	emailFrom,
+	emailSubject,
 	fetchFranchiseBranding,
 	generateCateringOrderPdf,
 	sendNotificationEmail,
@@ -145,10 +153,16 @@ async function cateringRequested(
 	const sends = await Promise.all([
 		sendNotificationEmail({
 			recipients,
-			subject: `[${order.location_name}] — New ${franchiseName} Catering Request — #${code}`,
+			subject: emailSubject({
+				audience: "staff",
+				name: FRANCHISE_CATERING_REQUEST_EMAIL_NAME,
+				customerName: customerDisplayName(order.customer),
+				location: order.location_name,
+			}),
 			html: staffHtml,
 			attachments: [{ filename: `catering-brief-${order.order_id}.pdf`, content: pdf }],
 			resend,
+			from: emailFrom(franchiseName),
 		}),
 		sendNotificationSms({
 			recipients,
@@ -157,9 +171,10 @@ async function cateringRequested(
 		customerHtml
 			? sendNotificationEmail({
 					recipients: [{ email: order.customer.email!, channels: ["email"] }],
-					subject: `Your ${franchiseName} Catering Request — #${code}`,
+					subject: emailSubject({ audience: "customer", name: CUSTOMER_CATERING_REQUEST_EMAIL_NAME }),
 					html: customerHtml,
 					resend,
+					from: emailFrom(franchiseName),
 				})
 			: EMPTY,
 	]);
@@ -181,18 +196,25 @@ async function cateringConfirmed(
 
 	const code = orderRef(order);
 	const where = order.location_name ?? `location ${order.location_id}`;
-	const customerHtml =
+	const [staffHtml, customerHtml] = await Promise.all([
+		render(StaffCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order })),
 		order.customer.email && !staffOnly
-			? await render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order }))
-			: null;
+			? render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order }))
+			: null,
+	]);
 
 	const sends = await Promise.all([
 		sendNotificationEmail({
 			recipients,
-			subject: `[${order.location_name}] — ${franchiseName} Catering Order Confirmed — #${code}`,
-			// ponytail: one sentence, no react-email template. Build one when it needs more.
-			html: `<p>Catering order <strong>#${escapeHtml(code)}</strong> at ${escapeHtml(where)} is confirmed and the card on file has been charged.</p>`,
+			subject: emailSubject({
+				audience: "staff",
+				name: STAFF_CATERING_CONFIRMED_EMAIL_NAME,
+				customerName: customerDisplayName(order.customer),
+				location: order.location_name,
+			}),
+			html: staffHtml,
 			resend,
+			from: emailFrom(franchiseName),
 		}),
 		sendNotificationSms({
 			recipients,
@@ -201,9 +223,10 @@ async function cateringConfirmed(
 		customerHtml
 			? sendNotificationEmail({
 					recipients: [{ email: order.customer.email!, channels: ["email"] }],
-					subject: `Your ${franchiseName} Catering Order is Confirmed — #${code}`,
+					subject: emailSubject({ audience: "customer", name: CUSTOMER_CATERING_CONFIRMED_EMAIL_NAME }),
 					html: customerHtml,
 					resend,
+					from: emailFrom(franchiseName),
 				})
 			: EMPTY,
 	]);
@@ -232,7 +255,7 @@ async function orderCompleted(
 		return { ...EMPTY, errors: [`Order ${order.order_id} has no charge to receipt`] };
 	}
 
-	const [{ franchiseName }, { data: location }] = await Promise.all([
+	const [{ franchiseName, branding }, { data: location }] = await Promise.all([
 		fetchFranchiseBranding(franchiseId, supabase),
 		supabase
 			.from("locations")
@@ -247,24 +270,28 @@ async function orderCompleted(
 		address: location?.address as string | undefined,
 	};
 
+	const code = orderRef(order);
 	const html = await render(
 		OrderConfirmationEmail({
 			order,
 			restaurant,
+			franchiseName,
+			primaryColor: branding.primary,
 			subtotal: charge.subtotal,
 			tax: charge.tax,
 			tip: charge.tip,
 			total: charge.total,
 			discount: charge.discount,
-			orderNumber: orderRef(order),
+			orderNumber: code,
 		}),
 	);
 
 	const sent = await sendNotificationEmail({
 		recipients: [{ email: order.customer.email, channels: ["email"] }],
-		subject: `Order Confirmation - ${restaurant.name}`,
+		subject: emailSubject({ audience: "customer", name: ORDER_CONFIRMATION_EMAIL_NAME }),
 		html,
 		resend,
+		from: emailFrom(franchiseName),
 	});
 
 	if (!sent.errors.length) {

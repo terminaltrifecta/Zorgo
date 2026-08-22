@@ -41,7 +41,7 @@ function FoodTruckForm() {
 
     async function handleSubmit(raw: Record<string, unknown>) {
         const total = computeFoodTruckTotal(raw)
-        const res = await fetch(`${API_BASE_URL}/contact/quote`, {
+        const res = await fetch(`${API_BASE_URL}/contact/${process.env.NEXT_PUBLIC_FRANCHISE_ID}/quote`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

@@ -19,9 +19,21 @@ vi.mock("@zorgo/backend", () => ({
 	CustomerCateringConfirmedEmail: () => null,
 	CustomerCateringRequestEmail: () => null,
 	FranchiseCateringRequestEmail: () => null,
+	StaffCateringConfirmedEmail: () => null,
 	OrderConfirmationEmail: () => null,
+	FRANCHISE_CATERING_REQUEST_EMAIL_NAME: "Catering Request",
+	CUSTOMER_CATERING_REQUEST_EMAIL_NAME: "Catering Request Received",
+	STAFF_CATERING_CONFIRMED_EMAIL_NAME: "Catering Order Confirmed",
+	CUSTOMER_CATERING_CONFIRMED_EMAIL_NAME: "Catering Order Confirmed",
+	ORDER_CONFIRMATION_EMAIL_NAME: "Order Confirmation",
 	generateCateringOrderPdf: async () => Buffer.from("pdf"),
-	escapeHtml: (s: string) => s.replace(/[&<>"']/g, (c: string) => `&#${c.charCodeAt(0)};`),
+	customerDisplayName: (c: { first_name: string; last_name?: string }) =>
+		[c.first_name, c.last_name].filter(Boolean).join(" "),
+	emailFrom: (name: string, address = "confirmation") => `${name} Website <${address}@emails.zorgo.ai>`,
+	emailSubject: (p: { audience: "staff" | "customer"; name: string; customerName?: string; location?: string | null }) =>
+		p.audience === "customer"
+			? p.name
+			: `${p.location ? `[${p.location}] ` : ""}${p.name}${p.customerName ? ` - ${p.customerName}` : ""}`,
 	fetchFranchiseBranding: async (franchiseId: number) => ({
 		franchise: h.franchise ? { ...h.franchise, franchise_id: franchiseId } : null,
 		franchiseName: h.franchise?.name ?? "Restaurant",
@@ -147,12 +159,12 @@ describe("order.catering.requested", () => {
 		await onTrigger(context("order.catering.requested"));
 
 		expect(h.emails).toHaveLength(2);
-		expect(h.emails[0].subject).toContain("New Amigos Catering Request — #A42");
+		expect(h.emails[0].subject).toBe("[Downtown] Catering Request - Sam Doe");
 		expect(h.emails[0].recipients).toBe(staff);
 		expect(h.emails[0].attachments).toEqual([
 			{ filename: "catering-brief-42.pdf", content: Buffer.from("pdf") },
 		]);
-		expect(h.emails[1].subject).toBe("Your Amigos Catering Request — #A42");
+		expect(h.emails[1].subject).toBe("Catering Request Received");
 		expect(h.emails[1].recipients).toEqual([{ email: "sam@example.com", channels: ["email"] }]);
 
 		expect(h.texts).toHaveLength(1);
@@ -185,8 +197,8 @@ describe("order.catering.confirmed", () => {
 		await onTrigger(context("order.catering.confirmed"));
 
 		expect(h.emails.map((e) => e.subject)).toEqual([
-			"[Downtown] — Amigos Catering Order Confirmed — #A42",
-			"Your Amigos Catering Order is Confirmed — #A42",
+			"[Downtown] Catering Order Confirmed - Sam Doe",
+			"Catering Order Confirmed",
 		]);
 		expect(h.texts).toHaveLength(1);
 		expect(h.logged).toEqual([
@@ -195,15 +207,6 @@ describe("order.catering.confirmed", () => {
 				payload: { orderId: 42, recipient: "sam@example.com" },
 			},
 		]);
-	});
-
-	// The staff half is a template literal, not react-email, so location_name is the one
-	// tenant-controlled string that reaches raw html.
-	it("escapes a location name that carries markup", async () => {
-		h.order = makeOrder({ location_name: `Downtown</strong><a href="https://evil.com">x</a>` });
-		await onTrigger(context("order.catering.confirmed"));
-		expect(h.emails[0].html).not.toContain("<a href");
-		expect(h.emails[0].html).toContain("&#60;a href=");
 	});
 
 	it("does not log a confirmation email that failed to send", async () => {
@@ -218,7 +221,7 @@ describe("order.completed", () => {
 		const out = await onTrigger(context("order.completed"));
 
 		expect(h.emails).toHaveLength(1);
-		expect(h.emails[0].subject).toBe("Order Confirmation - Amigos");
+		expect(h.emails[0].subject).toBe("Order Confirmation");
 		expect(h.emails[0].recipients).toEqual([{ email: "sam@example.com", channels: ["email"] }]);
 		expect(h.texts).toHaveLength(0);
 		expect(h.subscribersCalls).toEqual([]);

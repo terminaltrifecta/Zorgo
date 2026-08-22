@@ -90,6 +90,7 @@ describe("resolveCapabilities", () => {
 				"catering.confirm",
 				"staff.manage",
 				"ztech.page.users",
+				"notifications.receive",
 			].sort(),
 		);
 
@@ -121,6 +122,7 @@ describe("resolveCapabilities", () => {
 				"menu.edit",
 				"promotions.edit",
 				"staff.manage",
+				"notifications.receive",
 			].sort(),
 		);
 

@@ -11,7 +11,7 @@ vi.mock("../../universal/franchiseFeatureConfigs", () => ({
 	getFranchiseFeatureConfig: async () => catering.config,
 }));
 
-const { subscribersForLocation } = await import("./recipients");
+const { subscribersForLocation, subscribersForCategory } = await import("./recipients");
 
 const LOCATION = 2;
 const FRANCHISE = 11;
@@ -94,6 +94,18 @@ describe("subscribersForLocation", () => {
 		const result = await subscribers(
 			fakeSupabase({
 				grants: [grant({ location_ids: [99] })],
+				settings: [prefs({ email: [LOCATION] })],
+			}),
+		);
+
+		expect(result).toEqual([]);
+	});
+
+	it("excludes staff without notifications.receive even when opted in", async () => {
+		catering.config = null;
+		const result = await subscribers(
+			fakeSupabase({
+				grants: [grant({ role: "staff", location_ids: [LOCATION] })],
 				settings: [prefs({ email: [LOCATION] })],
 			}),
 		);
@@ -216,5 +228,106 @@ describe("subscribersForLocation", () => {
 
 		expect(result).toHaveLength(1);
 		expect(result[0]?.channels).toEqual(["sms", "email"]);
+	});
+});
+
+const contactPrefs = (
+	r: Partial<UserSettingsRow> & { email?: ("careers" | "questions")[]; sms?: ("careers" | "questions")[] },
+): UserSettingsRow => ({
+	user_id: r.user_id ?? "u1",
+	settings: { contact_notify: { email: r.email ?? [], sms: r.sms ?? [] } },
+	sms_consent_status: r.sms_consent_status ?? "none",
+	sms_consent_at: null,
+	sms_consent_revoked_at: null,
+	sms_consent_source: null,
+});
+
+describe("subscribersForCategory", () => {
+	// Eligibility is the capability, not the location or the category — role defaults
+	// (owner/manager) grant notifications.receive for free; category/channel selection
+	// lives entirely in contact_notify.
+	it("includes a manager by default once they've opted in", async () => {
+		const result = await subscribersForCategory(
+			"careers",
+			FRANCHISE,
+			fakeSupabase({
+				grants: [grant({ role: "manager" })],
+				settings: [contactPrefs({ email: ["careers"] })],
+			}),
+		);
+
+		expect(result).toEqual([
+			{ userId: "u1", email: "manager@shop.com", phone: undefined, channels: ["email"] },
+		]);
+	});
+
+	it("excludes staff without the capability even when opted in", async () => {
+		const result = await subscribersForCategory(
+			"careers",
+			FRANCHISE,
+			fakeSupabase({
+				grants: [grant({ role: "staff" })],
+				settings: [contactPrefs({ email: ["careers"] })],
+			}),
+		);
+
+		expect(result).toEqual([]);
+	});
+
+	it("includes staff granted the capability through a per-user override", async () => {
+		const result = await subscribersForCategory(
+			"careers",
+			FRANCHISE,
+			fakeSupabase({
+				grants: [grant({ role: "staff", overrides: { grant: ["notifications.receive"] } })],
+				settings: [contactPrefs({ email: ["careers"] })],
+			}),
+		);
+
+		expect(result).toEqual([
+			{ userId: "u1", email: "manager@shop.com", phone: undefined, channels: ["email"] },
+		]);
+	});
+
+	it("keeps categories independent — opting into questions doesn't leak into careers", async () => {
+		const result = await subscribersForCategory(
+			"careers",
+			FRANCHISE,
+			fakeSupabase({
+				grants: [grant({ role: "manager" })],
+				settings: [contactPrefs({ email: ["questions"] })],
+			}),
+		);
+
+		expect(result).toEqual([]);
+	});
+
+	it("drops a capability holder with no opt-in preference at all", async () => {
+		const result = await subscribersForCategory(
+			"careers",
+			FRANCHISE,
+			fakeSupabase({ grants: [grant({ role: "manager" })], settings: [] }),
+		);
+
+		expect(result).toEqual([]);
+	});
+
+	it("returns empty when nobody at the franchise holds the capability", async () => {
+		const result = await subscribersForCategory("careers", FRANCHISE, fakeSupabase({ grants: [] }));
+		expect(result).toEqual([]);
+	});
+
+	it("sends sms when opted in with verified consent", async () => {
+		const result = await subscribersForCategory(
+			"questions",
+			FRANCHISE,
+			fakeSupabase({
+				grants: [grant({ role: "manager" })],
+				settings: [contactPrefs({ sms: ["questions"], sms_consent_status: "subscribed" })],
+				phones: { u1: { phone: "+15551234567" } },
+			}),
+		);
+
+		expect(result[0]?.channels).toEqual(["sms"]);
 	});
 });

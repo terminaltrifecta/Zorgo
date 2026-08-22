@@ -949,6 +949,9 @@ importers:
       '@types/uuid':
         specifier: ^9.0.0
         version: 9.0.8
+      jose:
+        specifier: ^5.10.0
+        version: 5.10.0
       pino-pretty:
         specifier: ^13.0.0
         version: 13.1.3

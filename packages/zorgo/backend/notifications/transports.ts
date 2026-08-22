@@ -2,7 +2,13 @@ import type { Resend } from "resend";
 import { sendSms } from "../messaging/sms";
 import type { Recipient } from "./recipients";
 
-const DEFAULT_FROM = "confirmation@zorgotech.com";
+/**
+ * Franchise-facing transactional mail (order/catering confirmations, contact forms) sends
+ * from this subdomain, kept separate from zorgotech.com's Zorgo-branded product mail
+ * (invites, etc) so the two never share sender reputation.
+ */
+export const emailFrom = (franchiseName: string, address = "confirmation"): string =>
+	`${franchiseName} Website <${address}@emails.zorgo.ai>`;
 
 /**
  * For interpolating tenant-controlled text (franchise/location names) into a hand-rolled
@@ -24,7 +30,7 @@ export async function sendNotificationEmail(params: {
 	html: string;
 	resend: Resend;
 	attachments?: { filename: string; content: Buffer }[];
-	from?: string;
+	from: string;
 }): Promise<NotificationResult> {
 	const to = params.recipients
 		.filter((r) => r.channels.includes("email") && r.email)
@@ -35,7 +41,7 @@ export async function sendNotificationEmail(params: {
 	// ponytail: one batched send, so every recipient sees the others' addresses — same as
 	// today, and they share a franchise. Per-recipient sends if this ever crosses one.
 	const { error } = await params.resend.emails.send({
-		from: params.from ?? DEFAULT_FROM,
+		from: params.from,
 		to,
 		subject: params.subject,
 		html: params.html,

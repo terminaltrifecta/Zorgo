@@ -27,7 +27,7 @@ const STUB_ORDER: Order = {
 } as unknown as Order
 import { formatPrice, orderRef } from "../../universal"
 import {
-  CateringEmailLayout,
+  EmailLayout,
   EmailHighlightRow,
   EmailProse,
   EmailRow,
@@ -35,6 +35,8 @@ import {
 } from "./components"
 import { formatInTimeZone } from "date-fns-tz"
 import { LOCATION_ORDERING_TIMEZONE } from "../../universal/utils/locationOrderingAvailability"
+
+export const EMAIL_NAME = "Catering Request Received"
 
 export interface CustomerCateringRequestProps {
   franchiseName: string
@@ -57,10 +59,10 @@ export function CustomerCateringRequestEmail({
   const menuItems = items.filter((i) => i.status !== "removed")
 
   return (
-    <CateringEmailLayout
+    <EmailLayout
       title={`Catering Request Received — #${ref}`}
       preview={`We've received your catering request — #${ref}`}
-      label="Catering Request Received"
+      label={EMAIL_NAME}
       franchiseName={franchiseName}
       primaryColor={primaryColor}
     >
@@ -105,7 +107,7 @@ export function CustomerCateringRequestEmail({
           />
         ))}
       </EmailSection>
-    </CateringEmailLayout>
+    </EmailLayout>
   )
 }
 

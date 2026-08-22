@@ -5,7 +5,17 @@ import type { Recipient } from "./recipients";
 const sendSms = vi.hoisted(() => vi.fn());
 vi.mock("../messaging/sms", () => ({ sendSms }));
 
-const { sendNotificationEmail, sendNotificationSms, escapeHtml } = await import("./transports");
+const { sendNotificationEmail, sendNotificationSms, escapeHtml, emailFrom } = await import("./transports");
+
+describe("emailFrom", () => {
+	it("builds a per-franchise display name on the transactional subdomain", () => {
+		expect(emailFrom("Zestia")).toBe("Zestia Website <confirmation@emails.zorgo.ai>");
+	});
+
+	it("takes a custom local-part for non-default senders", () => {
+		expect(emailFrom("Zestia", "forms")).toBe("Zestia Website <forms@emails.zorgo.ai>");
+	});
+});
 
 describe("escapeHtml", () => {
 	it("neutralizes a tenant-name link injection", () => {
@@ -48,6 +58,7 @@ describe("sendNotificationEmail", () => {
 			subject: "s",
 			html: "<p/>",
 			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
 		});
 
 		expect(send).toHaveBeenCalledTimes(1);
@@ -62,6 +73,7 @@ describe("sendNotificationEmail", () => {
 			subject: "s",
 			html: "<p/>",
 			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
 		});
 
 		expect(send).not.toHaveBeenCalled();
@@ -75,6 +87,7 @@ describe("sendNotificationEmail", () => {
 			subject: "s",
 			html: "<p/>",
 			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
 		});
 
 		expect(result).toEqual({ sent: [], errors: ["domain not verified"] });

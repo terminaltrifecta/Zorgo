@@ -114,8 +114,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
             }
             body.append("category", category)
 
-            // make this dynamic
-            const res = await fetch(`${process.env.NEXT_PUBLIC_ZORGO_API_URL}/contact`, {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_ZORGO_API_URL}/contact/${process.env.NEXT_PUBLIC_FRANCHISE_ID}`, {
                 method: "POST",
                 body,
             })

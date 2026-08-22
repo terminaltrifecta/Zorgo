@@ -1,90 +1,149 @@
+import { render } from "@react-email/render";
 import { Hono } from "hono";
-import { Resend } from "resend";
-import { FOOD_TRUCK_EMAIL } from "./constants";
-import { buildContactFormEmail } from "./emails/contact-form";
-import { buildFoodTruckQuoteEmail } from "./emails/food-truck-quote";
+import {
+	customerDisplayName,
+	emailFrom,
+	emailSubject,
+	fetchFranchiseBranding,
+	sendNotificationEmail,
+	subscribersForCategory,
+} from "@zorgo/backend";
+import { getFranchiseFeatureConfig, resolveContactSlot } from "@zorgo/universal/franchiseFeatureConfigs";
+import { supabase, resend } from "../../../lib/clients";
+import { CONTACT_FORM_EMAIL_NAMES, ContactFormEmail } from "./emails/contact-form";
+import { EMAIL_NAME as FOOD_TRUCK_EMAIL_NAME, FoodTruckQuoteEmail } from "./emails/food-truck-quote";
 import { isValidFoodTruckQuoteBody, previewQuoteFromQuery } from "./quote/preview";
-import { recipientForCategory } from "./utils";
+import { normalizeContactCategory, normalizeFormField } from "./utils";
 import { log } from "../../server";
 import type { AppEnv } from "../../middleware/auth";
 
 const app = new Hono<AppEnv>();
-const resend = new Resend(process.env.RESEND_API_KEY);
+
+function franchiseId(c: { req: { param: (name: string) => string | undefined } }): number | null {
+	const id = Number(c.req.param("franchiseId"));
+	return Number.isInteger(id) && id > 0 ? id : null;
+}
 
 // Contact form — accepts multipart/form-data with optional file attachments
-app.post("/", async (c) => {
-  const body = await c.req.parseBody({ all: true });
+app.post("/:franchiseId", async (c) => {
+	const fid = franchiseId(c);
+	if (!fid) return c.json({ error: "Invalid franchiseId" }, 400);
 
-  const firstName = String(body["firstName"] ?? "");
-  const lastName = String(body["lastName"] ?? "");
-  const email = String(body["email"] ?? "");
-  const phone = String(body["phone"] ?? "");
-  const subject = String(body["subject"] ?? "");
-  const message = String(body["message"] ?? "");
-  const category = String(body["category"] ?? "");
-  const location = String(body["location"] ?? "");
+	const body = await c.req.parseBody({ all: true });
 
-  const toEmail = recipientForCategory(category);
-  const labelParts = [category, location].filter(Boolean);
-  const subjectPrefix = labelParts.length > 0 ? `[${labelParts.join(" - ")}]` : "[Contact]";
+	const firstName = String(body["firstName"] ?? "");
+	const lastName = String(body["lastName"] ?? "");
+	const email = String(body["email"] ?? "");
+	const phone = String(body["phone"] ?? "");
+	const subject = String(body["subject"] ?? "");
+	const message = String(body["message"] ?? "");
+	const category = normalizeContactCategory(body["category"]);
+	const location = normalizeFormField(body["location"]) || undefined;
 
-  const rawFiles = body["files"];
-  const fileList = Array.isArray(rawFiles) ? rawFiles : rawFiles ? [rawFiles] : [];
-  const attachments = await Promise.all(
-    fileList
-      .filter((f): f is File => f instanceof File)
-      .map(async (f) => ({
-        filename: f.name,
-        content: Buffer.from(await f.arrayBuffer()),
-      })),
-  );
+	const [{ franchiseName, branding }, contactConfig] = await Promise.all([
+		fetchFranchiseBranding(fid, supabase),
+		getFranchiseFeatureConfig(fid, "contact"),
+	]);
 
-  const { error } = await resend.emails.send({
-    from: "Zestia Website Contact Form <forms@zorgo.ai>",
-    to: toEmail,
-    replyTo: email,
-    subject: `${subjectPrefix} ${subject}`,
-    html: buildContactFormEmail({ firstName, lastName, email, phone, subject, subjectPrefix, message }),
-    attachments,
-  });
+	const slot = resolveContactSlot(category, contactConfig);
+	if (!slot) return c.json({ error: `Contact category "${category}" is disabled for this franchise` }, 404);
 
-  if (error) return c.json({ error }, 500);
-  return c.json({ success: true });
+	const recipients = await subscribersForCategory(category, fid, supabase);
+	if (recipients.length === 0) {
+		log.error({ franchiseId: fid, category }, "[contact] No recipient subscribed to this category");
+		return c.json({ error: "This form is not currently accepting submissions" }, 500);
+	}
+
+	const rawFiles = body["files"];
+	const fileList = Array.isArray(rawFiles) ? rawFiles : rawFiles ? [rawFiles] : [];
+	const attachments = await Promise.all(
+		fileList
+			.filter((f): f is File => f instanceof File)
+			.map(async (f) => ({
+				filename: f.name,
+				content: Buffer.from(await f.arrayBuffer()),
+			})),
+	);
+
+	const html = await render(
+		ContactFormEmail({ franchiseName, primaryColor: branding.primary, category, firstName, lastName, email, phone, subject, message, location }),
+	);
+
+	const sent = await sendNotificationEmail({
+		recipients,
+		subject: emailSubject({
+			audience: "staff",
+			name: CONTACT_FORM_EMAIL_NAMES[category],
+			customerName: customerDisplayName({ first_name: firstName, last_name: lastName }),
+			location,
+		}),
+		html,
+		attachments,
+		resend,
+		from: emailFrom(franchiseName, "forms"),
+	});
+
+	if (sent.errors.length) return c.json({ error: sent.errors }, 500);
+	return c.json({ success: true });
 });
 
-app.get("/quote/preview", (c) => {
-  return c.html(buildFoodTruckQuoteEmail(previewQuoteFromQuery(c.req.query() as any)));
+app.get("/:franchiseId/quote/preview", async (c) => {
+	const fid = franchiseId(c);
+	if (!fid) return c.json({ error: "Invalid franchiseId" }, 400);
+	const { franchiseName, branding } = await fetchFranchiseBranding(fid, supabase);
+	const quote = previewQuoteFromQuery(c.req.query() as any);
+	return c.html(await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote })));
 });
 
-app.post("/quote/preview", async (c) => {
-  const body = await c.req.json();
-  if (!isValidFoodTruckQuoteBody(body)) return c.json({ error: "Unsupported quote type" }, 400);
-  return c.html(buildFoodTruckQuoteEmail(body));
+app.post("/:franchiseId/quote/preview", async (c) => {
+	const fid = franchiseId(c);
+	if (!fid) return c.json({ error: "Invalid franchiseId" }, 400);
+	const body = await c.req.json();
+	if (!isValidFoodTruckQuoteBody(body)) return c.json({ error: "Unsupported quote type" }, 400);
+	const { franchiseName, branding } = await fetchFranchiseBranding(fid, supabase);
+	return c.html(await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote: body })));
 });
 
-app.post("/quote", async (c) => {
-  const body = await c.req.json();
-  if (!isValidFoodTruckQuoteBody(body)) {
-    log.error({ body }, "[contact/quote] Unsupported quote body");
-    return c.json({ error: "Unsupported quote type" }, 400);
-  }
+app.post("/:franchiseId/quote", async (c) => {
+	const fid = franchiseId(c);
+	if (!fid) return c.json({ error: "Invalid franchiseId" }, 400);
 
-  const { firstName, lastName, email } = body;
+	const body = await c.req.json();
+	if (!isValidFoodTruckQuoteBody(body)) {
+		log.error({ body }, "[contact/quote] Unsupported quote body");
+		return c.json({ error: "Unsupported quote type" }, 400);
+	}
 
-  const { error } = await resend.emails.send({
-    from: "Zestia Website Contact Form <forms@zorgo.ai>",
-    to: FOOD_TRUCK_EMAIL,
-    replyTo: email,
-    subject: `[Food Truck Quote] ${firstName} ${lastName}`,
-    html: buildFoodTruckQuoteEmail(body),
-  });
+	const [{ franchiseName, branding }, contactConfig] = await Promise.all([
+		fetchFranchiseBranding(fid, supabase),
+		getFranchiseFeatureConfig(fid, "contact"),
+	]);
 
-  if (error) {
-    log.error({ email, recipient: FOOD_TRUCK_EMAIL, resendError: error }, "[contact/quote] Resend send failed");
-    return c.json({ error: "Email send failed", details: error }, 500);
-  }
+	const slot = resolveContactSlot("food_truck", contactConfig);
+	if (!slot || slot.kind !== "custom") {
+		return c.json({ error: "Food truck quotes are not enabled for this franchise" }, 404);
+	}
 
-  return c.json({ success: true });
+	const html = await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote: body }));
+
+	const sent = await sendNotificationEmail({
+		recipients: [{ email: slot.email, channels: ["email"] }],
+		subject: emailSubject({
+			audience: "staff",
+			name: FOOD_TRUCK_EMAIL_NAME,
+			customerName: customerDisplayName({ first_name: body.firstName, last_name: body.lastName }),
+		}),
+		html,
+		resend,
+		from: emailFrom(franchiseName, "forms"),
+	});
+
+	if (sent.errors.length) {
+		log.error({ email: body.email, recipient: slot.email, errors: sent.errors }, "[contact/quote] Send failed");
+		return c.json({ error: "Email send failed", details: sent.errors }, 500);
+	}
+
+	return c.json({ success: true });
 });
 
 export default app;

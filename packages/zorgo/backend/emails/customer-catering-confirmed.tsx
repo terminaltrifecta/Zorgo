@@ -27,7 +27,7 @@ const STUB_ORDER: Order = {
 } as unknown as Order
 import { formatPrice } from "../../universal"
 import {
-  CateringEmailLayout,
+  EmailLayout,
   EmailHighlightRow,
   EmailInvoiceRow,
   EmailProse,
@@ -36,6 +36,8 @@ import {
 } from "./components"
 import { formatInTimeZone } from "date-fns-tz"
 import { LOCATION_ORDERING_TIMEZONE } from "../../universal/utils/locationOrderingAvailability"
+
+export const EMAIL_NAME = "Catering Order Confirmed"
 
 export interface CustomerCateringConfirmedProps {
   franchiseName: string
@@ -68,10 +70,10 @@ export function CustomerCateringConfirmedEmail({
   const menuItems = items.filter((i) => i.status !== "removed")
 
   return (
-    <CateringEmailLayout
+    <EmailLayout
       title={`Your Catering Order is Confirmed — #${order_id}`}
       preview={`Your catering order #${order_id} has been confirmed!`}
-      label="Catering Order Confirmed"
+      label={EMAIL_NAME}
       franchiseName={franchiseName}
       primaryColor={primaryColor}
       subheader="Your order has been confirmed!"
@@ -132,7 +134,7 @@ export function CustomerCateringConfirmedEmail({
           <EmailHighlightRow label="Charged" value={formatPrice(total)} />
         ) : null}
       </EmailSection>
-    </CateringEmailLayout>
+    </EmailLayout>
   )
 }
 

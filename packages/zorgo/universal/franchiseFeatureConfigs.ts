@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./utils";
+import { CONTACT_CATEGORIES, type ContactCategory } from "./schemas/userSettingsSchema";
 
 export const CateringNotificationRecipient = z.object({
   email: z.email(),
@@ -37,9 +38,26 @@ export const DeliveryConfig = z.object({
   cents_per_mile: z.number().int().nullish(),
 });
 
+// Built-in slots (careers, questions) are capability + opt-in routed — `enabled` just
+// turns the endpoint on or off for this franchise, `email`/`label` are ignored for them.
+// Any other key is a franchise-specific custom slot (Zestia's "food_truck") — a plain
+// named inbox, no capability, no opt-in. Deliberately not a full field-schema system —
+// see ZOR-401 for why that's out of scope until a second franchise needs one.
+export const ContactFormSlot = z.object({
+  key: z.string().min(1),
+  enabled: z.boolean().default(true),
+  email: z.email().nullish(),
+  label: z.string().nullish(),
+});
+
+export const ContactConfig = z.object({
+  forms: z.array(ContactFormSlot).nullish(),
+});
+
 export const franchiseFeatureConfigs = {
   catering: CateringConfig,
   delivery: DeliveryConfig,
+  contact: ContactConfig,
 } as const;
 
 export type FranchiseFeatureId = keyof typeof franchiseFeatureConfigs;
@@ -71,6 +89,31 @@ export async function upsertFranchiseFeatureConfig<T extends FranchiseFeatureId>
     .from("franchise_feature_config")
     .upsert({ franchise_id: franchiseId, feature, config }, { onConflict: "franchise_id,feature" });
   if (error) throw error;
+}
+
+const isContactCategory = (key: string): key is ContactCategory =>
+  (CONTACT_CATEGORIES as readonly string[]).includes(key);
+
+export type ResolvedContactSlot =
+  | { key: ContactCategory; kind: "capability" }
+  | { key: string; kind: "custom"; email: string; label: string | null };
+
+/**
+ * A built-in category (careers, questions) resolves even with no config row at all —
+ * capability + opt-in is the gate, not this config. A custom slot only exists once it
+ * carries a configured email; an unconfigured custom key is the same as no slot.
+ */
+export function resolveContactSlot(
+  key: string,
+  config: FranchiseFeatureConfig<"contact"> | null,
+): ResolvedContactSlot | null {
+  const override = config?.forms?.find((f) => f.key === key);
+  if (override?.enabled === false) return null;
+
+  if (isContactCategory(key)) return { key, kind: "capability" };
+
+  if (!override?.email) return null;
+  return { key, kind: "custom", email: override.email, label: override.label ?? null };
 }
 
 export async function deleteFranchiseFeatureConfig(

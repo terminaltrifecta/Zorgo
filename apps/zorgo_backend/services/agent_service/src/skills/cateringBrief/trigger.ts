@@ -1,6 +1,6 @@
 import { render } from "@react-email/render";
 import { formatInTimeZone } from "date-fns-tz";
-import { CateringBriefEmail, fetchFranchiseBranding, generateCateringOrderPdf } from "@zorgo/backend";
+import { CateringBriefEmail, emailFrom, fetchFranchiseBranding, generateCateringOrderPdf } from "@zorgo/backend";
 import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
 import {
 	type Order,
@@ -128,7 +128,7 @@ async function handleCronDigest(
 	const dateRange = `${formatInTimeZone(now, LOCATION_ORDERING_TIMEZONE, "MMM d")} – ${formatInTimeZone(windowEnd, LOCATION_ORDERING_TIMEZONE, "MMM d, yyyy")}`;
 
 	const { error } = await resend.emails.send({
-		from: `${franchise.name} via Zorgo <noreply@zorgotech.com>`,
+		from: emailFrom(franchise.name),
 		to: recipientEmails,
 		subject: `Catering Brief — ${dateRange}`,
 		html,

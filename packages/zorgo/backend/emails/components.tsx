@@ -15,12 +15,13 @@ import {
 import type { Order, OrderComponent } from "../../universal";
 import { getComponentDisplayQuantity } from "../../universal/utils/cateringUtils";
 import { orderRef } from "../../universal/utils/orderUtils";
+import { customerDisplayName } from "./subjects";
 
 // ---------------------------------------------------------------------------
 // Layout
 // ---------------------------------------------------------------------------
 
-interface CateringEmailLayoutProps {
+interface EmailLayoutProps {
 	title: string;
 	preview: string;
 	label: string;
@@ -31,7 +32,7 @@ interface CateringEmailLayoutProps {
 	subheader?: string;
 }
 
-export function CateringEmailLayout({
+export function EmailLayout({
 	title,
 	preview,
 	label,
@@ -40,12 +41,8 @@ export function CateringEmailLayout({
 	order,
 	children,
 	subheader,
-}: CateringEmailLayoutProps) {
-	const customerName = order
-		? [order.customer?.first_name, order.customer?.last_name]
-				.filter(Boolean)
-				.join(" ")
-		: null;
+}: EmailLayoutProps) {
+	const customerName = order ? customerDisplayName(order.customer) : null;
 	const ref = order ? orderRef(order) : null;
 
 	return (

@@ -250,8 +250,10 @@ needs catering.
 
 ## Conflicts to clear
 
-- Delete `CATERING-PLAN.md`.
+- ~~Delete `CATERING-PLAN.md`.~~ Done (ZOR-389).
 - `ZorgoRestaurants/CLAUDE.md` claims `app/globals.css` is hand-edited. It is overwritten by
-prebuild today. A1 makes the doc true; update it in the same change.
-- `docs/website-core-v2.md` describes website-core as the platform. Supersede or delete.
+prebuild today. A1 makes the doc true; update it in the same change. Still open — no such
+`CLAUDE.md` exists in this repo yet to correct; revisit when the CSS ownership work (A1) lands.
+- ~~`docs/website-core-v2.md` describes website-core as the platform. Supersede or delete.~~
+Done (ZOR-389) — superseded with a pointer to this doc.
 
