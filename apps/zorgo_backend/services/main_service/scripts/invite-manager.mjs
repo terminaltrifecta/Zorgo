@@ -12,6 +12,13 @@
  * --categories list containing ONLY custom slot keys skips the invite/account entirely
  * and just points that slot's inbox at the given address.
  *
+ * Pass --silent to still create the account/grant (settings need somewhere to land)
+ * but skip the "you've been invited" email — for people who've already given express
+ * permission to receive emails but shouldn't get a login link to a half-built site.
+ *
+ * --categories=catering defaults to every location on the franchise. Pass
+ * --locations=1,2 to scope catering_notify to specific location ids instead.
+ *
  * Mints its own short-lived dashboard JWT — the same shape gateway's own
  * POST /auth/dashboard-token issues — signed with gateway's SUPABASE_JWT_SECRET.
  * INVITER_EMAIL must already hold staff.manage on the target franchise (owner/manager);
@@ -22,6 +29,8 @@
  *   pnpm invite:manager someone@example.com --categories=careers
  *   pnpm invite:manager trucks@example.com --categories=food_truck
  *   pnpm invite:manager someone@example.com --categories=questions,food_truck
+ *   pnpm invite:manager someone@example.com --silent
+ *   pnpm invite:manager someone@example.com --categories=catering --locations=3,7 --silent
  *   ZORGO_FRANCHISE_ID=15 INVITER_EMAIL=owner@shop.com pnpm invite:manager someone@example.com
  *
  * Requires gateway running locally (GATEWAY_URL, default http://localhost:3000).
@@ -48,13 +57,21 @@ const APP_URL = process.env.ZORGO_SITE_URL ?? "http://localhost:3001";
 
 const [email, ...flags] = process.argv.slice(2).filter((a) => a !== undefined);
 if (!email) {
-	console.error("usage: pnpm invite:manager <email> [--categories=careers,questions,catering,<custom-slot-key>]");
+	console.error(
+		"usage: pnpm invite:manager <email> [--categories=careers,questions,catering,<custom-slot-key>] [--locations=1,2] [--silent]",
+	);
 	process.exit(1);
 }
 
 const categoriesFlag = flags.find((f) => f.startsWith("--categories="))?.slice("--categories=".length);
 // Unset ⇒ everything, same as before this flag existed.
 const requested = categoriesFlag ? categoriesFlag.split(",").map((s) => s.trim()).filter(Boolean) : ["careers", "questions", "catering"];
+
+const silent = flags.includes("--silent");
+const locationsFlag = flags.find((f) => f.startsWith("--locations="))?.slice("--locations=".length);
+const requestedLocationIds = locationsFlag
+	? locationsFlag.split(",").map((s) => Number(s.trim())).filter(Boolean)
+	: null;
 
 const contactCats = requested.filter((c) => CONTACT_CATEGORIES.includes(c));
 const wantsCatering = requested.includes("catering");
@@ -97,7 +114,7 @@ if (needsAccount) {
 		process.exit(1);
 	}
 
-	console.log(`[2/3] Inviting ${email} as manager on franchise ${FRANCHISE_ID}…`);
+	console.log(`[2/3] ${silent ? "Silently granting" : "Inviting"} ${email} as manager on franchise ${FRANCHISE_ID}…`);
 	const token = await signDashboardJWT(inviter.id, access);
 	const res = await fetch(`${GATEWAY_URL}/invites`, {
 		method: "POST",
@@ -106,6 +123,7 @@ if (needsAccount) {
 			email,
 			appUrl: APP_URL,
 			grant: { franchise_id: FRANCHISE_ID, role: "manager" },
+			silent,
 		}),
 	});
 	const body = await res.json();
@@ -125,8 +143,12 @@ if (needsAccount) {
 	const settingsPatch = {};
 	if (contactCats.length) settingsPatch.contact_notify = { email: contactCats, sms: [] };
 	if (wantsCatering) {
-		const { data: locations } = await supabase.from("locations").select("location_id").eq("franchise_id", FRANCHISE_ID);
-		settingsPatch.catering_notify = { email: (locations ?? []).map((l) => l.location_id), sms: [] };
+		let locationIds = requestedLocationIds;
+		if (!locationIds) {
+			const { data: locations } = await supabase.from("locations").select("location_id").eq("franchise_id", FRANCHISE_ID);
+			locationIds = (locations ?? []).map((l) => l.location_id);
+		}
+		settingsPatch.catering_notify = { email: locationIds, sms: [] };
 	}
 
 	const existingSettings = await fetchUserSettings(invitee.id, supabase);
@@ -161,6 +183,6 @@ if (customSlotKeys.length) {
 }
 
 console.log(`\n✅ Done.`);
-if (needsAccount) console.log(`   ${email} is a manager on franchise ${FRANCHISE_ID}.`);
+if (needsAccount) console.log(`   ${email} is a manager on franchise ${FRANCHISE_ID}${silent ? " (no email sent)" : ""}.`);
 if (customSlotKeys.length) console.log(`   ${email} now receives: ${customSlotKeys.join(", ")}.`);
 process.exit(0);

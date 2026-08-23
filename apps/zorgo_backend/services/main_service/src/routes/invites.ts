@@ -21,6 +21,9 @@ const inviteSchema = z.object({
 	email: z.string().email(),
 	appUrl: z.string().url(),
 	grant: inviteGrantSchema,
+	// Account + grant are created either way — this only withholds the email, for
+	// pre-consented recipients who shouldn't get a login link on a half-built surface.
+	silent: z.boolean().optional(),
 });
 
 // Re-granting replaces rather than stacks — the unique indexes allow one portal row and
@@ -94,7 +97,7 @@ app.post("/", async (c) => {
 	const parsed = inviteSchema.safeParse(await c.req.json());
 	if (!parsed.success) return c.json({ error: "Invalid body" }, 400);
 
-	const { email, appUrl, grant } = parsed.data;
+	const { email, appUrl, grant, silent } = parsed.data;
 	if (!canGrant(auth, grant)) return c.json({ error: "Forbidden" }, 403);
 
 	const { data } = await supabase.rpc("get_user_id_by_email", { user_email: email });
@@ -136,15 +139,17 @@ app.post("/", async (c) => {
 	const { error } = await applyGrant(userId!, grant);
 	if (error) return c.json({ error: error.message }, 500);
 
-	const label = await grantLabel(grant);
-	await resend.emails.send({
-		from: "Zorgo <noreply@zorgotech.com>",
-		to: email,
-		subject: acceptUrl ? "You've been invited to Zorgo" : "You've been granted access",
-		html: acceptUrl
-			? inviteEmailHtml(acceptUrl, label)
-			: accessGrantedEmailHtml(appUrl, label),
-	});
+	if (!silent) {
+		const label = await grantLabel(grant);
+		await resend.emails.send({
+			from: "Zorgo <noreply@zorgotech.com>",
+			to: email,
+			subject: acceptUrl ? "You've been invited to Zorgo" : "You've been granted access",
+			html: acceptUrl
+				? inviteEmailHtml(acceptUrl, label)
+				: accessGrantedEmailHtml(appUrl, label),
+		});
+	}
 
 	return c.json({ ok: true });
 });
