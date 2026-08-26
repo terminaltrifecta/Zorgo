@@ -112,6 +112,11 @@ export const ORDER_STORE_CONSTANTS = {
 				base_items (
 					base_item_id, category_id, name,
 					categories (category_id, name, is_catering)
+				),
+				item_components (
+					servings_per_item,
+					component_quantity_behaviors (headcount_threshold, starting_amount, step_size, step_interval, maximum),
+					components (id, name, component_type_id, serving_weight, measurement_type, display_unit)
 				)
 			),
 			item_rules (rule_id, group_name)

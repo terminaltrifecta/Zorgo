@@ -36,13 +36,37 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 					serving_weight: sel.serving_weight,
 					measurement_type: sel.measurement_type,
 					display_unit: sel.display_unit,
-					quantity_servings: sel.serving_weight != null
+					// Only weight-type components (e.g. protein trays) share one pooled
+					// allotment across the group. A count-type pick (falafel, cookies) gets
+					// its own full guest count regardless of what else was chosen alongside it —
+					// serving_weight there means "units per serving" (see getComponentDisplayQuantity),
+					// not "divide the pool".
+					quantity_servings: sel.measurement_type === "weight"
 						? item.quantity / componentCount
 						: sel.quantity * item.quantity,
 				}));
 			});
 
-			return [...base, ...fromSelections];
+			// An item-type selection (e.g. a whole "Rice Pilaf Tray" add-on) is its own
+			// full pick, not a share of a pooled allotment — it carries its own recipe
+			// and gets the full per-guest quantity, unlike the shared-pool division above.
+			const fromItemSelections = (item.selections ?? []).flatMap((group) =>
+				group.selections
+					.filter((sel) => sel.type === "item" && sel.status !== "removed" && sel.quantity > 0)
+					.flatMap((sel) =>
+						(sel.components ?? []).map((component) => ({
+							id: component.id,
+							name: component.name,
+							component_type_id: component.component_type_id,
+							serving_weight: component.serving_weight,
+							measurement_type: component.measurement_type,
+							display_unit: component.display_unit,
+							quantity_servings: component.quantity_servings * sel.quantity * item.quantity,
+						})),
+					),
+			);
+
+			return [...base, ...fromSelections, ...fromItemSelections];
 		})
 		.reduce<Map<number, OrderComponent>>((map, c) => {
 			const existing = map.get(c.id);
@@ -79,8 +103,12 @@ export function getComponentDisplayQuantity(
 	if (component.measurement_type === "weight" && hasValidServingWeight) {
 		return formatOrderComponentWeight(component, system);
 	} else {
+		// serving_weight doubles as "physical units per serving" for count-type components
+		// (e.g. 1 falafel serving = 2 balls); defaults to 1 when unset, same as before.
+		const unitsPerServing = hasValidServingWeight ? component.serving_weight! : 1;
+		const totalUnits = unitsPerServing * component.quantity_servings;
 		return (
-			parseFloat(component.quantity_servings.toPrecision(10)) + " " + (component.display_unit || "units")
+			parseFloat(totalUnits.toPrecision(10)) + " " + (component.display_unit || "units")
 		);
 	}
 }

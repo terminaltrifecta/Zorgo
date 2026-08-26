@@ -77,11 +77,22 @@ export async function getCateringBaseItemIds(
 	supabase: SupabaseClient,
 	franchiseId: number,
 ): Promise<number[]> {
+	const { data: categories } = await supabase
+		.from("categories")
+		.select("category_id")
+		.eq("franchise_id", franchiseId)
+		.eq("is_catering", true)
+		.throwOnError();
+
+	if (!categories || categories.length === 0) {
+		return [];
+	}
+
 	const { data } = await supabase
 		.from("base_items")
 		.select("base_item_id")
 		.eq("franchise_id", franchiseId)
-		.not("per_person", "is", null)
+		.in("category_id", categories.map((category) => category.category_id))
 		.throwOnError();
 	return data.map((row) => row.base_item_id);
 }
@@ -757,9 +768,10 @@ function buildMenu(
 	menu.items = baseItems.map((baseItem) => {
 		const categoryRules = rules.filter((rule) => rule.category_id === baseItem.category_id);
 		const baseItemRules = rules.filter((rule) => rule.base_item_id === baseItem.base_item_id);
+		const category = categories.find((c) => c.category_id === baseItem.category_id);
 		return {
-			is_catering: (baseItem as any).per_person !== null,
 			...baseItem,
+			is_catering: category?.is_catering ?? false,
 			variants: items
 				.filter((item) => item.base_item_id === baseItem.base_item_id)
 				.map((item) => ({

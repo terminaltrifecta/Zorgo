@@ -835,10 +835,47 @@ export function toDate(dateValue: any): Date | undefined {
 	return isValid(parsedDate) ? parsedDate : undefined;
 }
 
-/** Groups flat selection rows by rule_id + group_name. */
+/**
+ * The recipe behind an item-type selection (a Rice Pilaf Tray add-on brings Rice),
+ * as a per-guest, per-selection-unit amount — `getOrderComponentBreakdown` scales it
+ * by the selection's quantity and the headcount, the same convention base components
+ * on the line already follow.
+ */
+function selectedItemComponents(
+	itemData: any,
+	itemQuantity: number,
+): OrderComponent[] | undefined {
+	const recipe = itemData?.item_components ?? [];
+	if (!recipe.length) return undefined;
+
+	return recipe
+		.filter((ic: any) => ic.components?.id != null)
+		.map((ic: any) => ({
+			id: ic.components.id,
+			name: ic.components.name ?? '',
+			component_type_id: ic.components.component_type_id ?? 0,
+			serving_weight: ic.components.serving_weight ?? undefined,
+			measurement_type: ic.components.measurement_type ?? undefined,
+			display_unit: ic.components.display_unit ?? undefined,
+			quantity_servings: computeQuantityServings(
+				itemQuantity,
+				Number(ic.servings_per_item ?? 1),
+				ic.component_quantity_behaviors ?? null,
+			),
+		}));
+}
+
+/**
+ * Groups flat selection rows by rule_id + group_name.
+ *
+ * `itemQuantity` is the line's guest count: an item-type selection carries its own
+ * recipe, and behaviour-scaled components (one tray per twelve guests) can only be
+ * resolved against the headcount.
+ */
 function groupRuleSelections(
 	selectionRows: any[] = [],
 	type: 'component' | 'item',
+	itemQuantity = 1,
 ): RuleSelection[] {
 	const grouped: Record<string, RuleSelection> = {};
 	selectionRows.forEach((selectionRow) => {
@@ -886,7 +923,10 @@ function groupRuleSelections(
 						measurement_type: selectionData.measurement_type,
 						display_unit: selectionData.display_unit,
 					} as Selection
-					: base as Selection,
+					: {
+						...base,
+						components: selectedItemComponents(selectionData, itemQuantity),
+					} as Selection,
 			);
 		}
 	});
@@ -946,7 +986,11 @@ export function mapOrderItem(orderItemRow: any): OrderItem {
 		components,
 		selections: [
 			...groupRuleSelections(orderItemRow.order_item_selected_components, 'component'),
-			...groupRuleSelections(orderItemRow.order_item_selected_items, 'item'),
+			...groupRuleSelections(
+				orderItemRow.order_item_selected_items,
+				'item',
+				orderItemRow.quantity,
+			),
 		],
 	} as OrderItem;
 }

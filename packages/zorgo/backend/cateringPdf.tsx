@@ -147,7 +147,7 @@ export async function generateCateringOrderPdf(
 		},
 	});
 
-	const { customer, time_requested, subtotal, service_fee, tax, total } = order;
+	const { customer, time_requested, subtotal, service_fee, tax, discount, total } = order;
 	const activeItems = order.items.filter((i) => i.status !== "removed");
 
 	const selectionTotals = new Map<string, Map<string, number>>();
@@ -271,6 +271,12 @@ export async function generateCateringOrderPdf(
 							<View style={styles.row}>
 								<Text style={styles.label}>Subtotal</Text>
 								<Text>{formatPrice(subtotal)}</Text>
+							</View>
+						)}
+						{discount != null && discount > 0 && (
+							<View style={styles.row}>
+								<Text style={styles.label}>Discount</Text>
+								<Text>-{formatPrice(discount)}</Text>
 							</View>
 						)}
 						{service_fee != null && (

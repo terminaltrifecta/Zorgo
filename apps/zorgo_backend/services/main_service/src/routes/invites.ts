@@ -11,7 +11,7 @@ import {
 	type InviteGrant,
 	type PortalRole,
 } from "@zorgo/universal";
-import { escapeHtml } from "@zorgo/backend";
+import { escapeHtml, redirectEmailRecipients } from "@zorgo/backend";
 import { supabase, resend } from "../../lib/clients";
 import type { AppEnv } from "../middleware/auth";
 
@@ -143,7 +143,7 @@ app.post("/", async (c) => {
 		const label = await grantLabel(grant);
 		await resend.emails.send({
 			from: "Zorgo <noreply@zorgotech.com>",
-			to: email,
+			to: redirectEmailRecipients([email]),
 			subject: acceptUrl ? "You've been invited to Zorgo" : "You've been granted access",
 			html: acceptUrl
 				? inviteEmailHtml(acceptUrl, label)

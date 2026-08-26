@@ -21,6 +21,17 @@ export MAIN_SERVICE_URL="http://localhost:4000"
 export AGENT_SERVICE_URL="http://localhost:4001"
 export BG_WORKERS_INTERNAL_URL="http://localhost:4002"
 
+# .env points DATABASE_URL at the shared Supabase pooler, and pg-boss pairs producer to
+# consumer by schema alone — on the default schema this box competes with the deployed
+# agent for real jobs, and `boss.work` gives each job to exactly one worker. Own schema,
+# own queue: local jobs stay local and deployed jobs stay deployed.
+export PGBOSS_SCHEMA="${PGBOSS_SCHEMA:-pgboss_dev}"
+
+# Same reasoning for the other direction: the Resend and Twilio keys here are the real
+# ones, so a single test order would mail and text a franchise's actual staff. Every
+# outbound email goes to this address instead, and SMS is dropped entirely.
+export DEV_NOTIFICATION_EMAIL="${DEV_NOTIFICATION_EMAIL:-kcjayd@gmail.com}"
+
 pids=()
 alive() { for p in "${pids[@]}"; do kill -0 -- "-$p" 2>/dev/null && return 0; done; return 1; }
 # HUP is the one that matters for a closed terminal: untrapped, bash dies without running

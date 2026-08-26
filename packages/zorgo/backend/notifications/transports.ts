@@ -1,5 +1,6 @@
 import type { Resend } from "resend";
 import { sendSms } from "../messaging/sms";
+import { redirectEmailRecipients, smsAllowed } from "./devRedirect";
 import type { Recipient } from "./recipients";
 
 /**
@@ -32,9 +33,11 @@ export async function sendNotificationEmail(params: {
 	attachments?: { filename: string; content: Buffer }[];
 	from: string;
 }): Promise<NotificationResult> {
-	const to = params.recipients
-		.filter((r) => r.channels.includes("email") && r.email)
-		.map((r) => r.email!);
+	const to = redirectEmailRecipients(
+		params.recipients
+			.filter((r) => r.channels.includes("email") && r.email)
+			.map((r) => r.email!),
+	);
 
 	if (!to.length) return { sent: [], errors: [] };
 
@@ -59,6 +62,8 @@ export async function sendNotificationSms(params: {
 	recipients: Recipient[];
 	body: string;
 }): Promise<NotificationResult> {
+	if (!smsAllowed()) return { sent: [], errors: [] };
+
 	const to = params.recipients
 		.filter((r) => r.channels.includes("sms") && r.phone)
 		.map((r) => r.phone!);

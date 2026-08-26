@@ -284,7 +284,7 @@ export interface MenuItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	per_person?: boolean | null; // null signifies not a catering item
+	per_person?: boolean | null; // whether this item's price scales per attendee (catering only); does not itself signify catering — see is_catering
 	images?: BaseItemImage[];
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
@@ -457,6 +457,8 @@ export interface Selection {
 	serving_weight?: number;
 	measurement_type?: "weight" | "count";
 	display_unit?: string;
+	/** Only populated when type === "item" and the item has its own recipe (item_components). */
+	components?: OrderComponent[];
 }
 
 export interface SelectedItem {

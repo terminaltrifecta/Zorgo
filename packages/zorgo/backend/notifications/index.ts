@@ -11,3 +11,4 @@ export {
 	emailFrom,
 	type NotificationResult,
 } from "./transports";
+export { redirectEmailRecipients, smsAllowed, devNotificationEmail } from "./devRedirect";

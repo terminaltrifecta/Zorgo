@@ -1,6 +1,6 @@
 import { render } from "@react-email/render";
 import { formatInTimeZone } from "date-fns-tz";
-import { CateringBriefEmail, emailFrom, fetchFranchiseBranding, generateCateringOrderPdf } from "@zorgo/backend";
+import { CateringBriefEmail, emailFrom, fetchFranchiseBranding, generateCateringOrderPdf, redirectEmailRecipients } from "@zorgo/backend";
 import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
 import {
 	type Order,
@@ -129,7 +129,7 @@ async function handleCronDigest(
 
 	const { error } = await resend.emails.send({
 		from: emailFrom(franchise.name),
-		to: recipientEmails,
+		to: redirectEmailRecipients(recipientEmails),
 		subject: `Catering Brief — ${dateRange}`,
 		html,
 		attachments,
