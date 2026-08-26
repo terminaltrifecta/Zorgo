@@ -46,6 +46,13 @@ export function addHoursToTime(raw: string, hoursToAdd: number): string {
   return `${String(nextHours).padStart(2, "0")}:${String(nextMinutes).padStart(2, "0")}`;
 }
 
+/** `instanceof Blob`, not `instanceof File` — `File` only became a Node global in v20,
+ * so referencing it directly on older runtimes throws `ReferenceError: File is not
+ * defined`. `Blob` has been a Node global since v18.0.0, and `File` always extends it. */
+export function isUploadedFile(value: unknown): value is File {
+  return value instanceof Blob;
+}
+
 export function fmtCents(cents: number): string {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 }

@@ -12,6 +12,9 @@ import { log } from "../lib/logger";
 import { createAuthMiddleware, type AppEnv } from "./middleware/auth";
 import { devMiddleware } from "./middleware/dev";
 import { healthApp } from "./health";
+import { ensureFileGlobal } from "./polyfillFile";
+
+ensureFileGlobal();
 
 // Pattern 1: env validation at boot — crash immediately with a clear error if missing
 const env = z.object({
