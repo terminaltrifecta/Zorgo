@@ -104,6 +104,7 @@ export const ROLE_CAPABILITIES: Record<
 		"portal.page.analytics.overview",
 		"portal.page.analytics.devices",
 		"portal.page.analytics.website",
+		"orders.view",
 		"notifications.manage_self",
 	],
 	manager: [

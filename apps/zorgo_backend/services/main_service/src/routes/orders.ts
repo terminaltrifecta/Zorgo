@@ -57,8 +57,33 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 	// Portal devs/reps have global access — unbounded unless they pin a franchise/location.
 	const isGlobal = auth?.type === "dashboard" && auth.portalRole != null;
 
-	if (franchiseId != null && !authorize(auth, { franchiseId, portal: true })) {
-		return c.json({ error: "Franchise not accessible" }, 403);
+	if (franchiseId != null) {
+		if (!authorize(auth, { capability: "orders.view", franchiseId, portal: true })) {
+			return c.json({ error: "Franchise not accessible" }, 403);
+		}
+	} else if (locationId != null) {
+		const locationFranchiseId = await franchiseOfLocation(locationId);
+		if (
+			!authorize(auth, {
+				capability: "orders.view",
+				franchiseId: locationFranchiseId,
+				locationId,
+				portal: true,
+			})
+		) {
+			return c.json({ error: "Location not accessible" }, 403);
+		}
+	} else if (auth?.type !== "device") {
+		// Neither filter named. A global portal caller or a token holding orders.view at
+		// some reachable franchise may browse unscoped; device tokens skip this check —
+		// the same capability exemption authorize() itself grants them — because the
+		// result set below is still clamped to their own locationIds.
+		const holdsOrdersView =
+			authorize(auth, { capability: "orders.view", portal: true }) ||
+			(auth?.franchiseIds ?? []).some((fid) =>
+				authorize(auth, { capability: "orders.view", franchiseId: fid }),
+			);
+		if (!holdsOrdersView) return c.json({ error: "Forbidden" }, 403);
 	}
 
 	// Resolve the location scope. null ⇒ no location filter (global dev, no franchise/location pin).
@@ -496,7 +521,14 @@ app.get("/:orderId/detail", async (c) => {
 
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
-	if (!authorize(auth, { locationId: order.location_id, portal: true })) {
+	if (
+		!authorize(auth, {
+			capability: "orders.view",
+			franchiseId: await franchiseOfLocation(order.location_id),
+			locationId: order.location_id,
+			portal: true,
+		})
+	) {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 

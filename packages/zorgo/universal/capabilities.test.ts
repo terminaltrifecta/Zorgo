@@ -101,6 +101,7 @@ describe("resolveCapabilities", () => {
 				"portal.page.analytics.overview",
 				"portal.page.analytics.devices",
 				"portal.page.analytics.website",
+				"orders.view",
 				"notifications.manage_self",
 			].sort(),
 		);
@@ -378,7 +379,6 @@ describe("reducePermissions", () => {
 // up or admitted here, so "defined" never again gets mistaken for "enforced".
 // See docs/authorization-audit.md §7.
 const UNENFORCED: ActionCapability[] = [
-	"orders.view",
 	"orders.modify",
 	"catering.view",
 	"menu.edit",

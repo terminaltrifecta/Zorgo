@@ -179,18 +179,45 @@ phone and needs the same for `body`. The batched-send privacy wart disappears as
 the walk-up receipt path mint customer tokens too. This is wider than M3's original catering-only
 scope and is a deliberate widening: static status emails are what the link is meant to replace.
 
-### Found while researching — separate bug, ZOR-420 (Urgent)
+### Found while researching, then fixed — ZOR-420 (Urgent), Done 2026-08-26
 
-`GET /orders/:orderId/detail` authorizes with `{ locationId, portal: true }` and **no
+`GET /orders/:orderId/detail` authorized with `{ locationId, portal: true }` and **no
 capability** (`routes/orders.ts:499`). A site token (`type: "site"`) carries `locationIds`, so it
-passes. Any visitor to a Zorgo-scaffolded restaurant site can `GET /api/zorgo-token` and then
-read any order at that location — customer names, phones, charges. `GET /orders` has the same
+passed. Any visitor to a Zorgo-scaffolded restaurant site could `GET /api/zorgo-token` and then
+read any order at that location — customer names, phones, charges. `GET /orders` had the same
 hole via `auth!.locationIds` (`orders.ts:78-80`).
 
-The fix is one argument — add `capability: "orders.view"`. Site Access carries no `franchises`
-and no `portalRole`, so `resolveCapabilities` returns empty and it fails closed; the
-`ctx.type === "device"` bypass does not cover site tokens. **This is not part of the token work
-and should not wait for it.**
+**The fix ended up being two fixes, not the ticket's stated one-argument change.** Adding
+`capability: "orders.view"` alone to `/detail`'s existing scope would have 403'd every ordinary
+franchise dashboard user (owner/manager/staff): that scope never passed `franchiseId`, and
+`authorize`'s per-franchise grant lookup can only consult a caller's role at a franchise when
+`franchiseId` is in the scope — a plain franchise user has no `portalRole` for the fallback union
+to catch. Fixed by resolving `franchiseId` via the same `franchiseOfLocation()` pattern
+`refund.ts:34` already used. Separately, `GET /orders` had a branch (no `franchiseId` query
+param, not a global portal caller) that ran **no `authorize()` call at all** — capability-gating
+only the existing franchiseId branch would have left that path wide open; it needed a new check.
+
+**Also decided in the same pass:** dev-portal `rep`s render `OrderTable`/`OrderPreviewModal` on
+`/portal` and were the one real caller that would have broken under a correct fix (`rep` held no
+`orders.view`). Confirmed intentional — `rep` now has `orders.view` in `ROLE_CAPABILITIES`
+(`packages/zorgo/universal/capabilities.ts`).
+
+Shipped: `apps/zorgo_backend/services/main_service/src/routes/orders.ts`,
+`packages/zorgo/universal/capabilities.ts` (+ its test), and a new colocated
+`orders.test.ts` (12 cases, site/device/owner/rep × both endpoints). `pnpm test` run: 598
+passed, 2 pre-existing failures in `packages/zorgo/backend/messaging/` unrelated to this change.
+**Uncommitted as of this writing** — same caveat as the menu-copy migration above: check
+`git status` before assuming it has landed.
+
+**Follow-up filed — ZOR-421.** The ticket's "check the neighbours" ask (grep `authorize(` calls
+missing a `capability` key) turned up two more likely holes of the identical shape — a site
+token's own `franchiseIds` satisfies `reachesTenant` with no capability check:
+`routes/metrics.ts:35` (business metrics/analytics, a read) and `routes/marketing.ts:21` (kicks
+off a marketing send — a write/spend path, worse). Three more are lower-confidence
+(`events.ts:55-58`, `device-auth.ts`'s three `managementRoutes` spots, agent_service's
+`alerts.ts:88,176`) — didn't trace what token types can actually reach them. Three others
+(`invites.ts:81`, `devices.ts:37`, `sales.ts:35`) were checked and are **not** gaps — each has an
+explicit code comment stating the tenant-only check is deliberate. None of ZOR-421 is fixed yet.
 
 ### Still open
 
@@ -509,6 +536,7 @@ archaeology. All commits by Casey.
 | 2026-08-25 | `a8af67be` "fix some gay bugs" | **Predicate + price work:** `catering_predicate_and_price_reconciliation.sql`; reworked `getOrderComponentBreakdown`/`getComponentDisplayQuantity` in `cateringUtils.ts` for weight- vs. count- vs. item-type selections. **Bundled alongside, not tracked as separate issues:** a real undercharge bug in Gyro Bar add-on pricing (`rule_items.upcharge_price` was 0/null — order LK7 undercharged), catering fries removal (Zestia can't fulfill fries for catering), a `devRedirect` guard so dev boxes stop emailing/texting real franchise staff, and misc. `messaging/config.ts` / `invites.ts` / `cateringPdf.tsx` fixes. The gyro-pricing migration literally says `ZOR-XXX` in its header comment — it was never filed. | ZOR-396, 403 |
 | 2026-08-26 | `cf3c7713` "rid of junk zestia categories" (tip of `zestia-v2`) | Retired category 232 ("Catering A La Carte") outright — zero order history, so hard-deleted rather than also flagged `is_catering`. Rewrote `docs/catering.md` to state the resolved predicate decision (category flag is the *sole* signal; `per_person` only shapes math). | Finishes ZOR-396 |
 | 2026-08-26 | *(uncommitted)* `20260826160000_zestia_menu_copy_pass.sql` | ZOR-404: MN-04 typos (3, one beyond the two named in the ticket) and MN-05 sentence-case rewrites for the 31 regular items + real catering-item copy. Extended on request: gave `Greek Fries` (505) the description it never had, wrote copy for the four real `Catering Items` addon rows that had none, deleted `Greek Taco Bar` (504) as a non-item (zero variants/references, confirmed before deleting). | ZOR-404 |
+| 2026-08-26 | *(uncommitted)* orders.ts capability fix | ZOR-420: `orders.view` capability check on `GET /orders` and `GET /orders/:orderId/detail`, closing the site-token order-read hole. `rep` granted `orders.view`. New `orders.test.ts` (12 cases). See "Order access tokens" above for what the ticket's stated fix missed. | ZOR-420 |
 
 **Migrations authored but not yet applied to the live DB (2026-08-26):** `cf3c7713`'s
 `20260826150000_zestia_retire_catering_a_la_carte.sql` and the above `20260826160000_zestia_menu_copy_pass.sql`.
