@@ -14,7 +14,7 @@ isn't blocked on the port. **Delete this file when the last box is ticked.**
 
 Every item below is one or more issues in the Linear project **"Zestia → @zorgo/next
 migration"** (project id `b5132ccb-cdb1-4b37-86be-a981d7d44847`, issues `ZOR-389`
-through `ZOR-414`). This file is a static snapshot — issue status, descriptions, and
+through `ZOR-419`). This file is a static snapshot — issue status, descriptions, and
 comments move in Linear and are **not** kept in sync here beyond the ID references
 inline. Before starting work on any item:
 
@@ -25,8 +25,8 @@ mcp__linear-server__get_issue    id/identifier: "ZOR-###"   # full description +
 
 `list_issues` truncates descriptions; use `get_issue` for the full checklist on any
 one issue before starting it. Status as of 2026-08-26: **12 Done** (ZOR-389–393,
-395, 396, 400–404), **14 Backlog** (ZOR-394, 397–399, 405–414) — re-check before
-trusting that, this doc will not have been updated since.
+395, 396, 400–404), **19 Backlog** (ZOR-394, 397–399, 405–414, 415–419) — re-check
+before trusting that, this doc will not have been updated since.
 
 > **Migrations authored ≠ migrations applied.** This branch has several `supabase/migrations/`
 > files that are written and committed but have **not** been run against the live DB yet —
@@ -63,9 +63,11 @@ code; `<CateringForm/>` is extracted into `@zorgo/next` when a second restaurant
 The port does not wait on package design.
 - **Ordering stays on Craver.** Craver remains live and "Order Online" keeps pointing at it.
 The Zorgo menu is **browse-only**: real DB data, real item pages, no cart.
-- **Order confirm auth:** the emailed token grants **view only** and is not consumed on view.
-Confirming requires a signed-in user holding `catering.confirm`, so "who approved" is always
-a real person.
+- ~~**Order confirm auth:** the emailed token grants **view only** and is not consumed on view.
+Confirming requires a signed-in user holding `catering.confirm`.~~ **Superseded 2026-08-26 —
+see "Order access tokens" below.** The replacement keeps the part that mattered ("who approved"
+is always a real person) and drops the part that didn't (that the person must hold a live
+ztech session).
 - **Approval data:** derived from the event log. No new columns on `orders` this pass.
 - **Food truck:** stays a semi-custom flow. It gets the shared email layout and nothing else —
 turning it into an unpaid catering category needs schema work that is out of scope.
@@ -77,6 +79,125 @@ and never gates the predicate — a category-flagged item with `per_person: null
 catering. For Zestia, category `231` is the one real canonical catering category (234/234
 historical catering orders are anchored there); category `232` ("Catering A La Carte") had zero
 order history and was retired outright rather than also flagged. Written up in `docs/catering.md`.
+
+---
+
+## Order access tokens — decided 2026-08-26
+
+Design session covering ZOR-398 / ZOR-405 / ZOR-406, which are one piece of work, not three.
+Verified against the live DB the same day; the counts and addresses below are real, not
+illustrative. Supersedes the struck "Order confirm auth" bullet above.
+
+### The model
+
+**An emailed order link is a session scoped to one order.** A recipient who opens it acts as
+themselves — with their own live capabilities — without signing in, and only on that order.
+Navigating anywhere else in ztech still requires real auth.
+
+The token is a request parameter, never a session cookie and never a new JWT type. Redis holds
+`{ orderId, userId }` (staff) or `{ orderId, customerId }` (customer). At use time the route
+resolves `userId → resolveAccess(supabase, userId)` and runs the **ordinary** `authorize()`
+against the order's franchise and location. Three things fall out of that and are the reason
+for the choice:
+
+- **Capabilities resolve live.** A demoted or removed employee's three-week-old link degrades
+on the next click. There is no capability snapshot in the token to invalidate.
+- **Scope is structural, not a new field.** Only the order-view routes read tokens, so neither
+`Access` nor `authorize` learns anything about order-scoping. Nothing else in the system has
+to reason about a new credential shape.
+- **Confirm stays one code path.** `POST /orders/:orderId/confirm`'s body becomes an exported
+`confirmOrder(order, access)` that both the session route and the token route call. One charge,
+one event emit, still no third path — which is what ZOR-398 actually asked for.
+
+### What the token grants
+
+Everything the holder's account can do, refunds included. This was chosen deliberately over a
+view+confirm allowlist: the rule "the link makes you you, for this order" is one sentence, and
+a rule people can state is one they can reason about. The cost is accepted and stated here —
+**a forwarded staff email is a transfer of that person's authority over that order**, and
+`orders.refund` moves money. If that ever bites, the fix is a step-up re-auth on money actions,
+not a capability allowlist that makes the rule un-stateable.
+
+Customers have no account, so their tokens resolve to no capabilities and the same page renders
+read-only. This replaces ZOR-405's planned "customer access by phone number" outright — that
+feature is deleted, not deferred.
+
+### Identity is resolved by email address, not by code path
+
+`subscribersForLocation` (`packages/zorgo/backend/notifications/recipients.ts:41`) returns
+`Recipient.userId` as **optional**: real staff come from `list_grants` and carry one, while
+addresses configured in `franchise_feature_config.notification_emails` are merged in at
+`recipients.ts:96-107` with no account attached.
+
+Naively binding tokens to `recipient.userId` therefore breaks on the one franchise that matters.
+Zestia's catering config lists five addresses; checked against `permissions` / `auth.users` /
+`user_settings` on 2026-08-26:
+
+| Address | Account | `catering_notify.email` | Reached via |
+| --- | --- | --- | --- |
+| `info@gozestia.com` | manager | `[21,22,23]` | grants — has `userId` |
+| `paul@gozestia.com` | manager | `[21,22,23]` | grants — has `userId` |
+| `george@gozestia.com` | manager | `[21,22,23]` | grants — has `userId` |
+| `kcjayd@gmail.com` | **owner** | *absent → `[]`* | legacy config — **no `userId`** |
+| `steve@gozestia.com` | none | — | legacy config — no `userId` |
+
+`catering_notify` defaults to `[]` (opt-in, `schemas/userSettingsSchema.ts:14-19`). The owner
+never set it, so the grants pass drops them and the bare address is re-added instead. Bind to
+`recipient.userId` and **the owner gets a view-only link while three managers get full ones.**
+
+So: before minting, resolve the recipient's email against accounts holding a grant at this
+franchise, and bind the token to that `userId` regardless of which path produced the recipient.
+Legacy-vs-real stops being a distinction this feature can observe. An address with no matching
+account (`steve@`) mints a view-only token and renders the same page with no actions.
+
+### Never-activated accounts are honored
+
+11 of Zestia's 14 franchise-15 grants have `email_confirmed_at = null` — invited, never
+accepted — including `paul@`, `george@`, and `info@`. Their `permissions` rows are live, so
+`resolveAccess` returns real manager capabilities for them, and the token will act on that.
+
+This is intentional. Those three **cannot sign into ztech at all today**, so the emailed link is
+not a convenience for them, it is their only path to acting on an order. Receiving mail at the
+address is the same proof of control that clicking the invite link would have demanded.
+
+### Token lifetime
+
+30 days (the existing `THIRTY_DAYS_SECONDS` in `orderNotifications/trigger.ts`), viewing and
+acting alike. Actions additionally refuse once the order is terminal — completed or cancelled —
+which the confirm handler already checks. No second clock, no second token. Role changes bite
+immediately via live resolution, which is the revocation story.
+
+### Consequences for the notification pipeline
+
+- **Sends become per-recipient.** `sendNotificationEmail` currently does one batched Resend call
+with every address in `to:` (`notifications/transports.ts:46`, with a `ponytail:` comment saying
+so). One body means one token, and a personal bearer credential shared across recipients means
+every recipient acts as whoever that token names. `html` becomes
+`string | ((r: Recipient) => string)` and loops when it is a function. SMS already loops per
+phone and needs the same for `body`. The batched-send privacy wart disappears as a side effect.
+- **Every order email carries a customer link**, not just catering. `OrderConfirmationEmail` and
+the walk-up receipt path mint customer tokens too. This is wider than M3's original catering-only
+scope and is a deliberate widening: static status emails are what the link is meant to replace.
+
+### Found while researching — separate bug, ZOR-420 (Urgent)
+
+`GET /orders/:orderId/detail` authorizes with `{ locationId, portal: true }` and **no
+capability** (`routes/orders.ts:499`). A site token (`type: "site"`) carries `locationIds`, so it
+passes. Any visitor to a Zorgo-scaffolded restaurant site can `GET /api/zorgo-token` and then
+read any order at that location — customer names, phones, charges. `GET /orders` has the same
+hole via `auth!.locationIds` (`orders.ts:78-80`).
+
+The fix is one argument — add `capability: "orders.view"`. Site Access carries no `franchises`
+and no `portalRole`, so `resolveCapabilities` returns empty and it fails closed; the
+`ctx.type === "device"` bypass does not cover site tokens. **This is not part of the token work
+and should not wait for it.**
+
+### Still open
+
+- **Confirmed by you, but re-check once seen in practice:** an emailed staff link carries refund
+authority. The doc records the accepted cost above; if forwarding turns out to be common at
+Zestia, step-up re-auth on money actions is the pre-agreed fix.
+
 
 ---
 
@@ -231,25 +352,43 @@ the shared page itself is ZOR-405, the email button swap is ZOR-406
 `GET /orders/:orderId/detail` already returns `DetailedOrder = Order & { events }` and is
 used by nothing.
 
-- Shared status + approval component: paid / rejected / awaiting approval, who approved,
-when, via which path. Management view and customer view off one component.
-- Customer access by phone number.
-- Employee access by `orders.view`; confirm action gated on `catering.confirm`.
-- **Token semantics change:** `POST /catering/confirm` currently calls `consumeToken`, so
-the first click burns the link and the second manager to open the email sees "Invalid or
-expired". Token must survive view and be consumed only on confirm.
-- **Collapse the two confirm paths.** `orders.ts :orderId/confirm` and `catering.ts /confirm`
-each call `chargeCateringOrder` and each emit `catering.confirmed`. Do not add a third.
+**Read "Order access tokens — decided 2026-08-26" above first.** It settles the auth model
+and supersedes several bullets that were here.
+
+- One `OrderStatus` component in `packages/zorgo/universal/components/`, re-exported through
+`@zorgo/next`'s components bundle, so ztech, the dev portal, and every scaffolded site render
+the same file. Status, timeline, who approved / when / via which path.
+- **It never fetches, and it takes a `can` prop.** A restaurant site has no `AuthStore`, so
+`useAccess()` is not available to it — ztech passes `useAccess().can`, the token page passes a
+predicate over the capability list the server resolved from the token. One prop, no `variant`,
+no view modes. Whoever loads the data owns the fetch: `apiFetch` on ztech, an RSC `fetch` on
+a site.
+- **It owns the event timeline.** `ORDER_EVENT_DISPLAY` is currently duplicated verbatim in
+`OrderTable/OrderTable.tsx` and `OrderTable/OrderPreviewModal.tsx` — both import it from here
+instead, which is part of A6's cleanup falling out for free.
+- ~~Customer access by phone number.~~ **Deleted, not deferred** — every customer email carries
+that customer's own token.
+- Employee access by `orders.view`; actions gated by the holder's own live capabilities.
+- ~~Token must survive view and be consumed only on confirm.~~ The token is **never** consumed.
+`peekToken` (a `redis.get` beside the existing `consumeToken` `getdel`) is the whole change;
+`consumeToken` keeps its integrations caller.
+- **The confirm collapse is a deletion.** `POST /orders/:orderId/confirm` already gates on
+`catering.confirm` and already emits `via` + `userId`/`deviceId`. `POST /catering/confirm`
+and `apps/zorgo_site/app/catering/confirm/page.tsx` simply go away. There is no merge to
+perform — extract `confirmOrder(order, access)` so the token route reuses the body.
 - Replace the static confirm button in `FranchiseCateringRequestEmail` with the order URL.
 - **Empty state is load-bearing.** `order.catering.confirmed` has exactly 1 row in the whole
 DB (from 2026-08-21); `order.canceled` and `catering.charge_failed` have zero. Nearly every
 existing order has no approval history and none can be backfilled — the email-link path
-never recorded a `userId`.
+never recorded a `userId`. Note `order.realtime_disconnected` has 1012 rows and no `order_id`
+by design: filter it out, it is not a gap.
 - No index work needed: `events_order_id_idx` (partial, `WHERE order_id IS NOT NULL`) and
 `events_name_created_at_idx` already exist; 83,780 rows / 46 MB. The slow query you've hit
 is the dev-portal timeline's `count(*)` in `routes/events.ts`, which is a separate fix.
-- Vitest: status derivation from an event sequence, approval attribution per `via`, phone
-authorization (match and mismatch), token-view-does-not-consume.
+- Vitest: status derivation from an event sequence, approval attribution per `via`, capability
+resolution from a token (staff with an account, staff whose address only appears in
+`notification_emails`, customer, address with no account at all), terminal-order action
+refusal, and that a view never consumes the token.
 
 ### A6 — OrderTable polish → grant franchise access — **Backlog, ZOR-399**
 
@@ -293,6 +432,48 @@ rollback.
   - **MB-01** — final review at phone and tablet widths, not just desktop.
 
 ---
+
+## Track C — Square mirroring. Independent of the port; runs any time after A3.
+
+Zestia's paid orders mirror into their own Square account and print on their kitchen
+printer. Milestone **M7 · Square mirroring**, issues `ZOR-415`–`ZOR-419`. It is last by
+number only so M3–M6 didn't have to renumber — nothing here gates Track B and Track B
+does not gate it.
+
+**The engine already exists and already works.** speedybeaver built it 2026-07-21 → 07-24
+(`docs/integrations/CONTEXT.md`), it is on `main`, and the live DB shows 13
+`integration.pushed` events with zero failures since 2026-07-24, against franchise 11 /
+location 15. `pnpm vitest run packages/zorgo/backend/integrations` → 12 passed. What was
+never done is pointing it at Zestia (franchise 15 has **no** `integration_connections`
+row), plus three defects found auditing it.
+
+- **C1** *(ZOR-415)* — env + webhook wiring audit. No `SQUARE_*` var is set in any local
+`.env`; outbound runs in `background_workers` and inbound in `main_service`, and both need
+`INTEGRATION_SECRET_KEY` to match or every push fails to decrypt. *Gates the rest.*
+- **C2** *(ZOR-416)* — re-verify all four paths on franchise 11 (card, cash, scheduled,
+cancel) and correct `CONTEXT.md`, which lists a `client.ts` that doesn't exist, misplaces
+`inbound.ts`, and calls Phase 4 unstarted when it shipped. Connection id 8's token expired
+2026-08-23, so this run is also the first real exercise of the refresh branch.
+- **C3** *(ZOR-417)* — **bug.** `translate.ts` sends `SCHEDULED` + `pickup_at` with no
+`prep_time_duration`, and Square activates such an order immediately. A catering order
+confirmed Tuesday for Saturday **prints Tuesday**. Contradicts the Phase 0 "hold-fire
+confirmed" note — retest, don't trust either.
+- **C4** *(ZOR-418)* — **bug.** `adapter.ts` pays Square's own computed total, so any drift
+between line-item math and the Stripe total settles silently and the Square ledger
+disagrees with Stripe. Reconcile before paying; throw into the existing
+`integration.failed` surface.
+- **C5** *(ZOR-419)* — connect Zestia's Square, enable **Warren (21) only** for a week,
+then Grosse Pointe + Clinton Township. All three took orders today; this is production
+traffic. Printing itself is Square-side config (Order Manager + a printer profile with
+auto-print), not Zorgo code.
+
+**Scope decision: Square is print-only.** Zorgo marking an order done does not close the
+Square fulfillment; tickets stay open in Order Manager and that is accepted. Square→Zorgo
+completion does work (`order.fulfillment.updated` → `markKitchenDone`).
+
+Two things Track C does **not** cover, both locked in `docs/integrations/CONTEXT.md`:
+Craver orders never enter Zorgo so they never mirror, and every mirrored order goes out as
+`PICKUP` with `delivery_address` dropped.
 
 ## After the cutover
 
@@ -346,5 +527,8 @@ gate — re-read ZOR-408's full description via `get_issue` to confirm before as
 issue (the gyro pricing fix, the fries removal, `devRedirect`), that's expected — they were real
 bugs found while doing this work, fixed on the spot, and never filed. Don't go looking for a
 `ZOR-###` for them.
+- **Track C (Square) is not this branch's work.** It was built on `main` in July by
+speedybeaver and was never in Linear until 2026-08-26. Don't go looking for it in
+`zestia-v2`'s commits, and don't re-derive whether it works — the DB already answers that.
 - `main` and `zestia-v2` are one commit apart (`cf3c7713`). Confirm that's still true with
 `git log main..zestia-v2` before assuming this branch is otherwise current with `main`.
