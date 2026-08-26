@@ -13,7 +13,7 @@ import { supabase, resend } from "../../../lib/clients";
 import { CONTACT_FORM_EMAIL_NAMES, ContactFormEmail } from "./emails/contact-form";
 import { EMAIL_NAME as FOOD_TRUCK_EMAIL_NAME, FoodTruckQuoteEmail } from "./emails/food-truck-quote";
 import { isValidFoodTruckQuoteBody, previewQuoteFromQuery } from "./quote/preview";
-import { normalizeContactCategory, normalizeFormField } from "./utils";
+import { isUploadedFile, normalizeContactCategory, normalizeFormField } from "./utils";
 import { log } from "../../server";
 import type { AppEnv } from "../../middleware/auth";
 
@@ -58,7 +58,7 @@ app.post("/:franchiseId", async (c) => {
 	const fileList = Array.isArray(rawFiles) ? rawFiles : rawFiles ? [rawFiles] : [];
 	const attachments = await Promise.all(
 		fileList
-			.filter((f): f is File => f instanceof File)
+			.filter(isUploadedFile)
 			.map(async (f) => ({
 				filename: f.name,
 				content: Buffer.from(await f.arrayBuffer()),
