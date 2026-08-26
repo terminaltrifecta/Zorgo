@@ -1,8 +1,47 @@
 import { describe, expect, it } from "vitest";
 import type { Order, OrderItem } from "../interfaces";
-import { getComponentDisplayQuantity, getOrderComponentBreakdown } from "./cateringUtils";
+import { getComponentDisplayQuantity, getOrderComponentBreakdown, isCateringOrder } from "./cateringUtils";
 
 const order = (items: OrderItem[]): Order => ({ items }) as Order;
+
+// ZOR-396: an order is catering purely by whether an item's base_item_id sits in a
+// catering category — per_person only shapes pricing (headcount vs. flat), it must
+// never gate classification. The bug this guards was a flat-priced sibling (a la
+// carte tray, per_person: false) silently skipping the catering flow entirely.
+describe("isCateringOrder", () => {
+	const cateringBaseItemIds = [348, 499, 501]; // Gyro Bar (per_person: true) + two siblings
+
+	it("classifies catering via the per_person: true anchor item", () => {
+		const item = { base_item_id: 348, per_person: true } as OrderItem;
+		expect(isCateringOrder(order([item]), cateringBaseItemIds)).toBe(true);
+	});
+
+	it("classifies catering via a per_person: false sibling alone — the actual regression", () => {
+		const item = { base_item_id: 499, per_person: false } as OrderItem;
+		expect(isCateringOrder(order([item]), cateringBaseItemIds)).toBe(true);
+	});
+
+	it("classifies catering via a per_person: null sibling alone", () => {
+		const item = { base_item_id: 501, per_person: null } as OrderItem;
+		expect(isCateringOrder(order([item]), cateringBaseItemIds)).toBe(true);
+	});
+
+	it("is not catering when no item's base_item_id is in the catering set, regardless of per_person", () => {
+		const items = [
+			{ base_item_id: 1, per_person: true } as OrderItem,
+			{ base_item_id: 2, per_person: false } as OrderItem,
+		];
+		expect(isCateringOrder(order(items), cateringBaseItemIds)).toBe(false);
+	});
+
+	it("is catering if any one item matches, alongside otherwise-regular items", () => {
+		const items = [
+			{ base_item_id: 1, per_person: undefined } as OrderItem,
+			{ base_item_id: 499, per_person: false } as OrderItem,
+		];
+		expect(isCateringOrder(order(items), cateringBaseItemIds)).toBe(true);
+	});
+});
 
 const gyroBar = (selections: OrderItem["selections"]): OrderItem =>
 	({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ItemVariant, OrderItem, PortionScheme, Rule } from "../interfaces";
-import { PriceError, calculateItemPrice, priceOrderItems } from "./priceUtils";
+import type { ItemVariant, Order, OrderItem, PortionScheme, Promotion, Rule } from "../interfaces";
+import { PriceError, calculateItemPrice, calculatePromoDiscount, priceOrderItems } from "./priceUtils";
 
 const TOPPINGS: Rule = {
 	rule_id: 7,
@@ -244,5 +244,54 @@ describe("priceOrderItems — components are free", () => {
 		const [items, m] = withCheese([{ servings: 3 }]);
 		items[0]!.quantity = 2;
 		expect(calculateItemPrice(priceOrderItems(items, m)[0]!)).toBe(2400);
+	});
+});
+
+// Zestia's real "Gyro Bar Bulk Discount" promo (franchise 15, promo id 47):
+// is_catering_only, item-targeted at the Gyro Bar (base_item_id 348), sigmoid
+// bulk discount past 70 units. This must stay gated on catering, not fire for a
+// walk-up order that happens to hit the quantity threshold.
+describe("calculatePromoDiscount — is_catering_only gate", () => {
+	const GYRO_BAR_PROMO: Promotion = {
+		name: "Gyro Bar Bulk Discount",
+		discount_value: 10,
+		promotion_type_id: 1,
+		location_id: null,
+		is_automatic: true,
+		promo_code: null,
+		start_date: null,
+		end_date: null,
+		schedule_details_json: { interval: "daily" },
+		min_purchase_quantity: 70,
+		discount_target_type: "item",
+		discount_target_ids: [348],
+		is_active: true,
+		is_catering_only: true,
+	};
+
+	const gyroBarOrder = (overrides: Partial<Order>): Order =>
+		({
+			method_id: 1,
+			location_id: 1,
+			items: [
+				{ item_id: 386, base_item_id: 348, category_id: 231, quantity: 70, price: 1135 } as OrderItem,
+			],
+			...overrides,
+		}) as Order;
+
+	it("applies the bulk discount when the order is flagged catering", () => {
+		const discount = calculatePromoDiscount(GYRO_BAR_PROMO, gyroBarOrder({ is_catering: true }), new Date());
+		expect(discount).toBeGreaterThan(0);
+	});
+
+	it("applies the bulk discount when only the item is flagged catering", () => {
+		const order = gyroBarOrder({ is_catering: false });
+		order.items[0]!.is_catering = true;
+		expect(calculatePromoDiscount(GYRO_BAR_PROMO, order, new Date())).toBeGreaterThan(0);
+	});
+
+	it("does not apply the bulk discount to a non-catering order, even past the quantity threshold", () => {
+		const order = gyroBarOrder({ is_catering: false });
+		expect(calculatePromoDiscount(GYRO_BAR_PROMO, order, new Date())).toBe(0);
 	});
 });

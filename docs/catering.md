@@ -8,9 +8,9 @@ High-level design and architecture for the catering system. Written for an engin
 
 ## 1. Overview — what catering is
 
-Catering is **not** a separate product type. Catering items are ordinary `Item`s whose category is flagged for catering, plus a per-item shape flag.
+Catering is **not** a separate product type. Catering items are ordinary `Item`s whose category is flagged for catering.
 
-- **Category flag** — `Category.is_catering` marks a whole category as catering.
+- **Category flag is the ONLY signal.** `Category.is_catering` is the sole, canonical definition of "is this catering." Nothing else gates it — not `per_person`, not the item's price shape, not the site it's ordered from.
 
 ```227:233:packages/zorgo/universal/interfaces.ts
 export interface Category {
@@ -22,11 +22,12 @@ export interface Category {
 }
 ```
 
-- `**isCateringOrder**` — an order is catering if **any** of its items belongs to an `is_catering` category (`packages/zorgo/universal/utils/cateringUtils.ts`).
-- **Two flavors of catering item**, distinguished by `per_person`:
-  - `**per_person === true`** → `item.quantity` is the **NUMBER OF PEOPLE** being catered (e.g. quantity = 30 means "feed 30 people").
-  - `**per_person === false`** → tray-style; `item.quantity` is a count of trays/units like any normal item.
-  - `**per_person == null**` → not a catering item at all.
+- `**isCateringOrder**` — an order is catering if **any** of its items belongs to an `is_catering` category (`packages/zorgo/universal/utils/cateringUtils.ts`), via `getCateringBaseItemIds` (`packages/zorgo/universal/utils/menuUtils.ts`), which resolves the franchise's `is_catering` categories and returns every `base_item_id` in them — *every* item in the category counts, regardless of shape.
+- **`per_person` only shapes serving math — it does not signify catering.** A category-flagged item with `per_person: null` (e.g. a flat-priced tray or a canned drink) is still fully catering; it just doesn't scale by headcount.
+  - `**per_person === true`** → `item.quantity` is the **NUMBER OF PEOPLE** being catered (e.g. quantity = 30 means "feed 30 people"). This is the one anchor item per order in practice (Zestia: Gyro Bar).
+  - `**per_person === false` or `null`** → flat/tray-style; `item.quantity` is a count of trays/units like any normal item. These are ordinarily attached as rule-item add-ons on the anchor item, not ordered as their own top-level line.
+
+  **Real bug this shape caused (ZOR-396):** a category whose flag was never set held only `per_person: false` items — an order containing just those items skipped the catering flow entirely, because the old `getCateringBaseItemIds` filtered `base_items` on `per_person is not null` instead of checking the category flag. Fixed by deriving strictly from `Category.is_catering`.
 
 ```255:266:packages/zorgo/universal/interfaces.ts
 export interface MenuItem {
@@ -34,10 +35,12 @@ export interface MenuItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
-	per_person?: boolean | null; // null signifies not a catering item
+	per_person?: boolean | null; // scales price/serving math per attendee; does NOT itself signify catering — see is_catering
 	...
 }
 ```
+
+**Zestia (franchise 15): the canonical catering category is `231` ("Catering Items")**, chosen by checking which category's items real orders actually contain — 234/234 historical catering orders are anchored there, none anywhere else. A second category (`232`, "Catering A La Carte") existed with no order history and was retired outright (`supabase/migrations/20260826150000_zestia_retire_catering_a_la_carte.sql`) rather than also flagged — one franchise should have one canonical catering category unless real usage says otherwise.
 
 `per_person` and `is_catering` ride along on the `OrderItem` once an order is built:
 
