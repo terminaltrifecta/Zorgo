@@ -24,9 +24,17 @@ mcp__linear-server__get_issue    id/identifier: "ZOR-###"   # full description +
 ```
 
 `list_issues` truncates descriptions; use `get_issue` for the full checklist on any
-one issue before starting it. Status as of 2026-08-26: **11 Done** (ZOR-389–393,
-395, 396, 400–403), **15 Backlog** (ZOR-394, 397–399, 404–414) — re-check before
+one issue before starting it. Status as of 2026-08-26: **12 Done** (ZOR-389–393,
+395, 396, 400–404), **14 Backlog** (ZOR-394, 397–399, 405–414) — re-check before
 trusting that, this doc will not have been updated since.
+
+> **Migrations authored ≠ migrations applied.** This branch has several `supabase/migrations/`
+> files that are written and committed but have **not** been run against the live DB yet —
+> migrations here are applied manually via the Supabase website (see root `CLAUDE.md`), and
+> that manual step has been lagging behind the commits. Before trusting a live-DB query result
+> against anything this doc or Linear calls "Done," check whether the relevant migration file
+> has actually been applied, not just authored. As of 2026-08-26, `20260826150000_zestia_retire_catering_a_la_carte.sql`
+> and `20260826160000_zestia_menu_copy_pass.sql` are both unapplied.
 
 ---
 
@@ -166,8 +174,9 @@ in `franchiseFeatureConfigs`, so `getFranchiseFeatureConfig` cannot read it.
 - Vitest for the new schemas incl. the legacy `notification_email` preprocess.
 
 Data (franchise 15), in a reviewed migration — **Done, ZOR-395** (names/variants/dupes/site_url),
-**ZOR-396** (canonical predicate), **ZOR-403** (price reconciliation); **ZOR-397** (photography)
-and **ZOR-404** (copy pass) still **Backlog**:
+**ZOR-396** (canonical predicate), **ZOR-403** (price reconciliation), **ZOR-404** (copy pass,
+migration authored 2026-08-26 — see the unapplied-migrations note above); **ZOR-397**
+(photography) still **Backlog**:
 
 - Strip literal newlines and double spaces from item names — 26 of 33 regular items are
 affected (`"The Real\n  Greek"`, `"Side\n  Pita"`, `"2oz\n  Spread or Dressing"`).
@@ -182,13 +191,25 @@ is $1.99 in DB vs $4.45 hardcoded. `Greek Fries` exists twice — 336 (no varian
 "Catering".
 - Decide on DB items the live site doesn't show (`Chicken Lemon Rice Soup`,
 `Homemade Chocolate Chip Cookie`) — publish or retire.
-- **MN-04** — typos live in `base_items.description`: "with a chocie of two spreads" →
-"choice"; "The perfect compliment to a gyro" → "complement".
-- **MN-05** — descriptions are Title Case ingredient lists ("Fresh Pressed Pita, Shaved
-Lamb, Tomatoes…"). Rewrite to sentence case, lead with the hook. This is a DB copy pass,
-not a UI one.
-- Upload item images — **every base item has zero `base_item_images` rows**, so the
-package's image pipeline has nothing to pull. Upload the **corrected** assets, once:
+- **MN-04/MN-05 — Done, ZOR-404, but needs a copy/marketing review before it's final.**
+Typos fixed (a third, "eights" → "eighths" on `Pita Chips`, turned up beyond the two named
+in the ticket); gyros and bowls rewritten to sentence case, hook first. Also folded in
+while in there: `Greek Fries` (505) got the description it was missing (it survived the
+336/505 dedupe with no copy at all); four `Catering Items` addon rows (`Beverages`,
+`Chocolate Chip Cookie`, `Pita Chips`, `Pure Leaf Iced Tea`) got real descriptions;
+`Greek Taco Bar` (504) was deleted outright — zero variants, zero references anywhere,
+not a real menu item. **This wording is agent-written, not brand-approved.** Apply
+`20260826160000_zestia_menu_copy_pass.sql`, run a prebuild so it shows up in
+`lib/generated/menu.ts`, and have marketing (or another agent pass) review the live
+result — the copy deliberately avoids em dashes throughout, which is one thing to check
+stays true if it's revised further. Don't block Track B on this review; it's a content
+polish loop that can run in parallel.
+- **Photography (ZOR-397, MN-01/02/06) — Backlog, and lower priority than it looks.** It
+gates nothing further right now: the code and data work in A4 is what actually blocks
+Track B, this is asset production. Fine to pick up whenever, doesn't need to happen before
+continuing elsewhere. Upload item images — **every base item has zero `base_item_images`
+rows**, so the package's image pipeline has nothing to pull. Upload the **corrected**
+assets, once:
   - **MN-01** — shots ship with their own orange field and land on a red panel. Re-export
   transparent PNG, or standardize one background across the library.
   - **MN-02** — strip the glow/vignette. Hard edges on flat brand color.
@@ -306,12 +327,19 @@ archaeology. All commits by Casey.
 | 2026-08-24 | `66e01bd7` "Create …zestia_menu_data_hygiene.sql" | Franchise-15 menu migration: stripped literal newlines/double-spaces from 26 item names, gave the 7 zero-variant items real variants, deduped items/categories, set `franchises.site_url`. | ZOR-395 |
 | 2026-08-25 | `a8af67be` "fix some gay bugs" | **Predicate + price work:** `catering_predicate_and_price_reconciliation.sql`; reworked `getOrderComponentBreakdown`/`getComponentDisplayQuantity` in `cateringUtils.ts` for weight- vs. count- vs. item-type selections. **Bundled alongside, not tracked as separate issues:** a real undercharge bug in Gyro Bar add-on pricing (`rule_items.upcharge_price` was 0/null — order LK7 undercharged), catering fries removal (Zestia can't fulfill fries for catering), a `devRedirect` guard so dev boxes stop emailing/texting real franchise staff, and misc. `messaging/config.ts` / `invites.ts` / `cateringPdf.tsx` fixes. The gyro-pricing migration literally says `ZOR-XXX` in its header comment — it was never filed. | ZOR-396, 403 |
 | 2026-08-26 | `cf3c7713` "rid of junk zestia categories" (tip of `zestia-v2`) | Retired category 232 ("Catering A La Carte") outright — zero order history, so hard-deleted rather than also flagged `is_catering`. Rewrote `docs/catering.md` to state the resolved predicate decision (category flag is the *sole* signal; `per_person` only shapes math). | Finishes ZOR-396 |
+| 2026-08-26 | *(uncommitted)* `20260826160000_zestia_menu_copy_pass.sql` | ZOR-404: MN-04 typos (3, one beyond the two named in the ticket) and MN-05 sentence-case rewrites for the 31 regular items + real catering-item copy. Extended on request: gave `Greek Fries` (505) the description it never had, wrote copy for the four real `Catering Items` addon rows that had none, deleted `Greek Taco Bar` (504) as a non-item (zero variants/references, confirmed before deleting). | ZOR-404 |
+
+**Migrations authored but not yet applied to the live DB (2026-08-26):** `cf3c7713`'s
+`20260826150000_zestia_retire_catering_a_la_carte.sql` and the above `20260826160000_zestia_menu_copy_pass.sql`.
+The `cf3c7713` row above describes what that migration *does*, not the DB's current state —
+category 232 and its 3 items are still live as of this writing. Don't trust "Done" status (here
+or in Linear) as proof a migration ran; check `supabase/migrations/` against the live DB directly.
 
 **Takeaways for the next session:**
 - Track A1–A4's *code* infrastructure (globals.css ownership, staging worker config, design
 primitives, email normalization, canonical catering predicate) is **entirely shipped**. What's
-left in A4 is data/asset work (photography ZOR-397, copy pass ZOR-404) and a config-registry gap
-(ZOR-394) — none of it blocks starting Track B.
+left in A4 is data/asset work (photography ZOR-397) and a config-registry gap (ZOR-394) — none
+of it blocks starting Track B.
 - **B1 and B2 are unblocked right now** (A1+A2 done; A4's remaining Backlog items are not on B2's
 gate — re-read ZOR-408's full description via `get_issue` to confirm before assuming that).
 - Not everything in the branch's commits is Linear-tracked. If you find code with no matching
