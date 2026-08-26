@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ContactConfig, resolveContactSlot, type FranchiseFeatureConfig } from "./franchiseFeatureConfigs";
+import {
+	CateringBulkDiscountConfig,
+	CateringConfig,
+	ContactConfig,
+	resolveContactSlot,
+	type FranchiseFeatureConfig,
+} from "./franchiseFeatureConfigs";
 
 const config = (raw: unknown): FranchiseFeatureConfig<"contact"> => ContactConfig.parse(raw);
 
@@ -38,5 +44,58 @@ describe("resolveContactSlot", () => {
 	it("respects an explicit disable on a custom slot", () => {
 		const cfg = config({ forms: [{ key: "food_truck", enabled: false, email: "trucks@example.com" }] });
 		expect(resolveContactSlot("food_truck", cfg)).toBeNull();
+	});
+});
+
+describe("CateringConfig", () => {
+	it("parses preferred_time in HH:mm:ss", () => {
+		expect(CateringConfig.parse({ preferred_time: "13:15:00" })).toMatchObject({
+			preferred_time: "13:15:00",
+		});
+	});
+
+	it("rejects a malformed preferred_time", () => {
+		expect(() => CateringConfig.parse({ preferred_time: "1:15pm" })).toThrow();
+		expect(() => CateringConfig.parse({ preferred_time: "13:15" })).toThrow();
+		expect(() => CateringConfig.parse({ preferred_time: "25:00:00" })).toThrow();
+	});
+
+	it("allows preferred_time to be absent", () => {
+		expect(CateringConfig.parse({}).preferred_time).toBeUndefined();
+	});
+
+	it("folds the legacy notification_email into notification_emails", () => {
+		const parsed = CateringConfig.parse({ notification_email: "old@example.com" });
+		expect(parsed.notification_emails).toEqual([{ email: "old@example.com", location_id: null }]);
+	});
+
+	it("leaves the current notification_emails shape untouched", () => {
+		const parsed = CateringConfig.parse({
+			notification_emails: [{ email: "new@example.com", location_id: 5 }],
+		});
+		expect(parsed.notification_emails).toEqual([{ email: "new@example.com", location_id: 5 }]);
+	});
+
+	it("prefers notification_emails when both the legacy and current shape are present", () => {
+		const parsed = CateringConfig.parse({
+			notification_email: "old@example.com",
+			notification_emails: [{ email: "new@example.com", location_id: null }],
+		});
+		expect(parsed.notification_emails).toEqual([{ email: "new@example.com", location_id: null }]);
+	});
+});
+
+describe("CateringBulkDiscountConfig", () => {
+	it("round-trips the shape actually stored for franchise 15", () => {
+		const parsed = CateringBulkDiscountConfig.parse({
+			is_active: true,
+			full_discount_at: 70,
+			maximum_percent_off: 0.1,
+		});
+		expect(parsed).toEqual({ is_active: true, full_discount_at: 70, maximum_percent_off: 0.1 });
+	});
+
+	it("rejects a percent off outside 0-1", () => {
+		expect(() => CateringBulkDiscountConfig.parse({ maximum_percent_off: 1.5 })).toThrow();
 	});
 });

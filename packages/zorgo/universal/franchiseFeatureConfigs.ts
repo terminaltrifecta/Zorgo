@@ -14,6 +14,10 @@ const CateringConfigShape = z.object({
   minimum_people_required: z.number().int().positive().nullish(),
   minimum_price: z.number().nonnegative().nullish(),
   does_cater: z.boolean().nullish(),
+  preferred_time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/, "expected HH:mm:ss")
+    .nullish(),
 });
 
 // ponytail: folds the legacy single `notification_email` into the array on read so
@@ -54,10 +58,17 @@ export const ContactConfig = z.object({
   forms: z.array(ContactFormSlot).nullish(),
 });
 
+export const CateringBulkDiscountConfig = z.object({
+  is_active: z.boolean().nullish(),
+  full_discount_at: z.number().int().positive().nullish(),
+  maximum_percent_off: z.number().min(0).max(1).nullish(),
+});
+
 export const franchiseFeatureConfigs = {
   catering: CateringConfig,
   delivery: DeliveryConfig,
   contact: ContactConfig,
+  catering_bulk_discount: CateringBulkDiscountConfig,
 } as const;
 
 export type FranchiseFeatureId = keyof typeof franchiseFeatureConfigs;
