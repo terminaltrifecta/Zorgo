@@ -93,16 +93,22 @@ export async function subscribersForLocation(
 	// Legacy franchise config: no user_id, so email-only and consent-less. Merged into a
 	// matching subscriber rather than skipped, because a user who turned their own email
 	// pref off is still on a list the franchise owns and did not turn off.
+	//
+	// Still checked against `grants` for a userId even when the address has no subscriber
+	// entry above — a grant holder who opted out of `catering_notify.email` (the owner, most
+	// often) is real staff and must still bind to their own account, not go out identity-less.
 	const legacyEmails = (cateringConfig?.notification_emails ?? [])
 		.filter((r) => r.location_id == null || r.location_id === locationId)
 		.map((r) => r.email);
 
 	for (const email of legacyEmails) {
+		const matchingGrant = grants.find((g) => g.email === email);
 		const existing = recipients.find((r) => r.email === email);
 		if (!existing) {
-			recipients.push({ email, channels: ["email"] });
+			recipients.push({ userId: matchingGrant?.user_id, email, channels: ["email"] });
 			continue;
 		}
+		if (!existing.userId && matchingGrant) existing.userId = matchingGrant.user_id;
 		if (!existing.channels.includes("email")) existing.channels.push("email");
 	}
 

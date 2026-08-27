@@ -23,3 +23,15 @@ export async function consumeToken<T extends Record<string, unknown>>(
 	if (!raw) return null;
 	return raw as T;
 }
+
+/** Like `consumeToken`, but for links meant to survive repeat opens — never deletes the key. */
+export async function peekToken<T extends Record<string, unknown>>(
+	redis: Redis,
+	token: string,
+	purpose: string,
+): Promise<T | null> {
+	const key = `zorgo:token:${purpose}:${token}`;
+	const raw = await redis.get(key);
+	if (!raw) return null;
+	return raw as T;
+}

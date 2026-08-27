@@ -92,6 +92,47 @@ describe("sendNotificationEmail", () => {
 
 		expect(result).toEqual({ sent: [], errors: ["domain not verified"] });
 	});
+
+	// A function `html` means content differs per recipient (e.g. each holder's own order
+	// link) — batching would leak one recipient's link to every other To: address.
+	it("sends one message per recipient when html is a function, each with its own content", async () => {
+		const send = vi.fn().mockResolvedValue({ error: null });
+		const resend = { emails: { send } } as unknown as Resend;
+
+		const result = await sendNotificationEmail({
+			recipients,
+			subject: "s",
+			html: (r) => `<p>hi ${r.email}</p>`,
+			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
+		});
+
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(send.mock.calls.map((c) => c[0].to)).toEqual([["a@shop.com"], ["b@shop.com"]]);
+		expect(send.mock.calls.map((c) => c[0].html)).toEqual([
+			"<p>hi a@shop.com</p>",
+			"<p>hi b@shop.com</p>",
+		]);
+		expect(result).toEqual({ sent: ["a@shop.com", "b@shop.com"], errors: [] });
+	});
+
+	it("names which per-recipient send failed without dropping the ones that succeeded", async () => {
+		const send = vi
+			.fn()
+			.mockResolvedValueOnce({ error: null })
+			.mockResolvedValueOnce({ error: { message: "bounced" } });
+		const resend = { emails: { send } } as unknown as Resend;
+
+		const result = await sendNotificationEmail({
+			recipients,
+			subject: "s",
+			html: (r) => `<p>${r.email}</p>`,
+			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
+		});
+
+		expect(result).toEqual({ sent: ["a@shop.com"], errors: ["bounced"] });
+	});
 });
 
 describe("sendNotificationSms", () => {

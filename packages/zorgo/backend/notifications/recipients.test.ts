@@ -215,6 +215,28 @@ describe("subscribersForLocation", () => {
 		expect(result[0]).toMatchObject({ userId: "u1", channels: ["email"] });
 	});
 
+	// The owner's real case: they hold a grant but opted `catering_notify.email` off, so
+	// the pref loop never adds them — they only appear via the legacy address, and only this
+	// backfill gives an order-access token something to bind to instead of going out blind.
+	it("binds a legacy-only address to its account's userId when a grant matches", async () => {
+		catering.config = { notification_emails: [{ email: "owner@shop.com", location_id: null }] };
+		const result = await subscribers(
+			fakeSupabase({
+				grants: [grant({ user_id: "u-owner", email: "owner@shop.com", role: "owner" })],
+				settings: [], // no catering_notify row — opted out, same as the real owner case
+			}),
+		);
+
+		expect(result).toEqual([{ userId: "u-owner", email: "owner@shop.com", channels: ["email"] }]);
+	});
+
+	it("leaves a legacy address with no matching grant userId-less", async () => {
+		catering.config = { notification_emails: [{ email: "steve@shop.com", location_id: null }] };
+		const result = await subscribers(fakeSupabase({}));
+
+		expect(result).toEqual([{ email: "steve@shop.com", channels: ["email"] }]);
+	});
+
 	// The franchise's own list is not the user's to switch off, so it re-adds the channel.
 	it("restores the email channel for a subscriber who opted out but is in the legacy list", async () => {
 		catering.config = { notification_emails: [{ email: "manager@shop.com", location_id: null }] };

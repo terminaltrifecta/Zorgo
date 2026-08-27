@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import {
+	Access,
 	Charge,
 	Order,
 	OrderItem,
@@ -11,7 +12,6 @@ import {
 	mapOrderRow,
 	insertOrderItems,
 	getSiblingLocations,
-	updateOrder,
 	getLocationsForFranchise,
 	authorize,
 } from "@zorgo/universal";
@@ -19,8 +19,9 @@ import { dbSelectionKey, selectionIdentity, selectionKey } from "../../lib/selec
 import { fetchCustomer } from "../../lib/customers";
 import { franchiseOfLocation } from "../../lib/locations";
 import { fetchOrder, repriceOrder } from "@zorgo/backend/orders/fetch";
+import { resolveOrderAccess } from "@zorgo/backend/orders/access";
 import { paginate } from "../../lib/pagination";
-import { supabase } from "../../lib/clients";
+import { supabase, redis } from "../../lib/clients";
 import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
 import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import {
@@ -31,7 +32,7 @@ import {
 	orderTimeRequestedToDbTimestamptz,
 } from "../../lib/utils";
 import { processCardRefund } from "../../lib/refunds";
-import { chargeCateringOrder } from "../../lib/cateringCharge";
+import { confirmOrder } from "../../lib/confirmOrder";
 import { log, event as backendEvent } from "../server";
 import { order as orderEvents } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
@@ -459,57 +460,30 @@ app.post("/:orderId/kitchenComplete", async (c) => {
 });
 
 app.post("/:orderId/confirm", async (c) => {
-	const auth = c.get("auth");
-	if (auth?.type !== "device" && auth?.type !== "dashboard") {
-		return c.json({ error: "Authentication required" }, 403);
-	}
-
 	const orderId = parseOrderId(c.req.param("orderId"));
 	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
 
+	// A dashboard/POS caller confirms under their own session; an emailed order link sends
+	// its token in the body instead and is resolved to that holder's own live access.
+	const body = await c.req.json().catch(() => ({}) as Record<string, unknown>);
+	const token = typeof body.token === "string" ? body.token : undefined;
+
+	let access: Access | undefined;
+	if (token) {
+		const resolved = await resolveOrderAccess(redis, token);
+		if (!resolved || resolved.orderId !== orderId) {
+			return c.json({ error: "Invalid or expired confirmation link" }, 401);
+		}
+		access = resolved.access;
+	} else {
+		access = c.get("auth");
+	}
+
 	const existingOrder = await fetchOrder(orderId);
 	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
-	// Answered at *this order's* franchise, which is only knowable from the order —
-	// so the check runs here rather than as a requireAccess guard in front of a
-	// second fetchOrder.
-	const franchiseId = await franchiseOfLocation(existingOrder.location_id);
-	if (
-		!authorize(auth, {
-			capability: "catering.confirm",
-			franchiseId,
-			locationId: existingOrder.location_id,
-			portal: true,
-		})
-	) {
-		return c.json({ error: "Forbidden" }, 403);
-	}
-	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED) {
-		return c.json({ error: "Cannot confirm a cancelled order" }, 400);
-	}
-	const promotableStatus = existingOrder.is_catering
-		? ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED
-		: ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING;
-	if (existingOrder.order_status !== promotableStatus) {
-		return c.json({ success: true }); // already promoted, no-op
-	}
 
-	if (existingOrder.is_catering) {
-		if (!franchiseId) return c.json({ error: "Franchise context required to confirm catering order." }, 400);
-
-		const { paymentIntentId } = await chargeCateringOrder(existingOrder, Number(franchiseId));
-		const scope = { orderId, franchiseId: Number(franchiseId), locationId: existingOrder.location_id };
-		backendEvent.info(orderEvents.catering.confirmed, auth.type === "device"
-			? { ...scope, via: "pos", deviceId: auth.deviceId }
-			: { ...scope, via: "dashboard", userId: auth.userId });
-		return c.json({ success: true, paymentIntentId });
-	}
-
-	await updateOrder(
-		orderId,
-		{ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PENDING },
-		supabase,
-	);
-	return c.json({ success: true });
+	const result = await confirmOrder(existingOrder, access);
+	return c.json(result.body, result.status);
 });
 
 app.get("/:orderId/detail", async (c) => {

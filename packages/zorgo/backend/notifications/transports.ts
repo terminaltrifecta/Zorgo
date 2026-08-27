@@ -28,21 +28,45 @@ export interface NotificationResult {
 export async function sendNotificationEmail(params: {
 	recipients: Recipient[];
 	subject: string;
-	html: string;
+	/** A function is per-recipient content (e.g. each holder's own order link) — one send
+	 *  per address, run through the dev redirect individually. A plain string stays one
+	 *  batched send. */
+	html: string | ((recipient: Recipient) => string);
 	resend: Resend;
 	attachments?: { filename: string; content: Buffer }[];
 	from: string;
 }): Promise<NotificationResult> {
-	const to = redirectEmailRecipients(
-		params.recipients
-			.filter((r) => r.channels.includes("email") && r.email)
-			.map((r) => r.email!),
-	);
+	const emailRecipients = params.recipients.filter((r) => r.channels.includes("email") && r.email);
+	if (!emailRecipients.length) return { sent: [], errors: [] };
 
-	if (!to.length) return { sent: [], errors: [] };
+	if (typeof params.html === "function") {
+		const htmlFor = params.html;
+		const results = await Promise.all(
+			emailRecipients.map(async (r) => {
+				const [to] = redirectEmailRecipients([r.email!]);
+				if (!to) return null;
+				const { error } = await params.resend.emails.send({
+					from: params.from,
+					to: [to],
+					subject: params.subject,
+					html: htmlFor(r),
+					...(params.attachments && { attachments: params.attachments }),
+				});
+				return { to, error };
+			}),
+		);
+		const settled = results.filter((r): r is NonNullable<(typeof results)[number]> => r !== null);
+		return {
+			sent: settled.filter((r) => !r.error).map((r) => r.to),
+			errors: settled.filter((r) => r.error).map((r) => r.error!.message),
+		};
+	}
 
 	// ponytail: one batched send, so every recipient sees the others' addresses — same as
-	// today, and they share a franchise. Per-recipient sends if this ever crosses one.
+	// today, and they share a franchise. Per-recipient content (above) when that's not true.
+	const to = redirectEmailRecipients(emailRecipients.map((r) => r.email!));
+	if (!to.length) return { sent: [], errors: [] };
+
 	const { error } = await params.resend.emails.send({
 		from: params.from,
 		to,

@@ -1,18 +1,14 @@
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
-import { getFranchiseForLocation, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
-import { supabase, redis } from "../../lib/clients";
-import { chargeCateringOrder } from "../../lib/cateringCharge";
-import { consumeToken } from "@zorgo/backend/tokenUtils";
-import { event as backendEvent } from "../server";
-import { order as orderEvents } from "@zorgo/backend/log";
+import { resolveOrderAccess } from "@zorgo/backend/orders/access";
+import { redis } from "../../lib/clients";
+import { confirmOrder } from "../../lib/confirmOrder";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
-const CATERING_CONFIRM_PURPOSE = "catering_confirm";
 const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 
@@ -29,35 +25,16 @@ app.post("/confirm", zValidator("json", z.object({ token: z.string().min(1) })),
 
 	const { token } = c.req.valid("json");
 
-	const payload = await consumeToken<{ orderId: number }>(redis, token, CATERING_CONFIRM_PURPOSE);
-	if (!payload) return c.json({ error: "Invalid or expired confirmation link" }, 401);
+	// Peeked, not consumed — the same link is opened by the first manager to see it and
+	// every one after, so it must resolve identically every time.
+	const resolved = await resolveOrderAccess(redis, token);
+	if (!resolved) return c.json({ error: "Invalid or expired confirmation link" }, 401);
 
-	const order = await fetchOrder(payload.orderId);
+	const order = await fetchOrder(resolved.orderId);
 	if (!order) return c.json({ error: "The provided order is invalid or does not exist." }, 401);
 
-	if (
-		order.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED ||
-		order.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED
-	) {
-		return c.json({ error: "Cannot confirm a cancelled or completed order" }, 400);
-	}
-
-	if (order.order_status !== ORDER_STORE_CONSTANTS.ORDER_STATUS.REQUESTED) {
-		return c.json({ success: true });
-	}
-
-	const franchise = await getFranchiseForLocation(order.location_id, supabase);
-	if (!franchise) return c.json({ error: "Franchise not found" }, 400);
-
-	const { paymentIntentId } = await chargeCateringOrder(order, franchise.franchise_id);
-	backendEvent.info(orderEvents.catering.confirmed, {
-		orderId: order.order_id,
-		franchiseId: franchise.franchise_id,
-		locationId: order.location_id,
-		via: "email_link",
-	});
-
-	return c.json({ success: true, paymentIntentId });
+	const result = await confirmOrder(order, resolved.access);
+	return c.json(result.body, result.status);
 });
 
 export default app;

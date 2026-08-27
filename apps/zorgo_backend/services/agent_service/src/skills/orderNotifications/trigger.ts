@@ -22,6 +22,7 @@ import {
 	type NotificationResult,
 } from "@zorgo/backend";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
+import { ORDER_ACCESS_TOKEN_PURPOSE } from "@zorgo/backend/orders/access";
 import { generateToken } from "@zorgo/backend/tokenUtils";
 import {
 	order as orderEvents,
@@ -133,17 +134,31 @@ async function cateringRequested(
 		return { ...EMPTY, errors: [`Franchise ${franchiseId} not found`] };
 	}
 
-	const token = await generateToken(
-		redis,
-		"catering_confirm",
-		{ orderId: order.order_id },
-		THIRTY_DAYS_SECONDS,
-	);
-	const confirmUrl = buildCateringConfirmUrl(process.env.ZORGO_SITE_URL ?? "", token);
 	const code = orderRef(order);
 
-	const [staffHtml, pdf, customerHtml] = await Promise.all([
-		render(FranchiseCateringRequestEmail({ franchiseName, primaryColor: branding.primary, confirmUrl, order })),
+	// One token per recipient — the link makes its holder act as themselves, so a shared
+	// token/URL would let anyone use another recipient's identity to confirm.
+	const staffHtmlByEmail = new Map(
+		await Promise.all(
+			recipients
+				.filter((r) => r.channels.includes("email") && r.email)
+				.map(async (r) => {
+					const token = await generateToken(
+						redis,
+						ORDER_ACCESS_TOKEN_PURPOSE,
+						{ orderId: order.order_id, ...(r.userId && { userId: r.userId }) },
+						THIRTY_DAYS_SECONDS,
+					);
+					const confirmUrl = buildCateringConfirmUrl(process.env.ZORGO_SITE_URL ?? "", token);
+					const html = await render(
+						FranchiseCateringRequestEmail({ franchiseName, primaryColor: branding.primary, confirmUrl, order }),
+					);
+					return [r.email!, html] as const;
+				}),
+		),
+	);
+
+	const [pdf, customerHtml] = await Promise.all([
 		generateCateringOrderPdf(order, franchise, getOrderComponentBreakdown(order)),
 		order.customer.email && !staffOnly
 			? render(CustomerCateringRequestEmail({ franchiseName, primaryColor: branding.primary, order }))
@@ -159,7 +174,7 @@ async function cateringRequested(
 				customerName: customerDisplayName(order.customer),
 				location: order.location_name,
 			}),
-			html: staffHtml,
+			html: (r) => staffHtmlByEmail.get(r.email!) ?? "",
 			attachments: [{ filename: `catering-brief-${order.order_id}.pdf`, content: pdf }],
 			resend,
 			from: emailFrom(franchiseName),

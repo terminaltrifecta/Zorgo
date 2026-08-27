@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
 	order: null as Order | null,
 	franchise: { franchise_id: 7, name: "Amigos" } as { franchise_id: number; name: string } | null,
 	logged: [] as Array<{ name: string; payload: any }>,
+	tokenCalls: [] as Array<{ purpose: string; data: unknown }>,
 }));
 
 vi.mock("@zorgo/backend", () => ({
@@ -58,7 +59,14 @@ vi.mock("@zorgo/backend/orders/fetch", () => ({
 }));
 
 vi.mock("@zorgo/backend/tokenUtils", () => ({
-	generateToken: async () => "tok",
+	generateToken: async (_redis: unknown, purpose: string, data: unknown) => {
+		h.tokenCalls.push({ purpose, data });
+		return "tok";
+	},
+}));
+
+vi.mock("@zorgo/backend/orders/access", () => ({
+	ORDER_ACCESS_TOKEN_PURPOSE: "order_access",
 }));
 
 vi.mock("@react-email/render", () => ({
@@ -137,6 +145,7 @@ beforeEach(() => {
 	h.texts.length = 0;
 	h.subscribersCalls.length = 0;
 	h.logged.length = 0;
+	h.tokenCalls.length = 0;
 	h.emailResult = { sent: ["ok"], errors: [] };
 	h.smsResult = { sent: ["ok"], errors: [] };
 	h.subscribers = staff;
@@ -189,6 +198,29 @@ describe("order.catering.requested", () => {
 	it("hands the identical recipient list to both transports", async () => {
 		await onTrigger(context("order.catering.requested"));
 		expect(h.texts[0].recipients).toBe(h.emails[0].recipients);
+	});
+
+	// The token is what a token-based confirm authorizes against, so it must carry the
+	// specific recipient's own identity — never a shared link everyone acts through.
+	it("mints one order-access token per email recipient, carrying their own userId when known", async () => {
+		h.subscribers = [
+			{ userId: "u1", email: "boss@shop.com", channels: ["email"] },
+			{ email: "steve@shop.com", channels: ["email"] }, // legacy address, no matching account
+			{ userId: "u3", phone: "+15551234567", channels: ["sms"] }, // no email — no link needed
+		];
+
+		await onTrigger(context("order.catering.requested"));
+
+		expect(h.tokenCalls).toEqual([
+			{ purpose: "order_access", data: { orderId: 42, userId: "u1" } },
+			{ purpose: "order_access", data: { orderId: 42 } },
+		]);
+	});
+
+	it("mints nothing when nobody at the location wants email", async () => {
+		h.subscribers = [{ userId: "u3", phone: "+15551234567", channels: ["sms"] }];
+		await onTrigger(context("order.catering.requested"));
+		expect(h.tokenCalls).toEqual([]);
 	});
 });
 

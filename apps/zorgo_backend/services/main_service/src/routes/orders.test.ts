@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import type { Access } from "@zorgo/universal";
 import type { AppEnv } from "../middleware/auth";
@@ -37,6 +37,15 @@ vi.mock("../../lib/clients", () => ({
 			return chain({ data: [], count: 0, error: null });
 		}),
 	},
+	redis: {},
+}));
+
+vi.mock("../../lib/confirmOrder", () => ({
+	confirmOrder: vi.fn(async () => ({ status: 200, body: { success: true } })),
+}));
+
+vi.mock("@zorgo/backend/orders/access", () => ({
+	resolveOrderAccess: vi.fn(),
 }));
 
 vi.mock("@zorgo/backend/orders/status", () => ({
@@ -71,6 +80,7 @@ vi.mock("../server", () => ({
 
 vi.mock("@zorgo/backend/log", () => ({
 	order: { catering: { confirmed: "order.catering.confirmed" }, canceled: "order.canceled" },
+	createBackendLog: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock("@zorgo/universal", async () => {
@@ -80,6 +90,10 @@ vi.mock("@zorgo/universal", async () => {
 		getLocationsForFranchise: vi.fn(async (franchiseId: number) => (franchiseId === 1 ? [10] : [])),
 	};
 });
+
+const { confirmOrder } = await import("../../lib/confirmOrder");
+const { resolveOrderAccess } = await import("@zorgo/backend/orders/access");
+const { fetchOrder } = await import("@zorgo/backend/orders/fetch");
 
 const ordersRoute = (await import("./orders")).default;
 const app = new Hono<AppEnv>();
@@ -176,5 +190,90 @@ describe("GET /orders/:orderId/detail", () => {
 	it("lets a global portal rep through", async () => {
 		const res = await req("/orders/1/detail", repGlobal);
 		expect(res.status).toBe(200);
+	});
+});
+
+function confirmReq(orderId: number | string, opts: { auth?: Access; body?: unknown } = {}) {
+	const headers: Record<string, string> = { "content-type": "application/json" };
+	if (opts.auth) headers["x-test-auth"] = JSON.stringify(opts.auth);
+	return app.request(`/orders/${orderId}/confirm`, {
+		method: "POST",
+		headers,
+		body: JSON.stringify(opts.body ?? {}),
+	});
+}
+
+describe("POST /orders/:orderId/confirm", () => {
+	beforeEach(() => {
+		vi.mocked(confirmOrder).mockReset().mockResolvedValue({ status: 200, body: { success: true } });
+		vi.mocked(resolveOrderAccess).mockReset();
+		vi.mocked(fetchOrder).mockReset().mockResolvedValue(FIXED_ORDER as any);
+	});
+
+	it("400s an invalid orderId before touching any mock", async () => {
+		const res = await confirmReq("nope", { auth: ownerAtOne });
+		expect(res.status).toBe(400);
+		expect(confirmOrder).not.toHaveBeenCalled();
+	});
+
+	it("404s when the order does not exist", async () => {
+		vi.mocked(fetchOrder).mockResolvedValueOnce(null);
+		const res = await confirmReq(1, { auth: ownerAtOne });
+		expect(res.status).toBe(404);
+		expect(confirmOrder).not.toHaveBeenCalled();
+	});
+
+	it("confirms under the session's own access when no token is in the body", async () => {
+		const res = await confirmReq(1, { auth: ownerAtOne });
+		expect(res.status).toBe(200);
+		expect(confirmOrder).toHaveBeenCalledWith(FIXED_ORDER, ownerAtOne);
+		expect(resolveOrderAccess).not.toHaveBeenCalled();
+	});
+
+	it("confirms with no session at all — confirmOrder's own authorize() call is what rejects it", async () => {
+		vi.mocked(confirmOrder).mockResolvedValueOnce({ status: 403, body: { error: "Forbidden" } });
+		const res = await confirmReq(1);
+		expect(res.status).toBe(403);
+		expect(confirmOrder).toHaveBeenCalledWith(FIXED_ORDER, undefined);
+	});
+
+	it("resolves access from a token in the body instead of the session", async () => {
+		const tokenAccess: Access = { type: "dashboard", userId: "u9", franchiseIds: [1], locationIds: [10] };
+		vi.mocked(resolveOrderAccess).mockResolvedValueOnce({ orderId: 1, access: tokenAccess });
+
+		const res = await confirmReq(1, { body: { token: "tok" } });
+
+		expect(resolveOrderAccess).toHaveBeenCalledWith(expect.anything(), "tok");
+		expect(confirmOrder).toHaveBeenCalledWith(FIXED_ORDER, tokenAccess);
+		expect(res.status).toBe(200);
+	});
+
+	it("401s a token whose embedded orderId doesn't match the URL — no reusing one order's link on another", async () => {
+		vi.mocked(resolveOrderAccess).mockResolvedValueOnce({
+			orderId: 999,
+			access: { franchises: {}, franchiseIds: [], locationIds: [] },
+		});
+
+		const res = await confirmReq(1, { body: { token: "tok" } });
+
+		expect(res.status).toBe(401);
+		expect(confirmOrder).not.toHaveBeenCalled();
+	});
+
+	it("401s an unresolvable token", async () => {
+		vi.mocked(resolveOrderAccess).mockResolvedValueOnce(null);
+		const res = await confirmReq(1, { body: { token: "bad" } });
+		expect(res.status).toBe(401);
+		expect(confirmOrder).not.toHaveBeenCalled();
+	});
+
+	it("relays confirmOrder's response body and status verbatim", async () => {
+		vi.mocked(confirmOrder).mockResolvedValueOnce({
+			status: 400,
+			body: { error: "Cannot confirm a cancelled or completed order" },
+		});
+		const res = await confirmReq(1, { auth: ownerAtOne });
+		expect(res.status).toBe(400);
+		expect(await res.json()).toEqual({ error: "Cannot confirm a cancelled or completed order" });
 	});
 });
