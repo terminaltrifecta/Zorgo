@@ -1,6 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { Order, OrderItem } from "../interfaces";
-import { getComponentDisplayQuantity, getOrderComponentBreakdown, isCateringOrder } from "./cateringUtils";
+import { buildOrderUrl, getComponentDisplayQuantity, getOrderComponentBreakdown, isCateringOrder } from "./cateringUtils";
+
+describe("buildOrderUrl", () => {
+	it("builds an order URL carrying the token", () => {
+		expect(buildOrderUrl("https://gozestia.com", 1001, "tok")).toBe(
+			"https://gozestia.com/order/1001?token=tok",
+		);
+	});
+
+	it("percent-encodes the token", () => {
+		expect(buildOrderUrl("https://gozestia.com", 1001, "a b/c")).toBe(
+			"https://gozestia.com/order/1001?token=a%20b%2Fc",
+		);
+	});
+
+	it("fails loudly on a missing baseUrl instead of emitting a relative URL", () => {
+		expect(() => buildOrderUrl("", 1001, "tok")).toThrow(/ZORGO_SITE_URL/);
+	});
+});
 
 const order = (items: OrderItem[]): Order => ({ items }) as Order;
 

@@ -160,7 +160,7 @@ export default function Preview() {
     <FranchiseCateringRequestEmail
       franchiseName="Zestia"
       primaryColor="#e85d26"
-      confirmUrl="https://zorgotech.com/catering/confirm/1001"
+      confirmUrl="https://zorgotech.com/order/1001?token=preview"
       order={STUB_ORDER}
     />
   )

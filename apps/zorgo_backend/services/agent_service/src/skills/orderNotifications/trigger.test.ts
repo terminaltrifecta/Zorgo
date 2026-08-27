@@ -13,13 +13,17 @@ const h = vi.hoisted(() => ({
 	franchise: { franchise_id: 7, name: "Amigos" } as { franchise_id: number; name: string } | null,
 	logged: [] as Array<{ name: string; payload: any }>,
 	tokenCalls: [] as Array<{ purpose: string; data: unknown }>,
+	confirmUrls: [] as string[],
 }));
 
 vi.mock("@zorgo/backend", () => ({
 	OPT_OUT_FOOTER: "\nReply STOP to opt out",
 	CustomerCateringConfirmedEmail: () => null,
 	CustomerCateringRequestEmail: () => null,
-	FranchiseCateringRequestEmail: () => null,
+	FranchiseCateringRequestEmail: (props: { confirmUrl: string }) => {
+		h.confirmUrls.push(props.confirmUrl);
+		return null;
+	},
 	StaffCateringConfirmedEmail: () => null,
 	OrderConfirmationEmail: () => null,
 	FRANCHISE_CATERING_REQUEST_EMAIL_NAME: "Catering Request",
@@ -141,11 +145,13 @@ function context(eventName: string, payload: Record<string, unknown> = { orderId
 const staff = [{ userId: "u1", email: "boss@shop.com", phone: "+15551234567", channels: ["email", "sms"] }];
 
 beforeEach(() => {
+	process.env.ZORGO_SITE_URL = "https://zorgotech.test";
 	h.emails.length = 0;
 	h.texts.length = 0;
 	h.subscribersCalls.length = 0;
 	h.logged.length = 0;
 	h.tokenCalls.length = 0;
+	h.confirmUrls.length = 0;
 	h.emailResult = { sent: ["ok"], errors: [] };
 	h.smsResult = { sent: ["ok"], errors: [] };
 	h.subscribers = staff;
@@ -221,6 +227,21 @@ describe("order.catering.requested", () => {
 		h.subscribers = [{ userId: "u3", phone: "+15551234567", channels: ["sms"] }];
 		await onTrigger(context("order.catering.requested"));
 		expect(h.tokenCalls).toEqual([]);
+	});
+
+	// ZOR-406: the confirm button now leads to the shared order page, not the retired
+	// /catering/confirm page.
+	it("points the franchise email's confirm link at the order page, not the old confirm page", async () => {
+		await onTrigger(context("order.catering.requested"));
+		expect(h.confirmUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+	});
+
+	// The old builder tolerated a missing ZORGO_SITE_URL by silently emitting a relative
+	// link; buildOrderUrl fails loudly instead, so a misconfigured deploy errors out here
+	// rather than mailing a broken confirm link.
+	it("throws rather than mailing a relative link when ZORGO_SITE_URL is unset", async () => {
+		delete process.env.ZORGO_SITE_URL;
+		await expect(onTrigger(context("order.catering.requested"))).rejects.toThrow(/ZORGO_SITE_URL/);
 	});
 });
 

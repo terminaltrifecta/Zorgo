@@ -7,4 +7,5 @@ export { CanvasGestureHandler } from "./tables/CanvasGestureHandler";
 export { TableLayout } from "./TableLayout";
 export * from "./Table";
 export * from "./OrderTable";
+export * from "./OrderStatus";
 export { UserList } from "./UserList";

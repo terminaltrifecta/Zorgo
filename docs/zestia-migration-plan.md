@@ -175,9 +175,12 @@ so). One body means one token, and a personal bearer credential shared across re
 every recipient acts as whoever that token names. `html` becomes
 `string | ((r: Recipient) => string)` and loops when it is a function. SMS already loops per
 phone and needs the same for `body`. The batched-send privacy wart disappears as a side effect.
-- **Every order email carries a customer link**, not just catering. `OrderConfirmationEmail` and
-the walk-up receipt path mint customer tokens too. This is wider than M3's original catering-only
+- **Every order email carries a customer link**, not just catering — **ZOR-422**. `OrderConfirmationEmail`
+and the walk-up receipt path mint customer tokens too. This is wider than M3's original catering-only
 scope and is a deliberate widening: static status emails are what the link is meant to replace.
+ZOR-398 shipped staff minting only; the customer half was never claimed by any issue until ZOR-422
+was filed 2026-08-27. A customer token is `{ orderId }` with no `userId`, which `resolveOrderAccess`
+already resolves to zero capabilities — no new payload field, no new purpose string.
 
 ### Found while researching, then fixed — ZOR-420 (Urgent), Done 2026-08-26
 

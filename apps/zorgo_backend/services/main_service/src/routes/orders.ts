@@ -6,7 +6,6 @@ import {
 	Charge,
 	Order,
 	OrderItem,
-	DetailedOrder,
 	calculateCharges,
 	ORDER_STORE_CONSTANTS,
 	mapOrderRow,
@@ -20,6 +19,7 @@ import { fetchCustomer } from "../../lib/customers";
 import { franchiseOfLocation } from "../../lib/locations";
 import { fetchOrder, repriceOrder } from "@zorgo/backend/orders/fetch";
 import { resolveOrderAccess } from "@zorgo/backend/orders/access";
+import { attachOrderDetail } from "@zorgo/backend/orders/detail";
 import { paginate } from "../../lib/pagination";
 import { supabase, redis } from "../../lib/clients";
 import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
@@ -80,7 +80,7 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 		// the same capability exemption authorize() itself grants them — because the
 		// result set below is still clamped to their own locationIds.
 		const holdsOrdersView =
-			authorize(auth, { capability: "orders.view", portal: true }) ||
+			authorize(auth, { capability: "orders.view", portal: true, franchiseId: null }) ||
 			(auth?.franchiseIds ?? []).some((fid) =>
 				authorize(auth, { capability: "orders.view", franchiseId: fid }),
 			);
@@ -495,10 +495,12 @@ app.get("/:orderId/detail", async (c) => {
 
 	const order = await fetchOrder(orderId);
 	if (!order) return c.json({ error: "Order not found" }, 404);
+
+	const franchiseId = await franchiseOfLocation(order.location_id);
 	if (
 		!authorize(auth, {
 			capability: "orders.view",
-			franchiseId: await franchiseOfLocation(order.location_id),
+			franchiseId,
 			locationId: order.location_id,
 			portal: true,
 		})
@@ -506,13 +508,7 @@ app.get("/:orderId/detail", async (c) => {
 		return c.json({ error: "Unauthorized" }, 403);
 	}
 
-	const { data: events } = await supabase
-		.from("events")
-		.select("*")
-		.eq("order_id", orderId)
-		.order("created_at", { ascending: true });
-
-	const detailedOrder: DetailedOrder = { ...order, events: events ?? [] };
+	const detailedOrder = await attachOrderDetail(order, franchiseId);
 	return c.json({ order: detailedOrder });
 });
 

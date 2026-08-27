@@ -85,11 +85,11 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 	return breakdown;
 }
 
-export function buildCateringConfirmUrl(
-	baseUrl: string,
-	token: string,
-): string {
-	return `${baseUrl}/catering/confirm?token=${encodeURIComponent(token)}`;
+/** Throws rather than emitting a relative URL — a silently-broken confirm link in a sent
+ *  email is worse than a loud deploy-time failure. */
+export function buildOrderUrl(baseUrl: string, orderId: number, token: string): string {
+	if (!baseUrl) throw new Error("buildOrderUrl requires a non-empty baseUrl (is ZORGO_SITE_URL set?)");
+	return `${baseUrl}/order/${orderId}?token=${encodeURIComponent(token)}`;
 }
 
 export function getComponentDisplayQuantity(

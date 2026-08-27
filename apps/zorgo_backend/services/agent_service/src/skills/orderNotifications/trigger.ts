@@ -26,7 +26,7 @@ import { ORDER_ACCESS_TOKEN_PURPOSE } from "@zorgo/backend/orders/access";
 import { generateToken } from "@zorgo/backend/tokenUtils";
 import {
 	order as orderEvents,
-	buildCateringConfirmUrl,
+	buildOrderUrl,
 	getOrderComponentBreakdown,
 	orderRef,
 	CHARGE_STATUSES,
@@ -149,7 +149,7 @@ async function cateringRequested(
 						{ orderId: order.order_id, ...(r.userId && { userId: r.userId }) },
 						THIRTY_DAYS_SECONDS,
 					);
-					const confirmUrl = buildCateringConfirmUrl(process.env.ZORGO_SITE_URL ?? "", token);
+					const confirmUrl = buildOrderUrl(process.env.ZORGO_SITE_URL ?? "", order.order_id, token);
 					const html = await render(
 						FranchiseCateringRequestEmail({ franchiseName, primaryColor: branding.primary, confirmUrl, order }),
 					);

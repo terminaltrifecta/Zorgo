@@ -48,6 +48,10 @@ vi.mock("@zorgo/backend/orders/access", () => ({
 	resolveOrderAccess: vi.fn(),
 }));
 
+vi.mock("@zorgo/backend/orders/detail", () => ({
+	attachOrderDetail: vi.fn(async (order: unknown) => ({ ...(order as object), events: [] })),
+}));
+
 vi.mock("@zorgo/backend/orders/status", () => ({
 	markKitchenDone: vi.fn(),
 	voidOrder: vi.fn(),

@@ -552,7 +552,7 @@ export interface Order {
 	table_number?: number;
 }
 
-export type DetailedOrder = Order & { events: EventRow[] }
+export type DetailedOrder = Order & { events: EventRow[]; actorNames?: Record<string, string> }
 
 export interface Charge {
 	id?: number;
