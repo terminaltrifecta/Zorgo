@@ -24,9 +24,11 @@ mcp__linear-server__get_issue    id/identifier: "ZOR-###"   # full description +
 ```
 
 `list_issues` truncates descriptions; use `get_issue` for the full checklist on any
-one issue before starting it. Status as of 2026-08-26: **12 Done** (ZOR-389–393,
-395, 396, 400–404), **19 Backlog** (ZOR-394, 397–399, 405–414, 415–419) — re-check
-before trusting that, this doc will not have been updated since.
+one issue before starting it. Status as of 2026-08-21 (last full recount): **12 Done**
+(ZOR-389–393, 395, 396, 400–404), **19 Backlog** (ZOR-394, 397–399, 405–414, 415–419) —
+this has drifted since: ZOR-398 and ZOR-420 shipped 2026-08-26, ZOR-406 and ZOR-422 (filed
+2026-08-27, outside the original ZOR-389–419 range) are Done as of 2026-08-27. Re-check with
+`list_issues` before trusting any status in this doc, including this line.
 
 > **Migrations authored ≠ migrations applied.** This branch has several `supabase/migrations/`
 > files that are written and committed but have **not** been run against the live DB yet —
@@ -169,18 +171,18 @@ immediately via live resolution, which is the revocation story.
 
 ### Consequences for the notification pipeline
 
-- **Sends become per-recipient.** `sendNotificationEmail` currently does one batched Resend call
-with every address in `to:` (`notifications/transports.ts:46`, with a `ponytail:` comment saying
-so). One body means one token, and a personal bearer credential shared across recipients means
-every recipient acts as whoever that token names. `html` becomes
-`string | ((r: Recipient) => string)` and loops when it is a function. SMS already loops per
-phone and needs the same for `body`. The batched-send privacy wart disappears as a side effect.
-- **Every order email carries a customer link**, not just catering — **ZOR-422**. `OrderConfirmationEmail`
-and the walk-up receipt path mint customer tokens too. This is wider than M3's original catering-only
-scope and is a deliberate widening: static status emails are what the link is meant to replace.
-ZOR-398 shipped staff minting only; the customer half was never claimed by any issue until ZOR-422
-was filed 2026-08-27. A customer token is `{ orderId }` with no `userId`, which `resolveOrderAccess`
-already resolves to zero capabilities — no new payload field, no new purpose string.
+- **Sends become per-recipient — Done.** `sendNotificationEmail`'s `html` was already
+`string | ((r: Recipient) => string)`, one send per address when a function. `sendNotificationSms`'s
+`body` took the same shape (`notifications/transports.ts`) as part of ZOR-406's SMS-link box —
+the batched-send privacy wart is gone from both transports now.
+- **Every order email carries a customer link**, not just catering — **ZOR-422, Done 2026-08-27**.
+`CustomerCateringRequestEmail`, `CustomerCateringConfirmedEmail`, `StaffCateringConfirmedEmail`, and
+`OrderConfirmationEmail` (the walk-up receipt) all mint an order token and render it through the
+shared `EmailCta`. This was wider than M3's original catering-only scope and was a deliberate
+widening: static status emails are what the link is meant to replace. ZOR-398 shipped staff minting
+only; the customer half was never claimed by any issue until ZOR-422 was filed 2026-08-27. A
+customer token is `{ orderId }` with no `userId`, which `resolveOrderAccess` already resolves to
+zero capabilities — no new payload field, no new purpose string.
 
 ### Found while researching, then fixed — ZOR-420 (Urgent), Done 2026-08-26
 
@@ -376,8 +378,11 @@ there too. Pick one canonical predicate and make the data satisfy it.
 with no `url` and no `image`).
 - Vitest for the predicate once canonical, including the à-la-carte-only order.
 
-### A5 — Shared `/order/[orderId]` — **Backlog**: token/confirm-path prerequisite is ZOR-398,
-the shared page itself is ZOR-405, the email button swap is ZOR-406
+### A5 — Shared `/order/[orderId]` — token/confirm-path prerequisite ZOR-398, the shared page
+ZOR-405, and the email button swap ZOR-406 are all code-complete (406 marked Done 2026-08-27);
+405 still shows Backlog in Linear as of this writing — its status field lags the code, which
+already has `apps/zorgo_site/app/order/[orderId]/page.tsx` and `OrderStatus` shipped
+(`be72361b`, 2026-08-26). Re-check Linear before trusting either status.
 
 `GET /orders/:orderId/detail` already returns `DetailedOrder = Order & { events }` and is
 used by nothing.
@@ -540,6 +545,9 @@ archaeology. All commits by Casey.
 | 2026-08-26 | `cf3c7713` "rid of junk zestia categories" (tip of `zestia-v2`) | Retired category 232 ("Catering A La Carte") outright — zero order history, so hard-deleted rather than also flagged `is_catering`. Rewrote `docs/catering.md` to state the resolved predicate decision (category flag is the *sole* signal; `per_person` only shapes math). | Finishes ZOR-396 |
 | 2026-08-26 | *(uncommitted)* `20260826160000_zestia_menu_copy_pass.sql` | ZOR-404: MN-04 typos (3, one beyond the two named in the ticket) and MN-05 sentence-case rewrites for the 31 regular items + real catering-item copy. Extended on request: gave `Greek Fries` (505) the description it never had, wrote copy for the four real `Catering Items` addon rows that had none, deleted `Greek Taco Bar` (504) as a non-item (zero variants/references, confirmed before deleting). | ZOR-404 |
 | 2026-08-26 | *(uncommitted)* orders.ts capability fix | ZOR-420: `orders.view` capability check on `GET /orders` and `GET /orders/:orderId/detail`, closing the site-token order-read hole. `rep` granted `orders.view`. New `orders.test.ts` (12 cases). See "Order access tokens" above for what the ticket's stated fix missed. | ZOR-420 |
+| 2026-08-26 | `32b4ef67` "condense two confirm paths, dont consume token on use" | ZOR-398: extracted `confirmOrder(order, access)` into `main_service/lib/confirmOrder.ts`, deleted `POST /catering/confirm`, made `peekToken` a non-consuming sibling of `consumeToken`, added `orders/access.ts` (`resolveOrderAccess`), and made `sendNotificationEmail`'s `html` per-recipient (`string \| ((r) => string)`). | Ships ZOR-398 |
+| 2026-08-26 | `be72361b` "order status page first pass" | ZOR-405 (page) + most of ZOR-406 (link swap): built `OrderStatus` (`packages/zorgo/universal/components/OrderStatus/`) and `apps/zorgo_site/app/order/[orderId]/page.tsx`, deleted `apps/zorgo_site/app/catering/confirm/page.tsx`, added `packages/zorgo/backend/orders/detail.ts`, swapped `FranchiseCateringRequestEmail`'s `confirmUrl` to `buildOrderUrl` and fixed its preview prop, refactored `OrderPreviewModal` onto the shared `ORDER_EVENT_DISPLAY`. Left the ZOR-406 SMS-link box unchecked. Neither Linear issue's status was updated in this commit. | Ships most of ZOR-405, most of ZOR-406 |
+| 2026-08-27 | *(uncommitted)* ZOR-406 + ZOR-422 | Closed ZOR-406's last box: `sendNotificationSms`'s `body` gained the same per-recipient function form as `html`, and the franchise-request staff SMS now carries each recipient's own order link. Implemented ZOR-422 in full: `CustomerCateringRequestEmail`, `CustomerCateringConfirmedEmail`, `StaffCateringConfirmedEmail`, and `OrderConfirmationEmail` all mint an order token (customer sends: `{orderId}`, no `userId`) and render it via the shared `EmailCta`; `StaffCateringConfirmedEmail`'s send moved from one batched render to per-recipient, matching the franchise-request pattern. Both issues marked Done in Linear with a summary comment. `pnpm test` on the 10 touched files: 95 passed. | ZOR-406, ZOR-422 |
 
 **Migrations authored but not yet applied to the live DB (2026-08-26):** `cf3c7713`'s
 `20260826150000_zestia_retire_catering_a_la_carte.sql` and the above `20260826160000_zestia_menu_copy_pass.sql`.
@@ -554,6 +562,10 @@ left in A4 is data/asset work (photography ZOR-397) and a config-registry gap (Z
 of it blocks starting Track B.
 - **B1 and B2 are unblocked right now** (A1+A2 done; A4's remaining Backlog items are not on B2's
 gate — re-read ZOR-408's full description via `get_issue` to confirm before assuming that).
+- **Linear status lags shipped code more than once now.** ZOR-406 sat "Backlog" through the commit
+that did nearly all of it (`be72361b`); ZOR-405's page and component are built but its issue still
+reads Backlog as of this writing. Before treating any A5-adjacent "Backlog" issue as unstarted,
+check the actual files named in this doc, not just the Linear status field.
 - Not everything in the branch's commits is Linear-tracked. If you find code with no matching
 issue (the gyro pricing fix, the fries removal, `devRedirect`), that's expected — they were real
 bugs found while doing this work, fixed on the spot, and never filed. Don't go looking for a

@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { Order } from "../../universal"
-import { EmailLayout, EmailProse } from "./components"
+import { EmailCta, EmailLayout, EmailProse } from "./components"
 
 const STUB_ORDER: Order = {
   order_id: 1001,
@@ -14,12 +14,14 @@ export const EMAIL_NAME = "Catering Order Confirmed"
 export interface StaffCateringConfirmedProps {
   franchiseName: string
   primaryColor: string
+  orderUrl: string
   order: Order
 }
 
 export function StaffCateringConfirmedEmail({
   franchiseName,
   primaryColor,
+  orderUrl,
   order,
 }: StaffCateringConfirmedProps) {
   const where = order.location_name ?? `location ${order.location_id}`
@@ -41,10 +43,19 @@ export function StaffCateringConfirmedEmail({
           </>,
         ]}
       />
+
+      <EmailCta label="View Order" href={orderUrl} color={primaryColor} />
     </EmailLayout>
   )
 }
 
 export default function Preview() {
-  return <StaffCateringConfirmedEmail franchiseName="Zestia" primaryColor="#e85d26" order={STUB_ORDER} />
+  return (
+    <StaffCateringConfirmedEmail
+      franchiseName="Zestia"
+      primaryColor="#e85d26"
+      orderUrl="https://gozestia.com/order/1001?token=preview"
+      order={STUB_ORDER}
+    />
+  )
 }

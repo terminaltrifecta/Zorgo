@@ -20,6 +20,7 @@ import {
 	sendNotificationSms,
 	subscribersForLocation,
 	type NotificationResult,
+	type Recipient,
 } from "@zorgo/backend";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { ORDER_ACCESS_TOKEN_PURPOSE } from "@zorgo/backend/orders/access";
@@ -60,6 +61,34 @@ const merge = (results: NotificationResult[]): NotificationResult => ({
 	sent: results.flatMap((r) => r.sent),
 	errors: results.flatMap((r) => r.errors),
 });
+
+/** A `userId`-less token resolves to zero capabilities — the right shape for a customer,
+ *  or a staff address with no matching account. */
+async function mintOrderUrl(orderId: number, userId?: string): Promise<string> {
+	const token = await generateToken(
+		redis,
+		ORDER_ACCESS_TOKEN_PURPOSE,
+		{ orderId, ...(userId && { userId }) },
+		THIRTY_DAYS_SECONDS,
+	);
+	return buildOrderUrl(process.env.ZORGO_SITE_URL ?? "", orderId, token);
+}
+
+/** One token per recipient — the link makes its holder act as themselves, so a shared
+ *  token/URL would let anyone use another recipient's identity. Only recipients who'll
+ *  actually receive a channel-appropriate send get one minted. */
+async function mintOrderUrlsByRecipient(
+	recipients: Recipient[],
+	orderId: number,
+): Promise<Map<Recipient, string>> {
+	return new Map(
+		await Promise.all(
+			recipients
+				.filter((r) => (r.channels.includes("email") && r.email) || (r.channels.includes("sms") && r.phone))
+				.map(async (r) => [r, await mintOrderUrl(orderId, r.userId)] as const),
+		),
+	);
+}
 
 export async function onTrigger(
 	context: SkillTriggerContext,
@@ -136,34 +165,41 @@ async function cateringRequested(
 
 	const code = orderRef(order);
 
-	// One token per recipient — the link makes its holder act as themselves, so a shared
-	// token/URL would let anyone use another recipient's identity to confirm.
+	const orderUrlByRecipient = await mintOrderUrlsByRecipient(recipients, order.order_id);
+
 	const staffHtmlByEmail = new Map(
 		await Promise.all(
 			recipients
 				.filter((r) => r.channels.includes("email") && r.email)
 				.map(async (r) => {
-					const token = await generateToken(
-						redis,
-						ORDER_ACCESS_TOKEN_PURPOSE,
-						{ orderId: order.order_id, ...(r.userId && { userId: r.userId }) },
-						THIRTY_DAYS_SECONDS,
-					);
-					const confirmUrl = buildOrderUrl(process.env.ZORGO_SITE_URL ?? "", order.order_id, token);
 					const html = await render(
-						FranchiseCateringRequestEmail({ franchiseName, primaryColor: branding.primary, confirmUrl, order }),
+						FranchiseCateringRequestEmail({
+							franchiseName,
+							primaryColor: branding.primary,
+							confirmUrl: orderUrlByRecipient.get(r)!,
+							order,
+						}),
 					);
 					return [r.email!, html] as const;
 				}),
 		),
 	);
 
-	const [pdf, customerHtml] = await Promise.all([
+	const [pdf, customerOrderUrl] = await Promise.all([
 		generateCateringOrderPdf(order, franchise, getOrderComponentBreakdown(order)),
-		order.customer.email && !staffOnly
-			? render(CustomerCateringRequestEmail({ franchiseName, primaryColor: branding.primary, order }))
-			: null,
+		order.customer.email && !staffOnly ? mintOrderUrl(order.order_id) : null,
 	]);
+
+	const customerHtml = customerOrderUrl
+		? await render(
+				CustomerCateringRequestEmail({
+					franchiseName,
+					primaryColor: branding.primary,
+					orderUrl: customerOrderUrl,
+					order,
+				}),
+			)
+		: null;
 
 	const sends = await Promise.all([
 		sendNotificationEmail({
@@ -181,7 +217,8 @@ async function cateringRequested(
 		}),
 		sendNotificationSms({
 			recipients,
-			body: `New ${franchiseName} catering request #${code} at ${order.location_name ?? `location ${order.location_id}`}. Confirm it in the Zorgo dashboard.${OPT_OUT_FOOTER}`,
+			body: (r) =>
+				`New ${franchiseName} catering request #${code} at ${order.location_name ?? `location ${order.location_id}`}. Review it: ${orderUrlByRecipient.get(r)!}${OPT_OUT_FOOTER}`,
 		}),
 		customerHtml
 			? sendNotificationEmail({
@@ -211,10 +248,25 @@ async function cateringConfirmed(
 
 	const code = orderRef(order);
 	const where = order.location_name ?? `location ${order.location_id}`;
-	const [staffHtml, customerHtml] = await Promise.all([
-		render(StaffCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order })),
+
+	const [staffHtmlByEmail, customerHtml] = await Promise.all([
+		Promise.all(
+			recipients
+				.filter((r) => r.channels.includes("email") && r.email)
+				.map(async (r) => {
+					const orderUrl = await mintOrderUrl(order.order_id, r.userId);
+					const html = await render(
+						StaffCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, orderUrl, order }),
+					);
+					return [r.email!, html] as const;
+				}),
+		).then((entries) => new Map(entries)),
 		order.customer.email && !staffOnly
-			? render(CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, order }))
+			? mintOrderUrl(order.order_id).then((orderUrl) =>
+					render(
+						CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, orderUrl, order }),
+					),
+				)
 			: null,
 	]);
 
@@ -227,7 +279,7 @@ async function cateringConfirmed(
 				customerName: customerDisplayName(order.customer),
 				location: order.location_name,
 			}),
-			html: staffHtml,
+			html: (r) => staffHtmlByEmail.get(r.email!) ?? "",
 			resend,
 			from: emailFrom(franchiseName),
 		}),
@@ -286,6 +338,7 @@ async function orderCompleted(
 	};
 
 	const code = orderRef(order);
+	const orderUrl = await mintOrderUrl(order.order_id);
 	const html = await render(
 		OrderConfirmationEmail({
 			order,
@@ -298,6 +351,7 @@ async function orderCompleted(
 			total: charge.total,
 			discount: charge.discount,
 			orderNumber: code,
+			orderUrl,
 		}),
 	);
 

@@ -84,15 +84,14 @@ export async function sendNotificationEmail(params: {
  */
 export async function sendNotificationSms(params: {
 	recipients: Recipient[];
-	body: string;
+	/** A function is per-recipient content (e.g. each holder's own order link) — same
+	 *  rationale as `sendNotificationEmail`'s `html`. */
+	body: string | ((recipient: Recipient) => string);
 }): Promise<NotificationResult> {
 	if (!smsAllowed()) return { sent: [], errors: [] };
 
-	const to = params.recipients
-		.filter((r) => r.channels.includes("sms") && r.phone)
-		.map((r) => r.phone!);
-
-	if (!to.length) return { sent: [], errors: [] };
+	const smsRecipients = params.recipients.filter((r) => r.channels.includes("sms") && r.phone);
+	if (!smsRecipients.length) return { sent: [], errors: [] };
 
 	const accountSid = process.env.TWILIO_ACCOUNT_SID;
 	const messagingServiceSid = process.env.TWILIO_MESSAGING_SERVICE_SID;
@@ -102,10 +101,17 @@ export async function sendNotificationSms(params: {
 			errors: ["TWILIO_ACCOUNT_SID or TWILIO_MESSAGING_SERVICE_SID is unset"],
 		};
 
+	const bodyFor = typeof params.body === "function" ? params.body : () => params.body as string;
+
 	const results = await Promise.all(
-		to.map(async (phone) => ({
-			phone,
-			...(await sendSms({ accountSid, messagingServiceSid, to: phone, body: params.body })),
+		smsRecipients.map(async (r) => ({
+			phone: r.phone!,
+			...(await sendSms({
+				accountSid,
+				messagingServiceSid,
+				to: r.phone!,
+				body: bodyFor(r),
+			})),
 		})),
 	);
 

@@ -27,6 +27,7 @@ const STUB_ORDER: Order = {
 } as unknown as Order
 import { formatPrice, orderRef } from "../../universal"
 import {
+  EmailCta,
   EmailLayout,
   EmailHighlightRow,
   EmailProse,
@@ -41,12 +42,14 @@ export const EMAIL_NAME = "Catering Request Received"
 export interface CustomerCateringRequestProps {
   franchiseName: string
   primaryColor: string
+  orderUrl: string
   order: Order
 }
 
 export function CustomerCateringRequestEmail({
   franchiseName,
   primaryColor,
+  orderUrl,
   order,
 }: CustomerCateringRequestProps) {
   const { customer, time_requested, delivery_address, total, items } = order
@@ -107,10 +110,19 @@ export function CustomerCateringRequestEmail({
           />
         ))}
       </EmailSection>
+
+      <EmailCta label="View Your Order" href={orderUrl} color={primaryColor} />
     </EmailLayout>
   )
 }
 
 export default function Preview() {
-  return <CustomerCateringRequestEmail franchiseName="Zestia" primaryColor="#e85d26" order={STUB_ORDER} />
+  return (
+    <CustomerCateringRequestEmail
+      franchiseName="Zestia"
+      primaryColor="#e85d26"
+      orderUrl="https://gozestia.com/order/1001?token=preview"
+      order={STUB_ORDER}
+    />
+  )
 }

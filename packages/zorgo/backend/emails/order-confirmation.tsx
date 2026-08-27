@@ -4,7 +4,7 @@ import { addMinutes, isValid } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import type { Order, RuleSelection } from "../../universal";
 import { groupItemPortions } from "../../universal/utils/portionUtils";
-import { EmailHighlightRow, EmailInvoiceRow, EmailLayout, EmailProse, EmailSection } from "./components";
+import { EmailCta, EmailHighlightRow, EmailInvoiceRow, EmailLayout, EmailProse, EmailSection } from "./components";
 
 const READY_MINUTES = 20;
 
@@ -25,6 +25,7 @@ export interface OrderConfirmationEmailProps {
 	discount?: number;
 	total: number;
 	orderNumber: string;
+	orderUrl: string;
 }
 
 export const OrderConfirmationEmail = ({
@@ -38,6 +39,7 @@ export const OrderConfirmationEmail = ({
 	total,
 	discount,
 	orderNumber,
+	orderUrl,
 }: OrderConfirmationEmailProps) => {
 	const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
 	const itemDiscountTotal = order.items
@@ -171,6 +173,8 @@ export const OrderConfirmationEmail = ({
 				<EmailInvoiceRow label="Tax" amount={`$${(tax / 100).toFixed(2)}`} />
 				<EmailHighlightRow label="Total" value={`$${(total / 100).toFixed(2)}`} />
 			</EmailSection>
+
+			<EmailCta label="View Your Order" href={orderUrl} color={primaryColor} />
 		</EmailLayout>
 	);
 };

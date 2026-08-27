@@ -4,7 +4,7 @@ import type { SkillTriggerContext } from "../../engine/types";
 
 const h = vi.hoisted(() => ({
 	emails: [] as Array<{ recipients: any[]; subject: string; html?: string; attachments?: unknown[] }>,
-	texts: [] as Array<{ recipients: any[]; body: string }>,
+	texts: [] as Array<{ recipients: any[]; body: string | ((r: any) => string) }>,
 	emailResult: { sent: ["ok"], errors: [] as string[] },
 	smsResult: { sent: ["ok"], errors: [] as string[] },
 	subscribers: [] as any[],
@@ -14,18 +14,34 @@ const h = vi.hoisted(() => ({
 	logged: [] as Array<{ name: string; payload: any }>,
 	tokenCalls: [] as Array<{ purpose: string; data: unknown }>,
 	confirmUrls: [] as string[],
+	customerRequestUrls: [] as string[],
+	customerConfirmedUrls: [] as string[],
+	staffConfirmedUrls: [] as string[],
+	orderConfirmationUrls: [] as string[],
 }));
 
 vi.mock("@zorgo/backend", () => ({
 	OPT_OUT_FOOTER: "\nReply STOP to opt out",
-	CustomerCateringConfirmedEmail: () => null,
-	CustomerCateringRequestEmail: () => null,
+	CustomerCateringConfirmedEmail: (props: { orderUrl: string }) => {
+		h.customerConfirmedUrls.push(props.orderUrl);
+		return null;
+	},
+	CustomerCateringRequestEmail: (props: { orderUrl: string }) => {
+		h.customerRequestUrls.push(props.orderUrl);
+		return null;
+	},
 	FranchiseCateringRequestEmail: (props: { confirmUrl: string }) => {
 		h.confirmUrls.push(props.confirmUrl);
 		return null;
 	},
-	StaffCateringConfirmedEmail: () => null,
-	OrderConfirmationEmail: () => null,
+	StaffCateringConfirmedEmail: (props: { orderUrl: string }) => {
+		h.staffConfirmedUrls.push(props.orderUrl);
+		return null;
+	},
+	OrderConfirmationEmail: (props: { orderUrl: string }) => {
+		h.orderConfirmationUrls.push(props.orderUrl);
+		return null;
+	},
 	FRANCHISE_CATERING_REQUEST_EMAIL_NAME: "Catering Request",
 	CUSTOMER_CATERING_REQUEST_EMAIL_NAME: "Catering Request Received",
 	STAFF_CATERING_CONFIRMED_EMAIL_NAME: "Catering Order Confirmed",
@@ -152,6 +168,10 @@ beforeEach(() => {
 	h.logged.length = 0;
 	h.tokenCalls.length = 0;
 	h.confirmUrls.length = 0;
+	h.customerRequestUrls.length = 0;
+	h.customerConfirmedUrls.length = 0;
+	h.staffConfirmedUrls.length = 0;
+	h.orderConfirmationUrls.length = 0;
 	h.emailResult = { sent: ["ok"], errors: [] };
 	h.smsResult = { sent: ["ok"], errors: [] };
 	h.subscribers = staff;
@@ -183,8 +203,10 @@ describe("order.catering.requested", () => {
 		expect(h.emails[1].recipients).toEqual([{ email: "sam@example.com", channels: ["email"] }]);
 
 		expect(h.texts).toHaveLength(1);
-		expect(h.texts[0].body).toContain("New Amigos catering request #A42");
-		expect(h.texts[0].body).toContain("Reply STOP to opt out");
+		const body = (h.texts[0].body as (r: any) => string)(staff[0]);
+		expect(body).toContain("New Amigos catering request #A42");
+		expect(body).toContain("Reply STOP to opt out");
+		expect(body).toMatch(/https:\/\/zorgotech\.test\/order\/42\?token=/);
 	});
 
 	it("resolves recipients at the order's location, not the job's", async () => {
@@ -207,26 +229,31 @@ describe("order.catering.requested", () => {
 	});
 
 	// The token is what a token-based confirm authorizes against, so it must carry the
-	// specific recipient's own identity — never a shared link everyone acts through.
-	it("mints one order-access token per email recipient, carrying their own userId when known", async () => {
+	// specific recipient's own identity — never a shared link everyone acts through. SMS
+	// gets one too now (ZOR-406) since the text carries the same per-recipient link.
+	it("mints one order-access token per recipient reachable by email or sms, carrying their own userId when known", async () => {
 		h.subscribers = [
 			{ userId: "u1", email: "boss@shop.com", channels: ["email"] },
 			{ email: "steve@shop.com", channels: ["email"] }, // legacy address, no matching account
-			{ userId: "u3", phone: "+15551234567", channels: ["sms"] }, // no email — no link needed
+			{ userId: "u3", phone: "+15551234567", channels: ["sms"] },
 		];
 
 		await onTrigger(context("order.catering.requested"));
 
-		expect(h.tokenCalls).toEqual([
+		expect(h.tokenCalls.slice(0, 3)).toEqual([
 			{ purpose: "order_access", data: { orderId: 42, userId: "u1" } },
 			{ purpose: "order_access", data: { orderId: 42 } },
+			{ purpose: "order_access", data: { orderId: 42, userId: "u3" } },
 		]);
 	});
 
-	it("mints nothing when nobody at the location wants email", async () => {
-		h.subscribers = [{ userId: "u3", phone: "+15551234567", channels: ["sms"] }];
+	it("mints nothing for a recipient reachable on neither channel", async () => {
+		h.subscribers = [{ userId: "u3", channels: [] }];
 		await onTrigger(context("order.catering.requested"));
-		expect(h.tokenCalls).toEqual([]);
+		expect(h.tokenCalls).toEqual([
+			// the customer link only — no staff recipient qualified
+			{ purpose: "order_access", data: { orderId: 42 } },
+		]);
 	});
 
 	// ZOR-406: the confirm button now leads to the shared order page, not the retired
@@ -234,6 +261,18 @@ describe("order.catering.requested", () => {
 	it("points the franchise email's confirm link at the order page, not the old confirm page", async () => {
 		await onTrigger(context("order.catering.requested"));
 		expect(h.confirmUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+	});
+
+	// ZOR-422: every order email carries a customer link, not just the staff confirm one.
+	it("gives the customer request email its own order link, minted with no userId", async () => {
+		await onTrigger(context("order.catering.requested"));
+		expect(h.customerRequestUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+		expect(h.tokenCalls.at(-1)).toEqual({ purpose: "order_access", data: { orderId: 42 } });
+	});
+
+	it("mints no customer link when the flow is staff-only", async () => {
+		await onTrigger(context("order.catering.requested", { orderId: 42, staffOnly: true }));
+		expect(h.customerRequestUrls).toEqual([]);
 	});
 
 	// The old builder tolerated a missing ZORGO_SITE_URL by silently emitting a relative
@@ -267,6 +306,18 @@ describe("order.catering.confirmed", () => {
 		await onTrigger(context("order.catering.confirmed"));
 		expect(h.logged).toEqual([]);
 	});
+
+	// ZOR-422/ZOR-406: the confirmed notice has no confirm button, but it still gives
+	// its reader a link — staff their own, the customer a userId-less one.
+	it("gives both the staff-confirmed and customer-confirmed emails their own order link", async () => {
+		await onTrigger(context("order.catering.confirmed"));
+		expect(h.staffConfirmedUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+		expect(h.customerConfirmedUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+		expect(h.tokenCalls).toEqual([
+			{ purpose: "order_access", data: { orderId: 42, userId: "u1" } },
+			{ purpose: "order_access", data: { orderId: 42 } },
+		]);
+	});
 });
 
 describe("order.completed", () => {
@@ -279,6 +330,14 @@ describe("order.completed", () => {
 		expect(h.texts).toHaveLength(0);
 		expect(h.subscribersCalls).toEqual([]);
 		expect(out[0].skillData.staffRecipients).toBeUndefined();
+	});
+
+	// ZOR-422: the walk-up/online receipt is a static status email today — this is the case
+	// the widening was written for.
+	it("gives the receipt a userId-less order link", async () => {
+		await onTrigger(context("order.completed"));
+		expect(h.orderConfirmationUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+		expect(h.tokenCalls).toEqual([{ purpose: "order_access", data: { orderId: 42 } }]);
 	});
 
 	// Catering orders get their receipt from the confirmed flow; this guard is what stops

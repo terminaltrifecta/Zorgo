@@ -21,6 +21,7 @@ const baseProps = {
 	tax: 240,
 	total: 2640,
 	orderNumber: "1001",
+	orderUrl: "https://gozestia.com/order/1001?token=tok",
 };
 
 describe("OrderConfirmationEmail", () => {
@@ -50,5 +51,10 @@ describe("OrderConfirmationEmail", () => {
 		expect(html).toMatch(/2<!-- -->? ?x/);
 		expect(html).toContain("Taco Platter");
 		expect(html).toContain("$24.00");
+	});
+
+	it("links to the order the caller passed", async () => {
+		const html = await render(OrderConfirmationEmail(baseProps));
+		expect(html).toContain(baseProps.orderUrl);
 	});
 });

@@ -175,4 +175,17 @@ describe("sendNotificationSms", () => {
 			errors: ["+15550000003: unsubscribed recipient"],
 		});
 	});
+
+	// A function `body` means content differs per recipient (e.g. each holder's own order
+	// link) — a shared token/URL would let anyone act as another recipient.
+	it("sends each recipient their own body when body is a function", async () => {
+		process.env.TWILIO_ACCOUNT_SID = "AC1";
+		process.env.TWILIO_MESSAGING_SERVICE_SID = "MG1";
+		sendSms.mockResolvedValue({ success: true });
+
+		const result = await sendNotificationSms({ recipients, body: (r) => `hi ${r.userId}` });
+
+		expect(sendSms.mock.calls.map((c) => c[0].body)).toEqual(["hi u1", "hi u3"]);
+		expect(result).toEqual({ sent: ["+15550000001", "+15550000003"], errors: [] });
+	});
 });

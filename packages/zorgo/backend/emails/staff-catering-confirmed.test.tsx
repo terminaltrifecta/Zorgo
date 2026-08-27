@@ -13,7 +13,12 @@ const order = {
 describe("StaffCateringConfirmedEmail", () => {
 	it("applies the franchise name and brand color", async () => {
 		const html = await render(
-			StaffCateringConfirmedEmail({ franchiseName: "Zestia", primaryColor: "#e85d26", order }),
+			StaffCateringConfirmedEmail({
+				franchiseName: "Zestia",
+				primaryColor: "#e85d26",
+				orderUrl: "https://gozestia.com/order/1001?token=tok",
+				order,
+			}),
 		);
 		expect(html).toContain("Zestia");
 		expect(html).toContain("#e85d26");
@@ -21,7 +26,12 @@ describe("StaffCateringConfirmedEmail", () => {
 
 	it("names the order and location in the body", async () => {
 		const html = await render(
-			StaffCateringConfirmedEmail({ franchiseName: "Zestia", primaryColor: "#e85d26", order }),
+			StaffCateringConfirmedEmail({
+				franchiseName: "Zestia",
+				primaryColor: "#e85d26",
+				orderUrl: "https://gozestia.com/order/1001?token=tok",
+				order,
+			}),
 		);
 		expect(html).toContain("#1001");
 		expect(html).toContain("Downtown");
@@ -34,10 +44,23 @@ describe("StaffCateringConfirmedEmail", () => {
 			StaffCateringConfirmedEmail({
 				franchiseName: "Zestia",
 				primaryColor: "#e85d26",
+				orderUrl: "https://gozestia.com/order/1001?token=tok",
 				order: { ...order, location_name: `Downtown</strong><a href="https://evil.com">x</a>` } as Order,
 			}),
 		);
 		expect(html).not.toContain('<a href="https://evil.com">');
 		expect(html).toContain("&lt;a href=");
+	});
+
+	it("links to the order the caller passed", async () => {
+		const html = await render(
+			StaffCateringConfirmedEmail({
+				franchiseName: "Zestia",
+				primaryColor: "#e85d26",
+				orderUrl: "https://gozestia.com/order/1001?token=tok",
+				order,
+			}),
+		);
+		expect(html).toContain("https://gozestia.com/order/1001?token=tok");
 	});
 });

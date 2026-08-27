@@ -27,6 +27,7 @@ const STUB_ORDER: Order = {
 } as unknown as Order
 import { formatPrice } from "../../universal"
 import {
+  EmailCta,
   EmailLayout,
   EmailHighlightRow,
   EmailInvoiceRow,
@@ -42,12 +43,14 @@ export const EMAIL_NAME = "Catering Order Confirmed"
 export interface CustomerCateringConfirmedProps {
   franchiseName: string
   primaryColor: string
+  orderUrl: string
   order: Order
 }
 
 export function CustomerCateringConfirmedEmail({
   franchiseName,
   primaryColor,
+  orderUrl,
   order,
 }: CustomerCateringConfirmedProps) {
   const {
@@ -134,10 +137,19 @@ export function CustomerCateringConfirmedEmail({
           <EmailHighlightRow label="Charged" value={formatPrice(total)} />
         ) : null}
       </EmailSection>
+
+      <EmailCta label="View Your Order" href={orderUrl} color={primaryColor} />
     </EmailLayout>
   )
 }
 
 export default function Preview() {
-  return <CustomerCateringConfirmedEmail franchiseName="Zestia" primaryColor="#e85d26" order={STUB_ORDER} />
+  return (
+    <CustomerCateringConfirmedEmail
+      franchiseName="Zestia"
+      primaryColor="#e85d26"
+      orderUrl="https://gozestia.com/order/1001?token=preview"
+      order={STUB_ORDER}
+    />
+  )
 }
