@@ -357,17 +357,39 @@ not a real menu item. **This wording is agent-written, not brand-approved.** App
 result — the copy deliberately avoids em dashes throughout, which is one thing to check
 stays true if it's revised further. Don't block Track B on this review; it's a content
 polish loop that can run in parallel.
-- **Photography (ZOR-397, MN-01/02/06) — Backlog, and lower priority than it looks.** It
-gates nothing further right now: the code and data work in A4 is what actually blocks
-Track B, this is asset production. Fine to pick up whenever, doesn't need to happen before
-continuing elsewhere. Upload item images — **every base item has zero `base_item_images`
-rows**, so the package's image pipeline has nothing to pull. Upload the **corrected**
-assets, once:
-  - **MN-01** — shots ship with their own orange field and land on a red panel. Re-export
-  transparent PNG, or standardize one background across the library.
-  - **MN-02** — strip the glow/vignette. Hard edges on flat brand color.
+- **Photography (ZOR-397, MN-01/02/06) — Backlog. Re-prioritized 2026-08-28: this is now
+the only thing between the menu and done.** It used to gate nothing. It does now: B2's menu
+board and item pages are built, and they are designed around photography that does not
+exist yet, so every card renders a typographic fallback tile today. The code is finished;
+the assets are not. **This is Casey's to do — sourcing or re-exporting shots is not agent
+work.** Every base item has zero `base_item_images` rows, so the package's image pipeline
+has nothing to pull.
+
+  **Asset spec — all four are load-bearing, not preferences.** Mirrored in
+  `ZorgoRestaurants/apps/sites/zestia/app/menu/ItemPhoto.tsx`; keep the two in sync.
+
+  1. **Square, 1:1.** Card and item page both crop to `aspect-square`. The old WordPress
+  library already is (800×800 / 1024×1024) — reuse it wherever the shot is good.
+  2. **≥1080px on the long edge.** Prebuild emits a 384/640/1080 AVIF ladder
+  (`ITEM_IMAGE_WIDTHS`); a smaller source upscales into the top rung and goes soft.
+  3. **Shot on that item's category color.** The library already does this, by accident and
+  unnoticed until now — gyros on Zestia Red `#D91418`, bowls and salads on Fresh Green
+  `#BEC531`, sides on Warm Orange `#F47920`. That is why the site now uses the category
+  color as the card's photo field: the two grounds match and the seam disappears. Mapping
+  lives in `app/menu/menu-theme.ts`. **Check each shot against its item's actual category** —
+  `Greek Nachos` (326) sits in Bowls and Salads but its existing shot is on orange, and the
+  mismatch is plainly visible on the board. That is MN-01, reproduced exactly.
+  4. **No vignette, no glow (MN-02).** The gyro shots fall off from `#D91418` at center to
+  ~`#AE1114` in the corners.
+
+  Transparent PNG satisfies 3 and 4 at once and survives an item being recategorized later.
+  Prefer it if the set is being re-exported anyway.
+
+  Still outstanding from the original ticket:
   - **MN-06** — three duplicate shots: Build Your Own Bowl / Build Your Own Salad share one,
   Greek Pita Chips / …with Spread share another, Side Salad reuses the Greek Salad shot.
+  - Items with no shot at all degrade cleanly (name set in Gotham Black knocked out of the
+  category color), so a partial upload is fine — the board does not need all 42 at once.
 - **Catering marking.** Category 231 is `is_catering = true`; 232 ("Catering A La Carte",
 all 3 items `per_person = false`) and 251/252 are `is_catering = null`. `isCateringOrder`
 keys off the category flag, so **an à-la-carte-only order is classified non-catering** and
@@ -425,6 +447,71 @@ resolution from a token (staff with an account, staff whose address only appears
 `notification_emails`, customer, address with no account at all), terminal-order action
 refusal, and that a view never consumes the token.
 
+#### Zestia integration — done 2026-08-28 (ZOR-405's site half; Linear status still says Backlog)
+
+`ZorgoRestaurants/apps/sites/zestia/app/order/` renders the shared component now:
+`[orderId]/page.tsx` (RSC fetch of `GET /catering/order/:id?token=`, so nothing renders
+before that answers), `OrderPanel.tsx` (the one client piece — confirm, then
+`router.refresh()`), `demo/page.tsx` (fixture; no token; `?state=confirmed|rejected`),
+and a `layout.tsx` that noindexes the path. `robots.ts` disallows `/order` as well.
+
+Three things that forced in the package, all shipped:
+
+- **`OrderStatus` takes `itemClasses`** — the same `*ItemClasses` slot convention as
+`ItemCard`/`OpenStatus`, with ztech's dark chrome as the default, so ztech and the dev
+portal render exactly what they did before. Zestia's palette is `ZESTIA_ORDER_STATUS`
+in `app/components/brand.ts`, reusing the menu's category colors rather than inventing
+a second set of greens and blues. Slots **replace** rather than append, and a site has
+to fill nearly all of them: a site reaches this component through `@zorgo/next`'s
+*index* bundle, which its Tailwind never scans (`globals.css` only `@source`s
+components/item-page/legal), so a class named only in the package defaults never
+reaches that site's CSS. That constraint is why "one shared component" here means one
+shared *file*, not one shared stylesheet.
+- **`@zorgo/next` re-exports it** (`src/index.ts`) plus the `Capability`,
+`DetailedOrder` and `EventRow` types the page needs. It lands in the index bundle, not
+the components one, because it lives in `@zorgo/universal` — same as the Form kit.
+- **`@zorgo/universal`'s `exports` gained an explicit `./components/OrderStatus` entry.**
+The `./components/*` glob maps to a directory, which esbuild refuses outright; the
+failure surfaces as a `SyntaxError: Unexpected end of JSON input` from a dead esbuild
+worker several seconds later, not as the resolve error printed above it.
+
+**No middleware, deliberately.** The token is enforced at the API —
+`/catering/order/:orderId` refuses a missing or expired token and one minted for a
+different order, and resolves capabilities live, so a customer's token renders the same
+page read-only. A site-side check could only be a weaker copy of that one, and the page
+fetches before it renders anything. If a hard 404 on `/order/*` without `?token=` is
+ever wanted, fold it into the WP-spam middleware B5 already has to write.
+
+**Still open — the link host.** `mintOrderUrl` builds every order link from the single
+global `ZORGO_SITE_URL` (ztech). Franchise 15's `site_url` is already
+`https://gozestia.com`, but that host still serves the *old* site, which has no `/order`
+route — so per-franchise link resolution must not be switched on before the B5 cutover.
+Until then, override the var per run.
+
+**Exercising the fan-out without placing an order.** No new script; the existing one
+does it. Minting and the site's API calls both go through production Upstash and
+`api.zorgotech.com`, so a locally-minted token resolves against the live API and the
+emailed link opens against a local site:
+
+```
+cd apps/zorgo_backend/services/agent_service
+DEV_NOTIFICATION_EMAIL=kcjayd@gmail.com ZORGO_SITE_URL=http://localhost:3000 \
+  pnpm replay:notifications <orderCode> [order.catering.requested|order.completed]
+```
+
+`DEV_NOTIFICATION_EMAIL` redirects every send to that address and drops SMS entirely
+(`notifications/devRedirect.ts`); the CLI vars win over `.env` because dotenv does not
+override an already-set variable. Staff tokens are still minted per *real* recipient,
+so the copy that lands carries a manager's capabilities and the confirm button is live.
+Pick an order to replay with:
+
+```sql
+select e.order_id, o.order_code, e.created_at from events e
+  join orders o using (order_id) join locations l using (location_id)
+ where e.event_name = 'order.catering.requested' and l.franchise_id = 15
+ order by e.created_at desc limit 5;
+```
+
 ### A6 — OrderTable polish → grant franchise access — **Backlog, ZOR-399**
 
 - Fix the accordion's load and empty states in
@@ -445,14 +532,24 @@ Locations; header/footer/theme on the A2 primitives. *Gated on A1 + A2 — both 
   - **FT-01/02**, **NV-01/02** land here since header/footer are built once.
 - **B2** *(Backlog, ZOR-408)* — menu from the prebuilt DB menu, **browse-only**. *Gated on A4 —
 registry (ZOR-394) and photography (ZOR-397) are still Backlog; data hygiene/predicate/price
-(ZOR-395/396/403) are Done.*
+(ZOR-395/396/403) are Done.* **Design pass done 2026-08-28** — board, item pages and the
+site-wide control conventions they forced are built; see **Brand system in code** below for
+what shipped and why. What is left on B2 is the three boxes below plus ZOR-397's assets.
   - "Order Online" and item CTAs keep pointing at `zestia.craverapp.com`. The package cart
-  stays off — enabling it diverts live revenue off Craver.
+  stays off — enabling it diverts live revenue off Craver. **Done** — the item page's only
+  CTA is a Craver link, `submit()` is never called, and the header pill stands down on any
+  page that owns its own CTA (`showsOrderCta`, below).
   - Slug redirects. Zestia uses `menuItemNameToSlug(name)` → `/menu/americano`; the package
   uses `menuItemSlug(name, baseItemId)` → `/menu/americano-316`. Every indexed menu URL
-  404s without them. Regenerate `sitemap.ts` and `llms.txt`.
+  404s without them. Regenerate `sitemap.ts` and `llms.txt`. **Still open** — the new pages
+  emit the package's `-316` form, so this is now the live SEO risk on B2.
   - **MN-03/07** come from A2; **MN-01/02/04/05/06** come from A4. Nothing menu-related
-  should be fixed in site-local CSS.
+  should be fixed in site-local CSS. *Amended:* MN-01/02/03 turned out to be **one layout
+  decision**, not three asset fixes — see the category-color finding below. MN-04/05 are
+  data (ZOR-404, migration unapplied); MN-06 is still assets.
+  - **Not built, deliberately:** `ClientItemForm.tsx`, `EDIT_ITEM_MODAL` in `ModalRegistry.tsx`
+  and `/checkout` are stock cart scaffolding and are now unreferenced by the menu. They stay
+  dead until Zestia comes off Craver; deleting them is a separate call.
 - **B3** *(Backlog, ZOR-409)* — catering page ported site-local, reading `preferred_time` from config instead of
 the hardcoded constant.
   - **CT-01** — key-detail strip above the form: party size, notice needed, starting price.
@@ -465,6 +562,173 @@ rollback.
   - Port the WordPress-spam middleware (`/wp-`*, `xmlrpc.php`, `returl`, `page_id` → 410).
   The scaffold has no middleware template.
   - **MB-01** — final review at phone and tablet widths, not just desktop.
+
+---
+
+## Brand system in code
+
+Written 2026-08-28 during B2's design pass. This is the standing answer to "where does a
+brand decision live," so B3/B4/B5 don't each invent one. Four things: **where the guide
+lives**, **how motion works**, **how a photo and its words relate**, **what a button is**.
+
+The through-line: *a brand rule gets exactly one home, and pages read it rather than
+restate it.* Every "why is this here and not there" below is that rule being applied.
+
+### 1. The guidelines are split across two files, on purpose
+
+`franchise_branding` carries **two** values — primary `#D91418`, accent `#A30F12` — which
+prebuild writes into `app/generated/branding.css` as Tailwind's `primary`/`accent`. That is
+the entire DB-driven half of Zestia Brand Guidelines v2.0. Everything else in the guide is
+hand-owned in `app/globals.css`, which prebuild never touches (A1 / ZOR-391):
+
+| Lives in | What | Owner |
+| --- | --- | --- |
+| `app/generated/branding.css` | `primary`, `accent`, derived `--background`/`--foreground` | prebuild — do not edit |
+| `app/globals.css` `@theme` | neutrals + the 8 menu category colors | hand-owned |
+| `app/globals.css` `@layer base` | the type scale, TY-01/02/03 | hand-owned |
+| `app/menu/menu-theme.ts` | which category gets which color | hand-owned |
+| `app/components/brand.ts` | the shape of a control, nav lists, off-site URLs | hand-owned |
+
+Rules that came out of doing it:
+
+- **Two color namespaces, and they never cross.** `brand-*` is site chrome (`brand-grey-1`
+is MN-03's card color, `brand-off-black`, `brand-sky`, `brand-red-shade`). `category-*` is
+the guide's menu palette and is *only* ever a menu category's color — never a background,
+never a border, never "a nice green." The prefix is the enforcement; there is no lint for it.
+- **`--foreground` is overridden to `#2E2E2E`.** Prebuild derives `#0a0a0a` from the
+background, which is neither of the brand's two blacks. NV-01 and the guide's neutral scale
+both name Off Black. Overriding the variable once puts body copy, headings and nav links on
+the brand value everywhere, instead of 30 components reaching for `text-brand-off-black`.
+- **The type scale is on the bare elements** (`h1`–`h5`, `p`), so a ported page gets TY-01/03
+for free rather than each page picking its own size/weight pair. Weights step down per level
+and skip a weight between adjacent sizes, per the guide's combining rule.
+- **TY-01's measure cap is deliberately not on `p`** — that would clamp card descriptions,
+footer text and menu copy. Prose blocks opt in with stock `max-w-prose`.
+- **`.text-justify` is redefined to `text-align: left`** (TY-02). Making the utility a no-op
+beats agreeing not to use it.
+- **One color table, in `menu-theme.ts`.** `categoryTheme(categoryId)` returns
+`{ field, ink }` — the category's color and the text color that survives on it. The board,
+the category rule, the item page and the option pills all call it. **There is no hex in a
+component file anywhere in the menu.**
+- **"Never color alone" is structural, not a review item.** Every colored dot, rule, field
+and pill sits next to the text it encodes. The order-status page reuses this same palette
+(`ZESTIA_ORDER_STATUS.colors` in `brand.ts`) rather than inventing a second set of greens
+and blues — one palette, two surfaces.
+
+### 2. Motion: one class, `press`
+
+Defined in `app/globals.css` under `@layer components`. Hover lifts 2px and takes
+`shadow-lg`; active sits back down at `scale-98` with `shadow-sm`; 150ms `ease-out`. Every
+value is a stock Tailwind step.
+
+- **What wears it:** anything a thumb or cursor *pushes* — menu cards, option pills, the
+Order online pill, the order-status confirm button. One class means a card and a button
+answer a click identically, which is the entire reason it exists rather than each component
+inventing a hover shadow.
+- **What must not:** nav links. A link is not a surface; lifting a word off the page reads
+as a bug, and NV-01/02 already give nav its own hover and active states.
+- **`aria-pressed="true"` stops floating on hover.** A selected option pill is a *state*, not
+a surface waiting to be pushed. Same for `:disabled`.
+- **A control wearing `press` must not also carry `transition-colors`.** That utility sets
+the same property from the utilities layer, wins the cascade, and silently drops the lift.
+One class owns the timing of everything that moves on a given element.
+
+**Three Tailwind v4 / Lightning CSS findings, all caught by reading the compiled stylesheet
+rather than the source. Any future site-local CSS in this repo hits the same three.**
+
+1. **v4 emits `translate:` and `scale:`, not `transform:`.** `-translate-y-0.5` and
+`scale-98` compile to the individual properties, so a `transition-property` listing only
+`transform` animates nothing and the lift snaps. The property list must name
+`translate, scale` explicitly.
+2. **Lightning CSS collapses `translate: none; scale: none; transform: none` into a lone
+`transform: none`** — which does not reset the individual properties. The
+`prefers-reduced-motion` block was being minified into a no-op. Fix: omit `transform` from
+that block so there is nothing to collapse into. Verified in the served CSS.
+3. **A utility always beats the components layer**, regardless of the order the class strings
+are concatenated in. The package's `Button` base ships `transition-all duration-300`, so
+`ZESTIA_BUTTON.base` needs v4's trailing-bang `duration-150!` — without it the button lifts
+on the card's shape at twice the card's speed, which is exactly the drift `press` exists to
+prevent.
+
+### 3. Image and text are one unit, and the unit is square
+
+**The finding that drove the whole menu design:** the existing WordPress photo library
+*already* implements the guide's category color-coding, and nobody had noticed. Corner-pixel
+sampling of the old assets: gyros are shot on `#D91418`, bowls and salads on `#BEC531`, sides
+on `#F47920` — the guide's menu colors, exactly.
+
+So MN-01 ("orange-background photo dropped into a red panel") is not a photo problem. It is a
+*sides* shot rendered on the *gyros* color. Make the card's photo field equal the category
+color and the seam disappears with zero asset work — and MN-02 (no halo to crop when the
+grounds match) and MN-03 (30 items stop reading as one field of red, because only the photo
+area carries color and it changes per section) fall out of the same decision. Three checklist
+items, one layout choice.
+
+Everything else about image/text placement follows from that:
+
+- **Square, both surfaces.** The shots are square (800×800 / 1024×1024, centered single
+subject). The package's `ItemCustomizationView` crops to `aspect-video`, which decapitates a
+plate — that is why the item page body is site-local rather than the package component.
+- **The card is one element in two layouts.** Below `sm`: a row, small square thumbnail left,
+name/price/description right (MN-07's exact ask, and why a 30-item scroll stays scannable on
+a phone). From `sm` up the same element becomes a column and the thumbnail becomes the
+full-width photo. `flex h-28 … sm:h-full sm:flex-col` is the whole switch.
+- **Row height is enforced, never left to the content.** On mobile the card is exactly as
+tall as its thumbnail is wide (`h-28` / `w-28`), so 30 items scroll on one rhythm instead of
+stepping with whichever description runs long — the name clamps to one line, the description
+to two. On desktop `h-full` makes every card in a grid row match the tallest. Measured at
+390px: all 30 cards, 112px.
+- **The card body stays Grey 1 (MN-03) no matter what.** Only the photo field is colored.
+- **No photo → a typographic tile**, the item's own name in Gotham Black knocked out of the
+category color. Not a grey box: an item with no shot still reads as part of the board, and
+the same component upgrades itself the moment a `base_item_images` row lands. This is what
+makes ZOR-397 a *partial* upload — the board does not need all 42 shots to look finished.
+- **`alt=""` on the dish photo.** The name is already the card's heading and the item page's
+`h1`; repeating it makes a screen reader say it twice.
+- **`sizes` is passed by the caller**, because a 7rem thumbnail and a half-page item photo are
+not the same request.
+
+The asset spec this layout depends on lives in **two** places — the ZOR-397 bullet under A4,
+and `app/menu/ItemPhoto.tsx` where the layout actually breaks without it. Keep them in sync.
+
+### 4. A button is a shape, and a page gets one
+
+`ZESTIA_BUTTON` in `brand.ts` is the guide's sec. 05 pill: `rounded-full`, all-caps Gotham
+Black, `tracking-wider` (= the guide's 5%), `px-8 py-3`. Every one lands on a stock Tailwind
+step, so nothing needs an arbitrary value. The package default supplies the `min-h-11`
+tap-target floor (MB-02).
+
+- **`secondary` is not "less important."** It is the same pill on a Zestia Red ground —
+white field, red text. There is no tertiary, and no ghost variant.
+- **One CTA per viewport.** `showsOrderCta(pathname)` silences the header's Order online pill
+on `/menu/*`, `/catering` and `/food-truck`. Item pages already end in Order online; catering
+and the food truck are quote flows, and sending someone to Craver from either sends them
+somewhere that cannot take their booking. Two competing CTAs is NV-01's problem wearing a
+different hat: when everything is the primary action, nothing is. **Absent, not dimmed** — a
+greyed pill still reads as a thing you failed to click.
+  - The prefix is `/menu/` **with the slash**: the board itself has no CTA of its own and
+  keeps the header's. When B3/B4 build the catering and food-truck CTAs, their routes are
+  already in the silence list — add the new page's own CTA, don't remove the entry.
+- **Option pills are not buttons.** They are `press` + `aria-pressed`, built directly on
+`useItemCustomization` rather than on the package's `OptionButton`. Reason, and it applies to
+**every** package slot-class override in this repo: the package's `cn()` is
+`parts.filter(Boolean).join(" ")` — plain concatenation, **no tailwind-merge**. An
+`itemClasses` override only *appends*, so `rounded-full` vs. the default `rounded-xl` is
+settled by Tailwind's emit order, not by your string. Slots are safe for classes the default
+doesn't set; they cannot reliably *replace* one. When the override matters, own the element.
+
+**Two data traps found while building the configurator**, both worth knowing before B3
+touches catering options:
+
+- **Category rules, not item rules.** Zestia's Choice of Protein / Choice of Spread hang off
+category 227; every gyro's own `rules` array is empty. Anything reading `item.rules` alone
+renders a gyro with no choices. `rulesForItem()` in `menu-theme.ts` merges category + item +
+variant rules and dedupes by `rule_id`.
+- **A listed upcharge is not a charge.** Protein is `max_selection: 3, included_quantity: 3`
+(spread is 2/2), but every option still carries `upcharge_price: 300` as a list price — so
+rendering the raw number puts "+$3.00" on options that are free. The package's own
+`RuleSection` does exactly that. `ruleCharges(rule)` is the predicate: an upcharge only shows
+when `included_quantity < max_selection`.
 
 ---
 
@@ -548,6 +812,9 @@ archaeology. All commits by Casey.
 | 2026-08-26 | `32b4ef67` "condense two confirm paths, dont consume token on use" | ZOR-398: extracted `confirmOrder(order, access)` into `main_service/lib/confirmOrder.ts`, deleted `POST /catering/confirm`, made `peekToken` a non-consuming sibling of `consumeToken`, added `orders/access.ts` (`resolveOrderAccess`), and made `sendNotificationEmail`'s `html` per-recipient (`string \| ((r) => string)`). | Ships ZOR-398 |
 | 2026-08-26 | `be72361b` "order status page first pass" | ZOR-405 (page) + most of ZOR-406 (link swap): built `OrderStatus` (`packages/zorgo/universal/components/OrderStatus/`) and `apps/zorgo_site/app/order/[orderId]/page.tsx`, deleted `apps/zorgo_site/app/catering/confirm/page.tsx`, added `packages/zorgo/backend/orders/detail.ts`, swapped `FranchiseCateringRequestEmail`'s `confirmUrl` to `buildOrderUrl` and fixed its preview prop, refactored `OrderPreviewModal` onto the shared `ORDER_EVENT_DISPLAY`. Left the ZOR-406 SMS-link box unchecked. Neither Linear issue's status was updated in this commit. | Ships most of ZOR-405, most of ZOR-406 |
 | 2026-08-27 | *(uncommitted)* ZOR-406 + ZOR-422 | Closed ZOR-406's last box: `sendNotificationSms`'s `body` gained the same per-recipient function form as `html`, and the franchise-request staff SMS now carries each recipient's own order link. Implemented ZOR-422 in full: `CustomerCateringRequestEmail`, `CustomerCateringConfirmedEmail`, `StaffCateringConfirmedEmail`, and `OrderConfirmationEmail` all mint an order token (customer sends: `{orderId}`, no `userId`) and render it via the shared `EmailCta`; `StaffCateringConfirmedEmail`'s send moved from one batched render to per-recipient, matching the franchise-request pattern. Both issues marked Done in Linear with a summary comment. `pnpm test` on the 10 touched files: 95 passed. | ZOR-406, ZOR-422 |
+| 2026-08-28 | *(uncommitted)* Zestia order page | ZOR-405's site half: `OrderStatus` gained `itemClasses` (dark defaults, so ztech is unchanged) and is exported through `@zorgo/next`; `@zorgo/universal` got an explicit `./components/OrderStatus` export entry; Zestia got `/order/[orderId]` (RSC fetch, token-gated at the API), `/order/demo` (no-auth design fixture, three states), a noindex layout and a `robots.ts` disallow, plus `ZESTIA_ORDER_STATUS` in `brand.ts`. Two repos. See "Zestia integration" under A5. | Ships ZOR-405's site half |
+| 2026-08-28 | *(uncommitted)* Zestia menu design pass | ZOR-408's design half, `ZorgoRestaurants` only. New: `app/menu/menu-theme.ts` (the one category→color table, plus `board`/`rulesForItem`/`ruleCharges`/`ruleSubtext`), `app/menu/MenuBoard.tsx`, `app/menu/ItemPhoto.tsx`, `app/menu/[slug]/ItemConfigurator.tsx`. Rewritten: `app/menu/page.tsx` (client → **Server Component**, so the menu finally has `metadata` — it had none) and `app/menu/[slug]/page.tsx` (keeps the package's `menuItemMetadata`/`menuItemStaticParams`/`buildMenuItemJsonLd`, owns the body). Modified: `globals.css` gained the `press` motion scheme, `brand.ts` gained `showsOrderCta`, `Header.tsx` reads it. Verified over CDP against the dev server: 30/30 mobile cards at 112px, header CTA present on `/menu` and absent on `/menu/[slug]`. `tsc --noEmit` clean. **Conventions written up in "Brand system in code" above** — read that before B3/B4. | Ships ZOR-408's design half |
+
 
 **Migrations authored but not yet applied to the live DB (2026-08-26):** `cf3c7713`'s
 `20260826150000_zestia_retire_catering_a_la_carte.sql` and the above `20260826160000_zestia_menu_copy_pass.sql`.
@@ -562,6 +829,12 @@ left in A4 is data/asset work (photography ZOR-397) and a config-registry gap (Z
 of it blocks starting Track B.
 - **B1 and B2 are unblocked right now** (A1+A2 done; A4's remaining Backlog items are not on B2's
 gate — re-read ZOR-408's full description via `get_issue` to confirm before assuming that).
+  *Update 2026-08-28:* B2's design is built. What remains on it is slug redirects +
+  `sitemap.ts`/`llms.txt`, and ZOR-397's photography — which the design now genuinely does
+  depend on, where it previously depended on nothing. **Read "Brand system in code" before
+  writing any site-local CSS or overriding any package slot class**; three of the findings
+  there (Tailwind v4 emits `translate:`/`scale:`, Lightning CSS collapses the reduced-motion
+  reset, the package's `cn()` has no tailwind-merge) will otherwise be rediscovered the hard way.
 - **Linear status lags shipped code more than once now.** ZOR-406 sat "Backlog" through the commit
 that did nearly all of it (`be72361b`); ZOR-405's page and component are built but its issue still
 reads Backlog as of this writing. Before treating any A5-adjacent "Backlog" issue as unstarted,

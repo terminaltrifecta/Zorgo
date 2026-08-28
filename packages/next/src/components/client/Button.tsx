@@ -19,6 +19,12 @@ export type ButtonItemClasses = Partial<{
  *
  * min-h-11 (44px) is Tailwind's stock h-11 step and also the standard
  * touch-target floor (MB-02) — no separate constant needed for it.
+ *
+ * Brand-specific button geometry (Zestia's pill radius, uppercase Gotham Black,
+ * wider tracking) is a per-site decision, so it goes through `itemClasses` at
+ * the call site rather than into this default — every value the Zestia guide
+ * names has an exact stock Tailwind step (`rounded-full`, `font-black`,
+ * `tracking-wider`, `px-6`, `py-3`), so no arbitrary value is needed for it.
  */
 export const BUTTON_DEFAULT_ITEM_CLASSES: Required<ButtonItemClasses> = {
 	base: "inline-flex min-h-11 items-center justify-center rounded-xl px-6 py-3 text-base font-semibold transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50",

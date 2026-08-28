@@ -126,19 +126,82 @@ function fmtDelta(ms: number) {
   return `${Math.round(ms / 3_600_000)}h`;
 }
 
-const COLOR_BG: Record<StatusColor, string> = {
-  blue: "bg-blue-500/20",
-  green: "bg-green-500/20",
-  red: "bg-red-500/20",
-  gray: "bg-white/10",
+export interface StatusColorClasses {
+  /** Field behind the status pill or a timeline icon. */
+  bg: string;
+  /** Ink on that field, and on the event's own label. */
+  text: string;
+  /** The bare dot drawn for an event that has no icon of its own. */
+  dot: string;
+}
+
+export interface OrderStatusClasses {
+  root: string;
+  statusPill: string;
+  approval: string;
+  approvalEmpty: string;
+  timeline: string;
+  eventIcon: string;
+  eventLabel: string;
+  eventTime: string;
+  connectorLine: string;
+  connectorDelta: string;
+  confirmButton: string;
+  confirmError: string;
+  colors: Record<StatusColor, StatusColorClasses>;
+}
+
+export type OrderStatusItemClasses = Partial<
+  Omit<OrderStatusClasses, "colors"> & {
+    colors: Partial<Record<StatusColor, Partial<StatusColorClasses>>>;
+  }
+>;
+
+/** ztech's dark chrome — what this component rendered before it took classes at all,
+ *  so a caller that passes none is unchanged. */
+export const ORDER_STATUS_DEFAULT_ITEM_CLASSES: OrderStatusClasses = {
+  root: "flex flex-col gap-6 min-w-0 text-white",
+  statusPill: "text-sm font-semibold px-3 py-1 rounded-full",
+  approval: "text-white/60 text-sm",
+  approvalEmpty: "text-white/40 text-sm",
+  timeline: "flex items-start overflow-x-auto pb-2",
+  eventIcon: "w-10 h-10 rounded-xl shrink-0 flex items-center justify-center",
+  eventLabel: "text-xs font-medium text-center",
+  eventTime: "text-white/30 text-xs text-center",
+  connectorLine: "h-px w-8 bg-white/20",
+  connectorDelta: "text-white/30 text-xs",
+  confirmButton:
+    "w-full py-4 rounded-lg text-base font-bold text-white bg-green-600 hover:bg-green-500 disabled:opacity-60 transition-colors",
+  confirmError: "text-red-400 text-xs text-center",
+  colors: {
+    blue: { bg: "bg-blue-500/20", text: "text-blue-400", dot: "bg-blue-500/60" },
+    green: { bg: "bg-green-500/20", text: "text-green-400", dot: "bg-green-500/60" },
+    red: { bg: "bg-red-500/20", text: "text-red-400", dot: "bg-red-500/60" },
+    gray: { bg: "bg-white/10", text: "text-white/50", dot: "bg-white/60" },
+  },
 };
 
-const COLOR_TEXT: Record<StatusColor, string> = {
-  blue: "text-blue-400",
-  green: "text-green-400",
-  red: "text-red-400",
-  gray: "text-white/50",
-};
+/**
+ * A slot **replaces** its default rather than appending to it: a site theming this is
+ * swapping `text-white` for its own ink, and two conflicting Tailwind classes in one
+ * string resolve by stylesheet order, not by who wrote them last.
+ *
+ * A restaurant site should expect to pass most of them. It reaches this component
+ * through @zorgo/next's index bundle, which its Tailwind never scans (only
+ * dist/components.mjs is @source'd), so a class named *only* in the defaults above
+ * never reaches that site's CSS.
+ */
+export function mergeOrderStatusItemClasses(overrides?: OrderStatusItemClasses): OrderStatusClasses {
+  const d = ORDER_STATUS_DEFAULT_ITEM_CLASSES;
+  const { colors: colorOverrides, ...slotOverrides } = overrides ?? {};
+  const colors = Object.fromEntries(
+    (Object.keys(d.colors) as StatusColor[]).map((color) => [color, { ...d.colors[color], ...colorOverrides?.[color] }]),
+  ) as Record<StatusColor, StatusColorClasses>;
+  // An override object built from optional fields carries `undefined`s that would
+  // otherwise clobber a default on spread.
+  const slots = Object.fromEntries(Object.entries(slotOverrides).filter(([, value]) => value !== undefined));
+  return { ...d, ...slots, colors };
+}
 
 const VIA_LABEL: Record<NonNullable<OrderApproval["via"]>, string> = {
   pos: "at the POS",
@@ -155,29 +218,32 @@ export interface OrderStatusProps {
   onConfirm?: () => void | Promise<void>;
   confirming?: boolean;
   confirmError?: string | null;
+  /** Per-slot Tailwind classes. Omitted slots keep the dark defaults above. */
+  itemClasses?: OrderStatusItemClasses;
 }
 
-export function OrderStatus({ order, can, onConfirm, confirming, confirmError }: OrderStatusProps) {
+export function OrderStatus({ order, can, onConfirm, confirming, confirmError, itemClasses }: OrderStatusProps) {
+  const slots = mergeOrderStatusItemClasses(itemClasses);
   const status = deriveOrderStatus(order);
   const approval = deriveApproval(order);
   const events = order.events;
   const showConfirm = Boolean(onConfirm) && can("catering.confirm") && isConfirmable(order);
 
   return (
-    <div className="flex flex-col gap-6 min-w-0 text-white">
+    <div className={slots.root}>
       <div className="flex items-center gap-2">
-        <span className={`text-sm font-semibold px-3 py-1 rounded-full ${COLOR_BG[status.color]} ${COLOR_TEXT[status.color]}`}>
+        <span className={`${slots.statusPill} ${slots.colors[status.color].bg} ${slots.colors[status.color].text}`}>
           {status.label}
         </span>
       </div>
 
       <div className="flex flex-col gap-1">
         {approval === null ? (
-          <span className="text-white/40 text-sm">No approval recorded.</span>
+          <span className={slots.approvalEmpty}>No approval recorded.</span>
         ) : approval.status === "requested" ? (
-          <span className="text-white/60 text-sm">Awaiting approval.</span>
+          <span className={slots.approval}>Awaiting approval.</span>
         ) : (
-          <span className="text-white/60 text-sm">
+          <span className={slots.approval}>
             {approval.status === "confirmed" ? "Confirmed" : "Rejected"}
             {approval.actorName && ` by ${approval.actorName}`}
             {approval.via && ` ${VIA_LABEL[approval.via]}`}
@@ -188,28 +254,29 @@ export function OrderStatus({ order, can, onConfirm, confirming, confirmError }:
       </div>
 
       {events.length > 0 && (
-        <div className="flex items-start overflow-x-auto pb-2">
+        <div className={slots.timeline}>
           {events.map((event, idx) => {
             const display = resolveEventDisplay(event.event_name);
+            const color = slots.colors[display.color];
             const isLast = idx === events.length - 1;
             const Icon = display.icon;
             return (
               <div key={event.id} className="flex items-start shrink-0">
                 <div className="flex flex-col items-center gap-2 min-w-20">
-                  <div className={`w-10 h-10 rounded-xl shrink-0 flex items-center justify-center ${COLOR_BG[display.color]}`}>
+                  <div className={`${slots.eventIcon} ${color.bg}`}>
                     {Icon ? (
-                      <Icon width={18} height={18} className={COLOR_TEXT[display.color]} />
+                      <Icon width={18} height={18} className={color.text} />
                     ) : (
-                      <div className={`w-2 h-2 rounded-full ${COLOR_BG[display.color]?.replace("/20", "/60") ?? ""}`} />
+                      <div className={`w-2 h-2 rounded-full ${color.dot}`} />
                     )}
                   </div>
-                  <span className={`text-xs font-medium text-center ${COLOR_TEXT[display.color]}`}>{display.label}</span>
-                  <span className="text-white/30 text-xs text-center">{format(new Date(event.created_at), "h:mm a")}</span>
+                  <span className={`${slots.eventLabel} ${color.text}`}>{display.label}</span>
+                  <span className={slots.eventTime}>{format(new Date(event.created_at), "h:mm a")}</span>
                 </div>
                 {!isLast && (
                   <div className="flex flex-col items-center gap-1 mt-4 shrink-0">
-                    <div className="h-px w-8 bg-white/20" />
-                    <span className="text-white/30 text-xs">
+                    <div className={slots.connectorLine} />
+                    <span className={slots.connectorDelta}>
                       {fmtDelta(
                         differenceInMilliseconds(new Date(events[idx + 1]!.created_at), new Date(event.created_at)),
                       )}
@@ -224,14 +291,10 @@ export function OrderStatus({ order, can, onConfirm, confirming, confirmError }:
 
       {showConfirm && (
         <div className="flex flex-col gap-2">
-          <button
-            onClick={onConfirm}
-            disabled={confirming}
-            className="w-full py-4 rounded-lg text-base font-bold text-white bg-green-600 hover:bg-green-500 disabled:opacity-60 transition-colors"
-          >
+          <button onClick={onConfirm} disabled={confirming} className={slots.confirmButton}>
             {confirming ? "Confirming…" : "Confirm This Order"}
           </button>
-          {confirmError && <span className="text-red-400 text-xs text-center">{confirmError}</span>}
+          {confirmError && <span className={slots.confirmError}>{confirmError}</span>}
         </div>
       )}
     </div>

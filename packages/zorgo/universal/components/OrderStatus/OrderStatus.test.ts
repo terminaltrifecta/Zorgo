@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { ORDER_STORE_CONSTANTS } from "../../constants";
 import type { DetailedOrder } from "../../interfaces";
 import type { EventRow } from "../../log";
-import { deriveApproval, deriveOrderStatus, isConfirmable } from "./OrderStatus";
+import {
+	ORDER_STATUS_DEFAULT_ITEM_CLASSES,
+	deriveApproval,
+	deriveOrderStatus,
+	isConfirmable,
+	mergeOrderStatusItemClasses,
+} from "./OrderStatus";
 
 const S = ORDER_STORE_CONSTANTS.ORDER_STATUS;
 
@@ -165,5 +171,24 @@ describe("deriveApproval", () => {
 			}),
 		);
 		expect(result).toMatchObject({ status: "rejected" });
+	});
+});
+
+describe("mergeOrderStatusItemClasses", () => {
+	it("replaces the slots it is given and keeps the rest", () => {
+		const slots = mergeOrderStatusItemClasses({ root: "text-foreground" });
+		expect(slots.root).toBe("text-foreground");
+		expect(slots.eventTime).toBe(ORDER_STATUS_DEFAULT_ITEM_CLASSES.eventTime);
+	});
+
+	it("merges one color's keys without dropping its siblings", () => {
+		const slots = mergeOrderStatusItemClasses({ colors: { green: { text: "text-forest" } } });
+		expect(slots.colors.green.text).toBe("text-forest");
+		expect(slots.colors.green.bg).toBe(ORDER_STATUS_DEFAULT_ITEM_CLASSES.colors.green.bg);
+		expect(slots.colors.red).toEqual(ORDER_STATUS_DEFAULT_ITEM_CLASSES.colors.red);
+	});
+
+	it("ignores undefined overrides rather than clobbering a default", () => {
+		expect(mergeOrderStatusItemClasses({ root: undefined }).root).toBe(ORDER_STATUS_DEFAULT_ITEM_CLASSES.root);
 	});
 });

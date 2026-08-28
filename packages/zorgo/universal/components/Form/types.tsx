@@ -49,6 +49,9 @@ export const TextFieldSchema = FieldSchema.extend({
     sanitize: z.any(),
     min: z.string().optional(),
     max: z.string().optional(),
+    // renders a <textarea>, and admits newlines through sanitize and validate
+    multiline: z.boolean().default(false),
+    rows: z.number().default(5),
 })
 
 
@@ -85,7 +88,13 @@ export const ClickableSchema = FieldSchema.extend({
     inputClassName: z.string().default("w-4 h-4 shrink-0 accent-blue-500"),
 })
 
-export type ClickableInput = Partial<z.infer<typeof ClickableSchema>> & {
+// Omit<..., "options"> so the override below is the only `options` in the type;
+// left in, the Partial's output-typed copy intersects with it and still demands
+// `disabled`.
+export type ClickableInput = Omit<Partial<z.infer<typeof ClickableSchema>>, "options"> & {
     fieldId: string
-    options: z.infer<typeof ClickableSchema>["options"]
+    // z.input, not z.infer: `disabled` has a default, so the parsed *output* has
+    // it required. Typing the prop as the output made every caller pass
+    // `disabled: false` on every option to satisfy a field the schema fills in.
+    options: z.input<typeof ClickableSchema>["options"]
 }

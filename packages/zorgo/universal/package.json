@@ -72,6 +72,11 @@
 			"import": "./components/Form/index.ts",
 			"require": "./components/Form/index.ts"
 		},
+		"./components/OrderStatus": {
+			"types": "./components/OrderStatus/index.ts",
+			"import": "./components/OrderStatus/index.ts",
+			"require": "./components/OrderStatus/index.ts"
+		},
 		"./components/*": {
 			"types": "./components/*",
 			"import": "./components/*",

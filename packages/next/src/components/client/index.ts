@@ -51,6 +51,8 @@ export {
 	type LocationsSectionProps,
 	LOCATION_CARD_DEFAULT_ITEM_CLASSES,
 	mergeLocationCardItemClasses,
+	locationMap,
+	locationGridClass,
 } from "./LocationCard";
 export {
 	FindLocation,
@@ -64,13 +66,12 @@ export {
 export * from "./CheckoutForm";
 
 export {
-	StickyOrderBar,
-	stickyOrderBarHidden,
-	type StickyOrderBarItemClasses,
-	type StickyOrderBarProps,
-	STICKY_ORDER_BAR_DEFAULT_ITEM_CLASSES,
-	mergeStickyOrderBarItemClasses,
-} from "./StickyOrderBar";
+	StickyButton,
+	isStickyRoute,
+	type StickyButtonItemClasses,
+	type StickyButtonProps,
+	STICKY_BUTTON_DEFAULT_BAR_CLASS,
+} from "./StickyButton";
 
 export {
 	AccordionSection,

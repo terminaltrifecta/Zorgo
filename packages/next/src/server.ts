@@ -346,8 +346,10 @@ async function logo({ franchiseId, token }: FetchArgs) {
 
 	const outDir = path.join(process.cwd(), `public/images/`);
 	mkdirSync(outDir, { recursive: true });
+	// One file regardless of the source extension: fetchLogo (main_service) probes
+	// storage for logo.png then logo.jpg and returns whichever exists, so by here
+	// there is exactly one blob to persist.
 	writeFileSync(path.join(outDir, "logo.png"), buffer);
-	writeFileSync(path.join(outDir, "logo.jpg"), buffer);
 }
 
 // Embedding vectors are per-item and huge; they'd ship in the client bundle for
