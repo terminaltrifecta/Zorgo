@@ -18,7 +18,7 @@ export function isCateringOrder(
 export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 	const componentMap = order.items
 		.filter((item) => item.status !== "removed")
-		.flatMap((item) => {
+		.flatMap((item): OrderComponent[] => {
 			const base = (item.components || []).map((component) => ({
 				...component,
 				quantity_servings: component.quantity_servings * item.quantity,
@@ -31,19 +31,21 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 				const componentCount = componentSels.length;
 				return componentSels.map((sel) => ({
 					id: sel.id,
-					name: sel.name,
+					// Qualified by its group so a sauce picked as a pita-platter dip stays its
+					// own row instead of merging into the same sauce picked as a bar spread.
+					// group_name is the only handle we have on the owning item, and franchises
+					// control its wording in item_rules.group_name.
+					name: group.group_name ? `${sel.name} (${group.group_name})` : sel.name,
+					rule_id: group.rule_id,
 					component_type_id: sel.component_type_id ?? 0,
 					serving_weight: sel.serving_weight,
 					measurement_type: sel.measurement_type,
 					display_unit: sel.display_unit,
-					// Only weight-type components (e.g. protein trays) share one pooled
-					// allotment across the group. A count-type pick (falafel, cookies) gets
-					// its own full guest count regardless of what else was chosen alongside it —
-					// serving_weight there means "units per serving" (see getComponentDisplayQuantity),
-					// not "divide the pool".
-					quantity_servings: sel.measurement_type === "weight"
-						? item.quantity / componentCount
-						: sel.quantity * item.quantity,
+					// Every pick in a choice group splits that group's one per-guest allotment,
+					// count-type included — 100 guests + 2 proteins is 50 servings each. For a
+					// count pick serving_weight is "units per serving" (see
+					// getComponentDisplayQuantity), so 50 servings still bills 200 falafel balls.
+					quantity_servings: item.quantity / componentCount,
 				}));
 			});
 
@@ -68,15 +70,19 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 
 			return [...base, ...fromSelections, ...fromItemSelections];
 		})
-		.reduce<Map<number, OrderComponent>>((map, c) => {
-			const existing = map.get(c.id);
+		// Keyed by component + choice group: the same sauce in two different groups stays
+		// two rows, while genuinely shared components (base recipes, add-on trays — all
+		// rule_id-less) still merge and pool their weight.
+		.reduce<Map<string, OrderComponent>>((map, c) => {
+			const key = `${c.id}:${c.rule_id ?? ""}`;
+			const existing = map.get(key);
 			if (existing) {
 				const existingTotal = (existing.serving_weight ?? 1) * existing.quantity_servings;
 				const cTotal = (c.serving_weight ?? 1) * c.quantity_servings;
 				existing.serving_weight = 1;
 				existing.quantity_servings = existingTotal + cTotal;
 			} else {
-				map.set(c.id, { ...c });
+				map.set(key, { ...c });
 			}
 			return map;
 		}, new Map());

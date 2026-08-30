@@ -32,6 +32,16 @@ export {
 	type LocationWindow,
 } from "@zorgo/universal/utils/locationOrderingAvailability"
 
+// The receipt a checkout page renders. Exported here (not as a blanket priceUtils
+// re-export) because a site only ever needs the itemization — the rest of that
+// module is pricing internals the backend owns.
+export {
+	itemizeOrder,
+	type ItemizedAddOn,
+	type ItemizedLine,
+	type ItemizedOrder,
+} from "@zorgo/universal/utils/priceUtils"
+
 // types to be exported
 export type { Capability } from "../../zorgo/universal/capabilities";
 export type { EventRow } from "../../zorgo/universal/log";

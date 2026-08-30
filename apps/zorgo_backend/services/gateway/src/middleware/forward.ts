@@ -33,16 +33,24 @@ export function forward(upstream: keyof typeof UPSTREAMS): MiddlewareHandler {
 		headers.set("x-zorgo-auth-context", b64);
 		headers.set("x-zorgo-auth-sig", sig);
 		headers.set("x-request-id", c.var.requestId);
+		// Framing of the inbound request, which says nothing about the one being sent.
+		// fetch rejects both outright when they disagree with the body it is given —
+		// a chunked upload never has a length to copy, and `transfer-encoding` is
+		// invalid on a request fetch frames itself.
+		headers.delete("content-length");
+		headers.delete("transfer-encoding");
 
+		// Buffered rather than streamed. fetch's 401 handling has to be able to replay
+		// the request, and returns a network error when the body has no rewindable
+		// source — so forwarding `raw.body` turned every upstream 401 into a
+		// `TypeError: fetch failed` that onError reported as a 500.
 		const res = await fetch(target, {
 			method: c.req.method,
 			headers,
 			body: ["GET", "HEAD"].includes(c.req.method)
 				? undefined
-				: c.req.raw.body,
+				: await c.req.arrayBuffer(),
 			redirect: "manual",
-			// @ts-expect-error — Node 18 requires this for streaming request bodies
-			duplex: "half",
 		});
 
 		return new Response(res.body, {

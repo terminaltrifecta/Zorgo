@@ -285,6 +285,82 @@ export function calculateCharges(order: Order, promotion?: Promotion): Charge {
 	return { subtotal, tax, service_fee, discount, total };
 }
 
+export interface ItemizedAddOn {
+	name: string;
+	/** The rule/group this selection came from, e.g. "Proteins". */
+	groupName?: string;
+	/** Per-unit upcharge in cents. 0 means included at no extra cost. */
+	upcharge: number;
+}
+
+export interface ItemizedLine {
+	name: string;
+	quantity: number;
+	/** One unit priced the way the line is: base + selection upcharges. */
+	unitPrice: number;
+	/** unitPrice * quantity — equals calculateItemPrice(item). */
+	lineTotal: number;
+	/** true = catering per-guest line, false = catering add-on, null/undefined = plain item. */
+	perPerson?: boolean | null;
+	addOns: ItemizedAddOn[];
+}
+
+export interface ItemizedOrder {
+	lines: ItemizedLine[];
+	subtotal: number;
+	discount: number;
+	tax: number;
+	serviceFee: number;
+	tip: number;
+	/** What they were charged: charges.total + tip. */
+	total: number;
+}
+
+/**
+ * The receipt: every line with its add-ons, plus the charge breakdown.
+ *
+ * Catering and standard carts are the same shape — a list of items carrying
+ * selections — so there is one loop, and `perPerson` only labels a line for the
+ * UI rather than pricing it differently.
+ *
+ * Totals are `calculateCharges`'s, not this function's, so anything rendering
+ * from here shows what the backend bills. Tip is passed in because it lives on
+ * the cart, not the order.
+ */
+export function itemizeOrder(
+	order: Order,
+	promotion?: Promotion,
+	tip: number = 0,
+): ItemizedOrder {
+	const { subtotal, discount, tax, service_fee, total } = calculateCharges(order, promotion);
+
+	return {
+		// same exclusion calculateOrderSubtotal makes, or Σ lineTotal ≠ subtotal
+		lines: order.items
+			.filter((item) => item.status !== "removed")
+			.map((item) => ({
+				name: item.name,
+				quantity: item.quantity,
+				unitPrice: calculateItemPrice({ ...item, quantity: 1 }),
+				lineTotal: calculateItemPrice(item),
+				perPerson: item.per_person,
+				addOns: (item.selections ?? []).flatMap((ruleSelection) =>
+					ruleSelection.selections.map((selection) => ({
+						name: selection.name,
+						groupName: ruleSelection.group_name,
+						upcharge: selection.upcharge,
+					})),
+				),
+			})),
+		subtotal,
+		discount: discount ?? 0,
+		tax,
+		serviceFee: service_fee ?? 0,
+		tip,
+		total: total + tip,
+	};
+}
+
 export function calculateTip(order: Order): number {
 	return order.charges.reduce((acc, charge) => acc + (charge.tip || 0), 0);
 }

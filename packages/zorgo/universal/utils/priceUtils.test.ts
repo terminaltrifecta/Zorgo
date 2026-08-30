@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ItemVariant, Order, OrderItem, PortionScheme, Promotion, Rule } from "../interfaces";
-import { PriceError, calculateBulkDiscount, calculateItemPrice, calculatePromoDiscount, priceOrderItems } from "./priceUtils";
+import { PriceError, calculateBulkDiscount, calculateCharges, calculateItemPrice, calculatePromoDiscount, itemizeOrder, priceOrderItems } from "./priceUtils";
 
 const TOPPINGS: Rule = {
 	rule_id: 7,
@@ -362,5 +362,127 @@ describe("calculatePromoDiscount — is_catering_only gate", () => {
 	it("is worth showing to the customer at the configured threshold", () => {
 		const order = gyroBarOrder({ is_catering: true });
 		expect(calculatePromoDiscount(GYRO_BAR_PROMO, order, new Date())).toBeGreaterThan(5000);
+	});
+});
+
+describe("itemizeOrder", () => {
+	// A catering cart: one per-guest line with two pick groups, plus an add-on.
+	const cateringOrder = (): Order =>
+		({
+			method_id: 2,
+			location_id: 1,
+			is_catering: true,
+			items: [
+				{
+					item_id: 386,
+					name: "Gyro Bar",
+					quantity: 40,
+					price: 1135,
+					per_person: true,
+					selections: [
+						{
+							rule_id: 1,
+							group_name: "Proteins",
+							selections: [
+								{ type: "item", id: 11, quantity: 1, name: "Chicken", upcharge: 0 },
+								{ type: "item", id: 12, quantity: 1, name: "Steak", upcharge: 150 },
+							],
+						},
+						{
+							rule_id: 2,
+							group_name: "Sides",
+							selections: [{ type: "item", id: 21, quantity: 1, name: "Rice", upcharge: 0 }],
+						},
+					],
+				},
+				{ item_id: 500, name: "Baklava Tray", quantity: 2, price: 4000, per_person: false },
+			],
+		}) as Order;
+
+	// Same shape, no catering flags — items at the root of the cart.
+	const standardOrder = (): Order =>
+		({
+			method_id: 2,
+			location_id: 1,
+			items: [
+				{
+					item_id: 99,
+					name: '14" Pizza',
+					quantity: 2,
+					price: 1200,
+					selections: [
+						{
+							rule_id: 7,
+							group_name: "Toppings",
+							selections: [
+								{ type: "component", id: 12, quantity: 1, name: "Pepperoni", upcharge: 0 },
+								{ type: "component", id: 13, quantity: 1, name: "Sausage", upcharge: 100 },
+							],
+						},
+					],
+				},
+				{ item_id: 200, name: "Garlic Knots", quantity: 1, price: 599 },
+			],
+		}) as Order;
+
+	it("prices a catering line per guest and its add-on flat", () => {
+		const { lines } = itemizeOrder(cateringOrder());
+
+		expect(lines[0]).toMatchObject({
+			name: "Gyro Bar",
+			quantity: 40,
+			unitPrice: 1285, // 1135 + 150 steak upcharge
+			lineTotal: 51400,
+			perPerson: true,
+		});
+		expect(lines[0]!.addOns).toEqual([
+			{ name: "Chicken", groupName: "Proteins", upcharge: 0 },
+			{ name: "Steak", groupName: "Proteins", upcharge: 150 },
+			{ name: "Rice", groupName: "Sides", upcharge: 0 },
+		]);
+		expect(lines[1]).toMatchObject({ name: "Baklava Tray", lineTotal: 8000, perPerson: false, addOns: [] });
+	});
+
+	it("prices a standard multi-item cart the same way, with no per-person label", () => {
+		const { lines } = itemizeOrder(standardOrder());
+
+		expect(lines.map((l) => l.lineTotal)).toEqual([2600, 599]); // (1200 + 100) x 2
+		expect(lines[0]!.unitPrice).toBe(1300);
+		expect(lines[0]!.perPerson).toBeUndefined();
+		expect(lines[0]!.addOns).toHaveLength(2);
+	});
+
+	it("leaves a removed line off the receipt", () => {
+		const order = standardOrder();
+		order.items[1]!.status = "removed";
+		const { lines, subtotal } = itemizeOrder(order);
+
+		expect(lines).toHaveLength(1);
+		expect(subtotal).toBe(2600);
+	});
+
+	// The whole point: a receipt whose lines don't add up to the subtotal it prints
+	// is a receipt the customer can't check, and calculateCharges owns the subtotal.
+	it("adds up: sum of the lines is the subtotal, for either shape", () => {
+		for (const order of [cateringOrder(), standardOrder()]) {
+			const itemized = itemizeOrder(order);
+			const summed = itemized.lines.reduce((sum, line) => sum + line.lineTotal, 0);
+			expect(summed).toBe(itemized.subtotal);
+		}
+	});
+
+	it("reports the charges calculateCharges reports, plus the tip", () => {
+		const order = cateringOrder();
+		const charges = calculateCharges(order);
+		const itemized = itemizeOrder(order, undefined, 500);
+
+		expect(itemized).toMatchObject({
+			subtotal: charges.subtotal,
+			discount: charges.discount,
+			tax: charges.tax,
+			serviceFee: charges.service_fee,
+			tip: 500,
+			total: charges.total + 500,
+		});
 	});
 });

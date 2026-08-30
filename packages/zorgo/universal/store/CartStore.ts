@@ -6,11 +6,9 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import {
 	calculateOrderSubtotal,
 	calculatePromoDiscount,
-	calculateCustomerServiceFee,
-	calculateTax,
 	classifyPromotion,
 	getBestPromoDiscount,
-	resolveCartDiscount,
+	itemizeOrder,
 } from "../utils/priceUtils";
 import { applyPromoToCartItems } from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
@@ -692,17 +690,12 @@ export function useCartTotals() {
 	const selectedTip = useCartStore((s) => s.selectedTip ?? 0);
 
 	return useMemo(() => {
-		const subtotal = calculateOrderSubtotal({ order: workingOrder });
-		const { discount } = resolveCartDiscount(workingOrder, selectedPromotion);
-		const discountedSubtotal = subtotal - discount;
-		const tax = calculateTax(discountedSubtotal);
-		const serviceFee = calculateCustomerServiceFee(
-			discountedSubtotal,
-			workingOrder.method_id,
-			workingOrder.is_catering ?? false,
+		// itemizeOrder's totals are calculateCharges', the same call the backend bills from
+		const { subtotal, discount, tax, serviceFee, total } = itemizeOrder(
+			workingOrder,
+			selectedPromotion,
+			selectedTip,
 		);
-		const total = discountedSubtotal + tax + serviceFee + selectedTip;
-
 		return { subtotal, discount, tax, serviceFee, total };
 	}, [workingOrder, selectedPromotion, selectedTip]);
 }

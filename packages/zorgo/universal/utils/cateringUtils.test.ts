@@ -193,27 +193,89 @@ describe("getOrderComponentBreakdown — item-type add-on selections", () => {
 });
 
 describe("getOrderComponentBreakdown — component-type add-on selections", () => {
-	it("does not pool a count-type pick (falafel) across other proteins in the same group", () => {
+	// Order LRJ: 100 guests, pork + falafel. Falafel used to skip the split because it is
+	// count-type and came out at 100 servings; the split is a property of the choice group,
+	// not of how the component happens to be measured.
+	it("splits a two-protein choice in half, count-type picks included", () => {
 		const item = gyroBar([
 			{
 				rule_id: 446,
 				group_name: "Protein Choice",
 				selections: [
-					{ type: "component", id: 338, quantity: 1, name: "Falafel", upcharge: 0, component_type_id: 1, serving_weight: 2, measurement_type: "count", display_unit: "balls" },
-					{ type: "component", id: 313, quantity: 1, name: "Traditional Gyro", upcharge: 0, component_type_id: 1, serving_weight: 4.4, measurement_type: "weight", display_unit: "" },
+					{ type: "component", id: 338, quantity: 1, name: "Falafel", upcharge: 0, component_type_id: 1, serving_weight: 4, measurement_type: "count", display_unit: "balls" },
+					{ type: "component", id: 315, quantity: 1, name: "Fire-Roasted Pork", upcharge: 0, component_type_id: 1, serving_weight: 4.4, measurement_type: "weight", display_unit: "" },
 				],
 			},
 		]);
 
-		const cateringItem = { ...item, quantity: 10 };
-		const breakdown = getOrderComponentBreakdown(order([cateringItem]));
+		const breakdown = getOrderComponentBreakdown(order([{ ...item, quantity: 100 }]));
 		const falafel = breakdown.find((c) => c.id === 338);
-		const gyro = breakdown.find((c) => c.id === 313);
+		const pork = breakdown.find((c) => c.id === 315);
 
-		// falafel: not pooled, full guest count, 2 balls/serving
-		expect(falafel!.quantity_servings).toBe(10);
-		expect(getComponentDisplayQuantity(falafel!)).toBe("20 balls");
-		// gyro meat: still pools across the weight-type picks in the group
-		expect(gyro!.quantity_servings).toBe(5);
+		expect(falafel!.quantity_servings).toBe(50);
+		expect(getComponentDisplayQuantity(falafel!)).toBe("200 balls"); // 50 x 4 balls/serving
+		expect(pork!.quantity_servings).toBe(50);
+		expect(getComponentDisplayQuantity(pork!)).toBe("13 lb 12 oz"); // 50 x 4.4oz = 220oz
+	});
+
+	it("gives a lone pick the group's whole allotment", () => {
+		const item = gyroBar([
+			{
+				rule_id: 446,
+				group_name: "Protein Choice",
+				selections: [
+					{ type: "component", id: 338, quantity: 1, name: "Falafel", upcharge: 0, component_type_id: 1, serving_weight: 4, measurement_type: "count", display_unit: "balls" },
+				],
+			},
+		]);
+
+		const [falafel] = getOrderComponentBreakdown(order([{ ...item, quantity: 100 }]));
+		expect(falafel!.quantity_servings).toBe(100);
+		expect(getComponentDisplayQuantity(falafel!)).toBe("400 balls");
+	});
+
+	// The pita chips platter carries its own dip rule, which lands flat on the parent line.
+	// Keyed by id alone it merged into the bar's spread row and the kitchen lost the split.
+	it("keeps a pita-platter dip off the bar's spread row", () => {
+		const item = gyroBar([
+			{
+				rule_id: 443,
+				group_name: "Choose your spreads",
+				selections: [
+					{ type: "component", id: 317, quantity: 1, name: "Spicy Feta Sauce", upcharge: 0, component_type_id: 3, serving_weight: 2, measurement_type: "weight", display_unit: "" },
+				],
+			},
+			{
+				rule_id: 464,
+				group_name: "Pita Chip Dip Choice",
+				selections: [
+					{ type: "component", id: 317, quantity: 1, name: "Spicy Feta Sauce", upcharge: 0, component_type_id: 3, serving_weight: 2, measurement_type: "weight", display_unit: "" },
+				],
+			},
+		]);
+
+		const breakdown = getOrderComponentBreakdown(order([item]));
+		expect(breakdown.map((c) => c.name)).toEqual([
+			"Spicy Feta Sauce (Choose your spreads)",
+			"Spicy Feta Sauce (Pita Chip Dip Choice)",
+		]);
+		// each still carries its own 20 guests x 2oz, rather than one merged 5 lb row
+		expect(breakdown.every((c) => getComponentDisplayQuantity(c) === "2 lb 8 oz")).toBe(true);
+	});
+
+	it("still merges and pools a component picked from the same group on two lines", () => {
+		const item = gyroBar([
+			{
+				rule_id: 446,
+				group_name: "Protein Choice",
+				selections: [
+					{ type: "component", id: 315, quantity: 1, name: "Fire-Roasted Pork", upcharge: 0, component_type_id: 1, serving_weight: 4.4, measurement_type: "weight", display_unit: "" },
+				],
+			},
+		]);
+
+		const breakdown = getOrderComponentBreakdown(order([item, { ...item, quantity: 10 }]));
+		expect(breakdown).toHaveLength(1);
+		expect(getComponentDisplayQuantity(breakdown[0]!)).toBe("8 lb 4 oz"); // (20 + 10) x 4.4oz
 	});
 });
