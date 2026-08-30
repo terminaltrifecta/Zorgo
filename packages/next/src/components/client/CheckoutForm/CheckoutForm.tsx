@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Elements } from "@stripe/react-stripe-js";
 import {
@@ -9,14 +9,16 @@ import {
 	useModal,
 	usePayment,
 } from "@zorgo/universal/hooks/hooks";
-import { cn } from "../ItemForm/classes";
+import { cn, money } from "../ItemForm/classes";
 import { CheckoutShell } from "./CheckoutShell";
 import { DetailsStep } from "./DetailsStep";
 import { PaymentStep } from "./PaymentStep";
 import { StatusPanel } from "./StatusPanel";
 import {
+	CHECKOUT_HOLD_COPY,
 	mergeCheckoutFormItemClasses,
 	type CheckoutFormItemClasses,
+	type CheckoutHoldCopy,
 } from "./classes";
 
 /**
@@ -32,11 +34,23 @@ export function CheckoutForm({
 	homeHref = "/",
 	menuHref = "/menu",
 	checkoutHref = "/checkout",
+	holdCopy,
+	successAction,
 }: {
 	itemClasses?: CheckoutFormItemClasses;
 	homeHref?: string;
 	menuHref?: string;
 	checkoutHref?: string;
+	holdCopy?: Partial<CheckoutHoldCopy>;
+	/**
+	 * Replaces the "Back home" button on the success panel.
+	 *
+	 * Takes the order id and its read token when the return URL carried them —
+	 * enough to link the customer straight to their own order. Both are absent
+	 * whenever the mint before the redirect failed, so an implementation has to
+	 * render something sensible without them.
+	 */
+	successAction?: (context: { orderId?: number; orderToken?: string }) => ReactNode;
 }) {
 	const slots = mergeCheckoutFormItemClasses(itemClasses);
 	const {
@@ -53,6 +67,7 @@ export function CheckoutForm({
 		promptLocationSelection: true,
 	});
 	const { open } = useModal();
+	const hold = { ...CHECKOUT_HOLD_COPY, ...holdCopy };
 
 	const [returnStatus, setReturnStatus] = useState<ReturnType<
 		typeof getReturnStatus
@@ -78,11 +93,24 @@ export function CheckoutForm({
 		return (
 			<CheckoutShell slots={slots}>
 				{returnStatus.succeeded ? (
+					// A setup_intent return means the card was saved, not charged —
+					// telling a catering customer "payment successful" is a lie.
 					<StatusPanel
 						slots={slots}
-						title="You're all set"
-						message="Payment successful. Thank you!"
-						action={linkAction(homeHref, "Back home")}
+						title={returnStatus.isHold ? hold.successTitle : "You're all set"}
+						message={
+							returnStatus.isHold
+								? hold.successMessage(
+										returnStatus.amount ? money(returnStatus.amount) : null,
+									)
+								: "Payment successful. Thank you!"
+						}
+						action={
+							successAction?.({
+								orderId: returnStatus.orderId,
+								orderToken: returnStatus.orderToken,
+							}) ?? linkAction(homeHref, "Back home")
+						}
 					/>
 				) : (
 					<StatusPanel

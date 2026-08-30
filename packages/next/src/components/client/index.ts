@@ -94,6 +94,14 @@ export {
 	mergeGalleryItemClasses,
 } from "./Gallery";
 export {
+	Testimonials,
+	type Testimonial,
+	type TestimonialsItemClasses,
+	type TestimonialsProps,
+	TESTIMONIALS_DEFAULT_ITEM_CLASSES,
+	mergeTestimonialsItemClasses,
+} from "./Testimonials";
+export {
 	CategoryTiles,
 	categoryAnchor,
 	type CategoryTilesItemClasses,

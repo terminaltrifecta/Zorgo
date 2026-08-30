@@ -140,3 +140,35 @@ export type CheckoutFormSlots = Required<CheckoutFormItemClasses>;
 
 export const CHECKOUT_FORM_SLOTS: CheckoutFormSlots =
 	mergeCheckoutFormItemClasses();
+
+/**
+ * Copy for a card *hold* — a Stripe SetupIntent rather than a PaymentIntent.
+ * The server issues one when the order is catering (create-payment-intent.ts
+ * branches on order.is_catering): the card is saved and nothing is charged
+ * until a manager confirms. Without this, checkout told the customer they had
+ * paid when no money had moved.
+ *
+ * Defaulted and overridable: the wording is catering-shaped today, but holding
+ * a card is not a catering-only idea.
+ */
+export interface CheckoutHoldCopy {
+	submitLabel: string;
+	submitLoadingLabel: string;
+	successTitle: string;
+	/**
+	 * Called with the formatted amount, or `null` when it isn't known — the
+	 * Stripe return URL only carries one if we put it there, and a hold panel
+	 * that promises to charge "$0.00" is worse than one that names no figure.
+	 */
+	successMessage: (amount: string | null) => string;
+}
+
+export const CHECKOUT_HOLD_COPY: CheckoutHoldCopy = {
+	submitLabel: "Save card & send request",
+	submitLoadingLabel: "Sending\u2026",
+	successTitle: "Request received",
+	successMessage: (amount) =>
+		amount
+			? `Nothing has been charged yet. We'll confirm your request by email and charge ${amount} then.`
+			: "Nothing has been charged yet. We'll confirm your request by email before charging your card.",
+};

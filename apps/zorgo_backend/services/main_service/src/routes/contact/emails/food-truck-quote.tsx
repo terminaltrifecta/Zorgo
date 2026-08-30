@@ -1,15 +1,7 @@
 import * as React from "react";
 import { EmailHighlightRow, EmailInvoiceRow, EmailLayout, EmailRow, EmailSection } from "@zorgo/backend/emails/components";
 import type { FoodTruckQuoteBody } from "../types";
-import {
-	getAdditionalHourRateCents,
-	getAddOnPriceCents,
-	getBasePricePerPersonCents,
-	getDefaultServiceHours,
-	getQuotePricing,
-	getSalesTaxPercent,
-	getServiceFeePercent,
-} from "../quote/pricing";
+import type { QuotePricing } from "../quote/pricing";
 import { addHoursToTime, fmtCents, fmtDate, fmtTime } from "../utils";
 
 export const EMAIL_NAME = "Food Truck Request";
@@ -18,17 +10,20 @@ export interface FoodTruckQuoteEmailProps {
 	franchiseName: string;
 	primaryColor: string;
 	quote: FoodTruckQuoteBody;
+	// Priced by the caller against the franchise's food_truck config. The email
+	// used to call getQuotePricing() itself off module constants, which is how
+	// the site and the server drifted (ZOR-272).
+	pricing: QuotePricing;
 }
 
-export function FoodTruckQuoteEmail({ franchiseName, primaryColor, quote: q }: FoodTruckQuoteEmailProps) {
-	const selectedAddOns = Array.isArray(q.addOns) ? q.addOns : [];
-	const pricing = getQuotePricing(q);
-	const serviceHoursDefault = getDefaultServiceHours();
-	const totalHours = serviceHoursDefault + pricing.extraHours;
+export function FoodTruckQuoteEmail({ franchiseName, primaryColor, quote: q, pricing }: FoodTruckQuoteEmailProps) {
+	const selectedAddOns = pricing.addOns;
+	const totalHours = pricing.defaultServiceHours + pricing.extraHours;
 	const endTime = addHoursToTime(q.startTime, totalHours);
+	const basePrice = fmtCents(pricing.basePricePerPersonCents);
 	const perPersonBreakdown = selectedAddOns.length > 0
-		? `${fmtCents(getBasePricePerPersonCents())} + ${selectedAddOns.map((addOn) => fmtCents(getAddOnPriceCents(addOn))).join(" + ")}`
-		: fmtCents(getBasePricePerPersonCents());
+		? `${basePrice} + ${selectedAddOns.map((a) => fmtCents(a.pricePerPersonCents)).join(" + ")}`
+		: basePrice;
 
 	return (
 		<EmailLayout
@@ -54,13 +49,13 @@ export function FoodTruckQuoteEmail({ franchiseName, primaryColor, quote: q }: F
 
 			<EmailSection label="Menu">
 				<EmailRow label="Guests" value={String(pricing.guests)} />
-				<EmailInvoiceRow label="Base price" amount={`${fmtCents(getBasePricePerPersonCents())}/person`} />
+				<EmailInvoiceRow label="Base price" amount={`${basePrice}/person`} />
 				{selectedAddOns.length > 0 ? (
 					selectedAddOns.map((addOn, i) => (
 						<EmailInvoiceRow
-							key={addOn}
+							key={addOn.key}
 							label={i === 0 ? "Add-ons" : ""}
-							amount={`${addOn} (+${fmtCents(getAddOnPriceCents(addOn))}/person)`}
+							amount={`${addOn.label} (+${fmtCents(addOn.pricePerPersonCents)}/person)`}
 						/>
 					))
 				) : (
@@ -74,11 +69,11 @@ export function FoodTruckQuoteEmail({ franchiseName, primaryColor, quote: q }: F
 				{pricing.extraHours > 0 ? (
 					<EmailInvoiceRow
 						label="Additional hours"
-						amount={`${pricing.extraHours} × ${fmtCents(getAdditionalHourRateCents())} = ${fmtCents(pricing.extraHoursCents)}`}
+						amount={`${pricing.extraHours} × ${fmtCents(pricing.additionalHourRateCents)} = ${fmtCents(pricing.extraHoursCents)}`}
 					/>
 				) : null}
-				<EmailInvoiceRow label="Service fee" amount={`${getServiceFeePercent()}% — ${fmtCents(pricing.serviceFeeCents)}`} />
-				<EmailInvoiceRow label="Sales tax" amount={`${getSalesTaxPercent()}% — ${fmtCents(pricing.taxCents)}`} />
+				<EmailInvoiceRow label="Service fee" amount={`${pricing.serviceFeePercent}% — ${fmtCents(pricing.serviceFeeCents)}`} />
+				<EmailInvoiceRow label="Sales tax" amount={`${pricing.salesTaxPercent}% — ${fmtCents(pricing.taxCents)}`} />
 				<EmailHighlightRow label="Estimated Total" value={fmtCents(pricing.rawTotalCents)} />
 			</EmailSection>
 

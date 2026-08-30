@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ItemVariant, Order, OrderItem, PortionScheme, Promotion, Rule } from "../interfaces";
-import { PriceError, calculateItemPrice, calculatePromoDiscount, priceOrderItems } from "./priceUtils";
+import { PriceError, calculateBulkDiscount, calculateItemPrice, calculatePromoDiscount, priceOrderItems } from "./priceUtils";
 
 const TOPPINGS: Rule = {
 	rule_id: 7,
@@ -185,6 +185,46 @@ describe("priceOrderItems", () => {
 	});
 });
 
+// CRUST offers item 3 as a pick; item 3 carries a rule of its own — "choose a
+// pita chip flavor, then its dip" is the real-world shape this exercises.
+const CRUST_FLAVOR: Rule = {
+	rule_id: 20,
+	group_name: "Crust Flavor",
+	min_selection: 0,
+	included_quantity: 1,
+	is_portionable: false,
+	components: [{ component_id: 40, name: "Garlic Butter", quantity: 1, upcharge_price: 50 }],
+};
+
+const THIN_CRUST: ItemVariant = { item_id: 3, base_item_id: 51, name: "Thin", price: 200, rules: [CRUST_FLAVOR] };
+
+describe("priceOrderItems — a rule's own item can carry a nested rule", () => {
+	it("prices a selection against a rule that lives on a picked item, not the ordered item", () => {
+		const nested = item([], {
+			selections: [
+				{
+					rule_id: 20,
+					group_name: "Crust Flavor",
+					selections: [{ type: "component", id: 40, quantity: 1, name: "", upcharge: 999 }],
+				},
+			],
+		} as Partial<OrderItem>);
+
+		const out = priceOrderItems([nested], menu(PIZZA, THIN_CRUST));
+		// included_quantity 1, one pick: absorbed, same as any other included slot.
+		expect(charged(out)).toEqual([0]);
+	});
+
+	it("still rejects a rule that isn't reachable from the ordered item at all", () => {
+		const orphan = item([], {
+			selections: [{ rule_id: 20, group_name: "Crust Flavor", selections: [] }],
+		} as Partial<OrderItem>);
+
+		// THIN_CRUST omitted: nothing on the ordered item's own rules offers it.
+		expect(() => priceOrderItems([orphan], menu(PIZZA))).toThrow(PriceError);
+	});
+});
+
 const CHEESE = { id: 30, name: "Cheese", component_type_id: 1, servings_per_item: 1 };
 
 const withCheese = (
@@ -293,5 +333,34 @@ describe("calculatePromoDiscount — is_catering_only gate", () => {
 	it("does not apply the bulk discount to a non-catering order, even past the quantity threshold", () => {
 		const order = gyroBarOrder({ is_catering: false });
 		expect(calculatePromoDiscount(GYRO_BAR_PROMO, order, new Date())).toBe(0);
+	});
+
+	// The catering page quotes a per-person price before anyone has an order, so
+	// it runs the curve itself (PricePreview) while this function runs it again on
+	// the real charge. Two call sites, one number: if they drift, a customer is
+	// quoted one price and billed another. The only allowed gap is rounding — the
+	// preview rounds each person, this floors the whole order.
+	it("charges what the per-person preview quotes", () => {
+		const perPersonCents = 1135;
+		for (const guests of [10, 35, 70, 140]) {
+			const previewPerPerson = Math.round(
+				calculateBulkDiscount(perPersonCents, guests, GYRO_BAR_PROMO.discount_value / 100, GYRO_BAR_PROMO.min_purchase_quantity!),
+			);
+			const previewSaving = (perPersonCents - previewPerPerson) * guests;
+
+			const order = gyroBarOrder({ is_catering: true });
+			order.items[0]!.quantity = guests;
+			order.items[0]!.price = perPersonCents;
+			const charged = calculatePromoDiscount(GYRO_BAR_PROMO, order, new Date());
+
+			expect(Math.abs(charged - previewSaving)).toBeLessThanOrEqual(guests);
+		}
+	});
+
+	// ...and it is worth showing: at the configured threshold this is real money,
+	// so a preview that silently leaves it out is not a rounding detail.
+	it("is worth showing to the customer at the configured threshold", () => {
+		const order = gyroBarOrder({ is_catering: true });
+		expect(calculatePromoDiscount(GYRO_BAR_PROMO, order, new Date())).toBeGreaterThan(5000);
 	});
 });

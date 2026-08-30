@@ -3,7 +3,8 @@ import { Hono } from "hono";
 import type { AppEnv } from "../middleware/auth";
 
 const resolveOrderAccess = vi.fn();
-vi.mock("@zorgo/backend/orders/access", () => ({ resolveOrderAccess }));
+const mintOrderToken = vi.fn(async () => "minted-token");
+vi.mock("@zorgo/backend/orders/access", () => ({ resolveOrderAccess, mintOrderToken }));
 
 const FIXED_ORDER = { order_id: 7, location_id: 10 };
 const fetchOrder = vi.fn(async (): Promise<typeof FIXED_ORDER | null> => FIXED_ORDER);
@@ -183,5 +184,76 @@ describe("GET /catering/order/:orderId", () => {
 			expect((await orderAccess(7, "tok", ip)).status).not.toBe(429);
 		}
 		expect((await orderAccess(7, "tok", ip)).status).toBe(429);
+	});
+});
+
+describe("POST /catering/order/:orderId/link", () => {
+	const EMAIL = "jane@example.com";
+
+	function link(orderId: number | string, body: unknown, ip = "9.9.9.9") {
+		return app.request(`/catering/order/${orderId}/link`, {
+			method: "POST",
+			headers: { "content-type": "application/json", "x-forwarded-for": ip },
+			body: JSON.stringify(body),
+		});
+	}
+
+	const placedOrder = (overrides: Record<string, unknown> = {}) => ({
+		...FIXED_ORDER,
+		customer: { email: EMAIL },
+		time_placed: new Date(),
+		...overrides,
+	});
+
+	beforeEach(() => {
+		mintOrderToken.mockClear();
+		fetchOrder.mockResolvedValue(placedOrder() as any);
+	});
+
+	it("mints a customer token for the order that was just placed", async () => {
+		const res = await link(7, { email: EMAIL });
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ token: "minted-token" });
+		// The customer form — no userId — so the page resolves read-only.
+		expect(mintOrderToken).toHaveBeenCalledWith(expect.anything(), 7);
+	});
+
+	it("matches the email case- and whitespace-insensitively", async () => {
+		const res = await link(7, { email: "  JANE@Example.com " }, "9.9.9.8");
+		expect(res.status).toBe(200);
+	});
+
+	// The enumeration guard: knowing an order id is not enough.
+	it("404s when the email is not the one on the order", async () => {
+		const res = await link(7, { email: "someone.else@example.com" }, "9.9.9.7");
+		expect(res.status).toBe(404);
+		expect(mintOrderToken).not.toHaveBeenCalled();
+	});
+
+	it("404s for an order placed outside the link window", async () => {
+		fetchOrder.mockResolvedValue(
+			placedOrder({ time_placed: new Date(Date.now() - 60 * 60 * 1000) }) as any,
+		);
+		const res = await link(7, { email: EMAIL }, "9.9.9.6");
+		expect(res.status).toBe(404);
+		expect(mintOrderToken).not.toHaveBeenCalled();
+	});
+
+	// Same status and body as a wrong email, so the two can't be told apart.
+	it("404s for an order that does not exist", async () => {
+		fetchOrder.mockResolvedValue(null);
+		const res = await link(999, { email: EMAIL }, "9.9.9.5");
+		expect(res.status).toBe(404);
+	});
+
+	it("400s without a valid email", async () => {
+		expect((await link(7, {}, "9.9.9.4")).status).toBe(400);
+		expect((await link(7, { email: "nope" }, "9.9.9.3")).status).toBe(400);
+	});
+
+	it("rate limits by IP", async () => {
+		const ip = "9.9.9.1";
+		for (let i = 0; i < 10; i++) await link(7, { email: EMAIL }, ip);
+		expect((await link(7, { email: EMAIL }, ip)).status).toBe(429);
 	});
 });

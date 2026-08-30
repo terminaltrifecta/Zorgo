@@ -55,13 +55,51 @@ export function openingHoursSpecification(location: Location) {
 	});
 }
 
+/**
+ * `123 Main St, Springfield, IL 62704` — street, city, two-letter state, ZIP,
+ * with an optional +4 and an optional trailing country. Anchored at both ends
+ * and deliberately strict: everything before the last two commas is the street,
+ * so a unit ("… Ste 4, Springfield, IL 62704") still parses.
+ */
+const US_ADDRESS = /^(.+),\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)(?:,\s*USA?)?$/;
+
+/**
+ * schema.org accepts `address` as either Text or a PostalAddress node, but
+ * Google's LocalBusiness rich results only read the structured form — a bare
+ * string means the branch nodes never qualify.
+ *
+ * `address` is still one staff-typed column, so this parses rather than reads,
+ * and it only parses what it can prove: a string that does not match the US
+ * shape exactly falls back to the Text form it has always shipped. A wrong
+ * `addressRegion` in structured data is worse than no `addressRegion` — it is a
+ * fact we are asserting to Google — so the regex declines rather than guesses.
+ *
+ * ponytail: US-only, because every franchise is. Drop the fallback and read real
+ * columns the day `locations` stores the parts separately.
+ */
+function postalAddress(address: string): Record<string, unknown> | string {
+	const match = US_ADDRESS.exec(address.trim());
+	if (!match) return address;
+	const [, streetAddress, addressLocality, addressRegion, postalCode] = match;
+	// Unreachable — all four groups are required by the pattern — but under
+	// noUncheckedIndexedAccess a capture is `string | undefined`, and declining
+	// is already what this function does when it cannot prove the shape.
+	if (!streetAddress || !addressLocality || !addressRegion || !postalCode) return address;
+	return {
+		"@type": "PostalAddress",
+		streetAddress: streetAddress.trim(),
+		addressLocality: addressLocality.trim(),
+		addressRegion,
+		postalCode,
+		addressCountry: "US",
+	};
+}
+
 /** address / geo / telephone / hours — the facts shared by the single-location
  *  Restaurant node and every branch node. */
 function locationFacts(location: Location) {
 	const facts: Record<string, unknown> = {};
-	// ponytail: `address` is one staff-typed string, so it ships as schema.org's
-	// Text form. Split into PostalAddress fields once the column is structured.
-	if (location.address) facts.address = location.address;
+	if (location.address) facts.address = postalAddress(location.address);
 	if (location.phone) facts.telephone = location.phone;
 	if (location.lat != null && location.lng != null) {
 		facts.geo = {

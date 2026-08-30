@@ -8,12 +8,16 @@ import type { AppEnv, Access } from "../middleware/auth";
 import { getPool } from "../../lib/db";
 import type { PagedResult } from "../../lib/pagination";
 import { cached } from "../../lib/cache";
+import { log } from "../server";
 
 import { extractOrderId } from "./extractOrderId";
 
 const connection = { url: process.env.REDIS_URL! };
 export const eventsQueue = new Queue("events", {
-	connection,
+	// Fail fast instead of buffering. ioredis' offline queue holds a command
+	// forever while Redis is unreachable, so `add()` never settles — see the
+	// ponytail note on the ingest handler for what that did to the browser.
+	connection: { ...connection, enableOfflineQueue: false },
 	defaultJobOptions: {
 		removeOnComplete: { age: 3600 },
 		removeOnFail: { age: 86400 },
@@ -59,16 +63,23 @@ app.post("/", zValidator("json", IngestSchema), async (c) => {
 		return c.json({ error: "Not authorized to write to this franchise" }, 403);
 	}
 
-	await eventsQueue.add("event", {
-		...body,
-		device_id:    auth.deviceId    ?? null,
-		location_id:  body.location_id  ?? null,
-		franchise_id: body.franchise_id ?? null,
-		user_id:      auth.userId       ?? null,
-		order_id:     extractOrderId(body.payload),
-	});
+	// ponytail: not awaited. Telemetry must never hold the response open — with
+	// Redis unreachable this `add()` never settled, so every client event held a
+	// browser socket, six of them exhausted Chrome's per-host pool, and the site
+	// could no longer reach /create-order or /create-payment-intent at all.
+	// Checkout looked like it hung; it was starved of sockets by the log writes.
+	void eventsQueue
+		.add("event", {
+			...body,
+			device_id:    auth.deviceId    ?? null,
+			location_id:  body.location_id  ?? null,
+			franchise_id: body.franchise_id ?? null,
+			user_id:      auth.userId       ?? null,
+			order_id:     extractOrderId(body.payload),
+		})
+		.catch((err) => log.error(err, "[events] enqueue failed"));
 
-	return c.json({ ok: true });
+	return c.json({ ok: true }, 202);
 });
 
 const QuerySchema = z.object({

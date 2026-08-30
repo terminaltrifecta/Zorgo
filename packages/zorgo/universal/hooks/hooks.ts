@@ -247,8 +247,12 @@ export function useLocation(options?: {
 /**
  * Reactive menu data for the configured franchise.
  *
- * `items` excludes catering categories; use `allItems`,
- * `cateringPrimaryItem`, or `cateringAddOns` when building catering flows.
+ * `items` excludes catering categories (Category.is_catering — the sole catering
+ * signal per ZOR-396); `allItems` includes them.
+ *
+ * There is no catering-specific accessor here. A website builds its catering flow
+ * from the prebuilt `lib/generated/menu.ts` and `lib/generated/featureConfig.ts`,
+ * which is build-time-constant data and doesn't belong behind a reactive hook.
  *
  * @example
  * const { items, categories } = useMenu();
@@ -890,6 +894,7 @@ export function usePayment(options: { appearance?: StripeElementsOptions["appear
 	const error = PaymentStore((s) => s.error);
 	const stripe = PaymentStore((s) => s.stripe);
 	const finalAmount = PaymentStore((s) => s.finalAmount);
+	const orderId = PaymentStore((s) => s.orderId);
 	const workingOrder = CartStore((s) => s.workingOrder);
 
 	const elementOptions: StripeElementsOptions | null = clientSecret
@@ -926,6 +931,9 @@ export function usePayment(options: { appearance?: StripeElementsOptions["appear
 		stripe,
 		elementOptions,
 		total: finalAmount,
+		// The order this checkout created. Exposed so the return URL can carry it
+		// across the Stripe redirect, which is the only thing that survives one.
+		orderId,
 		isLoading,
 		error,
 		isReady: !!(clientSecret && stripe),
@@ -946,6 +954,7 @@ export function usePayment(options: { appearance?: StripeElementsOptions["appear
 			},
 		},
 		getReturnStatus: PaymentStore.getState().getReturnStatus,
+		mintOrderLinkToken: PaymentStore.getState().mintOrderLinkToken,
 		getReturnUrl: WebsiteCoreStore.getState().getSiteUrl,
 	};
 }

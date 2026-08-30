@@ -375,6 +375,11 @@ const MenuStore = create<MenuState>()(
 					);
 					PromotionStore.setState({ activePromotions: nowActive });
 
+					// These two read franchise_feature_config through the anon client.
+					// On a website that now resolves to null (the anon SELECT policy was
+					// dropped — ZOR-421) and the store falls back to {}; a website gets
+					// this data from lib/generated/featureConfig.ts at build time instead.
+					// The POS/portal run authenticated and still get real rows.
 					const [menu, cateringConfig, deliveryConfig] = await Promise.all([
 						getMenu(supabase, franchiseId, exclusions),
 						getFranchiseFeatureConfig(franchiseId, "catering"),

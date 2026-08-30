@@ -13,6 +13,7 @@ import { supabase, resend } from "../../../lib/clients";
 import { CONTACT_FORM_EMAIL_NAMES, ContactFormEmail } from "./emails/contact-form";
 import { EMAIL_NAME as FOOD_TRUCK_EMAIL_NAME, FoodTruckQuoteEmail } from "./emails/food-truck-quote";
 import { isValidFoodTruckQuoteBody, previewQuoteFromQuery } from "./quote/preview";
+import { UnknownAddOnError, getQuotePricing } from "./quote/pricing";
 import { isUploadedFile, normalizeContactCategory, normalizeFormField } from "./utils";
 import { log } from "../../server";
 import type { AppEnv } from "../../middleware/auth";
@@ -22,6 +23,36 @@ const app = new Hono<AppEnv>();
 function franchiseId(c: { req: { param: (name: string) => string | undefined } }): number | null {
 	const id = Number(c.req.param("franchiseId"));
 	return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/**
+ * Every quote surface needs the same two things: the franchise's branding and its
+ * food_truck price catalog. A franchise with no food_truck config row cannot be
+ * quoted at all — that used to be impossible to express, because the prices were
+ * module constants that existed for everyone.
+ */
+async function quoteContext(fid: number) {
+	const [branding, config] = await Promise.all([
+		fetchFranchiseBranding(fid, supabase),
+		getFranchiseFeatureConfig(fid, "food_truck", supabase),
+	]);
+	return { ...branding, config };
+}
+
+/**
+ * An unknown add-on key is a 400 on every quote surface, not a 500 on some of
+ * them. Returning the error instead of throwing keeps that rule in one place.
+ */
+function priceQuote(
+	quote: Parameters<typeof getQuotePricing>[0],
+	config: Parameters<typeof getQuotePricing>[1],
+): { pricing: ReturnType<typeof getQuotePricing> } | { error: string } {
+	try {
+		return { pricing: getQuotePricing(quote, config) };
+	} catch (err) {
+		if (err instanceof UnknownAddOnError) return { error: err.message };
+		throw err;
+	}
 }
 
 // Contact form — accepts multipart/form-data with optional file attachments
@@ -42,7 +73,7 @@ app.post("/:franchiseId", async (c) => {
 
 	const [{ franchiseName, branding }, contactConfig] = await Promise.all([
 		fetchFranchiseBranding(fid, supabase),
-		getFranchiseFeatureConfig(fid, "contact"),
+		getFranchiseFeatureConfig(fid, "contact", supabase),
 	]);
 
 	const slot = resolveContactSlot(category, contactConfig);
@@ -90,9 +121,12 @@ app.post("/:franchiseId", async (c) => {
 app.get("/:franchiseId/quote/preview", async (c) => {
 	const fid = franchiseId(c);
 	if (!fid) return c.json({ error: "Invalid franchiseId" }, 400);
-	const { franchiseName, branding } = await fetchFranchiseBranding(fid, supabase);
+	const { franchiseName, branding, config } = await quoteContext(fid);
+	if (!config) return c.json({ error: "Food truck quotes are not enabled for this franchise" }, 404);
 	const quote = previewQuoteFromQuery(c.req.query() as any);
-	return c.html(await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote })));
+	const priced = priceQuote(quote, config);
+	if ("error" in priced) return c.json({ error: priced.error }, 400);
+	return c.html(await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote, pricing: priced.pricing })));
 });
 
 app.post("/:franchiseId/quote/preview", async (c) => {
@@ -100,8 +134,11 @@ app.post("/:franchiseId/quote/preview", async (c) => {
 	if (!fid) return c.json({ error: "Invalid franchiseId" }, 400);
 	const body = await c.req.json();
 	if (!isValidFoodTruckQuoteBody(body)) return c.json({ error: "Unsupported quote type" }, 400);
-	const { franchiseName, branding } = await fetchFranchiseBranding(fid, supabase);
-	return c.html(await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote: body })));
+	const { franchiseName, branding, config } = await quoteContext(fid);
+	if (!config) return c.json({ error: "Food truck quotes are not enabled for this franchise" }, 404);
+	const priced = priceQuote(body, config);
+	if ("error" in priced) return c.json({ error: priced.error }, 400);
+	return c.html(await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote: body, pricing: priced.pricing })));
 });
 
 app.post("/:franchiseId/quote", async (c) => {
@@ -114,17 +151,39 @@ app.post("/:franchiseId/quote", async (c) => {
 		return c.json({ error: "Unsupported quote type" }, 400);
 	}
 
-	const [{ franchiseName, branding }, contactConfig] = await Promise.all([
-		fetchFranchiseBranding(fid, supabase),
-		getFranchiseFeatureConfig(fid, "contact"),
+	const [{ franchiseName, branding, config }, contactConfig] = await Promise.all([
+		quoteContext(fid),
+		getFranchiseFeatureConfig(fid, "contact", supabase),
 	]);
 
 	const slot = resolveContactSlot("food_truck", contactConfig);
-	if (!slot || slot.kind !== "custom") {
+	if (!slot || slot.kind !== "custom" || !config) {
 		return c.json({ error: "Food truck quotes are not enabled for this franchise" }, 404);
 	}
 
-	const html = await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote: body }));
+	// Priced here rather than trusting body.estimatedTotalCents — the client's
+	// number is display only and always has been.
+	const priced = priceQuote(body, config);
+	if ("error" in priced) {
+		log.error({ addOns: body.addOns, franchiseId: fid }, "[contact/quote] Unknown add-on");
+		return c.json({ error: priced.error }, 400);
+	}
+	const { pricing } = priced;
+
+	// The site hides its contact fields below the minimum, but that is a nudge in
+	// a browser, not a rule. Enforced here so a hand-rolled POST can't book under it.
+	if (!pricing.meetsMinimum) {
+		return c.json(
+			{
+				error: "Quote is below the minimum booking fee",
+				minimumBookingFeeCents: pricing.minimumBookingFeeCents,
+				quotedTotalCents: pricing.rawTotalCents,
+			},
+			422,
+		);
+	}
+
+	const html = await render(FoodTruckQuoteEmail({ franchiseName, primaryColor: branding.primary, quote: body, pricing }));
 
 	const sent = await sendNotificationEmail({
 		recipients: [{ email: slot.email, channels: ["email"] }],

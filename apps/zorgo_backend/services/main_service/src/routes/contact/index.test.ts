@@ -7,8 +7,22 @@ const h = vi.hoisted(() => ({
 	sentCalls: [] as any[],
 	subscribers: [{ userId: "u1", email: "manager@shop.com", channels: ["email"] }] as any[],
 	contactConfig: null as unknown,
+	foodTruckConfig: null as unknown,
 	slot: { key: "careers", kind: "capability" } as unknown,
 }));
+
+const FOOD_TRUCK_CONFIG = {
+	base_price_per_person_cents: 1600,
+	default_service_hours: 3,
+	additional_hour_rate_cents: 15000,
+	service_fee_percent: 15,
+	sales_tax_percent: 6,
+	minimum_booking_fee_cents: 200000,
+	date_hold_deposit_cents: 35000,
+	add_ons: [
+		{ key: "greek_salad", label: "Greek Salad", description: null, price_per_person_cents: 300 },
+	],
+};
 
 vi.mock("@zorgo/backend", () => ({
 	fetchFranchiseBranding: async () => ({
@@ -29,7 +43,10 @@ vi.mock("@zorgo/backend", () => ({
 }));
 
 vi.mock("@zorgo/universal/franchiseFeatureConfigs", () => ({
-	getFranchiseFeatureConfig: async () => h.contactConfig,
+	// Feature-aware: the quote routes ask for both "contact" (the inbox) and
+	// "food_truck" (the price catalog), and a null catalog is a real 404 path.
+	getFranchiseFeatureConfig: async (_fid: number, feature: string) =>
+		feature === "food_truck" ? h.foodTruckConfig : h.contactConfig,
 	resolveContactSlot: (_key: string, _config: unknown) => h.slot,
 }));
 
@@ -53,6 +70,7 @@ beforeEach(() => {
 	h.sentCalls.length = 0;
 	h.subscribers = [{ userId: "u1", email: "manager@shop.com", channels: ["email"] }];
 	h.contactConfig = null;
+	h.foodTruckConfig = FOOD_TRUCK_CONFIG;
 	h.slot = { key: "careers", kind: "capability" };
 });
 
@@ -127,7 +145,7 @@ describe("POST /contact/:franchiseId/quote", () => {
 		startTime: "17:00",
 		endTime: "21:00",
 		eventLocation: "Detroit",
-		guests: 50,
+		guests: 120,
 		addOns: [],
 		extraHours: 0,
 		estimatedTotalCents: 100,
@@ -170,5 +188,35 @@ describe("POST /contact/:franchiseId/quote", () => {
 	it("400s on an unsupported quote body", async () => {
 		const res = await postQuote("/contact/15/quote", { type: "somethingElse" });
 		expect(res.status).toBe(400);
+	});
+
+	it("404s when the franchise has no food_truck price catalog", async () => {
+		h.slot = { key: "food_truck", kind: "custom", email: "trucks@example.com", label: "Food Truck" };
+		h.foodTruckConfig = null;
+		const res = await postQuote("/contact/15/quote", quote);
+		expect(res.status).toBe(404);
+		expect(h.sentCalls).toHaveLength(0);
+	});
+
+	// An add-on key the catalog doesn't carry used to price at $0 and still send.
+	it("400s on an unknown add-on rather than quoting it free", async () => {
+		h.slot = { key: "food_truck", kind: "custom", email: "trucks@example.com", label: "Food Truck" };
+		const res = await postQuote("/contact/15/quote", { ...quote, addOns: ["Greek Salad"] });
+		expect(res.status).toBe(400);
+		expect(h.sentCalls).toHaveLength(0);
+	});
+
+	it("422s a quote below the minimum booking fee", async () => {
+		h.slot = { key: "food_truck", kind: "custom", email: "trucks@example.com", label: "Food Truck" };
+		const res = await postQuote("/contact/15/quote", { ...quote, guests: 10 });
+		expect(res.status).toBe(422);
+		expect(await res.json()).toMatchObject({ minimumBookingFeeCents: 200000 });
+		expect(h.sentCalls).toHaveLength(0);
+	});
+
+	it("prices from the catalog, not from what the client claims the total is", async () => {
+		h.slot = { key: "food_truck", kind: "custom", email: "trucks@example.com", label: "Food Truck" };
+		const res = await postQuote("/contact/15/quote", { ...quote, guests: 10, estimatedTotalCents: 999999 });
+		expect(res.status).toBe(422);
 	});
 });

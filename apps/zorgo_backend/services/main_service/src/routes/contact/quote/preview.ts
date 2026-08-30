@@ -12,7 +12,7 @@ export const DEFAULT_FOOD_TRUCK_QUOTE_PREVIEW: FoodTruckQuoteBody = {
   endTime: "21:30",
   eventLocation: "123 Main St, Detroit, MI",
   guests: 80,
-  addOns: ["Greek Salad"],
+  addOns: ["greek_salad"], // add-on *keys* — see FoodTruckConfig
   extraHours: 1,
   estimatedTotalCents: 247535,
   estimatedTotalDollars: 2476,

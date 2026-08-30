@@ -23,7 +23,7 @@ export const triggerConfig: SkillTriggerConfig = {
 
 async function fetchFranchiseContext(supabase: SupabaseClient, franchiseId: number) {
 	const [cateringConfig, { franchise, branding }] = await Promise.all([
-		getFranchiseFeatureConfig(franchiseId, "catering"),
+		getFranchiseFeatureConfig(franchiseId, "catering", supabase),
 		fetchFranchiseBranding(franchiseId, supabase),
 	]);
 

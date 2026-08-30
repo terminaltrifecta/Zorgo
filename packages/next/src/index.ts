@@ -36,6 +36,19 @@ export {
 export type { Capability } from "../../zorgo/universal/capabilities";
 export type { EventRow } from "../../zorgo/universal/log";
 
+// Shapes of lib/generated/featureConfig.ts, which runPrebuild writes. Exported so
+// the generated file can annotate itself and a site gets a compile error when the
+// config shape moves under it, instead of `undefined` at runtime.
+// CateringSiteConfig is the public subset — notification_emails never ships.
+export type { FranchiseFeatureConfig } from "../../zorgo/universal/franchiseFeatureConfigs";
+import type { FranchiseFeatureConfig } from "../../zorgo/universal/franchiseFeatureConfigs";
+export type CateringSiteConfig = Omit<
+    FranchiseFeatureConfig<"catering">,
+    "notification_emails"
+>;
+export type CateringBulkDiscount = FranchiseFeatureConfig<"catering_bulk_discount">;
+export type FoodTruckConfigValue = FranchiseFeatureConfig<"food_truck">;
+
 export type {
     Category,
     Customer,

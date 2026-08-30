@@ -40,7 +40,26 @@ export interface PaymentState {
 		amount?: number;
 		paymentIntentId?: string;
 		error?: string;
+		/** The return carried a setup_intent: a card was saved, nothing charged. */
+		isHold: boolean;
+		/** Present only because the return URL carried it — see `mintOrderLinkToken`. */
+		orderId?: number;
+		/** Read-only access token for `orderId`, minted before the redirect. */
+		orderToken?: string;
 	};
+	/**
+	 * Mint a read-only access token for an order the customer just placed.
+	 *
+	 * Called before handing off to Stripe rather than after: the return trip is a
+	 * fresh page load, this store is gone by then, and the only state that
+	 * survives is the return URL. The order's own email is the credential and the
+	 * API only mints inside a short window after the order was placed, so there
+	 * is nothing to enumerate.
+	 *
+	 * Returns null on any failure. A missing order link is a missing link — it
+	 * must never be a blocked checkout.
+	 */
+	mintOrderLinkToken: (orderId: number, email: string) => Promise<string | null>;
 	beginCheckout: () => Promise<void>;
 	reset: () => void;
 }
@@ -209,14 +228,27 @@ const PaymentStore = create<PaymentState>()(
 			getReturnStatus: (url: string | URL) => {
 				const urlObj = typeof url === "string" ? new URL(url) : url;
 				const redirectStatus = urlObj.searchParams.get("redirect_status");
+				const setupIntentId = urlObj.searchParams.get("setup_intent");
 				const intentId =
 					urlObj.searchParams.get("payment_intent") ??
-					urlObj.searchParams.get("setup_intent") ??
+					setupIntentId ??
 					undefined;
+				// Which intent came back, not just its id. A setup_intent means the
+				// card was saved and nothing was charged (catering), so the success
+				// copy must not say "payment successful" — the store's own
+				// intentType may be gone by now, this survives the redirect.
+				const isHold = !!setupIntentId;
 				const amount = urlObj.searchParams.get("amount");
 
+				// Stripe hands back only its own intent ids; anything else on the
+				// return URL is there because PaymentStep put it there. A garbled
+				// order param drops the link rather than pointing it at /order/NaN.
+				const rawOrderId = Number(urlObj.searchParams.get("order"));
+				const orderId = Number.isSafeInteger(rawOrderId) && rawOrderId > 0 ? rawOrderId : undefined;
+				const orderToken = urlObj.searchParams.get("order_token") ?? undefined;
+
 				if (!redirectStatus) {
-					return { succeeded: false, error: "No payment status found in URL" };
+					return { succeeded: false, error: "No payment status found in URL", isHold };
 				}
 
 				if (redirectStatus === "succeeded") {
@@ -224,6 +256,9 @@ const PaymentStore = create<PaymentState>()(
 						succeeded: true,
 						amount: amount ? parseFloat(amount) : undefined,
 						paymentIntentId: intentId,
+						isHold,
+						orderId,
+						orderToken: orderId ? orderToken : undefined,
 					};
 				}
 
@@ -231,7 +266,26 @@ const PaymentStore = create<PaymentState>()(
 					succeeded: false,
 					error: `Payment ${redirectStatus}`,
 					paymentIntentId: intentId,
+					isHold,
 				};
+			},
+
+			mintOrderLinkToken: async (orderId: number, email: string) => {
+				if (!orderId || !email) return null;
+				try {
+					const response = await apiFetch(`/catering/order/${orderId}/link`, {
+						method: "POST",
+						body: JSON.stringify({ email }),
+						// The customer is one click from Stripe; a slow mint must not
+						// hold that up. Three seconds, then go without the link.
+						signal: AbortSignal.timeout(3000),
+					});
+					if (!response.ok) return null;
+					const data = await response.json();
+					return typeof data?.token === "string" ? data.token : null;
+				} catch {
+					return null;
+				}
 			},
 
 			beginCheckout: async (

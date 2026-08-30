@@ -234,11 +234,15 @@ export interface MenuStoreStartOptions {
 	visibilityMode?: MenuVisibilityMode;
 }
 
+// Curated display position. Null/absent means "no opinion" and the query's
+// tiebreak decides — see getMenu in utils/menuUtils.ts, which is the only place
+// any of these are read.
 export interface Category {
 	category_id: number;
 	name: string;
 	is_catering?: boolean;
 	rules: Rule[];
+	sort_index?: number | null;
 	active_promo_id?: number; // Tells the UI to highlight the category card or add a badge
 }
 
@@ -255,6 +259,7 @@ export interface ItemVariant {
 	portion_scheme_id?: number | null;
 	portion_scheme?: PortionScheme | null; // joined by the menu payload
 
+	sort_index?: number | null; // falls back to price ascending, not name — see getItems
 	display_price?: number; // The calculated promotional price
 	active_promo_id?: number; // The promo driving this variant discount
 }
@@ -277,6 +282,7 @@ export interface BaseItem {
 	name: string;
 	images?: BaseItemImage[];
 	description?: string | null;
+	sort_index?: number | null;
 }
 
 export interface MenuItem {
@@ -289,6 +295,7 @@ export interface MenuItem {
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 	description?: string | null;
+	sort_index?: number | null;
 	active_promo_id?: number; // Lets the UI badge an item when any variant has a promo
 
 	is_catering?: boolean;
@@ -344,10 +351,14 @@ export interface Rule {
 	max_selection?: number;
 	included_quantity: number; // How many are free with base price
 	is_portionable?: boolean; // Toppings can be split across sections; crust/size can't
+	sort_index?: number | null; // group order within one attachment level
 	items?: RuleItem[]; // For item-based rules (sides, add-ons)
 	components?: RuleComponent[]; // For component-based rules (flavors, toppings)
 }
 
+// RuleItem and RuleComponent share one sort_index sequence: a rule's options are
+// a single list to the customer even though they come from two tables, so
+// ruleOptionDefs merges them on this column.
 export interface RuleItem {
 	item_id: number;
 	name: string;
@@ -355,6 +366,7 @@ export interface RuleItem {
 	upcharge_price: number; // Additional cost beyond included quantity
 	description?: string | null;
 	behavior?: ScalingBehavior;
+	sort_index?: number | null;
 }
 
 export interface RuleComponent {
@@ -365,6 +377,7 @@ export interface RuleComponent {
 	description?: string | null;
 	behavior?: ScalingBehavior;
 	serving_weight?: number;
+	sort_index?: number | null;
 }
 
 // UI-renderable rule option, produced by useItemCustomization: a rule item/

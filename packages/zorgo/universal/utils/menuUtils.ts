@@ -39,6 +39,33 @@ type MenuIdRows = {
 	items: Pick<ItemVariant, "item_id" | "base_item_id">[];
 };
 
+/**
+ * Menu display order: curated `sort_index` first, unset rows after it.
+ *
+ * `nullsFirst: false` is the load-bearing half. A franchise pins only the few
+ * things it cares about and leaves everything else NULL, so nulls have to fall
+ * to the bottom where the tiebreak column (name, or price for variants) sorts
+ * them — otherwise the unpinned majority would sit above the curated rows.
+ */
+const ORDER_CURATED = { ascending: true, nullsFirst: false } as const;
+
+/** Sorts last, so an unset sort_index yields to whatever the caller tiebreaks on. */
+const UNSORTED = Number.MAX_SAFE_INTEGER;
+
+/**
+ * The in-memory half of ORDER_CURATED, for rows Postgres can't order for us: a
+ * rule's options are one list to the customer but live in two tables
+ * (rule_items, rule_components), and their display names sit a join further out
+ * on items/components, which PostgREST can't order an embed by.
+ */
+function byCuratedThenName(
+	a: { sort_index?: number | null; name: string },
+	b: { sort_index?: number | null; name: string },
+): number {
+	const delta = (a.sort_index ?? UNSORTED) - (b.sort_index ?? UNSORTED);
+	return delta !== 0 ? delta : a.name.localeCompare(b.name);
+}
+
 export async function getMenu(
 	supabase: SupabaseClient,
 	franchiseId: number,
@@ -449,7 +476,9 @@ async function getCategories(
 	let categoriesQuery = supabase
 		.from("categories")
 		.select("*")
-		.eq("franchise_id", franchiseId);
+		.eq("franchise_id", franchiseId)
+		.order("sort_index", ORDER_CURATED)
+		.order("name", ORDER_CURATED);
 
 	if (excludedIds && excludedIds.length > 0) {
 		categoriesQuery = categoriesQuery.not(
@@ -481,7 +510,9 @@ async function getBaseItems(
 	let baseItemsQuery = supabase
 		.from("base_items")
 		.select("*")
-		.eq("franchise_id", franchiseId);
+		.eq("franchise_id", franchiseId)
+		.order("sort_index", ORDER_CURATED)
+		.order("name", ORDER_CURATED);
 
 	if (excludedIds && excludedIds.length > 0) {
 		baseItemsQuery = baseItemsQuery.not(
@@ -569,13 +600,18 @@ async function getItems(
 
 	// the scheme rides along so the prebuilt menu carries it — no runtime fetch
 	// on the item page just to know how a pizza can be cut
+	//
+	// Price, not name, is the tiebreak: variants are usually sizes, and sorting
+	// those alphabetically reads "Large, Medium, Small".
 	let itemsQuery = supabase
 		.from("items")
 		.select("*, portion_scheme:portion_schemes(*)")
 		.in(
 			"base_item_id",
 			baseItems.map((baseItem) => baseItem.base_item_id),
-		);
+		)
+		.order("sort_index", ORDER_CURATED)
+		.order("price", ORDER_CURATED);
 
 	if (excludedIds && excludedIds.length > 0) {
 		itemsQuery = itemsQuery.not("item_id", "in", csvFormat(excludedIds));
@@ -629,6 +665,9 @@ export async function getComponents(
  * A rule's options — components and items — as one keyed list. The key is what
  * `portionKey` builds on and what `weightedUpcharges` prices, so the picker and
  * the server's repricing read option prices through this same function.
+ *
+ * The two tables share one `sort_index` sequence, so a rule that mixes them
+ * interleaves rather than always putting every component ahead of every item.
  */
 export function ruleOptionDefs(rule: Rule) {
 	return [
@@ -639,6 +678,7 @@ export function ruleOptionDefs(rule: Rule) {
 			name: c.name,
 			basePrice: c.upcharge_price || 0,
 			description: c.description,
+			sort_index: c.sort_index ?? null,
 		})),
 		...(rule.items ?? []).map((i) => ({
 			key: `item:${i.item_id}`,
@@ -647,8 +687,9 @@ export function ruleOptionDefs(rule: Rule) {
 			name: i.name,
 			basePrice: i.upcharge_price || 0,
 			description: i.description,
+			sort_index: i.sort_index ?? null,
 		})),
-	];
+	].sort(byCuratedThenName);
 }
 
 /**
@@ -689,12 +730,12 @@ export async function getRules(
 		: null;
 
 	const ruleComponentsSelect = [
-		"component_id, upcharge_price, components(name, description, serving_weight)",
+		"component_id, upcharge_price, sort_index, components(name, description, serving_weight)",
 		behaviorSelect,
 	].filter(Boolean).join(", ");
 
 	const ruleItemsSelect = [
-		"item_id, upcharge_price, items(item_id, name, description)",
+		"item_id, upcharge_price, sort_index, items(item_id, name, description)",
 		behaviorSelect,
 	].filter(Boolean).join(", ");
 
@@ -711,11 +752,17 @@ export async function getRules(
         max_selection,
         included_quantity,
         is_portionable,
+        sort_index,
         rule_components (${ruleComponentsSelect}),
         rule_items (${ruleItemsSelect})
     `,
 		)
-		.or(orFilter);
+		.or(orFilter)
+		// rule_id, not group_name: alphabetical rule groups ("Choose a protein"
+		// before "Select two sides") is noise, so an unpinned rule falls back to
+		// the order it was created in.
+		.order("sort_index", ORDER_CURATED)
+		.order("rule_id", ORDER_CURATED);
 
 	if (rulesError) {
 		throw rulesError;
@@ -731,23 +778,34 @@ export async function getRules(
 		category_id: rule.category_id,
 		item_id: rule.item_id,
 		base_item_id: rule.base_item_id,
+		sort_index: rule.sort_index ?? null,
 
-		components: (rule.rule_components ?? []).map((component: any) => ({
-			component_id: component.component_id,
-			upcharge_price: component.upcharge_price ?? 0,
-			name: component.components?.name ?? "",
-			description: component.components?.description ?? undefined,
-			serving_weight: component.components?.serving_weight ?? undefined,
-			...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
-		})),
+		// Sorted here rather than in the query because the display name lives on
+		// the joined components/items row. Every caller that renders these arrays
+		// straight — the legacy customization modals, a site's server-rendered
+		// item page — inherits the order without touching its own code.
+		components: (rule.rule_components ?? [])
+			.map((component: any) => ({
+				component_id: component.component_id,
+				upcharge_price: component.upcharge_price ?? 0,
+				name: component.components?.name ?? "",
+				description: component.components?.description ?? undefined,
+				serving_weight: component.components?.serving_weight ?? undefined,
+				sort_index: component.sort_index ?? null,
+				...(useBehaviors && { behavior: component.component_quantity_behaviors ?? undefined }),
+			}))
+			.sort(byCuratedThenName),
 
-		items: (rule.rule_items ?? []).map((item: any) => ({
-			item_id: item.item_id,
-			name: item.items?.name ?? "",
-			description: item.items?.description ?? undefined,
-			upcharge_price: item.upcharge_price ?? 0,
-			...(useBehaviors && { behavior: item.component_quantity_behaviors ?? undefined }),
-		})),
+		items: (rule.rule_items ?? [])
+			.map((item: any) => ({
+				item_id: item.item_id,
+				name: item.items?.name ?? "",
+				description: item.items?.description ?? undefined,
+				upcharge_price: item.upcharge_price ?? 0,
+				sort_index: item.sort_index ?? null,
+				...(useBehaviors && { behavior: item.component_quantity_behaviors ?? undefined }),
+			}))
+			.sort(byCuratedThenName),
 	}));
 }
 

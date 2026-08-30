@@ -45,7 +45,7 @@ export async function subscribersForLocation(
 ): Promise<Recipient[]> {
 	const [{ data: grantRows }, cateringConfig] = await Promise.all([
 		supabase.rpc("list_grants", { p_franchise_id: franchiseId }),
-		getFranchiseFeatureConfig(franchiseId, "catering"),
+		getFranchiseFeatureConfig(franchiseId, "catering", supabase),
 	]);
 
 	const grants = ((grantRows ?? []) as UserGrant[])

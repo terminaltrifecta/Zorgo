@@ -64,11 +64,44 @@ export const CateringBulkDiscountConfig = z.object({
   maximum_percent_off: z.number().min(0).max(1).nullish(),
 });
 
+// Zestia's food truck. Every number the quote is priced from lives here so the
+// site's estimate and main_service's quote email can't drift — they used to be
+// duplicated constants in two repos (ZOR-272).
+//
+// `key` is the wire value and `label` is display: the form submits `key`, and
+// pricing.ts looks up by `key`. Matching on the label is what let a rename price
+// an add-on at $0 in the quote email, silently.
+export const FoodTruckAddOn = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().nullish(),
+  price_per_person_cents: z.number().int().nonnegative(),
+});
+
+// Deliberately required, not nullish, unlike every other config above: these are
+// divisors and multipliers in a money path. A missing row means "no food truck"
+// and is handled by the null config; a row that *exists* with a hole in it is a
+// misconfiguration and should throw at parse rather than quote someone $0.
+export const FoodTruckConfig = z.object({
+  base_price_per_person_cents: z.number().int().nonnegative(),
+  default_service_hours: z.number().int().positive(),
+  additional_hour_rate_cents: z.number().int().nonnegative(),
+  service_fee_percent: z.number().min(0).max(100),
+  sales_tax_percent: z.number().min(0).max(100),
+  minimum_booking_fee_cents: z.number().int().nonnegative(),
+  date_hold_deposit_cents: z.number().int().nonnegative(),
+  add_ons: z.array(FoodTruckAddOn).default([]),
+}).refine(
+  (c) => new Set(c.add_ons.map((a) => a.key)).size === c.add_ons.length,
+  { message: "add_on keys must be unique" },
+);
+
 export const franchiseFeatureConfigs = {
   catering: CateringConfig,
   delivery: DeliveryConfig,
   contact: ContactConfig,
   catering_bulk_discount: CateringBulkDiscountConfig,
+  food_truck: FoodTruckConfig,
 } as const;
 
 export type FranchiseFeatureId = keyof typeof franchiseFeatureConfigs;
@@ -76,11 +109,20 @@ export type FranchiseFeatureConfig<T extends FranchiseFeatureId> = z.infer<
   (typeof franchiseFeatureConfigs)[T]
 >;
 
+/**
+ * `client` defaults to the shared **anon** client, which is the browser's only option.
+ * Server-side callers must pass their service-role client instead: these rows carry
+ * staff `notification_emails`, and the anon SELECT policy that made the default work
+ * everywhere is being dropped (ZOR-421). Reading through anon on a server is also how
+ * the staff list silently resolves empty when NEXT_PUBLIC_SUPABASE_URL points somewhere
+ * else — see agent_service/scripts/replay-notifications.ts.
+ */
 export async function getFranchiseFeatureConfig<T extends FranchiseFeatureId>(
   franchiseId: number,
   feature: T,
+  client: SupabaseClient = supabase,
 ): Promise<FranchiseFeatureConfig<T> | null> {
-  const { data } = await supabase
+  const { data } = await client
     .from("franchise_feature_config")
     .select("config")
     .eq("franchise_id", franchiseId)

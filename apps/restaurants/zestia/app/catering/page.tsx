@@ -137,7 +137,11 @@ function CateringForm() {
     const { minimum_notice_hours, minimum_people_required } = useCateringConfig()
     const { startCheckout } = usePayment()
 
-    const noticeHours = minimum_notice_hours ?? 48
+    // ponytail: useCateringConfig resolves to {} here now — the anon read on
+    // franchise_feature_config was dropped (ZOR-421), so this fallback is the
+    // live value, not a guess. 48 would have quietly turned away same-week
+    // bookings. Dies with this page when ZOR-409 ships the new /catering.
+    const noticeHours = minimum_notice_hours ?? 12
     const minPeople = minimum_people_required ?? 10
     const { date: defaultDate, time: defaultTime } = getDefaultCateringDateTime(noticeHours)
 

@@ -23,8 +23,7 @@ import {
 	type Recipient,
 } from "@zorgo/backend";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
-import { ORDER_ACCESS_TOKEN_PURPOSE } from "@zorgo/backend/orders/access";
-import { generateToken } from "@zorgo/backend/tokenUtils";
+import { mintOrderToken } from "@zorgo/backend/orders/access";
 import {
 	order as orderEvents,
 	buildOrderUrl,
@@ -40,7 +39,6 @@ import type {
 	SkillTriggerOutput,
 } from "../../engine/types";
 
-const THIRTY_DAYS_SECONDS = 30 * 24 * 60 * 60;
 
 export const triggerConfig: SkillTriggerConfig = {
 	events: [
@@ -65,12 +63,7 @@ const merge = (results: NotificationResult[]): NotificationResult => ({
 /** A `userId`-less token resolves to zero capabilities — the right shape for a customer,
  *  or a staff address with no matching account. */
 async function mintOrderUrl(orderId: number, userId?: string): Promise<string> {
-	const token = await generateToken(
-		redis,
-		ORDER_ACCESS_TOKEN_PURPOSE,
-		{ orderId, ...(userId && { userId }) },
-		THIRTY_DAYS_SECONDS,
-	);
+	const token = await mintOrderToken(redis, orderId, userId);
 	return buildOrderUrl(process.env.ZORGO_SITE_URL ?? "", orderId, token);
 }
 

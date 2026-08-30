@@ -87,6 +87,17 @@ vi.mock("@zorgo/backend/tokenUtils", () => ({
 
 vi.mock("@zorgo/backend/orders/access", () => ({
 	ORDER_ACCESS_TOKEN_PURPOSE: "order_access",
+	// Mirrors the real mintOrderToken (which now lives in @zorgo/backend/orders/
+	// so main_service can mint the same customer token) and records the payload,
+	// which is what the assertions below actually care about: a customer link
+	// carries only orderId, a staff link also carries userId.
+	mintOrderToken: async (_redis: unknown, orderId: number, userId?: string) => {
+		h.tokenCalls.push({
+			purpose: "order_access",
+			data: { orderId, ...(userId && { userId }) },
+		});
+		return "tok";
+	},
 }));
 
 vi.mock("@react-email/render", () => ({

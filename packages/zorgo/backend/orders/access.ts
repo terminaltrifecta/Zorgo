@@ -1,7 +1,7 @@
 import type { Redis } from "@upstash/redis";
 import type { Access } from "../../universal/capabilities";
 import { resolveAccess } from "../../universal/capabilities";
-import { peekToken } from "../tokenUtils";
+import { generateToken, peekToken } from "../tokenUtils";
 import { createBackendSupabase } from "../supabase";
 
 const supabase = createBackendSupabase("zorgo-orders");
@@ -31,4 +31,34 @@ export async function resolveOrderAccess(
 		: { franchises: {}, franchiseIds: [], locationIds: [] };
 
 	return { orderId: payload.orderId, access };
+}
+
+/** Order links outlive the order: a customer checking status weeks later still works. */
+export const ORDER_ACCESS_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+/**
+ * Mint an order-access token.
+ *
+ * Called without `userId` this is the *customer* form — the payload carries only
+ * `orderId`, which `resolveOrderAccess` above resolves to an access with no
+ * capabilities, so the order page renders read-only. That is exactly what a
+ * customer landing on /order/[orderId] straight after checkout should get; no
+ * new token type or purpose is needed for it.
+ *
+ * Deliberately returns the bare token and not a URL. `buildOrderUrl` composes
+ * against the global ZORGO_SITE_URL, which is not per-franchise yet — a site
+ * building its own relative /order/${id}?token=${token} is correct today and
+ * stays correct after the cutover.
+ */
+export async function mintOrderToken(
+	redis: Redis,
+	orderId: number,
+	userId?: string,
+): Promise<string> {
+	return generateToken(
+		redis,
+		ORDER_ACCESS_TOKEN_PURPOSE,
+		{ orderId, ...(userId && { userId }) },
+		ORDER_ACCESS_TOKEN_TTL_SECONDS,
+	);
 }

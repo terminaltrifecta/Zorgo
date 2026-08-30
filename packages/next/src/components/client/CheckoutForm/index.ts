@@ -5,6 +5,8 @@ export {
 	type CheckoutFormSlots,
 	CHECKOUT_FORM_DEFAULT_ITEM_CLASSES,
 	CHECKOUT_FORM_SLOTS,
+	type CheckoutHoldCopy,
+	CHECKOUT_HOLD_COPY,
 	mergeCheckoutFormItemClasses,
 } from "./classes";
 export { CheckoutForm } from "./CheckoutForm";

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { fetchPublicFeatureConfig } from "../../lib/featureConfig";
 import { fetchFranchise, fetchPublicLocations } from "../../lib/locations";
 import { fetchLogo } from "../../lib/logo";
 import { fetchMenu } from "../../lib/menu";
@@ -45,6 +46,14 @@ app.get("/franchise/:franchiseId", async (c) => {
 app.get("/locations/:franchiseId", async (c) => {
     const locations = await fetchPublicLocations(Number(c.req.param("franchiseId")));
     return c.json({ data: locations });
+});
+
+// feature-config route (catering minimums, bulk discount, food-truck pricing —
+// feeds the site's lib/generated/featureConfig.ts). Public subset only: staff
+// notification emails never leave the server. See lib/featureConfig.ts.
+app.get("/feature-config/:franchiseId", async (c) => {
+    const config = await fetchPublicFeatureConfig(Number(c.req.param("franchiseId")));
+    return c.json({ data: config });
 });
 
 // add more routes for fetching info about a franchise

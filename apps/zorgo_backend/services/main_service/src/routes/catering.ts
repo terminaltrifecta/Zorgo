@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { ActionCapability } from "@zorgo/universal";
 import { authorize } from "@zorgo/universal";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
-import { resolveOrderAccess } from "@zorgo/backend/orders/access";
+import { mintOrderToken, resolveOrderAccess } from "@zorgo/backend/orders/access";
 import { attachOrderDetail } from "@zorgo/backend/orders/detail";
 import { redis } from "../../lib/clients";
 import { franchiseOfLocation } from "../../lib/locations";
@@ -71,5 +71,50 @@ app.get("/order/:orderId", zValidator("query", z.object({ token: z.string().min(
 	const detailedOrder = await attachOrderDetail(order, franchiseId);
 	return c.json({ order: detailedOrder, capabilities });
 });
+
+/**
+ * Hand the customer who just checked out a read-only link to their own order.
+ *
+ * The token is the `userId`-less form, which resolves to zero capabilities, so the
+ * page renders but nothing on it is actionable. It is still an order's contact
+ * details though, so this is not an open endpoint: minting requires the email that
+ * is on the order, and only for a few minutes after it was placed. Together with
+ * the IP rate limit that leaves order-id enumeration with nothing to enumerate —
+ * you must already know the address to get anything back.
+ *
+ * Returns the bare token, not a URL: ZORGO_SITE_URL is still global (it points at
+ * ztech), so the site composes its own relative /order/${orderId}?token=${token}.
+ */
+const LINK_WINDOW_SECONDS = 15 * 60;
+
+app.post(
+	"/order/:orderId/link",
+	zValidator("json", z.object({ email: z.string().trim().email() })),
+	async (c) => {
+		const ip = c.req.header("x-forwarded-for") ?? "unknown";
+		if (await isRateLimited("catering_order_link", ip))
+			return c.json({ error: "Too many requests" }, 429);
+
+		const orderId = Number(c.req.param("orderId"));
+		if (!Number.isInteger(orderId) || orderId <= 0)
+			return c.json({ error: "Invalid order" }, 400);
+
+		const { email } = c.req.valid("json");
+		const order = await fetchOrder(orderId);
+
+		// One shape of failure for "no such order", "wrong email" and "too old", so a
+		// caller can't tell an order that exists from one that doesn't.
+		const placed = order?.time_placed ? new Date(order.time_placed).getTime() : 0;
+		const fresh = Date.now() - placed < LINK_WINDOW_SECONDS * 1000;
+		const matches =
+			!!order?.customer?.email &&
+			order.customer.email.trim().toLowerCase() === email.trim().toLowerCase();
+
+		if (!order || !matches || !fresh)
+			return c.json({ error: "No matching order" }, 404);
+
+		return c.json({ token: await mintOrderToken(redis, orderId) });
+	},
+);
 
 export default app;

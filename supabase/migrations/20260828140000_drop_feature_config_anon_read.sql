@@ -1,0 +1,19 @@
+-- ZOR-421 — franchise_feature_config was readable by anon with USING (true), for
+-- every franchise. Those rows carry `notification_emails` (staff addresses) and
+-- `contact.forms[].email`, so anyone holding the public anon key could enumerate
+-- them. Zestia's catering row alone listed five.
+--
+-- Safe to drop now that:
+--   * websites read a stripped, public subset baked in at prebuild
+--     (lib/generated/featureConfig.ts, via GET /franchise-info/feature-config),
+--     so no browser needs this table any more;
+--   * every server-side caller passes its service-role client explicitly
+--     (getFranchiseFeatureConfig's new `client` argument) instead of relying on
+--     the shared anon client and this policy;
+--   * the POS/portal read authenticated and are covered by the two
+--     {authenticated} policies, which are untouched.
+--
+-- MenuStore still calls getFranchiseFeatureConfig on a website. With this policy
+-- gone that returns zero rows, which the function already maps to null and the
+-- store to {}. It degrades, it does not throw. See ZOR-396 / the note there.
+drop policy if exists franchise_feature_config_anon_read on public.franchise_feature_config;

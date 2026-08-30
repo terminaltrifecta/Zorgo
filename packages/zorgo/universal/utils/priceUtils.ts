@@ -134,7 +134,7 @@ export function priceOrderItems(
 
 	return items.flatMap((item) => {
 		try {
-			return [priceOrderItem(item, variantById.get(item.item_id))];
+			return [priceOrderItem(item, variantById.get(item.item_id), variantById)];
 		} catch (error) {
 			if (options.onUnpriceable === "drop" && error instanceof PriceError) return [];
 			throw error;
@@ -142,11 +142,27 @@ export function priceOrderItems(
 	});
 }
 
-function priceOrderItem(item: OrderItem, variant: ItemVariant | undefined): OrderItem {
+function priceOrderItem(
+	item: OrderItem,
+	variant: ItemVariant | undefined,
+	variantById: Map<number, ItemVariant>,
+): OrderItem {
 	if (!variant) throw new PriceError(`Item ${item.item_id} is not on the menu`);
 
+	const ownRules = variant.rules ?? [];
+
+	// A rule can offer an item as a pick ("choose a pita chip flavor"), and that
+	// item can carry its own rule in turn ("choose its dip") — one level of
+	// nesting, the same one `buildSubRuleGroups` resolves client-side. Both land
+	// in the same flat `item.selections` array, so both must resolve here.
+	const nestedRules = ownRules.flatMap((rule) =>
+		(rule.items ?? []).flatMap((ruleItem) => variantById.get(ruleItem.item_id)?.rules ?? []),
+	);
+
 	const ruleById = new Map(
-		(variant.rules ?? []).flatMap((r) => (r.rule_id != null ? [[r.rule_id, r] as const] : [])),
+		[...ownRules, ...nestedRules].flatMap((r) =>
+			r.rule_id != null ? [[r.rule_id, r] as const] : [],
+		),
 	);
 
 	const menuComponents = new Map((variant.components ?? []).map((c) => [c.id, c]));

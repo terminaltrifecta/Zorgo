@@ -46,3 +46,5 @@ next-env.d.ts
 /public/styles/
 /public/images/items/
 /public/images/logo.*
+# AVIF ladders encoded from assets/images/ — the originals are what's committed
+/public/images/**/*.avif

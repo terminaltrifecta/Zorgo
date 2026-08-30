@@ -30,58 +30,76 @@ export async function fetchOrder(orderId: number): Promise<Order | null> {
 const one = <T>(joined: T | T[] | null): T | null =>
 	(Array.isArray(joined) ? joined[0] : joined) ?? null;
 
+// Rules are fetched by what they attach to, never by the ids in the payload —
+// otherwise the order still chooses which rule prices it. A null id would go
+// into the filter as the literal "null", so only real ones go in.
+const ids = <T,>(values: (T | null | undefined)[]) =>
+	[...new Set(values)].filter((v): v is T => v != null);
+
 /**
  * The priced menu for a set of item ids: each variant's own price, portion
  * scheme, and the rules that attach to it — at item, base-item, or category
  * level. This is the same shape `MenuStore` holds on the client, so both sides
  * feed `priceOrderItems` the same thing.
+ *
+ * A rule can offer an item as a pick ("choose a pita chip flavor"), and that
+ * item can carry a rule of its own in turn ("choose its dip") — the same
+ * nesting `buildSubRuleGroups` resolves client-side. Both land in the same
+ * flat `item.selections` array on the order, so both must be priceable here:
+ * walk outward, fetching whatever new items a round of rules turns up, until
+ * a round turns up nothing new.
  */
 export async function getPricingMenu(itemIds: number[]): Promise<ItemVariant[]> {
-	if (itemIds.length === 0) return [];
+	const variantById = new Map<number, ItemVariant>();
+	let pending = [...new Set(itemIds)];
 
-	const { data } = await supabase
-		.from("items")
-		.select(
-			"item_id, name, price, base_item_id, base_items (category_id), portion_schemes (*)",
-		)
-		.in("item_id", itemIds)
-		.throwOnError();
+	while (pending.length > 0) {
+		const { data } = await supabase
+			.from("items")
+			.select(
+				"item_id, name, price, base_item_id, base_items (category_id), portion_schemes (*)",
+			)
+			.in("item_id", pending)
+			.throwOnError();
 
-	const variants = (data ?? []).map((row: any) => ({
-		item_id: row.item_id,
-		name: row.name,
-		price: row.price,
-		base_item_id: row.base_item_id,
-		category_id: one<any>(row.base_items)?.category_id,
-		portion_scheme: one(row.portion_schemes),
-	}));
+		const variants = (data ?? []).map((row: any) => ({
+			item_id: row.item_id,
+			name: row.name,
+			price: row.price,
+			base_item_id: row.base_item_id,
+			category_id: one<any>(row.base_items)?.category_id,
+			portion_scheme: one(row.portion_schemes),
+		}));
 
-	// Rules are fetched by what they attach to, never by the ids in the payload —
-	// otherwise the order still chooses which rule prices it. A null id would go
-	// into the filter as the literal "null", so only real ones go in.
-	const ids = <T,>(values: (T | null | undefined)[]) =>
-		[...new Set(values)].filter((v): v is T => v != null);
+		const [rules, components] = await Promise.all([
+			getRules(
+				supabase,
+				ids(variants.map((v) => v.base_item_id)).map((base_item_id) => ({ base_item_id }) as BaseItem),
+				ids(variants.map((v) => v.category_id)).map((category_id) => ({ category_id }) as Category),
+				variants as ItemVariant[],
+			),
+			getComponents(supabase, pending),
+		]);
 
-	const [rules, components] = await Promise.all([
-		getRules(
-			supabase,
-			ids(variants.map((v) => v.base_item_id)).map((base_item_id) => ({ base_item_id }) as BaseItem),
-			ids(variants.map((v) => v.category_id)).map((category_id) => ({ category_id }) as Category),
-			variants as ItemVariant[],
-		),
-		getComponents(supabase, itemIds),
-	]);
+		for (const { category_id, ...variant } of variants) {
+			variantById.set(variant.item_id, {
+				...variant,
+				components: components.filter((c) => c.item_id === variant.item_id),
+				rules: rules.filter(
+					(rule) =>
+						rule.item_id === variant.item_id ||
+						(rule.base_item_id != null && rule.base_item_id === variant.base_item_id) ||
+						(rule.category_id != null && rule.category_id === category_id),
+				),
+			});
+		}
 
-	return variants.map(({ category_id, ...variant }) => ({
-		...variant,
-		components: components.filter((c) => c.item_id === variant.item_id),
-		rules: rules.filter(
-			(rule) =>
-				rule.item_id === variant.item_id ||
-				(rule.base_item_id != null && rule.base_item_id === variant.base_item_id) ||
-				(rule.category_id != null && rule.category_id === category_id),
-		),
-	}));
+		pending = ids(rules.flatMap((rule) => rule.items?.map((i) => i.item_id) ?? [])).filter(
+			(id) => !variantById.has(id),
+		);
+	}
+
+	return [...variantById.values()];
 }
 
 /**
