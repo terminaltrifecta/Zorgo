@@ -1,5 +1,11 @@
 # @zorgo/next
 
+## 2.0.0
+
+### Major Changes
+
+- uuuhhihuhhh restaurant does a lot of stuff
+
 ## 1.3.0
 
 ### Minor Changes
