@@ -12,14 +12,16 @@ import {
 	insertOrderItems,
 	getSiblingLocations,
 	getLocationsForFranchise,
+	getOrderComponentBreakdown,
 	authorize,
 } from "@zorgo/universal";
 import { dbSelectionKey, selectionIdentity, selectionKey } from "../../lib/selectionKey";
 import { fetchCustomer } from "../../lib/customers";
-import { franchiseOfLocation } from "../../lib/locations";
+import { franchiseOfLocation, fetchFranchise } from "../../lib/locations";
 import { fetchOrder, repriceOrder } from "@zorgo/backend/orders/fetch";
 import { resolveOrderAccess } from "@zorgo/backend/orders/access";
 import { attachOrderDetail } from "@zorgo/backend/orders/detail";
+import { generateOrderPdf, ORDER_PDF_BRIEF, ORDER_PDF_RECEIPT } from "@zorgo/backend";
 import { paginate } from "../../lib/pagination";
 import { supabase, redis } from "../../lib/clients";
 import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
@@ -39,11 +41,62 @@ import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
 
+// Columns on `orders` itself. Customer name is deliberately absent: it lives on the
+// joined customers row, and ordering a parent by an embedded column does not survive
+// range pagination.
+const ORDER_SORT_COLUMNS = [
+	"time_placed",
+	"time_requested",
+	"order_code",
+	"order_status",
+	"total",
+] as const;
+
+/**
+ * PostgREST parses the or() expression itself, so any character that could terminate a
+ * predicate or open a new one has to leave the string before it gets there. Wildcards
+ * are ours to add, not the caller's to inject — `_` and `%` included, since ilike reads
+ * them as "any one character" and "any run of characters" rather than as literals.
+ */
+function searchTerm(raw: string): string {
+	return raw.replace(/[(),.*:%_"'\\]/g, " ").trim();
+}
+
+/**
+ * Status is an integer in the column and a label on the screen, so a search for "paid"
+ * has to resolve to the codes behind it. Derived from the constant's own key names —
+ * a display map here would drift from the one the client renders.
+ */
+function statusesMatching(term: string): number[] {
+	const needle = term.toLowerCase();
+	return Object.entries(ORDER_STORE_CONSTANTS.ORDER_STATUS)
+		.filter(
+			([name, code]) =>
+				code !== ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING &&
+				name.toLowerCase().replace(/_/g, " ").includes(needle),
+		)
+		.map(([, code]) => code);
+}
+
 const GetOrdersSchema = z.object({
 	franchiseId: z.coerce.number().int().positive().optional(),
 	locationId: z.coerce.number().int().positive().optional(),
 	customerId: z.coerce.number().int().positive().optional(),
 	search: z.string().trim().min(1).optional(),
+	/** Comma-separated order_status values. */
+	status: z
+		.string()
+		.optional()
+		.transform((raw) =>
+			raw
+				? raw
+						.split(",")
+						.map((value) => Number.parseInt(value, 10))
+						.filter((value) => Number.isInteger(value))
+				: undefined,
+		),
+	sortBy: z.enum(ORDER_SORT_COLUMNS).default("time_placed"),
+	sortDir: z.enum(["asc", "desc"]).default("desc"),
 	page: z.coerce.number().int().min(1).default(1),
 	pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -52,7 +105,7 @@ const GetOrdersSchema = z.object({
 // optional customer-name search. Franchise/location are optional filters — when
 // omitted, spans every location the caller's token can access.
 app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
-	const { franchiseId, locationId, customerId, search, page, pageSize } =
+	const { franchiseId, locationId, customerId, search, status, sortBy, sortDir, page, pageSize } =
 		c.req.valid("query");
 	const auth = c.get("auth");
 	// Portal devs/reps have global access — unbounded unless they pin a franchise/location.
@@ -109,20 +162,37 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 		return c.json({ rows: [], total: 0, page, pageSize });
 	}
 
-	// Name search resolves to matching customer_ids first, then filters orders —
-	// avoids an inner-join hint on the shared ORDER_SELECT.
+	// One box, four axes: order code, customer name, location name and status label.
+	// Name and location live on other tables, so they resolve to id lists first — an
+	// inner-join hint on the shared ORDER_SELECT would change every caller's payload.
 	// ponytail: single-token ilike; "first last" won't match. Add tsvector if needed.
-	let searchCustomerIds: number[] | null = null;
+	let searchOr: string | null = null;
+	let term = "";
 	if (search) {
-		const { data: customers, error } = await supabase
-			.from("customers")
-			.select("customer_id")
-			.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%`);
-		if (error) throw error;
-		searchCustomerIds = (customers ?? []).map((row) => row.customer_id);
-		if (searchCustomerIds.length === 0) {
-			return c.json({ rows: [], total: 0, page, pageSize });
-		}
+		term = searchTerm(search);
+		if (!term) return c.json({ rows: [], total: 0, page, pageSize });
+
+		const [customers, locations] = await Promise.all([
+			supabase
+				.from("customers")
+				.select("customer_id")
+				.or(`first_name.ilike.%${term}%,last_name.ilike.%${term}%`),
+			supabase.from("locations").select("location_id").ilike("name", `%${term}%`),
+		]);
+		if (customers.error) throw customers.error;
+		if (locations.error) throw locations.error;
+
+		const predicates = [`order_code.ilike.*${term}*`];
+		const customerIds = (customers.data ?? []).map((row) => row.customer_id);
+		if (customerIds.length) predicates.push(`customer_id.in.(${customerIds.join(",")})`);
+		const locationMatches = (locations.data ?? []).map((row) => row.location_id);
+		if (locationMatches.length)
+			predicates.push(`location_id.in.(${locationMatches.join(",")})`);
+		const statusMatches = statusesMatching(term);
+		if (statusMatches.length)
+			predicates.push(`order_status.in.(${statusMatches.join(",")})`);
+
+		searchOr = predicates.join(",");
 	}
 
 	// Hiding QA accounts is a production concern. In development they are the only accounts
@@ -138,7 +208,8 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 		let query: any = q;
 		if (locationIds != null) query = query.in("location_id", locationIds);
 		if (customerId != null) query = query.eq("customer_id", customerId);
-		if (searchCustomerIds != null) query = query.in("customer_id", searchCustomerIds);
+		if (searchOr) query = query.or(searchOr);
+		if (status?.length) query = query.in("order_status", status);
 		// A STAGING row is a cart, not an order: the POS writes one the moment items are
 		// added, and every catering request is born STAGING and only becomes REQUESTED on
 		// submit. Listing them puts hundreds of abandoned carts in front of a manager, none
@@ -148,17 +219,51 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 		return excludeTestCustomers ? query.or(excludeTestCustomers) : query;
 	};
 
+	// Typing a whole order code is a lookup, not a filter: that row leads the first page
+	// instead of sitting wherever the active sort drops it. A code identifies one order,
+	// so the paging below only ever has to shift by one.
+	let pinned: Order | null = null;
+	if (term) {
+		const { data, error } = await (
+			applyFilters(
+				supabase.from("orders").select(ORDER_STORE_CONSTANTS.ORDER_SELECT),
+			) as any
+		)
+			.ilike("order_code", term)
+			.limit(1);
+		if (error) throw error;
+		if (data?.length) pinned = mapOrderRow(data[0]);
+	}
+	const pinnedId = pinned?.order_id ?? null;
+
 	const result = await paginate<Order>(
 		page,
 		pageSize,
 		async (limit, offset) => {
-			const { data, error } = await applyFilters(
+			// The pinned row takes the first slot of page 1, so the rest shift back one:
+			// page 1 asks for one fewer row, and every later page starts one earlier.
+			const take = pinnedId != null && page === 1 ? limit - 1 : limit;
+			const from = pinnedId != null && page > 1 ? offset - 1 : offset;
+			// A page with room for nothing but the pinned row must not ask for a
+			// negative range.
+			if (take <= 0) return pinned ? [pinned] : [];
+
+			let query: any = applyFilters(
 				supabase.from("orders").select(ORDER_STORE_CONSTANTS.ORDER_SELECT),
-			)
-				.order("time_placed", { ascending: false })
-				.range(offset, offset + limit - 1);
+			);
+			// Excluded from the body so the pin does not show up twice.
+			if (pinnedId != null) query = query.neq("order_id", pinnedId);
+
+			const { data, error } = await query
+				.order(sortBy, { ascending: sortDir === "asc", nullsFirst: false })
+				// Tiebreaker, not a preference: rows sharing a sort value have no inherent
+				// order, so without it the same row can appear on two pages while another
+				// is skipped entirely.
+				.order("order_id", { ascending: false })
+				.range(from, from + take - 1);
 			if (error) throw error;
-			return (data ?? []).map(mapOrderRow);
+			const rows = (data ?? []).map(mapOrderRow);
+			return pinned && page === 1 ? [pinned, ...rows] : rows;
 		},
 		async () => {
 			const { count, error } = await applyFilters(
@@ -522,6 +627,45 @@ app.get("/:orderId/detail", async (c) => {
 
 	const detailedOrder = await attachOrderDetail(order, franchiseId);
 	return c.json({ order: detailedOrder });
+});
+
+const OrderPdfQuerySchema = z.object({ variant: z.enum(["brief", "receipt"]).default("brief") });
+
+app.get("/:orderId/pdf", zValidator("query", OrderPdfQuerySchema), async (c) => {
+	const auth = c.get("auth");
+	if (!auth) return c.json({ error: "Unauthorized" }, 403);
+
+	const orderId = parseOrderId(c.req.param("orderId"));
+	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
+
+	const order = await fetchOrder(orderId);
+	if (!order) return c.json({ error: "Order not found" }, 404);
+
+	const franchiseId = await franchiseOfLocation(order.location_id);
+	if (
+		!authorize(auth, {
+			capability: "orders.view",
+			franchiseId,
+			locationId: order.location_id,
+			portal: true,
+		})
+	) {
+		return c.json({ error: "Unauthorized" }, 403);
+	}
+
+	const franchise = franchiseId ? await fetchFranchise(franchiseId) : null;
+	if (!franchise) return c.json({ error: "Franchise not found" }, 404);
+
+	const { variant } = c.req.valid("query");
+	const pdf = await generateOrderPdf(order, franchise, {
+		components: getOrderComponentBreakdown(order),
+		sections: variant === "receipt" ? ORDER_PDF_RECEIPT : ORDER_PDF_BRIEF,
+	});
+
+	return c.body(new Uint8Array(pdf), 200, {
+		"Content-Type": "application/pdf",
+		"Content-Disposition": `attachment; filename="order-${orderId}-${variant}.pdf"`,
+	});
 });
 
 export default app;

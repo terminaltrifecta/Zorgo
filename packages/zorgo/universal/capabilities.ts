@@ -68,7 +68,6 @@ export const CAPABILITIES = [
 const FRANCHISE_PAGES: Capability[] = [
 	"ztech.page.franchises",
 	"ztech.page.locations",
-	"ztech.page.performance",
 	"ztech.page.orders",
 ];
 

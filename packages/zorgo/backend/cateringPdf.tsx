@@ -1,26 +1,76 @@
 import React from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import type { Franchise, Order, OrderComponent } from "../universal";
-import { formatPhone, formatPrice, getComponentDisplayQuantity, orderRef } from "../universal";
+import {
+	formatAddOnPrice,
+	formatCateringLineLabel,
+	formatPhone,
+	formatPrice,
+	getComponentDisplayQuantity,
+	itemizeOrder,
+	orderRef,
+} from "../universal";
 import { LOCATION_ORDERING_TIMEZONE } from "../universal/utils/locationOrderingAvailability";
 
 async function getPdf() {
 	return import("@react-pdf/renderer");
 }
 
-interface Props {
-	showPrices: boolean;
-	order: Order;
-	franchise: Franchise;
-	components: OrderComponent[];
+export interface OrderPdfSections {
+	eventDetails: boolean;
+	/** Whether the item breakdown renders inside the Pricing section. */
+	items: boolean;
+	/** Whether each item's line shows its add-on selections, indented underneath it. */
+	addOns: boolean;
+	components: boolean;
+	pricing: boolean;
 }
 
-export async function generateCateringOrderPdf(
+/** What every email attaches today. Keep byte-for-byte identical — this is the brief a
+ *  kitchen prints from. */
+export const ORDER_PDF_BRIEF: OrderPdfSections = {
+	eventDetails: true,
+	items: true,
+	addOns: true,
+	components: true,
+	pricing: true,
+};
+
+/** What a customer downloads: no staff contact block, no kitchen component table. */
+export const ORDER_PDF_RECEIPT: OrderPdfSections = {
+	eventDetails: false,
+	items: true,
+	addOns: true,
+	components: false,
+	pricing: true,
+};
+
+export interface GenerateOrderPdfOptions {
+	components: OrderComponent[];
+	sections?: OrderPdfSections;
+}
+
+export async function generateOrderPdf(
 	order: Order,
 	franchise: Franchise,
-	components: OrderComponent[],
+	options: GenerateOrderPdfOptions,
 ): Promise<Buffer> {
-	const { Document, Page, Text, View, StyleSheet, renderToBuffer } = await getPdf();
+	const { renderToBuffer } = await getPdf();
+	return renderToBuffer((await buildOrderPdfDocument(order, franchise, options)) as any);
+}
+
+function formatHeaderDate(value: Date | string) {
+	return formatInTimeZone(new Date(value), LOCATION_ORDERING_TIMEZONE, "MMM d, yyyy 'at' h:mm a");
+}
+
+/** Split out from generateOrderPdf so a test can assert on the element tree without
+ *  invoking @react-pdf/renderer's actual PDF renderer. */
+export async function buildOrderPdfDocument(
+	order: Order,
+	franchise: Franchise,
+	{ components, sections = ORDER_PDF_BRIEF }: GenerateOrderPdfOptions,
+) {
+	const { Document, Page, Text, View, StyleSheet } = await getPdf();
 
 	const styles = StyleSheet.create({
 		page: { padding: 40, fontSize: 11, fontFamily: "Helvetica", color: "#111" },
@@ -34,9 +84,15 @@ export async function generateCateringOrderPdf(
 		subtitle: {
 			fontSize: 12,
 			color: "#777",
-			marginBottom: 24,
+			marginBottom: 4,
 			textTransform: "uppercase",
 			fontWeight: "semibold",
+			textAlign: "center",
+		},
+		headerMeta: {
+			fontSize: 9,
+			color: "#999",
+			marginBottom: 24,
 			textAlign: "center",
 		},
 		section: { marginBottom: 20 },
@@ -100,26 +156,51 @@ export async function generateCateringOrderPdf(
 			flex: 1,
 			textAlign: "right",
 		},
-		tableGroupRow: {
+		invoiceLine: {
+			marginBottom: 8,
+		},
+		invoiceLineRow: {
 			flexDirection: "row",
-			backgroundColor: "#f5f5f5",
-			borderTopWidth: 1,
-			borderTopColor: "#e0e0e0",
+			alignItems: "flex-end",
 		},
-		tableGroupCell: {
-			padding: 5,
-			paddingLeft: 8,
-			fontSize: 9,
+		invoiceLineName: {
+			fontSize: 11,
 			fontFamily: "Helvetica-Bold",
-			color: "#666",
-			textTransform: "uppercase",
-			flex: 1,
+			color: "#111",
 		},
-		row: {
+		invoiceDots: {
+			flexGrow: 1,
+			marginHorizontal: 4,
+			marginBottom: 3,
+			borderBottomWidth: 1,
+			borderBottomColor: "#bbb",
+			borderBottomStyle: "dotted",
+		},
+		invoiceLinePrice: {
+			fontSize: 11,
+			fontFamily: "Helvetica-Bold",
+			color: "#111",
+		},
+		invoiceLineSublabel: {
+			fontSize: 9,
+			color: "#888",
+			marginTop: 1,
+		},
+		invoiceAddOnRow: {
 			flexDirection: "row",
 			justifyContent: "space-between",
-			marginBottom: 3,
+			paddingLeft: 14,
+			marginTop: 2,
 		},
+		invoiceAddOnName: {
+			fontSize: 9,
+			color: "#666",
+		},
+		invoiceAddOnPrice: {
+			fontSize: 9,
+			color: "#999",
+		},
+		row: { flexDirection: "row", justifyContent: "space-between", marginBottom: 3 },
 		label: { color: "#555" },
 		totalRow: {
 			flexDirection: "row",
@@ -130,124 +211,131 @@ export async function generateCateringOrderPdf(
 			borderTopColor: "#ccc",
 		},
 		totalText: { fontFamily: "Helvetica-Bold", fontSize: 12 },
-		twoColumn: {
-			flexDirection: "row",
-			marginBottom: 20,
-		},
-		column: {
-			flex: 1,
-		},
-		columnLeft: {
-			flex: 1,
-			marginRight: 8,
-		},
-		columnRight: {
-			flex: 1,
-			marginLeft: 8,
-		},
 	});
 
-	const { customer, time_requested, subtotal, service_fee, tax, discount, total } = order;
-	const activeItems = order.items.filter((i) => i.status !== "removed");
+	// Local to this render — closes over Text/View/styles so the brief and receipt
+	// variants can share one header and one pricing footer without duplicating markup.
+	function PdfHeader() {
+		const subtitle = [franchise.name, order.is_catering ? "CATERING ORDER" : null, `#${orderRef(order)}`]
+			.filter(Boolean)
+			.join("   ·   ");
+		const meta = [
+			`Placed ${formatHeaderDate(order.time_placed)}`,
+			order.time_requested ? `For ${formatHeaderDate(order.time_requested)}` : null,
+		]
+			.filter(Boolean)
+			.join("   ·   ");
 
-	const selectionTotals = new Map<string, Map<string, number>>();
-	for (const item of activeItems) {
-		for (const group of item.selections ?? []) {
-			if (!selectionTotals.has(group.group_name ?? "")) {
-				selectionTotals.set(group.group_name ?? "", new Map());
-			}
-			const groupMap = selectionTotals.get(group.group_name ?? "")!;
-			for (const sel of group.selections.filter((s) => s.status !== "removed" && s.quantity > 0)) {
-				groupMap.set(sel.name, (groupMap.get(sel.name) ?? 0) + sel.quantity);
-			}
-		}
+		return (
+			<>
+				<Text style={styles.title}>{sections.eventDetails ? "Catering Order Brief" : "Order Receipt"}</Text>
+				<Text style={styles.subtitle}>{subtitle}</Text>
+				<Text style={styles.headerMeta}>{meta}</Text>
+			</>
+		);
 	}
 
-	return renderToBuffer(
+	function PdfPricing({ itemized }: { itemized: ReturnType<typeof itemizeOrder> }) {
+		return (
+			<View style={styles.section}>
+				<Text style={styles.sectionTitle}>Pricing</Text>
+				{sections.items &&
+					itemized.lines.map((line, i) => (
+						<View key={i} style={styles.invoiceLine}>
+							<View style={styles.invoiceLineRow}>
+								<Text style={styles.invoiceLineName}>
+									{line.name}
+									{!line.perPerson && line.quantity > 1 ? ` × ${line.quantity}` : ""}
+								</Text>
+								<View style={styles.invoiceDots} />
+								<Text style={styles.invoiceLinePrice}>{formatPrice(line.lineTotal)}</Text>
+							</View>
+							{line.perPerson && <Text style={styles.invoiceLineSublabel}>{formatCateringLineLabel(line)}</Text>}
+							{line.perPerson && sections.addOns && (
+								<View style={styles.invoiceAddOnRow}>
+									<Text style={styles.invoiceAddOnName}>Base Price</Text>
+									<Text style={styles.invoiceAddOnPrice}>{`${formatPrice(line.basePrice)}/person`}</Text>
+								</View>
+							)}
+							{sections.addOns &&
+								line.addOns.map((addOn, j) => (
+									<View key={j} style={styles.invoiceAddOnRow}>
+										<Text style={styles.invoiceAddOnName}>{addOn.name}</Text>
+										<Text style={styles.invoiceAddOnPrice}>{formatAddOnPrice(addOn, line.perPerson)}</Text>
+									</View>
+								))}
+						</View>
+					))}
+				{itemized.discount > 0 && (
+					<View style={styles.row}>
+						<Text style={styles.label}>Discount</Text>
+						<Text>{`(${formatPrice(itemized.discount)})`}</Text>
+					</View>
+				)}
+				<View style={styles.row}>
+					<Text style={styles.label}>Service Fee</Text>
+					<Text>{formatPrice(itemized.serviceFee)}</Text>
+				</View>
+				<View style={styles.row}>
+					<Text style={styles.label}>Sales Tax</Text>
+					<Text>{formatPrice(itemized.tax)}</Text>
+				</View>
+				<View style={styles.totalRow}>
+					<Text style={styles.totalText}>Total</Text>
+					<Text style={styles.totalText}>{formatPrice(itemized.total)}</Text>
+				</View>
+			</View>
+		);
+	}
+
+	const { customer } = order;
+	const itemized = itemizeOrder(order);
+
+	return (
 		<Document>
 			<Page size="A4" style={styles.page}>
-				<Text style={styles.title}>Catering Order Brief</Text>
-				<Text style={styles.subtitle}>{franchise.name} · #{orderRef(order)}</Text>
+				{PdfHeader()}
 
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Event Details</Text>
-					<View style={styles.table}>
-						<View style={{ flexDirection: "row" }}>
-							<Text style={styles.tableLabelCell}>Name</Text>
-							<Text style={styles.tableValueCell}>{customer.first_name} {customer.last_name}</Text>
-						</View>
-						<View style={styles.tableRow}>
-							<Text style={styles.tableLabelCell}>Email</Text>
-							<Text style={styles.tableValueCell}>{customer.email}</Text>
-						</View>
-						<View style={styles.tableRow}>
-							<Text style={styles.tableLabelCell}>Phone</Text>
-							<Text style={styles.tableValueCell}>{formatPhone(customer.phone.replace(/\D/g, ""))}</Text>
-						</View>
-						<View style={styles.tableRow}>
-							<Text style={styles.tableLabelCell}>Pickup Date</Text>
-							<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(time_requested!), LOCATION_ORDERING_TIMEZONE, "MMMM d, yyyy")}</Text>
-						</View>
-						<View style={styles.tableRow}>
-							<Text style={styles.tableLabelCell}>Pickup Time</Text>
-							<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(time_requested!), LOCATION_ORDERING_TIMEZONE, "h:mm a")}</Text>
-						</View>
-						{order.location_name && (
+				{sections.eventDetails && (
+					<View style={styles.section}>
+						<Text style={styles.sectionTitle}>Event Details</Text>
+						<View style={styles.table}>
+							<View style={{ flexDirection: "row" }}>
+								<Text style={styles.tableLabelCell}>Name</Text>
+								<Text style={styles.tableValueCell}>{customer.first_name} {customer.last_name}</Text>
+							</View>
 							<View style={styles.tableRow}>
-								<Text style={styles.tableLabelCell}>Location</Text>
-								<Text style={styles.tableValueCell}>{order.location_name}</Text>
+								<Text style={styles.tableLabelCell}>Email</Text>
+								<Text style={styles.tableValueCell}>{customer.email}</Text>
 							</View>
-						)}
-						<View style={styles.tableRow}>
-							<Text style={styles.tableLabelCell}>Utensils Needed?</Text>
-							<Text style={styles.tableValueCell}>Yes</Text>
-						</View>
-					</View>
-				</View>
-
-				<View style={styles.section}>
-					<Text style={styles.sectionTitle}>Items Ordered</Text>
-					<View style={styles.table}>
-						<View style={styles.tableHeaderRow}>
-							<Text style={styles.tableHeaderCell}>Item</Text>
-							<Text style={styles.tableHeaderCellRight}>Guests</Text>
-						</View>
-						{activeItems.map((item) => (
-							<View key={String(item.order_item_id)} style={styles.tableRow}>
-								<Text style={styles.tableNameCell}>{item.name}</Text>
-								<Text style={styles.tableQtyCell}>{item.quantity}</Text>
+							<View style={styles.tableRow}>
+								<Text style={styles.tableLabelCell}>Phone</Text>
+								<Text style={styles.tableValueCell}>{formatPhone(customer.phone.replace(/\D/g, ""))}</Text>
 							</View>
-						))}
-					</View>
-				</View>
-
-				<View style={styles.twoColumn}>
-					{selectionTotals.size > 0 && (
-						<View style={styles.columnLeft}>
-							<Text style={styles.sectionTitle}>Add-Ons</Text>
-							<View style={styles.table}>
-								<View style={styles.tableHeaderRow}>
-									<Text style={styles.tableHeaderCell}>Add-On</Text>
-									<Text style={styles.tableHeaderCellRight}>Qty</Text>
+							<View style={styles.tableRow}>
+								<Text style={styles.tableLabelCell}>Pickup Date</Text>
+								<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(order.time_requested!), LOCATION_ORDERING_TIMEZONE, "MMMM d, yyyy")}</Text>
+							</View>
+							<View style={styles.tableRow}>
+								<Text style={styles.tableLabelCell}>Pickup Time</Text>
+								<Text style={styles.tableValueCell}>{formatInTimeZone(new Date(order.time_requested!), LOCATION_ORDERING_TIMEZONE, "h:mm a")}</Text>
+							</View>
+							{order.location_name && (
+								<View style={styles.tableRow}>
+									<Text style={styles.tableLabelCell}>Location</Text>
+									<Text style={styles.tableValueCell}>{order.location_name}</Text>
 								</View>
-								{Array.from(selectionTotals.entries()).map(([groupName, selMap]) => (
-									<React.Fragment key={groupName}>
-										<View style={styles.tableGroupRow}>
-											<Text style={styles.tableGroupCell}>{groupName}</Text>
-										</View>
-										{Array.from(selMap.entries()).map(([name, qty]) => (
-											<View key={name} style={styles.tableRow}>
-												<Text style={styles.tableNameCell}>{name}</Text>
-												<Text style={styles.tableQtyCell}>{qty}</Text>
-											</View>
-										))}
-									</React.Fragment>
-								))}
+							)}
+							<View style={styles.tableRow}>
+								<Text style={styles.tableLabelCell}>Utensils Needed?</Text>
+								<Text style={styles.tableValueCell}>Yes</Text>
 							</View>
 						</View>
-					)}
+					</View>
+				)}
 
-					<View style={selectionTotals.size > 0 ? styles.columnRight : styles.column}>
+				{sections.components && (
+					<View style={styles.section}>
 						<Text style={styles.sectionTitle}>Components</Text>
 						<View style={styles.table}>
 							<View style={styles.tableHeaderRow}>
@@ -262,44 +350,10 @@ export async function generateCateringOrderPdf(
 							))}
 						</View>
 					</View>
-				</View>
+				)}
 
-				{subtotal != null || tax != null || total != null ? (
-					<View style={styles.section}>
-						<Text style={styles.sectionTitle}>Pricing</Text>
-						{subtotal != null && (
-							<View style={styles.row}>
-								<Text style={styles.label}>Subtotal</Text>
-								<Text>{formatPrice(subtotal)}</Text>
-							</View>
-						)}
-						{discount != null && discount > 0 && (
-							<View style={styles.row}>
-								<Text style={styles.label}>Discount</Text>
-								<Text>-{formatPrice(discount)}</Text>
-							</View>
-						)}
-						{service_fee != null && (
-							<View style={styles.row}>
-								<Text style={styles.label}>Service Fee</Text>
-								<Text>{formatPrice(service_fee)}</Text>
-							</View>
-						)}
-						{tax != null && (
-							<View style={styles.row}>
-								<Text style={styles.label}>Sales Tax</Text>
-								<Text>{formatPrice(tax)}</Text>
-							</View>
-						)}
-						{total != null && (
-							<View style={styles.totalRow}>
-								<Text style={styles.totalText}>Total</Text>
-								<Text style={styles.totalText}>{formatPrice(total)}</Text>
-							</View>
-						)}
-					</View>
-				) : null}
+				{sections.pricing && PdfPricing({ itemized })}
 			</Page>
-		</Document> as any
+		</Document>
 	);
 }

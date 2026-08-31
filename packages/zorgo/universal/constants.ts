@@ -101,7 +101,7 @@ export const ORDER_STORE_CONSTANTS = {
 			item_id, name, price,
 			portion_schemes (id, franchise_id, geometry, name, min_divisions, max_divisions),
 			base_items (
-				base_item_id, category_id, name,
+				base_item_id, category_id, name, per_person,
 				categories (category_id, name, is_catering)
 			)
 		),

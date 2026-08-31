@@ -2,12 +2,13 @@ import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import type { ActionCapability } from "@zorgo/universal";
-import { authorize } from "@zorgo/universal";
+import { authorize, getOrderComponentBreakdown } from "@zorgo/universal";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { mintOrderToken, resolveOrderAccess } from "@zorgo/backend/orders/access";
 import { attachOrderDetail } from "@zorgo/backend/orders/detail";
+import { generateOrderPdf, ORDER_PDF_RECEIPT } from "@zorgo/backend";
 import { redis } from "../../lib/clients";
-import { franchiseOfLocation } from "../../lib/locations";
+import { franchiseOfLocation, fetchFranchise } from "../../lib/locations";
 import { confirmOrder } from "../../lib/confirmOrder";
 import type { AppEnv } from "../middleware/auth";
 
@@ -70,6 +71,40 @@ app.get("/order/:orderId", zValidator("query", z.object({ token: z.string().min(
 
 	const detailedOrder = await attachOrderDetail(order, franchiseId);
 	return c.json({ order: detailedOrder, capabilities });
+});
+
+// The customer-facing receipt download. Deliberately ignores any `variant` a caller
+// passes — this route mints no staff-side brief, ever, since a customer token must not
+// be able to pull the kitchen brief with staff contact details on it.
+app.get("/order/:orderId/pdf", zValidator("query", z.object({ token: z.string().min(1) })), async (c) => {
+	const ip = c.req.header("x-forwarded-for") ?? "unknown";
+	if (await isRateLimited("order_pdf", ip)) return c.json({ error: "Too many requests" }, 429);
+
+	const orderId = Number.parseInt(c.req.param("orderId"), 10);
+	if (!Number.isFinite(orderId) || orderId <= 0) return c.json({ error: "Invalid orderId" }, 400);
+
+	const { token } = c.req.valid("query");
+	const resolved = await resolveOrderAccess(redis, token);
+	if (!resolved || resolved.orderId !== orderId) {
+		return c.json({ error: "Invalid or expired confirmation link" }, 401);
+	}
+
+	const order = await fetchOrder(orderId);
+	if (!order) return c.json({ error: "Order not found" }, 404);
+
+	const franchiseId = await franchiseOfLocation(order.location_id);
+	const franchise = franchiseId ? await fetchFranchise(franchiseId) : null;
+	if (!franchise) return c.json({ error: "Franchise not found" }, 404);
+
+	const pdf = await generateOrderPdf(order, franchise, {
+		components: getOrderComponentBreakdown(order),
+		sections: ORDER_PDF_RECEIPT,
+	});
+
+	return c.body(new Uint8Array(pdf), 200, {
+		"Content-Type": "application/pdf",
+		"Content-Disposition": `attachment; filename="order-${orderId}-receipt.pdf"`,
+	});
 });
 
 /**

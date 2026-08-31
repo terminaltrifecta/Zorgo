@@ -47,7 +47,8 @@ vi.mock("@zorgo/backend", () => ({
 	STAFF_CATERING_CONFIRMED_EMAIL_NAME: "Catering Order Confirmed",
 	CUSTOMER_CATERING_CONFIRMED_EMAIL_NAME: "Catering Order Confirmed",
 	ORDER_CONFIRMATION_EMAIL_NAME: "Order Confirmation",
-	generateCateringOrderPdf: async () => Buffer.from("pdf"),
+	generateOrderPdf: async () => Buffer.from("pdf"),
+	ORDER_PDF_BRIEF: { eventDetails: true, items: true, addOns: true, components: true, pricing: true },
 	customerDisplayName: (c: { first_name: string; last_name?: string }) =>
 		[c.first_name, c.last_name].filter(Boolean).join(" "),
 	emailFrom: (name: string, address = "confirmation") => `${name} Website <${address}@emails.zorgo.ai>`,

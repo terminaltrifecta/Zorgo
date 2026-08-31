@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { LocationStore } from "@zorgo";
 import { OrderTable } from "@zorgo/universal/components";
 
 export default function OrdersPage() {
+	const router = useRouter();
 	const franchiseId = LocationStore((state) => state.franchiseId);
 
 	return (
@@ -17,7 +19,10 @@ export default function OrdersPage() {
 				</p>
 			</div>
 
-			<OrderTable franchiseId={franchiseId} />
+			<OrderTable
+				franchiseId={franchiseId}
+				onRowClick={(order) => router.push(`/order/${order.order_id}`)}
+			/>
 		</div>
 	);
 }

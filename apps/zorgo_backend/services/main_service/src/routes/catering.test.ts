@@ -6,7 +6,7 @@ const resolveOrderAccess = vi.fn();
 const mintOrderToken = vi.fn(async () => "minted-token");
 vi.mock("@zorgo/backend/orders/access", () => ({ resolveOrderAccess, mintOrderToken }));
 
-const FIXED_ORDER = { order_id: 7, location_id: 10 };
+const FIXED_ORDER = { order_id: 7, location_id: 10, items: [] };
 const fetchOrder = vi.fn(async (): Promise<typeof FIXED_ORDER | null> => FIXED_ORDER);
 vi.mock("@zorgo/backend/orders/fetch", () => ({ fetchOrder }));
 
@@ -14,7 +14,16 @@ const confirmOrder = vi.fn();
 vi.mock("../../lib/confirmOrder", () => ({ confirmOrder }));
 
 const franchiseOfLocation = vi.fn(async () => 1);
-vi.mock("../../lib/locations", () => ({ franchiseOfLocation }));
+const fetchFranchise = vi.fn(async () => ({ franchise_id: 1, name: "Test Franchise" }));
+vi.mock("../../lib/locations", () => ({ franchiseOfLocation, fetchFranchise }));
+
+const generateOrderPdf = vi.fn(async (_order?: unknown, _franchise?: unknown, _options?: unknown) =>
+	Buffer.from("pdf"),
+);
+vi.mock("@zorgo/backend", () => ({
+	generateOrderPdf,
+	ORDER_PDF_RECEIPT: { eventDetails: false, items: true, addOns: true, components: false, pricing: true },
+}));
 
 const FIXED_DETAILED_ORDER = { ...FIXED_ORDER, events: [], actorNames: undefined };
 const attachOrderDetail = vi.fn(async () => FIXED_DETAILED_ORDER);
@@ -50,12 +59,20 @@ function orderAccess(orderId: number | string, token: unknown, ip = "1.1.1.1") {
 	});
 }
 
+function orderPdf(orderId: number | string, query: string, ip = "1.1.1.1") {
+	return app.request(`/catering/order/${orderId}/pdf?${query}`, {
+		headers: { "x-forwarded-for": ip },
+	});
+}
+
 beforeEach(() => {
 	resolveOrderAccess.mockReset();
 	fetchOrder.mockReset().mockResolvedValue(FIXED_ORDER);
 	confirmOrder.mockReset();
 	franchiseOfLocation.mockReset().mockResolvedValue(1);
+	fetchFranchise.mockReset().mockResolvedValue({ franchise_id: 1, name: "Test Franchise" });
 	attachOrderDetail.mockReset().mockResolvedValue(FIXED_DETAILED_ORDER);
+	generateOrderPdf.mockClear();
 });
 
 describe("POST /catering/confirm", () => {
@@ -184,6 +201,60 @@ describe("GET /catering/order/:orderId", () => {
 			expect((await orderAccess(7, "tok", ip)).status).not.toBe(429);
 		}
 		expect((await orderAccess(7, "tok", ip)).status).toBe(429);
+	});
+});
+
+describe("GET /catering/order/:orderId/pdf", () => {
+	it("401s an unresolvable token", async () => {
+		resolveOrderAccess.mockResolvedValueOnce(null);
+
+		const res = await orderPdf(7, "token=bad", "11.0.0.1");
+
+		expect(res.status).toBe(401);
+		expect(fetchOrder).not.toHaveBeenCalled();
+		expect(generateOrderPdf).not.toHaveBeenCalled();
+	});
+
+	it("401s a token whose embedded orderId doesn't match the route", async () => {
+		resolveOrderAccess.mockResolvedValueOnce({ orderId: 999, access: {} });
+
+		const res = await orderPdf(7, "token=tok", "11.0.0.2");
+
+		expect(res.status).toBe(401);
+		expect(generateOrderPdf).not.toHaveBeenCalled();
+	});
+
+	it("404s when the order no longer exists", async () => {
+		resolveOrderAccess.mockResolvedValueOnce({ orderId: 7, access: {} });
+		fetchOrder.mockResolvedValueOnce(null);
+
+		const res = await orderPdf(7, "token=tok", "11.0.0.3");
+
+		expect(res.status).toBe(404);
+		expect(generateOrderPdf).not.toHaveBeenCalled();
+	});
+
+	it("streams the receipt PDF for a valid token, ignoring any requested variant", async () => {
+		resolveOrderAccess.mockResolvedValueOnce({ orderId: 7, access: {} });
+
+		const res = await orderPdf(7, "token=tok&variant=brief", "11.0.0.4");
+
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toBe("application/pdf");
+		expect(generateOrderPdf).toHaveBeenCalledTimes(1);
+		expect(generateOrderPdf.mock.calls[0]![2]).toMatchObject({
+			sections: { eventDetails: false, components: false },
+		});
+	});
+
+	it("429s an IP past the pdf rate limit", async () => {
+		resolveOrderAccess.mockResolvedValue({ orderId: 7, access: {} });
+
+		const ip = "11.0.0.5";
+		for (let i = 0; i < 10; i++) {
+			expect((await orderPdf(7, "token=tok", ip)).status).not.toBe(429);
+		}
+		expect((await orderPdf(7, "token=tok", ip)).status).toBe(429);
 	});
 });
 

@@ -87,7 +87,14 @@ export {
 	type OrderConfirmationEmailProps,
 } from "./emails/order-confirmation";
 export { emailSubject, customerDisplayName } from "./emails/subjects";
-export { generateCateringOrderPdf } from "./cateringPdf";
+export {
+	generateOrderPdf,
+	buildOrderPdfDocument,
+	ORDER_PDF_BRIEF,
+	ORDER_PDF_RECEIPT,
+	type OrderPdfSections,
+	type GenerateOrderPdfOptions,
+} from "./cateringPdf";
 
 export {
 	subscribersForLocation,

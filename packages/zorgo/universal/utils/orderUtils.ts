@@ -977,6 +977,7 @@ export function mapOrderItem(orderItemRow: any): OrderItem {
 		category_id: categories?.category_id,
 		category_name: categories?.name,
 		is_catering: categories?.is_catering ?? false,
+		per_person: baseItems?.per_person ?? undefined,
 		applied_promo_id: orderItemRow.applied_promo_id ?? undefined,
 		discount_amount: orderItemRow.discount_amount ?? 0,
 		portion_scheme:

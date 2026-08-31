@@ -1,14 +1,63 @@
 import { describe, expect, it } from "vitest";
+import type { Order } from "../../interfaces";
 import type { ItemizedAddOn, ItemizedLine } from "../../utils/priceUtils";
 import {
 	ORDER_ITEMIZED_DEFAULT_ITEM_CLASSES,
+	OrderItemized,
 	formatAddOnPrice,
 	formatCateringLineLabel,
 	mergeOrderItemizedItemClasses,
 } from "./OrderItemized";
 
+/** Walks a React element tree collecting every string leaf, mirroring cateringPdf.test.ts's
+ *  collectText — lets a test assert on rendered text without a DOM renderer. */
+function collectText(node: unknown, acc: string[] = []): string[] {
+	if (node == null || typeof node === "boolean") return acc;
+	if (typeof node === "string" || typeof node === "number") {
+		acc.push(String(node));
+		return acc;
+	}
+	if (Array.isArray(node)) {
+		for (const n of node) collectText(n, acc);
+		return acc;
+	}
+	if (typeof node === "object" && node !== null && "props" in node) {
+		collectText((node as { props?: { children?: unknown } }).props?.children, acc);
+	}
+	return acc;
+}
+
+const cateringOrder: Order = {
+	order_id: 42,
+	customer: { first_name: "Jane", last_name: "Smith", phone: "5551234567", email: "jane@example.com" },
+	location_id: 1,
+	method_id: 2,
+	type_id: 1,
+	is_catering: true,
+	time_placed: new Date("2026-08-01T00:00:00Z"),
+	order_status: 1,
+	charges: [],
+	items: [
+		{
+			order_item_id: 1,
+			item_id: 10,
+			name: "Gyro Bar",
+			quantity: 50,
+			price: 1135,
+			per_person: true,
+			selections: [
+				{
+					rule_id: 1,
+					group_name: "Proteins",
+					selections: [{ type: "component", id: 1, name: "Chicken", quantity: 1, upcharge: 150 }],
+				},
+			],
+		},
+	],
+} as unknown as Order;
+
 function line(overrides: Partial<ItemizedLine> = {}): ItemizedLine {
-	return { name: "Gyro Bar", quantity: 40, unitPrice: 1285, lineTotal: 51400, addOns: [], ...overrides };
+	return { name: "Gyro Bar", quantity: 40, basePrice: 1135, unitPrice: 1285, lineTotal: 51400, addOns: [], ...overrides };
 }
 
 function addOn(overrides: Partial<ItemizedAddOn> = {}): ItemizedAddOn {
@@ -50,5 +99,27 @@ describe("mergeOrderItemizedItemClasses", () => {
 	it("keeps the default for a slot left undefined in the overrides object", () => {
 		const merged = mergeOrderItemizedItemClasses({ lineName: undefined });
 		expect(merged.lineName).toBe(ORDER_ITEMIZED_DEFAULT_ITEM_CLASSES.lineName);
+	});
+});
+
+describe("OrderItemized", () => {
+	it("shows the per-person Base Price ahead of its add-ons, and drops the Subtotal row", () => {
+		const text = collectText(OrderItemized({ order: cateringOrder }));
+		expect(text).toContain("Base Price");
+		expect(text).toContain("$11.35/person");
+		expect(text.indexOf("Base Price")).toBeLessThan(text.indexOf("Chicken"));
+		expect(text).not.toContain("Subtotal");
+	});
+
+	it("shows a discount parenthesized rather than with a minus sign", () => {
+		const discountedOrder = {
+			...cateringOrder,
+			charges: [
+				{ charge_status: 1, subtotal: 50000, tax: 0, discount: 500, service_fee: 0, total: 49500 },
+			],
+		} as unknown as Order;
+		const text = collectText(OrderItemized({ order: discountedOrder }));
+		expect(text).toContain("($5.00)");
+		expect(text).not.toContain("-$5.00");
 	});
 });

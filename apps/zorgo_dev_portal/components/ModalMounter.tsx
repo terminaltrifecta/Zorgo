@@ -8,10 +8,9 @@ import {
 	TransitionChild,
 } from "@headlessui/react";
 import { useModalStore } from "@zorgo";
-import { OrderPreviewModal, ConfirmationModal } from "@zorgo/universal/components";
+import { ConfirmationModal } from "@zorgo/universal/components";
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
-	ORDER_PREVIEW_MODAL: OrderPreviewModal,
 	CONFIRMATION_MODAL: ConfirmationModal,
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { startOfDay, endOfDay } from "date-fns";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
 import { useMetric } from "@zorgo";
@@ -154,6 +155,7 @@ function CardSlot({
 }
 
 export default function DashboardPage() {
+    const router = useRouter();
     const selectedLocation = useGetSelectedLocation();
     const isMobile = useIsMobile();
 
@@ -296,6 +298,9 @@ export default function DashboardPage() {
                             <OrderTable
                                 franchiseId={franchiseId}
                                 locationId={selectedLocation.location_id}
+                                onRowClick={(order) =>
+                                    router.push(`/order/${order.order_id}`)
+                                }
                             />
                         )}
                     </section>

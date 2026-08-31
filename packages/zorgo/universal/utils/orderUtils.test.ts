@@ -65,6 +65,26 @@ describe("mapOrderItem base components", () => {
 	});
 });
 
+// Without this, per-guest catering lines silently render as flat quantities on every
+// PDF and receipt — ORDER_SELECT joined base_items.per_person, but mapOrderItem never
+// read it onto the OrderItem, so the flag was always undefined off a real fetch.
+describe("mapOrderItem per_person", () => {
+	const row = (per_person: unknown) => ({
+		order_item_id: 1,
+		item_id: 9,
+		quantity: 70,
+		items: { item_id: 9, name: "Gyro Bar", price: 1135, base_items: { base_item_id: 4, per_person } },
+	});
+
+	it("carries per_person through from the joined base_items row", () => {
+		expect(mapOrderItem(row(true)).per_person).toBe(true);
+	});
+
+	it("leaves per_person undefined for a non-catering item", () => {
+		expect(mapOrderItem(row(null)).per_person).toBeUndefined();
+	});
+});
+
 // A selected add-on carries its own recipe, and dropping it is how the catering brief
 // went blank for every tray/pie/chip a customer picked (order 7501). The amount is
 // per-guest, per-selection-unit — getOrderComponentBreakdown does the scaling.

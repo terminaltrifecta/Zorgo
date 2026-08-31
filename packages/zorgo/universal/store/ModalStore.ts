@@ -90,4 +90,21 @@ export const useModalStore = create<ModalState>()(
 	)
 );
 
+/**
+ * Opens a modal and settles when it leaves the stack — not on the confirm handler. A
+ * backdrop or Escape dismissal calls neither handler, and a caller awaiting only the
+ * confirm path would hang there forever.
+ */
+export function openModalAndWait(modal: ModalInstance): Promise<void> {
+	return new Promise((done) => {
+		const stop = useModalStore.subscribe((state) => {
+			if (state.stack.length === 0) {
+				stop();
+				done();
+			}
+		});
+		useModalStore.getState().openModal(modal);
+	});
+}
+
 export default useModalStore;

@@ -15,7 +15,8 @@ import {
 	emailFrom,
 	emailSubject,
 	fetchFranchiseBranding,
-	generateCateringOrderPdf,
+	generateOrderPdf,
+	ORDER_PDF_BRIEF,
 	sendNotificationEmail,
 	sendNotificationSms,
 	subscribersForLocation,
@@ -179,7 +180,7 @@ async function cateringRequested(
 	);
 
 	const [pdf, customerOrderUrl] = await Promise.all([
-		generateCateringOrderPdf(order, franchise, getOrderComponentBreakdown(order)),
+		generateOrderPdf(order, franchise, { components: getOrderComponentBreakdown(order), sections: ORDER_PDF_BRIEF }),
 		order.customer.email && !staffOnly ? mintOrderUrl(order.order_id) : null,
 	]);
 

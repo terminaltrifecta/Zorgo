@@ -7,15 +7,19 @@ import { Order } from "../../interfaces";
 import { formatPrice } from "../../utils/receiptUtils";
 import { ORDER_STORE_CONSTANTS } from "../../constants";
 import { apiFetch } from "../../utils/api";
-import { useModalStore } from "../../store/ModalStore";
+import { openModalAndWait } from "../../store/ModalStore";
 import { useLocationStore } from "../../store/LocationStore";
 import { usePagedData } from "../../utils/usePagedData";
 import type { PagedResult } from "../../metricSchemas";
 import type { ConfirmationModalProps } from "../../types/props";
-import { Table } from "../Table";
-import type { ColumnDef, Action } from "../Table/types";
+import {
+  Table,
+  type Action,
+  type ColumnDef,
+  type FilterDef,
+  type TableSort,
+} from "../Table";
 import { Chip } from "../Chip";
-import { openOrderPreviewModal } from "./OrderPreviewModal";
 
 const S = ORDER_STORE_CONSTANTS.ORDER_STATUS;
 
@@ -43,36 +47,52 @@ const orderTotal = (o: Order) => o.charges.reduce((acc, c) => acc + c.total, 0);
 const customerName = (o: Order) =>
   `${o.customer.first_name} ${o.customer.last_name ?? ""}`.trim();
 
-function refundOrder(order: Order) {
-  useModalStore.getState().openModal({
+// One confirmation for the whole selection. Refunding row by row would stack a modal
+// per order and ask the same question N times.
+const refundOrders = (orders: Order[]) =>
+  openModalAndWait({
     type: "CONFIRMATION_MODAL",
     displayStyle: "dialog",
     props: {
-      header: "Are you sure?",
+      header:
+        orders.length === 1
+          ? "Refund this order?"
+          : `Refund ${orders.length} orders?`,
       description:
-        "This will refund all charges for this order. This action cannot be undone.",
+        "Every charge is refunded in full. This cannot be undone.",
       confirm: {
-        text: "Yes, Refund",
+        text: "Yes, refund",
         variant: "destructive",
         dismissMode: "close",
         handle: async () => {
-          const res = await apiFetch(`/refund`, {
-            method: "POST",
-            body: JSON.stringify({ orderId: order.order_id }),
-          });
-          if (!res.ok) {
-            const err = await res.json();
-            throw new Error(err.error || `Refund failed: ${res.status}`);
-          }
+          const results = await Promise.all(
+            orders.map((order) =>
+              apiFetch("/refund", {
+                method: "POST",
+                body: JSON.stringify({ orderId: order.order_id }),
+              }),
+            ),
+          );
+          const failed = results.filter((res) => !res.ok).length;
+          if (failed)
+            throw new Error(
+              `Refund failed for ${failed} of ${results.length} orders.`,
+            );
         },
       },
       reject: { text: "Cancel", dismissMode: "close" },
     } satisfies ConfirmationModalProps,
   });
-}
 
 const actions: Action<Order>[] = [
-  { key: "refund", icon: Undo, label: "Refund", handler: (rows) => rows.forEach(refundOrder) },
+  {
+    key: "refund",
+    icon: Undo,
+    label: "Refund",
+    allowBulk: true,
+    destructive: true,
+    handler: refundOrders,
+  },
 ];
 
 const BASE_COLUMNS: ColumnDef<Order>[] = [
@@ -90,8 +110,11 @@ const BASE_COLUMNS: ColumnDef<Order>[] = [
     },
   },
   {
+    // Not sortable: this shows the sum of settled charges while the endpoint can only
+    // order by `orders.total`. Sorting one by the other would scramble the column.
     id: "total",
     header: "Total",
+    enableSorting: false,
     accessorFn: orderTotal,
     cell: ({ getValue }) => (
       <span className="font-semibold text-white tabular-nums">
@@ -100,8 +123,10 @@ const BASE_COLUMNS: ColumnDef<Order>[] = [
     ),
   },
   {
+    // Customer name lives on the joined row, which the endpoint cannot order a page by.
     id: "customer",
     header: "Customer",
+    enableSorting: false,
     accessorFn: customerName,
     cell: ({ getValue }) => <span className="capitalize">{getValue<string>()}</span>,
   },
@@ -133,7 +158,6 @@ const BASE_COLUMNS: ColumnDef<Order>[] = [
     id: "status",
     header: "Status",
     accessorFn: (o) => o.order_status,
-    enableSorting: false,
     cell: ({ getValue }) => {
       const d = STATUS_DISPLAY[getValue<number>()] ?? { label: "—", color: "gray" as const };
       return (
@@ -147,18 +171,42 @@ const BASE_COLUMNS: ColumnDef<Order>[] = [
 
 const PAGE_SIZE = 20;
 
+/** Column id → the `orders` column the endpoint sorts by. A column absent here is not
+ *  sortable, which is why its ColumnDef carries enableSorting: false. */
+const SORT_COLUMNS: Record<string, string> = {
+  order_code: "order_code",
+  placed: "time_placed",
+  requested: "time_requested",
+  status: "order_status",
+};
+
+const STATUS_FILTER: FilterDef = {
+  id: "status",
+  label: "Status",
+  // STAGING is dropped: the endpoint excludes unsubmitted carts from every query, so
+  // offering it would be an option that can only ever return nothing.
+  options: Object.entries(STATUS_DISPLAY)
+    .filter(([value]) => Number(value) !== S.STAGING)
+    .map(([value, { label }]) => ({ value, label })),
+};
+
 interface OrderTableProps {
   /** Omit to span every franchise the caller can access. */
   franchiseId?: number;
   /** Omit to span all locations in scope. */
   locationId?: number;
+  /** Where a row goes. Supplied by the app, which owns its own router and routes —
+   *  this component is shared and cannot reach for one. Omit to make rows inert. */
+  onRowClick?: (order: Order) => void;
 }
 
-export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
+export function OrderTable({ franchiseId, locationId, onRowClick }: OrderTableProps) {
   const franchises = useLocationStore((s) => s.franchises);
   const locations = useLocationStore((s) => s.locations);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [sort, setSort] = useState<TableSort | null>({ id: "placed", desc: true });
+  const [status, setStatus] = useState("");
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 300);
@@ -171,16 +219,24 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
       if (franchiseId != null) params.set("franchiseId", String(franchiseId));
       if (locationId != null) params.set("locationId", String(locationId));
       if (debounced) params.set("search", debounced);
+      if (status) params.set("status", status);
+      if (sort) {
+        params.set("sortBy", SORT_COLUMNS[sort.id]!);
+        params.set("sortDir", sort.desc ? "desc" : "asc");
+      }
       return apiFetch(`/orders?${params.toString()}`)
         .then((res) => { if (!res.ok) throw new Error(`${res.status}`); return res.json() as Promise<PagedResult<Order>>; });
     },
-    [franchiseId, locationId, debounced],
+    [franchiseId, locationId, debounced, status, sort],
   );
 
   const { data, loading, page, setPage } = usePagedData(fetcher, [
     franchiseId,
     locationId,
     debounced,
+    status,
+    sort?.id,
+    sort?.desc,
   ]);
 
   const columns = useMemo((): ColumnDef<Order>[] => {
@@ -212,29 +268,33 @@ export function OrderTable({ franchiseId, locationId }: OrderTableProps) {
   }, [franchiseId, locationId, franchises, locations]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search orders by customer…"
-        className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm text-white placeholder:text-white/30 outline-none focus:border-white/20 transition-colors"
-      />
-      <Table
-        mode="spacious"
-        data={data.rows}
-        columns={columns}
-        actions={actions}
-        loading={loading}
-        pagination={{
-          page: data.page,
-          pageSize: data.pageSize,
-          total: data.total,
-          onPageChange: setPage,
-        }}
-        onRowClick={(o) => openOrderPreviewModal(o)}
-        emptyState={debounced ? `No orders matching "${debounced}".` : "No orders yet for this period."}
-      />
-    </div>
+    <Table
+      data={data.rows}
+      columns={columns}
+      actions={actions}
+      loading={loading}
+      noun="order"
+      getRowId={(order) => String(order.order_id)}
+      // Controlled: the search is a server round-trip, so the table must not filter the
+      // page it was handed a second time.
+      search={{
+        placeholder: "Search by code, customer, location or status…",
+        value: search,
+        onChange: setSearch,
+      }}
+      filters={[STATUS_FILTER]}
+      filterValues={{ status }}
+      onFilterChange={(_id, value) => setStatus(value)}
+      sort={sort}
+      onSortChange={setSort}
+      pagination={{
+        page: data.page,
+        pageSize: data.pageSize,
+        total: data.total,
+        onPageChange: setPage,
+      }}
+      onRowClick={onRowClick}
+      emptyState={debounced ? `No orders matching "${debounced}".` : "No orders yet for this period."}
+    />
   );
 }

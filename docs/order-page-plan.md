@@ -102,7 +102,7 @@ failing case for the bug; write it first.
 
 ---
 
-## Part 2 — Itemized price breakdown, both surfaces
+## Part 2 — Itemized price breakdown, both surfaces ✅ SHIPPED
 
 ### What exists
 
@@ -192,7 +192,7 @@ existing `export * from "@zorgo/universal/components/OrderStatus"` pattern in
 
 ---
 
-## Part 3 — Portion/component breakdown and the downloadable PDF
+## Part 3 — Portion/component breakdown and the downloadable PDF ✅ SHIPPED
 
 ### What exists
 
@@ -277,6 +277,54 @@ stays server-side; no restaurant-site bundle grows.
   different order; token route refuses `variant=brief`.
 - `cateringUtils` breakdown logic is already covered; no new cases unless the render finds a gap.
 
+### Shipped
+
+| File | Change |
+|---|---|
+| `packages/zorgo/backend/cateringPdf.tsx` | `generateOrderPdf` + `buildOrderPdfDocument` + `ORDER_PDF_BRIEF`/`ORDER_PDF_RECEIPT` presets; pricing now renders from `itemizeOrder` |
+| `packages/zorgo/backend/cateringPdf.test.ts` | new — asserts on the element tree per preset |
+| `packages/zorgo/backend/index.ts` | export rename |
+| `packages/zorgo/preview-pdf.ts` | import rename |
+| `apps/.../agent_service/src/skills/{orderNotifications,cateringBrief}/trigger.ts` | import rename, pass `ORDER_PDF_BRIEF` |
+| `apps/.../main_service/src/routes/orders.ts` | `GET /:orderId/pdf?variant=brief\|receipt` |
+| `apps/.../main_service/src/routes/catering.ts` | `GET /order/:orderId/pdf?token=…` (receipt only) |
+| `apps/zorgo_site/app/order/[orderId]/PortionBreakdown.tsx` | new — local component, name + quantity columns |
+| `apps/zorgo_site/app/order/[orderId]/page.tsx` | portion table + blob-download brief/receipt PDF links (session route needs the Bearer header `apiFetch` carries) |
+| `ZorgoRestaurants/apps/sites/zestia/app/order/OrderPanel.tsx` | plain `<a>` PDF link (token route needs no client-side fetch) |
+
+Route/component tests extend `orders.test.ts`, `catering.test.ts`. No test runner exists in
+the ZorgoRestaurants repo, so the zestia link change has none.
+
+### Follow-up — invoice-style receipt
+
+Requested after the first ship: a receipt PDF that reads like an actual invoice, plus the
+receipt download surfaced on ztech too (it only had the brief link).
+
+- `generateOrderPdf` header (shared by both brief and receipt) now shows `franchise.name`,
+  a `CATERING ORDER` tag when `order.is_catering`, the order ref, and both `Placed` and
+  `For` dates — pulled from `order.time_placed`/`order.time_requested`.
+- Items section replaced the old "Items Ordered" table + aggregated "Add-Ons" block with a
+  real itemized layout driven by `itemizeOrder(order).lines`: each line is
+  `name × qty ⋯⋯⋯ lineTotal`, with that line's add-ons indented underneath at their own
+  price (`sections.addOns` still gates whether add-ons render, now per-item instead of as
+  a separate block). The kitchen "Components" table is unchanged and brief-only.
+- Header and pricing footer were pulled out into `PdfHeader`/`PdfFooter` builder functions
+  inside `cateringPdf.tsx` so both presets share them — kept as plain functions called
+  directly (`PdfHeader()`, not `<PdfHeader />`) rather than JSX components, because
+  `cateringPdf.test.ts` asserts on the un-rendered element tree by walking `props.children`;
+  a real `<Component />` element hides its output from that walk until something actually
+  renders it.
+- `formatAddOnPrice`/`formatCateringLineLabel` moved from `OrderItemized.tsx` to
+  `universal/utils/receiptUtils.ts` — they were pure formatting functions living inside a
+  component file, and the PDF generator needed them too. `OrderItemized.tsx` re-exports both
+  so its existing import path is unchanged.
+- `apps/zorgo_site/app/order/[orderId]/page.tsx` — `handleDownloadPdf` now takes a
+  `variant` and there are two buttons (brief, receipt), matching what zestia already had.
+- Also fixed, found while typechecking: `c.body(pdf, ...)` in both `orders.ts` and
+  `catering.ts` didn't typecheck (`Buffer` isn't assignable to Hono's `Data` because of the
+  `ArrayBufferLike` vs `ArrayBuffer` generic) — wrapped as `new Uint8Array(pdf)`. Pre-existing
+  from the first ship, unrelated to this follow-up otherwise.
+
 ---
 
 ## Sequencing
@@ -284,10 +332,8 @@ stays server-side; no restaurant-site bundle grows.
 Three independent slices — each ships and is testable alone.
 
 1. ~~**Notifications.**~~ ✅ shipped, see Part 1.
-2. **`itemizeOrder` charges preference + `OrderItemized`.** Backend util change first (it
-   moves an existing invariant), then the shared component, then both pages.
-3. **PDF.** Generator generalization (output-identical for existing callers), then the two
-   routes, then the two frontend links + the zorgo_site portion table.
+2. ~~**`itemizeOrder` charges preference + `OrderItemized`.**~~ ✅ shipped, see Part 2.
+3. ~~**PDF.**~~ ✅ shipped, see Part 3.
 
 ## Notes on files touched
 

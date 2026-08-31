@@ -17,27 +17,44 @@ vi.mock("@zorgo/backend/orders/fetch", () => ({
 
 vi.mock("../../lib/locations", () => ({
 	franchiseOfLocation: vi.fn(async (locationId: number) => (locationId === 10 ? 1 : null)),
+	fetchFranchise: vi.fn(async (franchiseId: number) => ({ franchise_id: franchiseId, name: "Test Franchise" })),
+}));
+
+const generateOrderPdf = vi.fn(async (_order?: unknown, _franchise?: unknown, _options?: unknown) =>
+	Buffer.from("pdf"),
+);
+vi.mock("@zorgo/backend", () => ({
+	generateOrderPdf,
+	ORDER_PDF_BRIEF: { eventDetails: true, items: true, addOns: true, components: true, pricing: true },
+	ORDER_PDF_RECEIPT: { eventDetails: false, items: true, addOns: true, components: false, pricing: true },
 }));
 
 function chain(result: { data?: unknown[]; count?: number; error: null }) {
 	const q: any = {};
-	for (const m of ["select", "or", "in", "eq", "neq", "order", "range"]) {
+	for (const m of ["select", "or", "in", "eq", "neq", "ilike", "order", "range", "limit"]) {
 		q[m] = vi.fn(() => q);
 	}
 	q.then = (resolve: (v: unknown) => void) => resolve(result);
 	return q;
 }
 
-/** Every query built against `orders`, so a test can assert what was filtered. */
-const built = vi.hoisted(() => ({ orderQueries: [] as any[] }));
+/** Every query built against `orders`, so a test can assert what was filtered.
+ *  `lookups` is what the customer/location name searches resolve to. */
+const built = vi.hoisted(() => ({
+	orderQueries: [] as any[],
+	lookups: { customers: [] as { customer_id: number }[], locations: [] as { location_id: number }[] },
+	/** Consumed in order by successive `from("orders")` calls; falls back when empty. */
+	orderResults: [] as any[],
+}));
 
 vi.mock("../../lib/clients", () => ({
 	supabase: {
 		from: vi.fn((table: string) => {
-			if (table === "customers") return chain({ data: [], error: null });
+			if (table === "customers") return chain({ data: built.lookups.customers, error: null });
+			if (table === "locations") return chain({ data: built.lookups.locations, error: null });
 			if (table === "events") return chain({ data: [], error: null });
 			// orders — first call (row select) wants `data`, count call wants `count`.
-			const q = chain({ data: [], count: 0, error: null });
+			const q = chain(built.orderResults.shift() ?? { data: [], count: 0, error: null });
 			built.orderQueries.push(q);
 			return q;
 		}),
@@ -222,6 +239,266 @@ describe("GET /orders", () => {
 			process.env.NODE_ENV = previous;
 		}
 	});
+
+	describe("sorting", () => {
+		it("defaults to newest first", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(built.orderQueries[0]!.order).toHaveBeenCalledWith("time_placed", {
+				ascending: false,
+				nullsFirst: false,
+			});
+		});
+
+		it("honours an explicit column and direction", async () => {
+			built.orderQueries.length = 0;
+			const res = await req(
+				"/orders?franchiseId=1&sortBy=order_code&sortDir=asc",
+				ownerAtOne,
+			);
+
+			expect(res.status).toBe(200);
+			expect(built.orderQueries[0]!.order).toHaveBeenCalledWith("order_code", {
+				ascending: true,
+				nullsFirst: false,
+			});
+		});
+
+		// Rows sharing a sort value have no inherent order, so paging without a
+		// tiebreaker can show the same row twice and never show another at all.
+		it("always adds order_id as a tiebreaker", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&sortBy=total", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(built.orderQueries[0]!.order).toHaveBeenCalledWith("order_id", {
+				ascending: false,
+			});
+		});
+
+		// An unvalidated sort column reaches postgrest as raw text.
+		it("400s a column outside the allowlist", async () => {
+			const res = await req("/orders?franchiseId=1&sortBy=customers.email", ownerAtOne);
+			expect(res.status).toBe(400);
+		});
+
+		it("400s a direction that is neither asc nor desc", async () => {
+			const res = await req("/orders?franchiseId=1&sortDir=sideways", ownerAtOne);
+			expect(res.status).toBe(400);
+		});
+	});
+
+	describe("search spans code, customer, location and status", () => {
+		/** The or() expression the orders query was narrowed by. */
+		const searchExpr = () =>
+			built.orderQueries[0]!.or.mock.calls
+				.map(([expr]: [string]) => expr)
+				.find((expr: string) => expr.includes("order_code.ilike"));
+
+		beforeEach(() => {
+			built.lookups.customers = [];
+			built.lookups.locations = [];
+		});
+
+		it("always matches on order code", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&search=9H2", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(searchExpr()).toContain("order_code.ilike.*9H2*");
+		});
+
+		it("folds in customers whose name matched", async () => {
+			built.lookups.customers = [{ customer_id: 4 }, { customer_id: 9 }];
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&search=casey", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(searchExpr()).toContain("customer_id.in.(4,9)");
+		});
+
+		it("folds in locations whose name matched", async () => {
+			built.lookups.locations = [{ location_id: 10 }];
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&search=warren", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(searchExpr()).toContain("location_id.in.(10)");
+		});
+
+		// "paid" is a label, not a column value — it has to resolve to every code whose
+		// name contains it, which is PAID and PARTIALLY_PAID both.
+		it("resolves a status label to its codes", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&search=paid", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			const expr = searchExpr()!;
+			expect(expr).toContain(String(ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID));
+			expect(expr).toContain(String(ORDER_STORE_CONSTANTS.ORDER_STATUS.PARTIALLY_PAID));
+		});
+
+		it("never resolves a label to STAGING, which the list excludes anyway", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&search=staging", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(searchExpr()).not.toContain("order_status.in.");
+		});
+
+		// postgrest parses the or() string itself, so a term carrying its syntax would
+		// otherwise open predicates of the caller's choosing.
+		it("strips characters that would terminate a predicate", async () => {
+			built.orderQueries.length = 0;
+			const res = await req(
+				`/orders?franchiseId=1&search=${encodeURIComponent("a),order_status.eq.10,(b")}`,
+				ownerAtOne,
+			);
+
+			expect(res.status).toBe(200);
+			const expr = searchExpr()!;
+			expect(expr).not.toContain("order_status.eq.10");
+			expect(expr).toContain("order_code.ilike.*a  order status eq 10  b*");
+		});
+
+		it("returns nothing for a term that is only punctuation", async () => {
+			built.orderQueries.length = 0;
+			const res = await req(
+				`/orders?franchiseId=1&search=${encodeURIComponent("(),.")}`,
+				ownerAtOne,
+			);
+
+			expect(res.status).toBe(200);
+			expect(await res.json()).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
+			expect(built.orderQueries).toHaveLength(0);
+		});
+
+		// The old behaviour bailed out when no customer name matched, which made an
+		// order-code search impossible.
+		it("still searches when no customer name matches", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&search=9H2", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(built.orderQueries).not.toHaveLength(0);
+			expect(searchExpr()).not.toContain("customer_id.in.");
+		});
+	});
+
+	// A code identifies exactly one order, so it leads page 1 and is held out of the body
+	// query. Every later page then starts one row earlier — the arithmetic is where this
+	// goes wrong silently, showing a row twice or skipping one.
+	describe("exact order-code match leads the results", () => {
+		const CODED_ROW = {
+			order_id: 42,
+			order_code: "9H2",
+			location_id: 10,
+			order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PAID,
+			time_placed: "2026-08-31T00:00:00Z",
+			customers: { customer_id: 1, first_name: "A", last_name: "B" },
+			charges: [],
+			order_items: [],
+		};
+
+		beforeEach(() => {
+			built.lookups.customers = [];
+			built.lookups.locations = [];
+			built.orderResults.length = 0;
+		});
+
+		it("returns the coded order first and holds it out of the body query", async () => {
+			built.orderResults.push({ data: [CODED_ROW], error: null });
+			built.orderQueries.length = 0;
+
+			const res = await req("/orders?franchiseId=1&search=9H2", ownerAtOne);
+			const body = (await res.json()) as { rows: { order_id: number }[] };
+
+			expect(res.status).toBe(200);
+			expect(body.rows[0]!.order_id).toBe(42);
+			// [0] is the pin lookup, [1] the body query.
+			expect(built.orderQueries[1]!.neq).toHaveBeenCalledWith("order_id", 42);
+		});
+
+		it("gives page 1 one fewer row to make room for the pin", async () => {
+			built.orderResults.push({ data: [CODED_ROW], error: null });
+			built.orderQueries.length = 0;
+
+			await req("/orders?franchiseId=1&search=9H2", ownerAtOne);
+
+			expect(built.orderQueries[1]!.range).toHaveBeenCalledWith(0, 18);
+		});
+
+		// Page 2 starts at global index 20, which is body index 19 once the pin holds 0.
+		it("shifts later pages back by one", async () => {
+			built.orderResults.push({ data: [CODED_ROW], error: null });
+			built.orderQueries.length = 0;
+
+			const res = await req("/orders?franchiseId=1&search=9H2&page=2", ownerAtOne);
+			const body = (await res.json()) as { rows: unknown[] };
+
+			expect(built.orderQueries[1]!.range).toHaveBeenCalledWith(19, 38);
+			// The pin belongs to page 1 only.
+			expect(body.rows).toHaveLength(0);
+		});
+
+		it("pages normally when nothing matches the code exactly", async () => {
+			built.orderQueries.length = 0;
+
+			await req("/orders?franchiseId=1&search=warren", ownerAtOne);
+
+			expect(built.orderQueries[1]!.range).toHaveBeenCalledWith(0, 19);
+			expect(built.orderQueries[1]!.neq).not.toHaveBeenCalledWith(
+				"order_id",
+				expect.anything(),
+			);
+		});
+
+		// The count query never excluded the pin, so the pin is already inside the total.
+		it("does not inflate the total", async () => {
+			built.orderResults.push({ data: [CODED_ROW], error: null });
+			built.orderResults.push({ data: [], error: null });
+			built.orderResults.push({ count: 7, error: null });
+			built.orderQueries.length = 0;
+
+			const res = await req("/orders?franchiseId=1&search=9H2", ownerAtOne);
+			const body = (await res.json()) as { total: number };
+
+			expect(body.total).toBe(7);
+		});
+	});
+
+	describe("status filter", () => {
+		it("narrows to the requested statuses on every query", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&status=7,8", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			expect(built.orderQueries).not.toHaveLength(0);
+			for (const query of built.orderQueries)
+				expect(query.in).toHaveBeenCalledWith("order_status", [7, 8]);
+		});
+
+		it("does not filter by status when the param is absent", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			for (const query of built.orderQueries)
+				expect(query.in).not.toHaveBeenCalledWith("order_status", expect.anything());
+		});
+
+		// Garbage in the list must not collapse into NaN and silently match nothing.
+		it("ignores non-numeric entries rather than filtering on them", async () => {
+			built.orderQueries.length = 0;
+			const res = await req("/orders?franchiseId=1&status=7,abc", ownerAtOne);
+
+			expect(res.status).toBe(200);
+			for (const query of built.orderQueries)
+				expect(query.in).toHaveBeenCalledWith("order_status", [7]);
+		});
+	});
 });
 
 describe("GET /orders/:orderId/detail", () => {
@@ -243,6 +520,44 @@ describe("GET /orders/:orderId/detail", () => {
 	it("lets a global portal rep through", async () => {
 		const res = await req("/orders/1/detail", repGlobal);
 		expect(res.status).toBe(200);
+	});
+});
+
+describe("GET /orders/:orderId/pdf", () => {
+	beforeEach(() => {
+		generateOrderPdf.mockClear();
+	});
+
+	it("403s a site token — same orders.view guard as /detail", async () => {
+		const res = await req("/orders/1/pdf", site);
+		expect(res.status).toBe(403);
+		expect(generateOrderPdf).not.toHaveBeenCalled();
+	});
+
+	it("lets a franchise owner through and streams a PDF for the default (brief) variant", async () => {
+		const res = await req("/orders/1/pdf", ownerAtOne);
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toBe("application/pdf");
+		expect(generateOrderPdf).toHaveBeenCalledTimes(1);
+		expect(generateOrderPdf.mock.calls[0]![2]).toMatchObject({
+			sections: { eventDetails: true, components: true },
+		});
+	});
+
+	it("requests the receipt preset for ?variant=receipt", async () => {
+		const res = await req("/orders/1/pdf?variant=receipt", ownerAtOne);
+		expect(res.status).toBe(200);
+		expect(generateOrderPdf.mock.calls[0]![2]).toMatchObject({
+			sections: { eventDetails: false, components: false },
+		});
+	});
+
+	it("404s when the order's franchise no longer exists", async () => {
+		const { fetchFranchise } = await import("../../lib/locations");
+		vi.mocked(fetchFranchise).mockResolvedValueOnce(null as any);
+		const res = await req("/orders/1/pdf", ownerAtOne);
+		expect(res.status).toBe(404);
+		expect(generateOrderPdf).not.toHaveBeenCalled();
 	});
 });
 

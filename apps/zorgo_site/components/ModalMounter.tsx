@@ -21,7 +21,6 @@ import { AddComponentModal } from "@/app/(dashboard)/components/components/AddCo
 import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
 import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise-details/components/LocationModal";
-import { OrderPreviewModal } from "@zorgo/universal/components";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { SkillConfigModal } from "@/app/(dashboard)/skills/components/SkillConfigModal";
 import { ScalingBehaviorModal, type ScalingBehaviorModalProps } from "@/components/ScalingBehaviorModal";
@@ -58,7 +57,6 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     ADD_INGREDIENT_MODAL: AddIngredientModal,
     LOCATION_MODAL: LocationModal,
     CONFIRMATION_MODAL: ConfirmationModal,
-    ORDER_PREVIEW_MODAL: OrderPreviewModal,
     SKILL_CONFIG_MODAL: SkillConfigModal,
     SCALING_BEHAVIOR_MODAL: ScalingBehaviorModal,
     INVITE_USERS_MODAL: InviteUsersModal,

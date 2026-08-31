@@ -2,12 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
+import { Download } from "iconoir-react";
 import { API_BASE_URL, LocationStore } from "@zorgo";
 import { apiFetch } from "@zorgo/universal/utils/api";
 import { useAccess } from "@zorgo/universal/hooks/useAccess";
 import { authorize, isPageCapability } from "@zorgo/universal/capabilities";
 import { OrderItemized, OrderStatus, isConfirmable } from "@zorgo/universal/components";
+import { getOrderComponentBreakdown } from "@zorgo/universal";
 import type { Capability, DetailedOrder } from "@zorgo/universal";
+import { PortionBreakdown } from "./PortionBreakdown";
+
+// Matches UserList's rounded-2xl/border-white/10/bg-lighterBg chrome, so this page and
+// /users read as the same product rather than two eras of it.
+const CARD = "rounded-2xl border border-white/10 bg-lighterBg p-6";
+const SECTION_LABEL = "text-xs font-semibold uppercase tracking-widest text-white/40";
 
 // TEMPORARY — Phase 0 diagnosis of the missing confirm button. Flip to false or delete
 // this and every `debug(...)` call once the cause is known.
@@ -37,6 +45,7 @@ export default function OrderPage() {
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   async function load() {
     setError(null);
@@ -93,6 +102,10 @@ export default function OrderPage() {
     order?.franchise_id ??
     locations.find((l) => l.location_id === order?.location_id)?.franchise_id ??
     null;
+
+  // Decides the receipt/portion grid's column count — PortionBreakdown renders nothing for
+  // a non-catering order, and a lone empty card next to the receipt would look broken.
+  const hasPortions = order != null && getOrderComponentBreakdown(order).length > 0;
 
   const sessionCanForOrder = (capability: Capability) => {
     if (!order || isPageCapability(capability)) return false;
@@ -180,24 +193,79 @@ export default function OrderPage() {
     }
   }
 
+  // The route is session-gated (Bearer token via apiFetch), not token-in-URL like the
+  // catering read above, so a plain <a href> would ship the download with no auth header.
+  async function handleDownloadPdf(variant: "brief" | "receipt") {
+    setPdfError(null);
+    try {
+      const res = await apiFetch(`/orders/${orderId}/pdf?variant=${variant}`);
+      if (!res.ok) throw new Error("Could not generate the PDF.");
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `order-${orderId}-${variant}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setPdfError(err instanceof Error ? err.message : "Could not generate the PDF.");
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-primaryBg text-white flex justify-center px-4 py-12">
-      <div className="w-full max-w-lg flex flex-col gap-6">
-        <h1 className="text-2xl font-semibold">Order #{orderId}</h1>
+    <div className="min-h-screen bg-primaryBg text-white px-4 py-8 sm:px-6 sm:py-10 lg:px-16 lg:py-12">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Order #{orderId}</h1>
         {error && <span className="text-red-400 text-sm">{error}</span>}
         {order && (
-          <>
-            <OrderStatus
-              order={order}
-              can={can}
-              onConfirm={handleConfirm}
-              confirming={confirming}
-              confirmError={confirmError}
-            />
-            <OrderItemized order={order} />
-          </>
+          <div className="flex flex-col gap-6">
+            <div className={CARD}>
+              <h2 className={`${SECTION_LABEL} mb-4`}>Order journey</h2>
+              <OrderStatus
+                order={order}
+                can={can}
+                onConfirm={handleConfirm}
+                confirming={confirming}
+                confirmError={confirmError}
+              />
+            </div>
+
+            <div className={`grid items-start gap-6 ${hasPortions ? "lg:grid-cols-2" : ""}`}>
+              <div className={`${CARD} min-w-0 flex flex-col gap-3`}>
+                <h2 className={SECTION_LABEL}>Receipt</h2>
+                <OrderItemized order={order} />
+              </div>
+              {hasPortions && (
+                <div className={`${CARD} min-w-0`}>
+                  <PortionBreakdown order={order} />
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap gap-3">
+                <PdfButton onClick={() => handleDownloadPdf("brief")}>Download brief</PdfButton>
+                <PdfButton onClick={() => handleDownloadPdf("receipt")}>Download receipt</PdfButton>
+              </div>
+              {pdfError && <span className="text-red-400 text-sm">{pdfError}</span>}
+            </div>
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+// Matches UserList's CONTROL/CHIP treatment — a quiet bordered chip, not a filled CTA;
+// this is a secondary action next to the order itself.
+function PdfButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium text-white/70 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white"
+    >
+      <Download className="h-4 w-4" />
+      {children} (PDF)
+    </button>
   );
 }

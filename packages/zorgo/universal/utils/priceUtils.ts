@@ -296,6 +296,8 @@ export interface ItemizedAddOn {
 export interface ItemizedLine {
 	name: string;
 	quantity: number;
+	/** The item's price before any selection upcharges. */
+	basePrice: number;
 	/** One unit priced the way the line is: base + selection upcharges. */
 	unitPrice: number;
 	/** unitPrice * quantity — equals calculateItemPrice(item). */
@@ -346,6 +348,7 @@ export function itemizeOrder(
 			.map((item) => ({
 				name: item.name,
 				quantity: item.quantity,
+				basePrice: item.price || 0,
 				unitPrice: calculateItemPrice({ ...item, quantity: 1 }),
 				lineTotal: calculateItemPrice(item),
 				perPerson: item.per_person,

@@ -1,4 +1,4 @@
-import { generateCateringOrderPdf } from "./backend/cateringPdf";
+import { generateOrderPdf, ORDER_PDF_BRIEF } from "./backend/cateringPdf";
 import { writeFileSync } from "fs";
 
 const order = {
@@ -78,7 +78,7 @@ const components = [
     { id: 11, name: "Yogurt Cucumber & Garlic Sauce", quantity_servings: 223 },
 ] as any;
 
-generateCateringOrderPdf(order, franchise, components)
+generateOrderPdf(order, franchise, { components, sections: ORDER_PDF_BRIEF })
     .then((buf) => {
         writeFileSync("catering-preview.pdf", buf);
         console.log("Written to catering-preview.pdf");

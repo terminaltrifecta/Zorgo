@@ -26,7 +26,7 @@ export default function RootLayout({
     children: React.ReactNode;
 }) {
     return (
-        <html data-theme="mytheme" lang="en">
+        <html lang="en">
             <body
                 className={twMerge(inter.className, "bg-darkerBg text-white")}
             >

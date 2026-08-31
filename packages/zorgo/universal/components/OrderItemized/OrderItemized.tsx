@@ -1,6 +1,9 @@
+import React from "react";
 import type { Order, Promotion } from "../../interfaces";
-import { itemizeOrder, type ItemizedAddOn, type ItemizedLine } from "../../utils/priceUtils";
-import { formatPrice } from "../../utils/receiptUtils";
+import { itemizeOrder } from "../../utils/priceUtils";
+import { formatAddOnPrice, formatCateringLineLabel, formatPrice } from "../../utils/receiptUtils";
+
+export { formatAddOnPrice, formatCateringLineLabel } from "../../utils/receiptUtils";
 
 export interface OrderItemizedClasses {
 	root: string;
@@ -43,15 +46,6 @@ export function mergeOrderItemizedItemClasses(overrides?: OrderItemizedItemClass
 	return { ...ORDER_ITEMIZED_DEFAULT_ITEM_CLASSES, ...slots };
 }
 
-export function formatCateringLineLabel(line: ItemizedLine): string {
-	return `${line.quantity} guests × ${formatPrice(line.unitPrice)}/person`;
-}
-
-export function formatAddOnPrice(addOn: ItemizedAddOn, perPerson?: boolean | null): string {
-	if (addOn.upcharge <= 0) return "included";
-	return `+${formatPrice(addOn.upcharge)}${perPerson ? "/person" : ""}`;
-}
-
 export interface OrderItemizedProps {
 	order: Order;
 	promotion?: Promotion;
@@ -81,8 +75,14 @@ export function OrderItemized({ order, promotion, tip = 0, itemClasses }: OrderI
 						</div>
 						<span className={slots.linePrice}>{formatPrice(line.lineTotal)}</span>
 					</div>
-					{line.addOns.length > 0 && (
+					{(line.perPerson || line.addOns.length > 0) && (
 						<div className="flex flex-col gap-0.5 mt-1">
+							{line.perPerson && (
+								<div className={slots.addOn}>
+									<span className={slots.addOnName}>Base Price</span>
+									<span className={slots.addOnPrice}>{`${formatPrice(line.basePrice)}/person`}</span>
+								</div>
+							)}
 							{line.addOns.map((addOn, j) => (
 								<div key={j} className={slots.addOn}>
 									<span className={slots.addOnName}>{addOn.name}</span>
@@ -95,14 +95,10 @@ export function OrderItemized({ order, promotion, tip = 0, itemClasses }: OrderI
 			))}
 
 			<div className="flex flex-col gap-1 mt-2">
-				<div className={slots.totalsRow}>
-					<span>Subtotal</span>
-					<span>{formatPrice(itemized.subtotal)}</span>
-				</div>
 				{itemized.discount > 0 && (
 					<div className={slots.discountRow}>
 						<span>Discount</span>
-						<span>-{formatPrice(itemized.discount)}</span>
+						<span>{`(${formatPrice(itemized.discount)})`}</span>
 					</div>
 				)}
 				<div className={slots.totalsRow}>

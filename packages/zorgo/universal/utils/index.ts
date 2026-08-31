@@ -1,5 +1,5 @@
 export * from "./priceUtils";
-export { formatPrice, formatPhone } from "./receiptUtils";
+export { formatPrice, formatPhone, formatAddOnPrice, formatCateringLineLabel } from "./receiptUtils";
 export { supabase } from "./supabase";
 export * from "./cateringUtils";
 export * from "./orderUtils";

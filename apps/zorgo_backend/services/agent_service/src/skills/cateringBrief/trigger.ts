@@ -1,6 +1,6 @@
 import { render } from "@react-email/render";
 import { formatInTimeZone } from "date-fns-tz";
-import { CateringBriefEmail, emailFrom, fetchFranchiseBranding, generateCateringOrderPdf, redirectEmailRecipients } from "@zorgo/backend";
+import { CateringBriefEmail, emailFrom, fetchFranchiseBranding, generateOrderPdf, ORDER_PDF_BRIEF, redirectEmailRecipients } from "@zorgo/backend";
 import { LOCATION_ORDERING_TIMEZONE } from "@zorgo/universal/utils/locationOrderingAvailability";
 import {
 	type Order,
@@ -116,7 +116,7 @@ async function handleCronDigest(
 			}),
 		),
 		...orders.map((order) =>
-			generateCateringOrderPdf(order, franchise, getOrderComponentBreakdown(order)),
+			generateOrderPdf(order, franchise, { components: getOrderComponentBreakdown(order), sections: ORDER_PDF_BRIEF }),
 		),
 	]);
 

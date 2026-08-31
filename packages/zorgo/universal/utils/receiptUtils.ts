@@ -3,6 +3,7 @@
 // - native receipt component (nativewind)
 
 import type { OrderItem } from "../interfaces";
+import type { ItemizedAddOn, ItemizedLine } from "./priceUtils";
 
 export const sizeStyles = {
 	small: {
@@ -59,4 +60,13 @@ export function formatPhone(phone: string): string {
 		return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 	}
 	return phone || "";
+}
+
+export function formatCateringLineLabel(line: ItemizedLine): string {
+	return `${line.quantity} guests × ${formatPrice(line.unitPrice)}/person`;
+}
+
+export function formatAddOnPrice(addOn: ItemizedAddOn, perPerson?: boolean | null): string {
+	if (addOn.upcharge <= 0) return "included";
+	return `+${formatPrice(addOn.upcharge)}${perPerson ? "/person" : ""}`;
 }
