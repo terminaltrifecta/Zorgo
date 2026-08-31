@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
-import type { Access } from "@zorgo/universal";
+import { ORDER_STORE_CONSTANTS, type Access } from "@zorgo/universal";
 import type { AppEnv } from "../middleware/auth";
 
 const FIXED_ORDER = {
@@ -21,12 +21,15 @@ vi.mock("../../lib/locations", () => ({
 
 function chain(result: { data?: unknown[]; count?: number; error: null }) {
 	const q: any = {};
-	for (const m of ["select", "or", "in", "eq", "order", "range"]) {
+	for (const m of ["select", "or", "in", "eq", "neq", "order", "range"]) {
 		q[m] = vi.fn(() => q);
 	}
 	q.then = (resolve: (v: unknown) => void) => resolve(result);
 	return q;
 }
+
+/** Every query built against `orders`, so a test can assert what was filtered. */
+const built = vi.hoisted(() => ({ orderQueries: [] as any[] }));
 
 vi.mock("../../lib/clients", () => ({
 	supabase: {
@@ -34,7 +37,9 @@ vi.mock("../../lib/clients", () => ({
 			if (table === "customers") return chain({ data: [], error: null });
 			if (table === "events") return chain({ data: [], error: null });
 			// orders — first call (row select) wants `data`, count call wants `count`.
-			return chain({ data: [], count: 0, error: null });
+			const q = chain({ data: [], count: 0, error: null });
+			built.orderQueries.push(q);
+			return q;
 		}),
 	},
 	redis: {},
@@ -172,6 +177,50 @@ describe("GET /orders", () => {
 	it("403s with no auth at all — authorize(undefined, …) fails closed", async () => {
 		const res = await req("/orders");
 		expect(res.status).toBe(403);
+	});
+
+	// A STAGING row is an unsubmitted cart. Asserted on every query the request builds,
+	// not just the row read: a count that includes carts pages the list past its own rows.
+	it("excludes STAGING rows from both the page and the total", async () => {
+		built.orderQueries.length = 0;
+		const res = await req("/orders?franchiseId=1", ownerAtOne);
+
+		expect(res.status).toBe(200);
+		expect(built.orderQueries).not.toHaveLength(0);
+		for (const query of built.orderQueries)
+			expect(query.neq).toHaveBeenCalledWith(
+				"order_status",
+				ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING,
+			);
+	});
+
+	it("excludes QA accounts outside development", async () => {
+		built.orderQueries.length = 0;
+		const res = await req("/orders?franchiseId=1", ownerAtOne);
+
+		expect(res.status).toBe(200);
+		expect(built.orderQueries).not.toHaveLength(0);
+		for (const query of built.orderQueries)
+			expect(query.or).toHaveBeenCalledWith(
+				expect.stringContaining(`customer_id.not.in.(${ORDER_STORE_CONSTANTS.TEST_CUSTOMER_IDS[0]},`),
+			);
+	});
+
+	// Locally the QA accounts are the only accounts, so excluding them hides the order
+	// you just placed to check that placing it worked.
+	it("keeps QA accounts in development", async () => {
+		const previous = process.env.NODE_ENV;
+		process.env.NODE_ENV = "development";
+		built.orderQueries.length = 0;
+
+		try {
+			const res = await req("/orders?franchiseId=1", ownerAtOne);
+			expect(res.status).toBe(200);
+			expect(built.orderQueries).not.toHaveLength(0);
+			for (const query of built.orderQueries) expect(query.or).not.toHaveBeenCalled();
+		} finally {
+			process.env.NODE_ENV = previous;
+		}
 	});
 });
 

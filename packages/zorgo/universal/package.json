@@ -77,6 +77,11 @@
 			"import": "./components/OrderStatus/index.ts",
 			"require": "./components/OrderStatus/index.ts"
 		},
+		"./components/OrderItemized": {
+			"types": "./components/OrderItemized/index.ts",
+			"import": "./components/OrderItemized/index.ts",
+			"require": "./components/OrderItemized/index.ts"
+		},
 		"./components/*": {
 			"types": "./components/*",
 			"import": "./components/*",

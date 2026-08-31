@@ -148,13 +148,16 @@ export async function registerTriggerWorkers(): Promise<void> {
 
 		await boss.createQueue(queueName);
 
+		// Every job in the batch, not just the first: pg-boss marks the whole batch complete
+		// when the handler resolves, so anything skipped here is silently discarded rather
+		// than retried. Default batch size is 1 today, which is what hid it.
 		await boss.work(queueName, async (jobs) => {
-			const job = jobs[0];
-			if (!job) return;
-			console.log(
-				`[TRIGGER_WORKER] Processing job for skill "${skill.skillId}"`,
-			);
-			await handleTriggerJob(skill.skillId, (job.data ?? {}) as AgentTriggerJobPayload);
+			for (const job of jobs) {
+				console.log(
+					`[TRIGGER_WORKER] Processing job for skill "${skill.skillId}"`,
+				);
+				await handleTriggerJob(skill.skillId, (job.data ?? {}) as AgentTriggerJobPayload);
+			}
 		});
 
 		console.log(`[TRIGGER_WORKER] Worker registered for queue "${queueName}"`);

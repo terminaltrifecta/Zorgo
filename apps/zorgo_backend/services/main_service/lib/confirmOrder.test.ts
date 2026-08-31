@@ -99,6 +99,20 @@ describe("confirmOrder", () => {
 		);
 	});
 
+	it("relays a failed charge as a 402 carrying Stripe's reason, without emitting confirmed", async () => {
+		chargeCateringOrder.mockResolvedValueOnce({
+			error: "Payment failed: Your card was declined.",
+			code: "card_declined",
+			declineCode: "fraudulent",
+		});
+		const result = await confirmOrder(order(), manager);
+		expect(result).toEqual({
+			status: 402,
+			body: { error: "Payment failed: Your card was declined.", code: "card_declined", declineCode: "fraudulent" },
+		});
+		expect(logInfo).not.toHaveBeenCalled();
+	});
+
 	it("emits via:pos+deviceId for a device caller — a token resolved to a real user always types as dashboard", async () => {
 		await confirmOrder(order(), device);
 		expect(logInfo).toHaveBeenCalledWith(

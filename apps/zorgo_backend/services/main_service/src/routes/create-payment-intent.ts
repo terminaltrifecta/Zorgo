@@ -36,14 +36,7 @@ app.post("/", async (c) => {
 
 	const { chargeSubtotal, chargeTax, chargeFee } = allocateChargeLegs(chargeAmount, order, settledCharges);
 	const chargeTotal = chargeAmount + sanitizedTip;
-	// TEMPORARY, dev only: locations.stripe_account_id holds live-mode accounts, and a live
-	// account has no test-mode connection — so charges made with the test key never produce a
-	// charge.succeeded the test webhook can receive, and order.completed never fires. Pin a
-	// test-connected account so the receipt path is exercisable locally. Remove when done.
-	const stripeAccountId =
-		process.env.NODE_ENV === "development"
-			? "acct_1QsWjfFNnWO2txyN"
-			: await getStripeAccountIdForLocation(order.location_id);
+	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
 
 	const chargeId = await createCharge(orderId, {
 		total: chargeTotal,

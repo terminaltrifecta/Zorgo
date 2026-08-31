@@ -125,15 +125,27 @@ app.get("/", zValidator("query", GetOrdersSchema), async (c) => {
 		}
 	}
 
+	// Hiding QA accounts is a production concern. In development they are the only accounts
+	// there are — every order placed against a local backend is one — so applying the
+	// exclusion here empties the table exactly when someone is watching an order land.
 	// `not.in` alone would also drop guest orders, whose customer_id is null.
-	const excludeTestCustomers = `customer_id.is.null,customer_id.not.in.(${ORDER_STORE_CONSTANTS.TEST_CUSTOMER_IDS.join(",")})`;
+	const excludeTestCustomers =
+		process.env.NODE_ENV === "development"
+			? null
+			: `customer_id.is.null,customer_id.not.in.(${ORDER_STORE_CONSTANTS.TEST_CUSTOMER_IDS.join(",")})`;
 
-	const applyFilters = <T extends { in: any; eq: any }>(q: T): T => {
+	const applyFilters = <T extends { in: any; eq: any; neq: any }>(q: T): T => {
 		let query: any = q;
 		if (locationIds != null) query = query.in("location_id", locationIds);
 		if (customerId != null) query = query.eq("customer_id", customerId);
 		if (searchCustomerIds != null) query = query.in("customer_id", searchCustomerIds);
-		return query.or(excludeTestCustomers);
+		// A STAGING row is a cart, not an order: the POS writes one the moment items are
+		// added, and every catering request is born STAGING and only becomes REQUESTED on
+		// submit. Listing them puts hundreds of abandoned carts in front of a manager, none
+		// of which are actionable. The POS already drops them client-side (`isVisibleOrder`);
+		// this is the same rule, applied where the rows are counted as well as read.
+		query = query.neq("order_status", ORDER_STORE_CONSTANTS.ORDER_STATUS.STAGING);
+		return excludeTestCustomers ? query.or(excludeTestCustomers) : query;
 	};
 
 	const result = await paginate<Order>(

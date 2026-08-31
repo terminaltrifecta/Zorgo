@@ -9,6 +9,7 @@ const backendEvent = createBackendLog("main_service");
 export type ConfirmOrderResult =
 	| { status: 403; body: { error: string } }
 	| { status: 400; body: { error: string } }
+	| { status: 402; body: { error: string; code?: string; declineCode?: string } }
 	| { status: 200; body: { success: true; paymentIntentId?: string } };
 
 /**
@@ -50,7 +51,9 @@ export async function confirmOrder(order: Order, access: Access | undefined): Pr
 			return { status: 400, body: { error: "Franchise context required to confirm catering order." } };
 		}
 
-		const { paymentIntentId } = await chargeCateringOrder(order, Number(franchiseId));
+		const charged = await chargeCateringOrder(order, Number(franchiseId));
+		if ("error" in charged) return { status: 402, body: charged };
+
 		backendEvent.info(orderEvents.catering.confirmed, {
 			orderId: order.order_id,
 			franchiseId: Number(franchiseId),
@@ -59,7 +62,7 @@ export async function confirmOrder(order: Order, access: Access | undefined): Pr
 				? { via: "pos" as const, deviceId: access.deviceId }
 				: { via: "dashboard" as const, userId: access?.userId }),
 		});
-		return { status: 200, body: { success: true, paymentIntentId } };
+		return { status: 200, body: { success: true, paymentIntentId: charged.paymentIntentId } };
 	}
 
 	await updateOrder(order.order_id, { order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PENDING }, supabase);

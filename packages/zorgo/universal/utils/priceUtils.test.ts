@@ -463,7 +463,9 @@ describe("itemizeOrder", () => {
 
 	// The whole point: a receipt whose lines don't add up to the subtotal it prints
 	// is a receipt the customer can't check, and calculateCharges owns the subtotal.
-	it("adds up: sum of the lines is the subtotal, for either shape", () => {
+	// Only holds for an un-charged cart — a settled order prices from its charges,
+	// which can drift from Σ lineTotal if the menu moved after the order was placed.
+	it("adds up: sum of the lines is the subtotal, for either shape (un-charged cart)", () => {
 		for (const order of [cateringOrder(), standardOrder()]) {
 			const itemized = itemizeOrder(order);
 			const summed = itemized.lines.reduce((sum, line) => sum + line.lineTotal, 0);
@@ -484,5 +486,61 @@ describe("itemizeOrder", () => {
 			tip: 500,
 			total: charges.total + 500,
 		});
+	});
+
+	it("prefers a settled charge over a live reprice, even when the menu moved since", () => {
+		const order = standardOrder();
+		// What Stripe actually took, deliberately different from what re-pricing the
+		// current items would produce (2600 + 599 = 3199 subtotal, per the test above).
+		order.charges = [
+			{
+				subtotal: 3000,
+				tax: 180,
+				service_fee: 60,
+				discount: 0,
+				total: 3240,
+				charge_status: 1,
+			},
+		] as Order["charges"];
+
+		const itemized = itemizeOrder(order);
+
+		expect(itemized).toMatchObject({
+			subtotal: 3000,
+			tax: 180,
+			serviceFee: 60,
+			discount: 0,
+			total: 3240,
+		});
+	});
+
+	it("ignores a pending/failed charge and falls back to a live reprice", () => {
+		const order = standardOrder();
+		order.charges = [
+			{ subtotal: 1, tax: 1, service_fee: 1, discount: 0, total: 3, charge_status: 2 },
+		] as Order["charges"];
+
+		const itemized = itemizeOrder(order);
+
+		expect(itemized.subtotal).toBe(3199); // 2600 + 599, recomputed
+	});
+
+	it("a stored discount survives with no promotion argument, once settled", () => {
+		const order = standardOrder();
+		order.charges = [
+			{
+				subtotal: 3199,
+				tax: 150,
+				service_fee: 0,
+				discount: 500,
+				total: 2849,
+				charge_status: 1,
+			},
+		] as Order["charges"];
+
+		const itemized = itemizeOrder(order);
+
+		expect(itemized.discount).toBe(500);
+		expect(itemized.total).toBe(2849);
 	});
 });

@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
 	configRow: null as { franchise_id: number; config: Record<string, unknown>; enabled?: boolean } | null,
 	contexts: [] as SkillTriggerContext[],
 	skills: new Map<string, SkillDefinition>(),
+	/** queue name → the handler `registerTriggerWorkers` gave pg-boss for it. */
+	handlers: new Map<string, (jobs: Array<{ data: unknown }>) => Promise<void>>(),
 }));
 
 const record = (skillId: string, alwaysOn?: true): SkillDefinition => ({
@@ -57,16 +59,22 @@ vi.mock("../../lib/clients", () => ({
 vi.mock("./alertManager", () => ({ dispatchAlert: vi.fn() }));
 vi.mock("@zorgo/backend", () => ({ trackServerInteraction: vi.fn() }));
 vi.mock("@zorgo/backend/messaging", () => ({
-	getBoss: vi.fn(),
+	getBoss: async () => ({
+		createQueue: async () => {},
+		work: async (queue: string, handler: (jobs: Array<{ data: unknown }>) => Promise<void>) => {
+			h.handlers.set(queue, handler);
+		},
+	}),
 	MessagingQueues: { AGENT_EVENTS: "agent-events" },
 }));
 
-import { runAgentTriggerJob } from "./triggerWorker";
+import { registerTriggerWorkers, runAgentTriggerJob } from "./triggerWorker";
 
 beforeEach(() => {
 	h.tablesQueried.length = 0;
 	h.contexts.length = 0;
 	h.configRow = null;
+	h.handlers.clear();
 	h.skills.clear();
 	h.skills.set("always", record("always", true));
 	h.skills.set("normal", record("normal"));
@@ -113,5 +121,28 @@ describe("skills without alwaysOn", () => {
 		h.configRow = { franchise_id: 7, config: {}, enabled: false };
 		await runAgentTriggerJob("normal", eventJob);
 		expect(h.contexts).toEqual([]);
+	});
+});
+
+describe("queue workers", () => {
+	// pg-boss marks the whole batch complete when the handler resolves, so a handler that
+	// reads only jobs[0] discards the rest with no retry and no error. Default batch size
+	// is 1 today, which is the only reason it has not lost an order notification yet.
+	it("processes every job in a batch, not just the first", async () => {
+		await registerTriggerWorkers();
+		const handler = h.handlers.get("agent-always");
+
+		await handler!([
+			{ data: { franchiseId: 1, invokedBy: eventJob.invokedBy } },
+			{ data: { franchiseId: 2, invokedBy: eventJob.invokedBy } },
+			{ data: { franchiseId: 3, invokedBy: eventJob.invokedBy } },
+		]);
+
+		expect(h.contexts.map((c) => c.franchiseId)).toEqual([1, 2, 3]);
+	});
+
+	it("registers a worker per skill plus the fan-out consumer", async () => {
+		await registerTriggerWorkers();
+		expect([...h.handlers.keys()].sort()).toEqual(["agent-always", "agent-events", "agent-normal"]);
 	});
 });

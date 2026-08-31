@@ -48,7 +48,27 @@ afterEach(() => {
 	sendSms.mockReset();
 	delete process.env.TWILIO_ACCOUNT_SID;
 	delete process.env.TWILIO_MESSAGING_SERVICE_SID;
+	delete process.env.DEV_NOTIFICATION_EMAIL;
 });
+
+const subscribers = (count: number): Recipient[] =>
+	Array.from({ length: count }, (_, i) => ({
+		userId: `u${i}`,
+		email: `staff${i}@shop.com`,
+		channels: ["email"],
+	}));
+
+/** Records when each send *started*, which is what the rate limit actually counts. */
+function timingResend() {
+	const startedAt: number[] = [];
+	const send = vi.fn().mockImplementation(async () => {
+		startedAt.push(Date.now());
+		return { error: null };
+	});
+	return { resend: { emails: { send } } as unknown as Resend, send, startedAt };
+}
+
+const gaps = (times: number[]) => times.slice(1).map((t, i) => t - times[i]!);
 
 describe("sendNotificationEmail", () => {
 	it("batches only the email-channel recipients into one send", async () => {
@@ -132,6 +152,86 @@ describe("sendNotificationEmail", () => {
 		});
 
 		expect(result).toEqual({ sent: ["a@shop.com"], errors: ["bounced"] });
+	});
+});
+
+describe("sendNotificationEmail rate limiting", () => {
+	// Resend answers the 11th request in a second with a 429.
+	it("spaces a per-recipient fan-out at no more than ten sends a second", async () => {
+		const { resend, send, startedAt } = timingResend();
+
+		const result = await sendNotificationEmail({
+			recipients: subscribers(4),
+			subject: "s",
+			html: (r) => `<p>${r.email}</p>`,
+			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
+		});
+
+		expect(send).toHaveBeenCalledTimes(4);
+		expect(result.errors).toEqual([]);
+		// A slow box can only widen these, never narrow them.
+		for (const gap of gaps(startedAt)) expect(gap).toBeGreaterThanOrEqual(90);
+	});
+
+	// The bug this was written for: ten staff sends and the customer's confirmation are
+	// separate calls inside one Promise.all, and Resend counts the account, not the call.
+	// The customer's mail was last in that array, so it was the one that took the 429.
+	it("holds the gate across concurrent calls, so a customer's mail never races a staff fan-out", async () => {
+		const { resend, send, startedAt } = timingResend();
+
+		const [staff, customer] = await Promise.all([
+			sendNotificationEmail({
+				recipients: subscribers(10),
+				subject: "staff",
+				html: (r) => `<p>${r.email}</p>`,
+				resend,
+				from: "Test Co <test@emails.zorgo.ai>",
+			}),
+			sendNotificationEmail({
+				recipients: [{ email: "customer@home.com", channels: ["email"] }],
+				subject: "customer",
+				html: "<p>your order</p>",
+				resend,
+				from: "Test Co <test@emails.zorgo.ai>",
+			}),
+		]);
+
+		expect(send).toHaveBeenCalledTimes(11);
+		expect(staff.errors).toEqual([]);
+		expect(customer).toEqual({ sent: ["customer@home.com"], errors: [] });
+		for (const gap of gaps(startedAt)) expect(gap).toBeGreaterThanOrEqual(90);
+	});
+
+	it("still sends one message per recipient when there is no dev redirect", async () => {
+		const { resend, send } = timingResend();
+
+		await sendNotificationEmail({
+			recipients: subscribers(3),
+			subject: "s",
+			html: (r) => `<p>${r.email}</p>`,
+			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
+		});
+
+		expect(send).toHaveBeenCalledTimes(3);
+	});
+
+	// Ten subscribers used to mean ten identical emails in the one dev inbox.
+	it("collapses a fan-out to a single send on a box with the dev redirect", async () => {
+		process.env.DEV_NOTIFICATION_EMAIL = "dev@example.com";
+		const { resend, send } = timingResend();
+
+		const result = await sendNotificationEmail({
+			recipients: subscribers(10),
+			subject: "s",
+			html: (r) => `<p>${r.email}</p>`,
+			resend,
+			from: "Test Co <test@emails.zorgo.ai>",
+		});
+
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(result).toEqual({ sent: ["dev@example.com"], errors: [] });
 	});
 });
 

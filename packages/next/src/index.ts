@@ -18,6 +18,8 @@ export * from "@zorgo/universal/components/Form"
 // Tailwind only scans dist/components.mjs, so a class named only inside here never
 // reaches that site's CSS.
 export * from "@zorgo/universal/components/OrderStatus"
+// Same reasoning as OrderStatus above — the itemized receipt also takes itemClasses.
+export * from "@zorgo/universal/components/OrderItemized"
 // portion helpers are part of the public surface: the components bundle has its
 // @zorgo imports rewritten to "@zorgo/next", and anything rendering a cart line
 // or receipt needs portionLabel to name a section the same way the picker does.

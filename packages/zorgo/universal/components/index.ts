@@ -8,4 +8,5 @@ export { TableLayout } from "./TableLayout";
 export * from "./Table";
 export * from "./OrderTable";
 export * from "./OrderStatus";
+export * from "./OrderItemized";
 export { UserList } from "./UserList";

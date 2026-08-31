@@ -45,6 +45,12 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 // === DATABASE OPERATIONS ===
 
 export async function getStripeAccountIdForLocation(locationId: number): Promise<string> {
+	// TEMPORARY, dev only: locations.stripe_account_id holds live-mode accounts, and a live
+	// account has no test-mode connection — so a test-key charge never produces the
+	// charge.succeeded the local webhook listens for. Pinned here rather than at a call site
+	// so checkout and confirm can never resolve to different accounts. Remove when done.
+	if (process.env.NODE_ENV === "development") return "acct_1QsWjfFNnWO2txyN";
+
 	const location = await fetchLocation(locationId);
 	if (!location?.stripe_account_id) {
 		throw new Error(`Location ${locationId} has no Stripe account configured.`);

@@ -15,10 +15,15 @@ const backendEvent = createBackendLog("main_service");
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
+/** Stripe's own reason for the failure, relayed so the caller can act on the specific decline. */
+export type CateringChargeResult =
+	| { paymentIntentId: string }
+	| { error: string; code?: string; declineCode?: string };
+
 export async function chargeCateringOrder(
 	order: Order,
 	franchiseId: number,
-): Promise<{ paymentIntentId: string }> {
+): Promise<CateringChargeResult> {
 	const queuedCharge = order.charges.find(
 		(c) => c.charge_status === CHARGE_STATUSES.PAYMENT_QUEUED,
 	);
@@ -28,9 +33,10 @@ export async function chargeCateringOrder(
 		!queuedCharge?.stripe_customer_id ||
 		!queuedCharge?.id
 	) {
-		throw new Error(
-			"Catering order has no queued payment. Customer must complete checkout before confirming.",
-		);
+		return {
+			error: "Catering order has no queued payment. Customer must complete checkout before confirming.",
+			code: "no_queued_payment",
+		};
 	}
 
 	const stripeAccountId = await getStripeAccountIdForLocation(
@@ -61,12 +67,8 @@ export async function chargeCateringOrder(
 			{ stripeAccount: stripeAccountId },
 		);
 	} catch (stripeErr: any) {
-		await supabase
-			.from("charges")
-			.update({ charge_status: CHARGE_STATUSES.FAILED })
-			.eq("id", queuedCharge.id)
-			.throwOnError();
-
+		// The charge stays PAYMENT_QUEUED: the saved card is untouched by a decline, and
+		// burning it to FAILED would leave the order permanently unconfirmable.
 		backendEvent.warn(orderEvents.catering.charge_failed, {
 			orderId: order.order_id,
 			franchiseId,
@@ -74,7 +76,11 @@ export async function chargeCateringOrder(
 			chargeId: queuedCharge.id,
 		});
 
-		throw new Error(`Payment failed: ${stripeErr.message}`);
+		return {
+			error: `Payment failed: ${stripeErr.message}`,
+			code: stripeErr.code,
+			declineCode: stripeErr.decline_code,
+		};
 	}
 
 	// Immediately move charge out of PAYMENT_QUEUED so a re-entrant confirm call

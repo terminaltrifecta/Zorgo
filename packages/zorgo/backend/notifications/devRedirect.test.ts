@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { redirectEmailRecipients, smsAllowed } from "./devRedirect";
+import { collapseRedirectedRecipients, redirectEmailRecipients, smsAllowed } from "./devRedirect";
 
 const set = (value: string | undefined) => {
 	if (value === undefined) delete process.env.DEV_NOTIFICATION_EMAIL;
@@ -31,6 +31,25 @@ describe("redirectEmailRecipients", () => {
 	it("treats a blank var as unset rather than redirecting to nowhere", () => {
 		set("   ");
 		expect(redirectEmailRecipients(["paul@gozestia.com"])).toEqual(["paul@gozestia.com"]);
+	});
+});
+
+describe("collapseRedirectedRecipients", () => {
+	it("leaves every recipient in place in production", () => {
+		set(undefined);
+		expect(collapseRedirectedRecipients(["a", "b", "c"])).toEqual(["a", "b", "c"]);
+	});
+
+	// Ten subscribers meant ten copies of the same order in one dev inbox, and the tail of
+	// that fan-out is what rate-limited the customer's own confirmation out of existence.
+	it("keeps one send when every message would be rewritten to the same address", () => {
+		set("dev@example.com");
+		expect(collapseRedirectedRecipients(["a", "b", "c"])).toEqual(["a"]);
+	});
+
+	it("keeps an empty fan-out empty", () => {
+		set("dev@example.com");
+		expect(collapseRedirectedRecipients([])).toEqual([]);
 	});
 });
 

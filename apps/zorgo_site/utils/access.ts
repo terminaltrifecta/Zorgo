@@ -68,6 +68,23 @@ export function pageCapability(pathname: string): PageCapability | null {
 }
 
 /**
+ * Routes open to a signed-out audience that are still dashboard pages for anyone who
+ * *is* signed in. `/order/:id` is the one: a customer opens it from an emailed link and
+ * must not see dashboard chrome, while a manager who opens the same URL and is stranded
+ * there with a marketing navbar has no way back to `/orders`. The chrome question on
+ * these routes is about the caller, not the route, so it can't be answered here — see
+ * `useChrome`. Kept beside the capability list because that is the other half of the
+ * same question.
+ */
+const SESSION_CHROME_ROUTES = ["/order"];
+
+export function isSessionChromeRoute(pathname: string): boolean {
+	return SESSION_CHROME_ROUTES.some(
+		(route) => pathname === route || pathname.startsWith(`${route}/`),
+	);
+}
+
+/**
  * Where to send someone who lands on a page they lack. Picks the first page
  * they do hold, so the target is always reachable and the redirect can't loop.
  * Null when they hold no pages at all — callers decide, because sending them

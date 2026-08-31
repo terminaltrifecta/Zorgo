@@ -323,16 +323,21 @@ export interface ItemizedOrder {
  * selections — so there is one loop, and `perPerson` only labels a line for the
  * UI rather than pricing it differently.
  *
- * Totals are `calculateCharges`'s, not this function's, so anything rendering
- * from here shows what the backend bills. Tip is passed in because it lives on
- * the cart, not the order.
+ * Totals prefer the order's own settled charges — what was actually billed —
+ * over `calculateCharges`, which reprices against the current menu. A placed
+ * order's money is what Stripe took, not what today's menu would charge; an
+ * un-charged cart (still in checkout) has nothing settled, so it still prices
+ * itself live. Tip is passed in because it lives on the cart, not the order.
  */
 export function itemizeOrder(
 	order: Order,
 	promotion?: Promotion,
 	tip: number = 0,
 ): ItemizedOrder {
-	const { subtotal, discount, tax, service_fee, total } = calculateCharges(order, promotion);
+	const settled = getSuccessfulCharges(order.charges);
+	const { subtotal, discount, tax, service_fee, total } = settled.length
+		? aggergateCharges(settled)
+		: calculateCharges(order, promotion);
 
 	return {
 		// same exclusion calculateOrderSubtotal makes, or Σ lineTotal ≠ subtotal
