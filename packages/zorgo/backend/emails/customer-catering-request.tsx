@@ -42,7 +42,9 @@ export const EMAIL_NAME = "Catering Request Received"
 export interface CustomerCateringRequestProps {
   franchiseName: string
   primaryColor: string
-  orderUrl: string
+  /** Absent for a franchise with no zorgo/next site yet — the email still sends, just
+   *  without a "View Your Order" link to click. */
+  orderUrl?: string
   order: Order
 }
 
@@ -111,7 +113,7 @@ export function CustomerCateringRequestEmail({
         ))}
       </EmailSection>
 
-      <EmailCta label="View Your Order" href={orderUrl} color={primaryColor} />
+      {orderUrl && <EmailCta label="View Your Order" href={orderUrl} color={primaryColor} />}
     </EmailLayout>
   )
 }

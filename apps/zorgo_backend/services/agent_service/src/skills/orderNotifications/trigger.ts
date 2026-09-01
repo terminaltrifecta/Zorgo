@@ -31,6 +31,8 @@ import {
 	getOrderComponentBreakdown,
 	orderRef,
 	CHARGE_STATUSES,
+	UNMIGRATED_FRANCHISE_IDS,
+	type Franchise,
 	type Order,
 } from "@zorgo/universal";
 import { event, redis, resend } from "../../../lib/clients";
@@ -66,6 +68,16 @@ const merge = (results: NotificationResult[]): NotificationResult => ({
 async function mintOrderUrl(orderId: number, userId?: string): Promise<string> {
 	const token = await mintOrderToken(redis, orderId, userId);
 	return buildOrderUrl(process.env.ZORGO_SITE_URL ?? "", orderId, token);
+}
+
+/** Customer order links point at the franchise's own zorgo/next site — never zorgotech,
+ *  which is staff's dashboard, not a customer-facing page. Returns null (no link, not a
+ *  zorgotech fallback) for a franchise with no site yet or one still on its pre-migration
+ *  domain in `UNMIGRATED_FRANCHISE_IDS`. */
+async function mintCustomerOrderUrl(orderId: number, franchise: Franchise | null): Promise<string | null> {
+	if (!franchise?.site_url || UNMIGRATED_FRANCHISE_IDS.has(franchise.franchise_id)) return null;
+	const token = await mintOrderToken(redis, orderId);
+	return buildOrderUrl(franchise.site_url, orderId, token);
 }
 
 /** One token per recipient — the link makes its holder act as themselves, so a shared
@@ -179,17 +191,19 @@ async function cateringRequested(
 		),
 	);
 
+	const wantsCustomerEmail = !!order.customer.email && !staffOnly;
+
 	const [pdf, customerOrderUrl] = await Promise.all([
 		generateOrderPdf(order, franchise, { components: getOrderComponentBreakdown(order), sections: ORDER_PDF_BRIEF }),
-		order.customer.email && !staffOnly ? mintOrderUrl(order.order_id) : null,
+		wantsCustomerEmail ? mintCustomerOrderUrl(order.order_id, franchise) : null,
 	]);
 
-	const customerHtml = customerOrderUrl
+	const customerHtml = wantsCustomerEmail
 		? await render(
 				CustomerCateringRequestEmail({
 					franchiseName,
 					primaryColor: branding.primary,
-					orderUrl: customerOrderUrl,
+					orderUrl: customerOrderUrl ?? undefined,
 					order,
 				}),
 			)
@@ -235,7 +249,7 @@ async function cateringConfirmed(
 ): Promise<Outcome> {
 	const { supabase, franchiseId } = context;
 
-	const [{ franchiseName, branding }, recipients] = await Promise.all([
+	const [{ franchise, franchiseName, branding }, recipients] = await Promise.all([
 		fetchFranchiseBranding(franchiseId, supabase),
 		subscribersForLocation(order.location_id, franchiseId, supabase),
 	]);
@@ -256,9 +270,14 @@ async function cateringConfirmed(
 				}),
 		).then((entries) => new Map(entries)),
 		order.customer.email && !staffOnly
-			? mintOrderUrl(order.order_id).then((orderUrl) =>
+			? mintCustomerOrderUrl(order.order_id, franchise).then((orderUrl) =>
 					render(
-						CustomerCateringConfirmedEmail({ franchiseName, primaryColor: branding.primary, orderUrl, order }),
+						CustomerCateringConfirmedEmail({
+							franchiseName,
+							primaryColor: branding.primary,
+							orderUrl: orderUrl ?? undefined,
+							order,
+						}),
 					),
 				)
 			: null,
@@ -316,7 +335,7 @@ async function orderCompleted(
 		return { ...EMPTY, errors: [`Order ${order.order_id} has no charge to receipt`] };
 	}
 
-	const [{ franchiseName, branding }, { data: location }] = await Promise.all([
+	const [{ franchise, franchiseName, branding }, { data: location }] = await Promise.all([
 		fetchFranchiseBranding(franchiseId, supabase),
 		supabase
 			.from("locations")
@@ -332,7 +351,7 @@ async function orderCompleted(
 	};
 
 	const code = orderRef(order);
-	const orderUrl = await mintOrderUrl(order.order_id);
+	const orderUrl = await mintCustomerOrderUrl(order.order_id, franchise);
 	const html = await render(
 		OrderConfirmationEmail({
 			order,
@@ -345,7 +364,7 @@ async function orderCompleted(
 			total: charge.total,
 			discount: charge.discount,
 			orderNumber: code,
-			orderUrl,
+			orderUrl: orderUrl ?? undefined,
 		}),
 	);
 

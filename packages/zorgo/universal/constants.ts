@@ -133,6 +133,12 @@ export const ORDER_STORE_CONSTANTS = {
 `,
 };
 
+/** Franchises still on their legacy site — no zorgo/next /order page for a customer
+ *  order link to land on. Customer order links are omitted for them entirely rather
+ *  than pointing at zorgotech or their legacy domain's nonexistent /order route.
+ *  ponytail: hardcoded snapshot — drop an id here once that franchise migrates. */
+export const UNMIGRATED_FRANCHISE_IDS = new Set([1, 2]); // Amigos Street Tacos, Frontera Grill
+
 export const CHARGE_STATUSES = {
 	SUCCESS: 1,
 	PENDING: 2,

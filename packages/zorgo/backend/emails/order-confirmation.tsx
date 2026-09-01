@@ -25,7 +25,9 @@ export interface OrderConfirmationEmailProps {
 	discount?: number;
 	total: number;
 	orderNumber: string;
-	orderUrl: string;
+	/** Absent for a franchise with no zorgo/next site yet — the receipt still sends, just
+	 *  without a "View Your Order" link to click. */
+	orderUrl?: string;
 }
 
 export const OrderConfirmationEmail = ({
@@ -174,7 +176,7 @@ export const OrderConfirmationEmail = ({
 				<EmailHighlightRow label="Total" value={`$${(total / 100).toFixed(2)}`} />
 			</EmailSection>
 
-			<EmailCta label="View Your Order" href={orderUrl} color={primaryColor} />
+			{orderUrl && <EmailCta label="View Your Order" href={orderUrl} color={primaryColor} />}
 		</EmailLayout>
 	);
 };

@@ -10,7 +10,11 @@ const h = vi.hoisted(() => ({
 	subscribers: [] as any[],
 	subscribersCalls: [] as Array<[number, number]>,
 	order: null as Order | null,
-	franchise: { franchise_id: 7, name: "Amigos" } as { franchise_id: number; name: string } | null,
+	franchise: { franchise_id: 7, name: "Amigos", site_url: "https://mockrestaurant.test" } as {
+		franchise_id: number;
+		name: string;
+		site_url?: string;
+	} | null,
 	logged: [] as Array<{ name: string; payload: any }>,
 	tokenCalls: [] as Array<{ purpose: string; data: unknown }>,
 	confirmUrls: [] as string[],
@@ -188,7 +192,7 @@ beforeEach(() => {
 	h.smsResult = { sent: ["ok"], errors: [] };
 	h.subscribers = staff;
 	h.order = makeOrder();
-	h.franchise = { franchise_id: 7, name: "Amigos" };
+	h.franchise = { franchise_id: 7, name: "Amigos", site_url: "https://mockrestaurant.test" };
 });
 
 describe("orderNotifications trigger config", () => {
@@ -276,15 +280,33 @@ describe("order.catering.requested", () => {
 	});
 
 	// ZOR-422: every order email carries a customer link, not just the staff confirm one.
+	// The customer link points at the franchise's own zorgo/next site, never zorgotech —
+	// zorgotech is the staff dashboard, which is what the confirm link above is for.
 	it("gives the customer request email its own order link, minted with no userId", async () => {
 		await onTrigger(context("order.catering.requested"));
-		expect(h.customerRequestUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+		expect(h.customerRequestUrls[0]).toMatch(/^https:\/\/mockrestaurant\.test\/order\/42\?token=/);
 		expect(h.tokenCalls.at(-1)).toEqual({ purpose: "order_access", data: { orderId: 42 } });
 	});
 
 	it("mints no customer link when the flow is staff-only", async () => {
 		await onTrigger(context("order.catering.requested", { orderId: 42, staffOnly: true }));
 		expect(h.customerRequestUrls).toEqual([]);
+	});
+
+	// ZOR-431: Amigos Street Tacos and Frontera Grill still run their legacy site, which
+	// has no /order page — their customer link is omitted, not pointed at zorgotech.
+	it("omits the customer link for a franchise still on its legacy site", async () => {
+		h.franchise = { franchise_id: 1, name: "Amigos Street Tacos", site_url: "https://amigosstreettacos.net" };
+		await onTrigger({ ...context("order.catering.requested"), franchiseId: 1 });
+		expect(h.customerRequestUrls).toEqual([undefined]);
+		// the staff confirm link is untouched — it's the zorgotech dashboard either way
+		expect(h.confirmUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+	});
+
+	it("omits the customer link for a franchise with no site_url yet", async () => {
+		h.franchise = { franchise_id: 9, name: "Brand New Franchise" };
+		await onTrigger(context("order.catering.requested"));
+		expect(h.customerRequestUrls).toEqual([undefined]);
 	});
 
 	// The old builder tolerated a missing ZORGO_SITE_URL by silently emitting a relative
@@ -324,11 +346,18 @@ describe("order.catering.confirmed", () => {
 	it("gives both the staff-confirmed and customer-confirmed emails their own order link", async () => {
 		await onTrigger(context("order.catering.confirmed"));
 		expect(h.staffConfirmedUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
-		expect(h.customerConfirmedUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+		expect(h.customerConfirmedUrls[0]).toMatch(/^https:\/\/mockrestaurant\.test\/order\/42\?token=/);
 		expect(h.tokenCalls).toEqual([
 			{ purpose: "order_access", data: { orderId: 42, userId: "u1" } },
 			{ purpose: "order_access", data: { orderId: 42 } },
 		]);
+	});
+
+	it("omits the customer link but keeps the staff link for a legacy-site franchise", async () => {
+		h.franchise = { franchise_id: 2, name: "Frontera Grill", site_url: "https://frontera-grill.com" };
+		await onTrigger({ ...context("order.catering.confirmed"), franchiseId: 2 });
+		expect(h.customerConfirmedUrls).toEqual([undefined]);
+		expect(h.staffConfirmedUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
 	});
 });
 
@@ -348,8 +377,16 @@ describe("order.completed", () => {
 	// the widening was written for.
 	it("gives the receipt a userId-less order link", async () => {
 		await onTrigger(context("order.completed"));
-		expect(h.orderConfirmationUrls[0]).toMatch(/^https:\/\/zorgotech\.test\/order\/42\?token=/);
+		expect(h.orderConfirmationUrls[0]).toMatch(/^https:\/\/mockrestaurant\.test\/order\/42\?token=/);
 		expect(h.tokenCalls).toEqual([{ purpose: "order_access", data: { orderId: 42 } }]);
+	});
+
+	it("still emails the receipt for a legacy-site franchise, just without the order link", async () => {
+		h.franchise = { franchise_id: 1, name: "Amigos Street Tacos", site_url: "https://amigosstreettacos.net" };
+		await onTrigger({ ...context("order.completed"), franchiseId: 1 });
+		expect(h.emails).toHaveLength(1);
+		expect(h.orderConfirmationUrls).toEqual([undefined]);
+		expect(h.tokenCalls).toEqual([]);
 	});
 
 	// Catering orders get their receipt from the confirmed flow; this guard is what stops
