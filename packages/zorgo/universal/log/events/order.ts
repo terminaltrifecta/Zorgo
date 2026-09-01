@@ -33,7 +33,9 @@ const orderShapes = {
 export const order = build("order", {
 	...orderShapes,
 	placed: actionable(orderShapes.placed),
+	paid: actionable(orderShapes.paid),
 	completed: actionable(orderShapes.completed),
+	canceled: actionable(orderShapes.canceled),
 	failed: z.object({
 		orderId: z.number().nullable(),
 		total: z.number(),

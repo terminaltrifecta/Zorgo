@@ -33,10 +33,12 @@ describe("ACTIONABLE_EVENTS", () => {
 				"inventory.component_added",
 				"inventory.ingredient_added",
 				"inventory.stock_changed",
+				"order.canceled",
 				"order.catering.charge_failed",
 				"order.catering.confirmed",
 				"order.catering.requested",
 				"order.completed",
+				"order.paid",
 				"order.placed",
 			].sort(),
 		);
@@ -50,7 +52,6 @@ describe("ACTIONABLE_EVENTS", () => {
 	it("excludes non-actionable descriptors", () => {
 		expect(ACTIONABLE_EVENTS.has(website.page_viewed.name)).toBe(false);
 		expect(ACTIONABLE_EVENTS.has(order.failed.name)).toBe(false);
-		expect(ACTIONABLE_EVENTS.has(order.paid.name)).toBe(false);
 	});
 
 	// Spreading orderShapes into both subtrees must not spread actionability with it —
@@ -58,6 +59,8 @@ describe("ACTIONABLE_EVENTS", () => {
 	it("does not leak actionability across the catering spread", () => {
 		expect(order.catering.placed.actionable).toBe(false);
 		expect(order.catering.completed.actionable).toBe(false);
+		expect(order.catering.paid.actionable).toBe(false);
+		expect(order.catering.canceled.actionable).toBe(false);
 		expect(order.requested.actionable).toBe(false);
 		expect(order.confirmed.actionable).toBe(false);
 	});
@@ -83,6 +86,7 @@ describe("live emitter payloads", () => {
 		["webhook.ts order.completed", order.completed, { orderId: 1, franchiseId: 2, locationId: 3 }],
 		["utils.ts trackOrderCompleted", order.paid, { orderId: 1, franchiseId: 2, locationId: 3, paymentMethod: "cash" }],
 		["orders.ts void", order.canceled, { orderId: 1, franchiseId: 2, locationId: 3, reason: null }],
+		["refund.ts full refund", order.canceled, { orderId: 1, franchiseId: 2, locationId: 3, reason: "refund" }],
 		["orders.ts confirm (device)", order.catering.confirmed, { orderId: 1, franchiseId: 2, locationId: 3, via: "pos", deviceId: 9 }],
 		["orders.ts confirm (user)", order.catering.confirmed, { orderId: 1, franchiseId: 2, locationId: 3, via: "dashboard", userId: "u-1" }],
 		["catering.ts email link", order.catering.confirmed, { orderId: 1, franchiseId: 2, locationId: 3, via: "email_link" }],

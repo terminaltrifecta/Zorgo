@@ -4,7 +4,6 @@ import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { allocateChargeLegs, trackOrderCompleted, getChargeAmount, getRemainingBalance, getAmountAlreadyPaid, getSettledCharges, updateOrderStatus } from "../../lib/utils";
 import { deductInventoryForCompletedOrder } from "../inventory/deduction";
 import { log } from "../server";
-import { mirrorOrder } from "@zorgo/backend/integrations/outbound";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -54,9 +53,6 @@ app.post("/", async (c) => {
 		await trackOrderCompleted(supabase, orderId, "cash");
 		deductInventoryForCompletedOrder(orderId).catch((err) =>
 			log.error(err, `[INVENTORY] Deduction failed for order ${orderId}`),
-		);
-		mirrorOrder(orderId).catch((err) =>
-			log.error(err, `[INTEGRATION] mirror enqueue failed for order ${orderId}`),
 		);
 	}
 

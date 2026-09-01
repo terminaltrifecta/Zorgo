@@ -1,8 +1,8 @@
 import { Hono } from "hono";
-import { authorize } from "@zorgo/universal";
+import { authorize, order as orderEvents } from "@zorgo/universal";
 import { franchiseOfLocation } from "../../lib/locations";
 import { supabase } from "../../lib/clients";
-import { log } from "../server";
+import { log, event as backendEvent } from "../server";
 import {
 	getStripeAccountIdForLocation,
 	updateOrderStatusRefund,
@@ -11,7 +11,6 @@ import {
 } from "../../lib/utils";
 import { fetchOrder } from "@zorgo/backend/orders/fetch";
 import { refundChargeWithAmount, refundOrder } from "../../lib/refunds";
-import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import type { AppEnv } from "../middleware/auth";
 
 const app = new Hono<AppEnv>();
@@ -84,7 +83,15 @@ app.post("/", async (c) => {
 			return c.json({ error: error.message, message: "Please contact support." }, 500);
 		}
 
-		retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
+		const refundFranchiseId = await franchiseOfLocation(order.location_id);
+		if (refundFranchiseId) {
+			backendEvent.info(orderEvents.canceled, {
+				orderId,
+				franchiseId: refundFranchiseId,
+				locationId: order.location_id,
+				reason: "refund",
+			});
+		}
 		return c.json({ message: "Order refunded successfully" });
 	}
 

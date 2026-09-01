@@ -79,10 +79,6 @@ vi.mock("@zorgo/backend/orders/status", () => ({
 	voidOrder: vi.fn(),
 }));
 
-vi.mock("@zorgo/backend/integrations/outbound", () => ({
-	retractOrder: vi.fn(),
-}));
-
 vi.mock("../../lib/utils", () => ({
 	resolvePromotion: vi.fn(),
 	getAmountAlreadyPaid: vi.fn(),

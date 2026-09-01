@@ -25,7 +25,6 @@ import { generateOrderPdf, ORDER_PDF_BRIEF, ORDER_PDF_RECEIPT } from "@zorgo/bac
 import { paginate } from "../../lib/pagination";
 import { supabase, redis } from "../../lib/clients";
 import { markKitchenDone, voidOrder } from "@zorgo/backend/orders/status";
-import { retractOrder } from "@zorgo/backend/integrations/outbound";
 import {
 	resolvePromotion,
 	getAmountAlreadyPaid,
@@ -35,7 +34,7 @@ import {
 } from "../../lib/utils";
 import { processCardRefund } from "../../lib/refunds";
 import { confirmOrder } from "../../lib/confirmOrder";
-import { log, event as backendEvent } from "../server";
+import { event as backendEvent } from "../server";
 import { order as orderEvents } from "@zorgo/backend/log";
 import type { AppEnv } from "../middleware/auth";
 
@@ -551,7 +550,6 @@ app.post("/:orderId/void", async (c) => {
 			reason: null,
 		});
 	}
-	retractOrder(orderId).catch((err) => log.error(err, `[INTEGRATION] retract enqueue failed for order ${orderId}`));
 
 	return c.json({ success: true });
 });
