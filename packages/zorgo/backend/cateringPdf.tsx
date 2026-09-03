@@ -342,8 +342,8 @@ export async function buildOrderPdfDocument(
 								<Text style={styles.tableHeaderCell}>Component</Text>
 								<Text style={styles.tableHeaderCellRight}>Quantity</Text>
 							</View>
-							{components.map((c) => (
-								<View key={String(c.id)} style={styles.tableRow}>
+							{components.map((c, i) => (
+								<View key={`${c.id}:${c.rule_id ?? ""}:${i}`} style={styles.tableRow}>
 									<Text style={styles.tableNameCell}>{c.name}</Text>
 									<Text style={styles.tableQtyCell}>{getComponentDisplayQuantity(c)}</Text>
 								</View>

@@ -10,6 +10,15 @@ export function isCateringOrder(
 	);
 }
 
+// A component's own name never says which item or add-on it came from — "Rice" alone
+// doesn't say "Rice Pilaf Tray". Every row's name is prefixed by its parent (the owning
+// item for a base/choice-group component, the add-on itself for an add-on's own recipe),
+// collapsing to just the parent when the parent already *is* the ingredient (an add-on
+// whose one-component recipe shares its own name, e.g. "Greek Salad Tray").
+function withParent(parent: string, child: string): string {
+	return parent.trim().toLowerCase() === child.trim().toLowerCase() ? parent : `${parent}: ${child}`;
+}
+
 /**
  * Returns a breakdown of the order components, aggregated by component id. Primarily used for catering descriptions.
  * @param order - The order to break down (**must** be populated with components)
@@ -18,9 +27,18 @@ export function isCateringOrder(
 export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 	const componentMap = order.items
 		.filter((item) => item.status !== "removed")
-		.flatMap((item): OrderComponent[] => {
+		.flatMap((item): (OrderComponent & { itemScope: string })[] => {
+			// Scopes every row to the order line that produced it, so two separate line
+			// items of the same menu item (Casey's example: two "Gyro bar" lines) never
+			// silently pool into one blended number, even though they'd print the same
+			// parent name. Re-adding/duplicating the *same* line (same item_id) still pools,
+			// same as before.
+			const itemScope = String(item.item_id);
+
 			const base = (item.components || []).map((component) => ({
 				...component,
+				name: withParent(item.name, component.name),
+				itemScope,
 				quantity_servings: component.quantity_servings * item.quantity,
 			}));
 
@@ -35,8 +53,9 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 					// own row instead of merging into the same sauce picked as a bar spread.
 					// group_name is the only handle we have on the owning item, and franchises
 					// control its wording in item_rules.group_name.
-					name: group.group_name ? `${sel.name} (${group.group_name})` : sel.name,
+					name: withParent(item.name, group.group_name ? `${sel.name} (${group.group_name})` : sel.name),
 					rule_id: group.rule_id,
+					itemScope,
 					component_type_id: sel.component_type_id ?? 0,
 					serving_weight: sel.serving_weight,
 					measurement_type: sel.measurement_type,
@@ -58,7 +77,8 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 					.flatMap((sel) =>
 						(sel.components ?? []).map((component) => ({
 							id: component.id,
-							name: component.name,
+							name: withParent(sel.name, component.name),
+							itemScope,
 							component_type_id: component.component_type_id,
 							serving_weight: component.serving_weight,
 							measurement_type: component.measurement_type,
@@ -70,11 +90,12 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 
 			return [...base, ...fromSelections, ...fromItemSelections];
 		})
-		// Keyed by component + choice group: the same sauce in two different groups stays
-		// two rows, while genuinely shared components (base recipes, add-on trays — all
-		// rule_id-less) still merge and pool their weight.
-		.reduce<Map<string, OrderComponent>>((map, c) => {
-			const key = `${c.id}:${c.rule_id ?? ""}`;
+		// Keyed by component + choice group + originating line item: the same sauce in two
+		// different groups stays two rows, and the same component pulled from two different
+		// order lines (see itemScope above) stays two rows too — only a component repeated
+		// within the *same* line (or line re-added under the same item_id) merges and pools.
+		.reduce<Map<string, OrderComponent & { itemScope: string }>>((map, c) => {
+			const key = `${c.id}:${c.rule_id ?? ""}:${c.itemScope}`;
 			const existing = map.get(key);
 			if (existing) {
 				const existingTotal = (existing.serving_weight ?? 1) * existing.quantity_servings;
@@ -87,7 +108,7 @@ export function getOrderComponentBreakdown(order: Order): OrderComponent[] {
 			return map;
 		}, new Map());
 
-	const breakdown = Array.from(componentMap.values());
+	const breakdown = Array.from(componentMap.values()).map(({ itemScope: _itemScope, ...c }) => c);
 	return breakdown;
 }
 

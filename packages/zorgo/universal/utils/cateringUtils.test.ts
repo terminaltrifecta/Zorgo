@@ -72,6 +72,73 @@ const gyroBar = (selections: OrderItem["selections"]): OrderItem =>
 		selections,
 	}) as OrderItem;
 
+describe("getOrderComponentBreakdown — component naming and per-line scoping", () => {
+	it("prefixes a base-recipe component's name with its owning item", () => {
+		const item = { ...gyroBar(undefined), components: [{ id: 900, name: "Tomatoes", component_type_id: 1, serving_weight: 5, measurement_type: "weight", quantity_servings: 1 }] };
+		const [tomatoes] = getOrderComponentBreakdown(order([item]));
+		expect(tomatoes!.name).toBe("Gyro Bar: Tomatoes");
+	});
+
+	// Two separate order lines for the same menu item must never blend their ingredient
+	// totals into one row, even though the row would print an identical parent name.
+	it("keeps the same base component on two different order lines as two separate rows", () => {
+		const tomatoes = { id: 900, name: "Tomatoes", component_type_id: 1, serving_weight: 5, measurement_type: "weight" as const, quantity_servings: 1 };
+		const line1 = { ...gyroBar(undefined), item_id: 3, quantity: 20, components: [tomatoes] };
+		const line2 = { ...gyroBar(undefined), item_id: 4, quantity: 10, components: [tomatoes] };
+
+		const breakdown = getOrderComponentBreakdown(order([line1, line2]));
+		expect(breakdown).toHaveLength(2);
+		expect(breakdown.map((c) => `${c.name}: ${getComponentDisplayQuantity(c)}`)).toEqual([
+			"Gyro Bar: Tomatoes: 6 lb 4 oz", // 20 x 5oz
+			"Gyro Bar: Tomatoes: 3 lb 2 oz", // 10 x 5oz
+		]);
+	});
+
+	it("prefixes an add-on's own recipe component with the add-on's name", () => {
+		const item = gyroBar([
+			{
+				rule_id: 445,
+				group_name: "Trays",
+				selections: [
+					{
+						type: "item",
+						id: 542,
+						quantity: 1,
+						name: "Rice Pilaf Tray",
+						upcharge: 180,
+						components: [{ id: 348, name: "Rice", component_type_id: 1, serving_weight: 4, measurement_type: "weight", quantity_servings: 1 }],
+					},
+				],
+			},
+		]);
+		const [rice] = getOrderComponentBreakdown(order([item]));
+		expect(rice!.name).toBe("Rice Pilaf Tray: Rice");
+	});
+
+	// The add-on's recipe component shares its own name (a single-item tray) — no
+	// redundant "Greek Salad Tray: Greek Salad Tray" row.
+	it("collapses to just the add-on's name when its recipe component shares that name", () => {
+		const item = gyroBar([
+			{
+				rule_id: 445,
+				group_name: "Trays",
+				selections: [
+					{
+						type: "item",
+						id: 543,
+						quantity: 1,
+						name: "Greek Salad Tray",
+						upcharge: 180,
+						components: [{ id: 350, name: "Greek Salad Tray", component_type_id: 1, quantity_servings: 1 }],
+					},
+				],
+			},
+		]);
+		const [salad] = getOrderComponentBreakdown(order([item]));
+		expect(salad!.name).toBe("Greek Salad Tray");
+	});
+});
+
 describe("getOrderComponentBreakdown — item-type add-on selections", () => {
 	it("gives a selected add-on item its own recipe at the full guest count, not divided", () => {
 		const item = gyroBar([
@@ -256,8 +323,8 @@ describe("getOrderComponentBreakdown — component-type add-on selections", () =
 
 		const breakdown = getOrderComponentBreakdown(order([item]));
 		expect(breakdown.map((c) => c.name)).toEqual([
-			"Spicy Feta Sauce (Choose your spreads)",
-			"Spicy Feta Sauce (Pita Chip Dip Choice)",
+			"Gyro Bar: Spicy Feta Sauce (Choose your spreads)",
+			"Gyro Bar: Spicy Feta Sauce (Pita Chip Dip Choice)",
 		]);
 		// each still carries its own 20 guests x 2oz, rather than one merged 5 lb row
 		expect(breakdown.every((c) => getComponentDisplayQuantity(c) === "2 lb 8 oz")).toBe(true);

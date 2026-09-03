@@ -1,4 +1,5 @@
 import type { Order, OrderItem } from "../../../universal/interfaces";
+import { getComponentDisplayQuantity, getOrderComponentBreakdown } from "../../../universal/utils/cateringUtils";
 import { aggergateCharges, getSuccessfulCharges } from "../../../universal/utils/priceUtils";
 import { isGuestCustomer } from "../../../universal/utils/orderUtils";
 
@@ -11,22 +12,37 @@ import { isGuestCustomer } from "../../../universal/utils/orderUtils";
 const CURRENCY = "USD";
 const money = (amount: number) => ({ amount, currency: CURRENCY });
 
-// Mirrors ReceiptItem: chosen selections carry their upcharge, removals ("No X")
-// ride along as free labels. Square rejects the whole order if any ad-hoc
-// modifier omits base_price_money, so a free one sends an explicit zero.
-function modifiers(item: OrderItem): Record<string, unknown>[] {
-	const chosen = (item.selections ?? []).flatMap((rs) =>
-		rs.selections
-			.filter((s) => s.quantity > 0)
-			.map((s) => ({
-				name: s.quantity > 1 ? `${s.quantity}x ${s.name}` : s.name,
-				base_price_money: money(s.upcharge ?? 0),
-			})),
-	);
+// Same list the order page's "Portion breakdown" table shows (PortionBreakdown.tsx,
+// via getOrderComponentBreakdown/getComponentDisplayQuantity), scoped to this one line
+// item so a multi-item order doesn't blend two items' totals — no separate treatment
+// for a chosen add-on vs. a base-recipe ingredient; an item-type add-on like "Rice
+// Pilaf Tray" expands to its own recipe rows ("Rice: 2 lb 8 oz") exactly as the brief
+// does. Every row is a $0 informational line: a chosen selection's upcharge is folded
+// into the line item's base_price_money instead (see buildSquareOrder) since the
+// breakdown has no per-row price to give it. Removals ("No X") ride along as free
+// labels — Square rejects the whole order if any ad-hoc modifier omits base_price_money.
+function modifiers(order: Order, item: OrderItem): Record<string, unknown>[] {
+	const included = getOrderComponentBreakdown({ ...order, items: [item] })
+		.filter((c) => c.quantity_servings > 0)
+		.map((c) => ({
+			name: `${c.name}: ${getComponentDisplayQuantity(c)}`,
+			base_price_money: money(0),
+		}));
+
 	const removed = (item.components ?? [])
 		.filter((c) => c.quantity_servings === 0)
 		.map((c) => ({ name: c.name, base_price_money: money(0) })); // already "No X"
-	return [...chosen, ...removed];
+
+	return [...included, ...removed];
+}
+
+// Per-unit sum of every chosen selection's upcharge — same formula
+// calculateItemPrice uses — folded into base_price_money below.
+function selectionsTotal(item: OrderItem): number {
+	return (item.selections ?? []).reduce(
+		(sum, rs) => sum + rs.selections.reduce((s, sel) => s + (sel.upcharge ?? 0), 0),
+		0,
+	);
 }
 
 // A requested time that has already passed still goes out as SCHEDULED: a
@@ -64,11 +80,11 @@ export function buildSquareOrder(order: Order, externalLocationId: string): Reco
 	const lineItems = order.items
 		.filter((it) => it.status !== "removed")
 		.map((it) => {
-			const mods = modifiers(it);
+			const mods = modifiers(order, it);
 			return {
 				name: it.name,
 				quantity: String(it.quantity),
-				base_price_money: money(it.price ?? 0),
+				base_price_money: money((it.price ?? 0) + selectionsTotal(it)),
 				...(mods.length ? { modifiers: mods } : {}),
 				...(it.comments ? { note: it.comments.slice(0, 500) } : {}),
 			};

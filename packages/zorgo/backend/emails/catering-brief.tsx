@@ -77,7 +77,7 @@ function OrderCard({ order, primaryColor }: { order: Order; primaryColor: string
     .join(",  ")
 
   const componentSummary = components
-    .map((c) => `${c.name}: ${getComponentDisplayQuantity(c)}`)
+    .map((c) => `${c.name} — ${getComponentDisplayQuantity(c)}`)
     .join(",  ")
 
   const hasComponents = components.length > 0
