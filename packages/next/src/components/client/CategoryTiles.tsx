@@ -72,12 +72,18 @@ export type CategoryTilesProps = {
 	menuHref?: string;
 	itemClasses?: CategoryTilesItemClasses;
 	sizes?: string;
+	/** Tiles to show, catering excluded. Categories arrive popularity-ranked, so this is the top N by orders. */
+	maxTiles?: number;
 };
 
 /**
  * One tile per menu category, linking to that category on the menu page. Each
  * tile borrows the photo of the first item in the category that has one, so a
  * category of photo-less items still renders as a typographic tile.
+ *
+ * Catering never gets a tile (it's a separate flow, not a browsing category),
+ * and the rest is capped at `maxTiles` — the menu already carries categories
+ * most-ordered first, so this is simply the top N.
  *
  * Empty categories are skipped; nothing renders when none are left.
  */
@@ -87,17 +93,21 @@ export function CategoryTiles({
 	menuHref = "/menu",
 	itemClasses,
 	sizes = "(min-width: 768px) 25vw, 50vw",
+	maxTiles = 4,
 }: CategoryTilesProps) {
 	const slots = mergeCategoryTilesItemClasses(itemClasses);
 	const card = tileClasses(slots);
 
-	const tiles = menu.categories.flatMap((category) => {
-		const items = menu.items.filter(
-			(item) => item.category_id === category.category_id,
-		);
-		const item = items.find((i) => menuImageUrl(i.images?.[0])) ?? items[0];
-		return item ? [{ category, item }] : [];
-	});
+	const tiles = menu.categories
+		.filter((category) => !category.is_catering)
+		.flatMap((category) => {
+			const items = menu.items.filter(
+				(item) => item.category_id === category.category_id,
+			);
+			const item = items.find((i) => menuImageUrl(i.images?.[0])) ?? items[0];
+			return item ? [{ category, item }] : [];
+		})
+		.slice(0, maxTiles);
 	if (!tiles.length) return null;
 
 	return (

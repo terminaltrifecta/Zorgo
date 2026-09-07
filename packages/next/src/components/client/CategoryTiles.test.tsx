@@ -17,8 +17,8 @@ function walk(node: unknown, hits: ReactElement[] = []): ReactElement[] {
 	return hits;
 }
 
-const category = (category_id: number, name: string) =>
-	({ category_id, name, rules: [] }) as Category;
+const category = (category_id: number, name: string, is_catering = false) =>
+	({ category_id, name, is_catering, rules: [] }) as Category;
 
 const item = (base_item_id: number, category_id: number, image?: string) =>
 	({
@@ -85,6 +85,39 @@ describe("CategoryTiles", () => {
 			item: { base_item_id: 10 },
 			label: "Pizzas",
 		});
+	});
+
+	it("excludes catering from the tiles even when it would place in the top 4", () => {
+		const element = CategoryTiles({
+			menu: menu(
+				[category(1, "Pizzas"), category(2, "Catering", true)],
+				[item(10, 1), item(11, 2)],
+			),
+		});
+		expect(tiles(element)).toHaveLength(1);
+	});
+
+	it("caps tiles at 4 by default, keeping the first (most popular) ones", () => {
+		const element = CategoryTiles({
+			menu: menu(
+				[1, 2, 3, 4, 5].map((id) => category(id, `Cat ${id}`)),
+				[1, 2, 3, 4, 5].map((id) => item(id * 10, id)),
+			),
+		});
+		expect(tiles(element).map((n) => (n.props as { label: string }).label)).toEqual(
+			["Cat 1", "Cat 2", "Cat 3", "Cat 4"],
+		);
+	});
+
+	it("honors a custom maxTiles", () => {
+		const element = CategoryTiles({
+			menu: menu(
+				[category(1, "Pizzas"), category(2, "Sides")],
+				[item(10, 1), item(11, 2)],
+			),
+			maxTiles: 1,
+		});
+		expect(tiles(element)).toHaveLength(1);
 	});
 
 	it("points at a custom menu path", () => {

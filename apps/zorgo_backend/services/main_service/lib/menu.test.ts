@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Menu } from "@zorgo/universal";
 import { Platforms } from "@zorgo/universal/interfaces";
-import { fetchMenu } from "./menu";
+import { fetchMenu, sortByPopularity } from "./menu";
 
 const exclusions = { categoryIds: [254], baseItemIds: [509], itemIds: [] as number[] };
 
@@ -63,5 +64,43 @@ describe("fetchMenu", () => {
 		await fetchMenu(16, Platforms.Kiosk);
 
 		expect(cacheKeys).toEqual(["menu:16:website", "menu:16:kiosk"]);
+	});
+});
+
+describe("sortByPopularity", () => {
+	// Subs (category 1) outsells nothing; Specialty Pizzas (category 2) is the
+	// best-seller — it should surface above Subs even though Subs was curated first.
+	const menu = {
+		categories: [
+			{ category_id: 1, name: "Subs" },
+			{ category_id: 2, name: "Specialty Pizzas" },
+		],
+		items: [
+			{ base_item_id: 10, category_id: 1, name: "Italian Sub", variants: [{ item_id: 100 }] },
+			{ base_item_id: 20, category_id: 2, name: "Meat Lovers", variants: [{ item_id: 200 }] },
+			{ base_item_id: 21, category_id: 2, name: "Veggie", variants: [{ item_id: 210 }] },
+		],
+		components: [],
+		rules: [],
+	} as unknown as Menu;
+
+	it("ranks categories and base items by total order quantity, most-ordered first", () => {
+		const popularity = new Map([
+			[100, 5], // Italian Sub
+			[200, 50], // Meat Lovers
+			[210, 1], // Veggie
+		]);
+
+		const sorted = sortByPopularity(menu, popularity);
+
+		expect(sorted.categories.map((c) => c.category_id)).toEqual([2, 1]);
+		expect(sorted.items.map((i) => i.base_item_id)).toEqual([20, 10, 21]);
+	});
+
+	it("keeps curated order as a stable tiebreak when nothing has sold", () => {
+		const sorted = sortByPopularity(menu, new Map());
+
+		expect(sorted.categories.map((c) => c.category_id)).toEqual([1, 2]);
+		expect(sorted.items.map((i) => i.base_item_id)).toEqual([10, 20, 21]);
 	});
 });

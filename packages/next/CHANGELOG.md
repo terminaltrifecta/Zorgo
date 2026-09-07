@@ -1,5 +1,17 @@
 # @zorgo/next
 
+## 2.1.1
+
+### Patch Changes
+
+- category limit
+
+## 2.1.0
+
+### Minor Changes
+
+- some more seo stuff
+
 ## 2.0.0
 
 ### Major Changes
