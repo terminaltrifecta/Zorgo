@@ -148,3 +148,12 @@ export {
 	isNavLinkActive,
 } from "./NavLink";
 
+export {
+	OrderPanel,
+	type OrderPanelClasses,
+	type OrderPanelItemClasses,
+	type OrderPanelProps,
+	ORDER_PANEL_DEFAULT_ITEM_CLASSES,
+	mergeOrderPanelItemClasses,
+} from "./OrderPanel";
+

@@ -61,6 +61,11 @@
 				"require": "./dist/item-page.js",
 				"types": "./dist/item-page.d.ts"
 			},
+			"./order-page": {
+				"import": "./dist/order-page.mjs",
+				"require": "./dist/order-page.js",
+				"types": "./dist/order-page.d.ts"
+			},
 			"./seo": {
 				"import": "./dist/seo.mjs",
 				"require": "./dist/seo.js",
@@ -139,6 +144,11 @@
 			"types": "./dist/item-page.d.ts",
 			"import": "./dist/item-page.mjs",
 			"require": "./dist/item-page.js"
+		},
+		"./order-page": {
+			"types": "./dist/order-page.d.ts",
+			"import": "./dist/order-page.mjs",
+			"require": "./dist/order-page.js"
 		},
 		"./seo": {
 			"types": "./dist/seo.d.ts",

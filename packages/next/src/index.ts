@@ -44,6 +44,12 @@ export {
 	type ItemizedOrder,
 } from "@zorgo/universal/utils/priceUtils"
 
+// Strips staff attribution and kitchen-only events from an order before it reaches a
+// customer-facing page. The order-page bundle (`@zorgo/next/order-page`) already runs
+// every order through this; exported here too for a site building its own order page
+// against the raw pieces below, the way zestia's currently does.
+export { forCustomer } from "@zorgo/universal/utils/orderView"
+
 // types to be exported
 export type { Capability } from "../../zorgo/universal/capabilities";
 export type { EventRow } from "../../zorgo/universal/log";

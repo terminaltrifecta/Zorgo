@@ -169,6 +169,20 @@ export default defineConfig([
 		esbuildPlugins: [sharedAliasPlugin, clientBoundaryPlugin],
 	},
 	{
+		// The /order/[orderId] page body. Server Component entry (no "use client" banner):
+		// it fetches the order itself (never statically — every render is a fresh
+		// no-store request keyed by the link's token) and hands the result to the
+		// client-side OrderPanel, which clientBoundaryPlugin keeps external so the
+		// client boundary survives.
+		entry: { "order-page": "src/components/server/order-page.tsx" },
+		format: ["cjs", "esm"],
+		dts,
+		noExternal: ["@zorgo"],
+		external: ["react", "react-dom", "next"],
+		sourcemap: true,
+		esbuildPlugins: [sharedAliasPlugin, clientBoundaryPlugin],
+	},
+	{
 		// Privacy policy / terms of use: the shared copy plus the page shell that
 		// renders it. Server-safe entry (no "use client" banner) so the text lands
 		// in the static HTML; shipped un-obfuscated because the consumer's Tailwind
