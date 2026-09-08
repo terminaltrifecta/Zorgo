@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
 	customerConfirmedUrls: [] as string[],
 	staffConfirmedUrls: [] as string[],
 	orderConfirmationUrls: [] as string[],
+	rescheduledUrls: [] as string[],
 }));
 
 vi.mock("@zorgo/backend", () => ({
@@ -46,11 +47,16 @@ vi.mock("@zorgo/backend", () => ({
 		h.orderConfirmationUrls.push(props.orderUrl);
 		return null;
 	},
+	OrderRescheduledEmail: (props: { orderUrl: string }) => {
+		h.rescheduledUrls.push(props.orderUrl);
+		return null;
+	},
 	FRANCHISE_CATERING_REQUEST_EMAIL_NAME: "Catering Request",
 	CUSTOMER_CATERING_REQUEST_EMAIL_NAME: "Catering Request Received",
 	STAFF_CATERING_CONFIRMED_EMAIL_NAME: "Catering Order Confirmed",
 	CUSTOMER_CATERING_CONFIRMED_EMAIL_NAME: "Catering Order Confirmed",
 	ORDER_CONFIRMATION_EMAIL_NAME: "Order Confirmation",
+	ORDER_RESCHEDULED_EMAIL_NAME: "Order Time Updated",
 	generateOrderPdf: async () => Buffer.from("pdf"),
 	ORDER_PDF_BRIEF: { eventDetails: true, items: true, addOns: true, components: true, pricing: true },
 	customerDisplayName: (c: { first_name: string; last_name?: string }) =>
@@ -188,6 +194,7 @@ beforeEach(() => {
 	h.customerConfirmedUrls.length = 0;
 	h.staffConfirmedUrls.length = 0;
 	h.orderConfirmationUrls.length = 0;
+	h.rescheduledUrls.length = 0;
 	h.emailResult = { sent: ["ok"], errors: [] };
 	h.smsResult = { sent: ["ok"], errors: [] };
 	h.subscribers = staff;
@@ -196,11 +203,12 @@ beforeEach(() => {
 });
 
 describe("orderNotifications trigger config", () => {
-	it("subscribes to the three descriptors it handles", () => {
+	it("subscribes to the four descriptors it handles", () => {
 		expect(triggerConfig.events).toEqual([
 			"order.catering.requested",
 			"order.catering.confirmed",
 			"order.completed",
+			"order.rescheduled",
 		]);
 	});
 });
@@ -403,6 +411,45 @@ describe("order.completed", () => {
 		const out = await onTrigger(context("order.completed"));
 		expect(h.emails).toHaveLength(0);
 		expect(buildAlert({ franchiseId: 7, ...out[0] } as any)?.pageId).toBe("delivery-failed");
+	});
+});
+
+describe("order.rescheduled", () => {
+	const payload = {
+		orderId: 42,
+		oldTime: "2026-03-01T12:00:00.000Z",
+		newTime: "2026-03-01T12:15:00.000Z",
+	};
+
+	it("emails the customer only — no staff email, and never a text", async () => {
+		const out = await onTrigger(context("order.rescheduled", payload));
+
+		expect(h.emails).toHaveLength(1);
+		expect(h.emails[0].subject).toBe("Order Time Updated");
+		expect(h.emails[0].recipients).toEqual([{ email: "sam@example.com", channels: ["email"] }]);
+		expect(h.texts).toHaveLength(0);
+		expect(h.subscribersCalls).toEqual([]);
+		expect(out[0].skillData.staffRecipients).toBeUndefined();
+	});
+
+	it("gives the email a userId-less order link", async () => {
+		await onTrigger(context("order.rescheduled", payload));
+		expect(h.rescheduledUrls[0]).toMatch(/^https:\/\/mockrestaurant\.test\/order\/42\?token=/);
+		expect(h.tokenCalls).toEqual([{ purpose: "order_access", data: { orderId: 42 } }]);
+	});
+
+	it("sends nothing when the order has no customer email", async () => {
+		h.order = makeOrder({ customer: { ...makeOrder().customer, email: undefined } as any });
+		const out = await onTrigger(context("order.rescheduled", payload));
+		expect(h.emails).toHaveLength(0);
+		expect(out[0].skillData.sent).toEqual([]);
+	});
+
+	it("still emails for a legacy-site franchise, just without the order link", async () => {
+		h.franchise = { franchise_id: 1, name: "Amigos Street Tacos", site_url: "https://amigosstreettacos.net" };
+		await onTrigger({ ...context("order.rescheduled", payload), franchiseId: 1 });
+		expect(h.emails).toHaveLength(1);
+		expect(h.rescheduledUrls).toEqual([undefined]);
 	});
 });
 

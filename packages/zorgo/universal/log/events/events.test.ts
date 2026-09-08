@@ -40,6 +40,7 @@ describe("ACTIONABLE_EVENTS", () => {
 				"order.completed",
 				"order.paid",
 				"order.placed",
+				"order.rescheduled",
 			].sort(),
 		);
 	});

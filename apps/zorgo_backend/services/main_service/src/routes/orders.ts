@@ -556,6 +556,53 @@ app.post("/:orderId/void", async (c) => {
 	return c.json({ success: true });
 });
 
+const RescheduleOrderSchema = z.object({ time_requested: z.string().datetime() });
+
+app.post("/:orderId/reschedule", zValidator("json", RescheduleOrderSchema), async (c) => {
+	const auth = c.get("auth");
+	if (auth?.type !== "device") return c.json({ error: "POS authentication required" }, 403);
+
+	const orderId = parseOrderId(c.req.param("orderId"));
+	if (!orderId) return c.json({ error: "Invalid orderId" }, 400);
+
+	const existingOrder = await fetchOrder(orderId);
+	if (!existingOrder) return c.json({ error: "Order not found" }, 404);
+	if (!authorize(auth, { locationId: existingOrder.location_id })) {
+		return c.json({ error: "Unauthorized to reschedule this order" }, 403);
+	}
+	if (existingOrder.order_status === ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED)
+		return c.json({ error: "Order is already cancelled" }, 400);
+
+	const { time_requested } = c.req.valid("json");
+	const placedAt = new Date(existingOrder.time_placed);
+	const oldTime = toDbTimeRequested(existingOrder.time_requested, placedAt);
+	const newTime = toDbTimeRequested(time_requested, placedAt);
+
+	await supabase
+		.from("orders")
+		.update({ time_requested: newTime, updated_at: new Date().toISOString() })
+		.eq("order_id", orderId)
+		.throwOnError();
+
+	const afterOrder = await fetchOrder(orderId);
+	if (!afterOrder) throw new Error("Rescheduled order could not be reloaded.");
+
+	if (oldTime !== newTime) {
+		const franchiseId = await franchiseOfLocation(existingOrder.location_id);
+		if (franchiseId) {
+			backendEvent.info(orderEvents.rescheduled, {
+				orderId,
+				franchiseId,
+				locationId: existingOrder.location_id,
+				oldTime,
+				newTime,
+			});
+		}
+	}
+
+	return c.json({ order: afterOrder });
+});
+
 app.post("/:orderId/kitchenComplete", async (c) => {
 	const auth = c.get("auth");
 	if (auth?.type !== "device") return c.json({ error: "Device authentication required" }, 403);

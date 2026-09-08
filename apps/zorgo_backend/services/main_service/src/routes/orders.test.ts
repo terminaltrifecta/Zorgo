@@ -31,7 +31,7 @@ vi.mock("@zorgo/backend", () => ({
 
 function chain(result: { data?: unknown[]; count?: number; error: null }) {
 	const q: any = {};
-	for (const m of ["select", "or", "in", "eq", "neq", "ilike", "order", "range", "limit"]) {
+	for (const m of ["select", "or", "in", "eq", "neq", "ilike", "order", "range", "limit", "update", "throwOnError"]) {
 		q[m] = vi.fn(() => q);
 	}
 	q.then = (resolve: (v: unknown) => void) => resolve(result);
@@ -101,7 +101,11 @@ vi.mock("../server", () => ({
 }));
 
 vi.mock("@zorgo/backend/log", () => ({
-	order: { catering: { confirmed: "order.catering.confirmed" }, canceled: "order.canceled" },
+	order: {
+		catering: { confirmed: "order.catering.confirmed" },
+		canceled: "order.canceled",
+		rescheduled: "order.rescheduled",
+	},
 	createBackendLog: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }));
 
@@ -116,6 +120,8 @@ vi.mock("@zorgo/universal", async () => {
 const { confirmOrder } = await import("../../lib/confirmOrder");
 const { resolveOrderAccess } = await import("@zorgo/backend/orders/access");
 const { fetchOrder } = await import("@zorgo/backend/orders/fetch");
+const { event } = await import("../server");
+const { orderTimeRequestedToDbTimestamptz } = await import("../../lib/utils");
 
 const ordersRoute = (await import("./orders")).default;
 const app = new Hono<AppEnv>();
@@ -639,5 +645,94 @@ describe("POST /orders/:orderId/confirm", () => {
 		const res = await confirmReq(1, { auth: ownerAtOne });
 		expect(res.status).toBe(400);
 		expect(await res.json()).toEqual({ error: "Cannot confirm a cancelled or completed order" });
+	});
+});
+
+function rescheduleReq(orderId: number | string, opts: { auth?: Access; body?: unknown } = {}) {
+	const headers: Record<string, string> = { "content-type": "application/json" };
+	if (opts.auth) headers["x-test-auth"] = JSON.stringify(opts.auth);
+	return app.request(`/orders/${orderId}/reschedule`, {
+		method: "POST",
+		headers,
+		body: JSON.stringify(opts.body ?? { time_requested: "2026-03-01T12:15:00.000Z" }),
+	});
+}
+
+describe("POST /orders/:orderId/reschedule", () => {
+	beforeEach(() => {
+		vi.mocked(fetchOrder).mockReset().mockResolvedValue(FIXED_ORDER as any);
+		vi.mocked(orderTimeRequestedToDbTimestamptz)
+			.mockReset()
+			.mockReturnValueOnce("2026-03-01T12:00:00.000Z") // oldTime
+			.mockReturnValueOnce("2026-03-01T12:15:00.000Z"); // newTime
+		vi.mocked(event.info).mockReset();
+	});
+
+	it("403s anything but a device token", async () => {
+		const res = await rescheduleReq(1, { auth: ownerAtOne });
+		expect(res.status).toBe(403);
+		expect(fetchOrder).not.toHaveBeenCalled();
+	});
+
+	it("400s an invalid orderId", async () => {
+		const res = await rescheduleReq("nope", { auth: device });
+		expect(res.status).toBe(400);
+	});
+
+	it("400s a body whose time_requested isn't a valid datetime", async () => {
+		const res = await rescheduleReq(1, { auth: device, body: { time_requested: "not-a-date" } });
+		expect(res.status).toBe(400);
+		expect(fetchOrder).not.toHaveBeenCalled();
+	});
+
+	it("404s when the order does not exist", async () => {
+		vi.mocked(fetchOrder).mockResolvedValueOnce(null);
+		const res = await rescheduleReq(1, { auth: device });
+		expect(res.status).toBe(404);
+	});
+
+	it("403s a device scoped to a different location", async () => {
+		const otherDevice: Access = { type: "device", franchiseIds: [2], locationIds: [99], deviceId: 2, platform: "pos" };
+		const res = await rescheduleReq(1, { auth: otherDevice });
+		expect(res.status).toBe(403);
+	});
+
+	it("400s an order that's already cancelled", async () => {
+		vi.mocked(fetchOrder).mockResolvedValueOnce({
+			...FIXED_ORDER,
+			order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.CANCELLED,
+		} as any);
+		const res = await rescheduleReq(1, { auth: device });
+		expect(res.status).toBe(400);
+	});
+
+	it("updates only time_requested and updated_at, and returns the refetched order", async () => {
+		built.orderQueries.length = 0;
+		const res = await rescheduleReq(1, { auth: device });
+
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ order: FIXED_ORDER });
+		const updateCall = built.orderQueries.at(-1)!.update.mock.calls[0]![0];
+		expect(Object.keys(updateCall).sort()).toEqual(["time_requested", "updated_at"]);
+		expect(updateCall.time_requested).toBe("2026-03-01T12:15:00.000Z");
+	});
+
+	it("fires order.rescheduled with the old and new time when the time actually changes", async () => {
+		const res = await rescheduleReq(1, { auth: device });
+		expect(res.status).toBe(200);
+		expect(event.info).toHaveBeenCalledWith("order.rescheduled", {
+			orderId: 1,
+			franchiseId: 1,
+			locationId: 10,
+			oldTime: "2026-03-01T12:00:00.000Z",
+			newTime: "2026-03-01T12:15:00.000Z",
+		});
+	});
+
+	it("does not fire an event when the resolved time is unchanged", async () => {
+		vi.mocked(orderTimeRequestedToDbTimestamptz).mockReset().mockReturnValue("2026-03-01T12:00:00.000Z");
+		const res = await rescheduleReq(1, { auth: device });
+		expect(res.status).toBe(200);
+		expect(event.info).not.toHaveBeenCalled();
 	});
 });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StripeElementsOptions } from "@stripe/stripe-js";
 import {
 	CartStore,
+	CustomerOrderStore,
 	LocationStore,
 	MenuStore,
 	PaymentStore,
@@ -1054,6 +1055,29 @@ export function useRecommendations() {
 		setStrategy: (s: RecommendationStrategy) =>
 			RecommendationStore.getState().setStrategy(s),
 		clear: () => RecommendationStore.getState().clear(),
+	};
+}
+
+/** A single customer-facing order, keyed by id — the token-authorized `/catering/order/:id`
+ *  read plus the "replace with whatever the last mutation response said" write. Any future
+ *  order-mutating call (reorder, cancel, ...) should route its response through `applyOrder`
+ *  rather than hand-patching fields onto what's already in the store. */
+export function useOrders() {
+	useZorgoBoot();
+
+	const orders = CustomerOrderStore((s) => s.orders);
+	const isLoading = CustomerOrderStore((s) => s.isLoading);
+	const error = CustomerOrderStore((s) => s.error);
+
+	return {
+		orders,
+		isLoading,
+		error,
+		getOrder: (orderId: number): Order | undefined => orders[orderId],
+		fetchOrder: (orderId: number, token: string) =>
+			CustomerOrderStore.getState().fetchOrder(orderId, token),
+		applyOrder: (order: Order) => CustomerOrderStore.getState().applyOrder(order),
+		clear: () => CustomerOrderStore.getState().clear(),
 	};
 }
 

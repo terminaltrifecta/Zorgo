@@ -72,6 +72,7 @@ interface OrderState {
 	/** `methodId` defaults to POS; the kiosk passes its own so orders attribute correctly. */
 	createPosOrder: (orderOverride?: Order, methodId?: number) => Promise<number>;
 	commitPosOrderModification: (orderOverride?: Order) => Promise<{ order: Order; diff: Order }>;
+	rescheduleOrder: (orderId: number, timeRequested: Date) => Promise<Order>;
 	refundOrder: (orderId: number, amount?: number) => Promise<{ message: string; refundedAmount?: number }>;
 	voidOrder: (orderId: number) => Promise<void>;
 	confirmStagingOrder: (orderId: number) => Promise<void>;
@@ -527,6 +528,21 @@ const useOrderStore = create<OrderState>()(
 						}
 
 						return data as { order: Order; diff: Order };
+					},
+
+					rescheduleOrder: async (orderId: number, timeRequested: Date) => {
+						const response = await apiFetch(`/orders/${orderId}/reschedule`, {
+							method: "POST",
+							body: JSON.stringify({ time_requested: timeRequested.toISOString() }),
+						});
+
+						const data = await response.json();
+						if (!response.ok) {
+							throw new Error(data.error || `Server error: ${response.status}`);
+						}
+
+						get().updateOrder(data.order);
+						return data.order as Order;
 					},
 
 					refundOrder: async (orderId: number, amount?: number) => {

@@ -9,6 +9,8 @@ import {
 	OPT_OUT_FOOTER,
 	ORDER_CONFIRMATION_EMAIL_NAME,
 	OrderConfirmationEmail,
+	ORDER_RESCHEDULED_EMAIL_NAME,
+	OrderRescheduledEmail,
 	STAFF_CATERING_CONFIRMED_EMAIL_NAME,
 	StaffCateringConfirmedEmail,
 	customerDisplayName,
@@ -48,6 +50,7 @@ export const triggerConfig: SkillTriggerConfig = {
 		orderEvents.catering.requested.name,
 		orderEvents.catering.confirmed.name,
 		orderEvents.completed.name,
+		orderEvents.rescheduled.name,
 	],
 };
 
@@ -129,6 +132,8 @@ export async function onTrigger(
 			// The receipt is the whole flow here, so staff-only leaves nothing to send.
 			if (staffOnly) return [];
 			return [result(orderId, eventName, await orderCompleted(context, order))];
+		case orderEvents.rescheduled.name:
+			return [result(orderId, eventName, await orderRescheduled(context, order, eventPayload))];
 		default:
 			return [];
 	}
@@ -384,4 +389,38 @@ async function orderCompleted(
 	}
 
 	return sent;
+}
+
+/** Customer-only, email-only — a time change has no staff half to notify (staff are the
+ *  ones who made the change) and is time-sensitive enough to reach the customer, but not
+ *  urgent enough to justify adding a new customer SMS channel to this skill. */
+async function orderRescheduled(
+	context: SkillTriggerContext,
+	order: Order,
+	eventPayload: Record<string, unknown>,
+): Promise<Outcome> {
+	const { supabase, franchiseId } = context;
+
+	if (!order.customer?.email) return EMPTY;
+
+	const { franchise, franchiseName, branding } = await fetchFranchiseBranding(franchiseId, supabase);
+	const orderUrl = await mintCustomerOrderUrl(order.order_id, franchise);
+	const html = await render(
+		OrderRescheduledEmail({
+			franchiseName,
+			primaryColor: branding.primary,
+			orderUrl: orderUrl ?? undefined,
+			order,
+			oldTime: String(eventPayload.oldTime),
+			newTime: String(eventPayload.newTime),
+		}),
+	);
+
+	return sendNotificationEmail({
+		recipients: [{ email: order.customer.email, channels: ["email"] }],
+		subject: emailSubject({ audience: "customer", name: ORDER_RESCHEDULED_EMAIL_NAME }),
+		html,
+		resend,
+		from: emailFrom(franchiseName),
+	});
 }

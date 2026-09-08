@@ -86,6 +86,11 @@ export {
 	EMAIL_NAME as ORDER_CONFIRMATION_EMAIL_NAME,
 	type OrderConfirmationEmailProps,
 } from "./emails/order-confirmation";
+export {
+	OrderRescheduledEmail,
+	EMAIL_NAME as ORDER_RESCHEDULED_EMAIL_NAME,
+	type OrderRescheduledProps,
+} from "./emails/order-rescheduled";
 export { emailSubject, customerDisplayName } from "./emails/subjects";
 export {
 	generateOrderPdf,

@@ -25,7 +25,7 @@ import {
 	calculatePromoDiscount,
 } from "@zorgo/universal";
 import BackButton from "./BackButton";
-import { OrderInfoContent, RefundContent } from "./modals/OrderInfoModal";
+import { OrderInfoContent, RefundContent, TimeEditContent } from "./modals/OrderInfoModal";
 import OrderFilterModal from "./modals/OrderFilterModal";
 import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
 import FilterResetPromptModal from "./modals/FilterResetPromptModal";
@@ -115,6 +115,9 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	},
 	ORDER_REFUND: {
 		Component: RefundContent,
+	},
+	ORDER_TIME_EDIT: {
+		Component: TimeEditContent,
 	},
 	NEW_ORDER_MODAL: {
 		Component: NewOrderModal,

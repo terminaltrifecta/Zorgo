@@ -83,3 +83,7 @@ export * from "./TableStore";
 
 // Device Auth
 export { default as DeviceStore, useDeviceId, useDeviceStatus, type DeviceStatus, type DeviceAdapter } from "./DeviceStore";
+
+// Customer-facing single-order fetch/mutate (website, not POS — see OrderStore for that)
+export { default as CustomerOrderStore } from "./CustomerOrderStore";
+export * from "./CustomerOrderStore";

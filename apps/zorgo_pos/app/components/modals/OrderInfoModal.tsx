@@ -17,7 +17,7 @@ import useModalStore from "@zorgo/universal/store/ModalStore";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
 import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
-import { format } from "date-fns";
+import { format, addMinutes } from "date-fns";
 import {
     Printer,
     User,
@@ -30,6 +30,8 @@ import {
     Trash,
     Table,
     MapPin,
+    Minus,
+    Plus,
 } from "iconoir-react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openConfirmationModal } from "../ModalMounter";
@@ -198,6 +200,10 @@ export function OrderInfoContent({ order }: { order: Order }) {
         openModal({ type: "ORDER_REFUND", props: { order }, displayStyle: "dialog" });
     };
 
+    const handleEditTime = () => {
+        openModal({ type: "ORDER_TIME_EDIT", props: { order }, displayStyle: "dialog" });
+    };
+
     const handleVoidOrder = () => {
         openConfirmationModal({
             header: "Void Order?",
@@ -247,6 +253,15 @@ export function OrderInfoContent({ order }: { order: Order }) {
                         onPress={handleModifyOrder}
                         icon={<EditPencil width={24} height={24} strokeWidth={2.5} color="white" />}
                         label="Modify Order"
+                        height={contentHeight}
+                    />
+                )}
+
+                {!cancelled && isActiveOrder && (
+                    <OrderDetailHeaderButton
+                        onPress={handleEditTime}
+                        icon={<Clock width={24} height={24} strokeWidth={2.5} color="white" />}
+                        label="Edit Time"
                         height={contentHeight}
                     />
                 )}
@@ -498,6 +513,105 @@ export function RefundContent({ order }: { order: Order }) {
                         <Text className="text-lg font-semibold text-red-400">{error}</Text>
                     </View>
                 )}
+            </View>
+        </View>
+    );
+}
+
+// ── TimeEditContent ───────────────────────────────────────────────────────────
+
+const TIME_STEP_MINUTES = 15;
+
+export function TimeEditContent({ order }: { order: Order }) {
+    const rescheduleOrder = useOrderStore((state) => state.rescheduleOrder);
+    const { goBack } = useModalStore();
+    const deliveryMinutes = MenuStore(
+        (s) => s.franchiseDeliveryConfig.delivery_minutes,
+    );
+
+    const [workingTime, setWorkingTime] = useState<Date>(() => getOrderDueTime(order, deliveryMinutes));
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+    const handleSave = async () => {
+        setError(null);
+        setLoading(true);
+        try {
+            await rescheduleOrder(order.order_id, workingTime);
+            setSuccessMessage(`Order time updated to ${format(workingTime, "h:mm a")}.`);
+        } catch (e: any) {
+            setError(e.message ?? "Could not update the order time. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (successMessage) {
+        return (
+            <View className="flex-1 items-center justify-center gap-4 md:gap-6 p-4 md:p-8">
+                <View className="bg-green-500/20 border-2 border-green-500/40 rounded-2xl p-4 md:p-8 items-center gap-2 md:gap-4 w-full max-w-md">
+                    <Text className="text-xl md:text-3xl font-bold text-green-400">Time Updated</Text>
+                    <Text className="text-base md:text-xl text-white opacity-75 text-center">
+                        {successMessage}
+                    </Text>
+                </View>
+                <Pressable onPress={goBack} className="flex-row items-center gap-2 opacity-75">
+                    <NavArrowLeft width={20} height={20} strokeWidth={2.5} color="white" />
+                    <Text className="text-base md:text-xl font-bold text-white">Back to Order</Text>
+                </Pressable>
+            </View>
+        );
+    }
+
+    return (
+        <View className="flex-1 flex-col">
+            {/* Header */}
+            <View className="bg-lighterBg px-4 md:px-8 flex-row items-center gap-3 h-1/6">
+                <Pressable onPress={goBack} className="opacity-75 mr-1">
+                    <NavArrowLeft width={24} height={24} strokeWidth={2.5} color="white" />
+                </Pressable>
+                <Text className="text-xl md:text-3xl font-bold text-white">Edit Time</Text>
+                <Text className="text-base md:text-xl text-white opacity-50">— Order #{order.order_id}</Text>
+            </View>
+
+            {/* Body */}
+            <View className="flex-1 items-center justify-center gap-6 p-4 md:p-8">
+                <View className="flex-row items-center bg-[#44444E] border-2 border-[rgba(255,255,255,0.15)] rounded-xl overflow-hidden">
+                    <AnimatedButton
+                        className="items-center justify-center bg-lighterBg px-6 py-5"
+                        onPress={() => setWorkingTime((t) => addMinutes(t, -TIME_STEP_MINUTES))}>
+                        <Minus width={28} height={28} strokeWidth={2.5} color="white" />
+                    </AnimatedButton>
+                    <View className="w-px bg-[rgba(255,255,255,0.15)] self-stretch" />
+                    <Text className="text-2xl md:text-4xl font-bold text-white text-center px-8">
+                        {format(workingTime, "h:mm a")}
+                    </Text>
+                    <View className="w-px bg-[rgba(255,255,255,0.15)] self-stretch" />
+                    <AnimatedButton
+                        className="items-center justify-center bg-lighterBg px-6 py-5"
+                        onPress={() => setWorkingTime((t) => addMinutes(t, TIME_STEP_MINUTES))}>
+                        <Plus width={28} height={28} strokeWidth={2.5} color="white" />
+                    </AnimatedButton>
+                </View>
+
+                {error && (
+                    <View className="bg-red-500/15 border border-red-500/30 rounded-xl px-4 py-3">
+                        <Text className="text-lg font-semibold text-red-400">{error}</Text>
+                    </View>
+                )}
+
+                <View style={loading ? { opacity: 0.5 } : undefined}>
+                    <AnimatedButton
+                        className="rounded-xl bg-white/10 border-2 border-white/15 py-3.5 px-8 items-center"
+                        onPress={loading ? undefined : handleSave}>
+                        {loading ? (
+                            <ActivityIndicator color="white" />
+                        ) : (
+                            <Text className="text-base md:text-xl font-bold text-white">Save</Text>
+                        )}
+                    </AnimatedButton>
+                </View>
             </View>
         </View>
     );

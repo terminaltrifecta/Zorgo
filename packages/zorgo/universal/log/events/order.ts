@@ -25,6 +25,7 @@ const orderShapes = {
 	paid: z.object({ orderId: z.number(), ...scope, paymentMethod: z.string() }),
 	completed: z.object({ orderId: z.number(), ...scope }),
 	canceled: z.object({ orderId: z.number(), ...scope, reason: z.string().nullable() }),
+	rescheduled: z.object({ orderId: z.number(), ...scope, oldTime: z.string(), newTime: z.string() }),
 };
 
 // Actionability is not symmetric across the two subtrees — a walk-up order is acted on at
@@ -36,6 +37,7 @@ export const order = build("order", {
 	paid: actionable(orderShapes.paid),
 	completed: actionable(orderShapes.completed),
 	canceled: actionable(orderShapes.canceled),
+	rescheduled: actionable(orderShapes.rescheduled),
 	failed: z.object({
 		orderId: z.number().nullable(),
 		total: z.number(),
