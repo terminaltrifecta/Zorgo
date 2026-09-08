@@ -116,6 +116,18 @@ describe("beginCheckout", () => {
 		const created = vi.mocked(apiFetch).mock.calls.filter((c) => c[0] === "/create-order");
 		expect(created).toHaveLength(1);
 	});
+
+	it("blocks checkout when the location is force-closed", async () => {
+		LocationStore.setState({
+			selectedLocation: { ...location, force_close: true, name: "Test Shop" },
+		} as never);
+
+		await expect(PaymentStore.getState().beginCheckout()).rejects.toThrow(
+			"isn't accepting orders",
+		);
+		expect(PaymentStore.getState().isLoading).toBe(false);
+		expect(vi.mocked(apiFetch)).not.toHaveBeenCalled();
+	});
 });
 
 describe("start", () => {

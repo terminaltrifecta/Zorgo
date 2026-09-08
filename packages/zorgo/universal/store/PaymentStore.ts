@@ -313,6 +313,15 @@ const PaymentStore = create<PaymentState>()(
 						throw new Error("Cannot start checkout without a working order");
 					}
 
+					// Re-checked here (not just at page load) since a manager can flip
+					// this mid-session. Scoped to force_close only — weekly-hours
+					// enforcement at checkout is a separate, not-yet-decided concern.
+					if (location.force_close) {
+						throw new Error(
+							`${location.name} isn't accepting orders right now.`,
+						);
+					}
+
 					// Reuse an existing order if the payment intent step previously failed.
 					// This prevents a new DB order row from being created on every retry.
 					let orderId = get().orderId;
