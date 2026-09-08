@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import imageLoader, { IMAGE_WIDTHS } from "./images";
+import imageLoader, { IMAGE_WIDTHS, ITEM_IMAGE_PREFIX, menuImageUrl } from "./images";
 import { siteImageKey } from "./internal/images";
+import type { BaseItemImage } from "@zorgo/universal/interfaces";
 
 const src = "/images/items/base_items-511-raw-20260810201520-b-52-bomber";
 
@@ -44,6 +45,31 @@ describe("imageLoader", () => {
 		);
 		// outside /images/ entirely
 		expect(imageLoader({ src: "/videos/hero.webm", width: 640 })).toBe("/videos/hero.webm");
+	});
+});
+
+function image(overrides: Partial<BaseItemImage>): BaseItemImage {
+	return { image_id: 1, base_item_id: 511, alias: "bomber", ...overrides };
+}
+
+describe("menuImageUrl", () => {
+	it("resolves a localized image to its local key path", () => {
+		expect(menuImageUrl(image({ local_key: "base_items-511-raw-a-b-52-bomber" }))).toBe(
+			`${ITEM_IMAGE_PREFIX}base_items-511-raw-a-b-52-bomber`,
+		);
+	});
+
+	it("never falls back to the bucket when local_key is missing", () => {
+		expect(
+			menuImageUrl(image({ raw_path: "base_items/511/raw/a.jpg", local_key: null })),
+		).toBeNull();
+		expect(menuImageUrl(image({ raw_path: "base_items/511/raw/a.jpg" }))).toBeNull();
+	});
+
+	it("returns null for no image and for a null/undefined argument", () => {
+		expect(menuImageUrl(image({ local_key: undefined }))).toBeNull();
+		expect(menuImageUrl(null)).toBeNull();
+		expect(menuImageUrl(undefined)).toBeNull();
 	});
 });
 

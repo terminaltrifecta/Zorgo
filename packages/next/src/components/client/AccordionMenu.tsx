@@ -4,8 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Category, MenuItem } from "@zorgo/universal/interfaces";
 import { menuItemNameToSlug, menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
-import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
-import { ITEM_IMAGE_PREFIX } from "../../images";
+import { menuImageUrl } from "../../images";
 import { AccordionSection } from "./Accordion";
 import { cn, money } from "./ItemForm/classes";
 
@@ -210,7 +209,6 @@ function ItemCard({
                             alt={item.name}
                             width={128}
                             height={128}
-                            unoptimized={!imageUrl.startsWith(ITEM_IMAGE_PREFIX)}
                             className={slots.itemCardImage}
                         />
                     )}

@@ -1,5 +1,5 @@
-export { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
-export type { BaseItemImage } from "@zorgo/universal/interfaces";
+import type { BaseItemImage } from "@zorgo/universal/interfaces";
+export type { BaseItemImage };
 
 /**
  * The variant widths prebuild emits, for menu item images and site-authored
@@ -20,6 +20,26 @@ export const IMAGE_PREFIX = "/images/";
 export const ITEM_IMAGE_PREFIX = "/images/items/";
 
 /**
+ * The only menu-item image URL zorgo/next ever hands to a browser or a
+ * crawler: the local AVIF ladder prebuild already wrote. An item prebuild
+ * could not localize (no `local_key` — see internal/images.ts) renders no
+ * image at all, on every consumer of this function.
+ *
+ * This deliberately shadows `@zorgo/universal`'s `menuImageUrl`, which falls
+ * back to the raw bucket object — the right choice for a caller with no
+ * build-time step (native apps, the dashboard, prebuild's own fetch of the
+ * source to encode), and the wrong one here: that object is a full-resolution,
+ * unbounded-size original never meant for public serving, and one crawl of it
+ * (an OG/Twitter image tag, previously) is enough to blow through a Supabase
+ * egress quota. A site importing this from `@zorgo/next` gets the fix simply
+ * by bumping the package and redeploying — no site-side code change needed.
+ */
+export function menuImageUrl(image?: BaseItemImage | null): string | null {
+	if (!image?.local_key) return null;
+	return `${ITEM_IMAGE_PREFIX}${image.local_key}`;
+}
+
+/**
  * next/image custom loader (`images.loaderFile` in a scaffolded site's
  * next.config.ts).
  *
@@ -28,9 +48,8 @@ export const ITEM_IMAGE_PREFIX = "/images/items/";
  * That covers both menu item images (`/images/items/<key>`) and the site's own
  * photos (`/images/food`, encoded from `assets/images/food.JPG`).
  *
- * Everything else passes through untouched and is served as-is: a bucket URL
- * for an item prebuild could not localize, the prebuilt logo, a video poster —
- * anything that still carries a file extension.
+ * Everything else passes through untouched and is served as-is: the prebuilt
+ * logo, a video poster — anything that still carries a file extension.
  *
  * Sync and pure by contract: next/image calls it during render for every srcset
  * candidate.

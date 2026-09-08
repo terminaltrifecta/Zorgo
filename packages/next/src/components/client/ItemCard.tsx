@@ -5,8 +5,7 @@ import Link from "next/link";
 import type { MenuItem } from "@zorgo/universal/interfaces";
 import type { Menu } from "@zorgo/universal/utils/menuUtils";
 import { menuItemSlug } from "@zorgo/universal/utils/menuSlugs";
-import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
-import { ITEM_IMAGE_PREFIX } from "../../images";
+import { menuImageUrl } from "../../images";
 import { buildMenuItemJsonLd } from "../../seo";
 import { cn, money } from "./ItemForm/classes";
 
@@ -120,8 +119,6 @@ export function ItemCard({
 						width={640}
 						height={800}
 						priority={priority}
-						// Bucket fallbacks have no width variants to snap to.
-						unoptimized={!imageUrl.startsWith(ITEM_IMAGE_PREFIX)}
 						sizes={sizes}
 						className={slots.image}
 					/>

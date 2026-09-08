@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import type { Menu } from "@zorgo/universal/utils/menuUtils";
 import { baseItemIdFromSlug, menuItemSlug } from "../../slugs";
-import { ITEM_IMAGE_PREFIX, menuImageUrl } from "../../images";
+import { itemImageLoader, menuImageUrl } from "../../images";
 import { buildMenuItemJsonLd } from "../../seo";
 import { ClientItemForm } from "../client/ItemForm/ClientItemForm";
 
@@ -34,7 +34,10 @@ export function menuItemMetadata(menu: Menu, slug: string): Metadata {
 
 	const description =
 		item.description ?? `Order ${item.name} online for pickup or delivery.`;
-	const image = menuImageUrl(item.images?.[0], true);
+	const photoSrc = menuImageUrl(item.images?.[0]);
+	// OG/Twitter need a literal file, not the extension-less key the custom
+	// loader expands at render time — metadataBase resolves this to absolute.
+	const image = photoSrc ? itemImageLoader({ src: photoSrc, width: 1080 }) : undefined;
 
 	return {
 		title: item.name,
@@ -90,9 +93,6 @@ export function ItemCustomizationView({
 					width={1080}
 					height={608}
 					priority
-					// An image prebuild could not localize is served straight from
-					// the bucket, where no width variants exist.
-					unoptimized={!heroImageUrl.startsWith(ITEM_IMAGE_PREFIX)}
 					// Full width up to the container's max-w-4xl (56rem/896px); the
 					// loader snaps that to the 1080 rung and narrower screens to 640/384.
 					sizes="(min-width: 896px) 896px, 100vw"

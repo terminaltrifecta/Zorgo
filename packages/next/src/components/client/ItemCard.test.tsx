@@ -68,11 +68,10 @@ describe("ItemCard", () => {
 		const image = nodes.find((n) => "src" in (n.props as object))!;
 		expect(image.props).toMatchObject({
 			src: "/images/items/base_items-521-cheese-pizza",
-			unoptimized: false,
 		});
 	});
 
-	it("serves a bucket-hosted image unoptimized (no width variants exist)", () => {
+	it("falls back to the item name when the image has no local_key (never serves the bucket)", () => {
 		const nodes = render(
 			ItemCard({
 				item: item({
@@ -80,8 +79,8 @@ describe("ItemCard", () => {
 				} as Partial<MenuItem>),
 			}),
 		);
-		const image = nodes.find((n) => "src" in (n.props as object))!;
-		expect(image.props).toMatchObject({ unoptimized: true });
+		expect(nodes.some((n) => "src" in (n.props as object))).toBe(false);
+		expect(text(nodes)).toContain("Cheese Pizza");
 	});
 
 	it("overrides the link target and the name", () => {
