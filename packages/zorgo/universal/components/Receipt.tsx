@@ -419,6 +419,14 @@ function ReceiptItem({
 				)}
 			</div>
 
+			{/* Translated name(s), e.g. Arabic for Al Masgoof (PROJ-13) */}
+			{item.name_translations &&
+				Object.values(item.name_translations).map((translated) => (
+					<div key={translated} dir="rtl" className={twMerge(sizes.itemName, "font-bold")}>
+						{translated}
+					</div>
+				))}
+
 			{/* Selections/Modifiers grouped by rule */}
 			{showModifiers &&
 				item.selections?.map((ruleSelection, rsIdx) => {

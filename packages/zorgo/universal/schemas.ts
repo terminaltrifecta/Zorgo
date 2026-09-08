@@ -181,6 +181,8 @@ export const OrderComponentSchema = z.object({
 export const OrderItemSchema = z.object({
 	item_id: z.number(),
 	name: z.string(),
+	/** locale -> translated name, set by attachOrderTranslations (PROJ-13). */
+	name_translations: z.record(z.string(), z.string()).nullish(),
 	quantity: z.number(),
 	price: z.number(),
 	order_item_id: z.number().nullish(),

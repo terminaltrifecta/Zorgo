@@ -421,6 +421,9 @@ export interface OrderItem {
 	item_id: number;
 	base_item_id: number;
 	name: string; // Add name field that was missing
+	/** locale -> translated name, e.g. {ar: "..."}. Set by attachOrderTranslations
+	 *  when the order's franchise has non-English receipt languages configured. */
+	name_translations?: Record<string, string>;
 	quantity: number;
 	price: number;
 	display_price?: number; // Visual hint: per-unit effective price after item discount. UI only.

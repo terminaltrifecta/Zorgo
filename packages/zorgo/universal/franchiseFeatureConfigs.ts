@@ -120,6 +120,13 @@ export const OrderingConfig = z.object({
   minimum_notice_minutes: z.number().int().nonnegative().nullish(),
 });
 
+// Which locale(s) a franchise's receipts/kitchen tickets print in — see PROJ-13.
+// Absent/empty means English only. Values are keys into the generic
+// `translations` table (table_name='base_items', field_name='name').
+export const ReceiptsConfig = z.object({
+  languages: z.array(z.string().min(1)).nullish(),
+});
+
 export const franchiseFeatureConfigs = {
   catering: CateringConfig,
   delivery: DeliveryConfig,
@@ -127,6 +134,7 @@ export const franchiseFeatureConfigs = {
   catering_bulk_discount: CateringBulkDiscountConfig,
   food_truck: FoodTruckConfig,
   ordering: OrderingConfig,
+  receipts: ReceiptsConfig,
 } as const;
 
 export type FranchiseFeatureId = keyof typeof franchiseFeatureConfigs;

@@ -3,6 +3,7 @@ import {
 	CateringBulkDiscountConfig,
 	CateringConfig,
 	ContactConfig,
+	ReceiptsConfig,
 	resolveContactSlot,
 	type FranchiseFeatureConfig,
 } from "./franchiseFeatureConfigs";
@@ -97,5 +98,19 @@ describe("CateringBulkDiscountConfig", () => {
 
 	it("rejects a percent off outside 0-1", () => {
 		expect(() => CateringBulkDiscountConfig.parse({ maximum_percent_off: 1.5 })).toThrow();
+	});
+});
+
+describe("ReceiptsConfig", () => {
+	it("allows languages to be absent (English only)", () => {
+		expect(ReceiptsConfig.parse({}).languages).toBeUndefined();
+	});
+
+	it("parses a list of locale codes", () => {
+		expect(ReceiptsConfig.parse({ languages: ["en", "ar"] }).languages).toEqual(["en", "ar"]);
+	});
+
+	it("rejects an empty-string locale code", () => {
+		expect(() => ReceiptsConfig.parse({ languages: [""] })).toThrow();
 	});
 });

@@ -54,6 +54,16 @@ function OrderSummaryItem({
 			<View className="flex-[4]">
 				<Text className="text-base md:text-xl font-semibold text-white">{item.name}</Text>
 
+					{item.name_translations &&
+						Object.values(item.name_translations).map((translated) => (
+							<Text
+								key={translated}
+								className="text-base md:text-xl font-semibold text-white"
+								style={{ writingDirection: "rtl" }}>
+								{translated}
+							</Text>
+						))}
+
 				<View className="gap-2 ml-2 mt-2">
 					{portionGroups.map((group) => (
 						<View key={group.portion ?? "whole"} className="gap-2">

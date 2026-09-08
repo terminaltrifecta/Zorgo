@@ -9,6 +9,7 @@ import { ORDER_STORE_CONSTANTS } from "../../universal/constants";
 import { mapOrderRow } from "../../universal/utils/orderUtils";
 import { getComponents, getRules } from "../../universal/utils/menuUtils";
 import { priceOrderItems } from "../../universal/utils/priceUtils";
+import { attachOrderTranslations } from "../../universal/utils/translationUtils";
 import { createBackendSupabase } from "../supabase";
 
 const supabase = createBackendSupabase("zorgo-orders");
@@ -23,7 +24,8 @@ export async function fetchOrder(orderId: number): Promise<Order | null> {
 		.eq("order_id", orderId)
 		.single();
 	if (error || !data) return null;
-	return mapOrderRow(data);
+	const [order] = await attachOrderTranslations(supabase, [mapOrderRow(data)]);
+	return order;
 }
 
 /** Supabase returns an embedded to-one join as an object or a one-element array. */

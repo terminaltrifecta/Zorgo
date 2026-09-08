@@ -23,6 +23,7 @@ import useCartStore from "./CartStore";
 import useTableStore from "./TableStore";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { mapOrderRow } from '../utils/orderUtils';
+import { attachOrderTranslations } from '../utils/translationUtils';
 import { log, order } from "../log";
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
@@ -122,7 +123,7 @@ const fetchOrdersForRange = async (
 		.order("time_placed", { ascending: false });
 	if (error) throw error;
 
-	return orderRows.map(mapOrderRow);
+	return attachOrderTranslations(supabase, orderRows.map(mapOrderRow));
 };
 
 const fetchOrdersByIds = async (order_ids: number[]) => {
@@ -132,7 +133,7 @@ const fetchOrdersByIds = async (order_ids: number[]) => {
 		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.in("order_id", order_ids);
 	if (error) throw error;
-	return (orderRows || []).map(mapOrderRow);
+	return attachOrderTranslations(supabase, (orderRows || []).map(mapOrderRow));
 };
 
 // Store
