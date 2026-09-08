@@ -113,15 +113,16 @@ export default function CartOrderSummary({
     const selectedPromotion = CartStore((s) => s.selectedPromotion)
     const tipCents = CartStore((s) => s.selectedTip ?? 0)
 
-    const { subtotalDollars, discountDollars, taxAndFeesDollars, tipDollars, totalDollars } =
+    const { subtotalDollars, discountDollars, deliveryDollars, taxAndFeesDollars, tipDollars, totalDollars } =
         useMemo(() => {
-            const { subtotal, discount = 0, tax, service_fee = 0, total } = calculateCharges(
+            const { subtotal, discount = 0, tax, service_fee = 0, delivery_fee = 0, total } = calculateCharges(
                 workingOrder,
                 selectedPromotion ?? undefined,
             )
             return {
                 subtotalDollars: subtotal / 100,
                 discountDollars: discount / 100,
+                deliveryDollars: delivery_fee / 100,
                 taxAndFeesDollars: (tax + service_fee) / 100,
                 tipDollars: tipCents / 100,
                 totalDollars: (total + tipCents) / 100,
@@ -160,6 +161,13 @@ export default function CartOrderSummary({
             {selectedPromotion && discountDollars === 0 && (
                 <div className={t.orderAmberNote}>
                     <span>Promotion &quot;{selectedPromotion.name}&quot; applied (no discount)</span>
+                </div>
+            )}
+
+            {deliveryDollars > 0 && (
+                <div className={`${t.orderRow} mt-2`}>
+                    <span>Delivery:</span>
+                    <span>${deliveryDollars.toFixed(2)}</span>
                 </div>
             )}
 

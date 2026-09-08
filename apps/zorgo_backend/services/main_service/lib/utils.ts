@@ -23,12 +23,22 @@ import {
 	getCateringBaseItemIds,
 	isCateringOrder,
 } from "@zorgo/universal";
-import { calculateCharges, resolveCartDiscount } from "@zorgo/universal/utils/priceUtils";
+import {
+	calculateCharges,
+	calculateDeliveryFee,
+	resolveCartDiscount,
+} from "@zorgo/universal/utils/priceUtils";
+import {
+	getFranchiseFeatureConfig,
+	type FranchiseFeatureConfig,
+} from "@zorgo/universal/franchiseFeatureConfigs";
 import { Charge } from "@zorgo/universal/interfaces";
 import {
+	distanceInMiles,
 	getOrCreateCustomerID,
 	insertOrderItems,
 	isGuestCustomer,
+	isWithinDeliveryRadius,
 	processOrderComponents,
 } from "@zorgo/universal/utils/orderUtils";
 import { fetchOrder, repriceOrder } from "@zorgo/backend/orders/fetch";
@@ -193,6 +203,80 @@ function generateOrderCode(): string {
 	).join("");
 }
 
+/**
+ * Rejects delivery orders outside the franchise's configured radius. Runs at order
+ * creation because a client-side check is advisory — a crafted payload would
+ * otherwise bypass it.
+ */
+// ponytail: only enforced when the order carries coordinates. Addresses typed
+// freehand (Places had no match, or staff overrode) are let through, because a real
+// address Google doesn't know still has to be deliverable. Tighten by requiring a
+// Places selection if abuse ever shows up.
+export async function assertDeliverable(
+	order: Order,
+	config: FranchiseFeatureConfig<"delivery"> | null,
+): Promise<void> {
+	if (order.delivery_lat == null || order.delivery_lng == null) return;
+	if (config?.max_delivery_radius_miles == null) return;
+
+	const location = await fetchLocation(order.location_id);
+	if (location.lat == null || location.lng == null) {
+		// Misconfiguration, not an intentional skip — without it the radius silently
+		// stops being enforced.
+		console.warn(
+			`[DELIVERY] Location ${order.location_id} has no coordinates; skipping radius check.`,
+		);
+		return;
+	}
+
+	const inRange = isWithinDeliveryRadius(
+		{ lat: location.lat, lng: location.lng },
+		{ lat: order.delivery_lat, lng: order.delivery_lng },
+		config.max_delivery_radius_miles,
+	);
+	if (!inRange) {
+		throw new Error(
+			`Delivery address is outside the ${config.max_delivery_radius_miles} mile delivery radius.`,
+		);
+	}
+}
+
+/** Delivery config plus the straight-line miles from the location, for a delivery order. */
+async function resolveDeliveryContext(
+	order: Order,
+	db: SupabaseClient,
+): Promise<{
+	config: FranchiseFeatureConfig<"delivery"> | null;
+	miles: number | null;
+}> {
+	const franchiseId = await getFranchiseIdForLocation({
+		locationId: order.location_id,
+		supabaseClient: db,
+	});
+	if (!franchiseId) {
+		console.warn(
+			`[DELIVERY] No franchise for location ${order.location_id}; delivery config unavailable.`,
+		);
+		return { config: null, miles: null };
+	}
+
+	const config = await getFranchiseFeatureConfig(franchiseId, "delivery");
+	if (order.delivery_lat == null || order.delivery_lng == null) {
+		return { config, miles: null };
+	}
+
+	const location = await fetchLocation(order.location_id);
+	const miles =
+		location.lat == null || location.lng == null
+			? null
+			: distanceInMiles(
+					{ lat: location.lat, lng: location.lng },
+					{ lat: order.delivery_lat, lng: order.delivery_lng },
+				);
+
+	return { config, miles };
+}
+
 export async function processNewOrder(
 	order: Order,
 	supabase: any,
@@ -201,8 +285,23 @@ export async function processNewOrder(
 	order.items = await repriceOrder(order.items);
 
 	try {
-		const { total, subtotal, discount, service_fee: serviceFee, tax } =
-			calculateCharges(order, await resolvePromotion(order, supabase));
+		if (order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
+			const delivery = await resolveDeliveryContext(order, supabase);
+			await assertDeliverable(order, delivery.config);
+			// Recomputed from the franchise's config rather than trusted from the client.
+			order.delivery_fee = calculateDeliveryFee(delivery.config, delivery.miles);
+		} else {
+			order.delivery_fee = 0;
+		}
+
+		const {
+			total,
+			subtotal,
+			discount,
+			service_fee: serviceFee,
+			delivery_fee: deliveryFee,
+			tax,
+		} = calculateCharges(order, await resolvePromotion(order, supabase));
 
 		const customerId = await getOrCreateCustomerID(order, supabase);
 
@@ -272,6 +371,9 @@ export async function processNewOrder(
 					service_fee: serviceFee,
 					discount,
 					delivery_address: order.delivery_address?.trim() || null,
+					delivery_fee: deliveryFee || null,
+					delivery_lat: order.delivery_lat ?? null,
+					delivery_lng: order.delivery_lng ?? null,
 				},
 			])
 			.select("*")
@@ -639,7 +741,12 @@ export function allocateChargeLegs(
 	chargeAmount: number,
 	order: Order,
 	settledCharges: Charge[],
-): { chargeSubtotal: number; chargeTax: number; chargeFee: number } {
+): {
+	chargeSubtotal: number;
+	chargeTax: number;
+	chargeFee: number;
+	chargeDeliveryFee: number;
+} {
 	const subtotalAlreadyCharged = settledCharges.reduce(
 		(sum, c) => sum + (c.subtotal ?? 0),
 		0,
@@ -650,6 +757,10 @@ export function allocateChargeLegs(
 	);
 	const feeAlreadyCharged = settledCharges.reduce(
 		(sum, c) => sum + (c.service_fee ?? 0),
+		0,
+	);
+	const deliveryFeeAlreadyCharged = settledCharges.reduce(
+		(sum, c) => sum + (c.delivery_fee ?? 0),
 		0,
 	);
 
@@ -670,8 +781,14 @@ export function allocateChargeLegs(
 		remaining,
 		(order.service_fee ?? 0) - feeAlreadyCharged,
 	);
+	remaining -= chargeFee;
 
-	return { chargeSubtotal, chargeTax, chargeFee };
+	const chargeDeliveryFee = Math.min(
+		remaining,
+		(order.delivery_fee ?? 0) - deliveryFeeAlreadyCharged,
+	);
+
+	return { chargeSubtotal, chargeTax, chargeFee, chargeDeliveryFee };
 }
 
 

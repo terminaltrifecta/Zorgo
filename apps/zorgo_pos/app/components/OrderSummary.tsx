@@ -14,7 +14,7 @@ import {
 	OrderStore,
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
-import { format, addMinutes, isToday } from "date-fns";
+import { format, isToday } from "date-fns";
 import {
 	isOrderCancelled,
 	isOrderCompleted,
@@ -27,11 +27,12 @@ import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
 import { CreditCard, Check, MoreVert } from "iconoir-react-native";
 import { memo } from "react";
-import { getTableDisplay, orderRef } from "@zorgo/universal/utils/orderUtils";
+import { getOrderDueTime, getOrderType, getTableDisplay, orderRef } from "@zorgo/universal/utils/orderUtils";
 import { groupItemPortions } from "@zorgo/universal/utils/portionUtils";
 import { PortionGlyph } from "@zorgo/native/components";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import useTableStore from "@zorgo/universal/store/TableStore";
+import { MenuStore } from "@zorgo/universal";
 
 function OrderSummaryItem({
 	orderId,
@@ -196,6 +197,9 @@ function OrderSummaryChargeBreakdown({ order }: { order: Order }) {
 
 function OrderSummaryHeader({ order }: { order: Order }) {
 	const tables = useTableStore((s) => s.tables);
+	const deliveryMinutes = MenuStore(
+		(s) => s.franchiseDeliveryConfig.delivery_minutes,
+	);
 	const tableDisplay = getTableDisplay(order.table_number, tables);
 	const isHistorical = !isToday(new Date(order.time_placed));
 	const isPaid = isOrderPaid(order);
@@ -221,13 +225,13 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 
 					<Text className="text-white text-base md:text-xl opacity-75" numberOfLines={1}>
 						#{orderRef(order)}{" "}
-						{order.type_id === 1 ? "Dine In" : "To Go"}
+						{getOrderType(order.type_id)}
 						{tableDisplay ? ` · Table ${tableDisplay}` : ""}
 					</Text>
 
 					{isUnpaid && !isHistorical && (
 						<Text className="text-white text-base md:text-xl opacity-75">
-							Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
+							Due at {format(getOrderDueTime(order, deliveryMinutes), "h:mm a")}
 						</Text>
 					)}
 

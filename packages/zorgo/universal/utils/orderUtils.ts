@@ -18,7 +18,7 @@ import {
 } from "../interfaces";
 import type { Table } from "../schemas";
 import { supabase as defaultSupabase } from "./supabase";
-import { isValid, parseISO } from 'date-fns';
+import { addMinutes, isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
 import { apiFetch } from './api';
 import { portionWeight } from './portionUtils';
@@ -360,6 +360,80 @@ export function getOrderMethod(methodId: number): string {
 	}
 }
 
+export function getOrderType(typeId: number): string {
+	switch (typeId) {
+		case ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN:
+			return "Dine In";
+		case ORDER_STORE_CONSTANTS.ORDER_TYPE.TAKEOUT:
+			return "To Go";
+		case ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY:
+			return "Delivery";
+		default:
+			return "";
+	}
+}
+
+/** Loose on purpose: callers pass either `Order` or the zod `OrderConfig`, which differ. */
+interface OrderTimingFields {
+	type_id?: number | null;
+	time_placed: Date | string;
+	time_requested?: Date | string | null;
+}
+
+/**
+ * Explicit requested time wins; otherwise quote from placement, longer for delivery.
+ *
+ * `deliveryMinutes` comes from the franchise's delivery config. Passed in rather than
+ * read here so this stays pure — callers with store access should supply it.
+ */
+export function getOrderDueTime(
+	order: OrderTimingFields,
+	deliveryMinutes?: number | null,
+): Date {
+	if (order.time_requested) {
+		const requested = new Date(order.time_requested);
+		if (isValid(requested)) return requested;
+	}
+	return addMinutes(
+		new Date(order.time_placed),
+		order.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
+			? (deliveryMinutes ?? ORDER_STORE_CONSTANTS.DELIVERY_PREP_MINUTES)
+			: ORDER_STORE_CONSTANTS.DEFAULT_PREP_MINUTES,
+	);
+}
+
+const EARTH_RADIUS_MILES = 3958.8;
+const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
+
+export interface Coordinates {
+	lat: number;
+	lng: number;
+}
+
+/** Great-circle distance in miles. */
+export function distanceInMiles(from: Coordinates, to: Coordinates): number {
+	const dLat = toRadians(to.lat - from.lat);
+	const dLng = toRadians(to.lng - from.lng);
+	const a =
+		Math.sin(dLat / 2) ** 2 +
+		Math.cos(toRadians(from.lat)) *
+			Math.cos(toRadians(to.lat)) *
+			Math.sin(dLng / 2) ** 2;
+	return EARTH_RADIUS_MILES * 2 * Math.asin(Math.sqrt(a));
+}
+
+// ponytail: straight-line distance, not driving distance. Always <= road distance, so
+// this only ever over-accepts near the boundary — never wrongly rejects a valid address.
+// Upgrade path if that slack matters: routes/distance-matrix.ts already proxies Google
+// Distance Matrix and accepts "lat,lng" strings.
+export function isWithinDeliveryRadius(
+	from: Coordinates,
+	to: Coordinates,
+	maxMiles: number,
+): boolean {
+	return distanceInMiles(from, to) <= maxMiles;
+}
+
 export async function getOrder(
 	orderId: number,
 	supabaseOverride?: SupabaseClient,
@@ -628,6 +702,10 @@ export async function getOrder(
 			total: orderData.total,
 			tax: orderData.tax,
 			service_fee: orderData.service_fee,
+			delivery_fee: orderData.delivery_fee ?? undefined,
+			delivery_address: orderData.delivery_address ?? undefined,
+			delivery_lat: orderData.delivery_lat ?? null,
+			delivery_lng: orderData.delivery_lng ?? null,
 			discount: orderData.discount,
 			promo_code: orderData.promo_code,
 			revision: orderData.revision ?? 1,
@@ -1035,6 +1113,10 @@ export function mapOrderRow(orderRow: any): Order {
 		tax: orderRow.tax ?? undefined,
 		order_code: orderRow.order_code ?? undefined,
 		service_fee: orderRow.service_fee ?? undefined,
+		delivery_fee: orderRow.delivery_fee ?? undefined,
+		delivery_address: orderRow.delivery_address ?? undefined,
+		delivery_lat: orderRow.delivery_lat ?? null,
+		delivery_lng: orderRow.delivery_lng ?? null,
 		discount: orderRow.discount ?? undefined,
 		items,
 		promo_code: orderRow.promo_code,

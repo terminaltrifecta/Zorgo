@@ -37,10 +37,27 @@ export const CateringConfig = z.preprocess((raw) => {
 
 export const DeliveryConfig = z.object({
   does_deliver: z.boolean().nullish(),
+  /** Narrows does_deliver to catering orders only. Absent/false = delivers on all orders. */
+  catering_only: z.boolean().nullish(),
   delivery_fee_cents: z.number().int().nullish(),
   max_delivery_radius_miles: z.number().nullish(),
   cents_per_mile: z.number().int().nullish(),
+  /** Quoted prep+drive minutes for delivery orders. Falls back to DELIVERY_PREP_MINUTES. */
+  delivery_minutes: z.number().int().positive().nullish(),
 });
+
+/**
+ * Single source of truth for "can this order be delivered". Callers should use this
+ * rather than reading does_deliver/catering_only, so the rule stays in one place.
+ */
+export function isDeliveryAvailable(
+  config: FranchiseFeatureConfig<"delivery"> | null | undefined,
+  opts?: { isCatering?: boolean },
+): boolean {
+  if (!config?.does_deliver) return false;
+  if (config.catering_only) return opts?.isCatering ?? false;
+  return true;
+}
 
 // Built-in slots (careers, questions) are capability + opt-in routed — `enabled` just
 // turns the endpoint on or off for this franchise, `email`/`label` are ignored for them.

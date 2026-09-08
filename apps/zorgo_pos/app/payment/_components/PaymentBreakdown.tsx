@@ -42,6 +42,7 @@ export default function PaymentBreakdown({
 }) {
 	const subtotal = charge.subtotal;
 	const discount = charge.discount ?? 0;
+	const deliveryFee = charge.delivery_fee ?? 0;
 	const taxAndFees = charge.tax + (charge.service_fee ?? 0);
 	const isPartial = amountPaid > 0;
 
@@ -51,6 +52,9 @@ export default function PaymentBreakdown({
 				<BreakdownRow label="Subtotal" cents={subtotal} />
 				{discount > 0 && (
 					<BreakdownRow label="Discount" cents={-discount} green />
+				)}
+				{deliveryFee > 0 && (
+					<BreakdownRow label="Delivery" cents={deliveryFee} />
 				)}
 				<BreakdownRow label="Tax & fees" cents={taxAndFees} />
 				{tip > 0 && <BreakdownRow label="Tip" cents={tip} violet />}

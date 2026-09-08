@@ -28,9 +28,8 @@ import {
   type CardMotionState,
 } from '@/lib/kdsMotion';
 import useTableStore from '@zorgo/universal/store/TableStore';
-import { getTableDisplay } from '@zorgo/universal/utils/orderUtils';
+import { getOrderType, getTableDisplay } from '@zorgo/universal/utils/orderUtils';
 
-const orderTypeMap: Record<number, string> = { 1: 'Dine In', 2: 'Take Out', 3: 'Delivery' };
 const AGING_MIN = 10;
 const OVERDUE_MIN = 20;
 
@@ -310,7 +309,7 @@ export default function OrderCard({
                   {truncateName(fullName)}
                 </h3>
                 <p className="text-xs uppercase tracking-widest text-white/50 mt-1 truncate">
-                  {orderTypeMap[order.type_id]}{tableDisplay ? ` · Table ${tableDisplay}` : ''}
+                  {getOrderType(order.type_id)}{tableDisplay ? ` · Table ${tableDisplay}` : ''}
                 </p>
               </div>
               {voided ? (

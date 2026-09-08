@@ -22,11 +22,19 @@ import {
 	Filter,
 	Cutlery,
 	HomeTable,
+	MapPin,
 } from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { CartStore, TableStore, useLocationStore } from "@zorgo/universal";
+import {
+	CartStore,
+	MenuStore,
+	TableStore,
+	useLocationStore,
+} from "@zorgo/universal";
+import { ORDER_STORE_CONSTANTS } from "@zorgo/universal/constants";
+import { isDeliveryAvailable } from "@zorgo/universal/franchiseFeatureConfigs";
 import {
 	calculateOrderSubtotal,
 	resolveCartDiscount,
@@ -39,6 +47,7 @@ import {
 	openFilterResetPromptModal,
 	openOrderFilterModal,
 	openTableSelectorModal,
+	openDeliveryAddressModal,
 } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openRegister, printKitchenTicket } from "@zorgo/native/store/PrinterStore";
@@ -100,34 +109,34 @@ function BottomNavButton({
 	return node;
 }
 
-const TabSelect = ({
+const TabSelect = <T,>({
 	selected,
-	values,
-	funcs,
+	options,
+	onSelect,
 }: {
-	selected: number;
-	values: string[];
-	funcs: (() => void)[];
+	selected: T;
+	options: { label: string; value: T }[];
+	onSelect: (value: T) => void;
 }) => {
 	return (
 		<View
 			className="flex-row items-center justify-center bg-darkerBg rounded-xl border-2 border-faintWhite overflow-hidden"
 			style={{ elevation: 5 }}>
-			{values.map((value, index) => (
+			{options.map(({ label, value }) => (
 				<AnimatedButton
-					key={value}
-					onPress={() => funcs[index]?.()}
-					toggled={selected === index + 1}
+					key={label}
+					onPress={() => onSelect(value)}
+					toggled={selected === value}
 					className={twMerge(
 						"px-5 py-3 rounded-lg items-center justify-center",
-						selected === index + 1 && "bg-primary",
+						selected === value && "bg-primary",
 					)}>
 					<Text
 						className={twMerge(
 							"text-white text-xl font-semibold opacity-50",
-							selected === index + 1 && "opacity-100",
+							selected === value && "opacity-100",
 						)}>
-						{value}
+						{label}
 					</Text>
 				</AnimatedButton>
 			))}
@@ -196,7 +205,46 @@ const MenuPageButtons = () => {
 		state.hasMeaningfulEditChanges(),
 	);
 	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
-	const orderTypeId = workingOrder.type_id ?? 1;
+	const orderTypeId =
+		workingOrder.type_id ?? ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN;
+	const deliveryAddress = workingOrder.delivery_address;
+
+	// Phone-in delivery: the staff member takes the address, so catering-only
+	// franchises still get the tab when the cart is a catering order.
+	const deliveryConfig = MenuStore((state) => state.franchiseDeliveryConfig);
+	const canDeliver = isDeliveryAvailable(deliveryConfig, {
+		isCatering: workingOrder.is_catering ?? false,
+	});
+
+	// No coordinates or no configured radius means nothing to bias toward — send none
+	// rather than inventing a default the rest of the system doesn't share.
+	const selectedLocation = useLocationStore((state) => state.selectedLocation);
+	const radiusMiles = deliveryConfig.max_delivery_radius_miles;
+	const placesBias = useMemo(() => {
+		if (selectedLocation?.lat == null || selectedLocation?.lng == null) return null;
+		if (radiusMiles == null) return null;
+		return { lat: selectedLocation.lat, lng: selectedLocation.lng, radiusMiles };
+	}, [selectedLocation?.lat, selectedLocation?.lng, radiusMiles]);
+
+	const orderTypeOptions = useMemo(
+		() => [
+			{ label: "To Go", value: ORDER_STORE_CONSTANTS.ORDER_TYPE.TAKEOUT },
+			{ label: "Dine In", value: ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN },
+			// Kept for an order that is already delivery even if the franchise has since
+			// turned it off — otherwise the tab bar shows nothing selected, and silently
+			// converting the order to takeout would be worse.
+			...(canDeliver ||
+			orderTypeId === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
+				? [
+						{
+							label: "Delivery",
+							value: ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY,
+						},
+					]
+				: []),
+		],
+		[canDeliver, orderTypeId],
+	);
 
 	const tableNumber = workingOrder.table_number;
 
@@ -235,7 +283,9 @@ const MenuPageButtons = () => {
 
 	useEffect(() => {
 		if (CartStore.getState().workingOrder.type_id == null) {
-			CartStore.getState().setOrderType(1);
+			CartStore.getState().setOrderType(
+				ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN,
+			);
 		}
 	}, []);
 
@@ -345,7 +395,26 @@ const MenuPageButtons = () => {
 			setWaitingForDrawerSession(true);
 			return;
 		}
-		if (requireTableForDineIn && orderTypeId === 1 && !tableDisplay) {
+		// Unlike the table requirement, this isn't device-configurable: a delivery
+		// order without an address cannot be fulfilled.
+		if (
+			orderTypeId === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY &&
+			!deliveryAddress
+		) {
+			openDeliveryAddressModal({
+				bias: placesBias,
+				onConfirm: (address, coords) => {
+					CartStore.getState().setDeliveryAddress(address, coords);
+					void handleAddOrderAndPay();
+				},
+			});
+			return;
+		}
+		if (
+			requireTableForDineIn &&
+			orderTypeId === ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN &&
+			!tableDisplay
+		) {
 			openTableSelectorModal(() => void handleAddOrderAndPay());
 			return;
 		}
@@ -359,6 +428,8 @@ const MenuPageButtons = () => {
 		hasCustomer,
 		tableDisplay,
 		orderTypeId,
+		deliveryAddress,
+		placesBias,
 		activeSessionId,
 		handleAddOrderAndPay,
 		saveModifiedOrder,
@@ -387,13 +458,35 @@ const MenuPageButtons = () => {
 				</BottomNavButton>
 
 				<TabSelect
-					selected={orderTypeId === 2 ? 1 : 2}
-					values={["To Go", "Dine In"]}
-					funcs={[2, 1].map(
-						(id) => () => CartStore.getState().setOrderType(id),
-					)}
+					selected={orderTypeId}
+					options={orderTypeOptions}
+					onSelect={(id) => CartStore.getState().setOrderType(id)}
 				/>
-				{orderTypeId === 1 && editStatus !== "editing" && (
+				{orderTypeId === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY &&
+					editStatus !== "editing" && (
+						<BottomNavButton
+							className={twMerge(
+								"flex-row border-2 border-faintWhite justify-center items-center gap-2 p-3 px-4 rounded-xl",
+								deliveryAddress && "bg-primary",
+							)}
+							onPress={() =>
+								openDeliveryAddressModal({
+									initialAddress: deliveryAddress,
+									bias: placesBias,
+									onConfirm: (address, coords) =>
+										CartStore.getState().setDeliveryAddress(address, coords),
+								})
+							}>
+							<MapPin color="white" strokeWidth={2} width={20} height={20} />
+							<Text
+								numberOfLines={1}
+								className="text-base font-semibold text-white max-w-40">
+								{deliveryAddress ?? "Add address"}
+							</Text>
+						</BottomNavButton>
+					)}
+				{orderTypeId === ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN &&
+					editStatus !== "editing" && (
 					<BottomNavButton
 						className={twMerge(
 							"flex-row border-2 border-faintWhite justify-center items-center gap-2 p-3 px-4 rounded-xl",

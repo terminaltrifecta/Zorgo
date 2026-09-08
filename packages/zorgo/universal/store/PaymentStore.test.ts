@@ -29,7 +29,6 @@ beforeEach(() => {
 	CartStore.setState({
 		workingOrder: { items: [{ item_id: 1 }] },
 		selectedTip: 0,
-		deliveryFeeCents: 0,
 	} as never);
 });
 

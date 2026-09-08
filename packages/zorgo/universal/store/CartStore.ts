@@ -5,21 +5,37 @@ import { immer } from "zustand/middleware/immer";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import {
 	calculateOrderSubtotal,
+	calculateDeliveryFee,
 	calculatePromoDiscount,
 	classifyPromotion,
 	getBestPromoDiscount,
 	itemizeOrder,
 } from "../utils/priceUtils";
-import { applyPromoToCartItems } from "../utils/orderUtils";
+import {
+	applyPromoToCartItems,
+	distanceInMiles,
+	type Coordinates,
+} from "../utils/orderUtils";
 import LocationStore from "./LocationStore";
+import MenuStore from "./MenuStore";
 import { getStorage, isWebBrowser } from "../utils/misc";
 import { API_BASE_URL, ORDER_STORE_CONSTANTS } from "../constants";
 import PromotionStore from "./PromotionStore";
 import deepEqual from "fast-deep-equal";
 import { useMemo } from "react";
 
+const KNOWN_ORDER_TYPES: number[] = Object.values(ORDER_STORE_CONSTANTS.ORDER_TYPE);
+
 function normalizeOrderType(typeId: number | null | undefined) {
-	return typeId === 2 ? 2 : 1;
+	return typeId != null && KNOWN_ORDER_TYPES.includes(typeId)
+		? typeId
+		: ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN;
+}
+
+/** Blank/whitespace-only addresses are stored as undefined, never "". */
+function normalizeAddress(address: string | undefined) {
+	const trimmed = address?.trim();
+	return trimmed && trimmed.length > 0 ? trimmed : undefined;
 }
 
 // only for web so stripe doesnt tweak about
@@ -33,8 +49,6 @@ interface CartState {
 	workingOrder: Order;
 	selectedTip?: number;
 	selectedPromotion?: Promotion;
-	/** Computed delivery fee in cents (base + surcharge). Updated client-side when delivery address is resolved. */
-	deliveryFeeCents: number;
 	status: "idle" | "editing";
 	editingSourceOrder: Order | null;
 
@@ -53,6 +67,11 @@ interface CartState {
 	setOrderType: (type_id: number) => void;
 	setTableNumber: (n: number | undefined) => void;
 	setTimeRequested: (t: string) => void;
+	/** Blank/whitespace clears the address. Coords travel with it — never set separately. */
+	setDeliveryAddress: (
+		address: string | undefined,
+		coords?: Coordinates | null,
+	) => void;
 
 	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (ISO string), and optional delivery line. */
 	applyCateringPreflight: (input: {
@@ -60,6 +79,8 @@ interface CartState {
 		location_id: number;
 		time_requested: string;
 		delivery_address?: string;
+		delivery_lat?: number | null;
+		delivery_lng?: number | null;
 	}) => void;
 
 	/** Clears catering schedule so checkout requires a valid future time again (non-scheduled sentinel). */
@@ -84,9 +105,6 @@ interface CartState {
 	getAnonCustomer: () => Customer;
 	/** Replaces the entire workingOrder. Consumer is responsible for merging any fields to preserve. */
 	setCart: (order: Order) => void;
-
-	/** Update the computed delivery fee (call from the UI when distance is resolved). */
-	setDeliveryFee: (feeCents: number) => void;
 
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
@@ -113,8 +131,6 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 	persist(
 		devtools(
 			immer((set, get) => ({
-				deliveryFeeCents: 0,
-
 				workingOrder: {
 					time_placed: new Date(),
 					time_requested: undefined,
@@ -276,7 +292,24 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 				// used to set the order type
 				setOrderType: (type_id: number) =>
 					set((state) => {
-						state.workingOrder.type_id = normalizeOrderType(type_id);
+						const normalized = normalizeOrderType(type_id);
+						if (normalized === state.workingOrder.type_id) return;
+						state.workingOrder.type_id = normalized;
+
+						if (normalized === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
+							// Tentative, so the client total matches what the server will
+							// compute instead of jumping when the created order returns.
+							// No miles yet — the address hasn't been entered at this point.
+							state.workingOrder.delivery_fee = calculateDeliveryFee(
+								MenuStore.getState().franchiseDeliveryConfig,
+							);
+						} else {
+							// A stale address riding onto a dine-in/takeout order would be persisted.
+							state.workingOrder.delivery_fee = 0;
+							state.workingOrder.delivery_address = undefined;
+							state.workingOrder.delivery_lat = null;
+							state.workingOrder.delivery_lng = null;
+						}
 					}),
 				setTableNumber: (n: number | undefined) =>
 					set((state) => {
@@ -288,28 +321,45 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 						state.workingOrder.time_requested = t;
 					}),
 
+				setDeliveryAddress: (address, coords) =>
+					set((state) => {
+						const normalized = normalizeAddress(address);
+						state.workingOrder.delivery_address = normalized;
+						// Coords only mean anything alongside the address they resolved from.
+						const resolved = normalized ? coords : undefined;
+						state.workingOrder.delivery_lat = resolved?.lat ?? null;
+						state.workingOrder.delivery_lng = resolved?.lng ?? null;
+
+						if (
+							state.workingOrder.type_id ===
+							ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
+						) {
+							const origin = LocationStore.getState().selectedLocation;
+							state.workingOrder.delivery_fee = calculateDeliveryFee(
+								MenuStore.getState().franchiseDeliveryConfig,
+								resolved && origin?.lat != null && origin?.lng != null
+									? distanceInMiles({ lat: origin.lat, lng: origin.lng }, resolved)
+									: null,
+							);
+						}
+					}),
+
 				applyCateringPreflight: (input) =>
 					set((state) => {
 						state.workingOrder.type_id = input.type_id;
 						state.workingOrder.location_id = input.location_id;
 						state.workingOrder.time_requested = input.time_requested;
-						if (input.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY) {
-							const trimmed = input.delivery_address?.trim();
-							state.workingOrder.delivery_address =
-								trimmed && trimmed.length > 0 ? trimmed : undefined;
-						} else {
-							state.workingOrder.delivery_address = undefined;
-						}
+						state.workingOrder.delivery_address =
+							input.type_id === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY
+								? normalizeAddress(input.delivery_address)
+								: undefined;
+						state.workingOrder.delivery_lat = input.delivery_lat ?? null;
+						state.workingOrder.delivery_lng = input.delivery_lng ?? null;
 					}),
 
 				clearCateringSchedule: () =>
 					set((state) => {
 						state.workingOrder.time_requested = undefined;
-					}),
-
-				setDeliveryFee: (feeCents: number) =>
-					set((state) => {
-						state.deliveryFeeCents = feeCents;
 					}),
 
 				setPromoCode: (code: string | undefined) =>
@@ -341,7 +391,6 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 							table_number: undefined,
 						},
 						selectedTip: undefined,
-						deliveryFeeCents: 0,
 					})),
 				// upon order completion, resets the order
 
@@ -669,7 +718,6 @@ const useCartStore: UseBoundStore<StoreApi<CartState>> = create<CartState>()(
 				...(persistWorkingOrder && {
 					workingOrder: state.workingOrder,
 					selectedTip: state.selectedTip,
-					deliveryFeeCents: state.deliveryFeeCents,
 				}),
 			}),
 		},

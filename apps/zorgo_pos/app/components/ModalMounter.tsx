@@ -31,6 +31,8 @@ import OrderFilterCalendarContent from "./modals/OrderFilterCalendarContent";
 import FilterResetPromptModal from "./modals/FilterResetPromptModal";
 import { Order } from "@zorgo";
 import TableSelectorModal from "./modals/TableSelectorModal";
+import DeliveryAddressModal from "./modals/DeliveryAddressModal";
+import type { Coordinates } from "@zorgo/universal/utils/orderUtils";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -135,6 +137,10 @@ const MODAL_CONFIG: Record<string, ModalConfig> = {
 	},
 	TABLE_SELECTOR_MODAL: {
 		Component: TableSelectorModal,
+	},
+	DELIVERY_ADDRESS_MODAL: {
+		Component: DeliveryAddressModal,
+		dialogSize: "compact",
 	},
 	FILTER_RESET_PROMPT: {
 		Component: FilterResetPromptModal,
@@ -312,6 +318,18 @@ export function openTableSelectorModal(onComplete: () => void) {
 	useModalStore.getState().openModal({
 		type: "TABLE_SELECTOR_MODAL",
 		props: { onComplete },
+	});
+}
+
+export function openDeliveryAddressModal(props: {
+	initialAddress?: string;
+	bias?: (Coordinates & { radiusMiles: number }) | null;
+	onConfirm: (address: string, coords: Coordinates | null) => void;
+}) {
+	useModalStore.getState().openModal({
+		type: "DELIVERY_ADDRESS_MODAL",
+		props,
+		displayStyle: "dialog",
 	});
 }
 

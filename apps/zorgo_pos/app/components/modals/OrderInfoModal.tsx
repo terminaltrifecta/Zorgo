@@ -8,7 +8,7 @@ import {
 } from "react-native";
 
 import { printKitchenTicket, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
-import { getOrderMethod, getTableDisplay, Order, CartStore, aggergateCharges } from "@zorgo";
+import { getOrderDueTime, getOrderMethod, getOrderType, getTableDisplay, Order, CartStore, MenuStore, aggergateCharges } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
@@ -17,7 +17,7 @@ import useModalStore from "@zorgo/universal/store/ModalStore";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
 import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
-import { format, addMinutes } from "date-fns";
+import { format } from "date-fns";
 import {
     Printer,
     User,
@@ -29,6 +29,7 @@ import {
     NavArrowLeft,
     Trash,
     Table,
+    MapPin,
 } from "iconoir-react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openConfirmationModal } from "../ModalMounter";
@@ -91,6 +92,7 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
     const discount = order.discount || 0;
     const tax = order.tax || 0;
     const serviceFee = order.service_fee || 0;
+    const deliveryFee = order.delivery_fee || 0;
     const aggregated = aggergateCharges(order.charges ?? []);
     const tips = aggregated.tip || 0;
     const total = order.total || 0;
@@ -117,6 +119,13 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
                 <View className="flex-row justify-between opacity-75">
                     <Text className="text-base md:text-xl font-bold text-white">Service Fee</Text>
                     <Text className="text-base md:text-xl font-bold text-white">{formatPrice(serviceFee)}</Text>
+                </View>
+            )}
+
+            {deliveryFee > 0 && (
+                <View className="flex-row justify-between opacity-75">
+                    <Text className="text-base md:text-xl font-bold text-white">Delivery Fee</Text>
+                    <Text className="text-base md:text-xl font-bold text-white">{formatPrice(deliveryFee)}</Text>
                 </View>
             )}
 
@@ -162,6 +171,9 @@ export function OrderInfoContent({ order }: { order: Order }) {
     const voidOrder = useOrderStore((state) => state.voidOrder);
     const tables = useTableStore((s) => s.tables);
     const tableDisplay = getTableDisplay(order.table_number, tables);
+    const deliveryMinutes = MenuStore(
+        (s) => s.franchiseDeliveryConfig.delivery_minutes,
+    );
 
     const completed = isOrderCompleted(order);
     const cancelled = isOrderCancelled(order);
@@ -270,7 +282,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                         icon={<Clock width={24} height={24} strokeWidth={2.5} color="white" />}
                         value={
                             (isActiveOrder
-                                ? format(addMinutes(order.time_placed, 20), "h:mm a")
+                                ? format(getOrderDueTime(order, deliveryMinutes), "h:mm a")
                                 : format(order.time_placed, "MM/d/yy h:mm a")) +
                             " (" +
                             (isActiveOrder ? "Active" : "Past") +
@@ -301,9 +313,17 @@ export function OrderInfoContent({ order }: { order: Order }) {
                     <OrderDetail
                         label="Dining Destination"
                         icon={<Cutlery width={24} height={24} strokeWidth={2} color="white" />}
-                        value={order.type_id === 1 ? "Dine In" : "To Go"}
-                        noBorder={!tableDisplay}
+                        value={getOrderType(order.type_id)}
+                        noBorder={!tableDisplay && !order.delivery_address}
                     />
+                    {!!order.delivery_address && (
+                        <OrderDetail
+                            label="Deliver To"
+                            icon={<MapPin width={24} height={24} strokeWidth={2} color="white" />}
+                            value={order.delivery_address}
+                            noBorder
+                        />
+                    )}
                     {tableDisplay && (
                         <OrderDetail
                             label="Table"

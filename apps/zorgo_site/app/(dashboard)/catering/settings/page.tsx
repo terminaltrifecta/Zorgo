@@ -40,6 +40,7 @@ function initDeliveryForm(config: FranchiseFeatureConfig<"delivery"> | null): De
         doesDeliver: config?.does_deliver ?? false,
         deliveryFeeDollars: centsToDisplay(config?.delivery_fee_cents),
         maxRadiusMiles: config?.max_delivery_radius_miles?.toString() ?? "",
+        deliveryMinutes: config?.delivery_minutes?.toString() ?? "",
         centsPerMileDollars: centsToDisplay(config?.cents_per_mile),
     };
 }
@@ -193,6 +194,9 @@ export default function CateringSettingsPage() {
                 maxRadiusMiles={deliveryForm.maxRadiusMiles}
                 onMaxRadiusMilesChange={(v) => setDeliveryForm((f) => ({ ...f, maxRadiusMiles: v }))}
                 maxRadiusMilesError={deliveryErrors.maxRadiusMiles}
+                deliveryMinutes={deliveryForm.deliveryMinutes}
+                onDeliveryMinutesChange={(v) => setDeliveryForm((f) => ({ ...f, deliveryMinutes: v }))}
+                deliveryMinutesError={deliveryErrors.deliveryMinutes}
                 dollarsPerMileDollars={deliveryForm.centsPerMileDollars}
                 onDollarsPerMileDollarsChange={(v) => setDeliveryForm((f) => ({ ...f, centsPerMileDollars: v }))}
                 dollarsPerMileDollarsError={deliveryErrors.centsPerMileDollars}

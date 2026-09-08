@@ -19,7 +19,8 @@ import {
 	calculatePromoDiscount,
 } from "../utils/priceUtils";
 import { ruleOptionDefs, type Menu } from "../utils/menuUtils";
-import { getRuleSelectionMessage } from "../utils/orderUtils";
+import { distanceInMiles, getRuleSelectionMessage, type Coordinates } from "../utils/orderUtils";
+import { isDeliveryAvailable } from "../franchiseFeatureConfigs";
 import {
 	parsePortion,
 	parsePortionKey,
@@ -980,6 +981,55 @@ export function useCateringConfig() {
 	};
 }
 
+/**
+ * Delivery seam for consumer UIs. Returns a decision, not raw config — callers
+ * should never need to read does_deliver/catering_only or know where the radius
+ * lives. Pair with CartStore.setDeliveryAddress to record the address.
+ */
+export function useDelivery(options?: { isCatering?: boolean }) {
+	useZorgoBoot();
+
+	const config = MenuStore((state) => state.franchiseDeliveryConfig);
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	const setDeliveryAddress = CartStore((state) => state.setDeliveryAddress);
+	const isCatering = options?.isCatering ?? false;
+
+	const origin = useMemo(
+		() =>
+			selectedLocation?.lat != null && selectedLocation?.lng != null
+				? { lat: selectedLocation.lat, lng: selectedLocation.lng }
+				: null,
+		[selectedLocation?.lat, selectedLocation?.lng],
+	);
+
+	/**
+	 * `inRange: null` means undeterminable — the location has no coordinates, or the
+	 * franchise has no radius configured. Distinct from `false`, so a UI can say
+	 * "couldn't verify" rather than wrongly rejecting a deliverable address.
+	 */
+	const maxRadiusMiles = config.max_delivery_radius_miles;
+	const checkAddress = useCallback(
+		(coordinates: Coordinates) => {
+			if (!origin) return { inRange: null, miles: null };
+			const miles = distanceInMiles(origin, coordinates);
+			return {
+				inRange: maxRadiusMiles == null ? null : miles <= maxRadiusMiles,
+				miles,
+			};
+		},
+		[origin, maxRadiusMiles],
+	);
+
+	return {
+		available: isDeliveryAvailable(config, { isCatering }),
+		feeCents: config.delivery_fee_cents,
+		centsPerMile: config.cents_per_mile,
+		maxRadiusMiles,
+		/** Null origin (location missing coordinates) is treated as out of range. */
+		checkAddress,
+		setDeliveryAddress,
+	};
+}
 
 // recommendations, fetch on demand
 export function useRecommendations() {

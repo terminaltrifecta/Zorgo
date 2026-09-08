@@ -69,6 +69,26 @@ export function calculateCustomerServiceFee(
 }
 
 /**
+ * Delivery fee in cents: flat fee plus per-mile surcharge.
+ *
+ * Call only for delivery orders — deciding whether a fee applies is the caller's job.
+ * `miles` is omitted when the address has no coordinates, in which case only the flat
+ * fee applies (we can't measure a distance we don't have).
+ */
+export function calculateDeliveryFee(
+	config:
+		| { delivery_fee_cents?: number | null; cents_per_mile?: number | null }
+		| null
+		| undefined,
+	miles?: number | null,
+): number {
+	const flat = config?.delivery_fee_cents ?? 0;
+	const perMile = config?.cents_per_mile ?? 0;
+	if (!perMile || miles == null) return flat;
+	return flat + Math.round(perMile * miles);
+}
+
+/**
  * A line costs its base price plus what its rule selections upcharge, times
  * quantity. Components carry no price of their own — a component is priced by
  * the rule that offers it, so "extra cheese" costs whatever the Toppings rule
@@ -281,8 +301,9 @@ export function calculateCharges(order: Order, promotion?: Promotion): Charge {
 		order.method_id,
 		order.is_catering ?? false,
 	);
-	const total = discountedSubtotal + tax + service_fee;
-	return { subtotal, tax, service_fee, discount, total };
+	const delivery_fee = order.delivery_fee ?? 0;
+	const total = discountedSubtotal + tax + service_fee + delivery_fee;
+	return { subtotal, tax, service_fee, delivery_fee, discount, total };
 }
 
 export interface ItemizedAddOn {
@@ -411,6 +432,7 @@ export function aggergateCharges(charges: Charge[]): Charge {
 				tip: (acc.tip || 0) + (charge.tip || 0),
 				discount: (acc.discount || 0) + (charge.discount || 0),
 				service_fee: (acc.service_fee || 0) + (charge.service_fee || 0),
+				delivery_fee: (acc.delivery_fee || 0) + (charge.delivery_fee || 0),
 				total: acc.total + charge.total,
 			};
 		},
@@ -420,6 +442,7 @@ export function aggergateCharges(charges: Charge[]): Charge {
 			tip: 0,
 			discount: 0,
 			service_fee: 0,
+			delivery_fee: 0,
 			total: 0,
 		},
 	);

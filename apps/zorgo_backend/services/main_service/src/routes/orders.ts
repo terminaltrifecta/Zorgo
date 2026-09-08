@@ -300,6 +300,7 @@ function normalizeEditedOrder(
 		total: computedTotals.total,
 		tax: computedTotals.tax,
 		service_fee: computedTotals.service_fee,
+		delivery_fee: computedTotals.delivery_fee,
 		discount: computedTotals.discount,
 	};
 }
@@ -458,6 +459,7 @@ app.post("/:orderId/modify", async (c) => {
 			total: computedTotals.total,
 			tax: computedTotals.tax,
 			service_fee: computedTotals.service_fee,
+			delivery_fee: computedTotals.delivery_fee || null,
 			discount: computedTotals.discount,
 			promo_code: normalizedOrder.promo_code ?? null,
 			order_status: nextOrderStatus,

@@ -23,7 +23,7 @@ app.post("/", async (c) => {
 	const chargeAmount = getChargeAmount(amount, remainingBalance);
 	if (chargeAmount <= 0) return c.json({ error: "Invalid payment amount." }, 400);
 
-	const { chargeSubtotal, chargeTax, chargeFee } = allocateChargeLegs(chargeAmount, order, settledCharges);
+	const { chargeSubtotal, chargeTax, chargeFee, chargeDeliveryFee } = allocateChargeLegs(chargeAmount, order, settledCharges);
 	const chargeTotal = chargeAmount + tipAmount;
 
 	const { data: chargeData, error: chargeError } = await supabase
@@ -36,6 +36,7 @@ app.post("/", async (c) => {
 			tip: tipAmount,
 			discount: 0,
 			service_fee: chargeFee,
+			delivery_fee: chargeDeliveryFee || null,
 			charge_id: `cash_${orderId}_${Date.now()}`,
 			charge_status: 1,
 			payment_method: "cash",

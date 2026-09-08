@@ -53,11 +53,15 @@ export function fetchFranchise(franchiseId: number): Promise<Franchise> {
 	});
 }
 
-export function fetchLocation(locationId: number): Promise<{ stripe_account_id: string | null }> {
+export function fetchLocation(locationId: number): Promise<{
+	stripe_account_id: string | null;
+	lat: number | null;
+	lng: number | null;
+}> {
 	return cached(`location:${locationId}`, LOCATION_TTL, async () => {
 		const { data, error } = await supabase
 			.from("locations")
-			.select("stripe_account_id")
+			.select("stripe_account_id, lat, lng")
 			.eq("location_id", locationId)
 			.single();
 		if (error) throw error;
