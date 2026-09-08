@@ -34,6 +34,23 @@ export function wallTime(value: string): string {
 	return value.replace(/[+-].*$/, "").trim().slice(0, 5);
 }
 
+/** Earliest pickup date/time (DateTime field strings, in LOCATION_ORDERING_TIMEZONE) that clears a minimum-notice window given in minutes. */
+export function earliestOrderingSlot(
+	minimumNoticeMinutes: number,
+	now = new Date(),
+): { date: string; time: string } {
+	const earliest = new Date(now.getTime() + minimumNoticeMinutes * 60000);
+	return {
+		date: formatInTimeZone(earliest, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd"),
+		time: formatInTimeZone(earliest, LOCATION_ORDERING_TIMEZONE, "HH:mm"),
+	};
+}
+
+/** Combines a DateTime field's date+time strings (LOCATION_ORDERING_TIMEZONE) into the instant they represent. */
+export function orderingInstant(date: string, time: string): Date {
+	return toDate(`${date}T${time}:00`, { timeZone: LOCATION_ORDERING_TIMEZONE });
+}
+
 /**
  * The open/close instants for the day `dayOffset` days from `at`, read in
  * LOCATION_ORDERING_TIMEZONE. Null when that weekday has no hours set.

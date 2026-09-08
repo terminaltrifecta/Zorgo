@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { DynamicFormShell, SubmitButton } from "@zorgo/universal/components/Form";
-import { useCart, useCustomer, usePayment } from "@zorgo/universal/hooks/hooks";
-import type { Customer } from "@zorgo/universal/interfaces";
+import { useMemo, useState } from "react";
+import { DateTime, DynamicFormShell, SubmitButton } from "@zorgo/universal/components/Form";
+import { useCart, useCustomer, useLocation, usePayment } from "@zorgo/universal/hooks/hooks";
+import type { Customer, Location } from "@zorgo/universal/interfaces";
+import {
+	earliestOrderingSlot,
+	orderingInstant,
+} from "@zorgo/universal/utils/locationOrderingAvailability";
+import { getLocationHoursForDate } from "@zorgo/universal/utils/locationUtils";
 import { cn } from "../ItemForm/classes";
 import { CheckoutSteps } from "./CheckoutSteps";
 import { ConsentFields } from "./ConsentFields";
@@ -13,16 +18,37 @@ import { OrderTotals } from "./OrderTotals";
 import { PromoCode } from "./PromoCode";
 import { CHECKOUT_FORM_SLOTS, type CheckoutFormSlots } from "./classes";
 
+/** A location's open/close on one date, as "HH:MM" — a close at or before the
+ * open reads as closing after midnight (mirrors the same fix in zestia's
+ * catering form's hoursOn, for the same overnight-window locations). */
+function pickupTimeBounds(location: Location | null, dateStr: string | undefined) {
+	if (!location || !dateStr) return {};
+	const { open, close } = getLocationHoursForDate(location, dateStr);
+	if (!open) return {};
+	return { min: open, max: close && close <= open ? "23:59" : (close ?? undefined) };
+}
+
 /** Step 1: review the cart, apply a promo, hand over contact details. */
 export function DetailsStep({
 	slots = CHECKOUT_FORM_SLOTS,
+	minimumNoticeMinutes,
 }: {
 	slots?: CheckoutFormSlots;
+	/** See `CheckoutForm`'s prop of the same name — null/undefined skips the pickup-time field. */
+	minimumNoticeMinutes?: number | null;
 }) {
-	const { resetCart } = useCart();
+	const { resetCart, setTimeRequested } = useCart();
 	const { setCustomer } = useCustomer();
+	const { currentLocation } = useLocation();
 	const { startCheckout } = usePayment();
 	const [submitError, setSubmitError] = useState<string | undefined>();
+
+	const schedulesPickup = minimumNoticeMinutes != null;
+	const noticeHours = minimumNoticeMinutes != null ? minimumNoticeMinutes / 60 : undefined;
+	const defaultSlot = useMemo(
+		() => (minimumNoticeMinutes != null ? earliestOrderingSlot(minimumNoticeMinutes) : null),
+		[minimumNoticeMinutes],
+	);
 
 	const handleSubmit = async (values: Record<string, unknown>) => {
 		const filledCustomer: Customer = {
@@ -33,6 +59,12 @@ export function DetailsStep({
 			allow_marketing: values.marketingConsent as boolean,
 		};
 		setCustomer(filledCustomer);
+
+		if (schedulesPickup) {
+			setTimeRequested(
+				orderingInstant(values.date as string, values.time as string).toISOString(),
+			);
+		}
 
 		try {
 			await startCheckout();
@@ -54,9 +86,25 @@ export function DetailsStep({
 
 			<PromoCode slots={slots} />
 
-			<h2 className={slots.sectionTitle}>Contact information</h2>
-
 			<DynamicFormShell onSubmit={handleSubmit} className={slots.form}>
+				{schedulesPickup && (
+					<>
+						<h2 className={slots.sectionTitle}>Pickup time</h2>
+						<DateTime
+							dateLabel="Pickup date"
+							timeLabel="Pickup time"
+							minimumNoticeHours={noticeHours}
+							minDate={new Date()}
+							dateInitialValue={defaultSlot?.date}
+							timeInitialValue={defaultSlot?.time}
+							timeBounds={(values) =>
+								pickupTimeBounds(currentLocation, values.date as string | undefined)
+							}
+						/>
+					</>
+				)}
+
+				<h2 className={slots.sectionTitle}>Contact information</h2>
 				<ContactFields slots={slots} />
 				<ConsentFields slots={slots} />
 

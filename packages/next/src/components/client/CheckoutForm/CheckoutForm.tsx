@@ -36,12 +36,19 @@ export function CheckoutForm({
 	checkoutHref = "/checkout",
 	holdCopy,
 	successAction,
+	minimumNoticeMinutes,
 }: {
 	itemClasses?: CheckoutFormItemClasses;
 	homeHref?: string;
 	menuHref?: string;
 	checkoutHref?: string;
 	holdCopy?: Partial<CheckoutHoldCopy>;
+	/**
+	 * Minimum lead time (minutes) before a requested pickup time — a site's
+	 * `orderingConfig?.minimum_notice_minutes` from `lib/generated/featureConfig.ts`.
+	 * Omitted/null skips the pickup-time field entirely (ASAP ordering, unchanged).
+	 */
+	minimumNoticeMinutes?: number | null;
 	/**
 	 * Replaces the "Back home" button on the success panel.
 	 *
@@ -189,7 +196,7 @@ export function CheckoutForm({
 
 	return (
 		<CheckoutShell slots={slots}>
-			<DetailsStep slots={slots} />
+			<DetailsStep slots={slots} minimumNoticeMinutes={minimumNoticeMinutes} />
 		</CheckoutShell>
 	);
 }

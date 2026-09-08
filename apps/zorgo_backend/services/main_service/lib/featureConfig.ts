@@ -21,21 +21,25 @@ export interface PublicFeatureConfig {
     catering: Omit<FranchiseFeatureConfig<"catering">, "notification_emails"> | null;
     catering_bulk_discount: FranchiseFeatureConfig<"catering_bulk_discount"> | null;
     food_truck: FranchiseFeatureConfig<"food_truck"> | null;
+    // No staff-only fields on this one — the whole row is public, unlike catering.
+    ordering: FranchiseFeatureConfig<"ordering"> | null;
 }
 
 export async function fetchPublicFeatureConfig(
     franchiseId: number,
 ): Promise<PublicFeatureConfig> {
-    const [catering, bulkDiscount, foodTruck] = await Promise.all([
+    const [catering, bulkDiscount, foodTruck, ordering] = await Promise.all([
         getFranchiseFeatureConfig(franchiseId, "catering", supabase),
         getFranchiseFeatureConfig(franchiseId, "catering_bulk_discount", supabase),
         getFranchiseFeatureConfig(franchiseId, "food_truck", supabase),
+        getFranchiseFeatureConfig(franchiseId, "ordering", supabase),
     ]);
 
     return {
         catering: catering && publicCateringConfig(catering),
         catering_bulk_discount: bulkDiscount,
         food_truck: foodTruck,
+        ordering,
     };
 }
 

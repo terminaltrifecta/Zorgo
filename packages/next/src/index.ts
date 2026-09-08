@@ -31,8 +31,14 @@ export {
 	LOCATION_ORDERING_TIMEZONE,
 	isLocationClosedByWeeklySchedule,
 	locationWindowOn,
+	earliestOrderingSlot,
+	orderingInstant,
 	type LocationWindow,
 } from "@zorgo/universal/utils/locationOrderingAvailability"
+
+// A location's open/close (HH:mm) for one calendar date — the DateTime field's
+// timeBounds needs this to reject a pickup time outside the day's hours.
+export { getLocationHoursForDate } from "@zorgo/universal/utils/locationUtils"
 
 // The receipt a checkout page renders. Exported here (not as a blanket priceUtils
 // re-export) because a site only ever needs the itemization — the rest of that
@@ -66,6 +72,7 @@ export type CateringSiteConfig = Omit<
 >;
 export type CateringBulkDiscount = FranchiseFeatureConfig<"catering_bulk_discount">;
 export type FoodTruckConfigValue = FranchiseFeatureConfig<"food_truck">;
+export type OrderingSiteConfig = FranchiseFeatureConfig<"ordering">;
 
 export type {
     Category,

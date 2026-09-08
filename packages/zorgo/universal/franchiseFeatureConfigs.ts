@@ -113,12 +113,20 @@ export const FoodTruckConfig = z.object({
   { message: "add_on keys must be unique" },
 );
 
+// Minimum lead time for a regular (non-catering) order's requested pickup time —
+// sibling to catering's minimum_notice_hours, but in minutes since a regular
+// order's notice window is commonly under an hour (Al Masgoof: 45min).
+export const OrderingConfig = z.object({
+  minimum_notice_minutes: z.number().int().nonnegative().nullish(),
+});
+
 export const franchiseFeatureConfigs = {
   catering: CateringConfig,
   delivery: DeliveryConfig,
   contact: ContactConfig,
   catering_bulk_discount: CateringBulkDiscountConfig,
   food_truck: FoodTruckConfig,
+  ordering: OrderingConfig,
 } as const;
 
 export type FranchiseFeatureId = keyof typeof franchiseFeatureConfigs;
