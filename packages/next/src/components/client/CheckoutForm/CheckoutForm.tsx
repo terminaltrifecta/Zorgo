@@ -22,6 +22,16 @@ import {
 } from "./classes";
 
 /**
+ * Where the success panel points when a site doesn't supply its own `successAction` —
+ * the scaffold's own /order/[orderId] page. Null when the order id/token mint before
+ * the redirect failed, so the caller has nothing to link to.
+ */
+export function resolveOrderViewHref(orderId?: number, orderToken?: string): string | null {
+	if (!orderId || !orderToken) return null;
+	return `/order/${orderId}?token=${encodeURIComponent(orderToken)}`;
+}
+
+/**
  * The stock checkout flow: cart + customer details, then Stripe payment.
  * Every piece here is exported on its own — a site that wants its own layout
  * composes these instead of forking the file.
@@ -50,12 +60,14 @@ export function CheckoutForm({
 	 */
 	minimumNoticeMinutes?: number | null;
 	/**
-	 * Replaces the "Back home" button on the success panel.
+	 * Replaces the default success action — a "View your order" link to the
+	 * scaffold's /order/[orderId] page, or "Back home" when the order id/token
+	 * mint before the redirect failed.
 	 *
-	 * Takes the order id and its read token when the return URL carried them —
-	 * enough to link the customer straight to their own order. Both are absent
-	 * whenever the mint before the redirect failed, so an implementation has to
-	 * render something sensible without them.
+	 * Takes that same order id and read token so a site can point somewhere
+	 * other than the default order page (a custom-built one, the way zestia's
+	 * catering flow does). Both are absent whenever the mint failed, so an
+	 * implementation has to render something sensible without them.
 	 */
 	successAction?: (context: { orderId?: number; orderToken?: string }) => ReactNode;
 }) {
@@ -97,6 +109,15 @@ export function CheckoutForm({
 	);
 
 	if (returnStatus) {
+		// The pattern zestia's catering flow built by hand, generalized so every site
+		// gets a working "View your order" link for free.
+		const orderViewHref = resolveOrderViewHref(returnStatus.orderId, returnStatus.orderToken);
+		const successView =
+			successAction?.({
+				orderId: returnStatus.orderId,
+				orderToken: returnStatus.orderToken,
+			}) ?? (orderViewHref ? linkAction(orderViewHref, "View your order") : linkAction(homeHref, "Back home"));
+
 		return (
 			<CheckoutShell slots={slots}>
 				{returnStatus.succeeded ? (
@@ -112,12 +133,7 @@ export function CheckoutForm({
 									)
 								: "Payment successful. Thank you!"
 						}
-						action={
-							successAction?.({
-								orderId: returnStatus.orderId,
-								orderToken: returnStatus.orderToken,
-							}) ?? linkAction(homeHref, "Back home")
-						}
+						action={successView}
 					/>
 				) : (
 					<StatusPanel

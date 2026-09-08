@@ -130,6 +130,13 @@ export {
 	heroTitleTypeClass,
 } from "./PageHero";
 export {
+	PhotoBlock,
+	type PhotoBlockItemClasses,
+	type PhotoBlockProps,
+	PHOTO_BLOCK_DEFAULT_ITEM_CLASSES,
+	mergePhotoBlockItemClasses,
+} from "./PhotoBlock";
+export {
 	Button,
 	type ButtonVariant,
 	type ButtonWidth,

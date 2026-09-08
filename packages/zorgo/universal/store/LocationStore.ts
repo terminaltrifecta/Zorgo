@@ -78,239 +78,236 @@ export const useLocationStore = create<LocationState>()(
 	subscribeWithSelector(
 		persist(
 			devtools((set, get) => ({
-			selectedLocation: null,
-			franchises: [],
-			locations: [],
-			userId: null,
-			navScope: "franchise",
+				selectedLocation: null,
+				franchises: [],
+				locations: [],
+				userId: null,
+				navScope: "franchise",
 
-			initialize: async ({
-				userId,
-				token,
-				locationId,
-			}: {
-				userId?: string;
-				token?: string;
-				locationId?: number;
-			}) => {
-				if (userId) {
-					set({ userId });
-				}
+				initialize: async ({
+					userId,
+					token,
+					locationId,
+				}: {
+					userId?: string;
+					token?: string;
+					locationId?: number;
+				}) => {
+					if (userId) {
+						set({ userId });
+					}
 
-				if (locationId) {
-					
-					const { data: location } = await supabase
-						.from("locations")
-						.select("*")
-						.eq("location_id", locationId)
-						.throwOnError()
-						.single();
+					if (locationId) {
 
-					const { data: franchise } = await supabase
-						.from("franchises")
-						.select("*")
-						.eq("franchise_id", location.franchise_id)
-						.throwOnError()
-						.single();
+						const { data: location } = await supabase
+							.from("locations")
+							.select("*")
+							.eq("location_id", locationId)
+							.throwOnError()
+							.single();
 
+						const { data: franchise } = await supabase
+							.from("franchises")
+							.select("*")
+							.eq("franchise_id", location.franchise_id)
+							.throwOnError()
+							.single();
+
+						set({
+							selectedLocation: location as Location,
+							franchiseId: location.franchise_id,
+							locations: [location as Location],
+							franchises: [franchise as Franchise],
+						});
+
+						return;
+
+					} else if (token) {
+						// Decode JWT payload (base64) to extract franchise_id — no sig verification needed client-side
+						const payload = decodeJwtPayload(token);
+						const franchiseId = payload.franchise_ids?.[0];
+						const { locations, franchises } = await getLocationDataByFranchiseId(franchiseId);
+						const persisted = get().selectedLocation;
+						const selectedLocation = persisted
+							? locations.find((l) => l.location_id === persisted.location_id) ?? null
+							: null;
+						set({ locations, franchises, franchiseId, selectedLocation });
+						return;
+					} else if (userId) {
+						const { locations, franchises } =
+							await getLocationDataByUserId(userId);
+						set({ locations, franchises });
+					}
+
+					const availableLocations = get().locations;
+					const defaultLocation = availableLocations[0];
 					set({
-						selectedLocation: location as Location,
-						franchiseId: location.franchise_id,
-						locations: [location as Location],
-						franchises: [franchise as Franchise],
+						selectedLocation: defaultLocation,
+						...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
 					});
+				},
 
-					return;
-					
-				} else if (token) {
-					// Decode JWT payload (base64) to extract franchise_id — no sig verification needed client-side
-					const payload = decodeJwtPayload(token);
-					const franchiseId = payload.franchise_ids?.[0];
-					const { locations, franchises } = await getLocationDataByFranchiseId(franchiseId);
-					const persisted = get().selectedLocation;
-					const selectedLocation = persisted
-						? locations.find((l) => l.location_id === persisted.location_id) ?? null
-						: null;
-					set({ locations, franchises, franchiseId, selectedLocation });
-					return;
-				} else if (userId) {
-					const { locations, franchises } =
-						await getLocationDataByUserId(userId);
-					set({ locations, franchises });
-				}
-
-				const availableLocations = get().locations;
-				const defaultLocation = availableLocations[0];
-				set({
-					selectedLocation: defaultLocation,
-					...(defaultLocation && { franchiseId: defaultLocation.franchise_id }),
-				});
-			},
-
-			hydrate: ({ franchises, locations }: LocationData) =>
-				set(
-					{ franchises: franchises ?? [], locations: locations ?? [] },
-					false,
-					"hydrate",
-				),
-
-			getCurrentLocation: () => {
-				return get().selectedLocation;
-			},
-
-			getIsCurrentLocationOpen: () => {
-				const currentLocation = get().selectedLocation;
-				if (!currentLocation) return false;
-				return !isLocationClosedByWeeklySchedule(new Date(), currentLocation);
-			},
-
-			getAllLocations: () => {
-				return get().locations;
-			},
-
-			// requires locationId
-			setForceClose: async (value: boolean, locationId: number) => {
-				await setForceClose(locationId, value);
-				set((state) => ({
-					locations: state.locations.map((l) =>
-						l.location_id === locationId ? { ...l, force_close: value } : l,
+				hydrate: ({ franchises, locations }: LocationData) =>
+					set(
+						{ franchises: franchises ?? [], locations: locations ?? [] },
+						false,
+						"hydrate",
 					),
-					selectedLocation:
-						state.selectedLocation?.location_id === locationId
-							? { ...state.selectedLocation, force_close: value }
-							: state.selectedLocation,
-				}));
-			},
 
-			// setter
-			setSelectedLocation: (location: Location) => {
-				set({ selectedLocation: location });
-				set({ franchiseId: location.franchise_id });
-			},
+				getCurrentLocation: () => {
+					return get().selectedLocation;
+				},
 
-			setFranchiseId: (franchiseId: number) => {
-				set({ franchiseId });
+				getIsCurrentLocationOpen: () => {
+					const currentLocation = get().selectedLocation;
+					if (!currentLocation) return false;
+					return !isLocationClosedByWeeklySchedule(new Date(), currentLocation);
+				},
 
-				if (get().selectedLocation?.franchise_id !== franchiseId) {
-					const nextLocation =
-						get().locations.find(
-							(l) => l.franchise_id === franchiseId && l.location_id !== 0,
-						) ??
-						get().locations.find((l) => l.franchise_id === franchiseId) ??
-						null;
-					set({ selectedLocation: nextLocation });
-				}
-			},
+				getAllLocations: () => {
+					return get().locations;
+				},
 
-			enterFranchise: (franchiseId: number) => {
-				const state = get();
-				set({ franchiseId, navScope: "franchise" });
-				if (state.selectedLocation?.franchise_id !== franchiseId) {
-					const nextLocation =
-						state.locations.find(
-							(l) => l.franchise_id === franchiseId && l.location_id !== 0,
-						) ??
-						state.locations.find((l) => l.franchise_id === franchiseId) ??
-						null;
-					set({ selectedLocation: nextLocation });
-				}
-			},
+				// requires locationId
+				setForceClose: async (value: boolean, locationId: number) => {
+					await setForceClose(locationId, value);
+					set((state) => ({
+						locations: state.locations.map((l) =>
+							l.location_id === locationId ? { ...l, force_close: value } : l,
+						),
+						selectedLocation:
+							state.selectedLocation?.location_id === locationId
+								? { ...state.selectedLocation, force_close: value }
+								: state.selectedLocation,
+					}));
+				},
 
-			enterLocation: (location: Location) => {
-				set({
-					selectedLocation: location,
-					franchiseId: location.franchise_id,
-					navScope: "location",
-				});
-			},
+				// setter
+				setSelectedLocation: (location: Location) => {
+					set({ selectedLocation: location });
+					set({ franchiseId: location.franchise_id });
+				},
 
-			exitToFranchise: () => {
-				set({ navScope: "franchise" });
-			},
+				setFranchiseId: (franchiseId: number) => {
+					set({ franchiseId });
 
-			exitToAccount: () => {
-				set({ navScope: "account" });
-			},
+					if (get().selectedLocation?.franchise_id !== franchiseId) {
+						const nextLocation =
+							get().locations.find(
+								(l) => l.franchise_id === franchiseId && l.location_id !== 0,
+							) ??
+							get().locations.find((l) => l.franchise_id === franchiseId) ??
+							null;
+						set({ selectedLocation: nextLocation });
+					}
+				},
 
-			// Update a location's details
-			updateLocation: async (
-				updates: Partial<Location>,
-				location: Location,
-			) => {
-				await updateLocation(updates, location);
-				set((state) => ({
-					locations: state.locations.map((l) =>
-						l.location_id === location.location_id ? { ...l, ...updates } : l,
-					),
-				}));
-			},
+				enterFranchise: (franchiseId: number) => {
+					const state = get();
+					set({ franchiseId, navScope: "franchise" });
+					if (state.selectedLocation?.franchise_id !== franchiseId) {
+						const nextLocation =
+							state.locations.find(
+								(l) => l.franchise_id === franchiseId && l.location_id !== 0,
+							) ??
+							state.locations.find((l) => l.franchise_id === franchiseId) ??
+							null;
+						set({ selectedLocation: nextLocation });
+					}
+				},
 
-			createLocation: async (locationData: Partial<Location>) => {
-				const data = await createLocation(locationData);
+				enterLocation: (location: Location) => {
+					set({
+						selectedLocation: location,
+						franchiseId: location.franchise_id,
+						navScope: "location",
+					});
+				},
 
-				set((state) => ({
-					locations: [...state.locations, data],
-				}));
+				exitToFranchise: () => {
+					set({ navScope: "franchise" });
+				},
 
-				return data;
-			},
+				exitToAccount: () => {
+					set({ navScope: "account" });
+				},
 
-			// Delete a location
-			deleteLocation: async (locationId: number) => {
-				await deleteLocation(locationId);
+				// Update a location's details
+				updateLocation: async (
+					updates: Partial<Location>,
+					location: Location,
+				) => {
+					await updateLocation(updates, location);
+					set((state) => ({
+						locations: state.locations.map((l) =>
+							l.location_id === location.location_id ? { ...l, ...updates } : l,
+						),
+					}));
+				},
 
-				set((state) => ({
-					locations: state.locations.filter(
-						(location) => location.location_id !== locationId,
-					),
-				}));
-			},
+				createLocation: async (locationData: Partial<Location>) => {
+					const data = await createLocation(locationData);
 
-			updateFranchise: async (
-				originalFranchise: Franchise,
-				updates: Partial<Franchise>,
-			) => {
-				const data = await updateFranchise(originalFranchise, updates);
-				set((state) => ({
-					franchises: state.franchises.map((entry) =>
-						entry.franchise_id === originalFranchise.franchise_id
-							? data
-							: entry,
-					),
-				}));
+					set((state) => ({
+						locations: [...state.locations, data],
+					}));
 
-				return data;
-			},
-		})),
-		{
-			name: "location",
-			version: 3,
-			migrate: (persistedState: any, version) => {
-				const state = persistedState ?? {};
-				if (version < 3) {
+					return data;
+				},
+
+				// Delete a location
+				deleteLocation: async (locationId: number) => {
+					await deleteLocation(locationId);
+
+					set((state) => ({
+						locations: state.locations.filter(
+							(location) => location.location_id !== locationId,
+						),
+					}));
+				},
+
+				updateFranchise: async (
+					originalFranchise: Franchise,
+					updates: Partial<Franchise>,
+				) => {
+					const data = await updateFranchise(originalFranchise, updates);
+					set((state) => ({
+						franchises: state.franchises.map((entry) =>
+							entry.franchise_id === originalFranchise.franchise_id
+								? data
+								: entry,
+						),
+					}));
+
+					return data;
+				},
+			})),
+			{
+				name: "location",
+				version: 3,
+				migrate: (persistedState: any, version) => {
+					const state = persistedState ?? {};
+					if (version < 3) {
+						return {
+							...state,
+							navScope: state.navScope ?? "franchise",
+							franchiseId:
+								state.franchiseId ?? state.selectedLocation?.franchise_id,
+						};
+					}
+					return state;
+				},
+				storage: createJSONStorage(() => getStorage()),
+				// web apps rehydrate explicitly after mount to avoid SSR hydration mismatches
+				skipHydration: isWebBrowser,
+				partialize: (state) => {
 					return {
-						...state,
-						navScope: state.navScope ?? "franchise",
-						franchiseId:
-							state.franchiseId ?? state.selectedLocation?.franchise_id,
+						userId: state.userId,
+						franchiseId: state.franchiseId,
+						navScope: state.navScope,
 					};
-				}
-				return state;
+				},
 			},
-			storage: createJSONStorage(() => getStorage()),
-			// web apps rehydrate explicitly after mount to avoid SSR hydration mismatches
-			skipHydration: isWebBrowser,
-			partialize: (state) => {
-				return {
-					selectedLocation: state.selectedLocation,
-					franchises: state.franchises,
-					locations: state.locations,
-					userId: state.userId,
-					franchiseId: state.franchiseId,
-					navScope: state.navScope,
-				};
-			},
-		},
 		),
 	),
 );
