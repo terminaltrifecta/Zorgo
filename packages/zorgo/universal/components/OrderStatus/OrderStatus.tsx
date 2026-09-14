@@ -157,19 +157,22 @@ export type OrderStatusItemClasses = Partial<
   }
 >;
 
-/** ztech's dark chrome — what this component rendered before it took classes at all,
- *  so a caller that passes none is unchanged. */
+/** Portable theme tokens — every @zorgo/next site (ztech included, via its own
+ *  --background/--foreground in globals.css) defines these, so a caller that passes
+ *  no overrides still renders legibly on whatever background it's dropped onto.
+ *  confirmButton/confirmError keep literal colors: a CTA and an error state read the
+ *  same regardless of brand, so they're semantic, not theme-derived. */
 export const ORDER_STATUS_DEFAULT_ITEM_CLASSES: OrderStatusClasses = {
-  root: "flex flex-col gap-6 min-w-0 text-white",
+  root: "flex flex-col gap-6 min-w-0 text-foreground",
   statusPill: "text-sm font-semibold px-3 py-1 rounded-full",
-  approval: "text-white/60 text-sm",
-  approvalEmpty: "text-white/40 text-sm",
+  approval: "text-foreground/60 text-sm",
+  approvalEmpty: "text-foreground/40 text-sm",
   timeline: "flex items-start overflow-x-auto pb-2",
   eventIcon: "w-10 h-10 rounded-xl shrink-0 flex items-center justify-center",
   eventLabel: "text-xs font-medium text-center",
-  eventTime: "text-white/30 text-xs text-center",
-  connectorLine: "h-px w-8 bg-white/20",
-  connectorDelta: "text-white/30 text-xs",
+  eventTime: "text-foreground/30 text-xs text-center",
+  connectorLine: "h-px w-8 bg-foreground/20",
+  connectorDelta: "text-foreground/30 text-xs",
   confirmButton:
     "w-full py-4 rounded-lg text-base font-bold text-white bg-green-600 hover:bg-green-500 disabled:opacity-60 transition-colors",
   confirmError: "text-red-400 text-xs text-center",
@@ -177,19 +180,18 @@ export const ORDER_STATUS_DEFAULT_ITEM_CLASSES: OrderStatusClasses = {
     blue: { bg: "bg-blue-500/20", text: "text-blue-400", dot: "bg-blue-500/60" },
     green: { bg: "bg-green-500/20", text: "text-green-400", dot: "bg-green-500/60" },
     red: { bg: "bg-red-500/20", text: "text-red-400", dot: "bg-red-500/60" },
-    gray: { bg: "bg-white/10", text: "text-white/50", dot: "bg-white/60" },
+    gray: { bg: "bg-foreground/10", text: "text-foreground/50", dot: "bg-foreground/60" },
   },
 };
 
 /**
  * A slot **replaces** its default rather than appending to it: a site theming this is
- * swapping `text-white` for its own ink, and two conflicting Tailwind classes in one
- * string resolve by stylesheet order, not by who wrote them last.
+ * swapping one class for another, and two conflicting Tailwind classes in one string
+ * resolve by stylesheet order, not by who wrote them last.
  *
- * A restaurant site should expect to pass most of them. It reaches this component
- * through @zorgo/next's index bundle, which its Tailwind never scans (only
- * dist/components.mjs is @source'd), so a class named *only* in the defaults above
- * never reaches that site's CSS.
+ * The defaults above are already portable (theme tokens, not literal colors), so most
+ * callers pass nothing. Override a slot only for a one-off departure from the site's
+ * own theme.
  */
 export function mergeOrderStatusItemClasses(overrides?: OrderStatusItemClasses): OrderStatusClasses {
   const d = ORDER_STATUS_DEFAULT_ITEM_CLASSES;

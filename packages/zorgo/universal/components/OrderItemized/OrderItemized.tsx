@@ -21,25 +21,26 @@ export interface OrderItemizedClasses {
 
 export type OrderItemizedItemClasses = Partial<OrderItemizedClasses>;
 
-/** ztech's dark chrome, matching OrderStatus's defaults — a caller that passes none is unchanged. */
+/** Portable theme tokens, matching OrderStatus's defaults — see the comment there.
+ *  discountRow keeps its literal green: a discount reads the same on any brand. */
 export const ORDER_ITEMIZED_DEFAULT_ITEM_CLASSES: OrderItemizedClasses = {
-	root: "flex flex-col gap-1 min-w-0 text-white",
-	line: "flex flex-col gap-1 py-2 border-b border-white/10 last:border-b-0",
-	lineName: "text-sm font-semibold text-white",
-	lineSublabel: "text-xs text-white/50",
-	linePrice: "text-sm font-semibold text-white tabular-nums",
+	root: "flex flex-col gap-1 min-w-0 text-foreground",
+	line: "flex flex-col gap-1 py-2 border-b border-foreground/10 last:border-b-0",
+	lineName: "text-sm font-semibold text-foreground",
+	lineSublabel: "text-xs text-foreground/50",
+	linePrice: "text-sm font-semibold text-foreground tabular-nums",
 	addOn: "flex justify-between items-baseline gap-2 text-xs",
-	addOnName: "text-white/60",
-	addOnPrice: "text-white/40",
-	totalsRow: "flex justify-between text-sm text-white/70",
+	addOnName: "text-foreground/60",
+	addOnPrice: "text-foreground/40",
+	totalsRow: "flex justify-between text-sm text-foreground/70",
 	discountRow: "flex justify-between text-sm text-green-400",
-	totalRow: "flex justify-between text-base font-bold text-white mt-2",
+	totalRow: "flex justify-between text-base font-bold text-foreground mt-2",
 };
 
 /**
  * A slot **replaces** its default rather than appending to it — see OrderStatus's
- * mergeOrderStatusItemClasses for why (a restaurant site's Tailwind only scans
- * dist/components.mjs, so a class named only in the defaults never reaches it).
+ * mergeOrderStatusItemClasses for why. The defaults are portable tokens, so most
+ * callers pass nothing.
  */
 export function mergeOrderItemizedItemClasses(overrides?: OrderItemizedItemClasses): OrderItemizedClasses {
 	const slots = Object.fromEntries(Object.entries(overrides ?? {}).filter(([, v]) => v !== undefined));

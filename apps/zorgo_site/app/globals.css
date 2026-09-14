@@ -77,8 +77,12 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.19 0.01 325.78);
+  /* ztech has no light mode — this *is* the shell's chrome (matches body's bg-darkerBg
+     text-white), not a theme default a page can override. Shared components read these
+     the same way a tenant site's branding.css feeds its own --background/--foreground,
+     so ztech looks like just another tenant with a near-black palette. */
+  --background: #151519;
+  --foreground: #ffffff;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.19 0.01 325.78);
   --popover: oklch(1 0 0);
