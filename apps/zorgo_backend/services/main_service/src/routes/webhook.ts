@@ -46,6 +46,16 @@ app.post("/", async (c) => {
 		case "setup_intent.succeeded":
 			await handleSetupIntentSucceeded(event);
 			break;
+		case "payment_intent.payment_failed": {
+			const pi = event.data.object as Stripe.PaymentIntent;
+			await handlePaymentFailed(Number(pi.metadata?.charge_id), "payment_intent");
+			break;
+		}
+		case "setup_intent.setup_failed": {
+			const si = event.data.object as Stripe.SetupIntent;
+			await handlePaymentFailed(Number(si.metadata?.charge_id), "setup_intent");
+			break;
+		}
 		case "payment_intent.created":
 			break;
 		default:
@@ -117,6 +127,34 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 			log.error(err, `[INVENTORY] Deduction failed for order ${orderId}`),
 		);
 	}
+}
+
+/**
+ * A card decline or failed SetupIntent left the charge row stuck at PENDING forever —
+ * indistinguishable from "customer is still trying". Marking it FAILED gives the retry
+ * (a fresh charge row from the next `/create-payment-intent` call) somewhere to point
+ * back to, and makes the abandoned-attempt rate in the DB actually mean something.
+ */
+async function handlePaymentFailed(
+	chargeId: number | undefined,
+	kind: "payment_intent" | "setup_intent",
+) {
+	if (!chargeId) {
+		log.warn({ kind }, "[WEBHOOK] failed event missing charge_id in metadata");
+		return;
+	}
+
+	const { data: charge } = await supabase
+		.from("charges")
+		.select("charge_status")
+		.eq("id", chargeId)
+		.single();
+
+	// Never clobber a charge a later, successful attempt already completed.
+	if (charge?.charge_status === CHARGE_STATUSES.SUCCESS) return;
+
+	await updateCharge(chargeId, { charge_status: CHARGE_STATUSES.FAILED });
+	log.info({ chargeId, kind }, "[WEBHOOK] Marked charge failed");
 }
 
 export async function handleSetupIntentSucceeded(event: Stripe.Event) {

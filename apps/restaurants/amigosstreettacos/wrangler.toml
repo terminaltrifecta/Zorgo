@@ -13,6 +13,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOi
 NEXT_PUBLIC_API_BASE_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_ZORGO_API_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_FRANCHISE_ID = "1"
+NEXT_PUBLIC_STRIPE_PUBLIC_KEY = "pk_live_51PxVgTP8aMsvVBklsssLXeBsoiFl0WiBozd1pwJqphVL3N7A96LmY6R0Zb4sTqguxTLHtg79e1wxjYsgt7Ax4PTY001ULJjhil"
 NEXT_PUBLIC_SITE_URL = "https://amigosstreettacos.net"
 NEXT_PUBLIC_BASE_URL = "https://amigosstreettacos.net"
 

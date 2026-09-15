@@ -1,5 +1,27 @@
 # @zorgo/next
 
+## 2.2.0
+
+### Minor Changes
+
+- 8243359: `CheckoutForm`'s success panel now links to the scaffold's `/order/[orderId]` page ("View your order") by default when the order id and its read token survived the redirect, instead of always falling back to "Back home". `successAction` still overrides this for a site that builds its own order page.
+- 3942d58: Add `@zorgo/next/order-page`, a self-contained `/order/[orderId]` page component (the
+  customer-facing, token-gated order status page). Ships with the scaffold too, so a new
+  site gets it out of the box.
+
+  - New export: `CustomerOrderPage` from `@zorgo/next/order-page` — fetches the order via
+    `GET /catering/order/:orderId?token=...`, sanitizes it for a customer, and renders it.
+  - New export: `OrderPanel` from `@zorgo/next/components` — the confirm/status/itemized
+    card `CustomerOrderPage` renders, usable directly by a site that wants its own page
+    wrapper (see zestia's `app/order/[orderId]/page.tsx` for the pattern).
+  - New export: `forCustomer` from `@zorgo/next` — strips staff attribution and kitchen
+    events from an order before it reaches a customer-facing page.
+  - Scaffold: new sites get `app/order/[orderId]/page.tsx`, `app/order/layout.tsx` (noindex),
+    a `robots.ts` disallow for `/order`, and the `@source` line for `order-page.mjs`.
+
+- some shared component stuff
+- 8243359: Add `PhotoBlock` to `@zorgo/next/components`: a generic photo + copy section (promoted from zestia's local component), styled via the same `itemClasses` convention as `Section`/`PageHero`.
+
 ## 2.1.1
 
 ### Patch Changes

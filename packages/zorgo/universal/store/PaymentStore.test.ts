@@ -116,6 +116,24 @@ describe("beginCheckout", () => {
 		expect(created).toHaveLength(1);
 	});
 
+	it("reuses the outstanding client secret instead of minting a second PaymentIntent", async () => {
+		LocationStore.setState({ selectedLocation: location } as never);
+		arm("cs_a");
+		await PaymentStore.getState().beginCheckout();
+
+		// Same order, clientSecret never cleared — e.g. the customer got bounced back
+		// to details because Stripe.js hadn't loaded, then retried.
+		arm("cs_b");
+		await PaymentStore.getState().beginCheckout();
+
+		expect(PaymentStore.getState().clientSecret).toBe("cs_a");
+		expect(
+			vi.mocked(apiFetch).mock.calls.filter((c) => c[0] === "/create-payment-intent"),
+		).toHaveLength(1);
+		expect(PaymentStore.getState().isLoading).toBe(false);
+		expect(PaymentStore.getState().error).toBeNull();
+	});
+
 	it("blocks checkout when the location is force-closed", async () => {
 		LocationStore.setState({
 			selectedLocation: { ...location, force_close: true, name: "Test Shop" },
@@ -166,5 +184,18 @@ describe("start", () => {
 		await PaymentStore.getState().start();
 
 		expect(loadStripe).not.toHaveBeenCalled();
+	});
+
+	// A flaky connection or a blocked script can reject loadStripe outright, not just
+	// resolve null. Uncaught, that's a dangling promise from the `void start()` call
+	// in boot.ts — `stripe` just never gets set, silently, same as any other failure.
+	it("survives loadStripe rejecting instead of resolving null", async () => {
+		vi.mocked(loadStripe).mockRejectedValueOnce(new Error("network error"));
+		LocationStore.setState({
+			selectedLocation: { ...location, stripe_account_id: "acct_live" },
+		} as never);
+
+		await expect(PaymentStore.getState().start()).resolves.toBeUndefined();
+		expect(PaymentStore.getState().stripe).toBeUndefined();
 	});
 });

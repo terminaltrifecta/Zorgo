@@ -96,7 +96,13 @@ const PaymentStore = create<PaymentState>()(
 
 				if (!key || !account) return null;
 
-				const stripe = await loadStripe(key, { stripeAccount: account });
+				let stripe: Stripe | null;
+				try {
+					stripe = await loadStripe(key, { stripeAccount: account });
+				} catch (err) {
+					if (get().logLevel <= 3) console.error("Failed to load Stripe", err);
+					return;
+				}
 
 				if (!stripe) {
 					if (get().logLevel <= 3) console.error("Failed to load Stripe");
@@ -326,6 +332,17 @@ const PaymentStore = create<PaymentState>()(
 						orderId = await get().createOrder(order, location);
 						// Persist immediately so a payment-intent failure doesn't lose track of it.
 						set({ orderId });
+					}
+
+					// A live intent already exists for this order (this call is a retry — e.g. the
+					// customer got bounced back to details because Stripe.js hadn't loaded yet).
+					// Reusing it instead of minting a second PaymentIntent is also how Stripe expects
+					// a declined-card retry to work: confirm again against the same client secret,
+					// don't replace it. Minting a new one every retry is what left so many orders
+					// with 4-8 abandoned, never-cancelled PaymentIntents sitting "Incomplete" in Stripe.
+					if (get().clientSecret && get().orderId === orderId) {
+						set({ isLoading: false, error: null });
+						return;
 					}
 
 					const { clientSecret, amount, intentType } =

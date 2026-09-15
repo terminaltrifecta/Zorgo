@@ -9,6 +9,7 @@ import {
 	useModal,
 	usePayment,
 } from "@zorgo/universal/hooks/hooks";
+import { PaymentStore } from "@zorgo/universal/store";
 import { cn, money } from "../ItemForm/classes";
 import { CheckoutShell } from "./CheckoutShell";
 import { DetailsStep } from "./DetailsStep";
@@ -170,6 +171,32 @@ export function CheckoutForm({
 					message={error}
 					tone="error"
 					action={linkAction(menuHref, "Back to menu")}
+				/>
+			</CheckoutShell>
+		);
+	}
+
+	// The order + Stripe PaymentIntent already exist server-side, but Stripe.js itself
+	// never loaded client-side (flaky network, blocked script). Falling through to
+	// DetailsStep here — silently, with no explanation — is what let customers rack up
+	// a fresh abandoned PaymentIntent on every "Continue to payment" retry.
+	if (clientSecret && !stripe) {
+		return (
+			<CheckoutShell slots={slots}>
+				<StatusPanel
+					slots={slots}
+					title="Payment form couldn't load"
+					message="Your order is ready — we just couldn't load the secure payment form. Please retry."
+					tone="error"
+					action={
+						<button
+							type="button"
+							onClick={() => void PaymentStore.getState().start()}
+							className={cn(slots.primaryButton, "w-full")}
+						>
+							Retry
+						</button>
+					}
 				/>
 			</CheckoutShell>
 		);
