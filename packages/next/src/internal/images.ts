@@ -20,7 +20,7 @@ import path from "path";
 import type { BaseItemImage } from "@zorgo/universal/interfaces";
 import type { Menu } from "@zorgo/universal/utils/menuUtils";
 import { menuImageUrl } from "@zorgo/universal/utils/menuUtils";
-import { ITEM_IMAGE_PREFIX, IMAGE_WIDTHS } from "../images";
+import { ITEM_IMAGE_PREFIX, IMAGE_WIDTHS, itemImageLocalKey } from "../images";
 
 /**
  * Encoder and loader share one width list — see images.ts. Changing it requires
@@ -102,20 +102,6 @@ async function encodeLadder(source: Buffer, outBase: string, sharp: Sharp): Prom
 // Menu item images (downloaded from the bucket)
 // ---------------------------------------------------------------------------
 
-/**
- * Storage path -> a filesystem-safe key that changes whenever the underlying
- * object does. Upload keys are timestamped, so a re-upload yields a new key and
- * can never collide with the previous image's cached variants.
- */
-export function itemImageLocalKey(image: BaseItemImage): string | null {
-	const storagePath = image.processed_path ?? image.raw_path;
-	if (!storagePath) return null;
-	return storagePath
-		.replace(/\.[^./]+$/, "")
-		.replace(/[^a-zA-Z0-9_]+/g, "-")
-		.replace(/^-|-$/g, "");
-}
-
 /** Absolute path of one item variant file. */
 export function itemImageVariantPath(root: string, key: string, width: number): string {
 	return variantPath(path.join(root, "public", ITEM_IMAGE_PREFIX, key), width);
@@ -123,8 +109,8 @@ export function itemImageVariantPath(root: string, key: string, width: number): 
 
 /**
  * Downloads one image and writes its ladder. Returns the key on success, or
- * null on any failure — the caller leaves `local_key` unset and the render
- * falls back to the bucket URL, so a dead image never fails the build.
+ * null on any failure — the caller leaves `local_key` unset, so a dead image
+ * never fails the build (the render then 404s on the derived key, never the bucket).
  *
  * Variants already on disk are kept: keys are content-addressed by upload
  * timestamp, so an existing file is always the right file.

@@ -35,8 +35,26 @@ export const ITEM_IMAGE_PREFIX = "/images/items/";
  * by bumping the package and redeploying — no site-side code change needed.
  */
 export function menuImageUrl(image?: BaseItemImage | null): string | null {
-	if (!image?.local_key) return null;
-	return `${ITEM_IMAGE_PREFIX}${image.local_key}`;
+	// ponytail: a live-fetched image has no local_key (prebuild stamps it into
+	// menu.ts only), so derive the same key from its storage path. If prebuild
+	// never wrote that ladder the request 404s — acceptable; prebuild logs it.
+	const key = image?.local_key ?? (image && itemImageLocalKey(image));
+	return key ? `${ITEM_IMAGE_PREFIX}${key}` : null;
+}
+
+/**
+ * Storage path -> a filesystem-safe key that changes whenever the underlying
+ * object does. Upload keys are timestamped, so a re-upload yields a new key and
+ * can never collide with the previous image's cached variants. Shared by
+ * prebuild (which writes the ladder under it) and menuImageUrl (which reads it).
+ */
+export function itemImageLocalKey(image: BaseItemImage): string | null {
+	const storagePath = image.processed_path ?? image.raw_path;
+	if (!storagePath) return null;
+	return storagePath
+		.replace(/\.[^./]+$/, "")
+		.replace(/[^a-zA-Z0-9_]+/g, "-")
+		.replace(/^-|-$/g, "");
 }
 
 /**

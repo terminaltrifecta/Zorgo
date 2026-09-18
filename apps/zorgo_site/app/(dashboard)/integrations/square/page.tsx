@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@headlessui/react";
 import { ChevronLeft } from "lucide-react";
@@ -29,7 +29,7 @@ async function unwrap<T>(res: Response): Promise<T> {
     return body as T;
 }
 
-export default function SquareIntegrationPage() {
+function SquareIntegrationInner() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const user = AuthStore((state) => state.user);
@@ -325,5 +325,13 @@ export default function SquareIntegrationPage() {
                 </>
             )}
         </div>
+    );
+}
+
+export default function SquareIntegrationPage() {
+    return (
+        <Suspense fallback={null}>
+            <SquareIntegrationInner />
+        </Suspense>
     );
 }

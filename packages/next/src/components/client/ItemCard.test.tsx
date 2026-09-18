@@ -71,7 +71,7 @@ describe("ItemCard", () => {
 		});
 	});
 
-	it("falls back to the item name when the image has no local_key (never serves the bucket)", () => {
+	it("derives the local path when the image has no local_key (never serves the bucket)", () => {
 		const nodes = render(
 			ItemCard({
 				item: item({
@@ -79,8 +79,8 @@ describe("ItemCard", () => {
 				} as Partial<MenuItem>),
 			}),
 		);
-		expect(nodes.some((n) => "src" in (n.props as object))).toBe(false);
-		expect(text(nodes)).toContain("Cheese Pizza");
+		const img = nodes.find((n) => "src" in (n.props as object));
+		expect(img?.props).toMatchObject({ src: "/images/items/franchise-16-pizza" });
 	});
 
 	it("overrides the link target and the name", () => {

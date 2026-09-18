@@ -1,5 +1,11 @@
 # @zorgo/next
 
+## 2.2.4
+
+### Patch Changes
+
+- menuImageUrl derives the local ladder key from the storage path when `local_key` is absent (live-fetched menu), so item images survive the client-side menu refresh. Still never serves the bucket URL.
+
 ## 2.2.0
 
 ### Minor Changes

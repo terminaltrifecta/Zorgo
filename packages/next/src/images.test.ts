@@ -59,11 +59,13 @@ describe("menuImageUrl", () => {
 		);
 	});
 
-	it("never falls back to the bucket when local_key is missing", () => {
+	it("derives the local key from the storage path when local_key is missing (live-fetched menu), never the bucket", () => {
 		expect(
 			menuImageUrl(image({ raw_path: "base_items/511/raw/a.jpg", local_key: null })),
-		).toBeNull();
-		expect(menuImageUrl(image({ raw_path: "base_items/511/raw/a.jpg" }))).toBeNull();
+		).toBe(`${ITEM_IMAGE_PREFIX}base_items-511-raw-a`);
+		expect(
+			menuImageUrl(image({ raw_path: "x.jpg", processed_path: "base_items/511/p.png" })),
+		).toBe(`${ITEM_IMAGE_PREFIX}base_items-511-p`);
 	});
 
 	it("returns null for no image and for a null/undefined argument", () => {

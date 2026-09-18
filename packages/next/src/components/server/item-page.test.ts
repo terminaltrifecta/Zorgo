@@ -26,7 +26,7 @@ describe("menuItemMetadata", () => {
 		]);
 	});
 
-	it("omits the image entirely rather than leaking a bucket URL when unlocalized", () => {
+	it("derives the local path rather than leaking a bucket URL when unstamped", () => {
 		const metadata = menuItemMetadata(
 			menu([
 				item({
@@ -35,7 +35,7 @@ describe("menuItemMetadata", () => {
 			]),
 			"greek-ranch-chicken-bowl-329",
 		);
-		expect(metadata.openGraph?.images).toBeUndefined();
+		expect(metadata.openGraph?.images).toEqual(["/images/items/base_items-329-raw-a-1080.avif"]);
 	});
 
 	it("omits the image when the item has none", () => {
