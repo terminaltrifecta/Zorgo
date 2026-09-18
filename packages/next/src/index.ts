@@ -11,6 +11,10 @@ setZorgoPathnameHook(usePathname);
 
 // provide devs access to form building blocks + hooks
 export * from "@zorgo/universal/hooks/hooks"
+// Shadows the useHydrateMenu re-exported by the line above: this one also
+// captures local_key so menuImageUrl survives MenuStore's live refresh. See
+// hooks.ts.
+export { useHydrateMenu } from "./hooks"
 export * from "@zorgo/universal/components/Form"
 // The shared order-status view (ztech, the dev portal and every scaffolded site render
 // this one file). It lands in this bundle rather than the components one because it

@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
-import imageLoader, { IMAGE_WIDTHS, ITEM_IMAGE_PREFIX, menuImageUrl } from "./images";
+import imageLoader, {
+	IMAGE_WIDTHS,
+	ITEM_IMAGE_PREFIX,
+	menuImageUrl,
+	seedLocalImageKeys,
+} from "./images";
 import { siteImageKey } from "./internal/images";
-import type { BaseItemImage } from "@zorgo/universal/interfaces";
+import type { BaseItemImage, MenuItem } from "@zorgo/universal/interfaces";
 
 const src = "/images/items/base_items-511-raw-20260810201520-b-52-bomber";
 
@@ -70,6 +75,50 @@ describe("menuImageUrl", () => {
 		expect(menuImageUrl(image({ local_key: undefined }))).toBeNull();
 		expect(menuImageUrl(null)).toBeNull();
 		expect(menuImageUrl(undefined)).toBeNull();
+	});
+});
+
+function item(images: BaseItemImage[]): MenuItem {
+	return {
+		base_item_id: 511,
+		category_id: 1,
+		franchise_id: 15,
+		name: "test item",
+		variants: [],
+		rules: [],
+		images,
+	};
+}
+
+describe("seedLocalImageKeys", () => {
+	// Distinct image_ids per test — the map is a module-level singleton, so a
+	// shared id would leak a seed from one test into another's assertions.
+	it("lets menuImageUrl resolve a live item's image by image_id, after the fact", () => {
+		seedLocalImageKeys([
+			item([image({ image_id: 9001, local_key: "base_items-511-9001-raw" })]),
+		]);
+		// A live-fetched image never carries local_key itself.
+		expect(menuImageUrl(image({ image_id: 9001, local_key: undefined }))).toBe(
+			`${ITEM_IMAGE_PREFIX}base_items-511-9001-raw`,
+		);
+	});
+
+	it("prefers the image's own local_key over a seeded one", () => {
+		seedLocalImageKeys([
+			item([image({ image_id: 9002, local_key: "seeded-key" })]),
+		]);
+		expect(menuImageUrl(image({ image_id: 9002, local_key: "own-key" }))).toBe(
+			`${ITEM_IMAGE_PREFIX}own-key`,
+		);
+	});
+
+	it("never seeds an image that itself has no local_key", () => {
+		seedLocalImageKeys([item([image({ image_id: 9003, local_key: null })])]);
+		expect(menuImageUrl(image({ image_id: 9003, local_key: undefined }))).toBeNull();
+	});
+
+	it("stays null for an image_id nothing ever seeded", () => {
+		expect(menuImageUrl(image({ image_id: 9004, local_key: undefined }))).toBeNull();
 	});
 });
 

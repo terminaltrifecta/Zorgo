@@ -1,5 +1,24 @@
-import type { BaseItemImage } from "@zorgo/universal/interfaces";
+import type { BaseItemImage, MenuItem } from "@zorgo/universal/interfaces";
 export type { BaseItemImage };
+
+/**
+ * `local_key` is a prebuild-only, filesystem-side-effecting stamp (see
+ * internal/images.ts) — it never exists on a `base_item_images` row itself, so
+ * any image fetched live (MenuStore's `refreshLocalMenu`, straight from
+ * Supabase) can never carry one, even though prebuild already wrote that exact
+ * item's AVIF ladder to disk. Seeded once from the prebuilt `Menu` passed to
+ * `useHydrateMenu` (see hooks.ts) so `menuImageUrl` can still resolve a live
+ * item's image by `image_id` after the store swaps away from the seed.
+ */
+const localKeysByImageId = new Map<number, string>();
+
+export function seedLocalImageKeys(items: MenuItem[]): void {
+	for (const item of items) {
+		for (const image of item.images ?? []) {
+			if (image.local_key) localKeysByImageId.set(image.image_id, image.local_key);
+		}
+	}
+}
 
 /**
  * The variant widths prebuild emits, for menu item images and site-authored
@@ -33,10 +52,17 @@ export const ITEM_IMAGE_PREFIX = "/images/items/";
  * (an OG/Twitter image tag, previously) is enough to blow through a Supabase
  * egress quota. A site importing this from `@zorgo/next` gets the fix simply
  * by bumping the package and redeploying — no site-side code change needed.
+ *
+ * `image.local_key` is trusted first (always present on the prebuilt import a
+ * server component reads); `localKeysByImageId` covers a live-fetched image of
+ * the same `image_id` that boot's Supabase refresh could never stamp itself.
+ * Still never falls back to the raw bucket object — an image prebuild never
+ * saw (uploaded after the last deploy) stays un-renderable until the next one.
  */
 export function menuImageUrl(image?: BaseItemImage | null): string | null {
-	if (!image?.local_key) return null;
-	return `${ITEM_IMAGE_PREFIX}${image.local_key}`;
+	const localKey = image?.local_key ?? (image ? localKeysByImageId.get(image.image_id) : undefined);
+	if (!localKey) return null;
+	return `${ITEM_IMAGE_PREFIX}${localKey}`;
 }
 
 /**
