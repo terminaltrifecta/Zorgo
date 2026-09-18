@@ -98,3 +98,7 @@ export type {
 } from "../../zorgo/universal/interfaces";
 
 export type { Menu } from "../../zorgo/universal/utils/menuUtils";
+// The Stripe-init store. Exported here only because the components bundle rewrites
+// every "@zorgo/..." import to this entry (tsup.config's zorgoToSelfPlugin), so
+// CheckoutForm's "payment form couldn't load" retry resolves .start() through it.
+export { PaymentStore } from "@zorgo/universal/store";

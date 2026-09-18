@@ -13,21 +13,15 @@ import BackButton from "../../components/BackButton";
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage/PrinterSettingsPage";
-import ReaderSettingsPage from "./_components/ReaderSettingsPage";
-import CashManagementPage from "./_components/CashManagementPage";
 
 import {
     User,
     MapPin,
     Printer,
-    CreditCard,
-    DollarCircle,
-    Bug,
     SettingsProfiles,
 } from "iconoir-react-native";
 import { LocationStore } from "@zorgo/universal/store";
 import { SessionStore } from "@zorgo/native/store";
-import DebugPage from "./_components/DebugPage";
 import PreferencesSettingsPage from "./_components/PreferencesSettingsPage";
 
 type SettingsPageId = string;
@@ -70,40 +64,6 @@ const SETTINGS_PAGES: Array<{
             ),
             component: PrinterSettingsPage,
         },
-        {
-            id: "reader",
-            label: "Card Reader",
-            icon: () => (
-                <CreditCard
-                    color={"white"}
-                    strokeWidth={2}
-                    width={24}
-                    height={24}
-                />
-            ),
-            component: ReaderSettingsPage,
-        },
-        {
-            id: "cash",
-            label: "Reports",
-            icon: () => (
-                <DollarCircle
-                    color={"white"}
-                    strokeWidth={2}
-                    width={24}
-                    height={24}
-                />
-            ),
-            component: CashManagementPage,
-        },
-        {
-            id: "debug",
-            label: "Debug",
-            icon: () => (
-                <Bug color={"white"} strokeWidth={2} width={24} height={24} />
-            ),
-            component: DebugPage,
-        }
         /*
             {
                 id: "revenue",
@@ -150,17 +110,12 @@ export default function Settings() {
             <View className="w-1/4 flex flex-col gap-4 bg-darkerBg border border-b-0 border-faintWhite p-3">
                 {SETTINGS_PAGES.map((page) => {
                     if (
-                        ["preferences", "location", "printer", "reader", "cash"].includes(
-                            page.id,
-                        ) &&
+                        ["preferences", "location", "printer"].includes(page.id) &&
                         status !== "ready"
                     ) {
                         return null;
                     }
-                    if (
-                        ["printer", "reader", "cash"].includes(page.id) &&
-                        !hasSelectedLocation
-                    ) {
+                    if (page.id === "printer" && !hasSelectedLocation) {
                         return null;
                     }
                     return (

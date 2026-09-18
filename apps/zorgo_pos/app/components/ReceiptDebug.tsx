@@ -1,51 +1,50 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Order, ReceiptConfig, ReceiptConfigSchema, ReceiptType, ReceiptStore, testOrder } from "@zorgo";
+import { useEffect, useRef, useState } from "react";
+import { Order, ReceiptConfig } from "@zorgo";
 
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Receipt } from "@zorgo/native/components";
+import { PrinterStore } from "@zorgo/native/store";
+import type { PrintJob } from "@zorgo/universal/interfaces";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-    runOnJS,
-    useAnimatedStyle,
-    useSharedValue,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
-type ReceiptPreview = {
-    type: (typeof ReceiptType.options)[number];
-    style: ReceiptConfig;
-};
+type ReceiptSnapshot = { jobId: string; order: Order; config: ReceiptConfig };
 
+/**
+ * Dev-only floating preview of the last receipt a print button enqueued — the
+ * same order + config PosHiddenPrintSurfaces rasterizes and sends to hardware,
+ * rendered on-screen instead of off at (2000, 2000).
+ *
+ * Reads straight off PrinterStore's job map rather than `currentJobId`: a job
+ * only becomes "current" once the queue matches it to a connected printer
+ * (queue.ts's processNext), so with no printer nearby it sits at `status:
+ * "pending"` forever and `currentJobId` never fires. The job itself — order,
+ * receiptStyle — is already known at enqueue time regardless, so this picks
+ * the newest PrintOrderRequest job in the map instead.
+ */
 export default function ReceiptDebug() {
-    const receipts = ReceiptStore((state) => state.receipts);
-    const receiptPreviews = useMemo(
-        () =>
-            ReceiptType.options.map((type) => ({
-                type,
-                style:
-                    receipts.find((r) => r.type === type)?.config ??
-                    ReceiptConfigSchema.parse({}),
-            })),
-        [receipts],
-    );
-    const [receiptPreviewIndex, setReceiptPreviewIndex] = useState(0);
-    const activeReceiptPreview = receiptPreviews[receiptPreviewIndex];
+    const latestOrderJob = PrinterStore((s) => {
+        let latest: PrintJob | undefined;
+        for (const job of s.jobs.values()) {
+            if (job.data.requestType !== "PrintOrderRequest" || !job.receiptStyle) continue;
+            if (!latest || job.createdAt > latest.createdAt) latest = job;
+        }
+        return latest;
+    });
+    const [snapshot, setSnapshot] = useState<ReceiptSnapshot | null>(null);
+    const seenJobIdRef = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (!latestOrderJob || latestOrderJob.data.requestType !== "PrintOrderRequest" || !latestOrderJob.receiptStyle) return;
+        if (seenJobIdRef.current === latestOrderJob.id) return;
+        seenJobIdRef.current = latestOrderJob.id;
+        setSnapshot({ jobId: latestOrderJob.id, order: latestOrderJob.data.order, config: latestOrderJob.receiptStyle });
+    }, [latestOrderJob]);
+
     const previewX = useSharedValue(500);
     const previewY = useSharedValue(96);
     const dragStartX = useSharedValue(0);
     const dragStartY = useSharedValue(0);
-
-    useEffect(() => {
-        if (receiptPreviewIndex >= receiptPreviews.length) {
-            setReceiptPreviewIndex(0);
-        }
-    }, [receiptPreviewIndex, receiptPreviews.length]);
-
-    const cycleReceiptPreview = useCallback(() => {
-        setReceiptPreviewIndex((index) => {
-            if (receiptPreviews.length === 0) return 0;
-            return (index + 1) % receiptPreviews.length;
-        });
-    }, [receiptPreviews.length]);
 
     const dragReceiptPreview = Gesture.Pan()
         .onBegin(() => {
@@ -59,47 +58,27 @@ export default function ReceiptDebug() {
             previewY.value = dragStartY.value + event.translationY;
         });
 
-    const cycleReceiptPreviewTap = Gesture.Tap()
-        .numberOfTaps(2)
-        .onEnd((_event, success) => {
-            "worklet";
-            if (success) {
-                runOnJS(cycleReceiptPreview)();
-            }
-        });
-
-    const receiptPreviewGesture = Gesture.Simultaneous(
-        dragReceiptPreview,
-        cycleReceiptPreviewTap,
-    );
-
     const receiptPreviewStyle = useAnimatedStyle(() => ({
-        transform: [
-            { translateX: previewX.value },
-            { translateY: previewY.value },
-        ],
+        transform: [{ translateX: previewX.value }, { translateY: previewY.value }],
     }));
+
+    // ponytail: env check last, after every hook — __DEV__ never flips within a
+    // running bundle, so this never changes which hooks run.
+    if (!__DEV__ || !snapshot) return null;
+
     return (
-        <>
-            {activeReceiptPreview && (
-                <GestureDetector gesture={receiptPreviewGesture}>
-                    <Animated.View
-                        className="absolute"
-                        style={[{ zIndex: 1000 }, receiptPreviewStyle]}
-                        collapsable={false}
-                    >
-                        <View className="mb-2 self-start rounded-full bg-black/80 px-3 py-1">
-                            <Text className="text-xs font-semibold uppercase tracking-wide text-white">
-                                {activeReceiptPreview.type} receipt - double tap to switch
-                            </Text>
-                        </View>
-                        <Receipt
-                            order={testOrder as unknown as Order}
-                            config={activeReceiptPreview.style}
-                        />
-                    </Animated.View>
-                </GestureDetector>
-            )})
-        </>
+        <GestureDetector gesture={dragReceiptPreview}>
+            <Animated.View className="absolute" style={[{ zIndex: 1000 }, receiptPreviewStyle]} collapsable={false}>
+                <View className="mb-2 flex-row items-center gap-2 self-start rounded-full bg-black/80 px-3 py-1">
+                    <Text className="text-xs font-semibold uppercase tracking-wide text-white">
+                        DEV — last printed receipt
+                    </Text>
+                    <Pressable onPress={() => setSnapshot(null)} hitSlop={8}>
+                        <Text className="text-xs font-bold text-white">✕</Text>
+                    </Pressable>
+                </View>
+                <Receipt order={snapshot.order} config={snapshot.config} />
+            </Animated.View>
+        </GestureDetector>
     );
 }

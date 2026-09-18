@@ -290,6 +290,11 @@ export async function buildOrderPdfDocument(
 
 	const { customer } = order;
 	const itemized = itemizeOrder(order);
+	// Staff asked for the headcount to be big again — it's the one number the
+	// kitchen sizes everything off, so it gets its own oversized row up top.
+	const guestCount = order.items
+		.filter((i) => i.per_person && i.status !== "removed")
+		.reduce((sum, i) => sum + i.quantity, 0);
 
 	return (
 		<Document>
@@ -300,6 +305,12 @@ export async function buildOrderPdfDocument(
 					<View style={styles.section}>
 						<Text style={styles.sectionTitle}>Event Details</Text>
 						<View style={styles.table}>
+							{guestCount > 0 && (
+								<View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#e0e0e0" }}>
+									<Text style={styles.tableLabelCell}>Guests</Text>
+									<Text style={[styles.tableValueCell, { fontFamily: "Helvetica-Bold", fontSize: 18 }]}>{guestCount}</Text>
+								</View>
+							)}
 							<View style={{ flexDirection: "row" }}>
 								<Text style={styles.tableLabelCell}>Name</Text>
 								<Text style={styles.tableValueCell}>{customer.first_name} {customer.last_name}</Text>

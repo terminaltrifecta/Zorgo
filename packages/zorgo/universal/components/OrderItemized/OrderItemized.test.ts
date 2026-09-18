@@ -122,4 +122,65 @@ describe("OrderItemized", () => {
 		expect(text).toContain("($5.00)");
 		expect(text).not.toContain("-$5.00");
 	});
+
+	it("drops a selection the customer didn't pick (quantity 0) instead of showing it as included", () => {
+		const orderWithUnpicked = {
+			...cateringOrder,
+			items: [
+				{
+					...cateringOrder.items[0],
+					selections: [
+						{
+							rule_id: 1,
+							group_name: "Proteins",
+							selections: [
+								{ type: "component", id: 1, name: "Chicken", quantity: 1, upcharge: 150 },
+								{ type: "component", id: 2, name: "Steak", quantity: 0, upcharge: 300 },
+							],
+						},
+					],
+				},
+			],
+		} as unknown as Order;
+		const text = collectText(OrderItemized({ order: orderWithUnpicked }));
+		expect(text).toContain("Chicken");
+		expect(text).not.toContain("Steak");
+	});
+
+	it("groups selections under a portion section heading with its glyph, for a portioned item", () => {
+		const portionedOrder: Order = {
+			...cateringOrder,
+			items: [
+				{
+					order_item_id: 2,
+					item_id: 20,
+					name: "Half & Half Pizza",
+					quantity: 1,
+					price: 1500,
+					portion_scheme: { geometry: "radial", min_divisions: 1, max_divisions: 2 },
+					selections: [
+						{
+							rule_id: 1,
+							group_name: "Toppings",
+							selections: [
+								{ type: "component", id: 1, name: "Pepperoni", quantity: 1, upcharge: 100, portion: "1/2" },
+							],
+						},
+					],
+				},
+			],
+		} as unknown as Order;
+		const text = collectText(OrderItemized({ order: portionedOrder }));
+		expect(text).toContain("Pepperoni");
+		expect(text.some((t) => t.includes("Section 1 of 2") || t.includes("◐"))).toBe(true);
+	});
+
+	it("renders a translated item name (e.g. Arabic) alongside the English name", () => {
+		const translatedOrder = {
+			...cateringOrder,
+			items: [{ ...cateringOrder.items[0], name_translations: { ar: "جايرو بار" } }],
+		} as unknown as Order;
+		const text = collectText(OrderItemized({ order: translatedOrder }));
+		expect(text).toContain("جايرو بار");
+	});
 });

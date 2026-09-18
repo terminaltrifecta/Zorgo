@@ -8,13 +8,12 @@ import {
 } from "react-native";
 
 import { printKitchenTicket, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
-import { getOrderDueTime, getOrderMethod, getOrderType, getTableDisplay, Order, CartStore, MenuStore, aggergateCharges } from "@zorgo";
+import { getOrderDueTime, getOrderMethod, getOrderType, getTableDisplay, Order, MenuStore, aggergateCharges } from "@zorgo";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useModalStore from "@zorgo/universal/store/ModalStore";
-import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
 import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
 import { format, addMinutes } from "date-fns";
@@ -24,7 +23,6 @@ import {
     SmartphoneDevice,
     Cutlery,
     Clock,
-    EditPencil,
     Undo,
     NavArrowLeft,
     Trash,
@@ -168,8 +166,7 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
 // ── OrderInfoContent ──────────────────────────────────────────────────────────
 
 export function OrderInfoContent({ order }: { order: Order }) {
-    const router = useRouter();
-    const { close, openModal } = useModalStore();
+    const { openModal } = useModalStore();
     const voidOrder = useOrderStore((state) => state.voidOrder);
     const tables = useTableStore((s) => s.tables);
     const tableDisplay = getTableDisplay(order.table_number, tables);
@@ -189,12 +186,6 @@ export function OrderInfoContent({ order }: { order: Order }) {
 
     const [headerRowHeight, setHeaderRowHeight] = useState(0);
     const contentHeight = headerRowHeight > 0 ? Math.round(headerRowHeight * 0.7) : undefined;
-
-    const handleModifyOrder = () => {
-        CartStore.getState().startEdit(order);
-        close();
-        router.push("/menu" as Href);
-    };
 
     const handleOpenRefund = () => {
         openModal({ type: "ORDER_REFUND", props: { order }, displayStyle: "dialog" });
@@ -247,15 +238,6 @@ export function OrderInfoContent({ order }: { order: Order }) {
                     label="Kitchen"
                     height={contentHeight}
                 />
-
-                {!cancelled && (
-                    <OrderDetailHeaderButton
-                        onPress={handleModifyOrder}
-                        icon={<EditPencil width={24} height={24} strokeWidth={2.5} color="white" />}
-                        label="Modify Order"
-                        height={contentHeight}
-                    />
-                )}
 
                 {!cancelled && isActiveOrder && (
                     <OrderDetailHeaderButton

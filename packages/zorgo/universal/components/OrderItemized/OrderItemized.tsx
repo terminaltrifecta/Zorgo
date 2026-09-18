@@ -2,6 +2,7 @@ import React from "react";
 import type { Order, Promotion } from "../../interfaces";
 import { itemizeOrder } from "../../utils/priceUtils";
 import { formatAddOnPrice, formatCateringLineLabel, formatPrice } from "../../utils/receiptUtils";
+import { groupItemPortions } from "../../utils/portionUtils";
 
 export { formatAddOnPrice, formatCateringLineLabel } from "../../utils/receiptUtils";
 
@@ -60,40 +61,101 @@ export interface OrderItemizedProps {
 export function OrderItemized({ order, promotion, tip = 0, itemClasses }: OrderItemizedProps) {
 	const slots = mergeOrderItemizedItemClasses(itemClasses);
 	const itemized = itemizeOrder(order, promotion, tip);
+	// Same filter itemizeOrder applies to build `lines` — keeps this zip 1:1 by index.
+	const activeItems = order.items.filter((item) => item.status !== "removed");
 
 	return (
 		<div className={slots.root}>
-			{itemized.lines.map((line, i) => (
-				<div key={i} className={slots.line}>
-					<div className="flex justify-between items-start gap-2">
-						<div className="min-w-0">
-							<p className={slots.lineName}>{line.name}</p>
-							{line.perPerson ? (
-								<p className={slots.lineSublabel}>{formatCateringLineLabel(line)}</p>
-							) : (
-								line.quantity > 1 && <p className={slots.lineSublabel}>×{line.quantity}</p>
-							)}
+			{itemized.lines.map((line, i) => {
+				const item = activeItems[i];
+				const groups = item ? groupItemPortions(item) : [];
+				const hasGroupDetails = groups.some(
+					(group) =>
+						group.selections.some((rs) => rs.selections.some((s) => s.quantity > 0)) ||
+						group.additions.length > 0 ||
+						group.removals.length > 0,
+				);
+
+				return (
+					<div key={i} className={slots.line}>
+						<div className="flex justify-between items-start gap-2">
+							<div className="min-w-0">
+								<p className={slots.lineName}>{line.name}</p>
+								{line.perPerson ? (
+									<p className={slots.lineSublabel}>{formatCateringLineLabel(line)}</p>
+								) : (
+									line.quantity > 1 && <p className={slots.lineSublabel}>×{line.quantity}</p>
+								)}
+							</div>
+							<span className={slots.linePrice}>{formatPrice(line.lineTotal)}</span>
 						</div>
-						<span className={slots.linePrice}>{formatPrice(line.lineTotal)}</span>
-					</div>
-					{(line.perPerson || line.addOns.length > 0) && (
-						<div className="flex flex-col gap-0.5 mt-1">
-							{line.perPerson && (
-								<div className={slots.addOn}>
-									<span className={slots.addOnName}>Base Price</span>
-									<span className={slots.addOnPrice}>{`${formatPrice(line.basePrice)}/person`}</span>
-								</div>
-							)}
-							{line.addOns.map((addOn, j) => (
-								<div key={j} className={slots.addOn}>
-									<span className={slots.addOnName}>{addOn.name}</span>
-									<span className={slots.addOnPrice}>{formatAddOnPrice(addOn, line.perPerson)}</span>
-								</div>
+
+						{/* Translated name(s), e.g. Arabic for Al Masgoof (PROJ-13) */}
+						{item?.name_translations &&
+							Object.values(item.name_translations).map((translated) => (
+								<p key={translated} dir="rtl" className={slots.lineName}>
+									{translated}
+								</p>
 							))}
-						</div>
-					)}
-				</div>
-			))}
+
+						{(line.perPerson || hasGroupDetails) && (
+							<div className="flex flex-col gap-1 mt-1">
+								{line.perPerson && (
+									<div className={slots.addOn}>
+										<span className={slots.addOnName}>Base Price</span>
+										<span className={slots.addOnPrice}>{`${formatPrice(line.basePrice)}/person`}</span>
+									</div>
+								)}
+								{groups.map((group) => (
+									<div key={group.portion ?? "whole"} className="flex flex-col gap-0.5">
+										{/* A section heading only where sections exist — items with no
+										    scheme render exactly as the old flat add-on list did. */}
+										{!!item?.portion_scheme && (
+											<div className={slots.addOnName}>
+												{group.glyph ? `${group.glyph} ` : ""}
+												{group.label}
+											</div>
+										)}
+										{group.selections.map((ruleSelection) =>
+											ruleSelection.selections
+												.filter((selection) => selection.quantity > 0)
+												.map((selection) => (
+													<div key={selection.id} className={slots.addOn}>
+														<span className={slots.addOnName}>
+															{selection.quantity > 1
+																? `${selection.quantity}x ${selection.name}`
+																: selection.name}
+														</span>
+														<span className={slots.addOnPrice}>
+															{formatAddOnPrice(
+																{ name: selection.name, upcharge: selection.upcharge },
+																line.perPerson,
+															)}
+														</span>
+													</div>
+												)),
+										)}
+										{group.additions.length > 0 && (
+											<div className={slots.addOn}>
+												<span className={slots.addOnName}>
+													{group.additions.map((c) => c.name).join(", ")}
+												</span>
+											</div>
+										)}
+										{group.removals.length > 0 && (
+											<div className={slots.addOn}>
+												<span className={slots.addOnName}>
+													Remove: {group.removals.map((c) => c.name).join(", ")}
+												</span>
+											</div>
+										)}
+									</div>
+								))}
+							</div>
+						)}
+					</div>
+				);
+			})}
 
 			<div className="flex flex-col gap-1 mt-2">
 				{itemized.discount > 0 && (

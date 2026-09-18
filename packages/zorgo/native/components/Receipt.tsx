@@ -293,6 +293,17 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 										)}
 									</View>
 
+									{/* Translated name(s), e.g. Arabic for Al Masgoof (PROJ-13) */}
+									{item.name_translations &&
+										Object.values(item.name_translations).map((translated) => (
+											<Text
+												key={translated}
+												style={{ writingDirection: "rtl" }}
+												className={[sizes.itemName, "font-bold text-black"].join(" ")}>
+												{translated}
+											</Text>
+										))}
+
 									{/* Selections/Modifiers grouped by rule */}
 									{body.show_modifiers &&
 										portionGroups.map((group) => (

@@ -313,12 +313,10 @@ main = ".open-next/worker.js"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat_v2"]
 
-# Bundles the Cloudflare worker as part of \`wrangler deploy\` (and \`wrangler dev\`),
-# so the deploy command stays a plain \`wrangler deploy\`. prebuild (which writes
-# this file + lib/generated) must still run first — on Cloudflare Workers Builds
-# that is the project's Build command; locally it is the npm scripts below.
-[build]
-command = "npx opennextjs-cloudflare build"
+# No [build] hook: \`opennextjs-cloudflare deploy\` populates the prerender cache
+# into .open-next/assets and THEN runs \`wrangler deploy\`, so a build hook here
+# would wipe .open-next after the cache was copied and every SSG page would 404.
+# The npm scripts / Workers Builds "Build command" run the build explicitly.
 
 [assets]
 directory = ".open-next/assets"

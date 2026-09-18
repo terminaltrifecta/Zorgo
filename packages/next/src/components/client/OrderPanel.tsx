@@ -28,8 +28,10 @@ export type OrderPanelItemClasses = Partial<OrderPanelClasses>;
  *  defines, so a site that passes nothing still gets a working, on-brand-colored card. */
 export const ORDER_PANEL_DEFAULT_ITEM_CLASSES: OrderPanelClasses = {
 	root: "overflow-hidden rounded-3xl bg-background-recessed",
-	header:
-		"flex flex-col gap-1 bg-primary px-6 py-6 text-primary-foreground sm:flex-row sm:items-baseline sm:justify-between sm:px-10",
+	// No brand background here — a site's own h1 styling often already colors headings
+	// with `text-primary` (see almasgoof's globals.css), and a bg-primary band behind
+	// that reads as brand-on-brand. Let the card's own background carry this row.
+	header: "flex flex-col gap-1 px-6 py-6 sm:flex-row sm:items-baseline sm:justify-between sm:px-10",
 	headerMeta: "text-sm font-black uppercase tracking-wider",
 	body: "flex flex-col gap-8 px-6 py-8 sm:px-10 sm:py-10",
 	nextStep: "text-foreground/80",

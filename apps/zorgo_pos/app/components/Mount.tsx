@@ -12,6 +12,7 @@ import {
 	PromotionStore,
 } from "@zorgo/universal/store";
 import { PosHiddenPrintSurfaces } from "./mount/PosHiddenPrintSurfaces";
+import ReceiptDebug from "./ReceiptDebug";
 import { usePosFranchiseStores } from "../hooks/usePosFranchiseStores";
 import { usePosIncomingOrderPrinting } from "../hooks/usePosIncomingOrderPrinting";
 import { usePosLocationAccess } from "../hooks/usePosLocationAccess";
@@ -114,6 +115,7 @@ export function Mount() {
 				deviceStatus !== "authenticated" &&
 				pathname !== "/device-status" && <Redirect href="/device-status" />}
 			<PosHiddenPrintSurfaces />
+			<ReceiptDebug />
 		</>
 	);
 }

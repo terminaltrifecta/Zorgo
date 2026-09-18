@@ -65,6 +65,8 @@ describe("buildOrderPdfDocument", () => {
 		expect(text).toContain("Components");
 		expect(text).toContain("Pricing");
 		expect(text).toContain("Chicken");
+		expect(text.indexOf("Guests")).toBeGreaterThan(text.indexOf("Event Details"));
+		expect(text[text.indexOf("Guests") + 1]).toBe("50");
 		expect(text.indexOf("Event Details")).toBeLessThan(text.indexOf("Components"));
 		expect(text.indexOf("Components")).toBeLessThan(text.indexOf("Pricing"));
 	});
