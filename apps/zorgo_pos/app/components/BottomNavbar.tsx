@@ -209,16 +209,18 @@ const MenuPageButtons = () => {
 		workingOrder.type_id ?? ORDER_STORE_CONSTANTS.ORDER_TYPE.DINE_IN;
 	const deliveryAddress = workingOrder.delivery_address;
 
+	// No coordinates or no configured radius means nothing to bias toward — send none
+	// rather than inventing a default the rest of the system doesn't share.
+	const selectedLocation = useLocationStore((state) => state.selectedLocation);
+
 	// Phone-in delivery: the staff member takes the address, so catering-only
 	// franchises still get the tab when the cart is a catering order.
 	const deliveryConfig = MenuStore((state) => state.franchiseDeliveryConfig);
 	const canDeliver = isDeliveryAvailable(deliveryConfig, {
 		isCatering: workingOrder.is_catering ?? false,
+		deliveryPaused: selectedLocation?.delivery_paused,
 	});
 
-	// No coordinates or no configured radius means nothing to bias toward — send none
-	// rather than inventing a default the rest of the system doesn't share.
-	const selectedLocation = useLocationStore((state) => state.selectedLocation);
 	const radiusMiles = deliveryConfig.max_delivery_radius_miles;
 	const placesBias = useMemo(() => {
 		if (selectedLocation?.lat == null || selectedLocation?.lng == null) return null;

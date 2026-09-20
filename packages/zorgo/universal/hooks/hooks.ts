@@ -1025,7 +1025,10 @@ export function useDelivery(options?: { isCatering?: boolean }) {
 	);
 
 	return {
-		available: isDeliveryAvailable(config, { isCatering }),
+		available: isDeliveryAvailable(config, {
+			isCatering,
+			deliveryPaused: selectedLocation?.delivery_paused,
+		}),
 		feeCents: config.delivery_fee_cents,
 		centsPerMile: config.cents_per_mile,
 		maxRadiusMiles,

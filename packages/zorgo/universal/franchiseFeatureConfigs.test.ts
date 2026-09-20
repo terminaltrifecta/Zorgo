@@ -3,12 +3,16 @@ import {
 	CateringBulkDiscountConfig,
 	CateringConfig,
 	ContactConfig,
+	DeliveryConfig,
+	isDeliveryAvailable,
 	ReceiptsConfig,
 	resolveContactSlot,
 	type FranchiseFeatureConfig,
 } from "./franchiseFeatureConfigs";
 
 const config = (raw: unknown): FranchiseFeatureConfig<"contact"> => ContactConfig.parse(raw);
+const deliveryConfig = (raw: unknown): FranchiseFeatureConfig<"delivery"> =>
+	DeliveryConfig.parse(raw);
 
 describe("resolveContactSlot", () => {
 	it("resolves a built-in category even with no config row at all", () => {
@@ -45,6 +49,35 @@ describe("resolveContactSlot", () => {
 	it("respects an explicit disable on a custom slot", () => {
 		const cfg = config({ forms: [{ key: "food_truck", enabled: false, email: "trucks@example.com" }] });
 		expect(resolveContactSlot("food_truck", cfg)).toBeNull();
+	});
+});
+
+describe("isDeliveryAvailable", () => {
+	it("returns false when the franchise doesn't deliver", () => {
+		expect(isDeliveryAvailable(deliveryConfig({ does_deliver: false }))).toBe(false);
+		expect(isDeliveryAvailable(null)).toBe(false);
+	});
+
+	it("returns true when the franchise delivers with no restrictions", () => {
+		expect(isDeliveryAvailable(deliveryConfig({ does_deliver: true }))).toBe(true);
+	});
+
+	it("restricts catering_only delivery to catering orders", () => {
+		const cfg = deliveryConfig({ does_deliver: true, catering_only: true });
+		expect(isDeliveryAvailable(cfg)).toBe(false);
+		expect(isDeliveryAvailable(cfg, { isCatering: false })).toBe(false);
+		expect(isDeliveryAvailable(cfg, { isCatering: true })).toBe(true);
+	});
+
+	it("overrides an otherwise-available franchise when the location has delivery paused", () => {
+		const cfg = deliveryConfig({ does_deliver: true });
+		expect(isDeliveryAvailable(cfg, { deliveryPaused: true })).toBe(false);
+		expect(isDeliveryAvailable(cfg, { isCatering: true, deliveryPaused: true })).toBe(false);
+	});
+
+	it("doesn't let a falsy deliveryPaused mask an unavailable franchise", () => {
+		const cfg = deliveryConfig({ does_deliver: false });
+		expect(isDeliveryAvailable(cfg, { deliveryPaused: false })).toBe(false);
 	});
 });
 

@@ -52,8 +52,9 @@ export const DeliveryConfig = z.object({
  */
 export function isDeliveryAvailable(
   config: FranchiseFeatureConfig<"delivery"> | null | undefined,
-  opts?: { isCatering?: boolean },
+  opts?: { isCatering?: boolean; deliveryPaused?: boolean },
 ): boolean {
+  if (opts?.deliveryPaused) return false;
   if (!config?.does_deliver) return false;
   if (config.catering_only) return opts?.isCatering ?? false;
   return true;
