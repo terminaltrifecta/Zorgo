@@ -1,6 +1,7 @@
-import { LocationStore } from "@zorgo/universal/store";
+import { LocationStore, MenuStore } from "@zorgo/universal/store";
+import { isDeliveryAvailable } from "@zorgo/universal/franchiseFeatureConfigs";
 import React from "react";
-import { View, Text, Pressable } from "react-native";
+import { View, Text, Pressable, Switch } from "react-native";
 import ListSelect from "./ListSelect";
 import { DeviceStore } from "@zorgo/native/store";
 
@@ -11,6 +12,11 @@ const LocationSettingsPage = () => {
     const setSelectedLocation = LocationStore(
         (state) => state.setSelectedLocation,
     );
+    const updateLocation = LocationStore((state) => state.updateLocation);
+    const franchiseDeliveryConfig = MenuStore(
+        (state) => state.franchiseDeliveryConfig,
+    );
+    const canPauseDelivery = isDeliveryAvailable(franchiseDeliveryConfig);
 
     // format data for ListSelect
     const itemNames = locations.map((location) => location.name);
@@ -52,6 +58,44 @@ const LocationSettingsPage = () => {
                 selectedItem={selectedIndex}
                 selectedTerm="Selected"
             />
+            {selectedLocation ? (
+                <View className="w-[500px] border-2 border-faintWhite rounded-xl bg-primaryBg overflow-hidden">
+                    <View className="p-4 gap-1 border-b border-faintWhite">
+                        <View className="flex-row items-center justify-between">
+                            <Text className="text-xl font-semibold text-white">
+                                Temporarily closed
+                            </Text>
+                            <Switch
+                                value={selectedLocation.force_close ?? false}
+                                onValueChange={(v) =>
+                                    void updateLocation({ force_close: v }, selectedLocation)
+                                }
+                            />
+                        </View>
+                        <Text className="text-white opacity-50 text-sm">
+                            Ordering sites show Closed
+                        </Text>
+                    </View>
+                    {canPauseDelivery ? (
+                        <View className="p-4 gap-1">
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-xl font-semibold text-white">
+                                    Pause delivery
+                                </Text>
+                                <Switch
+                                    value={selectedLocation.delivery_paused ?? false}
+                                    onValueChange={(v) =>
+                                        void updateLocation({ delivery_paused: v }, selectedLocation)
+                                    }
+                                />
+                            </View>
+                            <Text className="text-white opacity-50 text-sm">
+                                Delivery hidden at checkout
+                            </Text>
+                        </View>
+                    ) : null}
+                </View>
+            ) : null}
         </View>
     );
 };

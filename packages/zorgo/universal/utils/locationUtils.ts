@@ -164,14 +164,9 @@ export async function updateLocation(
 ) {
 	const supabase = supabaseOverride || defaultSupabase;
 
-	const updated = {
-		...location,
-		...updates,
-	} as Location;
-
 	const { data, error } = await supabase
 		.from("locations")
-		.update(updated)
+		.update(updates)
 		.eq("location_id", location.location_id)
 		.select()
 		.single();
@@ -179,22 +174,6 @@ export async function updateLocation(
 	if (error) throw error;
 	return data;
 
-}
-
-
-export async function setForceClose(
-	locationId: number,
-	forceClose: boolean,
-	supabaseOverride?: SupabaseClient,
-) {
-	const supabase = supabaseOverride || defaultSupabase;
-	const { data, error } = await supabase
-		.from("locations")
-		.update({ force_close: forceClose })
-		.eq("location_id", locationId);
-
-	if (error) throw error;
-	return data;
 }
 
 export async function createLocation(

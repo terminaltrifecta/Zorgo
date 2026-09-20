@@ -334,6 +334,7 @@ export interface ItemizedOrder {
 	discount: number;
 	tax: number;
 	serviceFee: number;
+	deliveryFee: number;
 	tip: number;
 	/** What they were charged: charges.total + tip. */
 	total: number;
@@ -358,7 +359,7 @@ export function itemizeOrder(
 	tip: number = 0,
 ): ItemizedOrder {
 	const settled = getSuccessfulCharges(order.charges);
-	const { subtotal, discount, tax, service_fee, total } = settled.length
+	const { subtotal, discount, tax, service_fee, delivery_fee, total } = settled.length
 		? aggergateCharges(settled)
 		: calculateCharges(order, promotion);
 
@@ -385,6 +386,7 @@ export function itemizeOrder(
 		discount: discount ?? 0,
 		tax,
 		serviceFee: service_fee ?? 0,
+		deliveryFee: delivery_fee ?? 0,
 		tip,
 		total: total + tip,
 	};

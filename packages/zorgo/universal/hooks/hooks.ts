@@ -145,7 +145,7 @@ export function useCart() {
 	const tip = CartStore((state) => state.selectedTip);
 
 	// discount applies before tax and service fee
-	const { subtotal, discount, tax, serviceFee, total } = useCartTotals();
+	const { subtotal, discount, tax, serviceFee, deliveryFee, total } = useCartTotals();
 
 	const itemCount = useMemo(
 		() => workingOrder.items.reduce((sum, item) => sum + item.quantity, 0),
@@ -158,11 +158,14 @@ export function useCart() {
 		isEmpty: itemCount === 0,
 		customer: workingOrder.customer,
 		promoCode: workingOrder.promo_code,
+		orderType: workingOrder.type_id,
+		deliveryAddress: workingOrder.delivery_address,
 		tip,
 		subtotal,
 		discount,
 		tax,
 		serviceFee,
+		deliveryFee,
 		total,
 
 		addItem: store.addItem,

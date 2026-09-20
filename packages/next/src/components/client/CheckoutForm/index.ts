@@ -18,5 +18,6 @@ export { OrderTotals } from "./OrderTotals";
 export { PromoCode } from "./PromoCode";
 export { ContactFields } from "./ContactFields";
 export { ConsentFields } from "./ConsentFields";
+export { DeliveryFields } from "./DeliveryFields";
 export { DetailsStep } from "./DetailsStep";
 export { PaymentStep } from "./PaymentStep";

@@ -217,7 +217,11 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 	const isUnpaid = !isPaid && !isHistorical && !isCancelled;
 
 	return (
-		<Pressable onPress={() => openOrderInfoModal(order)}>
+		<Pressable
+			onPress={() => openOrderInfoModal(order)}
+			style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+			android_ripple={{ color: "rgba(255,255,255,0.1)" }}
+		>
 			<View className="flex-row justify-between items-center ">
 				<View className="flex-1">
 					<View className="flex-row items-center gap-2">

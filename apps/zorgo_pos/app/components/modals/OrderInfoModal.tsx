@@ -166,7 +166,7 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
 // ── OrderInfoContent ──────────────────────────────────────────────────────────
 
 export function OrderInfoContent({ order }: { order: Order }) {
-    const { openModal } = useModalStore();
+    const openModal = useModalStore((s) => s.openModal);
     const voidOrder = useOrderStore((state) => state.voidOrder);
     const tables = useTableStore((s) => s.tables);
     const tableDisplay = getTableDisplay(order.table_number, tables);
@@ -345,7 +345,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
 
 export function RefundContent({ order }: { order: Order }) {
     const refundOrder = useOrderStore((state) => state.refundOrder);
-    const { goBack } = useModalStore();
+    const goBack = useModalStore((s) => s.goBack);
     const maxRefundable = order.total || 0;
 
     const [customAmount, setCustomAmount] = useState("");
@@ -506,7 +506,7 @@ const TIME_STEP_MINUTES = 15;
 
 export function TimeEditContent({ order }: { order: Order }) {
     const rescheduleOrder = useOrderStore((state) => state.rescheduleOrder);
-    const { goBack } = useModalStore();
+    const goBack = useModalStore((s) => s.goBack);
     const deliveryMinutes = MenuStore(
         (s) => s.franchiseDeliveryConfig.delivery_minutes,
     );

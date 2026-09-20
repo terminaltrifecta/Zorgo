@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateCharges, calculateDeliveryFee } from "./priceUtils";
+import { calculateCharges, itemizeOrder, calculateDeliveryFee } from "./priceUtils";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import type { Order } from "../interfaces";
 
@@ -87,5 +87,13 @@ describe("calculateCharges with delivery", () => {
 		const charges = calculateCharges(makeOrder({ type_id: DELIVERY }));
 		expect(charges.delivery_fee).toBe(0);
 		expect(Number.isNaN(charges.total)).toBe(false);
+	});
+
+	it("itemizes the fee as its own line and it lands in the total the cart shows", () => {
+		const itemized = itemizeOrder(makeOrder({ type_id: DELIVERY, delivery_fee: 399 }));
+		expect(itemized.deliveryFee).toBe(399);
+		expect(itemized.total).toBe(
+			itemized.subtotal - itemized.discount + itemized.tax + itemized.serviceFee + 399,
+		);
 	});
 });

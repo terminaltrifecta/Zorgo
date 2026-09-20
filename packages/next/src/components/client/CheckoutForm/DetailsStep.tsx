@@ -13,6 +13,7 @@ import { cn } from "../ItemForm/classes";
 import { CheckoutSteps } from "./CheckoutSteps";
 import { ConsentFields } from "./ConsentFields";
 import { ContactFields } from "./ContactFields";
+import { DeliveryFields } from "./DeliveryFields";
 import { OrderLines } from "./OrderLine";
 import { OrderTotals } from "./OrderTotals";
 import { PromoCode } from "./PromoCode";
@@ -87,6 +88,8 @@ export function DetailsStep({
 			<PromoCode slots={slots} />
 
 			<DynamicFormShell onSubmit={handleSubmit} className={slots.form}>
+				<DeliveryFields slots={slots} />
+
 				{schedulesPickup && (
 					<>
 						<h2 className={slots.sectionTitle}>Pickup time</h2>

@@ -14,7 +14,13 @@ const LocationFieldSchema = TextFieldSchema.extend({
     placeholder: z.string().default("Search for a venue or enter an address…"),
 })
 
-export default function LocationField(raw: Partial<z.infer<typeof LocationFieldSchema>>) {
+export default function LocationField({
+    onCoordsResolved,
+    ...raw
+}: Partial<z.infer<typeof LocationFieldSchema>> & {
+    /** Coordinates of a picked Places suggestion (null when Google had none), with the text that was set. */
+    onCoordsResolved?: (coords: { lat: number; lng: number } | null, value: string) => void
+}) {
 
     const locationInputRef = useRef<HTMLInputElement>(null)
     const isApplyingAutocompleteRef = useRef(false)
@@ -36,6 +42,7 @@ export default function LocationField(raw: Partial<z.infer<typeof LocationFieldS
             setValue(sanitizeLocation(location))
             clearError()
         },
+        onCoordsResolved,
     })
 
     return (

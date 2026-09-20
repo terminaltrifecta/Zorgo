@@ -4,13 +4,13 @@ import { useCart } from "@zorgo/universal/hooks/hooks";
 import { cn, money } from "../ItemForm/classes";
 import { CHECKOUT_FORM_SLOTS, type CheckoutFormSlots } from "./classes";
 
-/** Subtotal, discount, tax, service fee, total. */
+/** Subtotal, discount, tax, service fee, delivery fee, total. */
 export function OrderTotals({
 	slots = CHECKOUT_FORM_SLOTS,
 }: {
 	slots?: CheckoutFormSlots;
 }) {
-	const { subtotal, discount, tax, serviceFee, total } = useCart();
+	const { subtotal, discount, tax, serviceFee, deliveryFee, total } = useCart();
 
 	return (
 		<div className={cn(slots.totals, slots.surface)}>
@@ -32,6 +32,12 @@ export function OrderTotals({
 				<div className={slots.totalsRow}>
 					<span>Service fee</span>
 					<span>{money(serviceFee)}</span>
+				</div>
+			)}
+			{deliveryFee > 0 && (
+				<div className={slots.totalsRow}>
+					<span>Delivery fee</span>
+					<span>{money(deliveryFee)}</span>
 				</div>
 			)}
 			<div className={slots.totalsDivider} />

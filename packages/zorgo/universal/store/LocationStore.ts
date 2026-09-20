@@ -13,12 +13,16 @@ import {
 	deleteLocation,
 	getLocationDataByFranchiseId,
 	getLocationDataByUserId,
-	setForceClose,
 	updateLocation,
 	updateFranchise,
 } from "../utils/locationUtils";
 import { decodeJwtPayload } from "../utils/authUtils";
 import { getStorage, isWebBrowser } from "../utils/misc";
+import { apiFetch } from "../utils/api";
+
+// Runtime switches a device token may flip via the backend PATCH route.
+// Anything else (name, hours, address) still writes to Supabase directly.
+const BACKEND_LOCATION_KEYS = new Set<keyof Location>(["force_close", "delivery_paused"]);
 
 export type NavScope = "account" | "franchise" | "location";
 
@@ -56,9 +60,6 @@ interface LocationState {
 	enterLocation: (location: Location) => void;
 	exitToFranchise: () => void;
 	exitToAccount: () => void;
-
-	// ztech stuff
-	setForceClose: (value: boolean, locationId: number) => Promise<void>;
 
 	updateLocation: (
 		updates: Partial<Location>,
@@ -168,20 +169,6 @@ export const useLocationStore = create<LocationState>()(
 					return get().locations;
 				},
 
-				// requires locationId
-				setForceClose: async (value: boolean, locationId: number) => {
-					await setForceClose(locationId, value);
-					set((state) => ({
-						locations: state.locations.map((l) =>
-							l.location_id === locationId ? { ...l, force_close: value } : l,
-						),
-						selectedLocation:
-							state.selectedLocation?.location_id === locationId
-								? { ...state.selectedLocation, force_close: value }
-								: state.selectedLocation,
-					}));
-				},
-
 				// setter
 				setSelectedLocation: (location: Location) => {
 					set({ selectedLocation: location });
@@ -232,16 +219,38 @@ export const useLocationStore = create<LocationState>()(
 					set({ navScope: "account" });
 				},
 
-				// Update a location's details
+				// Update a location's details. Runtime-switch-only updates (force_close,
+				// delivery_paused) route through the backend; anything else keeps writing
+				// directly to Supabase.
+				// ponytail: dual path until zorgo_site location edits move to the backend
 				updateLocation: async (
 					updates: Partial<Location>,
 					location: Location,
 				) => {
-					await updateLocation(updates, location);
+					const keys = Object.keys(updates) as (keyof Location)[];
+					const viaBackend = keys.length > 0 && keys.every((k) => BACKEND_LOCATION_KEYS.has(k));
+
+					if (viaBackend) {
+						const response = await apiFetch(`/locations/${location.location_id}`, {
+							method: "PATCH",
+							body: JSON.stringify(updates),
+						});
+						const data = await response.json();
+						if (!response.ok) {
+							throw new Error(data.error || `Server error: ${response.status}`);
+						}
+					} else {
+						await updateLocation(updates, location);
+					}
+
 					set((state) => ({
 						locations: state.locations.map((l) =>
 							l.location_id === location.location_id ? { ...l, ...updates } : l,
 						),
+						selectedLocation:
+							state.selectedLocation?.location_id === location.location_id
+								? { ...state.selectedLocation, ...updates }
+								: state.selectedLocation,
 					}));
 				},
 
