@@ -11,6 +11,7 @@
     "emit:notification": "tsx scripts/emit-order-notification.mjs",
     "emit:agent-test": "tsx scripts/emit-agent-test.mjs",
     "invite:manager": "tsx scripts/invite-manager.mjs",
+    "retry:sync": "tsx scripts/retry-sync.mjs",
     "build": "tsup",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

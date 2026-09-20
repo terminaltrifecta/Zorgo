@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
+import { authorize } from "@zorgo/universal";
 import { generateToken, consumeToken } from "@zorgo/backend/tokenUtils";
 import { encryptSecret } from "@zorgo/backend/integrations/crypto";
 import { buildAuthorizeUrl, exchangeCode, listLocations } from "@zorgo/backend/integrations/square/oauth";
 import { activeAccessToken } from "@zorgo/backend/integrations/connection";
+import { mirrorOrder } from "@zorgo/backend/integrations/outbound";
 import { verify, parse } from "@zorgo/backend/integrations/square/webhook";
 import { supabase, redis } from "../../lib/clients";
 import { resolveOrderId, completeOrder, cancelOrder } from "./inbound";
@@ -101,6 +103,20 @@ integrations.get(
 		const { franchiseId } = c.req.valid("query");
 		const state = await generateToken(redis, OAUTH_PURPOSE, { franchiseId }, STATE_TTL_SECONDS);
 		return c.json({ url: buildAuthorizeUrl(state) });
+	},
+);
+
+// Replays a failed/stuck outbound sync — same enqueue path as the order.paid
+// event, so it's a no-op if the order already synced. Provider-agnostic like
+// mirrorOrder itself; portal-only since this is an internal ops action.
+integrations.post(
+	"/retry",
+	zValidator("json", z.object({ orderId: z.coerce.number().int() })),
+	async (c) => {
+		if (!authorize(c.get("auth"), { portal: true })) return c.json({ error: "Forbidden" }, 403);
+		const { orderId } = c.req.valid("json");
+		await mirrorOrder(orderId);
+		return c.json({ ok: true });
 	},
 );
 
