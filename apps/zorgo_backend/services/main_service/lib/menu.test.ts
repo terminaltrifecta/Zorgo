@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Menu } from "@zorgo/universal";
 import { Platforms } from "@zorgo/universal/interfaces";
-import { fetchMenu, sortByPopularity } from "./menu";
+import { fetchMenu, sortByPopularity, sortOptionsByPopularity } from "./menu";
 
 const exclusions = { categoryIds: [254], baseItemIds: [509], itemIds: [] as number[] };
 
@@ -33,7 +33,11 @@ vi.mock("./cache", () => ({
 		return fn();
 	},
 }));
-vi.mock("@zorgo/universal/utils/menuUtils", () => ({ getMenu, getMenuExclusions }));
+vi.mock("@zorgo/universal/utils/menuUtils", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	getMenu,
+	getMenuExclusions,
+}));
 
 describe("fetchMenu", () => {
 	beforeEach(() => {
@@ -102,5 +106,68 @@ describe("sortByPopularity", () => {
 
 		expect(sorted.categories.map((c) => c.category_id)).toEqual([1, 2]);
 		expect(sorted.items.map((i) => i.base_item_id)).toEqual([10, 20, 21]);
+	});
+});
+
+describe("sortOptionsByPopularity", () => {
+	// buildMenu (in @zorgo/next) doesn't deep-clone: category.rules, item.rules
+	// and variant.rules hold the *same* Rule object references as menu.rules,
+	// just filtered into more places — a customization picker reads a rule off
+	// an item or variant, never off menu.rules directly. So the fixture mirrors
+	// that shape: one shared rule object planted in all four locations.
+	const rule = {
+		rule_id: 1,
+		group_name: "Protein",
+		components: [
+			{ component_id: 1, name: "Falafel", sort_index: 0 },
+			{ component_id: 2, name: "Grilled Chicken Breast", sort_index: 1 },
+			{ component_id: 3, name: "Steak", sort_index: 2 },
+		],
+		items: [{ item_id: 9, name: "Extra Side", sort_index: 3 }],
+	};
+	const menu = {
+		rules: [rule],
+		categories: [{ category_id: 1, rules: [rule] }],
+		items: [
+			{
+				base_item_id: 1,
+				rules: [rule],
+				variants: [{ item_id: 100, rules: [rule] }],
+			},
+		],
+	} as unknown as Menu;
+
+	// Raw array order, unsorted — catering-menu.ts's buildRuleOptions reads the
+	// components/items arrays directly and never looks at sort_index, so the
+	// arrays themselves (not just the field) have to end up in rank order.
+	const componentOrder = (m: Menu) => (m.rules[0]!.components ?? []).map((o) => o.name);
+	const itemOrder = (m: Menu) => (m.rules[0]!.items ?? []).map((o) => o.name);
+
+	it("puts the most-picked options first, in the arrays themselves and in sort_index", () => {
+		const sorted = sortOptionsByPopularity(
+			menu,
+			new Map([
+				["component:2", 40],
+				["item:9", 5],
+				["component:3", 1],
+			]),
+		);
+		expect(componentOrder(sorted)).toEqual(["Grilled Chicken Breast", "Steak", "Falafel"]);
+		expect(itemOrder(sorted)).toEqual(["Extra Side"]);
+		expect(sorted.rules[0]!.components!.map((c) => c.sort_index)).toEqual([0, 2, 3]);
+
+		// category.rules, item.rules and variant.rules must show the identical
+		// reordered rule, not the stale pre-sort object buildMenu filtered in.
+		const nameOrder = (r: { components?: { name: string }[]; items?: { name: string }[] }) =>
+			[...(r.components ?? []), ...(r.items ?? [])].map((o) => o.name);
+		expect(nameOrder(sorted.categories[0]!.rules![0]!)).toEqual(nameOrder(sorted.rules[0]!));
+		expect(nameOrder(sorted.items[0]!.rules![0]!)).toEqual(nameOrder(sorted.rules[0]!));
+		expect(nameOrder(sorted.items[0]!.variants[0]!.rules![0]!)).toEqual(nameOrder(sorted.rules[0]!));
+	});
+
+	it("keeps curated order when nothing has been picked", () => {
+		const sorted = sortOptionsByPopularity(menu, new Map());
+		expect(componentOrder(sorted)).toEqual(["Falafel", "Grilled Chicken Breast", "Steak"]);
+		expect(itemOrder(sorted)).toEqual(["Extra Side"]);
 	});
 });
