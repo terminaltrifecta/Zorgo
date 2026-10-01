@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
 	distanceInMiles,
+	formatDueTime,
 	getOrderDueTime,
 	getOrderType,
 	isWithinDeliveryRadius,
 } from "./orderUtils";
-import { isDeliveryAvailable } from "../franchiseFeatureConfigs";
+import { isDeliveryAvailable, isDeliveryConfigured } from "../franchiseFeatureConfigs";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 
 const { DINE_IN, TAKEOUT, DELIVERY } = ORDER_STORE_CONSTANTS.ORDER_TYPE;
@@ -69,6 +70,32 @@ describe("isDeliveryAvailable", () => {
 		expect(isDeliveryAvailable(config, { isCatering: false })).toBe(false);
 		expect(isDeliveryAvailable(config)).toBe(false);
 	});
+
+	it("is false while the location has delivery paused, catering or not", () => {
+		const paused = { delivery_paused: true };
+		expect(isDeliveryAvailable({ does_deliver: true }, { location: paused })).toBe(false);
+		expect(
+			isDeliveryAvailable(
+				{ does_deliver: true, catering_only: true },
+				{ isCatering: true, location: paused },
+			),
+		).toBe(false);
+	});
+
+	it("is unaffected by an unpaused or missing location", () => {
+		const config = { does_deliver: true };
+		expect(isDeliveryAvailable(config, { location: { delivery_paused: false } })).toBe(true);
+		expect(isDeliveryAvailable(config, { location: null })).toBe(true);
+	});
+});
+
+describe("isDeliveryConfigured", () => {
+	it("follows does_deliver alone, so a paused location still shows its delivery control", () => {
+		expect(isDeliveryConfigured(null)).toBe(false);
+		expect(isDeliveryConfigured({ does_deliver: false })).toBe(false);
+		expect(isDeliveryConfigured({ does_deliver: true })).toBe(true);
+		expect(isDeliveryConfigured({ does_deliver: true, catering_only: true })).toBe(true);
+	});
 });
 
 describe("getOrderDueTime", () => {
@@ -112,5 +139,22 @@ describe("getOrderDueTime", () => {
 			time_requested: "not a date",
 		});
 		expect(due.toISOString()).toBe("2026-08-13T12:45:00.000Z");
+	});
+});
+
+describe("formatDueTime", () => {
+	const now = new Date(2026, 9, 1, 12, 0);
+
+	it("shows only the time for a due time on the same day", () => {
+		expect(formatDueTime(new Date(2026, 9, 1, 16, 30), now)).toBe("4:30 PM");
+	});
+
+	it("adds the day for a due time on another day, either direction", () => {
+		expect(formatDueTime(new Date(2026, 9, 2, 11, 15), now)).toBe("Fri 10/2 11:15 AM");
+		expect(formatDueTime(new Date(2026, 8, 30, 23, 45), now)).toBe("Wed 9/30 11:45 PM");
+	});
+
+	it("treats just past midnight as the next day", () => {
+		expect(formatDueTime(new Date(2026, 9, 2, 0, 5), now)).toBe("Fri 10/2 12:05 AM");
 	});
 });

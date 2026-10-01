@@ -69,6 +69,20 @@ export function fetchLocation(locationId: number): Promise<{
 	});
 }
 
+/**
+ * The location row as it is right now. Deliberately uncached: staff flip
+ * force_close / delivery_paused mid-service and the next order has to see it.
+ */
+export async function fetchLiveLocation(locationId: number): Promise<Location | null> {
+	const { data, error } = await supabase
+		.from("locations")
+		.select("*")
+		.eq("location_id", locationId)
+		.maybeSingle();
+	if (error) throw error;
+	return data as Location | null;
+}
+
 // No locations.block_id column — resolved via latLngToCell here instead.
 export function fetchAllLocationBlocks() {
 	return cached("locations:blocks", LOCATION_TTL, async () => {

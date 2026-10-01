@@ -18,7 +18,7 @@ import {
 } from "../interfaces";
 import type { Table } from "../schemas";
 import { supabase as defaultSupabase } from "./supabase";
-import { addMinutes, isValid, parseISO } from 'date-fns';
+import { addMinutes, format, isSameDay, isValid, parseISO } from 'date-fns';
 import { ORDER_STORE_CONSTANTS } from '../constants';
 import { apiFetch } from './api';
 import { portionWeight } from './portionUtils';
@@ -400,6 +400,11 @@ export function getOrderDueTime(
 			? (deliveryMinutes ?? ORDER_STORE_CONSTANTS.DELIVERY_PREP_MINUTES)
 			: ORDER_STORE_CONSTANTS.DEFAULT_PREP_MINUTES,
 	);
+}
+
+/** "4:30 PM" for a time on `now`'s day, "Thu 10/2 4:30 PM" otherwise — a scheduled order must never read as today's. */
+export function formatDueTime(due: Date, now: Date = new Date()): string {
+	return format(due, isSameDay(due, now) ? "h:mm a" : "EEE M/d h:mm a");
 }
 
 const EARTH_RADIUS_MILES = 3958.8;

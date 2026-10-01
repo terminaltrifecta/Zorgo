@@ -49,12 +49,28 @@ Some franchises deliver only for catering. Modelling that as a second boolean
 narrowing the first keeps one concept ("do we deliver?") with a qualifier, rather
 than splitting delivery into two features that drift apart.
 
+### Pausing delivery at a location
+
+`does_deliver` answers "does this franchise deliver at all." Staff also need a
+same-day "not right now" (drivers are out, kitchen is slammed) that doesn't throw away
+the franchise's configuration. That is `locations.delivery_paused`, flipped from the
+POS under **Settings → Store Status**, right next to force close.
+
+| Switch | Lives on | Who flips it | Means |
+|---|---|---|---|
+| `does_deliver` | `franchise_feature_config` (delivery) | dashboard | the franchise offers delivery |
+| `delivery_paused` | `locations` | POS, any time | this location isn't taking delivery right now |
+| `force_close` | `locations` | POS, any time | this location isn't taking customer orders at all |
+
+The POS shows the delivery switch only when `isDeliveryConfigured(config)` — a
+franchise that doesn't deliver never sees a control that does nothing.
+
 ### How to use it
 
-**Never read `does_deliver` directly.** Call the predicate:
+**Never read `does_deliver` or `delivery_paused` directly.** Call the predicate:
 
 ```ts
-isDeliveryAvailable(config, { isCatering })  // → boolean
+isDeliveryAvailable(config, { isCatering, location })  // → boolean
 ```
 
 This is the single place the rule lives. Reading the raw fields at a call site is how
@@ -92,14 +108,20 @@ This is the hook UI code should use. It returns a **decision**, not raw config:
 
 ```ts
 const {
-  available,        // isDeliveryAvailable already applied
+  available,        // isDeliveryAvailable already applied, including the location's pause
+  configured,       // the franchise delivers at all (true even while paused)
+  paused,           // this location has delivery paused
   feeCents,
   maxRadiusMiles,
   centsPerMile,
+  searchBias,       // { lat, lng, radiusMiles } for address search, or null
   checkAddress,     // (coords) => { inRange, miles }
   setDeliveryAddress,
 } = useDelivery({ isCatering });
 ```
+
+The POS uses this hook too (`BottomNavbar`), so the delivery tab and the address
+search bias come from the same place as the website's.
 
 A component renders the delivery option when `available` is true and never learns
 what `catering_only` is or where the radius is stored. That containment is the point
@@ -145,8 +167,11 @@ Web does **not** use the `/places` backend route — it talks to Google directly
 ### POS — backend-proxied
 
 `apps/zorgo_pos/app/components/modals/DeliveryAddressModal.tsx`
-→ `packages/zorgo/universal/lib/maps/googlePlaces.ts`
+→ `fetchPlaceSuggestions` / `fetchPlaceDetails` in `packages/zorgo/universal/lib/maps/googlePlaces.ts`
 → `apps/zorgo_backend/services/main_service/src/routes/places.ts`
+
+The client functions never throw: suggestions resolve to `[]` and details to `null`
+on any failure, so a Places outage degrades to typing the address out.
 
 React Native cannot load the Maps JS script, so the POS proxies through the backend,
 which keeps the API key server-side. Two endpoints:
@@ -257,13 +282,16 @@ regardless of how the franchise styled its receipts.
    `supabase/migrations/add_delivery_fee.sql`, `add_delivery_coordinates.sql`.
    Additive nullable columns; safe in any order, before or after the code ships.
 
-2. **Set `GOOGLE_MAPS_API_KEY` in `main_service`.** It is currently **absent** from
-   `apps/zorgo_backend/services/main_service/.env`. Without it, `/places` returns 500
-   and POS autocomplete silently falls back to plain typing. The pre-existing
-   `/distance-matrix` route needs the same key and has the same problem today.
-   The key needs Places API (New) enabled, not just the legacy Places API.
+2. **Set `GOOGLE_PLACES_API_KEY` in `main_service`.** Without it, `/places` returns
+   500 and POS autocomplete silently falls back to plain typing. (The pre-existing
+   `/distance-matrix` route reads a different variable, `GOOGLE_MAPS_API_KEY`.) The
+   key needs Places API (New) enabled, not just the legacy Places API.
 
-3. **Enable delivery for a test franchise.** In the dashboard, go to
+3. **Apply `supabase/migrations/20261001120000_locations_delivery_paused.sql`** before
+   using the POS delivery pause. Until it runs, the pause switch errors on save;
+   force close is unaffected.
+
+4. **Enable delivery for a test franchise.** In the dashboard, go to
    **Catering → Settings → "Catering delivery"** (`zorgo_site/app/(dashboard)/catering/settings`).
    Flip **Offer delivery** — that toggle saves immediately on its own. The other
    fields (delivery fee, max radius, quoted delivery time, per-mile surcharge) are
@@ -281,12 +309,12 @@ regardless of how the franchise styled its receipts.
 
    `catering_only` has no UI control yet — set it in SQL if you need it.
 
-4. **Confirm the test location has `lat`/`lng`.** Range validation no-ops without
+5. **Confirm the test location has `lat`/`lng`.** Range validation no-ops without
    them.
 
-5. **Wire the web side** — pass `onCoordinatesChange` into `setDeliveryAddress` per §4.
+6. **Wire the web side** — pass `onCoordinatesChange` into `setDeliveryAddress` per §4.
 
-6. **Move the delivery settings UI out of catering.** Marked with `ponytail:` comments
+7. **Move the delivery settings UI out of catering.** Marked with `ponytail:` comments
    in `DeliveryConfigSection.tsx` and `CateringSettingsStore.ts`. There is also no UI
    control for `catering_only` yet — it can only be set directly in the table.
 
@@ -305,6 +333,10 @@ Delivery-specific suites:
 - `packages/zorgo/universal/utils/delivery.test.ts` — labels, distance, radius, availability, due times
 - `packages/zorgo/universal/utils/deliveryFee.test.ts` — fee gating, totals, history stability
 - `packages/zorgo/universal/store/cartDelivery.test.ts` — address/coordinate invariants
+- `packages/zorgo/universal/utils/locationOrderingAvailability.test.ts` — force close / pause intake decision
+- `packages/zorgo/universal/lib/maps/googlePlaces.test.ts` — POS Places client degrades instead of throwing
+- `apps/zorgo_backend/services/main_service/src/routes/create-order.test.ts` — server enforces the switches
+- `apps/zorgo_backend/services/main_service/src/routes/locations.test.ts` — who may flip them
 
 Two failures in `packages/zorgo/backend/messaging/services/targeting.test.ts` are
 **pre-existing** and unrelated.
@@ -328,6 +360,10 @@ Two failures in `packages/zorgo/backend/messaging/services/targeting.test.ts` ar
    order creation is rejected server-side.
 9. **Type preservation** — create a delivery order, edit it, save. It must still be
    type 3. (This used to silently become Dine In.)
+10. **Pause** — Settings → Store Status → turn Delivery off. The status bar shows
+   "Delivery paused", the Delivery tab leaves the bottom bar, and a website delivery
+   checkout is refused. Pickup still goes through. A franchise with
+   `does_deliver: false` shows no Delivery switch at all.
 
 ---
 

@@ -6,6 +6,7 @@ import { format, isValid } from "date-fns";
 import { ChargeSchema, type ReceiptConfig } from "../../universal/schemas";
 import type { OrderConfig } from "../../universal/schemas";
 import {
+	formatDueTime,
 	getOrderDueTime,
 	getOrderMethod,
 	getTableDisplay,
@@ -219,7 +220,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 								className={[sizes.headerText, alignment, "text-gray-600"].join(
 									" ",
 								)}>
-								Due {format(dueAt, "h:mm a")}
+								Due {formatDueTime(dueAt, new Date(order.time_placed))}
 							</Text>
 						</View>
 					)}

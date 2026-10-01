@@ -19,19 +19,29 @@ import {
     MapPin,
     Printer,
     SettingsProfiles,
+    Shop,
 } from "iconoir-react-native";
 import { LocationStore } from "@zorgo/universal/store";
 import { SessionStore } from "@zorgo/native/store";
 import PreferencesSettingsPage from "./_components/PreferencesSettingsPage";
+import StoreStatusSettingsPage from "./_components/StoreStatusSettingsPage";
 
 type SettingsPageId = string;
 
-const SETTINGS_PAGES: Array<{
+const SETTINGS_PAGES: {
     id: SettingsPageId;
     label: string;
     icon: () => React.ReactElement;
     component: React.FC;
-}> = [
+}[] = [
+        {
+            id: "status",
+            label: "Store Status",
+            icon: () => (
+                <Shop color={"white"} strokeWidth={2} width={24} height={24} />
+            ),
+            component: StoreStatusSettingsPage,
+        },
         {
             id: "preferences",
             label: "Preferences",
@@ -91,7 +101,9 @@ export default function Settings() {
     // Validate page param
     const initialPage = SETTINGS_PAGES.some((p) => p.id === page)
         ? (page as SettingsPageId)
-        : "preferences";
+        : hasSelectedLocation
+            ? "status"
+            : "preferences";
 
     const [selectedId, setSelectedId] = useState<SettingsPageId>(initialPage);
 
@@ -110,12 +122,12 @@ export default function Settings() {
             <View className="w-1/4 flex flex-col gap-4 bg-darkerBg border border-b-0 border-faintWhite p-3">
                 {SETTINGS_PAGES.map((page) => {
                     if (
-                        ["preferences", "location", "printer"].includes(page.id) &&
+                        ["status", "preferences", "location", "printer"].includes(page.id) &&
                         status !== "ready"
                     ) {
                         return null;
                     }
-                    if (page.id === "printer" && !hasSelectedLocation) {
+                    if (["status", "printer"].includes(page.id) && !hasSelectedLocation) {
                         return null;
                     }
                     return (

@@ -7,6 +7,7 @@ import PaymentStore from "./PaymentStore";
 import { CartStore, LocationStore } from "./";
 import { apiFetch } from "../utils/api";
 import { loadStripe } from "@stripe/stripe-js";
+import { ORDER_STORE_CONSTANTS } from "../constants";
 
 const location = { location_id: 1 } as never;
 
@@ -144,6 +145,33 @@ describe("beginCheckout", () => {
 		);
 		expect(PaymentStore.getState().isLoading).toBe(false);
 		expect(vi.mocked(apiFetch)).not.toHaveBeenCalled();
+	});
+
+	it("blocks a delivery checkout while the location has delivery paused", async () => {
+		LocationStore.setState({
+			selectedLocation: { ...location, delivery_paused: true, name: "Test Shop" },
+		} as never);
+		CartStore.setState({
+			workingOrder: { items: [{ item_id: 1 }], type_id: ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY },
+		} as never);
+
+		await expect(PaymentStore.getState().beginCheckout()).rejects.toThrow(
+			"isn't taking delivery orders",
+		);
+		expect(vi.mocked(apiFetch)).not.toHaveBeenCalled();
+	});
+
+	it("lets a pickup checkout through while delivery is paused", async () => {
+		LocationStore.setState({
+			selectedLocation: { ...location, delivery_paused: true, name: "Test Shop" },
+		} as never);
+		CartStore.setState({
+			workingOrder: { items: [{ item_id: 1 }], type_id: ORDER_STORE_CONSTANTS.ORDER_TYPE.TAKEOUT },
+		} as never);
+		arm("cs_pickup");
+
+		await PaymentStore.getState().beginCheckout();
+		expect(PaymentStore.getState().clientSecret).toBe("cs_pickup");
 	});
 });
 

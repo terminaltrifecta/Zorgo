@@ -89,19 +89,26 @@ All rendered by `ModalMounter` as full-screen overlays pushed onto the `ModalSto
 
 ---
 
-### `app/settings/` — Settings screen
+### `app/(tabs)/settings/` — Settings screen
 
 | File | Purpose |
 |---|---|
-| `settings/index.tsx` | **Settings screen.** Left sidebar with icon nav buttons (Account, Location, Printers, Card Reader, Cash Management). Right panel renders the active settings page. Accepts a `?page=` URL param to deep-link to a specific section. |
-| `settings/_components/AccountSettingsPage.tsx` | Shows signed-in user email with Sign Out button, or Sign In with Google button when logged out. Uses `useSignIn`/`useSignOut`/`useGetUser` from `SessionStore`. |
+| `settings/index.tsx` | **Settings screen.** Left sidebar of pages (Store Status, Preferences, Account, Location, Printers); right panel renders the active one. Store Status is the default once a location is selected. Accepts `?page=<id>` to deep-link. |
+| `settings/_components/StoreStatusSettingsPage.tsx` | **Store Status.** Force close (confirmed before closing) and the delivery pause for the selected location, via `useStoreStatus`. The delivery switch only renders for franchises that deliver at all. |
+| `settings/_components/PreferencesSettingsPage.tsx` | Per-device preferences: where to land after placing an order, require a table for dine-in. |
+| `settings/_components/SwitchRow.tsx` | Label + description + `Switch` row (spinner while saving). Used by Store Status and Preferences. |
+| `settings/_components/AccountSettingsPage.tsx` | Device/session account state. |
 | `settings/_components/LocationSettingsPage.tsx` | Lists available locations from `LocationStore` in a `ListSelect`. Tapping a location calls `setSelectedLocation`. |
-| `settings/_components/PrinterSettingsPage.tsx` | Lists discovered Star printers; tapping one selects/deselects it. Has a Rescan button, a DPI text input, a receipt-width preset selector, and a Receipt Preview button. |
-| `settings/_components/ReaderSettingsPage.tsx` | Stripe Terminal reader management. Shows connection status (green/red dot), a Discover Readers button, and a list of found readers. Selected (connected) reader shows battery %, serial number, firmware update progress, Reboot and Disconnect buttons. |
-| `settings/_components/CashManagementPage.tsx` | **Stub / empty.** Placeholder for future cash management features. |
-| `settings/_components/RevenueReportPage.tsx` | Static revenue report UI (all hardcoded to `$0.00`). Currently commented out of the settings sidebar. |
-| `settings/_components/ListSelect.tsx` | Reusable bordered list with highlighted selected item. Used in Location, Printer, and Receipt Width settings. |
-| `settings/_components/ReceiptWidthPicker.tsx` | (File exists; likely an earlier version of the width picker now inlined in `PrinterSettingsPage`.) |
+| `settings/_components/PrinterSettingsPage/` | Printer discovery and per-printer config. |
+| `settings/_components/ListSelect.tsx` | Reusable bordered list with highlighted selected item. |
+| `settings/_components/ReaderSettingsPage.tsx`, `CashManagementPage.tsx`, `RevenueReportPage.tsx`, `DebugPage.tsx` | Not in the sidebar. |
+
+### `app/hooks/` — POS hooks (selected)
+
+| File | Purpose |
+|---|---|
+| `useStoreStatus.ts` | Selected location's force close / delivery pause, plus setters that write through `LocationStore.setLocationStatus` (→ `PATCH /locations/:id/status`). Also drives the status bar's "Store closed" / "Delivery paused" pill. |
+| `usePosLocationAccess.ts` | Loads the device's location and re-reads it every 60s so a switch flipped on another register shows up here. |
 
 ---
 
@@ -113,10 +120,11 @@ All rendered by `ModalMounter` as full-screen overlays pushed onto the `ModalSto
 
 ---
 
-## `lib/` — Local test data
+## `lib/` — Local helpers and test data
 
 | File | Purpose |
 |---|---|
+| `lib/rescheduleTime.ts` | Pure rules behind the order time editor (start point for overdue orders, allowed steps, shift label). Tested in `rescheduleTime.test.ts`. |
 | `lib/mockOrders.ts` | Array of hardcoded `Order` objects used during development/testing. |
 | `lib/mockRules.ts` | Array of hardcoded rule/modifier objects used during development/testing. |
 

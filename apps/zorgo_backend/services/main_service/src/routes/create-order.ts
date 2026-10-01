@@ -5,10 +5,11 @@
 import { Hono } from "hono";
 import { processNewOrder } from "../../lib/utils";
 import { Order, Charge, Platforms, ORDER_STORE_CONSTANTS } from "@zorgo/universal";
+import { orderIntakeBlockReason } from "@zorgo/universal/utils/locationOrderingAvailability";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import { updateCustomerBehaviorTraits } from "@zorgo/backend/messaging";
-import { franchiseOfLocation } from "../../lib/locations";
+import { fetchLiveLocation, franchiseOfLocation } from "../../lib/locations";
 import { linkAnonToCustomer } from "../../lib/utils";
 import { log, event } from "../server";
 import { order } from "@zorgo/backend/log";
@@ -41,6 +42,16 @@ app.post("/", async (c) => {
 	const isPos =
 		auth?.platform === Platforms.Pos &&
 		orderPayload.method_id === ORDER_STORE_CONSTANTS.POS_METHOD_ID;
+
+	// Staff ring up walk-ins and phone orders regardless; the switches only gate
+	// customer-facing channels. Checked here because a client's copy of the
+	// location can be hours old.
+	if (!isPos) {
+		const location = await fetchLiveLocation(Number(orderPayload.location_id));
+		if (!location) return c.json({ error: "Location not found" }, 404);
+		const blocked = orderIntakeBlockReason(location, orderPayload.type_id);
+		if (blocked) return c.json({ error: blocked }, 409);
+	}
 
 	const processedOrder = await processNewOrder(orderPayload, supabase, { staging: true });
 

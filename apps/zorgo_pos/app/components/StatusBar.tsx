@@ -12,6 +12,7 @@ import {
 import { useConnectivity } from "../hooks/useConnectivity";
 import useStripeStore from "@zorgo/native/store/StripeStore";
 import { PrinterStore } from "@zorgo/native/store";
+import { useStoreStatus } from "../hooks/useStoreStatus";
 
 const COLOR_GREEN = "#22c55e";
 const COLOR_RED = "#ef4444";
@@ -30,10 +31,19 @@ function getSignalColor(value: boolean | null, checked: boolean): string {
 
 
 
+function StatusPill({ label, className }: { label: string; className: string }) {
+	return (
+		<View className={`rounded px-2 ${className}`}>
+			<Text className="text-xs font-bold text-white uppercase">{label}</Text>
+		</View>
+	);
+}
+
 export default function AppStatusBar() {
 	const insets = useSafeAreaInsets();
 	const conn = useConnectivity();
 	const stripeConnectedReader = useStripeStore((state) => state.connectedReader);
+	const { forceClosed, deliveryPaused } = useStoreStatus();
 
 	const [now, setNow] = useState(new Date());
 
@@ -74,9 +84,16 @@ export default function AppStatusBar() {
 					/>
 				</View>
 
-				<Text className="text-[12px] text-white">
-					{format(now, "EEE MMM d • h:mm:ss a")}
-				</Text>
+				<View className="flex-row items-center gap-2">
+					<Text className="text-xs text-white">
+						{format(now, "EEE MMM d • h:mm:ss a")}
+					</Text>
+					{forceClosed ? (
+						<StatusPill className="bg-red-500" label="Store closed" />
+					) : deliveryPaused ? (
+						<StatusPill className="bg-amber-500" label="Delivery paused" />
+					) : null}
+				</View>
 
 				<View className="flex-row items-center gap-2">
 					<CreditCard

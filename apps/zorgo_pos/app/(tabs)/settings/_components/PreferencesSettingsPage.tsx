@@ -1,7 +1,8 @@
-import { View, Text, Switch } from "react-native";
+import { View, Text } from "react-native";
 import useDeviceSettingsStore from "@zorgo/universal/store/DeviceSettingsStore";
 import type { PosDeviceSettings } from "@zorgo/universal/schemas/deviceSettingsSchemas";
 import ListSelect from "./ListSelect";
+import SwitchRow from "./SwitchRow";
 
 const PreferencesSettingsPage = () => {
 	const settings = useDeviceSettingsStore((s) => s.settings as PosDeviceSettings | null);
@@ -27,13 +28,11 @@ const PreferencesSettingsPage = () => {
 			<View className="gap-3">
 				<Text className="text-xl text-white opacity-75">Order settings</Text>
 				<View className="w-[500px] border-2 border-faintWhite rounded-xl bg-primaryBg overflow-hidden">
-					<View className="p-4 flex-row items-center justify-between">
-						<Text className="text-xl font-semibold text-white">Require table for dine-in</Text>
-						<Switch
-							value={settings?.requireTableForDineIn}
-							onValueChange={(v) => void updateSettings({ requireTableForDineIn: v })}
-						/>
-					</View>
+					<SwitchRow
+						label="Require table for dine-in"
+						value={!!settings?.requireTableForDineIn}
+						onValueChange={(v) => void updateSettings({ requireTableForDineIn: v })}
+					/>
 				</View>
 			</View>
 		</View>

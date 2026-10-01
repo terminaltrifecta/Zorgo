@@ -13,8 +13,8 @@ import {
 	deleteLocation,
 	getLocationDataByFranchiseId,
 	getLocationDataByUserId,
-	setForceClose,
 	updateLocation,
+	updateLocationStatus,
 	updateFranchise,
 } from "../utils/locationUtils";
 import { decodeJwtPayload } from "../utils/authUtils";
@@ -57,8 +57,13 @@ interface LocationState {
 	exitToFranchise: () => void;
 	exitToAccount: () => void;
 
-	// ztech stuff
-	setForceClose: (value: boolean, locationId: number) => Promise<void>;
+	/** Writes the staff-controlled intake switches and stores the row the server returns. */
+	setLocationStatus: (
+		locationId: number,
+		patch: Pick<Location, "force_close" | "delivery_paused">,
+	) => Promise<void>;
+	/** Re-reads one location so a switch flipped on another device shows up here. */
+	refreshLocation: (locationId: number) => Promise<void>;
 
 	updateLocation: (
 		updates: Partial<Location>,
@@ -72,6 +77,21 @@ interface LocationState {
 		originalFranchise: Franchise,
 		updates: Partial<Franchise>,
 	) => Promise<Franchise>;
+}
+
+function replaceLocation(
+	set: (fn: (state: LocationState) => Partial<LocationState>) => void,
+	location: Location,
+) {
+	set((state) => ({
+		locations: state.locations.map((l) =>
+			l.location_id === location.location_id ? location : l,
+		),
+		selectedLocation:
+			state.selectedLocation?.location_id === location.location_id
+				? location
+				: state.selectedLocation,
+	}));
 }
 
 export const useLocationStore = create<LocationState>()(
@@ -168,18 +188,19 @@ export const useLocationStore = create<LocationState>()(
 					return get().locations;
 				},
 
-				// requires locationId
-				setForceClose: async (value: boolean, locationId: number) => {
-					await setForceClose(locationId, value);
-					set((state) => ({
-						locations: state.locations.map((l) =>
-							l.location_id === locationId ? { ...l, force_close: value } : l,
-						),
-						selectedLocation:
-							state.selectedLocation?.location_id === locationId
-								? { ...state.selectedLocation, force_close: value }
-								: state.selectedLocation,
-					}));
+				setLocationStatus: async (locationId, patch) => {
+					const updated = await updateLocationStatus(locationId, patch);
+					replaceLocation(set, updated);
+				},
+
+				refreshLocation: async (locationId) => {
+					const { data } = await supabase
+						.from("locations")
+						.select("*")
+						.eq("location_id", locationId)
+						.throwOnError()
+						.single();
+					replaceLocation(set, data as Location);
 				},
 
 				// setter

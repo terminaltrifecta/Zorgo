@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./utils";
 import { CONTACT_CATEGORIES, type ContactCategory } from "./schemas/userSettingsSchema";
+import type { Location } from "./interfaces";
 
 export const CateringNotificationRecipient = z.object({
   email: z.email(),
@@ -52,11 +53,23 @@ export const DeliveryConfig = z.object({
  */
 export function isDeliveryAvailable(
   config: FranchiseFeatureConfig<"delivery"> | null | undefined,
-  opts?: { isCatering?: boolean },
+  opts?: { isCatering?: boolean; location?: Pick<Location, "delivery_paused"> | null },
 ): boolean {
   if (!config?.does_deliver) return false;
+  if (opts?.location?.delivery_paused) return false;
   if (config.catering_only) return opts?.isCatering ?? false;
   return true;
+}
+
+/**
+ * Whether the franchise delivers at all, ignoring a location's temporary pause.
+ * Decides if a pause control is worth showing; use isDeliveryAvailable to decide
+ * whether an order can be delivered.
+ */
+export function isDeliveryConfigured(
+  config: FranchiseFeatureConfig<"delivery"> | null | undefined,
+): boolean {
+  return !!config?.does_deliver;
 }
 
 // Built-in slots (careers, questions) are capability + opt-in routed — `enabled` just

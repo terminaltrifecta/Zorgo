@@ -3,6 +3,7 @@ import { formatInTimeZone, toDate } from "date-fns-tz";
 import { supabase as defaultSupabase } from "./supabase";
 import { Franchise, Location } from "../interfaces";
 import { LOCATION_ORDERING_TIMEZONE } from "./locationOrderingAvailability";
+import { apiFetch } from "./api";
 
 const DAYS = [
 	"sunday",
@@ -182,19 +183,20 @@ export async function updateLocation(
 }
 
 
-export async function setForceClose(
+/** Flips the staff-controlled intake switches through main_service, which checks the caller's access to the location. */
+export async function updateLocationStatus(
 	locationId: number,
-	forceClose: boolean,
-	supabaseOverride?: SupabaseClient,
-) {
-	const supabase = supabaseOverride || defaultSupabase;
-	const { data, error } = await supabase
-		.from("locations")
-		.update({ force_close: forceClose })
-		.eq("location_id", locationId);
-
-	if (error) throw error;
-	return data;
+	patch: Pick<Location, "force_close" | "delivery_paused">,
+): Promise<Location> {
+	const response = await apiFetch(`/locations/${locationId}/status`, {
+		method: "PATCH",
+		body: JSON.stringify(patch),
+	});
+	const body = await response.json().catch(() => ({}));
+	if (!response.ok) {
+		throw new Error(body.error ?? `Could not update location (${response.status}).`);
+	}
+	return body.data as Location;
 }
 
 export async function createLocation(
@@ -249,23 +251,6 @@ export async function updateFranchise(
 
 	if (error) throw error;
 	return data;
-}
-
-export function isLocationOpen(location: Location, now: Date): boolean {
-	if (location.force_close) return false;
-
-	const dayName = DAYS[now.getDay()];
-	const openRaw = location[`${dayName}_open` as keyof Location] as string | undefined;
-	const closeRaw = location[`${dayName}_close` as keyof Location] as string | undefined;
-
-	if (!openRaw || !closeRaw) return false;
-
-	const todayStr = formatInTimeZone(now, LOCATION_ORDERING_TIMEZONE, "yyyy-MM-dd");
-	const stripTz = (t: string) => t.replace(/[+-].*$/, "").trim();
-	const openTime = toDate(`${todayStr}T${stripTz(openRaw)}`, { timeZone: LOCATION_ORDERING_TIMEZONE });
-	const closeTime = toDate(`${todayStr}T${stripTz(closeRaw)}`, { timeZone: LOCATION_ORDERING_TIMEZONE });
-
-	return now >= openTime && now < closeTime;
 }
 
 export function isLocationOpenAtTime(location: Location, time: Date): boolean {

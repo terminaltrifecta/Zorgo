@@ -4,6 +4,7 @@ import { devtools } from "zustand/middleware";
 import type { Order, Location, Customer } from "../interfaces";
 import { formatPhoneForStripe } from "../utils/misc";
 import { apiFetch } from "../utils/api";
+import { orderIntakeBlockReason } from "../utils/locationOrderingAvailability";
 import { CartStore, LocationStore } from "./";
 import websiteCoreStore from "./WebsiteCoreStore";
 
@@ -316,14 +317,10 @@ const PaymentStore = create<PaymentState>()(
 						throw new Error("Cannot start checkout without a working order");
 					}
 
-					// Re-checked here (not just at page load) since a manager can flip
-					// this mid-session. Scoped to force_close only — weekly-hours
-					// enforcement at checkout is a separate, not-yet-decided concern.
-					if (location.force_close) {
-						throw new Error(
-							`${location.name} isn't accepting orders right now.`,
-						);
-					}
+					// Re-checked here (not just at page load) since staff can flip these
+					// mid-session. /create-order enforces the same rule server-side.
+					const blocked = orderIntakeBlockReason(location, order.type_id);
+					if (blocked) throw new Error(blocked);
 
 					// Reuse an existing order if the payment intent step previously failed.
 					// This prevents a new DB order row from being created on every retry.

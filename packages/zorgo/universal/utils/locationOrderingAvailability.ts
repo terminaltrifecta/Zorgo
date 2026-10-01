@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isBefore } from "date-fns";
 import { formatInTimeZone, toDate } from "date-fns-tz";
 import type { Location, LocationClosure } from "../interfaces";
+import { ORDER_STORE_CONSTANTS } from "../constants";
 
 export type LocationOrderingKind = "orders" | "catering";
 
@@ -102,6 +103,23 @@ export function isLocationClosedByWeeklySchedule(at: Date, location: Location): 
 		}
 	}
 	return true;
+}
+
+/**
+ * Why a customer-facing order can't be taken at this location right now, as a
+ * sentence to show the customer — or null when it can. Only the staff-controlled
+ * switches are judged here; weekly hours and closures are a separate concern.
+ * Shared by checkout and order creation so the two can never disagree.
+ */
+export function orderIntakeBlockReason(
+	location: Pick<Location, "name" | "force_close" | "delivery_paused">,
+	typeId: number | null | undefined,
+): string | null {
+	if (location.force_close) return `${location.name} isn't accepting orders right now.`;
+	if (typeId === ORDER_STORE_CONSTANTS.ORDER_TYPE.DELIVERY && location.delivery_paused) {
+		return `${location.name} isn't taking delivery orders right now.`;
+	}
+	return null;
 }
 
 /**

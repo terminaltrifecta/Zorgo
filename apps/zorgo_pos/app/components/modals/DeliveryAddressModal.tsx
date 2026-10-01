@@ -45,6 +45,7 @@ export default function DeliveryAddressModal({
         }
         if (query.trim().length < MIN_QUERY_LENGTH) {
             setSuggestions([]);
+            setIsSearching(false);
             return;
         }
 

@@ -21,7 +21,7 @@ import {
 } from "../utils/priceUtils";
 import { ruleOptionDefs, type Menu } from "../utils/menuUtils";
 import { distanceInMiles, getRuleSelectionMessage, type Coordinates } from "../utils/orderUtils";
-import { isDeliveryAvailable } from "../franchiseFeatureConfigs";
+import { isDeliveryAvailable, isDeliveryConfigured } from "../franchiseFeatureConfigs";
 import {
 	parsePortion,
 	parsePortionKey,
@@ -1021,11 +1021,21 @@ export function useDelivery(options?: { isCatering?: boolean }) {
 		[origin, maxRadiusMiles],
 	);
 
+	/** Where address search should look: the location and its delivery radius, or null if either is unknown. */
+	const searchBias = useMemo(
+		() => (origin && maxRadiusMiles != null ? { ...origin, radiusMiles: maxRadiusMiles } : null),
+		[origin, maxRadiusMiles],
+	);
+
 	return {
-		available: isDeliveryAvailable(config, { isCatering }),
+		available: isDeliveryAvailable(config, { isCatering, location: selectedLocation }),
+		/** The franchise delivers at all — true even while this location has delivery paused. */
+		configured: isDeliveryConfigured(config),
+		paused: !!selectedLocation?.delivery_paused,
 		feeCents: config.delivery_fee_cents,
 		centsPerMile: config.cents_per_mile,
 		maxRadiusMiles,
+		searchBias,
 		/** Null origin (location missing coordinates) is treated as out of range. */
 		checkAddress,
 		setDeliveryAddress,

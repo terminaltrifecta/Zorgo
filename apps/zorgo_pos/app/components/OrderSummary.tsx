@@ -14,8 +14,9 @@ import {
 	OrderStore,
 } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
-import { format, isToday } from "date-fns";
+import { format } from "date-fns";
 import {
+	isOrderActive,
 	isOrderCancelled,
 	isOrderCompleted,
 	isOrderKitchenDone,
@@ -27,7 +28,7 @@ import { Href, router } from "expo-router";
 import { openOrderInfoModal } from "./ModalMounter";
 import { CreditCard, Check, MoreVert } from "iconoir-react-native";
 import { memo } from "react";
-import { getOrderDueTime, getOrderType, getTableDisplay, orderRef } from "@zorgo/universal/utils/orderUtils";
+import { formatDueTime, getOrderDueTime, getOrderType, getTableDisplay, orderRef } from "@zorgo/universal/utils/orderUtils";
 import { groupItemPortions } from "@zorgo/universal/utils/portionUtils";
 import { PortionGlyph } from "@zorgo/native/components";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
@@ -211,10 +212,7 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 		(s) => s.franchiseDeliveryConfig.delivery_minutes,
 	);
 	const tableDisplay = getTableDisplay(order.table_number, tables);
-	const isHistorical = !isToday(new Date(order.time_placed));
-	const isPaid = isOrderPaid(order);
 	const isCancelled = isOrderCancelled(order);
-	const isUnpaid = !isPaid && !isHistorical && !isCancelled;
 
 	return (
 		<Pressable onPress={() => openOrderInfoModal(order)}>
@@ -239,16 +237,13 @@ function OrderSummaryHeader({ order }: { order: Order }) {
 						{tableDisplay ? ` · Table ${tableDisplay}` : ""}
 					</Text>
 
-					{isUnpaid && !isHistorical && (
+					{isOrderActive(order) ? (
 						<Text className="text-white text-base md:text-xl opacity-75">
-							Due at {format(getOrderDueTime(order, deliveryMinutes), "h:mm a")}
+							Due {formatDueTime(getOrderDueTime(order, deliveryMinutes))}
 						</Text>
-					)}
-
-					{(isPaid || isHistorical || isCancelled) && (
+					) : (
 						<Text className="text-white text-base md:text-xl opacity-75 text-wrap">
-							{isHistorical && isUnpaid ? "Placed " : "Ordered "}
-							{format(new Date(order.time_placed), "MM/d/yy h:mm a")}
+							Ordered {format(new Date(order.time_placed), "MM/d/yy h:mm a")}
 						</Text>
 					)}
 				</View>

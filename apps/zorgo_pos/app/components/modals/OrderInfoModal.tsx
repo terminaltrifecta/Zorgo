@@ -9,14 +9,21 @@ import {
 
 import { printKitchenTicket, printCustomerReceipt, } from "@zorgo/native/store/PrinterStore";
 import { getOrderDueTime, getOrderMethod, getOrderType, getTableDisplay, Order, MenuStore, aggergateCharges } from "@zorgo";
+import { formatDueTime } from "@zorgo/universal/utils/orderUtils";
 import useTableStore from "@zorgo/universal/store/TableStore";
 import { calculateOrderSubtotal } from "@zorgo/universal/utils/priceUtils";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import useModalStore from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
-import { isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
-import { format, addMinutes } from "date-fns";
+import { isOrderActive, isOrderCancelled, isOrderCompleted, isOrderPaid } from "../../hooks/useOrderFilters";
+import { format, addMinutes, differenceInMinutes } from "date-fns";
+import {
+    RESCHEDULE_STEPS_MINUTES,
+    canShiftBy,
+    formatShift,
+    rescheduleStartTime,
+} from "../../../lib/rescheduleTime";
 import {
     Printer,
     User,
@@ -35,6 +42,14 @@ import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { openConfirmationModal } from "../ModalMounter";
 
 // ── Shared sub-components ─────────────────────────────────────────────────────
+
+/**
+ * Modals are opened with the order as it was at tap time. Read the store's copy
+ * instead, so a reschedule, refund, or realtime update shows up without reopening.
+ */
+function useLiveOrder(snapshot: Order): Order {
+    return useOrderStore((s) => s.orders.find((o) => o.order_id === snapshot.order_id)) ?? snapshot;
+}
 
 interface OrderDetailProps {
     label: string;
@@ -165,7 +180,8 @@ function DetailedPriceBreakdown({ order }: { order: Order }) {
 
 // ── OrderInfoContent ──────────────────────────────────────────────────────────
 
-export function OrderInfoContent({ order }: { order: Order }) {
+export function OrderInfoContent({ order: snapshot }: { order: Order }) {
+    const order = useLiveOrder(snapshot);
     const { openModal } = useModalStore();
     const voidOrder = useOrderStore((state) => state.voidOrder);
     const tables = useTableStore((s) => s.tables);
@@ -177,7 +193,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
     const completed = isOrderCompleted(order);
     const cancelled = isOrderCancelled(order);
     const paid = isOrderPaid(order);
-    const isActiveOrder = !completed;
+    const isActiveOrder = isOrderActive(order);
 
     const hasSettledCharges = (order.charges ?? []).some(
         (c) => Number(c.charge_status) === 1,
@@ -239,7 +255,7 @@ export function OrderInfoContent({ order }: { order: Order }) {
                     height={contentHeight}
                 />
 
-                {!cancelled && isActiveOrder && (
+                {isActiveOrder && (
                     <OrderDetailHeaderButton
                         onPress={handleEditTime}
                         icon={<Clock width={24} height={24} strokeWidth={2.5} color="white" />}
@@ -278,12 +294,9 @@ export function OrderInfoContent({ order }: { order: Order }) {
                         label={isActiveOrder ? "Due Time" : "Ordered Time"}
                         icon={<Clock width={24} height={24} strokeWidth={2.5} color="white" />}
                         value={
-                            (isActiveOrder
-                                ? format(getOrderDueTime(order, deliveryMinutes), "h:mm a")
-                                : format(order.time_placed, "MM/d/yy h:mm a")) +
-                            " (" +
-                            (isActiveOrder ? "Active" : "Past") +
-                            ")"
+                            isActiveOrder
+                                ? formatDueTime(getOrderDueTime(order, deliveryMinutes))
+                                : format(order.time_placed, "MM/d/yy h:mm a")
                         }
                     />
                     <OrderDetail
@@ -343,7 +356,8 @@ export function OrderInfoContent({ order }: { order: Order }) {
 
 // ── RefundContent ─────────────────────────────────────────────────────────────
 
-export function RefundContent({ order }: { order: Order }) {
+export function RefundContent({ order: snapshot }: { order: Order }) {
+    const order = useLiveOrder(snapshot);
     const refundOrder = useOrderStore((state) => state.refundOrder);
     const { goBack } = useModalStore();
     const maxRefundable = order.total || 0;
@@ -502,49 +516,33 @@ export function RefundContent({ order }: { order: Order }) {
 
 // ── TimeEditContent ───────────────────────────────────────────────────────────
 
-const TIME_STEP_MINUTES = 15;
-
-export function TimeEditContent({ order }: { order: Order }) {
+export function TimeEditContent({ order: snapshot }: { order: Order }) {
+    const order = useLiveOrder(snapshot);
     const rescheduleOrder = useOrderStore((state) => state.rescheduleOrder);
     const { goBack } = useModalStore();
     const deliveryMinutes = MenuStore(
         (s) => s.franchiseDeliveryConfig.delivery_minutes,
     );
 
-    const [workingTime, setWorkingTime] = useState<Date>(() => getOrderDueTime(order, deliveryMinutes));
+    const currentDue = getOrderDueTime(order, deliveryMinutes);
+    const now = new Date();
+    const [workingTime, setWorkingTime] = useState<Date>(() => rescheduleStartTime(currentDue, now));
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+    const shift = differenceInMinutes(workingTime, currentDue);
 
     const handleSave = async () => {
         setError(null);
         setLoading(true);
         try {
             await rescheduleOrder(order.order_id, workingTime);
-            setSuccessMessage(`Order time updated to ${format(workingTime, "h:mm a")}.`);
+            goBack();
         } catch (e: any) {
             setError(e.message ?? "Could not update the order time. Please try again.");
-        } finally {
             setLoading(false);
         }
     };
-
-    if (successMessage) {
-        return (
-            <View className="flex-1 items-center justify-center gap-4 md:gap-6 p-4 md:p-8">
-                <View className="bg-green-500/20 border-2 border-green-500/40 rounded-2xl p-4 md:p-8 items-center gap-2 md:gap-4 w-full max-w-md">
-                    <Text className="text-xl md:text-3xl font-bold text-green-400">Time Updated</Text>
-                    <Text className="text-base md:text-xl text-white opacity-75 text-center">
-                        {successMessage}
-                    </Text>
-                </View>
-                <Pressable onPress={goBack} className="flex-row items-center gap-2 opacity-75">
-                    <NavArrowLeft width={20} height={20} strokeWidth={2.5} color="white" />
-                    <Text className="text-base md:text-xl font-bold text-white">Back to Order</Text>
-                </Pressable>
-            </View>
-        );
-    }
 
     return (
         <View className="flex-1 flex-col">
@@ -559,22 +557,44 @@ export function TimeEditContent({ order }: { order: Order }) {
 
             {/* Body */}
             <View className="flex-1 items-center justify-center gap-6 p-4 md:p-8">
-                <View className="flex-row items-center bg-[#44444E] border-2 border-[rgba(255,255,255,0.15)] rounded-xl overflow-hidden">
-                    <AnimatedButton
-                        className="items-center justify-center bg-lighterBg px-6 py-5"
-                        onPress={() => setWorkingTime((t) => addMinutes(t, -TIME_STEP_MINUTES))}>
-                        <Minus width={28} height={28} strokeWidth={2.5} color="white" />
-                    </AnimatedButton>
-                    <View className="w-px bg-[rgba(255,255,255,0.15)] self-stretch" />
-                    <Text className="text-2xl md:text-4xl font-bold text-white text-center px-8">
-                        {format(workingTime, "h:mm a")}
+                <Text className="text-base md:text-xl text-white opacity-60">
+                    Currently due {formatDueTime(currentDue)}
+                </Text>
+
+                <View className="items-center gap-2">
+                    <Text className="text-4xl md:text-6xl font-bold text-white">
+                        {formatDueTime(workingTime)}
                     </Text>
-                    <View className="w-px bg-[rgba(255,255,255,0.15)] self-stretch" />
-                    <AnimatedButton
-                        className="items-center justify-center bg-lighterBg px-6 py-5"
-                        onPress={() => setWorkingTime((t) => addMinutes(t, TIME_STEP_MINUTES))}>
-                        <Plus width={28} height={28} strokeWidth={2.5} color="white" />
-                    </AnimatedButton>
+                    <Text
+                        className={twMerge(
+                            "text-lg md:text-2xl font-semibold",
+                            shift === 0 ? "text-white opacity-50" : "text-white",
+                        )}>
+                        {formatShift(shift)}
+                    </Text>
+                </View>
+
+                <View className="flex-row gap-3">
+                    {RESCHEDULE_STEPS_MINUTES.map((step) => {
+                        const next = addMinutes(workingTime, step);
+                        const disabled = loading || !canShiftBy(workingTime, step, now);
+                        return (
+                            <View key={step} style={disabled ? { opacity: 0.3 } : undefined}>
+                                <AnimatedButton
+                                    className="rounded-xl bg-white/10 border-2 border-white/15 px-6 py-4 flex-row items-center gap-1"
+                                    onPress={disabled ? undefined : () => setWorkingTime(next)}>
+                                    {step < 0 ? (
+                                        <Minus width={20} height={20} strokeWidth={2.5} color="white" />
+                                    ) : (
+                                        <Plus width={20} height={20} strokeWidth={2.5} color="white" />
+                                    )}
+                                    <Text className="text-lg md:text-2xl font-bold text-white">
+                                        {Math.abs(step)}
+                                    </Text>
+                                </AnimatedButton>
+                            </View>
+                        );
+                    })}
                 </View>
 
                 {error && (
@@ -583,16 +603,23 @@ export function TimeEditContent({ order }: { order: Order }) {
                     </View>
                 )}
 
-                <View style={loading ? { opacity: 0.5 } : undefined}>
-                    <AnimatedButton
-                        className="rounded-xl bg-white/10 border-2 border-white/15 py-3.5 px-8 items-center"
-                        onPress={loading ? undefined : handleSave}>
-                        {loading ? (
-                            <ActivityIndicator color="white" />
-                        ) : (
-                            <Text className="text-base md:text-xl font-bold text-white">Save</Text>
-                        )}
-                    </AnimatedButton>
+                <View className="items-center gap-2">
+                    <View style={loading || shift === 0 ? { opacity: 0.5 } : undefined}>
+                        <AnimatedButton
+                            className="rounded-xl bg-primary border-2 border-white/15 py-4 px-10 items-center"
+                            onPress={loading || shift === 0 ? undefined : handleSave}>
+                            {loading ? (
+                                <ActivityIndicator color="white" />
+                            ) : (
+                                <Text className="text-lg md:text-2xl font-bold text-primaryText">Save New Time</Text>
+                            )}
+                        </AnimatedButton>
+                    </View>
+                    {!!order.customer?.email && (
+                        <Text className="text-base text-white opacity-50">
+                            The customer is emailed the new time.
+                        </Text>
+                    )}
                 </View>
             </View>
         </View>

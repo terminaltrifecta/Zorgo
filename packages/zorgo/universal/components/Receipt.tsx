@@ -17,7 +17,7 @@ import {
 	calculateItemPrice,
 	getSuccessfulCharges,
 } from "../utils/priceUtils";
-import { getOrderDueTime, getOrderMethod, orderRef } from "../utils/orderUtils";
+import { formatDueTime, getOrderDueTime, getOrderMethod, orderRef } from "../utils/orderUtils";
 import {
 	fontFamilyMap,
 	formatPhone,
@@ -157,7 +157,7 @@ export default function Receipt({ order, config, logo, tableDisplay }: ReceiptPr
 						<div className="text-gray-600">
 							Placed {format(order.time_placed, "MM/dd/yyyy h:mm a")}
 						</div>
-						<div className="text-gray-600">Due {format(dueAt, "h:mm a")}</div>
+						<div className="text-gray-600">Due {formatDueTime(dueAt, new Date(order.time_placed))}</div>
 					</div>
 				)}
 			</div>

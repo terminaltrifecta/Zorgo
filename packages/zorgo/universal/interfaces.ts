@@ -44,7 +44,10 @@ export interface Location {
 	address?: string;
 	/** Public storefront number, as staff typed it. Display only. */
 	phone?: string;
+	/** Stops customer-facing orders (website, kiosk). POS orders still go through. */
 	force_close?: boolean;
+	/** Pauses delivery at this location without touching the franchise's delivery config. */
+	delivery_paused?: boolean;
 	status?: LocationStatus | null; // null treated as active
 
 	// Sales-v3 map coordinates — nullable, backfilled manually. See docs/sales/CONTEXT.md.

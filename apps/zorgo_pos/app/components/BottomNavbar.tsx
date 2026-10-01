@@ -27,14 +27,9 @@ import {
 
 import AgentAlerts from "./AgentAlerts";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import {
-	CartStore,
-	MenuStore,
-	TableStore,
-	useLocationStore,
-} from "@zorgo/universal";
+import { CartStore, TableStore, useLocationStore } from "@zorgo/universal";
+import { useDelivery } from "@zorgo/universal/hooks/hooks";
 import { ORDER_STORE_CONSTANTS } from "@zorgo/universal/constants";
-import { isDeliveryAvailable } from "@zorgo/universal/franchiseFeatureConfigs";
 import {
 	calculateOrderSubtotal,
 	resolveCartDiscount,
@@ -211,20 +206,9 @@ const MenuPageButtons = () => {
 
 	// Phone-in delivery: the staff member takes the address, so catering-only
 	// franchises still get the tab when the cart is a catering order.
-	const deliveryConfig = MenuStore((state) => state.franchiseDeliveryConfig);
-	const canDeliver = isDeliveryAvailable(deliveryConfig, {
+	const { available: canDeliver, searchBias: placesBias } = useDelivery({
 		isCatering: workingOrder.is_catering ?? false,
 	});
-
-	// No coordinates or no configured radius means nothing to bias toward — send none
-	// rather than inventing a default the rest of the system doesn't share.
-	const selectedLocation = useLocationStore((state) => state.selectedLocation);
-	const radiusMiles = deliveryConfig.max_delivery_radius_miles;
-	const placesBias = useMemo(() => {
-		if (selectedLocation?.lat == null || selectedLocation?.lng == null) return null;
-		if (radiusMiles == null) return null;
-		return { lat: selectedLocation.lat, lng: selectedLocation.lng, radiusMiles };
-	}, [selectedLocation?.lat, selectedLocation?.lng, radiusMiles]);
 
 	const orderTypeOptions = useMemo(
 		() => [
@@ -431,6 +415,8 @@ const MenuPageButtons = () => {
 		deliveryAddress,
 		placesBias,
 		activeSessionId,
+		cashSessionsEnabled,
+		requireTableForDineIn,
 		handleAddOrderAndPay,
 		saveModifiedOrder,
 		refundOvercharge,
