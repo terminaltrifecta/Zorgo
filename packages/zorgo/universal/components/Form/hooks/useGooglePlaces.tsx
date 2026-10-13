@@ -10,7 +10,8 @@ export default function useGooglePlacesAutocomplete({
     locationInputRef: React.RefObject<HTMLInputElement | null>
     isApplyingAutocompleteRef: React.RefObject<boolean>
     setEventLocation: (location: string) => void
-    onCoordsResolved?: (coords: { lat: number; lng: number }) => void
+    /** Fires before setEventLocation so a consumer can pair the coords with the value that lands. */
+    onCoordsResolved?: (coords: { lat: number; lng: number } | null, value: string) => void
 }) {
     useEffect(() => {
         const win = window as any
@@ -37,14 +38,9 @@ export default function useGooglePlacesAutocomplete({
 
                 isApplyingAutocompleteRef.current = true
                 if (locationInputRef.current) locationInputRef.current.value = value
+                const loc = place.geometry?.location
+                onCoordsResolved?.(loc ? { lat: loc.lat(), lng: loc.lng() } : null, value)
                 setEventLocation(value)
-
-                if (place.geometry?.location) {
-                    onCoordsResolved?.({
-                        lat: place.geometry.location.lat(),
-                        lng: place.geometry.location.lng(),
-                    })
-                }
 
                 requestAnimationFrame(() => {
                     isApplyingAutocompleteRef.current = false

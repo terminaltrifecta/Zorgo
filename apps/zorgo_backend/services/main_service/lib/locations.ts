@@ -84,7 +84,7 @@ export function fetchAllLocationBlocks() {
 // Everything a public site may show about a location: where it is, when it is
 // open, and the coordinates for the JSON-LD. Deliberately not `select("*")` —
 // the row also carries Stripe ids and the owning user_id.
-const PUBLIC_LOCATION_COLUMNS = [
+export const PUBLIC_LOCATION_COLUMNS = [
 	"location_id",
 	"franchise_id",
 	"name",
@@ -93,6 +93,7 @@ const PUBLIC_LOCATION_COLUMNS = [
 	"lat",
 	"lng",
 	"force_close",
+	"delivery_paused",
 	"status",
 	...["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].flatMap(
 		(day) => [`${day}_open`, `${day}_close`],

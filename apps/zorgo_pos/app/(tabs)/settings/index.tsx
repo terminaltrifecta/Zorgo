@@ -31,6 +31,7 @@ const SETTINGS_PAGES: Array<{
     label: string;
     icon: () => React.ReactElement;
     component: React.FC;
+    visible?: (ctx: { ready: boolean; hasLocation: boolean }) => boolean;
 }> = [
         {
             id: "preferences",
@@ -39,6 +40,7 @@ const SETTINGS_PAGES: Array<{
                 <SettingsProfiles color={"white"} strokeWidth={2} width={24} height={24} />
             ),
             component: PreferencesSettingsPage,
+            visible: ({ ready }) => ready,
         },
         {
             id: "account",
@@ -55,6 +57,7 @@ const SETTINGS_PAGES: Array<{
                 <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
             ),
             component: LocationSettingsPage,
+            visible: ({ ready }) => ready,
         },
         {
             id: "printer",
@@ -63,6 +66,7 @@ const SETTINGS_PAGES: Array<{
                 <Printer color={"white"} strokeWidth={2} width={24} height={24} />
             ),
             component: PrinterSettingsPage,
+            visible: ({ ready, hasLocation }) => ready && hasLocation,
         },
         /*
             {
@@ -88,12 +92,7 @@ export default function Settings() {
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
-    // Validate page param
-    const initialPage = SETTINGS_PAGES.some((p) => p.id === page)
-        ? (page as SettingsPageId)
-        : "preferences";
-
-    const [selectedId, setSelectedId] = useState<SettingsPageId>(initialPage);
+    const [selectedId, setSelectedId] = useState<SettingsPageId>("preferences");
 
     useEffect(() => {
         if (page && SETTINGS_PAGES.some((p) => p.id === page)) {
@@ -110,12 +109,9 @@ export default function Settings() {
             <View className="w-1/4 flex flex-col gap-4 bg-darkerBg border border-b-0 border-faintWhite p-3">
                 {SETTINGS_PAGES.map((page) => {
                     if (
-                        ["preferences", "location", "printer"].includes(page.id) &&
-                        status !== "ready"
+                        page.visible &&
+                        !page.visible({ ready: status === "ready", hasLocation: hasSelectedLocation })
                     ) {
-                        return null;
-                    }
-                    if (page.id === "printer" && !hasSelectedLocation) {
                         return null;
                     }
                     return (

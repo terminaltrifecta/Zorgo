@@ -174,6 +174,12 @@ export function OrderItemized({ order, promotion, tip = 0, itemClasses }: OrderI
 						<span>{formatPrice(itemized.serviceFee)}</span>
 					</div>
 				)}
+				{itemized.deliveryFee > 0 && (
+					<div className={slots.totalsRow}>
+						<span>Delivery fee</span>
+						<span>{formatPrice(itemized.deliveryFee)}</span>
+					</div>
+				)}
 				{itemized.tip > 0 && (
 					<div className={slots.totalsRow}>
 						<span>Tip</span>

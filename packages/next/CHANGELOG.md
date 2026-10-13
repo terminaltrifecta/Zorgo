@@ -1,5 +1,23 @@
 # @zorgo/next
 
+## 2.3.2
+
+### Patch Changes
+
+- Fix DynamicForm fields not clearing their value when conditionally unmounted (e.g. switching delivery to pickup, or deselecting an add-on that had a nested field open). `registerField`'s unmount cleanup now deletes the field's value from the form store, not just its config and errors, so stale data can no longer leak into submission or reappear on remount.
+
+## 2.3.1
+
+### Patch Changes
+
+- Fix `DeliveryFields` importing `ORDER_STORE_CONSTANTS`, which isn't on the `@zorgo/next` surface the components bundle resolves against ("Export ORDER_STORE_CONSTANTS doesn't exist in target module").
+
+## 2.3.0
+
+### Minor Changes
+
+- Delivery at checkout. `DeliveryFields` (pickup/delivery toggle + Places-backed address, rendered only when the franchise's delivery config says it delivers) is mounted in `DetailsStep` and exported for sites composing their own. `OrderTotals`/`OrderItemized` show a "Delivery fee" row; `useCart()` exposes `deliveryFee`, `orderType`, `deliveryAddress`. Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` for autocomplete + coordinates (per-mile fee, radius check); without it the field is plain text and only the flat fee applies.
+
 ## 2.2.4
 
 ### Patch Changes

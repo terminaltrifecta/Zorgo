@@ -68,11 +68,11 @@ function AnimatedDialogCard({
 	children: React.ReactNode;
 }) {
 	const scale = useSharedValue(0.97);
-	const opacity = useSharedValue(25);
+	const opacity = useSharedValue(0);
 
 	useLayoutEffect(() => {
 		scale.value = 0.97;
-		opacity.value = 25;
+		opacity.value = 0;
 		scale.value = withTiming(1, { duration: DIALOG_ANIMATION_MS });
 		opacity.value = withTiming(1, { duration: DIALOG_ANIMATION_MS });
 	}, [opacity, scale]);

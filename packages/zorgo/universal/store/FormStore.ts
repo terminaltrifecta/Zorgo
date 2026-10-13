@@ -78,6 +78,7 @@ export default function createForm({
                         set(s => {
                             delete s.fieldConfigs[name]
                             delete s.fieldErrors[name]
+                            delete s.values[name]
                         })
                     }
                 },

@@ -76,6 +76,7 @@ import placesRoute from "./routes/places";
 import getMonthlyReportRoute from "./routes/getMonthlyReport";
 import cateringRoute from "./routes/catering";
 import franchiseInfoRoute from "./routes/franchise-info";
+import locationsRoute from "./routes/locations";
 import salesRoute from "./routes/sales";
 import invitesRoute from "./routes/invites";
 
@@ -125,6 +126,7 @@ app.route("/distance-matrix", distanceMatrixRoute);
 app.route("/places", placesRoute);
 app.route("/get-monthly-report", getMonthlyReportRoute);
 app.route("/franchise-info", franchiseInfoRoute);
+app.route("/locations", locationsRoute);
 app.route("/sales", salesRoute);
 app.route("/invites", invitesRoute);
 app.route("/integrations", integrations);

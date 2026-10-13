@@ -739,11 +739,11 @@ export function useCartTotals() {
 
 	return useMemo(() => {
 		// itemizeOrder's totals are calculateCharges', the same call the backend bills from
-		const { subtotal, discount, tax, serviceFee, total } = itemizeOrder(
+		const { subtotal, discount, tax, serviceFee, deliveryFee, total } = itemizeOrder(
 			workingOrder,
 			selectedPromotion,
 			selectedTip,
 		);
-		return { subtotal, discount, tax, serviceFee, total };
+		return { subtotal, discount, tax, serviceFee, deliveryFee, total };
 	}, [workingOrder, selectedPromotion, selectedTip]);
 }
