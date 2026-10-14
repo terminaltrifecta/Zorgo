@@ -30,6 +30,7 @@ describe("publicCateringConfig", () => {
             minimum_people_required: 10,
             minimum_price: 10000,
             preferred_time: "13:15:00",
+            sections: null,
         });
         expect(JSON.stringify(pub)).not.toContain("example.com");
     });

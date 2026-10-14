@@ -569,8 +569,13 @@ export function calculatePromoDiscount(
 	// 3. Calculate Discount Value
 	let discount = 0;
 	if (isBulkDiscount && promo.promotion_type_id === 1) {
-		// Catering bulk discount: sigmoid curve where min_purchase_quantity is the fullDiscountAt param
-		const eligibleQuantity = eligibleItems.reduce((sum, item) => sum + item.quantity, 0);
+		// Catering bulk discount: sigmoid curve where min_purchase_quantity is the fullDiscountAt param.
+		// An order-wide one discounts the whole cart but is sized by headcount — the
+		// per-person mains — so 40 cookies or 3 lemonade jugs don't move the rate.
+		const counted = promo.discount_target_type
+			? eligibleItems
+			: eligibleItems.filter((item) => item.per_person && item.status !== "removed");
+		const eligibleQuantity = counted.reduce((sum, item) => sum + item.quantity, 0);
 		const discountedTotal = calculateBulkDiscount(
 			targetSubtotal,
 			eligibleQuantity,

@@ -653,6 +653,7 @@ export async function getComponents(
 		servings_per_item: component.servings_per_item,
 		is_base: component.components?.is_base,
 		serving_weight: component.components?.serving_weight,
+		display_unit: component.components?.display_unit ?? undefined,
 		component_type_id: component.components?.component_type_id,
 		id: component.components?.id,
 		name: component.components?.name,

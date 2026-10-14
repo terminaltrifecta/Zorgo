@@ -363,6 +363,27 @@ describe("calculatePromoDiscount — is_catering_only gate", () => {
 		const order = gyroBarOrder({ is_catering: true });
 		expect(calculatePromoDiscount(GYRO_BAR_PROMO, order, new Date())).toBeGreaterThan(5000);
 	});
+
+	// The same promo made order-wide: any catering main counts toward the headcount
+	// and the rate comes off the whole cart, extras included.
+	it("order-wide: sizes by per-person headcount, discounts the whole cart", () => {
+		const promo = { ...GYRO_BAR_PROMO, discount_target_type: null, discount_target_ids: null };
+		const bar = (base_item_id: number, quantity: number) =>
+			({ item_id: base_item_id, base_item_id, category_id: 231, quantity, price: 1000, per_person: true, is_catering: true }) as OrderItem;
+		const cookies = { item_id: 741, base_item_id: 645, category_id: 231, quantity: 200, price: 199, per_person: false } as OrderItem;
+		const order = (items: OrderItem[]) => ({ method_id: 1, location_id: 1, is_catering: true, items }) as Order;
+
+		const rate = 1 - calculateBulkDiscount(1, 70, 0.1, 70);
+		const bars = order([bar(348, 40), bar(900, 30)]);
+		expect(calculatePromoDiscount(promo, bars, new Date())).toBe(Math.floor(70_000 * rate));
+
+		// 200 cookies don't push the rate up, but they are discounted at it.
+		const withCookies = order([bar(348, 40), bar(900, 30), cookies]);
+		expect(calculatePromoDiscount(promo, withCookies, new Date())).toBe(Math.floor((70_000 + 39_800) * rate));
+
+		// No mains, no headcount, no discount.
+		expect(calculatePromoDiscount(promo, order([cookies]), new Date())).toBe(0);
+	});
 });
 
 describe("itemizeOrder", () => {

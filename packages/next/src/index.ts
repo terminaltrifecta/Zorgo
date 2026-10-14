@@ -70,6 +70,8 @@ export type CateringSiteConfig = Omit<
     FranchiseFeatureConfig<"catering">,
     "notification_emails"
 >;
+/** One tab of the catering form: a per-person bar, or the a-la-carte extras. */
+export type CateringSection = NonNullable<CateringSiteConfig["sections"]>[number];
 export type CateringBulkDiscount = FranchiseFeatureConfig<"catering_bulk_discount">;
 export type FoodTruckConfigValue = FranchiseFeatureConfig<"food_truck">;
 export type OrderingSiteConfig = FranchiseFeatureConfig<"ordering">;

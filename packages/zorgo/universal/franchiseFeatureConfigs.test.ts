@@ -110,6 +110,22 @@ describe("CateringConfig", () => {
 		expect(parsed.notification_emails).toEqual([{ email: "new@example.com", location_id: 5 }]);
 	});
 
+	it("parses bar and extras sections, defaulting the extras lists", () => {
+		const parsed = CateringConfig.parse({
+			sections: [
+				{ key: "gyro_bar", label: "Gyro Bar", type: "bar", base_item_id: 348 },
+				{ key: "extras", label: "Extras", type: "extras" },
+			],
+		});
+		expect(parsed.sections?.[1]).toMatchObject({ items: [], addon_rules: [], serves: {} });
+	});
+
+	it("rejects duplicate section keys and unknown section types", () => {
+		const bar = { key: "a", label: "A", type: "bar", base_item_id: 1 };
+		expect(() => CateringConfig.parse({ sections: [bar, bar] })).toThrow();
+		expect(() => CateringConfig.parse({ sections: [{ ...bar, type: "buffet" }] })).toThrow();
+	});
+
 	it("prefers notification_emails when both the legacy and current shape are present", () => {
 		const parsed = CateringConfig.parse({
 			notification_email: "old@example.com",

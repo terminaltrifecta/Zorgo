@@ -8,7 +8,46 @@ export const CateringNotificationRecipient = z.object({
   location_id: z.number().int().nullish(), // null = forward orders from all locations
 });
 
+/**
+ * The tabs across the top of a site's catering form. A "bar" is one per-person
+ * catering item (Gyro Bar, Greek Nacho Bar) rendered with its own rules. "extras"
+ * is the a-la-carte tab: standalone items priced per unit, plus `addon_rules` —
+ * optional rules that live on a bar item (extra feta) but render here instead of
+ * in that bar's tab. Config, not derived from the menu, because the extras mix
+ * non-catering items with rules borrowed from a bar.
+ */
+const CateringBarSection = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  type: z.literal("bar"),
+  base_item_id: z.number().int(),
+});
+
+const CateringExtrasSection = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  type: z.literal("extras"),
+  items: z.array(z.number().int()).default([]),
+  addon_rules: z
+    .array(z.object({ base_item_id: z.number().int(), rule_id: z.number().int() }))
+    .default([]),
+  // People one unit of an item feeds, by item_id, when it isn't one (a lemonade
+  // jug serves 5). Sizes the "Add for N" default off the headcount.
+  serves: z.record(z.string(), z.number().positive()).default({}),
+});
+
+export const CateringSection = z.discriminatedUnion("type", [
+  CateringBarSection,
+  CateringExtrasSection,
+]);
+
 const CateringConfigShape = z.object({
+  sections: z
+    .array(CateringSection)
+    .refine((s) => new Set(s.map((x) => x.key)).size === s.length, {
+      message: "section keys must be unique",
+    })
+    .nullish(),
   notification_emails: z.array(CateringNotificationRecipient).nullish(),
   minimum_notice_hours: z.number().int().nullish(),
   minimum_people_required: z.number().int().positive().nullish(),

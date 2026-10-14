@@ -135,6 +135,10 @@ const FeatureConfigSchema = z
 				minimum_people_required: z.number().nullish(),
 				minimum_price: z.number().nullish(),
 				preferred_time: z.string().nullish(),
+				// Passed through unvalidated, same reasoning as food_truck below: the
+				// server parsed it against CateringSection, and the generated file is
+				// typed CateringSiteConfig, so tsc checks the shape at the site.
+				sections: z.array(z.unknown()).nullish(),
 			})
 			.nullish()
 			.transform((v) => v ?? null),

@@ -26,6 +26,9 @@ export function fetchMenu(
 			supabase,
 			franchiseId,
 			await getMenuExclusions(supabase, franchiseId, 0, platform),
+			// Behaviors ride along so a catering page can say "about 2½ trays"
+			// from the same row the kitchen's brief scales by.
+			true,
 		);
 		const [byVariant, byOption] = await Promise.all([
 			getVariantPopularity(supabase, menu),

@@ -1,5 +1,13 @@
 # @zorgo/next
 
+## 2.4.0
+
+### Minor Changes
+
+- `franchise_feature_config.catering.sections` ships to the site: prebuild writes it into `cateringConfig.sections` (bar tabs, plus an extras tab with `items`, `addon_rules` and `serves`). New type export `CateringSection`.
+- The menu export now carries each component's `display_unit` and its `component_quantity_behaviors` row as `behavior`, so a catering page can show "about 2½ trays" from the same data the kitchen's brief scales by.
+- An untargeted catering bulk-discount promotion is sized by the order's per-person headcount (mains only) and comes off the whole cart. The server takes `per_person` from the menu, not the client.
+
 ## 2.3.2
 
 ### Patch Changes

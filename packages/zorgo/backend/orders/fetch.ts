@@ -59,7 +59,7 @@ export async function getPricingMenu(itemIds: number[]): Promise<ItemVariant[]> 
 		const { data } = await supabase
 			.from("items")
 			.select(
-				"item_id, name, price, base_item_id, base_items (category_id), portion_schemes (*)",
+				"item_id, name, price, base_item_id, base_items (category_id, per_person), portion_schemes (*)",
 			)
 			.in("item_id", pending)
 			.throwOnError();
@@ -70,6 +70,7 @@ export async function getPricingMenu(itemIds: number[]): Promise<ItemVariant[]> 
 			price: row.price,
 			base_item_id: row.base_item_id,
 			category_id: one<any>(row.base_items)?.category_id,
+			per_person: one<any>(row.base_items)?.per_person ?? false,
 			portion_scheme: one(row.portion_schemes),
 		}));
 
@@ -111,5 +112,13 @@ export async function getPricingMenu(itemIds: number[]): Promise<ItemVariant[]> 
  */
 export async function repriceOrder(items: OrderItem[]): Promise<OrderItem[]> {
 	const menu = await getPricingMenu([...new Set(items.map((i) => i.item_id))]);
-	return priceOrderItems(items, menu);
+	// per_person sizes the catering bulk discount and the headcount minimum, so it
+	// is the menu's word too, not the client's.
+	const perPerson = new Map(
+		menu.map((v) => [v.item_id, (v as ItemVariant & { per_person?: boolean }).per_person]),
+	);
+	return priceOrderItems(items, menu).map((item) => ({
+		...item,
+		per_person: perPerson.get(item.item_id),
+	}));
 }

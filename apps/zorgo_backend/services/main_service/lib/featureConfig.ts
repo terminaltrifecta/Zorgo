@@ -53,5 +53,6 @@ export function publicCateringConfig(
         minimum_people_required: config.minimum_people_required ?? null,
         minimum_price: config.minimum_price ?? null,
         preferred_time: config.preferred_time ?? null,
+        sections: config.sections ?? null,
     };
 }

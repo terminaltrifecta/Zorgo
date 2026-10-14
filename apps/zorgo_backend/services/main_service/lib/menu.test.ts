@@ -50,7 +50,7 @@ describe("fetchMenu", () => {
 		await fetchMenu(16);
 
 		expect(getMenuExclusions).toHaveBeenCalledWith(fakeSupabase, 16, 0, Platforms.Website);
-		expect(getMenu).toHaveBeenCalledWith(fakeSupabase, 16, exclusions);
+		expect(getMenu).toHaveBeenCalledWith(fakeSupabase, 16, exclusions, true);
 	});
 
 	it("defaults to the website platform and honors an explicit one", async () => {
